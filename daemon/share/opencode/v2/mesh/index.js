@@ -62,42 +62,43 @@ const beat = () => {
 }
 
 // A compaction takes the session's context away without re-telling it who it is: the daemon's answer to
-// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt.
-const reminders = new Map() // sessionID → text to add to that session's next system prompt
+// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt. The request
+// that follows the compaction is the one that needs it, so the answer is a promise the hook waits on.
+const reminders = new Map() // sessionID → Promise of the text to add to that session's next system prompt
 
-const remind = async (sessionID) => {
+const remind = (sessionID) => {
   if (!mine || !sessionID || reminders.has(sessionID)) return
-  await new Promise((done) => {
-    const finish = () => done()
-    try {
-      const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "compacted"], {
-        stdio: ["pipe", "pipe", "ignore"],
-      })
-      let out = ""
-      child.stdout.on("data", (d) => (out += d))
-      child.stdout.on("error", () => {})
-      child.stdin.on("error", () => {})
-      child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
-      const timer = setTimeout(() => {
-        try {
-          child.kill()
-        } catch {}
-      }, 8000)
-      if (timer.unref) timer.unref()
-      child.on("error", () => {
-        clearTimeout(timer)
-        finish()
-      })
-      child.on("close", () => {
-        clearTimeout(timer)
-        const text = out.trim()
-        if (text) reminders.set(sessionID, text)
-        finish()
-      })
-    } catch {
-      finish()
-    }
-  })
+  reminders.set(
+    sessionID,
+    new Promise((done) => {
+      try {
+        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "compacted"], {
+          stdio: ["pipe", "pipe", "ignore"],
+        })
+        let out = ""
+        child.stdout.on("data", (d) => (out += d))
+        child.stdout.on("error", () => {})
+        child.stdin.on("error", () => {})
+        child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+        const timer = setTimeout(() => {
+          try {
+            child.kill()
+          } catch {}
+        }, 8000)
+        if (timer.unref) timer.unref()
+        child.on("error", () => {
+          clearTimeout(timer)
+          done("")
+        })
+        child.on("close", () => {
+          clearTimeout(timer)
+          done(out.trim())
+        })
+      } catch {
+        done("")
+      }
+    }),
+  )
 }
 
 // Held for as long as the daemon holds a prompt (adapter/opencode `PermissionTimeout`, a little over its longest wait).
@@ -368,7 +369,7 @@ export default {
           } else if (type === "session.execution.failed") {
             ended(data.sessionID, data.error ?? {})
           } else if (type === "session.compaction.ended") {
-            if (!(await childOf(data.sessionID))) remind(data.sessionID).catch(() => {})
+            if (!(await childOf(data.sessionID))) remind(data.sessionID)
           } else if (type === "permission.asked") {
             askPermission(data)
           } else if (type === "permission.replied") {
@@ -382,10 +383,11 @@ export default {
 
     // A compaction's reminder goes in once, at the session's next request.
     await ctx.session.hook("context", async (e) => {
-      const text = reminders.get(e?.sessionID)
-      if (!text) return
+      const answer = reminders.get(e?.sessionID)
+      if (!answer) return
       reminders.delete(e.sessionID)
-      if (Array.isArray(e?.system)) e.system.push({ type: "text", text })
+      const text = await answer
+      if (text && Array.isArray(e?.system)) e.system.push({ type: "text", text })
     })
 
     // A worker can't ask its terminal a question: nobody is there to answer it.

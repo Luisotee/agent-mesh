@@ -101,46 +101,46 @@ const beat = () => {
 }
 
 // A compaction takes the session's context away; the daemon's reminder (who the agent is, its task, its inbox) is
-// asked for here and added once to that session's next system prompt. Unlike report this waits for the answer: the
-// request that follows the compaction is the one that needs it, and the wait is I/O only (the event loop is not
-// blocked).
-const reminders = new Map() // sessionID → text to add to that session's next system prompt
+// asked for here and added once to that session's next system prompt. The request that follows the compaction is the
+// one that needs it, so the answer is a promise the transform hook waits on (the wait is I/O only: the event loop is
+// not blocked). Unlike report, this one is not fire-and-forget.
+const reminders = new Map() // sessionID → Promise of the text to add to that session's next system prompt
 
-const remind = async (sessionID) => {
+const remind = (sessionID) => {
   const meshState = process.env.AGENT_MESH_STATE
   const agent = process.env.AGENT_MESH_AGENT
-  if (!meshState || !agent || reminders.has(sessionID)) return
-  await new Promise((done) => {
-    const finish = () => done()
-    try {
-      const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, "compacted"], {
-        stdio: ["pipe", "pipe", "ignore"],
-      })
-      let out = ""
-      child.stdout.on("data", (d) => (out += d))
-      child.stdout.on("error", () => {})
-      child.stdin.on("error", () => {})
-      child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
-      const timer = setTimeout(() => {
-        try {
-          child.kill()
-        } catch {}
-      }, 8000)
-      if (timer.unref) timer.unref()
-      child.on("error", () => {
-        clearTimeout(timer)
-        finish()
-      })
-      child.on("close", () => {
-        clearTimeout(timer)
-        const text = out.trim()
-        if (text) reminders.set(sessionID, text)
-        finish()
-      })
-    } catch {
-      finish()
-    }
-  })
+  if (!meshState || !agent || !sessionID || reminders.has(sessionID)) return
+  reminders.set(
+    sessionID,
+    new Promise((done) => {
+      try {
+        const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, "compacted"], {
+          stdio: ["pipe", "pipe", "ignore"],
+        })
+        let out = ""
+        child.stdout.on("data", (d) => (out += d))
+        child.stdout.on("error", () => {})
+        child.stdin.on("error", () => {})
+        child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+        const timer = setTimeout(() => {
+          try {
+            child.kill()
+          } catch {}
+        }, 8000)
+        if (timer.unref) timer.unref()
+        child.on("error", () => {
+          clearTimeout(timer)
+          done("")
+        })
+        child.on("close", () => {
+          clearTimeout(timer)
+          done(out.trim())
+        })
+      } catch {
+        done("")
+      }
+    }),
+  )
 }
 
 // The hook of a prompt is held as long as the daemon holds the prompt (adapter/opencode `PermissionTimeout`, a little
@@ -358,14 +358,15 @@ export const MeshPlugin = async (input) => {
     }
   },
   // A compaction's reminder goes in once, at the session's next request (its own session only: a subagent's prompt is
-  // not the agent's).
+  // not the agent's). The fetch started at the compaction event, so this waits on it rather than on one starting now.
   "experimental.chat.system.transform": async (input, output) => {
     const sessionID = input?.sessionID
     if (!sessionID || state(sessionID).child) return
-    const text = reminders.get(sessionID)
-    if (!text) return
+    const answer = reminders.get(sessionID)
+    if (!answer) return
     reminders.delete(sessionID)
-    if (Array.isArray(output?.system)) output.system.push(text)
+    const text = await answer
+    if (text && Array.isArray(output?.system)) output.system.push(text)
   },
   "tool.execute.before": async (input) => {
     if (input?.tool !== "question") return
