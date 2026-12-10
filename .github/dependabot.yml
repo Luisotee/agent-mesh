@@ -20,6 +20,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+  # A security update changes a version but not android/gradle/verification-metadata.xml: its PR stays red until someone
+  # regenerates the checksums (android/CLAUDE.md, "Dependencies"), which is the alert doing its job.
   - package-ecosystem: gradle
     directory: /android
     schedule:

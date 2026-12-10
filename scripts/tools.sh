@@ -4,7 +4,8 @@
 # "Conventions"); in CI (the runner sets CI) a missing tool is an error, so CI cannot pass by skipping.
 #
 #   need_tool shellcheck "shell scripts" || return/skip
-export PATH="$PATH:$HOME/.local/bin:$HOME/go/bin"
+# Ahead of the system PATH: the pinned install wins over a different version a runner or distro ships.
+export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
 need_tool() {
   command -v "$1" >/dev/null 2>&1 && return 0
   if [ -n "${CI:-}" ]; then

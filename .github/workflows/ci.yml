@@ -25,6 +25,7 @@ jobs:
       daemon: ${{ steps.parts.outputs.daemon }}
       desktop: ${{ steps.parts.outputs.desktop }}
       android: ${{ steps.parts.outputs.android }}
+      full: ${{ steps.parts.outputs.full }}
     steps:
       # The whole history: gate-scope.sh diffs against the merge base with origin/main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +35,11 @@ jobs:
       - id: parts
         run: |
           # A change to this workflow can break any part: run them all.
-          if scripts/gate-scope.sh files | grep -x '.github/workflows/ci.yml' >/dev/null; then export GATES_SCOPE=full; fi
+          echo "full=false" >> "$GITHUB_OUTPUT"
+          if scripts/gate-scope.sh files | grep -x '.github/workflows/ci.yml' >/dev/null; then
+            export GATES_SCOPE=full
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          fi
           parts=$(scripts/gate-scope.sh parts)
           echo "parts to check: ${parts//$'\n'/ }"
           for p in daemon desktop android; do
@@ -62,6 +67,9 @@ jobs:
           github_token: ${{ github.token }}
       - run: scripts/install-lint-tools.sh
       - run: daemon/scripts/check.sh
+        env:
+          # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
+          GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
 
   desktop:
     needs: changes
@@ -91,6 +99,9 @@ jobs:
         env:
           TOOLS: shellcheck
       - run: desktop/scripts/check.sh
+        env:
+          # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
+          GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
 
   android:
     needs: changes
@@ -118,3 +129,6 @@ jobs:
           TOOLS: shellcheck
       - run: android/scripts/setup.sh
       - run: android/scripts/check.sh
+        env:
+          # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
+          GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
