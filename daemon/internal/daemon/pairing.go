@@ -184,7 +184,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		devID := ids.New("dev", 10)
 		var relayClientTok string
 		if ourRelay {
-			relayClientTok = d.relayDeviceToken(relayHostKey, devID)
+			relayClientTok = d.relayDeviceToken(relayHostKey, relayURL, devID)
 		}
 		name := strings.TrimSpace(req.Msg.Name)
 		var uri, webLink string
@@ -266,30 +266,32 @@ func (d *Daemon) noRouteCause() string {
 	return why + ". Give the host one of them, or pass a `direct_url`."
 }
 
-// sameRelayURL reports whether two relay URLs name the same endpoint: scheme and host compare
-// case-insensitively, the scheme's default port equals no port, and a trailing slash is ignored.
-func sameRelayURL(a, b string) bool {
-	norm := func(raw string) (string, bool) {
-		u, err := url.Parse(strings.TrimSpace(raw))
-		if err != nil || u.Host == "" {
-			return "", false
-		}
-		scheme := strings.ToLower(u.Scheme)
-		host := strings.ToLower(u.Hostname())
-		port := u.Port()
-		if (scheme == "https" || scheme == "wss") && port == "443" || (scheme == "http" || scheme == "ws") && port == "80" {
-			port = ""
-		}
-		if strings.Contains(host, ":") {
-			host = "[" + host + "]"
-		}
-		if port != "" {
-			host += ":" + port
-		}
-		return scheme + "://" + host + strings.TrimRight(u.EscapedPath(), "/"), true
+// normalizeRelayURL canonicalises a relay URL: scheme and host compare case-insensitively, the scheme's default
+// port equals no port, and a trailing slash is ignored.
+func normalizeRelayURL(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return "", false
 	}
-	na, oka := norm(a)
-	nb, okb := norm(b)
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+	if (scheme == "https" || scheme == "wss") && port == "443" || (scheme == "http" || scheme == "ws") && port == "80" {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return scheme + "://" + host + strings.TrimRight(u.EscapedPath(), "/"), true
+}
+
+// sameRelayURL reports whether two relay URLs name the same endpoint.
+func sameRelayURL(a, b string) bool {
+	na, oka := normalizeRelayURL(a)
+	nb, okb := normalizeRelayURL(b)
 	return oka && okb && na == nb
 }
 
@@ -617,7 +619,7 @@ func (d *Daemon) relayTokensChanged() {
 // expires (first, so a host at the relay's cap can still pair), then every paired device not revoked. Tokens are
 // derived from this host's per-host key (relayClientKey). On a relay with a shared secret, the tokens an older
 // daemon gave that relay are kept too, so devices paired before the move keep working until they are revoked.
-func (d *Daemon) relayClientTokens() ([]*relayv1.ClientToken, error) {
+func (d *Daemon) relayClientTokens(relayURL string) ([]*relayv1.ClientToken, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	r := d.store.Read(ctx)
@@ -636,7 +638,7 @@ func (d *Daemon) relayClientTokens() ([]*relayv1.ClientToken, error) {
 	}
 	legacy := strings.TrimSpace(d.cfg.Relay.Token)
 	entry := func(devID string, ttl int64, withLegacy bool) []*relayv1.ClientToken {
-		h := relay.TokenHash(d.relayDeviceToken(key, devID))
+		h := relay.TokenHash(d.relayDeviceToken(key, relayURL, devID))
 		out := []*relayv1.ClientToken{{Sha256: h[:], TtlSeconds: ttl}}
 		if withLegacy && legacy != "" {
 			lh := relay.TokenHash(relay.DeviceToken(legacy, d.daemonID, devID))
@@ -682,9 +684,15 @@ func (d *Daemon) relayClientKey() ([]byte, error) {
 	return key, nil
 }
 
-// relayDeviceToken is the client token device devID presents to the relay for this host.
-func (d *Daemon) relayDeviceToken(key []byte, devID string) string {
-	return relay.DeviceToken(hex.EncodeToString(key), d.daemonID, devID)
+// relayDeviceToken is the client token device devID presents to relayURL for this host. The relay address is mixed
+// into the derivation, so one relay's operator cannot use what it holds to pass the token gate of another relay.
+// A host moved to a different open relay therefore needs its devices paired again (docs/self-hosting.md).
+func (d *Daemon) relayDeviceToken(key []byte, relayURL, devID string) string {
+	scope, ok := normalizeRelayURL(relayURL)
+	if !ok {
+		scope = strings.ToLower(strings.TrimRight(strings.TrimSpace(relayURL), "/"))
+	}
+	return relay.DeviceToken(hex.EncodeToString(key)+"@"+scope, d.daemonID, devID)
 }
 
 // redeemKey is this host's key for the redeem ids it sends (remote.RedeemID), made once: 32 random bytes in the

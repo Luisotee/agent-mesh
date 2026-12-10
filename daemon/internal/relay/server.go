@@ -129,11 +129,18 @@ type ServerConfig struct {
 	WebOrigins []string
 }
 
-// hostPin is the key a host id is bound to. until is zero while a session with the key is registered.
+// hostPin is the key a host id is bound to. until is zero while a session with the key is registered; lastSeen is
+// when that session registered or ended, the clock an open mode's stale pin is reclaimed on.
 type hostPin struct {
-	key   [sha256.Size]byte
-	until time.Time
+	key      [sha256.Size]byte
+	until    time.Time
+	lastSeen time.Time
 }
+
+// openPinClaimAfter is how long an open relay keeps a host id bound to a key whose holder has no live registration.
+// Pins stay memory-only (the relay stores nothing on disk), so a host id is reclaimable by a new proved key after
+// this long, at the cost of a denial of service only: a claimant cannot admit clients without the device tokens.
+const openPinClaimAfter = 10 * time.Minute
 
 type pendingStream struct {
 	conn net.Conn
@@ -913,10 +920,14 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		if s.hosts[sess.id] == sess {
 			delete(s.hosts, sess.id)
-			// In open mode a pin lives as long as the relay: a stranger who reconnects with the same host id later
-			// must still prove the same key. The map is bounded by MaxPins.
-			if p := s.pins[sess.id]; !s.cfg.Open && p != nil && sess.proven && p.key == sess.key && p.until.IsZero() {
-				p.until = s.now().Add(s.cfg.PinGrace)
+			// In open mode the pin stays as a first-come marker (reclaimed after openPinClaimAfter without a live
+			// holder), so a stranger who reconnects with the same host id soon still must prove the same key. The
+			// map is bounded by MaxPins.
+			if p := s.pins[sess.id]; p != nil && sess.proven && p.key == sess.key {
+				p.lastSeen = s.now()
+				if !s.cfg.Open && p.until.IsZero() {
+					p.until = s.now().Add(s.cfg.PinGrace)
+				}
 			}
 		}
 		s.mu.Unlock()
@@ -1016,8 +1027,15 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 			}
 		}
 		if p := s.pins[sess.id]; p != nil && (!sess.proven || p.key != sess.key) {
-			s.mu.Unlock()
-			return "host id is bound to another daemon key"
+			// In open mode a pin is only a first-come marker while its holder is around: once that holder has had
+			// no live registration for openPinClaimAfter, a new proved key may claim the id (DoS only: without the
+			// device tokens it cannot admit clients, and clients pin the host's certificate).
+			stale := s.cfg.Open && sess.proven && s.hosts[sess.id] == nil && now.Sub(p.lastSeen) >= openPinClaimAfter
+			if !stale {
+				s.mu.Unlock()
+				return "host id is bound to another daemon key"
+			}
+			delete(s.pins, sess.id)
 		}
 		old := s.hosts[sess.id]
 		if old == nil {
@@ -1077,7 +1095,7 @@ func (s *Server) installLocked(sess *hostSession) bool {
 	}
 	s.hosts[sess.id] = sess
 	if sess.proven {
-		s.pins[sess.id] = &hostPin{key: sess.key}
+		s.pins[sess.id] = &hostPin{key: sess.key, lastSeen: s.now()}
 	}
 	return true
 }

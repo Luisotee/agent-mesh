@@ -23,6 +23,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	relayv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/relay/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
@@ -335,7 +336,7 @@ func New(cfg Config) (*Daemon, error) {
 			HostName:      d.hostName,
 			DaemonVersion: Version,
 			Logger:        d.log,
-			ClientTokens:  d.relayClientTokens,
+			ClientTokens:  func() ([]*relayv1.ClientToken, error) { return d.relayClientTokens(d.cfg.Relay.URL) },
 			Signer:        signer,
 		})
 		if err != nil {
@@ -351,7 +352,7 @@ func New(cfg Config) (*Daemon, error) {
 				HostName:      d.hostName,
 				DaemonVersion: Version,
 				Logger:        d.log,
-				ClientTokens:  d.relayClientTokens,
+				ClientTokens:  func() ([]*relayv1.ClientToken, error) { return d.relayClientTokens(d.cfg.Relay.OldURL) },
 				Signer:        signer,
 			})
 			if err != nil {

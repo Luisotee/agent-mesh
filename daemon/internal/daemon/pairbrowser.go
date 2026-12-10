@@ -100,7 +100,7 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			Token:            tok,
 			RelayURL:         relayURL,
 			RelayTCP:         d.cfg.Relay.TCP,
-			RelayClientToken: d.relayDeviceToken(relayHostKey, devID),
+			RelayClientToken: d.relayDeviceToken(relayHostKey, relayURL, devID),
 			DeviceName:       name,
 		})
 		if err != nil {

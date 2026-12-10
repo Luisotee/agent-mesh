@@ -32,7 +32,7 @@ mesh set --key relay.tcp --value relay.example.com:8443
 
 Both are resolved as one unit: set both, or neither. `relay.hosted` (default on) only applies while they are empty; `mesh set --key relay.hosted --value false` turns the hosted relay off for a host that uses direct or Tailscale routes alone. Flags and `$AGENT_MESH_RELAY_URL` still win over settings.
 
-Existing devices keep their per-device relay tokens across a move between relays that both run with a secret (or both open); pair them again with a new link if their stored relay address needs updating.
+Existing devices keep their per-device relay tokens across a move between relays that both run with a secret; on open relays a device's token is bound to the relay's address, so pair its devices again after a move. Either way, pair them again with a new link if their stored relay address needs updating.
 
 ## The web client
 
