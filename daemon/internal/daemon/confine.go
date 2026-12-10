@@ -284,11 +284,20 @@ func scopeArgv(unit string, pids []int, memHighMB int64) []string {
 	return argv
 }
 
+// confineOffOnce logs once that confinement is off on Windows.
+var confineOffOnce sync.Once
+
 // confineAgent pins a newly launched non-root agent and its descendants to a CPU window (`worker_cpus`) and,
 // when `worker_memory_high` > 0, moves them into a transient systemd user scope. Errors are logged, never
 // returned.
 func (d *Daemon) confineAgent(ctx context.Context, pid int, startTicks uint64, name string) {
 	if pid <= 0 {
+		return
+	}
+	if isWindows {
+		confineOffOnce.Do(func() {
+			d.log.Info("worker_cpus and worker_memory_high are not applied on Windows (they use CPU affinity and systemd scopes)")
+		})
 		return
 	}
 	ctx = context.WithoutCancel(ctx)

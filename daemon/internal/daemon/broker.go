@@ -16,13 +16,13 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 	"unicode"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -257,8 +257,9 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	cmd := exec.CommandContext(rctx, prog, m.Argv[1:]...)
 	cmd.Env = env
 	cmd.Dir = scratch
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	group := proc.Isolate(cmd, false)
+	defer group.Close()
+	cmd.Cancel = group.Kill
 	cmd.WaitDelay = 2 * time.Second
 
 	var mu sync.Mutex
@@ -272,15 +273,17 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 
 	d.touchSecret(ctx, name, who.name)
 	d.log.Info("secret used", "secret", name, "by", who.name, "program", prog)
-	runErr := cmd.Run()
+	runErr := cmd.Start()
+	if runErr == nil {
+		group.Started()
+		runErr = cmd.Wait()
+	}
 	// A program that left a child behind (a daemon, `docker run -d`) must not keep the secret in its environment: the
 	// group dies with the run. A child holding the output open makes Run return ErrWaitDelay after the program itself
 	// exited with success (a nonzero exit comes back as an ExitError), so it is not a failure to run. The group kill
 	// follows the reaping of the leader: a pid reused by another group leader in that instant would be hit, which
 	// needs a pid wrap and an empty group, and cmd.Cancel has the same shape.
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
+	_ = group.Kill()
 	if errors.Is(runErr, exec.ErrWaitDelay) {
 		runErr = nil
 	}

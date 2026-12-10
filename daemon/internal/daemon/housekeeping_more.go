@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -106,10 +105,8 @@ func lastUsed(fi fs.FileInfo) time.Time {
 	if fi.IsDir() {
 		return t
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		if a := time.Unix(int64(st.Atim.Sec), int64(st.Atim.Nsec)); a.After(t) {
-			t = a
-		}
+	if a, ok := accessTime(fi); ok && a.After(t) {
+		t = a
 	}
 	return t
 }

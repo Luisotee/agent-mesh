@@ -14,7 +14,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"sync"
@@ -23,7 +22,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/creack/pty"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
@@ -163,7 +161,7 @@ func (h *Host) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chmod(sock, 0o600); err != nil {
+	if err := fsutil.PrivateSocket(sock); err != nil {
 		l.Close()
 		return err
 	}
@@ -238,10 +236,9 @@ func (h *Host) hangUpAll() {
 	for _, t := range terms {
 		t.closeClients("shutdown")
 		if !t.isExited() {
-			proc.SignalSession(t.pid, t.tty, syscall.SIGHUP)
-			proc.SignalGroup(t.pid, t.startTicks, t.tty, syscall.SIGHUP)
+			t.signalTree(syscall.SIGHUP)
 		} else {
-			proc.SignalSessionMembers(t.pid, t.startTicks, syscall.SIGHUP)
+			t.signalLeftovers(syscall.SIGHUP)
 		}
 	}
 	var again sync.WaitGroup
@@ -257,10 +254,9 @@ func (h *Host) hangUpAll() {
 		select {
 		case <-t.done:
 		case <-time.After(2 * time.Second):
-			proc.SignalSession(t.pid, t.tty, syscall.SIGKILL)
-			proc.SignalGroup(t.pid, t.startTicks, t.tty, syscall.SIGKILL)
+			t.signalTree(syscall.SIGKILL)
 		}
-		t.ptmx.Close()
+		t.pt.Close()
 	}
 }
 
@@ -305,32 +301,30 @@ func (h *Host) CreateTerminal(_ context.Context, req *connect.Request[termv1.Cre
 	if rows == 0 {
 		rows = DefaultRows
 	}
-	cmd := exec.Command(m.Argv[0], m.Argv[1:]...)
-	cmd.Dir = m.Cwd
-	cmd.Env = make([]string, 0, len(m.Env))
+	env := make([]string, 0, len(m.Env))
 	keys := make([]string, 0, len(m.Env))
 	for k := range m.Env {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		cmd.Env = append(cmd.Env, k+"="+m.Env[k])
+		env = append(env, k+"="+m.Env[k])
 	}
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
+	pt, err := startPTY(m.Argv, m.Cwd, env, cols, rows)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("starting %s: %w", m.Argv[0], err))
 	}
 	// Without its start time the terminal could never be signalled safely: refuse it.
-	ticks, err := proc.StartTicks(cmd.Process.Pid)
-	tty, terr := proc.TTY(cmd.Process.Pid)
+	ticks, err := proc.StartTicks(pt.Pid())
+	tty, terr := proc.TTY(pt.Pid())
 	if err = errors.Join(err, terr); err != nil {
-		cmd.Process.Kill()
-		cmd.Wait()
-		ptmx.Close()
+		pt.Kill()
+		pt.Wait()
+		pt.Close()
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("identifying the new process: %w", err))
 	}
-	t := &Terminal{h: h, id: ids.New("t", 10), argv: m.Argv, cwd: m.Cwd, labels: m.Labels, cmd: cmd, ptmx: ptmx,
-		pid: cmd.Process.Pid, startTicks: ticks, tty: tty, startedAt: time.Now(), ring: NewRing(h.cfg.RingSize),
+	t := &Terminal{h: h, id: ids.New("t", 10), argv: m.Argv, cwd: m.Cwd, labels: m.Labels, pt: pt,
+		pid: pt.Pid(), startTicks: ticks, tty: tty, startedAt: time.Now(), ring: NewRing(h.cfg.RingSize),
 		epoch: 1, cols: cols, rows: rows, replies: make(chan []byte, 64),
 		clients: map[*client]struct{}{}, done: make(chan struct{}), readDone: make(chan struct{})}
 	t.screen = h.cfg.NewScreen(int(cols), int(rows), t.reply)
@@ -374,9 +368,7 @@ func (h *Host) KillTerminal(_ context.Context, req *connect.Request[termv1.KillT
 		if sig == 0 {
 			sig = syscall.SIGKILL
 		}
-		proc.SignalGroup(t.pid, t.startTicks, t.tty, sig)
-		// A session with no leader has no terminal, so the background jobs are told by the session id alone.
-		proc.SignalSessionMembers(t.pid, t.startTicks, sig)
+		t.signalExited(sig)
 		if sig == syscall.SIGHUP {
 			go t.resignalSession(sig)
 		}
@@ -388,15 +380,11 @@ func (h *Host) KillTerminal(_ context.Context, req *connect.Request[termv1.KillT
 			select {
 			case <-t.done:
 			case <-time.After(h.cfg.KillGrace):
-				proc.SignalSession(t.pid, t.tty, syscall.SIGKILL)
-				proc.SignalGroup(t.pid, t.startTicks, t.tty, syscall.SIGKILL)
+				t.signalTree(syscall.SIGKILL)
 			}
 		}()
 	}
-	// The shell's background jobs have groups of their own: they get it too, as the hangup of a closed terminal window does,
-	// and first: once the shell is gone its session has no terminal (tty_nr 0), and the jobs can no longer be told by it.
-	proc.SignalSession(t.pid, t.tty, sig)
-	err := proc.SignalGroup(t.pid, t.startTicks, t.tty, sig)
+	err := t.signalTree(sig)
 	if err != nil && !errors.Is(err, proc.ErrGone) {
 		return nil, err
 	}
@@ -414,7 +402,7 @@ func (h *Host) KillTerminal(_ context.Context, req *connect.Request[termv1.KillT
 func (t *Terminal) resignalSession(sig syscall.Signal) {
 	for _, wait := range []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 400 * time.Millisecond} {
 		time.Sleep(wait)
-		if proc.SignalSessionMembers(t.pid, t.startTicks, sig) == 0 {
+		if t.signalLeftovers(sig) == 0 {
 			return
 		}
 	}
@@ -429,7 +417,7 @@ func (h *Host) WriteTerminal(_ context.Context, req *connect.Request[termv1.Writ
 	if t.isExited() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s exited", t.id))
 	}
-	if _, err := t.ptmx.Write(req.Msg.Data); err != nil {
+	if _, err := t.pt.Write(req.Msg.Data); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&termv1.WriteTerminalResponse{}), nil
@@ -450,7 +438,7 @@ func (h *Host) AckExit(_ context.Context, req *connect.Request[termv1.AckExitReq
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s is running", t.id))
 	}
 	// Close the PTY (its fd would leak otherwise), let the reader finish, then the screen it writes to.
-	t.ptmx.Close()
+	t.pt.Close()
 	select {
 	case <-t.readDone:
 	case <-time.After(2 * time.Second):
@@ -513,8 +501,7 @@ type Terminal struct {
 	argv       []string
 	cwd        string
 	labels     map[string]string
-	cmd        *exec.Cmd
-	ptmx       *os.File
+	pt         ptyProc
 	pid        int
 	startTicks uint64
 	tty        uint64 // the PTY's device number, which the group's members share
@@ -574,7 +561,7 @@ func (t *Terminal) readLoop() {
 	defer close(t.readDone)
 	buf := make([]byte, 32<<10)
 	for {
-		n, err := t.ptmx.Read(buf)
+		n, err := t.pt.Read(buf)
 		if n > 0 {
 			t.output(buf[:n])
 		}
@@ -626,7 +613,7 @@ func (t *Terminal) replyLoop() {
 	for {
 		select {
 		case b := <-t.replies:
-			t.ptmx.Write(b)
+			t.pt.Write(b)
 		case <-t.done:
 			return
 		}
@@ -634,23 +621,11 @@ func (t *Terminal) replyLoop() {
 }
 
 func (t *Terminal) waitLoop() {
-	err := t.cmd.Wait()
+	code, sig := t.pt.Wait()
 	// Read what the program wrote before exiting; a child that keeps the PTY open must not hold the exit up.
 	select {
 	case <-t.readDone:
 	case <-time.After(time.Second):
-	}
-	var code, sig int32
-	var ee *exec.ExitError
-	if errors.As(err, &ee) {
-		if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-			sig = int32(ws.Signal())
-			code = -1
-		} else {
-			code = int32(ee.ExitCode())
-		}
-	} else if err != nil {
-		code = -1
 	}
 	t.mu.Lock()
 	t.exited, t.exitCode, t.signal, t.exitedAt = true, code, sig, time.Now()
@@ -758,7 +733,7 @@ func (t *Terminal) setSizeLocked(cols, rows uint16, except *client) {
 	t.epochAt = t.ring.End()
 	t.screen.Resize(int(cols), int(rows))
 	if !t.exited {
-		pty.Setsize(t.ptmx, &pty.Winsize{Cols: cols, Rows: rows})
+		t.pt.Resize(cols, rows)
 	}
 	f := frameOf(&termv1.Resized{Epoch: t.epoch, Offset: t.epochAt, Cols: uint32(cols), Rows: uint32(rows)})
 	for c := range t.clients {

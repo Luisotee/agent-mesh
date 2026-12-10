@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -330,9 +329,9 @@ func tryLockSpool(p statedir.Paths, agent string) (unlock func(), locked bool, e
 	if err != nil {
 		return nil, false, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := fsutil.LockFile(f, false); err != nil {
 		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
+		if errors.Is(err, fsutil.ErrLocked) {
 			return nil, false, nil
 		}
 		return nil, false, err
@@ -349,7 +348,7 @@ func lockSpool(p statedir.Paths, agent string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	if err := fsutil.LockFile(f, true); err != nil {
 		f.Close()
 		return nil, err
 	}

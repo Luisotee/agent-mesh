@@ -7,16 +7,6 @@ import (
 	"strconv"
 )
 
-// Info describes one running process read from /proc.
-type Info struct {
-	PID        int
-	PPID       int
-	TTY        uint64
-	Argv       []string
-	Cwd        string
-	StartTicks uint64
-}
-
 // Table reads the processes visible in /proc in one pass. A process that exits mid-scan is skipped; one whose
 // cwd cannot be read has Cwd "".
 func Table() ([]Info, error) {
@@ -79,26 +69,4 @@ func TaskIDs(pid int) []int {
 		return []int{pid}
 	}
 	return tids
-}
-
-// Tree returns pid followed by all of its descendants found in table.
-func Tree(pid int, table []Info) []int {
-	children := make(map[int][]int)
-	for _, p := range table {
-		children[p.PPID] = append(children[p.PPID], p.PID)
-	}
-	var tree []int
-	todo := []int{pid}
-	seen := make(map[int]bool)
-	for len(todo) > 0 {
-		p := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		tree = append(tree, p)
-		todo = append(todo, children[p]...)
-	}
-	return tree
 }

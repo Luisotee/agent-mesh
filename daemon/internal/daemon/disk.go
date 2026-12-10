@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"syscall"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -22,12 +21,12 @@ const diskAlertMeta = "disk_alerted"
 
 // diskUsedPercent is how full the filesystem that holds path is, as `df` counts it: what is used of what the user can use.
 func diskUsedPercent(path string) (used float64, ok bool) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
+	total, free, avail, ok := diskSpace(path)
+	if !ok {
 		return 0, false
 	}
-	usedBlocks := float64(st.Blocks) - float64(st.Bfree)
-	usable := usedBlocks + float64(st.Bavail)
+	usedBlocks := total - free
+	usable := usedBlocks + avail
 	if usable <= 0 {
 		return 0, false
 	}

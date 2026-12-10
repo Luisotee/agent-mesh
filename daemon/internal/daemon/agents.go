@@ -148,6 +148,8 @@ var inheritedEnv = []string{"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", 
 	"GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_API_KEY", "GOOGLE_API_KEY", "AWS_PROFILE", "AWS_REGION",
 	"AWS_DEFAULT_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
 
+func init() { inheritedEnv = append(inheritedEnv, platformEnv...) }
+
 // Provider API keys passed only to OpenCode agents whose model isn't an `opencode/*` free/built-in model,
 // so read-only free reviewers of an untrusted PR never receive third-party provider secrets.
 var opencodeInheritedEnv = []string{"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY"}
@@ -1995,8 +1997,13 @@ func lookPath(name, pathList string) (string, bool) {
 			continue
 		}
 		p := filepath.Join(dir, name)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+		if st, err := os.Stat(p); err == nil && fsutil.IsExecutable(p, st) {
 			return p, true
+		}
+		for _, ext := range fsutil.ExecExtensions() {
+			if st, err := os.Stat(p + ext); err == nil && fsutil.IsExecutable(p+ext, st) {
+				return p + ext, true
+			}
 		}
 	}
 	return "", false

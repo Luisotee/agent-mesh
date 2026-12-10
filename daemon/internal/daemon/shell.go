@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"os"
-	"os/exec"
 	"slices"
 	"sort"
 	"strings"
@@ -45,6 +44,11 @@ func (d *Daemon) shellEnv() map[string]string {
 			env[k] = v
 		}
 	}
+	for _, k := range platformEnv {
+		if v, ok := os.LookupEnv(k); ok {
+			env[k] = v
+		}
+	}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok && strings.HasPrefix(k, "LC_") {
 			env[k] = v
@@ -57,18 +61,6 @@ func (d *Daemon) shellEnv() map[string]string {
 	}
 	env["TERM"], env["COLORTERM"] = "xterm-256color", "truecolor"
 	return env
-}
-
-// shellArgv is the user's login shell: $SHELL -l, else /bin/bash -l.
-func shellArgv() []string {
-	sh := os.Getenv("SHELL")
-	if sh == "" || !strings.HasPrefix(sh, "/") {
-		sh = "/bin/bash"
-	}
-	if _, err := exec.LookPath(sh); err != nil {
-		sh = "/bin/bash"
-	}
-	return []string{sh, "-l"}
 }
 
 func shellOf(t *termv1.Terminal) *v1.Shell {

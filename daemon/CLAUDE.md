@@ -11,7 +11,7 @@ An agent's shell carries `AGENT_MESH_TOKEN` and `AGENT_MESH_STATE`: `check.sh` u
 ## Commands
 
 ```bash
-daemon/scripts/check.sh                      # the check, about a minute: buf lint and breaking, gen current, migration numbers unique and gapless, gofmt, go build, go vet -tests=false (no test, no test file compiled)
+daemon/scripts/check.sh                      # the check, about a minute: buf lint and breaking, gen current, migration numbers unique and gapless, gofmt, go build (linux and windows), go vet -tests=false (no test, no test file compiled)
 cd daemon && go test ./...                   # DEPRECATED old suite, by hand only (no check runs it; not kept passing)
 cd daemon && go test ./internal/daemon -run TestName   # one package, one test
 cd daemon && gofmt -w cmd internal e2e       # check.sh fails on unformatted code
@@ -30,6 +30,7 @@ Run `check.sh` (or the root `scripts/check.sh`) before you report a change here:
 
 ## Conventions
 
+- **Operating systems:** the daemon builds for Linux and Windows (`README.md`, "Windows"; macOS is being added). Code that is POSIX-wide goes in a `//go:build unix` file, Linux-only code (`/proc`, affinity, systemd) in `_linux.go`, Windows code in `_windows.go`, each OS file beside the portable one it serves; the portable file keeps the API callers use (`proc.Isolate`/`Group` for a process group or job, `proc.StartDetached`, `proc.ShellCommand`, `fsutil.LockFile`, `fsutil.IsExecutable`, `fsutil.PrivateSocket`). A new `syscall` call outside such a file breaks the Windows build step of `check.sh`.
 - **Generated code:** never edit `gen/` by hand; change the `.proto` and regenerate (`cd proto && buf generate`; it also writes each package's `FieldDocs`, the field comments `mesh help` shows, by `cmd/protoc-gen-flagdocs`). `check.sh` fails when it is stale.
 - **Who may call what** is pinned by `internal/registry/testdata/actors.golden`. Update it only with `-update` after reading its diff: a changed line changes an actor class's rights.
 - **State dirs:** a dev or test meshd always gets a temp state dir of its own (meshd has no default, so it can't land in a real one). Keep the path short: a unix socket path holds about 107 bytes, and meshd refuses a longer one. A test makes its state dir (and any dir a unix socket lives in) with `internal/testutil/shortdir` (`State(t)`, `New(t)`, `Make`), a short name under `/tmp`, never `t.TempDir()` (it carries the test's name, and with a long `TMPDIR` the socket path passes the limit); the suite passes with any `TMPDIR`. `check.sh` makes scratch dirs of its own (`TMPDIR` and `GOTMPDIR` under the caller's `TMPDIR`, else `/var/tmp`: on disk, not on the shared `/tmp` tmpfs; and a short one in `/tmp` named by `MESH_TEST_SHORT_TMP`, which `shortdir` follows) and removes them when it ends, also on a TERM or INT (bash runs the EXIT trap for those too, after the step running then finishes; a terminal host the tests started has a session of its own and ends by its `--max-lifetime`), so a killed gate leaves nothing on the `/tmp` tmpfs; a hand-run `go test` that was killed leaves its dirs, and the daemon and e2e `TestMain`s remove the old ones (`shortdir.Sweep`, three hours: the dirs `shortdir.Make` made, which hold a marker file, and the built-binaries dirs).

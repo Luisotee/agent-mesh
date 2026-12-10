@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeclaude stands in for Claude Code in tests. It takes the flags the Claude adapter passes (and, when
 // $FAKECLAUDE_ARGV_LOG is set, appends its argv there as one JSON line per launch, and likewise its environment
 // to $FAKECLAUDE_ENV_LOG), runs the

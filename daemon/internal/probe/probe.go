@@ -15,17 +15,13 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 )
 
 // ErrLoginNeeded is the CLI trying to open a browser (to log in) while it ran as a probe.
 var ErrLoginNeeded = errors.New("the CLI tried to open a browser to log in")
-
-// openers are the programs a CLI starts to show a page: the Linux ones, and the Windows ones a WSL host reaches
-// through its PATH. Each becomes a stub that records the attempt and fails.
-var openers = []string{"xdg-open", "wslview", "sensible-browser", "x-www-browser", "www-browser", "gnome-open",
-	"kde-open", "open", "firefox", "google-chrome", "chromium", "explorer.exe", "cmd.exe", "powershell.exe"}
 
 // dropped are the variables a probe never inherits: where a display or a Windows host would be found.
 var dropped = map[string]bool{"DISPLAY": true, "WAYLAND_DISPLAY": true, "WSL_INTEROP": true, "WSL_DISTRO_NAME": true,
@@ -42,8 +38,9 @@ type Spec struct {
 	Timeout time.Duration
 	// Use is for a CLI that serves (OpenCode 2's `opencode serve`): the probe is the call Use makes to it, not the
 	// process's exit. Use runs once the process has started and is given the process's pid (its process group and
-	// session too: the probe starts it with Setsid, so e.g. a socket's holder can be checked), and when it returns
-	// the process and everything it started are killed, and Run returns Use's error (the kill is no error). A
+	// session too: the probe starts it with Setsid, so e.g. a socket's holder can be checked; on Windows it is in a
+	// job object of its own), and when it returns the process and everything it started are killed, and Run returns
+	// Use's error (the kill is no error). A
 	// process that ends first ends Use's context, and its own error is returned.
 	Use func(ctx context.Context, pid int) error
 }
@@ -67,15 +64,8 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 		return nil, err
 	}
 	opened := filepath.Join(dir, "opened")
-	script := "#!/bin/sh\n: > '" + strings.ReplaceAll(opened, "'", `'\''`) + "'\nexit 1\n" // a ' in the path is closed, escaped, reopened
-	for _, name := range openers {
-		if err := os.WriteFile(filepath.Join(stubs, name), []byte(script), 0o700); err != nil {
-			return nil, err
-		}
-	}
-	// A stub that can't be run (a noexec mount) would let a lookup fall through to the real opener: not run at all.
-	if err := syscall.Access(filepath.Join(stubs, openers[0]), 1); err != nil {
-		return nil, fmt.Errorf("the probe's stub openers can't be run (is %s mounted noexec?): %w", filepath.Dir(stubs), err)
+	if err := writeStubs(stubs, opened); err != nil {
+		return nil, err
 	}
 	env := s.Env
 	if len(env) == 0 {
@@ -99,17 +89,14 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 	var stderr capped
 	cmd.Stdout = &out
 	cmd.Stderr = &stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // no controlling terminal, its own process group
-	cmd.Cancel = func() error {
-		if cmd.Process != nil {
-			return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		}
-		return nil
-	}
+	group := proc.Isolate(cmd, true) // no controlling terminal, a group of its own
+	cmd.Cancel = group.Kill
 	cmd.WaitDelay = 500 * time.Millisecond
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	group.Started()
+	defer group.Close()
 	done := make(chan struct{})
 	var mu sync.Mutex
 	reaped := false // once Wait has returned, its process group id may be someone else's: nothing is killed
@@ -124,7 +111,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 				if _, err := os.Stat(opened); err == nil {
 					mu.Lock()
 					if !reaped {
-						syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+						group.Kill()
 					}
 					mu.Unlock()
 					return
@@ -144,7 +131,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 			useDone <- err
 			mu.Lock()
 			if !reaped {
-				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+				group.Kill()
 			}
 			mu.Unlock()
 		}()
@@ -226,6 +213,6 @@ func Env(env []string, stubs string) []string {
 			keep = append(keep, p)
 		}
 	}
-	return append(out, "PATH="+strings.Join(append([]string{stubs}, keep...), ":"),
-		"BROWSER="+filepath.Join(stubs, "xdg-open"))
+	return append(out, "PATH="+strings.Join(append([]string{stubs}, keep...), string(os.PathListSeparator)),
+		"BROWSER="+filepath.Join(stubs, browserStub))
 }

@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeagy stands in for Antigravity CLI (`agy`) in tests. It supports `agy models`, logs argv
 // to $FAKEAGY_ARGV_LOG, checks `--settings` trustedWorkspaces, fires NO hooks at PTY startup, fires
 // SessionStart only on the first prompt of a fresh conversation (never on `--conversation` resume), runs

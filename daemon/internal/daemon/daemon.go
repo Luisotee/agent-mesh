@@ -476,7 +476,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chmod(sock, 0o600); err != nil {
+	if err := fsutil.PrivateSocket(sock); err != nil {
 		ul.Close()
 		return err
 	}

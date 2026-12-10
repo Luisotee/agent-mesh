@@ -29,14 +29,20 @@ func (m *multi) String() string     { return strings.Join(*m, ",") }
 func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
 func main() {
+	fsutil.EnsureHomeEnv()
 	// Secrets given in the environment are read and taken out of it first, before the login shell, git, gh or
 	// anything else meshd starts could inherit them, whether or not the flag that uses them is on.
+	// A supervisor passes them on to the meshd it starts, which takes them the same way.
+	secretEnv := envOf("AGENT_MESH_TAILSCALE_AUTH_KEY", "AGENT_MESH_RELAY_TOKEN",
+		"AGENT_MESH_TAILSCALE_AUTH_KEY_FILE", "AGENT_MESH_RELAY_TOKEN_FILE")
 	tsKeyEnv := takeEnv("AGENT_MESH_TAILSCALE_AUTH_KEY")
 	relayTokenEnv := takeEnv("AGENT_MESH_RELAY_TOKEN")
 	self, _ := os.Executable()
 	here := filepath.Dir(self)
 	state := flag.String("state", os.Getenv(client.StateEnv), "state dir (or $"+client.StateEnv+"); required")
-	tcp := flag.String("tcp", "", "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0")
+	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
+	superviseFlag := flag.Bool("supervise", false, "run meshd as a child and start it again when it exits 75 (a restart asked for) or crashes: the service manager where there is no systemd (the Windows logon task)")
+	logFile := flag.String("log-file", "", "with --supervise, write meshd's output to this file, size-capped with one older file kept (default <state>/meshd.log on Windows, stderr elsewhere)")
 	listen := flag.String("listen", os.Getenv("AGENT_MESH_LISTEN"), "opt-in TLS listen address for direct remote clients, e.g. :9443 (off by default)")
 	relayURL := flag.String("relay-url", os.Getenv("AGENT_MESH_RELAY_URL"), "self-hosted relay URL (for example https://relay.example.com)")
 	relayTCP := flag.String("relay-tcp", os.Getenv("AGENT_MESH_RELAY_TCP"), "relay raw TCP client address (for example relay.example.com:8443) for pairing payloads")
@@ -52,9 +58,9 @@ func main() {
 		"(tests: no orphan survives a killed test)")
 	termLaunch := flag.String("term-launch", string(termclient.LaunchDetached),
 		"how to start the terminal host when none answers: detached, systemd, external, or none (no agents)")
-	termBinary := flag.String("term-binary", filepath.Join(here, "mesh-term"), "mesh-term, for --term-launch detached")
+	termBinary := flag.String("term-binary", filepath.Join(here, "mesh-term"+exeSuffix), "mesh-term, for --term-launch detached")
 	termUnit := flag.String("term-unit", "agent-mesh-term.service", "the user unit, for --term-launch systemd")
-	mesh := flag.String("mesh", filepath.Join(here, "mesh"), "the mesh CLI: the agents' hooks run it, and its folder goes first on their PATH")
+	mesh := flag.String("mesh", filepath.Join(here, "mesh"+exeSuffix), "the mesh CLI: the agents' hooks run it, and its folder goes first on their PATH")
 	share := flag.String("share", filepath.Join(here, "..", "share"), "the daemon's protocol and skills (protocol/, skills/): agents get it as $"+client.ShareEnv+", their first doorbell names its protocol, and Claude agents load its skills; ignored when it isn't there")
 	worktrees := flag.String("worktrees", "", "where agents' worktrees go (default <state>/worktrees)")
 	policyFile := flag.String("policy-file", "", "bin/mesh's policy file (~/.config/agent-mesh.json): imported into the settings the first time meshd starts with this path (never read again; `mesh import-settings` re-applies it)")
@@ -64,6 +70,20 @@ func main() {
 	flag.Var(&bins, "cli", "kind=path of an agent CLI, e.g. claude=/usr/local/bin/claude (repeatable)")
 	flag.Var(&envs, "agent-env", "KEY=VALUE added to every agent's environment (repeatable)")
 	flag.Parse()
+	if *superviseFlag {
+		lf := *logFile
+		if lf == "" {
+			lf = defaultLogFile(*state)
+		}
+		// The state dir is made here, owner-only, before the log file's folder could make it with its parent's access.
+		if *state != "" {
+			if err := fsutil.EnsureDir(*state); err != nil {
+				fmt.Fprintln(os.Stderr, "meshd --supervise:", err)
+				os.Exit(1)
+			}
+		}
+		os.Exit(supervise(withoutFlag(os.Args[1:], "supervise"), lf, secretEnv))
+	}
 	// Agents run in worktrees: a relative path to the CLI would not lead anywhere there, nor name its folder.
 	if abs, err := filepath.Abs(*mesh); err == nil {
 		*mesh = abs
@@ -261,17 +281,6 @@ func startTailnet(state, hostName, tsHost string, port uint, controlURL, keyFile
 		AuthKey:    authKey,
 		Logger:     log,
 	})
-}
-
-// underServiceManager says whether a service manager started this meshd, and so will start it again: systemd sets
-// INVOCATION_ID, but everything the unit launches inherits it, so meshd started by hand from a terminal that descends from
-// a unit would exit and stay down. The parent must be systemd itself.
-func underServiceManager() bool {
-	if os.Getenv("INVOCATION_ID") == "" {
-		return false
-	}
-	comm, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", os.Getppid()))
-	return err == nil && strings.TrimSpace(string(comm)) == "systemd"
 }
 
 // stopDumpAfter is how long a stop may take before meshd writes every goroutine's stack to its log: under the

@@ -299,7 +299,7 @@ func (h *Host) serveWS(w http.ResponseWriter, r *http.Request) {
 					t.lastInput = time.Now()
 					t.mu.Unlock()
 				}
-				t.ptmx.Write(v.Input.Data)
+				t.pt.Write(v.Input.Data)
 			}
 		case *termv1.TermFrame_Resize:
 			t.resize(c, v.Resize.Cols, v.Resize.Rows)

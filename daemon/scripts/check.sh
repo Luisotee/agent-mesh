@@ -2,7 +2,7 @@
 # The check for proto/ and daemon/ (the repo runs no hosted CI): lint, format, generated code current, and compile of the
 # product code, in about a minute. It runs no test: the Go suites are deprecated (daemon/CLAUDE.md, "The old suites").
 #
-#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build, go vet (no test files)
+#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows), go vet (no test files)
 #   GATES_SCOPE=full daemon/scripts/check.sh   # even when the change cannot break the daemon part (scripts/gate-scope.sh)
 #
 # Toolchains are looked for on PATH, then in the user-local spots docs name: ~/.local/go and ~/.local/opt/buf.
@@ -77,6 +77,10 @@ fi
 
 step "go build"
 (cd "$daemon_dir" && go build ./...)
+
+step "go build (windows)"
+# The daemon runs natively on Windows too: keep it compiling there (product code only: go build compiles no test file).
+(cd "$daemon_dir" && GOOS=windows GOARCH=amd64 go build ./...)
 
 # Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only.
 step "go vet (no test files)"
