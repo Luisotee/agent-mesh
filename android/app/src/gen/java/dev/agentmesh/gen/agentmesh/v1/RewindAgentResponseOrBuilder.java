@@ -32,7 +32,7 @@ public interface RewindAgentResponseOrBuilder extends
 
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -41,7 +41,7 @@ public interface RewindAgentResponseOrBuilder extends
   java.lang.String getSessionId();
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>

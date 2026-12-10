@@ -1259,10 +1259,10 @@ type SessionInfo struct {
 	// which can differ from the one asked for when the TUI falls back to its default. Empty until a reply names one.
 	ServedModel  string
 	LimitMessage string
-	ResetIn       string
-	IsRate        bool
-	Evidence      string
-	ErrorText     string
+	ResetIn      string
+	IsRate       bool
+	Evidence     string
+	ErrorText    string
 	// UpdatedAt is when the open reply (Status "working") last changed: the later of its own row and its newest
 	// part's. A reply that stays open with this unchanged for minutes is stalled. Zero when the DB doesn't say.
 	UpdatedAt time.Time

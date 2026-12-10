@@ -89,7 +89,7 @@ public  final class RewindAgentResponse extends
   private java.lang.String sessionId_;
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -101,7 +101,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -114,7 +114,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -128,7 +128,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -139,7 +139,7 @@ public  final class RewindAgentResponse extends
   }
   /**
    * <pre>
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    * </pre>
    *
    * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -320,7 +320,7 @@ public  final class RewindAgentResponse extends
 
     /**
      * <pre>
-     * The conversation the agent reopens on.
+     * The conversation the agent reopens on (OpenCode keeps the one it had).
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -332,7 +332,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on.
+     * The conversation the agent reopens on (OpenCode keeps the one it had).
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -345,7 +345,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on.
+     * The conversation the agent reopens on (OpenCode keeps the one it had).
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -360,7 +360,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on.
+     * The conversation the agent reopens on (OpenCode keeps the one it had).
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
@@ -373,7 +373,7 @@ public  final class RewindAgentResponse extends
     }
     /**
      * <pre>
-     * The conversation the agent reopens on.
+     * The conversation the agent reopens on (OpenCode keeps the one it had).
      * </pre>
      *
      * <code>string session_id = 2 [json_name = "sessionId"];</code>
