@@ -445,7 +445,19 @@ func (p *pusher) replay(ctx context.Context) {
 			p.forget(q.ID)
 			continue
 		}
-		p.queue(q.DeviceID, pushJob{endpoint: q.Endpoint, keys: k, id: q.ID, msg: webpush.Message{Body: q.Body, TTL: ttl, Urgency: urgency, Topic: q.Topic}})
+		m := webpush.Message{Body: q.Body, TTL: ttl, Urgency: urgency, Topic: q.Topic}
+		if reg.Vapid {
+			// The VAPID header is short-lived, so it is made again, not kept.
+			if p.d.vapid == nil {
+				p.forget(q.ID)
+				continue
+			}
+			if m.Authorization, err = p.d.vapid.Authorization(reg.Endpoint, now); err != nil {
+				p.forget(q.ID)
+				continue
+			}
+		}
+		p.queue(q.DeviceID, pushJob{endpoint: q.Endpoint, keys: k, id: q.ID, msg: m})
 	}
 	if len(rows) > 0 {
 		p.d.log.Info("push: replayed the queue", "pushes", len(rows))
@@ -485,6 +497,9 @@ func (p *pusher) cancelWait(ctx context.Context, agent string) {
 	}
 	// A cancel is no notice and is not kept in the queue's dedupe, and it never counts as a wait.
 	for _, reg := range to {
+		if reg.Vapid {
+			continue // a browser must show something for every push it gets: a cancel would be a blank notification
+		}
 		m, err := p.pushMessage(reg, pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent, At: p.d.now().UnixMilli()}, false)
 		if err != nil {
 			continue
