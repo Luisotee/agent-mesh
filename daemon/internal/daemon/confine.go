@@ -289,7 +289,7 @@ var confineOffOnce sync.Once
 
 // confineAgent pins a newly launched non-root agent and its descendants to a CPU window (`worker_cpus`) and,
 // when `worker_memory_high` > 0, moves them into a transient systemd user scope. Errors are logged, never
-// returned.
+// returned. Both are Linux only: elsewhere there is no CPU affinity and no systemd, and the agent runs as it is.
 func (d *Daemon) confineAgent(ctx context.Context, pid int, startTicks uint64, name string) {
 	if pid <= 0 {
 		return
@@ -314,6 +314,9 @@ func (d *Daemon) confineAgent(ctx context.Context, pid int, startTicks uint64, n
 	}
 	cpuPct := int(cpuVal.(float64))
 	memHighMB := int64(memVal.(float64))
+	if !memoryScope {
+		memHighMB = 0 // the memory limit is a systemd scope: no other OS has one, so the agent runs unconfined
+	}
 	cpus := d.rt.cpus.pickWindow(d.rt.sys, cpuPct, pid, startTicks)
 	if len(cpus) == 0 && memHighMB <= 0 {
 		return // both off: skip /proc scan

@@ -4,6 +4,7 @@ import type { LocalCandidate, LocalFix } from '../../shared/api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useApp, useAppState } from '@/context'
+import { isMac } from '@/keys'
 import { cn } from '@/lib/utils'
 
 const STATE_LABEL: Record<LocalCandidate['state'], string> = {
@@ -21,7 +22,7 @@ const FIX_LABEL: Record<LocalFix, string> = {
 
 /** What a fix will do, said before the click. */
 const FIX_HINT: Record<LocalFix, string> = {
-  start: 'Runs systemctl --user enable --now agent-mesh.',
+  start: isMac ? 'Runs launchctl kickstart -k gui/<your id>/dev.agentmesh.meshd (the LaunchAgent install.sh set up).' : 'Runs systemctl --user enable --now agent-mesh.',
   'enable-listen': 'Adds a systemd drop-in that makes the daemon listen on 127.0.0.1:9443, and restarts it (running agents keep their terminals).',
 }
 

@@ -33,6 +33,8 @@ export interface LocalDeps {
   /** The `wsl.exe` to run (a test points it at a fake). */
   wslExe: string
   hostname: string
+  /** The user's id, for launchd's `gui/<uid>` domain on macOS (default: the process's). */
+  uid?: number
 }
 
 export function realDeps(): LocalDeps {
@@ -79,6 +81,8 @@ export function realDeps(): LocalDeps {
   }
 }
 
+/** The LaunchAgent install.sh loads on macOS (daemon/packaging/launchd). */
+const MAC_LABEL = 'dev.agentmesh.meshd'
 const INSTALL_COMMANDS = ['git clone https://github.com/Luisotee/agent-mesh', 'cd agent-mesh && ./install.sh']
 const LISTEN_ADDRESS = '127.0.0.1:9443'
 const SENTINEL = '@@MESH '
@@ -195,6 +199,11 @@ export class Local {
     return defaultStateDir(this.deps.env, this.deps.home)
   }
 
+  /** Whether the installed service can be started from here: systemd's user unit on Linux, the LaunchAgent on macOS. */
+  private canStartNative(): boolean {
+    return this.deps.platform === 'linux' || this.deps.platform === 'darwin'
+  }
+
   private async scanNative(): Promise<LocalCandidate[]> {
     const dir = this.stateDir()
     const label = 'This computer'
@@ -207,7 +216,7 @@ export class Local {
     }
     if (!isSocket) {
       const ran = existsSync(dir)
-      const canStart = this.deps.platform === 'linux' && ran
+      const canStart = this.canStartNative() && ran
       return [
         {
           id: 'native',
@@ -223,7 +232,7 @@ export class Local {
     }
     const host: StoredHost = { id: 'probe', name: label, kind: 'state-dir', path: dir }
     if (!(await this.deps.hello(host))) {
-      return [{ id: 'native', label, state: 'not-running', detail: `A daemon left its socket in ${dir} but doesn't answer: it isn't running (or this app can't read its device token).`, fixes: this.deps.platform === 'linux' ? ['start'] : [] }]
+      return [{ id: 'native', label, state: 'not-running', detail: `A daemon left its socket in ${dir} but doesn't answer: it isn't running (or this app can't read its device token).`, fixes: this.canStartNative() ? ['start'] : [] }]
     }
     return [{ id: 'native', label, state: 'ready', detail: `A daemon is running here (${dir}).`, fixes: [] }]
   }
@@ -349,8 +358,18 @@ export class Local {
     let r: RunResult
     if (id === 'native') {
       // Only `start` is ever offered natively.
-      r = await this.deps.run('systemctl', ['--user', 'enable', '--now', 'agent-mesh'], undefined, 30_000)
-      if (r.code !== 0) throw new Error('systemctl --user enable --now agent-mesh failed')
+      if (this.deps.platform === 'darwin') {
+        // The LaunchAgent install.sh wrote: start it (-k restarts a loaded one), or load it when it never was.
+        const target = `gui/${this.deps.uid ?? process.getuid?.() ?? 501}`
+        r = await this.deps.run('launchctl', ['kickstart', '-k', `${target}/${MAC_LABEL}`], undefined, 30_000)
+        if (r.code !== 0) {
+          r = await this.deps.run('launchctl', ['bootstrap', target, path.join(this.deps.home, 'Library', 'LaunchAgents', `${MAC_LABEL}.plist`)], undefined, 30_000)
+        }
+        if (r.code !== 0) throw new Error(`launchctl could not start ${MAC_LABEL}`)
+      } else {
+        r = await this.deps.run('systemctl', ['--user', 'enable', '--now', 'agent-mesh'], undefined, 30_000)
+        if (r.code !== 0) throw new Error('systemctl --user enable --now agent-mesh failed')
+      }
     } else {
       r = await this.deps.run(this.deps.wslExe, ['-d', id.slice('wsl:'.length), '-e', 'sh', '-l', '-s'], script, 60_000)
       const f = parseProbe(r.stdout.toString('utf8'))

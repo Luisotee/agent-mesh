@@ -17,6 +17,8 @@ import { systemAudioSupport } from './system-audio.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
 import { fetchLimited, sha256FileIs, verifyRelease } from './releasesig.js'
+import { macMenuTemplate } from './app-menu.js'
+import { startReleaseWatch } from './macupdate.js'
 import { followRelays } from './relay-follow.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
 import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
@@ -326,6 +328,8 @@ if (!app.requestSingleInstanceLock()) {
     await hosts.load()
     startRelayFollow()
     wire()
+    // macOS fills an unset menu with Electron's default, whose Close Window takes Cmd+W before the page: set one without it.
+    if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenuTemplate(app.name)))
     createWindow()
     startMetrics()
     appShell.start()
@@ -360,6 +364,16 @@ if (!app.requestSingleInstanceLock()) {
       unchanged: sha256FileIs,
       onQuit: (fn) => app.once('quit', (_e, code) => fn(code)),
     })
+    // macOS can't install an update itself (the app is not Developer ID signed): it says a release exists and opens its page.
+    startReleaseWatch({
+      packaged: app.isPackaged,
+      isolated: !!userData,
+      platform: process.platform,
+      current: app.getVersion(),
+      fetchJson: async (url) => JSON.parse(Buffer.from(await fetchLimited(url, 1 << 20, net.fetch)).toString('utf8')),
+      notify: (r) => appShell.notifyRelease(r.version, () => void shell.openExternal(r.url)),
+      log: (m) => console.warn(m),
+    })
   })
   // A second launch (another link clicked) reaches this running app; macOS opens links through this event instead.
   app.on('second-instance', (_e, argv) => {
@@ -370,5 +384,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault()
     offerLink(openedLink(url))
   })
+  // macOS: a click on the Dock icon brings back a window hidden to the tray.
+  app.on('activate', () => appShell.show())
   app.on('window-all-closed', () => app.quit())
 }

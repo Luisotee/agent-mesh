@@ -693,7 +693,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "housekeeping.vacuum_days", Label: "Compact the database every (days)", Group: GroupAgents, Advanced: true, Type: Int, Default: 7.0,
 			Summary: "every day the database's write-ahead log is truncated, and every this many days the database is rewritten without the pages deleted rows left (it holds writes for about a second); 0 does neither"},
 		Leaf{Key: "housekeeping.journal_days", Label: "Keep the user journal for (days)", Group: GroupAgents, Advanced: true, Type: Int, Default: 14.0,
-			Summary: "once a week `journalctl --user --vacuum-time` drops the user journal (the daemon's own log among it) older than this; the system journal is the system's, not touched; 0 never"},
+			Summary: "once a week `journalctl --user --vacuum-time` drops the user journal (the daemon's own log among it) older than this; the system journal is the system's, not touched; 0 never. On macOS, where there is no journal, any log file of the LaunchAgent over 64 MB is emptied weekly instead"},
 		Leaf{Key: "housekeeping.disk_budget_gb", Label: "Disk budget for agent-mesh (GB)", Group: GroupLimits, Type: Int, Default: 30.0,
 			Summary: "a soft target: `mesh disk` and the apps show what agent-mesh keeps against it, and the user gets one info when it is still over after a daily pass. It decides nothing: every rule removes by age or state, whatever the total; 0 shows no target"},
 		Leaf{Key: "housekeeping.disk_alert_percent", Label: "Warn when the disk is this full (%)", Group: GroupLimits, Type: Percent, Default: 80.0,
@@ -894,9 +894,9 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "memory_pressure_max", Label: "Memory pressure limit", Group: GroupLimits, Advanced: true, Type: Percent, Default: 10.0,
 			Summary: "no agent starts while the memory pressure (full avg60) is over this percent; 0 turns the guard off"},
 		Leaf{Key: "worker_cpus", Label: "CPU share per agent", Group: GroupLimits, Advanced: true, Type: Percent, Default: 25.0,
-			Summary: "percent of the machine's CPU cores each launched agent may use (at least one); 0 or 100 turns the cap off"},
+			Summary: "percent of the machine's CPU cores each launched agent may use (at least one); 0 or 100 turns the cap off. Linux only: macOS has no CPU affinity, so agents there are never pinned"},
 		Leaf{Key: "worker_memory_high", Label: "Memory throttle per agent", Group: GroupLimits, Advanced: true, Type: Int, Default: 0.0,
-			Summary: "MB above which each launched agent is throttled in a transient systemd user scope (MemoryHigh); 0 turns the scope off"},
+			Summary: "MB above which each launched agent is throttled in a transient systemd user scope (MemoryHigh); 0 turns the scope off. Linux only: macOS has no such scope"},
 		Leaf{Key: "limits.auto", Label: "At a usage limit", Group: GroupLimits, Type: String, Default: "switch", Choices: []string{"off", "continue", "switch"},
 			Summary: "what the daemon does for an agent stopped at a usage limit: switch moves it to the next model of its chain " +
 				"that has quota left when the limit is its model's, and (with continue) reopens it on the same model once the " +

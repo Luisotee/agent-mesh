@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install (or --uninstall) agent-mesh for the current user: builds the daemon (meshd, mesh-term and the `mesh` CLI)
-# into ~/.local/lib/agent-mesh, installs and starts its systemd user units, links `mesh`, the protocol and the
+# into ~/.local/lib/agent-mesh, installs and starts its systemd user units (on macOS, its launchd LaunchAgents), links `mesh`, the protocol and the
 # skills into place, and adds a marked block to the Claude Code and agy global rule files. Safe to re-run: it
 # upgrades the daemon, refreshes the PATH its units hold, and re-points the links (an install of the old,
 # herdr-based `bin/mesh` is replaced the same way).
@@ -50,6 +50,10 @@ HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an 
 DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # bin/ (meshd, mesh-term, mesh) and share/ (protocol, skills), copied, not linked
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 DAEMON_UNITS=(agent-mesh.service agent-mesh-term.service)
+LAUNCH_DIR="$HOME/Library/LaunchAgents"  # macOS: the same two services as launchd LaunchAgents, by label
+LAUNCH_LABELS=(dev.agentmesh.meshd dev.agentmesh.term)
+LAUNCH_LOGS="$HOME/Library/Logs/agent-mesh"
+case "$(uname -s)" in Darwin) MACOS=1 SERVICE_DIR=launchd ;; *) MACOS=0 SERVICE_DIR=systemd ;; esac
 DAEMON_BINS=(meshd mesh-term mesh)  # built from daemon/cmd/<name>
 # --tailscale needs these (daemon/internal/tailnet.BuildTags): no tsnet log upload, no Tailscale peerapi on the node
 DAEMON_TAGS=ts_omit_logtail,ts_omit_peerapiserver
@@ -216,15 +220,25 @@ OPENCODE_GUIDANCE_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-m
 # (a token kept in ~/.config/agent-mesh, which links into share/protocol). share/.shipped lists each file an install
 # shipped, so keep_user_files carries every other file of the old tree into the new one, and uninstall removes only
 # the listed ones. With no old list (an install from before it) every file the new tree lacks is carried and named.
-# The files and links under a folder, relative, one per line, in bash alone (the installer may run with a bare PATH).
-tree_files() {
-  local dir="$1" f
-  shopt -s globstar dotglob nullglob
-  for f in "$dir"/**; do
-    if [[ -L "$f" || -f "$f" ]]; then printf '%s\n' "${f#"$dir"/}"; fi
+# The files and links under a folder, relative, one per line, in bash alone (the installer may run with a bare PATH, and on
+# macOS with bash 3.2, which has no globstar).
+walk_files() { # walk_files <root> <relative folder>: the files and links under it, recursing into real folders only
+  local root="$1" rel="$2" f name
+  for f in "$root${rel:+/$rel}"/*; do
+    name="${f##*/}"
+    if [[ -L "$f" || -f "$f" ]]; then printf '%s\n' "${rel:+$rel/}$name"
+    elif [[ -d "$f" ]]; then walk_files "$root" "${rel:+$rel/}$name"; fi
   done
-  shopt -u globstar dotglob nullglob
 }
+tree_files() ( shopt -s dotglob nullglob; walk_files "$1" "" )
+walk_dirs() { # walk_dirs <folder>: the folder, then the real folders under it, parents first
+  local f
+  printf '%s\n' "$1"
+  for f in "$1"/*; do
+    if [[ -d "$f" && ! -L "$f" ]]; then walk_dirs "$f"; fi
+  done
+}
+tree_dirs() ( shopt -s dotglob nullglob; walk_dirs "$1" )
 write_shipped() { tree_files "$1" | grep -vxF .shipped > "$1/.shipped" || true; }
 keep_user_files() {
   local old="$1" new="$2" f rel
@@ -268,15 +282,88 @@ unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own i
   printf '[Service]\nEnvironment="PATH=%s"\n' "$path_value"
 }
 
+systemd_install() { # systemd_install <unit source folder>: the two user units and their PATH drop-ins, then start meshd
+  local unit_src="$1" unit
+  mkdir -p "$UNIT_DIR"
+  for unit in "${DAEMON_UNITS[@]}"; do
+    [[ "$unit" != agent-mesh-term.service ]] || same "$unit_src/$unit" "$UNIT_DIR/$unit" || TERM_CHANGED=1
+    cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
+    mkdir -p "$UNIT_DIR/$unit.d"
+    unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
+    if [[ "$unit" == agent-mesh-term.service ]]; then
+      same "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf" || TERM_CHANGED=1
+    fi
+    mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
+    echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
+  done
+  if use_systemctl; then
+    # restart, not just start: an upgrade runs the new meshd (the terminal host stays up, and its terminals with it)
+    if systemctl --user daemon-reload && systemctl --user enable agent-mesh.service >/dev/null \
+        && systemctl --user restart agent-mesh.service; then
+      echo "meshd is running (systemctl --user status agent-mesh.service); state is in ~/.local/state/agent-mesh-daemon"
+    else
+      echo "warning: systemctl --user could not start agent-mesh.service (no user session?): the files are installed; start it with 'systemctl --user enable --now agent-mesh.service'" >&2
+    fi
+  elif has systemctl; then
+    echo "note: HOME ($HOME) is not your home, so the live user units were left alone: start meshd yourself (meshd --state <a state dir>)" >&2
+  else
+    echo "note: systemctl is not on PATH: start meshd yourself (meshd --state ~/.local/state/agent-mesh-daemon)" >&2
+  fi
+}
+
+launchd_render() { # launchd_render <template> <output>: the plist with this user's HOME and this shell's PATH in it
+  python3 - "$1" "$2" "$HOME" "$PATH" <<'PY'
+import sys
+from xml.sax.saxutils import escape
+src, dst, home, path = sys.argv[1:5]
+text = open(src, encoding="utf-8").read().replace("@HOME@", escape(home)).replace("@PATH@", escape(path))
+open(dst, "w", encoding="utf-8").write(text)
+PY
+}
+
+launchd_install() { # launchd_install <plist source folder>: the two LaunchAgents, then (re)start meshd
+  local src="$1" label uid plist
+  uid="$(id -u)"
+  mkdir -p "$LAUNCH_DIR" "$LAUNCH_LOGS" || return 1
+  for label in "${LAUNCH_LABELS[@]}"; do
+    plist="$LAUNCH_DIR/$label.plist"
+    launchd_render "$src/$label.plist" "$plist.new" \
+      || { echo "install.sh: python3 is needed to write the LaunchAgent plists; nothing was started" >&2; rm -f "$plist.new"; return 1; }
+    if [[ "$label" == dev.agentmesh.term ]]; then same "$plist.new" "$plist" || TERM_CHANGED=1; fi
+    mv -f "$plist.new" "$plist" || return 1
+    echo "installed $plist"
+  done
+  if has launchctl; then
+    # The terminal host is only loaded when it isn't (a loaded one keeps its terminals); meshd is booted out and in again,
+    # which restarts it on the new binary and plist.
+    launchctl enable "gui/$uid/dev.agentmesh.term" >/dev/null 2>&1 || true
+    launchctl enable "gui/$uid/dev.agentmesh.meshd" >/dev/null 2>&1 || true
+    launchctl print "gui/$uid/dev.agentmesh.term" >/dev/null 2>&1 \
+      || launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.term.plist" 2>/dev/null || true
+    launchctl bootout "gui/$uid/dev.agentmesh.meshd" >/dev/null 2>&1 || true
+    # bootout can return before the label is free, and a bootstrap then fails with an I/O error: wait for it to go
+    for _ in 1 2 3 4 5 6 7 8 9 10; do launchctl print "gui/$uid/dev.agentmesh.meshd" >/dev/null 2>&1 || break; sleep 0.5; done
+    if launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.meshd.plist" 2>/dev/null \
+        || { sleep 1; launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.meshd.plist"; }; then
+      echo "meshd is running (launchctl print gui/$uid/dev.agentmesh.meshd); its log is $LAUNCH_LOGS/meshd.log, its state ~/.local/state/agent-mesh-daemon"
+    else
+      echo "warning: launchctl could not load dev.agentmesh.meshd (no login session, e.g. over ssh?): the files are installed; load it with 'launchctl bootstrap gui/$uid $LAUNCH_DIR/dev.agentmesh.meshd.plist'" >&2
+    fi
+  else
+    echo "note: launchctl is not on PATH: start meshd yourself (meshd --state ~/.local/state/agent-mesh-daemon)" >&2
+  fi
+}
+
 daemon_install() {
-  local go stage unit created=() d
+  local go stage unit d created
+  created=()
   # A release archive is a prebuilt tree: bin/, share/, packaging/ and rules/ at the root, no daemon/cmd to
   # build from. It installs the same way, with no Go on the host.
   local prebuilt=0
   if [[ ! -d "$REPO/daemon/cmd" && -x "$REPO/bin/mesh" ]]; then
     prebuilt=1
     local need
-    for need in share/protocol share/skills packaging/systemd; do
+    for need in share/protocol share/skills "packaging/$SERVICE_DIR"; do
       [[ -d "$REPO/$need" ]] || { echo "install.sh: $REPO/$need is missing; nothing was changed" >&2; return 1; }
     done
   else
@@ -286,15 +373,15 @@ daemon_install() {
       [[ -d "$REPO/daemon/$need" ]] || { echo "install.sh: $REPO/daemon/$need is missing; nothing was changed" >&2; return 1; }
     done
   fi
-  local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/systemd"
-  if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/systemd"; fi
+  local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/$SERVICE_DIR"
+  if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/$SERVICE_DIR"; fi
   has claude || has agy || has opencode || echo "warning: neither Claude Code (claude), agy nor OpenCode (opencode) is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
   # The folders this run creates are removed again if it fails before installing anything.
   d="$DAEMON_LIB"
   while [[ ! -d "$d" ]]; do created+=("$d"); d="$(dirname "$d")"; done
   mkdir -p "$DAEMON_LIB"
   stage="$(mktemp -d "$DAEMON_LIB/.stage.XXXXXX")"
-  trap 'rm -rf "$stage"; for d in "${created[@]}"; do rmdir "$d" 2>/dev/null || true; done' RETURN
+  trap 'rm -rf "$stage"; for d in ${created[@]+"${created[@]}"}; do rmdir "$d" 2>/dev/null || true; done' RETURN
   # Everything is ready before anything is replaced: a failed build or copy leaves the installed daemon as it was.
   mkdir -p "$stage/bin"
   if [[ "$prebuilt" == 1 ]]; then
@@ -328,9 +415,10 @@ daemon_install() {
     || { echo "install.sh: keeping the files in $DAEMON_LIB/share that agent-mesh doesn't ship failed; nothing was changed" >&2; return 1; }
   mkdir -p "$DAEMON_LIB/bin"
   # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
-  local term_changed=0 had_term=0
+  local had_term=0
+  TERM_CHANGED=0
   [[ ! -e "$DAEMON_LIB/bin/mesh-term" ]] || had_term=1
-  same "$stage/bin/mesh-term" "$DAEMON_LIB/bin/mesh-term" || term_changed=1
+  same "$stage/bin/mesh-term" "$DAEMON_LIB/bin/mesh-term" || TERM_CHANGED=1
   for b in "${DAEMON_BINS[@]}"; do mv -f "$stage/bin/$b" "$DAEMON_LIB/bin/$b"; done
   echo "installed ${DAEMON_BINS[*]} in $DAEMON_LIB/bin"
   rm -rf "$DAEMON_LIB/share.old"
@@ -338,34 +426,19 @@ daemon_install() {
   mv "$stage/share" "$DAEMON_LIB/share"
   rm -rf "$DAEMON_LIB/share.old"
   echo "installed $DAEMON_LIB/share"
-  mkdir -p "$UNIT_DIR"
-  for unit in "${DAEMON_UNITS[@]}"; do
-    [[ "$unit" != agent-mesh-term.service ]] || same "$unit_src/$unit" "$UNIT_DIR/$unit" || term_changed=1
-    cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
-    mkdir -p "$UNIT_DIR/$unit.d"
-    unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
-    if [[ "$unit" == agent-mesh-term.service ]]; then
-      same "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf" || term_changed=1
-    fi
-    mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
-    echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
-  done
-  if use_systemctl; then
-    # restart, not just start: an upgrade runs the new meshd (the terminal host stays up, and its terminals with it)
-    if systemctl --user daemon-reload && systemctl --user enable agent-mesh.service >/dev/null \
-        && systemctl --user restart agent-mesh.service; then
-      echo "meshd is running (systemctl --user status agent-mesh.service); state is in ~/.local/state/agent-mesh-daemon"
-    else
-      echo "warning: systemctl --user could not start agent-mesh.service (no user session?): the files are installed; start it with 'systemctl --user enable --now agent-mesh.service'" >&2
-    fi
-  elif has systemctl; then
-    echo "note: HOME ($HOME) is not your home, so the live user units were left alone: start meshd yourself (meshd --state <a state dir>)" >&2
+  if [[ "$MACOS" == 1 ]]; then
+    launchd_install "$unit_src" || return 1
   else
-    echo "note: systemctl is not on PATH: start meshd yourself (meshd --state ~/.local/state/agent-mesh-daemon)" >&2
+    systemd_install "$unit_src"
   fi
-  if [[ "$term_changed" == 1 && "$had_term" == 1 ]]; then
-    echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
-      "apply them with 'systemctl --user restart agent-mesh-term.service' (it ends every running agent's terminal)" >&2
+  if [[ "$TERM_CHANGED" == 1 && "$had_term" == 1 ]]; then
+    if [[ "$MACOS" == 1 ]]; then
+      echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
+        "apply them with 'launchctl kickstart -k gui/$(id -u)/dev.agentmesh.term' (it ends every running agent's terminal)" >&2
+    else
+      echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
+        "apply them with 'systemctl --user restart agent-mesh-term.service' (it ends every running agent's terminal)" >&2
+    fi
   fi
   echo "daemon installed. Re-run install.sh to upgrade it or to refresh the PATH its units hold."
 }
@@ -409,15 +482,14 @@ remove_shipped() {
   while IFS= read -r rel; do rm -f -- "$dir/$rel"; done < "$dir/.shipped"
   rm -f "$dir/.shipped"
   left=$(tree_files "$dir")
-  shopt -s globstar dotglob nullglob
-  local i dirs=("$dir"/ "$dir"/**/)  # deepest first: a folder is removed once its children are
-  shopt -u globstar dotglob nullglob
-  for ((i = ${#dirs[@]} - 1; i >= 0; i--)); do rmdir "${dirs[i]}" 2>/dev/null || true; done
+  local i d dirs=()
+  while IFS= read -r d; do dirs+=("$d"); done < <(tree_dirs "$dir")
+  for ((i = ${#dirs[@]} - 1; i >= 0; i--)); do rmdir "${dirs[i]}" 2>/dev/null || true; done  # deepest first: a folder is removed once its children are
   [[ -z "$left" ]] || echo "note: left the files agent-mesh doesn't ship (yours) in $dir/: ${left//$'\n'/, }" >&2
 }
 
 daemon_uninstall() {
-  local unit b
+  local unit b label
   if use_systemctl; then
     systemctl --user disable --now "${DAEMON_UNITS[@]}" >/dev/null 2>&1 || true
   fi
@@ -426,6 +498,10 @@ daemon_uninstall() {
     rmdir "$UNIT_DIR/$unit.d" 2>/dev/null || true
   done
   if use_systemctl; then systemctl --user daemon-reload || true; fi
+  for label in "${LAUNCH_LABELS[@]}"; do  # macOS: stop and unload each LaunchAgent, then remove its plist
+    if has launchctl; then launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true; fi
+    rm -f "$LAUNCH_DIR/$label.plist"
+  done
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true

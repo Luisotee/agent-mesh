@@ -57,9 +57,9 @@ func main() {
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long, and start mesh-term with the same "+
 		"(tests: no orphan survives a killed test)")
 	termLaunch := flag.String("term-launch", string(termclient.LaunchDetached),
-		"how to start the terminal host when none answers: detached, systemd, external, or none (no agents)")
+		"how to start the terminal host when none answers: detached, systemd, launchd, external, or none (no agents)")
 	termBinary := flag.String("term-binary", filepath.Join(here, "mesh-term"+exeSuffix), "mesh-term, for --term-launch detached")
-	termUnit := flag.String("term-unit", "agent-mesh-term.service", "the user unit, for --term-launch systemd")
+	termUnit := flag.String("term-unit", "agent-mesh-term.service", "the user unit for --term-launch systemd, the LaunchAgent label for launchd")
 	mesh := flag.String("mesh", filepath.Join(here, "mesh"+exeSuffix), "the mesh CLI: the agents' hooks run it, and its folder goes first on their PATH")
 	share := flag.String("share", filepath.Join(here, "..", "share"), "the daemon's protocol and skills (protocol/, skills/): agents get it as $"+client.ShareEnv+", their first doorbell names its protocol, and Claude agents load its skills; ignored when it isn't there")
 	worktrees := flag.String("worktrees", "", "where agents' worktrees go (default <state>/worktrees)")

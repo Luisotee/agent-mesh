@@ -1,12 +1,13 @@
+//go:build linux
+
 package proc
 
 import (
-	"errors"
+	"bytes"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // stat returns /proc/<pid>/stat from field 3 on: fields[0] is field 3 (state), so field n is fields[n-3].
@@ -28,144 +29,43 @@ func stat(pid int) ([]string, error) {
 	return fields, nil
 }
 
-// StartTicks is a process's start time in clock ticks since boot (/proc/<pid>/stat field 22).
-func StartTicks(pid int) (uint64, error) {
+// readStat is one process from /proc/<pid>/stat (fields: state, ppid, pgrp, session, tty_nr, ... starttime).
+func readStat(pid int) (procStat, error) {
 	f, err := stat(pid)
 	if err != nil {
-		return 0, err
+		return procStat{}, err
 	}
-	return strconv.ParseUint(f[19], 10, 64)
+	ppid, err1 := strconv.Atoi(f[1])
+	pgrp, err2 := strconv.Atoi(f[2])
+	sid, err3 := strconv.Atoi(f[3])
+	tty, err4 := strconv.ParseUint(f[4], 10, 64)
+	start, err5 := strconv.ParseUint(f[19], 10, 64)
+	for _, e := range []error{err1, err2, err3, err4, err5} {
+		if e != nil {
+			return procStat{}, fmt.Errorf("unparseable /proc/%d/stat: %w", pid, e)
+		}
+	}
+	return procStat{pid: pid, ppid: ppid, pgrp: pgrp, session: sid, state: f[0][0], tty: tty, start: start}, nil
 }
 
-// TTY is a process's controlling terminal (field 7, tty_nr); 0 for none.
-func TTY(pid int) (uint64, error) {
-	f, err := stat(pid)
-	if err != nil {
-		return 0, err
-	}
-	return strconv.ParseUint(f[4], 10, 64)
-}
-
-// groupOnTTY reports whether some live process is in process group pgid on terminal tty: then pgid is
-// still our group, even with its leader gone (the kernel doesn't reuse a pid that names a live group).
-func groupOnTTY(pgid int, tty uint64) bool { return GroupAlive(pgid, tty) }
-
-// GroupAlive reports whether a process of group pgid runs on terminal tty.
-func GroupAlive(pgid int, tty uint64) bool {
-	if tty == 0 {
-		return false
-	}
+// allStats reads every process visible in /proc; one that exits mid-scan is skipped.
+func allStats() []procStat {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		return false
+		return nil
 	}
-	want := strconv.Itoa(pgid)
+	var out []procStat
 	for _, e := range entries {
 		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
+		if err != nil || pid <= 0 {
 			continue
 		}
-		f, err := stat(pid)
-		if err == nil && f[2] == want && f[4] == strconv.FormatUint(tty, 10) {
-			return true
+		if s, err := readStat(pid); err == nil {
+			out = append(out, s)
 		}
 	}
-	return false
+	return out
 }
-
-// Same reports whether pid still is the process that started at startTicks.
-func Same(pid int, startTicks uint64) bool {
-	t, err := StartTicks(pid)
-	return err == nil && t == startTicks
-}
-
-// SignalGroup signals the process group pid leads, after checking it is still ours: its leader is the
-// recorded process, or, once the leader exited, a member of the group still runs on the group's terminal.
-func SignalGroup(pid int, startTicks, tty uint64, sig syscall.Signal) error {
-	if pid <= 1 || !(Same(pid, startTicks) || groupOnTTY(pid, tty)) {
-		return ErrGone
-	}
-	if err := syscall.Kill(-pid, sig); err != nil {
-		if errors.Is(err, syscall.ESRCH) {
-			return ErrGone
-		}
-		return err
-	}
-	return nil
-}
-
-// SignalSession signals the processes of the session pid leads that run on terminal tty and are not in the leader's own
-// process group: a shell's background jobs, which a shell with job control puts in groups of their own. Ending a terminal
-// reaches them this way and not only through the shell passing the signal on: a bash that gets SIGHUP in the moment after
-// it ran a command (before it is back at its prompt) was seen to exit without telling its jobs. Call it before signalling
-// the group: once the leader has gone the session has no terminal any more (tty_nr 0) and nothing matches. The kernel
-// doesn't reuse a pid that names a live session, so a session of this pid on this terminal is ours.
-func SignalSession(pid int, tty uint64, sig syscall.Signal) {
-	if pid <= 1 || tty == 0 {
-		return
-	}
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return
-	}
-	sid, term := strconv.Itoa(pid), strconv.FormatUint(tty, 10)
-	for _, e := range entries {
-		p, err := strconv.Atoi(e.Name())
-		if err != nil || p <= 1 {
-			continue
-		}
-		// fields: state, ppid, pgrp, session, tty_nr
-		if f, err := stat(p); err == nil && f[3] == sid && f[4] == term && f[2] != sid {
-			_ = syscall.Kill(p, sig)
-		}
-	}
-}
-
-// SignalSessionMembers signals every process of session sid but its leader, by the session id alone, and returns how
-// many it signalled (none when the pid is a live process other than the leader of start time startTicks). It is for the moments after a terminal's end was signalled: a job still between fork and exec then
-// runs its shell's signal handler, which swallows a SIGHUP, and a session whose leader has gone has no terminal any
-// more (tty_nr 0), so SignalSession matches nothing. The kernel doesn't reuse a pid that names a live session, so a
-// process of session sid is the terminal's own.
-func SignalSessionMembers(sid int, startTicks uint64, sig syscall.Signal) int {
-	if sid <= 1 {
-		return 0
-	}
-	// The pid names a live process that is not the leader that was recorded: the pid was reused, and a session of it
-	// is not the terminal's.
-	if t, err := StartTicks(sid); err == nil && t != startTicks {
-		return 0
-	}
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return 0
-	}
-	want, n := strconv.Itoa(sid), 0
-	for _, e := range entries {
-		p, err := strconv.Atoi(e.Name())
-		if err != nil || p <= 1 || p == sid {
-			continue
-		}
-		// fields: state, ppid, pgrp, session
-		if f, err := stat(p); err == nil && f[3] == want && f[0] != "Z" {
-			if syscall.Kill(p, sig) == nil {
-				n++
-			}
-		}
-	}
-	return n
-}
-
-// Signal signals one process, after checking pid is still the recorded process.
-func Signal(pid int, startTicks uint64, sig syscall.Signal) error {
-	if pid <= 1 || !Same(pid, startTicks) {
-		return ErrGone
-	}
-	return syscall.Kill(pid, sig)
-}
-
-// ClockTicks is the kernel's USER_HZ: the unit of the CPU times in /proc/<pid>/stat (100 on every Linux the
-// daemon runs on).
-const ClockTicks = 100
 
 // Usage is a process's resident memory in kB (/proc/<pid>/statm) and the CPU time it has used, user plus system,
 // in clock ticks (/proc/<pid>/stat fields 14 and 15), with that of the children it has waited for (fields 16 and
@@ -198,15 +98,6 @@ func Usage(pid int) (rssKB, cpuTicks uint64, err error) {
 	return pages * uint64(os.Getpagesize()) / 1024, ticks, nil
 }
 
-// PPID is a process's parent (/proc/<pid>/stat field 4).
-func PPID(pid int) (int, error) {
-	f, err := stat(pid)
-	if err != nil {
-		return 0, err
-	}
-	return strconv.Atoi(f[1])
-}
-
 // Environ is the environment a process started with (/proc/<pid>/environ): a process of the same user reads it.
 func Environ(pid int) (map[string]string, error) {
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
@@ -220,4 +111,86 @@ func Environ(pid int) (map[string]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// Cmdline is a process's argument vector (/proc/<pid>/cmdline).
+func Cmdline(pid int) ([]string, error) {
+	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+	if err != nil {
+		return nil, err
+	}
+	return splitArgv(raw), nil
+}
+
+func splitArgv(raw []byte) []string {
+	var argv []string
+	for _, part := range bytes.Split(raw, []byte{0}) {
+		if len(part) > 0 {
+			argv = append(argv, string(part))
+		}
+	}
+	return argv
+}
+
+// Table reads the processes visible in /proc in one pass. A process that exits mid-scan is skipped; one whose
+// cwd cannot be read has Cwd "".
+func Table() ([]Info, error) {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil, err
+	}
+	var table []Info
+	for _, e := range entries {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil || pid <= 0 {
+			continue
+		}
+		s, err := readStat(pid)
+		if err != nil {
+			continue
+		}
+		rawCmd, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		if err != nil {
+			continue
+		}
+		cwd, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
+		table = append(table, Info{PID: pid, PPID: s.ppid, TTY: s.tty, Argv: splitArgv(rawCmd), Cwd: cwd, StartTicks: s.start})
+	}
+	return table, nil
+}
+
+// TaskIDs returns a process's thread IDs (/proc/<pid>/task); falls back to []int{pid} when unreadable.
+func TaskIDs(pid int) []int {
+	entries, err := os.ReadDir(fmt.Sprintf("/proc/%d/task", pid))
+	if err != nil {
+		return []int{pid}
+	}
+	tids := make([]int, 0, len(entries))
+	for _, e := range entries {
+		if tid, err := strconv.Atoi(e.Name()); err == nil && tid > 0 {
+			tids = append(tids, tid)
+		}
+	}
+	if len(tids) == 0 {
+		return []int{pid}
+	}
+	return tids
+}
+
+// Argvs is the argument vector of every process visible in /proc (a process that exits mid-scan, or has none, is left out).
+func Argvs() [][]string {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil
+	}
+	var out [][]string
+	for _, e := range entries {
+		if _, err := strconv.Atoi(e.Name()); err != nil {
+			continue
+		}
+		if b, err := os.ReadFile("/proc/" + e.Name() + "/cmdline"); err == nil && len(b) > 0 {
+			out = append(out, splitArgv(b))
+		}
+	}
+	return out
 }
