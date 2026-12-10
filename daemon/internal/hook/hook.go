@@ -1,7 +1,8 @@
 // Package hook is what a CLI's hook runs (`mesh hook <kind> <event>`): it reports the hook to the daemon,
 // finding the daemon's address at call time, and spools the report while the daemon is down. It never fails
-// the CLI: whatever happens, the hook exits 0 and prints nothing (but a PreToolUse denial, and the reminder a Claude
-// SessionStart prints for a session that started again).
+// the CLI: whatever happens, the hook exits 0 and prints nothing (but a PreToolUse denial, the reminder a Claude
+// SessionStart prints for a session that started again, and the reminder an OpenCode compaction prints for its plugin
+// to add to the session's next system prompt).
 package hook
 
 import (
@@ -211,8 +212,11 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
 	}
-	if reply != "" && o.Event == "SessionStart" && o.Stdout != nil {
-		fmt.Fprintln(o.Stdout, reply) // Claude adds a SessionStart hook's output to the session
+	// Claude adds a SessionStart hook's output to the session; the OpenCode plugin reads a compaction's output and adds
+	// it to the session's next system prompt.
+	if reply != "" && o.Stdout != nil &&
+		(o.Kind == claude.Kind && o.Event == "SessionStart" || o.Kind == opencode.Kind && o.Event == "compacted") {
+		fmt.Fprintln(o.Stdout, reply)
 	}
 	return nil
 }

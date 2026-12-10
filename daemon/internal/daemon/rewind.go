@@ -3,29 +3,35 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// RewindAgent takes an agent's conversation back to before one of its prompts, as Claude Code's Esc Esc does for the
-// conversation: a copy of its session cut before that prompt is written under a new id (`claude.CutSession`), the
-// agent's session becomes the copy, and the agent is reopened on it by the usual reopen (the same agent, model,
-// effort and worktree, `--resume <copy>`), or revived on it when it had stopped. The files, the commits and the mesh
-// messages sent since stay as they are; the old session is kept on disk.
+// RewindAgent takes an agent's conversation back to before one of its prompts: Claude Code's Esc Esc, or OpenCode's
+// `/undo` typed once per prompt from the chosen one on. A Claude session is cut before the prompt (`claude.CutSession`)
+// and the agent reopened on the copy (or revived on it); its files, commits and the mesh messages sent since stay as
+// they are, and the old session is kept on disk. OpenCode keeps its session: each `/undo` reverts the latest message
+// and restores its files, and the prompt text comes back to the composer; a stopped OpenCode agent is not rewound
+// (resume it first).
 func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
@@ -39,9 +45,55 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if !ok || uid == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("entry_id is a transcript entry's id (`<uuid>:<block>`)"))
 	}
+	mid := req.Msg.Meta.GetMutationId()
+	rewound := func() (*connect.Response[v1.RewindAgentResponse], error) {
+		if mid == "" {
+			return nil, nil
+		}
+		proc, resp, err := d.store.Read(ctx).Mutation(actor.Id, mid)
+		switch {
+		case err == nil && proc != agentmeshv1connect.MeshServiceRewindAgentProcedure:
+			return nil, reusedMutation(mid, proc)
+		case err == nil:
+			out := &v1.RewindAgentResponse{}
+			if err := proto.Unmarshal(resp, out); err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(out), nil
+		case !errors.Is(err, store.ErrNotFound):
+			return nil, err
+		}
+		return nil, nil
+	}
+	// A retry of a rewind already done gets its answer: an OpenCode rewind is typed and recorded after, like a prompt.
+	if res, err := rewound(); res != nil || err != nil {
+		return res, err
+	}
+	if err := expired(req.Msg.Meta, d.now()); err != nil {
+		return nil, err
+	}
 	mu := d.agentLock(found.Id)
 	mu.Lock()
 	defer mu.Unlock()
+	if res, err := rewound(); res != nil || err != nil {
+		return res, err
+	}
+	a, err := d.store.Read(ctx).GetAgent(found.Id)
+	if err != nil {
+		return nil, err
+	}
+	if isAdopted(a) {
+		return nil, failedPrecondition("%s is your own Claude Code session: rewind it in its terminal", a.Name)
+	}
+	if a.SessionId == "" {
+		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
+	}
+	if a.Kind == opencode.Kind {
+		return d.rewindOpenCode(ctx, req, a, uid)
+	}
+	if a.Worktree == "" {
+		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
+	}
 	out := &v1.RewindAgentResponse{}
 	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
 	var cutFrom, cutID string
@@ -51,18 +103,12 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		if err != nil {
 			return err
 		}
-		if isAdopted(a) {
-			return failedPrecondition("%s is your own Claude Code session: rewind it in its terminal", a.Name)
-		}
 		if !stopped(a) && !atPrompt(a.State) {
 			return failedPrecondition("%s is at work or waiting at a prompt in its terminal: interrupt it first, then rewind", a.Name)
 		}
 		if a.PendingCompaction != nil || a.PendingReset != nil {
 			// Its compaction or reset still to type would run in the old process and put the old session id back.
 			return failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
-		}
-		if a.SessionId == "" || a.Worktree == "" {
-			return failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
 		}
 		path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
 		next := uuid.NewString()
@@ -103,6 +149,90 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	}
 	d.deliverSoon(found.Id)
 	return connect.NewResponse(out), nil
+}
+
+// rewindOpenCode takes an OpenCode agent's conversation back to before a prompt by typing its own `/undo` once per
+// prompt from that one on. OpenCode keeps the session id: each undo reverts the latest message and restores the undone
+// prompt into the composer, which is cleared before the next undo, and again at the end so a queued doorbell or prompt
+// is not held for a draft. A stopped agent is refused: its terminal would have to be resumed first.
+func (d *Daemon) rewindOpenCode(ctx context.Context, req *connect.Request[v1.RewindAgentRequest], a *v1.Agent, uid string) (*connect.Response[v1.RewindAgentResponse], error) {
+	if stopped(a) {
+		return nil, failedPrecondition("%s has stopped: resume it, then rewind", a.Name)
+	}
+	if !atPrompt(a.State) {
+		return nil, failedPrecondition("%s is at work or waiting at a prompt in its terminal: interrupt it first, then rewind", a.Name)
+	}
+	if a.PendingCompaction != nil || a.PendingReset != nil {
+		return nil, failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
+	}
+	steps, text, err := opencode.UndoPrompts(opencode.DBPath(d.agentEnv(a, "")), a.SessionId, uid)
+	switch {
+	case errors.Is(err, opencode.ErrNotAPrompt):
+		return nil, failedPrecondition("that entry is not one of %s's prompts in its current conversation", a.Name)
+	case errors.Is(err, opencode.ErrReverted):
+		return nil, failedPrecondition("%s has messages already undone in OpenCode: type a prompt to keep them, then rewind", a.Name)
+	case errors.Is(err, os.ErrNotExist):
+		return nil, failedPrecondition("%s's conversation is not on this host: rewind it in its terminal", a.Name)
+	case err != nil:
+		return nil, err
+	}
+	out := &v1.RewindAgentResponse{Text: text, SessionId: a.SessionId}
+	undoErr := d.undoOpenCode(ctx, a, steps)
+	// Recorded even if an undo failed partway, so a retry does not undo further: the count was taken from the database.
+	meta := proto.CloneOf(req.Msg.Meta)
+	if meta != nil {
+		meta.ExpiresAt = nil
+	}
+	if _, err := d.write(context.WithoutCancel(ctx), meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(*store.Tx) error { return nil }); err != nil {
+		d.log.Warn("recording a rewind", "agent", a.Name, "err", err)
+	}
+	if undoErr != nil {
+		return nil, undoErr
+	}
+	d.deliverSoon(a.Id)
+	return connect.NewResponse(out), nil
+}
+
+// undoOpenCode types `/undo` once per prompt to take the conversation back. OpenCode restores the undone prompt into
+// the composer once the undo has run; the box is cleared then, which is also the signal that it finished (clearing
+// too early would race the restore and leave its text as a draft).
+func (d *Daemon) undoOpenCode(ctx context.Context, a *v1.Agent, steps int) error {
+	for i := 1; i <= steps; i++ {
+		h, err := d.whyNotToType(ctx, a)
+		if err != nil {
+			return err
+		}
+		if h.code != "" {
+			return failedPrecondition("%s: %s (after %d of %d undos)", a.Name, h.why, i-1, steps)
+		}
+		if err := d.typePrompt(ctx, a, "/undo"); err != nil {
+			return typingError(a, err)
+		}
+		if !d.undoneTextShown(ctx, a) {
+			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s did not show the undone prompt after /undo (%d of %d): check its terminal", a.Name, i, steps))
+		}
+		if !d.clearInputBox(ctx, a) {
+			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s's input box still holds the undone prompt after /undo: clear it in its terminal, then retry", a.Name))
+		}
+	}
+	return nil
+}
+
+// undoneTextShown waits for the box to show the prompt OpenCode restored after an undo, which it does once the undo has run; an undo that failed leaves the box empty and times out.
+func (d *Daemon) undoneTextShown(ctx context.Context, a *v1.Agent) bool {
+	end := time.After(interruptWait)
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-end:
+			return false
+		case <-time.After(interruptPoll):
+		}
+		if d.readInputBox(ctx, a, "").GetBox() == adapterv1.InputBox_INPUT_BOX_TYPED {
+			return true
+		}
+	}
 }
 
 // maxAttachment is the largest file a prompt may carry.

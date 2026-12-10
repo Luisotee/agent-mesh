@@ -103,7 +103,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "OpenCode",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"session-lookup", "context", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket},
+		Capabilities:     []string{"session-lookup", "context", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket, "rewind"},
 	}), nil
 }
 
@@ -1070,6 +1070,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	env["OPENCODE_CONFIG_CONTENT"] = string(cfgBytes)
 	env["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
+	if m.ResumeSessionId != "" {
+		// The plugin's control channel publishes the session the daemon steers: a resumed TUI raises no
+		// `session.created` for it, so the id comes with the launch.
+		env["AGENT_MESH_OC_SESSION"] = m.ResumeSessionId
+	}
 	if m.Standalone {
 		if m.ResumeSessionId == "" {
 			return nil, errors.New("standalone launch requires resume_session_id")
@@ -1251,7 +1256,10 @@ type SessionInfo struct {
 	CreatedAt     time.Time
 	CompletedAt   time.Time
 	HasModelReply bool
-	LimitMessage  string
+	// ServedModel is the model the newest assistant message ran on (`provider/model`): what the server actually served,
+	// which can differ from the one asked for when the TUI falls back to its default. Empty until a reply names one.
+	ServedModel  string
+	LimitMessage string
 	ResetIn       string
 	IsRate        bool
 	Evidence      string
@@ -1338,6 +1346,9 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 		}
 		if m.Role == "assistant" {
 			msgModel := m.ProviderID + "/" + m.ModelID
+			if m.ProviderID != "" && m.ModelID != "" {
+				out.ServedModel = msgModel
+			}
 			if model == "" || msgModel == model {
 				out.HasModelReply = true
 			}

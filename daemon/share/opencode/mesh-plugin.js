@@ -18,10 +18,14 @@
 // `question.replied`, `question.rejected`) ends that hook and says so to the daemon (`permission-ended`); a hook that
 // prints nothing (nobody answered in time, no daemon) leaves the prompt on the screen.
 //
+// A compaction (`session.compacted`) loses the session's context without re-telling it who it is: the daemon's answer to
+// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt
+// (`experimental.chat.system.transform`).
+//
 // Everything is best-effort and asynchronous: the hook is a child process this plugin never waits on (a synchronous
 // spawn would stall the TUI's event loop), and every failure is swallowed — a plugin must never take the session down.
 import { spawn } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const sessions = new Map() // sessionID → { child: bool, failed: bool, idleReported: bool }
@@ -29,6 +33,31 @@ const sessions = new Map() // sessionID → { child: bool, failed: bool, idleRep
 const state = (id) => {
   if (!sessions.has(id)) sessions.set(id, { child: false, failed: false, idleReported: false })
   return sessions.get(id)
+}
+
+// The daemon's commands for this agent (`adapter/opencode/control.go`): V1's TUI runs no server of its own that the
+// daemon can call, so the commands arrive as files and run here with the server the plugin is given. Only `steer` is
+// taken, a send-now that joins the running turn as a prompt through the server with nothing typed; every other command
+// is refused, and the daemon types it as it always did.
+const meshEnv = process.env
+const ctlDir =
+  meshEnv.AGENT_MESH_STATE && meshEnv.AGENT_MESH_AGENT
+    ? join(meshEnv.AGENT_MESH_STATE, "agents", meshEnv.AGENT_MESH_AGENT, "oc-ctl")
+    : ""
+const cmdDir = ctlDir ? join(ctlDir, "cmd") : ""
+let current = meshEnv.AGENT_MESH_OC_SESSION || "" // the agent's own session: its newest top-level one
+
+const writeAtomic = (path, body) => {
+  const tmp = path + ".tmp"
+  writeFileSync(tmp, body, { mode: 0o600 })
+  renameSync(tmp, path)
+}
+
+const publish = () => {
+  if (!ctlDir) return
+  try {
+    writeAtomic(join(ctlDir, "state.json"), JSON.stringify({ ready: Boolean(current), session: current }))
+  } catch {}
 }
 
 const report = (event, sessionID, extra) => {
@@ -69,6 +98,49 @@ const beat = () => {
   try {
     writeFileSync(join(meshState, "agents", agent, "stream-beat"), String(now))
   } catch {}
+}
+
+// A compaction takes the session's context away; the daemon's reminder (who the agent is, its task, its inbox) is
+// asked for here and added once to that session's next system prompt. Unlike report this waits for the answer: the
+// request that follows the compaction is the one that needs it, and the wait is I/O only (the event loop is not
+// blocked).
+const reminders = new Map() // sessionID → text to add to that session's next system prompt
+
+const remind = async (sessionID) => {
+  const meshState = process.env.AGENT_MESH_STATE
+  const agent = process.env.AGENT_MESH_AGENT
+  if (!meshState || !agent || reminders.has(sessionID)) return
+  await new Promise((done) => {
+    const finish = () => done()
+    try {
+      const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, "compacted"], {
+        stdio: ["pipe", "pipe", "ignore"],
+      })
+      let out = ""
+      child.stdout.on("data", (d) => (out += d))
+      child.stdout.on("error", () => {})
+      child.stdin.on("error", () => {})
+      child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+      const timer = setTimeout(() => {
+        try {
+          child.kill()
+        } catch {}
+      }, 8000)
+      if (timer.unref) timer.unref()
+      child.on("error", () => {
+        clearTimeout(timer)
+        finish()
+      })
+      child.on("close", () => {
+        clearTimeout(timer)
+        const text = out.trim()
+        if (text) reminders.set(sessionID, text)
+        finish()
+      })
+    } catch {
+      finish()
+    }
+  })
 }
 
 // The hook of a prompt is held as long as the daemon holds the prompt (adapter/opencode `PermissionTimeout`, a little
@@ -168,7 +240,61 @@ const answeredAtTerminal = (id, sessionID) => {
   report("permission-ended", sessionID ?? "", { requestID: id })
 }
 
-export const MeshPlugin = async (input) => ({
+export const MeshPlugin = async (input) => {
+  if (cmdDir) {
+    try {
+      mkdirSync(ctlDir, { recursive: true, mode: 0o700 })
+      rmSync(cmdDir, { recursive: true, force: true }) // commands of an earlier life of this agent are stale
+      mkdirSync(cmdDir, { recursive: true, mode: 0o700 })
+    } catch {}
+    publish()
+    const run = async (c) => {
+      const sessionID = c.session || current
+      if (c.op !== "steer") throw new Error("unknown command " + c.op)
+      if (!sessionID) throw new Error("no session")
+      return await post(input, "/api/session/" + encodeURIComponent(sessionID) + "/prompt", {
+        prompt: { text: c.text ?? "" },
+        delivery: "steer",
+      })
+    }
+    const take = (name) => {
+      const path = join(cmdDir, name)
+      let c
+      try {
+        c = JSON.parse(readFileSync(path, "utf8"))
+        renameSync(path, path + ".taken") // taking it: the daemon sees the file gone
+      } catch {
+        return
+      }
+      const outPath = join(cmdDir, name.replace(/\.json$/, ".out"))
+      ;(async () => {
+        let res
+        try {
+          const data = await run(c)
+          res = { ok: true, data: data === undefined ? undefined : JSON.parse(JSON.stringify(data)) }
+        } catch (e) {
+          res = { ok: false, error: String((e && e.message) || e).slice(0, 500) }
+        }
+        try {
+          writeAtomic(outPath, JSON.stringify(res))
+        } catch {}
+        try {
+          rmSync(path + ".taken", { force: true })
+        } catch {}
+      })()
+    }
+    const timer = setInterval(() => {
+      let names = []
+      try {
+        names = readdirSync(cmdDir).filter((n) => n.endsWith(".json"))
+      } catch {
+        return
+      }
+      for (const n of names) take(n)
+    }, 150)
+    if (timer.unref) timer.unref()
+  }
+  return {
   event: async ({ event }) => {
     const type = event?.type ?? ""
     const props = event?.properties ?? {}
@@ -184,9 +310,17 @@ export const MeshPlugin = async (input) => ({
     if (type === "session.created") {
       const s = state(sessionID)
       s.child = Boolean(props.info?.parentID)
+      if (!s.child) {
+        current = sessionID
+        publish()
+      }
       return
     }
     if (state(sessionID).child) return // a subagent's turn is not the agent's
+    if (type === "session.compacted") {
+      remind(sessionID).catch(() => {})
+      return
+    }
     const status = props.status
     const statusType = typeof status === "string" ? status : status?.type
     const s = state(sessionID)
@@ -223,6 +357,16 @@ export const MeshPlugin = async (input) => ({
       })
     }
   },
+  // A compaction's reminder goes in once, at the session's next request (its own session only: a subagent's prompt is
+  // not the agent's).
+  "experimental.chat.system.transform": async (input, output) => {
+    const sessionID = input?.sessionID
+    if (!sessionID || state(sessionID).child) return
+    const text = reminders.get(sessionID)
+    if (!text) return
+    reminders.delete(sessionID)
+    if (Array.isArray(output?.system)) output.system.push(text)
+  },
   "tool.execute.before": async (input) => {
     if (input?.tool !== "question") return
     if (process.env.AGENT_MESH_ROLE === "root") return // the root's terminal is the user's: the question is the user's
@@ -231,4 +375,5 @@ export const MeshPlugin = async (input) => ({
         "`mesh send parent --type question --body \"…\"`, then end your turn and wait for the answer.",
     )
   },
-})
+  }
+}

@@ -629,10 +629,12 @@ type MeshServiceClient interface {
 	// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
 	// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
-	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, conversation only): the
-	// daemon writes a copy of its conversation cut before that prompt, under a new session id, and reopens the same
-	// agent on it. Files, commits and sent mesh messages stay as they are. Refused while the agent works (interrupt it
-	// first) and for a CLI whose conversation the daemon can't cut. The prompt's text is returned, to edit and send again.
+	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
+	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
+	// reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
+	// stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
+	// stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
+	// first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
 	// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
 	// its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI
@@ -3079,10 +3081,12 @@ type MeshServiceHandler interface {
 	// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
 	// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
-	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, conversation only): the
-	// daemon writes a copy of its conversation cut before that prompt, under a new session id, and reopens the same
-	// agent on it. Files, commits and sent mesh messages stay as they are. Refused while the agent works (interrupt it
-	// first) and for a CLI whose conversation the daemon can't cut. The prompt's text is returned, to edit and send again.
+	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
+	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
+	// reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
+	// stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
+	// stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
+	// first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
 	RewindAgent(context.Context, *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error)
 	// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
 	// its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI

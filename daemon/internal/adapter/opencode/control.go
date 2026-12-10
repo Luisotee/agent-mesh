@@ -17,7 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
-// The daemon's commands to an OpenCode 2 agent. V2's TUI runs a private server per agent (`--standalone`) on a port and
+// The daemon's commands to an OpenCode agent. V2's TUI runs a private server per agent (`--standalone`) on a port and
 // with a password the TUI picks, so the daemon has no URL to call. The mesh plugin runs inside that server and has the
 // server's own client (`ctx.session`, `ctx.permission`: the operations behind `POST /api/session/{id}/prompt`,
 // `/interrupt`, `/model`, `/agent` and `…/permission/{id}/reply`, in process, with no credentials), so the daemon
@@ -27,14 +27,16 @@ import (
 //	<state>/agents/<agent>/oc-ctl/cmd/<id>.json  a command (the daemon writes it atomically, the plugin takes it)
 //	<state>/agents/<agent>/oc-ctl/cmd/<id>.out   its answer: {"ok": bool, "error": "…", "data": …}
 //
-// A V1 agent has no plugin of this kind, so it has no `state.json` and every command here says "not ready": the
-// daemon falls back to typing, as it always did. A command nobody took within its wait is withdrawn (the file is
-// removed) so a late plugin can't run a command the daemon already gave up on.
+// V1's plugin publishes the same `state.json` once it knows the agent's session, and takes only `steer` (a send-now
+// through the server, nothing typed): every other command is refused, and the daemon types it as it always did. A
+// command nobody took within its wait is withdrawn (the file is removed) so a late plugin can't run a command the
+// daemon already gave up on.
 
 // ControlCommand is one command to the plugin.
 type ControlCommand struct {
 	ID string `json:"id"`
-	// Op is "prompt", "interrupt", "model", "agent", "context" or "reply".
+	// Op is "prompt", "steer", "interrupt", "model", "agent", "context" or "reply". "steer" adds Text to the running
+	// turn without interrupting it (OpenCode's `delivery: "steer"`).
 	Op      string `json:"op"`
 	Session string `json:"session,omitempty"`
 	Text    string `json:"text,omitempty"`
@@ -64,7 +66,7 @@ type ControlState struct {
 // ErrControlUnanswered is a command the plugin took and did not answer in time: it may have run.
 var ErrControlUnanswered = errors.New("the OpenCode plugin took the command and did not answer")
 
-// ErrControlNotReady is no plugin to speak to: a V1 agent, a plugin not yet loaded, or no session of the agent yet.
+// ErrControlNotReady is no plugin to speak to: a plugin not yet loaded, or no session of the agent yet.
 var ErrControlNotReady = errors.New("the OpenCode agent has no control channel ready")
 
 // ControlDir is where an agent's control channel is, "" when env names no mesh agent.
@@ -174,10 +176,10 @@ func SendControl(ctx context.Context, env map[string]string, cmd ControlCommand)
 	}
 }
 
-// DeliverNative hands a doorbell to a V2 agent as a prompt of its session, through its plugin: nothing is typed into
-// the terminal, so a human's draft is never touched and the TUI's own popups can't swallow it. False (and no error) is
-// "type it": a V1 agent, a plugin not loaded yet, an agent with no session yet (its first message creates the one the
-// TUI shows), or a command nobody took.
+// DeliverNative hands a doorbell to an OpenCode agent as a prompt of its session, through its plugin: nothing is typed
+// into the terminal, so a human's draft is never touched and the TUI's own popups can't swallow it. False (and no error)
+// is "type it": a V1 agent (its plugin refuses the op), a plugin not loaded yet, an agent with no session yet (its first
+// message creates the one the TUI shows), or a command nobody took.
 func (a *Adapter) DeliverNative(ctx context.Context, req *connect.Request[adapterv1.DeliverNativeRequest]) (*connect.Response[adapterv1.DeliverNativeResponse], error) {
 	m := req.Msg
 	res := func(delivered bool, reason string) (*connect.Response[adapterv1.DeliverNativeResponse], error) {
