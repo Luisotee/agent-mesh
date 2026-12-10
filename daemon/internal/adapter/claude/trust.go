@@ -96,8 +96,8 @@ func trustedFolder(projects map[string]json.RawMessage, dir string) bool {
 		return t
 	}
 	if root := canonicalRoot(dir); root != "" && root != dir {
-		if t, ok := says(root); ok && t {
-			return true
+		if t, ok := says(root); ok {
+			return t
 		}
 	}
 	for cur := filepath.Dir(dir); ; cur = filepath.Dir(cur) {
