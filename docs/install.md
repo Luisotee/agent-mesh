@@ -4,7 +4,7 @@ The short version is in the [README](../README.md#install). This page has what i
 
 ## Requirements
 
-You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), or macOS ([notes](#macos)), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
+You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), macOS ([notes](#macos)) or Windows 10 1803 or later ([native](#windows), no WSL needed), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
@@ -28,7 +28,7 @@ bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
 
 `install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". v0.1.0 and v0.1.1 are pre-releases; v0.1.2 is a full release.
 
-**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (it needs a Mac; notarization, which needs a paid Apple account, is not planned).
+**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zips are **not code-signed** (SmartScreen warns on the first run).
 
 ### From a checkout
 
@@ -76,7 +76,15 @@ Where macOS has no equivalent the daemon leaves the feature off and says nothing
 
 **The desktop app** is a zip per chip on the release page (`agent-mesh-<version>-mac-arm64.zip` for Apple Silicon, `-x64.zip` for Intel): unzip it and drag `agent-mesh.app` to Applications. It has an ad-hoc signature, not an Apple Developer ID (that costs money), so on the first launch macOS says it can't verify the app: open System Settings, Privacy & Security, and choose Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/agent-mesh.app` once. The app can't update itself there (Squirrel.Mac only applies an update to a Developer-ID-signed app): it shows a notification when a newer release exists, and a click opens that release's page.
 
+### Windows
+
+On Windows the daemon runs natively, and the desktop app's installer sets it up: run `agent-mesh Setup <version>.exe` from the release page (one installer for x64 and Arm machines; it is not code-signed, so SmartScreen asks once: More info, Run anyway). No admin rights are needed. It installs the daemon into `%LOCALAPPDATA%\agent-mesh\lib`, starts it at logon with a per-user scheduled task named `agent-mesh`, puts `mesh` on your `PATH` and gives Claude Code, Antigravity and OpenCode, those that are installed, the same skills, rules block and hooks `install.sh` gives them on Linux. Open a new PowerShell and run `mesh hello`. Install [Git for Windows](https://git-scm.com/download/win) too: every worker is a git worktree, and Claude Code and OpenCode run their shell commands in its Git Bash.
+
+Without the app, take `agent-mesh_<version>_windows_amd64.zip` (or `_arm64`), check it against `SHA256SUMS`, unzip it and run `bin\mesh.exe service install` from the folder. A CLI installed afterwards gets its skills and hooks from the next install (the app's next update, or `mesh service install` again). `mesh service status` shows the task and the daemon, `stop` and `start` end and run it, and `mesh service uninstall` (which the app's uninstaller runs) removes all of it but the state in `%LOCALAPPDATA%\agent-mesh\state`. What works differently on Windows is in [`daemon/README.md`](../daemon/README.md#windows).
+
 ### Windows (WSL)
+
+The daemon can also run inside a WSL distro, as on Linux; the desktop app finds either.
 
 The daemon runs inside a WSL distro, and WSL needs systemd for the user services. Check inside the distro with `systemctl is-system-running`: `offline` or an error means systemd is off (a new WSL install may already have it on). To turn it on, put this in `/etc/wsl.conf` inside the distro:
 
@@ -85,7 +93,7 @@ The daemon runs inside a WSL distro, and WSL needs systemd for the user services
 systemd=true
 ```
 
-Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, install as above inside the distro. The Windows desktop app finds the daemon in your WSL distro.
+Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, install as above inside the distro. The Windows desktop app finds the daemon in your WSL distro (and a native one, when both run, as separate hosts).
 
 ### What `gh` is for
 

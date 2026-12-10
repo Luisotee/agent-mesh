@@ -65,6 +65,19 @@ export async function resolve(h: StoredHost): Promise<Target> {
   } catch {
     throw new BridgeError('no-token', `no device token in ${h.path}: is meshd started with this state dir?`)
   }
+  // Node has no unix socket on Windows: a native meshd there also listens on loopback TCP and names the port in
+  // meshd.json (`tcp`), behind the same token.
+  if (process.platform === 'win32') {
+    let tcp = ''
+    try {
+      tcp = String((JSON.parse(await readFile(path.join(h.path, 'meshd.json'), 'utf8')) as { tcp?: unknown }).tcp ?? '')
+    } catch {
+      // Handled below.
+    }
+    const m = /^(127\.0\.0\.1|\[::1\]):(\d{1,5})$/.exec(tcp)
+    if (!m) throw new BridgeError('unreachable', `no loopback address in ${path.join(h.path, 'meshd.json')}: is meshd running with this state dir?`)
+    return { host: (m[1] ?? '').replace(/^\[(.*)\]$/, '$1'), port: Number(m[2] ?? ''), token }
+  }
   return { socketPath: path.join(h.path, 'meshd.sock'), token }
 }
 

@@ -152,8 +152,22 @@ func pipedKill(line string) bool {
 // counts powering the host off). Every agent of the host runs under that daemon, so stopping it ends them all (an
 // agent's `install.sh --uninstall` in a temp HOME did, 2026-12-09: a temp HOME does not isolate `systemctl --user`).
 func MatchLiveDaemonStop(cmdline string) string {
+	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
+		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
+	}
+	if m := meshServiceStopRE.FindStringSubmatch(cmdline); m != nil && !strings.Contains(cmdline, "--task") {
+		return "stops, restarts or removes the agent-mesh daemon (mesh service " + strings.ToLower(m[1]) + ")"
+	}
 	return MatchHomeLockout([]string{cmdline})
 }
+
+// winDaemonStopRE is the stop of the Windows daemon's logon task "agent-mesh" (`mesh service`): schtasks /End, /Delete
+// or /Change, or PowerShell's Stop-, Unregister- or Disable-ScheduledTask, naming that task (not agent-mesh-<other>, a
+// scratch task of a live check). meshServiceStopRE is `mesh service stop|uninstall|install` (install restarts it) with no --task of its own.
+var (
+	winDaemonStopRE   = regexp.MustCompile(`(?i)(?:^|[\s;&|(` + "`" + `{'"/\\])((?:schtasks(?:\.exe)?\b[^;&|\n]*?[/-](?:end|delete|change)\b|(?:stop|unregister|disable)-scheduledtask\b)[^;&|\n]*?\bagent-mesh(?:$|[\s"';&|)]))`)
+	meshServiceStopRE = regexp.MustCompile(`(?i)(?:^|[\s;&|(` + "`" + `{'"/\\])mesh(?:\.exe)?["']?\s+service\s+(stop|uninstall|install)\b`)
+)
 
 // DaemonStopAdvice is what a refused stop of the live daemon tells the agent.
 func DaemonStopAdvice(what string) string {

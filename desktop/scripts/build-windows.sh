@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Windows installer and zip on the Windows side of a WSL machine, natively, with the Node and pnpm on the
+# Builds the Windows installer (one for x64 and arm64: it installs the machine's) and the two zips on the Windows side of a WSL machine, natively, with the Node and pnpm on the
 # Windows PATH (nvm-windows: see the error it prints if they are missing). The committed source of desktop/ and shared/ is copied
 # to %USERPROFILE%\agent-mesh-build\src (never built from a \\wsl$ path), `pnpm run pack` runs there, and the results are
 # copied to the Downloads folder. No admin prompt.
@@ -26,6 +26,12 @@ fi
 # shared/ too: the themes are read from ../shared/themes, and a build without them starts as a blank window. And the
 # release key: electron-builder.json copies release/minisign.pub into the app, which verifies its updates with it.
 git -C "$repo" archive --format=tar -o "$root/src.tar" HEAD desktop shared release/minisign.pub
+# The daemon the app ships (resources\daemon: meshd, mesh-term and mesh for x64 and arm64, share and rules), built here
+# in WSL with Go (the Windows side has none) from the checkout's daemon/ and rules/, and added to the source archive.
+daemon_stage="$(mktemp -d -p "${TMPDIR:-/var/tmp}")" # about 200 MB: on disk, not the /tmp tmpfs
+trap 'rm -rf "$daemon_stage"' EXIT
+"$repo/desktop/scripts/daemon-resources.sh" "$daemon_stage/desktop/build/daemon"
+tar -rf "$root/src.tar" -C "$daemon_stage" desktop/build/daemon
 
 cat > "$root/build.ps1" <<'PS'
 $ErrorActionPreference = 'Continue'

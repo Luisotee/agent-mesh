@@ -57,11 +57,20 @@ const daemonStop = new RegExp(
     "(?=[^;&|\\n]*(?:agent-mesh|\\bmeshd\\b|\\bmesh-term\\b))",
 )
 
+// and on Windows its logon task "agent-mesh" (`mesh service`): schtasks /End, /Delete or /Change, PowerShell's Stop-,
+// Unregister- or Disable-ScheduledTask, or `mesh service stop|uninstall|install` with no --task of its own (a scratch
+// task named agent-mesh-<other> is a live check's).
+const winDaemonStop =
+  /(?:^|[\s;&|(`{'"/\\])(?:schtasks(?:\.exe)?\b[^;&|\n]*?[/-](?:end|delete|change)\b|(?:stop|unregister|disable)-scheduledtask\b)[^;&|\n]*?\bagent-mesh(?:$|[\s"';&|)])/i
+const meshServiceStop = /(?:^|[\s;&|(`{'"/\\])mesh(?:\.exe)?["']?\s+service\s+(?:stop|uninstall|install)\b/i
+const stopsDaemon = (command) =>
+  daemonStop.test(command) || winDaemonStop.test(command) || (meshServiceStop.test(command) && !command.includes("--task"))
+
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
     const command = String(output.args?.command ?? "")
-    if (daemonStop.test(command)) {
+    if (stopsDaemon(command)) {
       throw new Error(
         "agent-mesh: refused, that stops the live agent-mesh daemon every agent on this host runs under, and stopping it " +
           "ends them all (a temp HOME does not isolate `systemctl --user`). For a live check start a dev meshd with a temp " +

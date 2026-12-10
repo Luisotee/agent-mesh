@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds agent-mesh's release archives locally (by hand: CI runs the checks, not the release): the daemon, the `mesh` CLI, the
-# terminal host and the relay for linux and darwin (macOS), each on amd64 and arm64 (and all but the relay for windows/amd64, a
-# zip), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
+# terminal host and the relay for linux and darwin (macOS), each on amd64 and arm64 (and all but the relay for windows/amd64 and
+# windows/arm64, a zip each), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
 # With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's deb and AppImage,
-# its Windows installer and zip (from WSL), its two macOS zips (ad-hoc signed by rcodesign: desktop/scripts/build-mac.sh) and
+# its Windows installer (x64 and arm64 in one) and two zips (from WSL), its two macOS zips (ad-hoc signed by rcodesign: desktop/scripts/build-mac.sh) and
 # the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
@@ -174,21 +174,23 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
 done
 # Windows: meshd and mesh-term are GUI-subsystem programs (no console window at logon: the logon task starts them),
 # mesh is a console one. The installer (`mesh service install`, the desktop's NSIS) sets it up; no relay here.
-name="agent-mesh_${version}_windows_amd64"
-stage="$out/$name"
-rm -rf "$stage" "$out/$name.zip"
-mkdir -p "$stage/bin"
-echo "building $name..."
-(cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
-  -ldflags "$ldflags -H windowsgui" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh-term \
-  && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
-  -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
-cp -R "$repo/daemon/share" "$stage/share"
-cp -R "$repo/rules" "$stage/rules"
-[[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
-cp "$repo/README.md" "$repo/LICENSE" "$stage/"
-(cd "$out" && python3 -m zipfile -c "$name.zip" "$name")
-rm -rf "$stage"
+for arch in amd64 arm64; do
+  name="agent-mesh_${version}_windows_${arch}"
+  stage="$out/$name"
+  rm -rf "$stage" "$out/$name.zip"
+  mkdir -p "$stage/bin"
+  echo "building $name..."
+  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+    -ldflags "$ldflags -H windowsgui" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh-term \
+    && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+    -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
+  cp -R "$repo/daemon/share" "$stage/share"
+  cp -R "$repo/rules" "$stage/rules"
+  [[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
+  cp "$repo/README.md" "$repo/LICENSE" "$stage/"
+  (cd "$out" && python3 -m zipfile -c "$name.zip" "$name")
+  rm -rf "$stage"
+done
 # Every file a release ships goes under SHA256SUMS, apps included: one signature vouches for all of them.
 app_assets=()
 take() { # take <file>: copy a built app file into $out (spaces become dashes: the name the updater's yml names)
@@ -200,7 +202,8 @@ if [[ "$apps" == 1 ]]; then
   echo "building the desktop (Linux: deb and AppImage)..."
   rm -rf "$repo/desktop/release"
   (cd "$repo/desktop" && pnpm install --frozen-lockfile && CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run pack --publish never)
-  for f in "$repo"/desktop/release/*.deb "$repo"/desktop/release/*.AppImage "$repo/desktop/release/latest-linux.yml"; do take "$f"; done
+  # x64 and arm64 each: the updater reads latest-linux.yml on x64 and latest-linux-arm64.yml on arm64.
+  for f in "$repo"/desktop/release/*.deb "$repo"/desktop/release/*.AppImage "$repo"/desktop/release/latest-linux*.yml; do take "$f"; done
   echo "building the desktop (macOS: two zips, ad-hoc signed)..."
   mac_out="$(mktemp -d)"
   OUT_DIR="$mac_out" "$repo/desktop/scripts/build-mac.sh"
@@ -209,7 +212,7 @@ if [[ "$apps" == 1 ]]; then
   if command -v powershell.exe >/dev/null; then
     echo "building the desktop (Windows: installer and zip, natively through WSL)..."
     win_out="$(mktemp -d)"
-    SOURCE_REPO="$repo" OUT_DIR="$win_out" "$repo/desktop/scripts/build-windows.sh"
+    DAEMON_LDFLAGS="$ldflags" SOURCE_REPO="$repo" OUT_DIR="$win_out" "$repo/desktop/scripts/build-windows.sh"
     for f in "$win_out"/*; do take "$f"; done
     rm -rf "$win_out"
   fi

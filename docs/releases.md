@@ -23,9 +23,12 @@ Put `--out` outside the checkout. Under `~/agent-mesh-dist/` the script keeps on
 agent-mesh_v0.2.0_linux_amd64.tar.gz
 agent-mesh_v0.2.0_linux_arm64.tar.gz
 agent-mesh_v0.2.0_darwin_amd64.tar.gz, agent-mesh_v0.2.0_darwin_arm64.tar.gz  (macOS)
+agent-mesh_v0.2.0_windows_amd64.zip, agent-mesh_v0.2.0_windows_arm64.zip      (Windows: bin\mesh.exe service install)
 agent-mesh-0.2.0-mac-arm64.zip, agent-mesh-0.2.0-mac-x64.zip                   (--apps: the macOS desktop, ad-hoc signed)
-agent-mesh-desktop_0.2.0_amd64.deb, agent-mesh-0.2.0.AppImage, latest-linux.yml (--apps: the Linux desktop)
-agent-mesh-Setup-0.2.0.exe, its .blockmap, agent-mesh-0.2.0-win.zip, latest.yml  (--apps, from WSL: Windows)
+agent-mesh-desktop_0.2.0_amd64.deb, _arm64.deb, agent-mesh-0.2.0.AppImage, -arm64.AppImage,
+  latest-linux.yml, latest-linux-arm64.yml                                     (--apps: the Linux desktop)
+agent-mesh-Setup-0.2.0.exe (x64 and arm64), its .blockmap, agent-mesh-0.2.0-win.zip, -arm64-win.zip,
+  latest.yml                                                                   (--apps, from WSL: Windows, with the daemon)
 agent-mesh_v0.2.0_android.apk                                                  (--apps: signed with the release keystore)
 SHA256SUMS
 SHA256SUMS.minisig
@@ -72,9 +75,9 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 
 `--apps` builds them into the release folder, so the maintainer attaches nothing by hand:
 
-- Linux desktop: `pnpm run pack --publish never` in `desktop/` (deb, AppImage, `latest-linux.yml`).
+- Linux desktop: `pnpm run pack --publish never` in `desktop/` (deb and AppImage for x64 and arm64, `latest-linux.yml` and `latest-linux-arm64.yml`: the updater reads the one of its arch; the arm64 builds are not run, there is no ARM hardware here).
 - macOS desktop: `desktop/scripts/build-mac.sh` with `OUT_DIR` set, on Linux or WSL: electron-builder packs the Apple Silicon and Intel `.app` folders (`pnpm run pack:mac:dir`; it can't sign or make a dmg off macOS), [`rcodesign`](https://github.com/indygreg/apple-platform-rs/releases) (a static binary, found on `PATH`, in `~/.local/bin` or `~/.local/opt/rcodesign`, or by `$RCODESIGN`) gives each an ad-hoc signature, and `zip` stores them as `agent-mesh-<version>-mac-arm64.zip` and `-x64.zip`. Without rcodesign the zips are built unsigned, with a warning, and an Apple Silicon Mac won't start an unsigned bundle at all.
-- Windows desktop: `desktop/scripts/build-windows.sh` with `OUT_DIR` set, natively on the Windows side of WSL (installer, its blockmap, zip, `latest.yml`). Skipped, with a warning, outside WSL. Names with spaces get dashes, the names `latest.yml` gives.
+- Windows desktop: `desktop/scripts/build-windows.sh` with `OUT_DIR` set, natively on the Windows side of WSL (one installer for x64 and arm64, its blockmap, a zip per arch, `latest.yml`), after building the daemon it ships with Go in WSL (`desktop/scripts/daemon-resources.sh`, stamped with the release's version). Skipped, with a warning, outside WSL. Names with spaces get dashes, the names `latest.yml` gives.
 - Android: `./gradlew assembleRelease` with `AGENT_MESH_ANDROID_KEYSTORE` and `AGENT_MESH_ANDROID_KEYSTORE_PASSWORD` set (`android/app/build.gradle.kts`; `AGENT_MESH_ANDROID_KEY_ALIAS` and `AGENT_MESH_ANDROID_KEY_PASSWORD` default to `agent-mesh` and the store's password). The script checks that the APK's one signer is the keystore's certificate. Without the variables the release build is left unsigned (`app-release-unsigned.apk`), never debug-signed.
 
 **What is signed and what is not.** Every file is under the minisign-signed `SHA256SUMS`, and the APK is signed with the app's release key. The Windows installer and zip are not Authenticode-signed (SmartScreen warns), and the macOS zips carry only an ad-hoc signature, free and made on Linux, that lets Apple Silicon start the bundle: Gatekeeper still asks the user to approve it once ([`docs/install.md`](install.md#macos)). Windows code signing and macOS notarization need paid accounts, so neither is planned. There is no dmg (electron-builder makes one only on macOS) and no macOS self-update (Squirrel.Mac needs a Developer ID signature): the app links to the release page instead.
