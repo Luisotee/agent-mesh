@@ -23,6 +23,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
   const fromLink = opened ? codeOf(opened.link) : undefined
   const [mode, setMode] = useState<'show' | 'enter'>(fromLink ? 'enter' : 'show')
   const [relay, setRelay] = useState(fromLink?.relay ?? signIn.defaultRelay)
+  const [pastedForeign, setPastedForeign] = useState<{ link: string; relay: string } | undefined>(undefined)
   const [error, setError] = useState(() => takeSignInError() ?? '')
   const [busy, setBusy] = useState(false)
 
@@ -42,13 +43,34 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
   function submit(text: string) {
     const t = text.trim()
     if (!t) return
+    // A raw pairing link signs in as is (redeem reads the drop itself).
+    if (t.startsWith('agentmesh://pair')) {
+      setPastedForeign(undefined)
+      void add(t)
+      return
+    }
     // A pasted full link (the QR code's `#pair=<code>&r=<relay>`) signs in as is; a typed code rides this relay.
     const parsed = codeOf(t)
     if (parsed) {
+      // A pasted link for another relay than this build's default signs this browser in to whoever made it:
+      // show the same warning an opened link gets, and sign in only on a second confirm.
+      if (parsed.relay && parsed.relay !== signIn.defaultRelay) {
+        if (pastedForeign?.link !== t) {
+          setPastedForeign({ link: t, relay: parsed.relay })
+          if (parsed.relay !== relay) setRelay(parsed.relay)
+          return
+        }
+        setPastedForeign(undefined)
+        if (parsed.relay !== relay) setRelay(parsed.relay)
+        void add(t)
+        return
+      }
+      setPastedForeign(undefined)
       if (parsed.relay && parsed.relay !== relay) setRelay(parsed.relay)
       void add(t)
       return
     }
+    setPastedForeign(undefined)
     void add(`#${new URLSearchParams({ pair: t, r: relay })}`)
   }
 
@@ -60,6 +82,11 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
       {fromLink && (
         <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
           This page was opened with a sign-in code for the relay {fromLink.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host.
+        </p>
+      )}
+      {pastedForeign && !fromLink && (
+        <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
+          You pasted a sign-in code for the relay {pastedForeign.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host. Press Sign in again to confirm.
         </p>
       )}
       <div role="tablist" className="flex flex-wrap gap-1">
