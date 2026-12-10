@@ -535,6 +535,7 @@ func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts
 	}
 	relay := d.reviewByOf(r, self) == reviewByRelay
 	how := func(n string) string {
+		n = strings.TrimPrefix(n, "#") // `--review #123` would be a shell comment: the command must be run verbatim
 		if relay {
 			return "`mesh ask --repo . --review " + n + " --relay` (`ORCHESTRATE.md`, \"A relay for a risky PR\")"
 		}
