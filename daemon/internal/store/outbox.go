@@ -20,6 +20,7 @@ type OutboxRow struct {
 	Tier      string
 	Effort    string
 	Re        string // the local id of the message it answers; empty for none
+	Mid       string // the caller's mutation id, reused on replay so the host dedupes it; empty when none
 	CreatedAt time.Time
 	Attempts  int
 	LastError string
@@ -32,14 +33,14 @@ func (t *Tx) PutOutbox(o *OutboxRow) error {
 		plan = 1
 	}
 	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO remote_outbox (id, run_id, host_id, kind, target_id, type, body,
-		until, about, plan, tier, effort, re, created_at, attempts, last_error)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		until, about, plan, tier, effort, re, mid, created_at, attempts, last_error)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET run_id = excluded.run_id, host_id = excluded.host_id, kind = excluded.kind,
 			target_id = excluded.target_id, type = excluded.type, body = excluded.body, until = excluded.until,
 			about = excluded.about, plan = excluded.plan, tier = excluded.tier, effort = excluded.effort,
-			re = excluded.re, attempts = excluded.attempts, last_error = excluded.last_error`,
+			re = excluded.re, mid = excluded.mid, attempts = excluded.attempts, last_error = excluded.last_error`,
 		o.ID, o.RunID, o.HostID, o.Kind, o.TargetID, o.Type, o.Body, o.Until, o.About, plan, o.Tier, o.Effort, o.Re,
-		nanos(o.CreatedAt), o.Attempts, o.LastError)
+		o.Mid, nanos(o.CreatedAt), o.Attempts, o.LastError)
 	return err
 }
 
@@ -55,7 +56,7 @@ func scanOutbox(r Reader, q string, args []any) ([]OutboxRow, error) {
 		var created int64
 		var plan int
 		if err := rows.Scan(&o.ID, &o.RunID, &o.HostID, &o.Kind, &o.TargetID, &o.Type, &o.Body, &o.Until,
-			&o.About, &plan, &o.Tier, &o.Effort, &o.Re, &created, &o.Attempts, &o.LastError); err != nil {
+			&o.About, &plan, &o.Tier, &o.Effort, &o.Re, &o.Mid, &created, &o.Attempts, &o.LastError); err != nil {
 			return nil, err
 		}
 		o.Plan = plan != 0
@@ -87,14 +88,14 @@ func (r Reader) OutboxHosts() ([]string, error) {
 // OutboxRows returns a host's queued messages, oldest first.
 func (r Reader) OutboxRows(hostID string) ([]OutboxRow, error) {
 	return scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, tier,
-		effort, re, created_at, attempts, last_error FROM remote_outbox WHERE host_id = ?
+		effort, re, mid, created_at, attempts, last_error FROM remote_outbox WHERE host_id = ?
 		ORDER BY created_at, id`, []any{hostID})
 }
 
 // OutboxRowByID returns one queued message; ErrNotFound when it is not queued (any more).
 func (r Reader) OutboxRowByID(id string) (OutboxRow, error) {
 	rows, err := scanOutbox(r, `SELECT id, run_id, host_id, kind, target_id, type, body, until, about, plan, tier,
-		effort, re, created_at, attempts, last_error FROM remote_outbox WHERE id = ?`, []any{id})
+		effort, re, mid, created_at, attempts, last_error FROM remote_outbox WHERE id = ?`, []any{id})
 	if err != nil {
 		return OutboxRow{}, err
 	}
@@ -132,16 +133,23 @@ func (t *Tx) DeleteOutbox(id string) error {
 	return nil
 }
 
+// OutboxDrop is a queued message a prune dropped and why: "age" (older than the window) or "cap" (past the
+// host's count).
+type OutboxDrop struct {
+	ID  string
+	Why string
+}
+
 // PruneOutbox drops a host's oldest queued messages past max (0: no cap) and the ones older than before (zero:
-// none), returning the ids it dropped. The caller marks their messages and says so.
-func (t *Tx) PruneOutbox(hostID string, max int, before time.Time) ([]string, error) {
+// none), saying why each went. The caller marks their messages and says so.
+func (t *Tx) PruneOutbox(hostID string, max int, before time.Time) ([]OutboxDrop, error) {
 	rows, err := scanOutbox(t.Reader, `SELECT id, run_id, host_id, kind, target_id, type, body,
-		until, about, plan, tier, effort, re, created_at, attempts, last_error FROM remote_outbox
+		until, about, plan, tier, effort, re, mid, created_at, attempts, last_error FROM remote_outbox
 		WHERE host_id = ? ORDER BY created_at, id`, []any{hostID})
 	if err != nil {
 		return nil, err
 	}
-	var drop []string
+	var drop []OutboxDrop
 	for i, o := range rows {
 		tooOld := !before.IsZero() && o.CreatedAt.Before(before)
 		overCap := max > 0 && len(rows)-i > max
@@ -151,15 +159,13 @@ func (t *Tx) PruneOutbox(hostID string, max int, before time.Time) ([]string, er
 		if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM remote_outbox WHERE id = ?`, o.ID); err != nil {
 			return nil, err
 		}
-		drop = append(drop, o.ID)
+		why := "cap"
+		if tooOld {
+			why = "age"
+		}
+		drop = append(drop, OutboxDrop{ID: o.ID, Why: why})
 	}
 	return drop, nil
-}
-
-// DeleteOutboxRun drops a run's queued messages (its stop or delete made them moot).
-func (t *Tx) DeleteOutboxRun(runID string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM remote_outbox WHERE run_id = ?`, runID)
-	return err
 }
 
 // DeleteOutboxHost drops everything queued for a host that is being removed.

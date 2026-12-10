@@ -93,7 +93,7 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 	r := d.store.Read(ctx)
 	run, err := r.GetRun(o.RunID)
 	if errors.Is(err, store.ErrNotFound) || err == nil && run.Status != v1.RunStatus_RUN_STATUS_OPEN {
-		d.dropOutbox(ctx, h, o.ID, "its run is closed") // the caller's StopRun or DeleteRun drops these too
+		d.dropOutbox(ctx, h, o.ID, "its run is closed") // DeleteRun drops a run's rows with it
 		return true
 	} else if err != nil {
 		return false
@@ -112,6 +112,10 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 	}
 	c, err := d.dialHost(ctx, h, l.Token)
 	if err != nil {
+		if undeliverable(err) {
+			d.dropOutbox(ctx, h, o.ID, err.Error()) // the link itself is refused: a retry says the same
+			return true
+		}
 		d.bumpOutbox(ctx, h, o.ID, err)
 		return false
 	}
@@ -122,11 +126,15 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 			re = local.RemoteId
 		}
 	}
-	// The id is the local message's: B dedupes a resend after a lost answer, which the caller's own mutation id
-	// may not cover (it can be empty).
+	// The caller's own mutation id when it had one, so a send B applied before the connection died is not made
+	// again; else one from the local id, which a resend after a lost answer dedupes on.
+	mid := "mirror:" + o.ID
+	if o.Mid != "" {
+		mid = o.Mid
+	}
 	res, err := c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
 		To: o.TargetID, Type: v1.MessageType(o.Type), Body: o.Body, Until: o.Until, Re: re, About: o.About,
-		Plan: o.Plan, Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: "mirror:" + o.ID},
+		Plan: o.Plan, Tier: o.Tier, Effort: o.Effort, Meta: &v1.RequestMeta{MutationId: mid},
 	}))
 	if err != nil {
 		if undeliverable(err) {
@@ -175,7 +183,20 @@ func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, se
 				if seen, err := localMessageByRemote(t.Reader, local.RunId, remoteID); err != nil {
 					return err
 				} else if seen != "" && seen != id {
-					return t.DeleteOutbox(id) // the imported row is the message; this one is its duplicate
+					if err := t.DeleteOutbox(id); err != nil && !errors.Is(err, store.ErrNotFound) {
+						return err
+					}
+					if err := t.DeleteMessage(id); err != nil {
+						return err
+					}
+					// Say the imported row is the message, so an app drops the queued one it shows.
+					imported, err := t.MessageByID(seen)
+					if err != nil {
+						return err
+					}
+					_, err = t.AppendEvent(&v1.Event{RunId: imported.RunId, AgentId: imported.ToId,
+						Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: imported}}})
+					return err
 				}
 			}
 			local.RemoteId, local.Queued, local.QueuedReason = remoteID, false, ""
@@ -262,7 +283,7 @@ func (d *Daemon) pruneOutbox(ctx context.Context, h *v1.Host) {
 			before = d.now().Add(-time.Duration(f * float64(24*time.Hour)))
 		}
 	}
-	var drop []string
+	var drop []store.OutboxDrop
 	ctx = auth.WithActor(ctx, d.hostActor(h))
 	_, err := d.write(ctx, nil, agentmeshv1connect.MeshServiceSendMessageProcedure, &v1.SendMessageResponse{},
 		func(t *store.Tx) error {
@@ -273,14 +294,14 @@ func (d *Daemon) pruneOutbox(ctx context.Context, h *v1.Host) {
 	if err != nil || len(drop) == 0 {
 		return
 	}
-	why := fmt.Sprintf("dropped: more than %d messages wait for %s", max, h.Name)
-	if !before.IsZero() && len(drop) > 0 {
-		why = fmt.Sprintf("dropped: waited more than %d days for %s", int(d.now().Sub(before)/(24*time.Hour)), h.Name)
+	for _, o := range drop {
+		why := fmt.Sprintf("dropped: more than %d messages wait for %s", max, h.Name)
+		if o.Why == "age" {
+			why = fmt.Sprintf("dropped: waited more than %d days for %s", int(d.now().Sub(before)/(24*time.Hour)), h.Name)
+		}
+		d.dropOutboxMarked(ctx, o.ID, why)
 	}
-	d.log.Info("queued messages dropped", "host", h.Name, "count", len(drop), "why", why)
-	for _, id := range drop {
-		d.dropOutboxMarked(ctx, id, why)
-	}
+	d.log.Info("queued messages dropped", "host", h.Name, "count", len(drop))
 }
 
 // dropOutboxMarked marks a pruned message's row without touching the outbox (its row is gone).
@@ -336,9 +357,10 @@ func (d *Daemon) queueRemote(ctx context.Context, actor *v1.Actor, h *v1.Host, t
 		if err := t.PutMessage(local); err != nil {
 			return err
 		}
+		out.Message = local
 		if err := t.PutOutbox(&store.OutboxRow{ID: local.Id, RunID: to.RunId, HostID: h.Id, Kind: "mirror",
 			TargetID: to.RemoteId, Type: int32(m.Type), Body: m.Body, Until: m.Until, About: m.About, Plan: m.Plan,
-			Tier: m.Tier, Effort: m.Effort, Re: m.Re, CreatedAt: now}); err != nil {
+			Tier: m.Tier, Effort: m.Effort, Re: m.Re, Mid: m.Meta.GetMutationId(), CreatedAt: now}); err != nil {
 			return err
 		}
 		_, err = t.AppendEvent(&v1.Event{RunId: to.RunId, AgentId: to.Id,
@@ -348,7 +370,11 @@ func (d *Daemon) queueRemote(ctx context.Context, actor *v1.Actor, h *v1.Host, t
 	if err != nil {
 		return nil, err
 	}
-	d.log.Info("message queued for a host that did not answer", "host", h.Name, "agent", to.Name, "err", cause)
+	if cause != nil {
+		d.log.Info("message queued for a host that did not answer", "host", h.Name, "agent", to.Name, "err", cause)
+	} else {
+		d.log.Info("message queued behind earlier ones", "host", h.Name, "agent", to.Name)
+	}
 	d.pruneOutbox(ctx, h)
 	d.outboxKick()
 	return out, nil
@@ -373,10 +399,16 @@ func (d *Daemon) remoteLink(ctx context.Context, h *v1.Host, to *v1.Agent) (remo
 		}
 		c, err := d.dialHost(ctx, h, l.Token)
 		if err != nil {
+			if undeliverable(err) {
+				return remoteRunLink{}, nil, err // the link is refused for good: a replay would say the same
+			}
 			return remoteRunLink{}, nil, hostDownError{err} // the host is down: queue, never look for another row
 		}
 		if _, err := c.Mesh.GetAgent(ctx, connect.NewRequest(&v1.GetAgentRequest{Agent: to.RemoteId})); err != nil {
 			c.HTTP.CloseIdleConnections()
+			if !undeliverable(err) {
+				return remoteRunLink{}, nil, hostDownError{err} // the host dropped the call: queue it
+			}
 			last = err
 			continue
 		}

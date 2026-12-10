@@ -4,7 +4,8 @@
 -- of `run_id` on `host_id`, `host-send` through the host link (a cross-run send, `SendCrossRun`). `target_id` is
 -- the agent's id on the host, and the remaining columns are the send's arguments, kept whole for the replay.
 -- `re` is the local id of the message answered; the replay translates it to the host's id, which may only exist
--- after the send that was last queued goes through.
+-- after the send that was last queued goes through. `mid` is the caller's mutation id when it had one, reused on
+-- replay so a send the host already applied is not made again.
 CREATE TABLE remote_outbox (
   id         TEXT PRIMARY KEY,
   run_id     TEXT NOT NULL,
@@ -19,6 +20,7 @@ CREATE TABLE remote_outbox (
   tier       TEXT NOT NULL DEFAULT '',
   effort     TEXT NOT NULL DEFAULT '',
   re         TEXT NOT NULL DEFAULT '',
+  mid        TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   attempts   INTEGER NOT NULL DEFAULT 0,
   last_error TEXT NOT NULL DEFAULT ''
