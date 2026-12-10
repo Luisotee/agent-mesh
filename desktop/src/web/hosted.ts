@@ -60,6 +60,15 @@ export function createHostedApi(): DesktopApi {
       pairLink = got
     }
     if (!pairLink.startsWith('agentmesh://pair')) throw new Error('That is not a sign-in code or link: enter the code your phone shows (XXXX-XXXX-XXXX-XXXX).')
+    // A host keeps its certificate for life, and a host id is no secret: a sign-in for a saved host must name the
+    // certificate it is pinned to, or anyone's host could take its place here (as Android's PairingFlow.conflict).
+    // Checked on the link before redeeming, so its one-time token is not spent; Redeem then holds the host to the link.
+    const q = new URLSearchParams(pairLink.slice(pairLink.indexOf('?') + 1))
+    const norm = (fp: string) => fp.toLowerCase().replace(/^sha256:/, '').replace(/[^0-9a-f]/g, '')
+    const old = loadHosts().find((x) => x.hostId === q.get('h'))
+    if (old && norm(old.fingerprint) !== norm(q.get('fp') ?? '')) {
+      throw new Error(`${old.hostName || old.hostId} is already signed in here with another certificate: this code is for a different machine using its id. If that host really was set up again, remove it first, then sign in.`)
+    }
     const h = JSON.parse(await w.redeem(pairLink, name)) as RelayHost
     saveHosts([...loadHosts().filter((x) => x.hostId !== h.hostId), h])
     return info(h)

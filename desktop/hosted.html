@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- A fallback for a site that serves the page without the header docs/relay.md gives ("Browser clients"): the
+         device tokens live in this origin's localStorage, so no inline script and no other origin's script may run.
+         frame-ancestors only works as a header. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>agent-mesh</title>
     <meta name="theme-color" content="#282a36" />
