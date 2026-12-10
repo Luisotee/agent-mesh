@@ -8,6 +8,8 @@
 - [OpenCode 2](opencode-2.md): running 2.x beside 1.x, how to upgrade without breaking your 1.x sessions, and the risks.
 - [Relay](relay.md): reaching a host that has no open port.
 - [Releases](releases.md): building, signing and verifying a release.
+- [Google Play](play.md): the Android listing, Play App Signing, data safety, and the console steps.
+- [Privacy policy](privacy.md): the draft the Play listing links to, served on a luisotee.com subdomain.
 
 **How it works and why**
 

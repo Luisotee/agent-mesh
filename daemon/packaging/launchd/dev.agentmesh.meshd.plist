@@ -10,7 +10,7 @@
   <string>dev.agentmesh.meshd</string>
   <key>ProgramArguments</key>
   <array>
-    <string>@HOME@/.local/lib/agent-mesh/bin/meshd</string>
+    <string>@HOME@/.local/lib/agent-mesh/current/bin/meshd</string>
     <string>--state</string>
     <string>@HOME@/.local/state/agent-mesh-daemon</string>
     <string>--term-launch</string>

@@ -64,7 +64,7 @@ fun pairingSummary(p: PairingPayload): List<String> = buildList {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: (String) -> Unit) {
+fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (String) -> Unit) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

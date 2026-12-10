@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install (or --uninstall) agent-mesh for the current user: builds the daemon (meshd, mesh-term and the `mesh` CLI)
-# into ~/.local/lib/agent-mesh, installs and starts its systemd user units (on macOS, its launchd LaunchAgents), links `mesh`, the protocol and the
+# into its own release folder under ~/.local/lib/agent-mesh/releases and points current at it, installs and starts its
+# systemd user units (on macOS, its launchd LaunchAgents), links `mesh`, the protocol and the
 # skills into place, and adds a marked block to the Claude Code and agy global rule files. Safe to re-run: it
 # upgrades the daemon, refreshes the PATH its units hold, and re-points the links (an install of the old,
 # herdr-based `bin/mesh` is replaced the same way).
@@ -40,14 +41,16 @@ skill_plugin() {
 }
 skill_source() { # the installed copy's folder for a skill
   case "$(skill_plugin "$1")" in
-    agent-mesh) echo "$DAEMON_LIB/share/skills/$1";;
-    *) echo "$DAEMON_LIB/share/plugins/$(skill_plugin "$1")/skills/$1";;
+    agent-mesh) echo "$CURRENT/share/skills/$1";;
+    *) echo "$CURRENT/share/plugins/$(skill_plugin "$1")/skills/$1";;
   esac
 }
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
 HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an old install left it
-DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # bin/ (meshd, mesh-term, mesh), share/ (protocol, skills) and web/ (the web client), copied, not linked
+DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # the install root: releases/ (each a bin/, share/ and web/), current (a link to one), copied, not linked
+CURRENT="$DAEMON_LIB/current"
+RELEASES="$DAEMON_LIB/releases"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 DAEMON_UNITS=(agent-mesh.service agent-mesh-term.service)
 LAUNCH_DIR="$HOME/Library/LaunchAgents"  # macOS: the same two services as launchd LaunchAgents, by label
@@ -58,6 +61,13 @@ DAEMON_BINS=(meshd mesh-term mesh)  # built from daemon/cmd/<name>
 # --tailscale needs these (daemon/internal/tailnet.BuildTags): no tsnet log upload, no Tailscale peerapi on the node
 DAEMON_TAGS=ts_omit_logtail,ts_omit_peerapiserver
 SYSTEMD_DEFAULT_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"  # what a unit sees without a PATH drop-in
+# A GUI-launched app, which can install the daemon from its first run, hands a short PATH (no ~/.local/bin, no Homebrew).
+# Append the usual CLI folders: the units and the skills links then find claude, agy or opencode, and nothing moves ahead
+# of what the caller's PATH already resolves.
+for _d in "$HOME/.local/bin" /usr/local/bin /opt/homebrew/bin; do
+  [[ -d "$_d" && ":$PATH:" != *":$_d:"* ]] && PATH="$PATH:$_d"
+done
+unset _d
 BEGIN="<!-- agent-mesh:begin (managed by agent-mesh/install.sh) -->"
 END="<!-- agent-mesh:end -->"
 
@@ -256,9 +266,10 @@ keep_user_files() {
   done < <(tree_files "$old")
 }
 
-# Builds daemon/ into $DAEMON_LIB/{bin,share}, copies the two systemd user units beside a drop-in holding the
-# installing shell's PATH (so the agents' CLIs are found), and starts meshd. It is versioned by install, not by
-# the checked-out branch. State is in ~/.local/state/agent-mesh-daemon.
+# Builds daemon/ into a new release folder ($RELEASES/<version>-<commit>, current switched to it), copies the two
+# systemd user units beside a drop-in holding the installing shell's PATH (so the agents' CLIs are found), and starts
+# meshd. A release is never modified in place, so current can go back to the one before. State is in
+# ~/.local/state/agent-mesh-daemon.
 
 find_go() { # the go on PATH, else the one a user-local install leaves
   if command -v go >/dev/null; then command -v go
@@ -276,6 +287,79 @@ unlink_if_into() { # unlink_if_into <path> <dir>: remove a symlink that points a
 
 same() { # same <a> <b>: identical files (without cmp, nothing counts as identical: at worst an extra note)
   has cmp && cmp -s "$1" "$2"
+}
+
+same_release() { # same_release <stage> <release>: every file this install would put there is there, byte for byte
+  local s="$1" r="$2" b rel
+  for b in "${DAEMON_BINS[@]}"; do same "$s/bin/$b" "$r/bin/$b" || return 1; done
+  while IFS= read -r rel; do same "$s/share/$rel" "$r/share/$rel" || return 1; done < <(tree_files "$s/share")
+  if [[ -d "$s/web" ]]; then
+    while IFS= read -r rel; do same "$s/web/$rel" "$r/web/$rel" || return 1; done < <(tree_files "$s/web")
+  else
+    [[ ! -d "$r/web" ]] || return 1
+  fi
+}
+
+release_name() { # release_name <mesh binary>: the version and stamped commit, as a folder name
+  local out version commit=""
+  out="$("$1" version 2>/dev/null)" || return 1
+  version="$(printf '%s\n' "$out" | awk 'NR==1{print $2}')"
+  commit="$(printf '%s\n' "$out" | sed -n 's/.*(\([0-9a-f][0-9a-f]*\).*/\1/p')"
+  version="${version//[^A-Za-z0-9._-]/-}"
+  commit="${commit//[^A-Za-z0-9._-]/-}"
+  [[ -n "$version" ]] || version="unknown"
+  if [[ -n "$commit" ]]; then printf '%s-%s\n' "$version" "$commit"; else printf '%s\n' "$version"; fi
+}
+
+flip_current() { # flip_current <release name>: point current at releases/<name> (one rename where the mv has -T or -h)
+  # A current.new left by an interrupted run is a link into the old release: ln would follow it and the flip would
+  # land inside that folder instead of replacing current.
+  rm -f "$CURRENT.new"
+  # With the stale link gone -s is enough; -n (GNU) / -h (BSD) keep ln from following one created in between.
+  if [[ "$MACOS" == 1 ]]; then ln -sh "releases/$1" "$CURRENT.new" || return 1
+  else ln -sn "releases/$1" "$CURRENT.new" || return 1; fi
+  if [[ "$MACOS" == 1 ]]; then
+    # BSD mv has -h (rename the link itself, don't follow it): still one rename, launchd never sees a gap.
+    mv -fh "$CURRENT.new" "$CURRENT" 2>/dev/null && return 0
+  elif mv -Tf "$CURRENT.new" "$CURRENT" 2>/dev/null; then
+    return 0
+  fi
+  rm -f "$CURRENT"
+  mv -f "$CURRENT.new" "$CURRENT"
+}
+
+release_in_use() { # release_in_use <release folder>: a process still runs from it or names its share (the terminals outlive updates)
+  local dir="$1" exe env
+  if [[ "$MACOS" == 1 ]]; then
+    # lsof lists the running binaries as open; -E adds each process's environment, where AGENT_MESH_SHARE sits.
+    if has lsof && lsof -n -w +D "$dir" >/dev/null 2>&1; then return 0; fi
+    has ps || return 0  # cannot tell: keep it
+    ps -A -E -ww -o args= 2>/dev/null | grep -F "$dir/" >/dev/null && return 0
+    return 1
+  fi
+  for exe in /proc/[0-9]*/exe; do
+    [[ "$(readlink "$exe" 2>/dev/null)" == "$dir"/* ]] && return 0
+  done
+  for env in /proc/[0-9]*/environ; do
+    # grep reads all of it (no -q): under pipefail an early exit would make tr's SIGPIPE the pipeline's status.
+    tr '\0' '\n' <"$env" 2>/dev/null | grep -F "$dir/" >/dev/null && return 0
+  done
+  return 1
+}
+
+prune_releases() { # prune_releases <keep>...: after a flip, drop the releases nothing runs from, besides the ones named
+  local keep=("$@") rel name k
+  [[ -d "$RELEASES" ]] || return 0
+  for rel in "$RELEASES"/*; do
+    [[ -d "$rel" ]] || continue
+    name="${rel##*/}"
+    for k in "${keep[@]}"; do [[ "$name" == "$k" ]] && continue 2; done
+    release_in_use "$rel" && continue
+    # Only what the install shipped goes: a user file kept in that release's share survives, and so does its folder.
+    rm -rf "${rel:?}/bin" "${rel:?}/web" "${rel:?}/rules"
+    remove_shipped "$rel/share"
+    rmdir "$rel" 2>/dev/null || true
+  done
 }
 
 unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own is too short to find claude or agy)
@@ -364,6 +448,56 @@ launchd_install() { # launchd_install <plist source folder>: the two LaunchAgent
   fi
 }
 
+# The pre-versioned in-place layout (lib/bin, lib/share, lib/web), kept for one case: the updater an old daemon runs
+# is the downloaded release's install.sh, started from <state>/update/staging-<v>. It must not move that daemon into a
+# layout its own rollback (restore lib/bin + units, no current) does not know. Units now name current/bin, and
+# current -> . makes that this tree.
+legacy_install() { # legacy_install <stage> <unit source folder>
+  local stage="$1" unit_src="$2" b had_term=0
+  if [[ ! -e "$CURRENT" && ! -L "$CURRENT" ]]; then ln -s . "$CURRENT" || return 1; fi
+  mkdir -p "$DAEMON_LIB/bin"
+  # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
+  TERM_CHANGED=0
+  [[ ! -e "$DAEMON_LIB/bin/mesh-term" ]] || had_term=1
+  same "$stage/bin/mesh-term" "$DAEMON_LIB/bin/mesh-term" || TERM_CHANGED=1
+  for b in "${DAEMON_BINS[@]}"; do mv -f "$stage/bin/$b" "$DAEMON_LIB/bin/$b"; done
+  echo "installed ${DAEMON_BINS[*]} in $DAEMON_LIB/bin"
+  rm -rf "$DAEMON_LIB/share.old"
+  [[ ! -e "$DAEMON_LIB/share" ]] || mv "$DAEMON_LIB/share" "$DAEMON_LIB/share.old"
+  mv "$stage/share" "$DAEMON_LIB/share"
+  rm -rf "$DAEMON_LIB/share.old"
+  echo "installed $DAEMON_LIB/share"
+  if [[ -d "$stage/web" ]]; then
+    rm -rf "$DAEMON_LIB/web.old"
+    [[ ! -e "$DAEMON_LIB/web" ]] || mv "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
+    mv "$stage/web" "$DAEMON_LIB/web"
+    rm -rf "$DAEMON_LIB/web.old"
+    echo "installed $DAEMON_LIB/web"
+  elif [[ -e "$DAEMON_LIB/web" ]]; then
+    # No build was staged: an earlier install's page would be served by this newer meshd, a version behind it.
+    rm -rf "$DAEMON_LIB/web"
+    echo "removed the web client of an earlier install, $DAEMON_LIB/web: this one has no build to replace it, so meshd serves no web page"
+  fi
+  if [[ "$MACOS" == 1 ]]; then
+    launchd_install "$unit_src" || return 1
+  else
+    systemd_install "$unit_src"
+  fi
+  # Unbounded per-version copies (tokens included, in the share's user files) are what the applier refuses: keep the
+  # release now live and the one it replaced, and drop the older ones nothing still runs from.
+  prune_releases "$name" "$prev"
+  if [[ "$TERM_CHANGED" == 1 && "$had_term" == 1 ]]; then
+    if [[ "$MACOS" == 1 ]]; then
+      echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
+        "apply them with 'launchctl kickstart -k gui/$(id -u)/dev.agentmesh.term' (it ends every running agent's terminal)" >&2
+    else
+      echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
+        "apply them with 'systemctl --user restart agent-mesh-term.service' (it ends every running agent's terminal)" >&2
+    fi
+  fi
+  echo "daemon installed. Re-run install.sh to upgrade it or to refresh the PATH its units hold."
+}
+
 daemon_install() {
   local go stage unit d created
   created=()
@@ -425,10 +559,10 @@ daemon_install() {
   for b in "${DAEMON_BINS[@]}"; do
     [[ -x "$stage/bin/$b" ]] || { echo "install.sh: no $b was staged; nothing was changed" >&2; return 1; }
   done
-  # Every fallible copy is made before the first replacement; what follows is renames.
+  # Every fallible copy is made before the first replacement; what follows is a rename.
   cp -R "$share_src" "$stage/share" \
     || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
-  # The web client, which meshd serves from <lib>/web: a release archive carries it; a checkout builds it when pnpm is here.
+  # The web client, which meshd serves from <release>/web: a release archive carries it; a checkout builds it when pnpm is here.
   local web_src=""
   if [[ "$prebuilt" == 1 ]]; then
     [[ ! -d "$REPO/web" ]] || web_src="$REPO/web"
@@ -442,38 +576,51 @@ daemon_install() {
     cp -R "$web_src" "$stage/web" \
       || { echo "install.sh: copying $web_src failed; nothing was changed" >&2; return 1; }
   fi
+  # The share an update inherits user files from: the live release, else a legacy in-place tree.
+  local old_share="$DAEMON_LIB/share"
+  if [[ -L "$CURRENT" ]]; then old_share="$CURRENT/share"; fi
   write_shipped "$stage/share" \
-    && keep_user_files "$DAEMON_LIB/share" "$stage/share" \
-    || { echo "install.sh: keeping the files in $DAEMON_LIB/share that agent-mesh doesn't ship failed; nothing was changed" >&2; return 1; }
-  mkdir -p "$DAEMON_LIB/bin"
-  # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
-  local had_term=0
-  TERM_CHANGED=0
-  [[ ! -e "$DAEMON_LIB/bin/mesh-term" ]] || had_term=1
-  same "$stage/bin/mesh-term" "$DAEMON_LIB/bin/mesh-term" || TERM_CHANGED=1
-  for b in "${DAEMON_BINS[@]}"; do mv -f "$stage/bin/$b" "$DAEMON_LIB/bin/$b"; done
-  echo "installed ${DAEMON_BINS[*]} in $DAEMON_LIB/bin"
-  rm -rf "$DAEMON_LIB/share.old"
-  [[ ! -e "$DAEMON_LIB/share" ]] || mv "$DAEMON_LIB/share" "$DAEMON_LIB/share.old"
-  mv "$stage/share" "$DAEMON_LIB/share"
-  rm -rf "$DAEMON_LIB/share.old"
-  echo "installed $DAEMON_LIB/share"
-  if [[ -d "$stage/web" ]]; then
-    rm -rf "$DAEMON_LIB/web.old"
-    [[ ! -e "$DAEMON_LIB/web" ]] || mv "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
-    mv "$stage/web" "$DAEMON_LIB/web"
-    rm -rf "$DAEMON_LIB/web.old"
-    echo "installed $DAEMON_LIB/web"
-  elif [[ -e "$DAEMON_LIB/web" ]]; then
-    # No build was staged: an earlier install's page would be served by this newer meshd, a version behind it.
-    rm -rf "$DAEMON_LIB/web"
-    echo "removed the web client of an earlier install, $DAEMON_LIB/web: this one has no build to replace it, so meshd serves no web page"
+    && keep_user_files "$old_share" "$stage/share" \
+    || { echo "install.sh: keeping the files in $old_share that agent-mesh doesn't ship failed; nothing was changed" >&2; return 1; }
+  # The old daemon runs this script from its updater's staging tree: keep the layout it can roll back. Everything
+  # else (a checkout, a release archive, the app's installer) gets versioned releases; the new applier passes
+  # --versioned and migrates.
+  if [[ "$VERSIONED" != 1 && "$REPO" == */update/staging-* && ! -L "$CURRENT" ]]; then
+    legacy_install "$stage" "$unit_src"
+    return
   fi
+  local name base old_term had_term=0
+  if [[ -L "$CURRENT" ]]; then old_term="$CURRENT/bin/mesh-term"; else old_term="$DAEMON_LIB/bin/mesh-term"; fi
+  TERM_CHANGED=0
+  [[ ! -e "$old_term" ]] || { had_term=1; same "$stage/bin/mesh-term" "$old_term" || TERM_CHANGED=1; }
+  name="$(release_name "$stage/bin/mesh")" \
+    || { echo "install.sh: could not read the built version; nothing was changed" >&2; return 1; }
+  mkdir -p "$RELEASES"
+  if [[ -d "$RELEASES/$name" ]] && same_release "$stage" "$RELEASES/$name"; then
+    echo "reusing release $name"
+    keep_user_files "$old_share" "$RELEASES/$name/share" \
+      || { echo "install.sh: keeping user files in $RELEASES/$name/share failed; nothing was changed" >&2; return 1; }
+    rm -rf "$stage"
+  else
+    base="$name"
+    local n=2
+    while [[ -e "$RELEASES/$name" ]]; do name="$base-$n"; n=$((n + 1)); done
+    mv "$stage" "$RELEASES/$name"
+    echo "installed release $name in $RELEASES"
+  fi
+  local prev=""
+  if [[ -L "$CURRENT" ]]; then prev="$(readlink "$CURRENT" 2>/dev/null)"; prev="${prev##*/}"; fi
+  flip_current "$name" \
+    || { echo "install.sh: could not point $CURRENT at releases/$name; the release is installed but not live" >&2; return 1; }
+  echo "current -> releases/$name"
   if [[ "$MACOS" == 1 ]]; then
     launchd_install "$unit_src" || return 1
   else
     systemd_install "$unit_src"
   fi
+  # Unbounded per-version copies (tokens included, in the share's user files) are what the applier refuses: keep the
+  # release now live and the one it replaced, and drop the older ones nothing still runs from.
+  prune_releases "$name" "$prev"
   if [[ "$TERM_CHANGED" == 1 && "$had_term" == 1 ]]; then
     if [[ "$MACOS" == 1 ]]; then
       echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
@@ -483,7 +630,7 @@ daemon_install() {
         "apply them with 'systemctl --user restart agent-mesh-term.service' (it ends every running agent's terminal)" >&2
     fi
   fi
-  echo "daemon installed. Re-run install.sh to upgrade it or to refresh the PATH its units hold."
+  echo "daemon installed ($RELEASES/$name). Re-run install.sh to upgrade it or to refresh the PATH its units hold."
 }
 
 
@@ -546,6 +693,18 @@ daemon_uninstall() {
     rm -f "$LAUNCH_DIR/$label.plist"
   done
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
+  # Versioned: the links removed above name current, so drop it first, then each release (its own files removed,
+  # the user's files kept). Never rm -rf a release anything may still be running from.
+  rm -f "$CURRENT"
+  local rel
+  for rel in "$RELEASES"/*; do
+    [[ -d "$rel" ]] || continue
+    rm -rf "${rel:?}/bin" "${rel:?}/web" "${rel:?}/rules"
+    remove_shipped "$rel/share"
+    rmdir "$rel" 2>/dev/null || true
+  done
+  rmdir "$RELEASES" 2>/dev/null || true
+  # A legacy in-place tree.
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
   rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old" "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
@@ -554,10 +713,11 @@ daemon_uninstall() {
   echo "daemon uninstalled (its state in ~/.local/state/agent-mesh-daemon is kept)"
 }
 
-USAGE="usage: install.sh [--plugin | --uninstall]"
-PLUGIN=0 UNINSTALL=0
+USAGE="usage: install.sh [--versioned] [--plugin | --uninstall]"
+PLUGIN=0 UNINSTALL=0 VERSIONED=0
 for arg in "$@"; do
   case "$arg" in
+    --versioned) VERSIONED=1 ;;  # the applier passes it: an update must never take the legacy path
     --plugin) PLUGIN=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --daemon) ;;  # the daemon is the install now: accepted so an old command line still works
@@ -613,8 +773,8 @@ fi
 # The daemon is built and installed first: a failed build or copy leaves every link as it was, so an install of the
 # old mesh keeps working. Then the links move to it.
 daemon_install || exit $?
-link "$DAEMON_LIB/bin/mesh" "$BIN_DIR/mesh"
-link "$DAEMON_LIB/share/protocol" "$CONFIG_LINK"
+link "$CURRENT/bin/mesh" "$BIN_DIR/mesh"
+link "$CURRENT/share/protocol" "$CONFIG_LINK"
 # Each CLI's skills and rules go in only when it is installed. A missing CLI only means no new links: what an earlier
 # install put in place stays (the CLI may be on another shell's PATH); only --uninstall removes it. Re-run this after
 # installing the other CLI. The skills are the installed copy's (daemon/share/skills and plugins/*/skills), not the checkout's, so
@@ -645,13 +805,13 @@ if has claude; then
 fi
 if has opencode; then
   mkdir -p "$(dirname "$OPENCODE_GUIDANCE")" "$OPENCODE_SKILLS" "$OPENCODE_COMMANDS"
-  link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
-  link "$DAEMON_LIB/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
-  link "$DAEMON_LIB/share/opencode/adopt-plugin.js" "$OPENCODE_ADOPT"
-  link "$DAEMON_LIB/share/opencode/v2/adopt" "$OPENCODE_ADOPT_V2"
+  link "$CURRENT/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
+  link "$CURRENT/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
+  link "$CURRENT/share/opencode/adopt-plugin.js" "$OPENCODE_ADOPT"
+  link "$CURRENT/share/opencode/v2/adopt" "$OPENCODE_ADOPT_V2"
   for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
     link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
-    link "$DAEMON_LIB/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
+    link "$CURRENT/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
   done
   if [[ -f "$OPENCODE_RULES" ]]; then
     set_block "$OPENCODE_RULES" 1
