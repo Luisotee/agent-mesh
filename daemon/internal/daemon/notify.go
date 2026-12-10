@@ -140,8 +140,8 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		}
 		// The daemon's own word to the user (an agent's bug report of agent-mesh, `bugs.go`): an Activity entry and a
 		// notification like any news, so the apps show it beyond the message in the run.
-		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient {
-			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh bug report", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "bugreport"}}
+		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient && strings.HasPrefix(m.Body, bugReportNotePrefix) {
+			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh bug report", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "bugreport:" + m.Id}}
 		}
 		from := lookup(m.GetFrom().GetId())
 		if from == nil {

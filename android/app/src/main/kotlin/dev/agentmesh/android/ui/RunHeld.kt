@@ -68,7 +68,7 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
         val groupAt = state.settings["backlog.group_at"]?.value?.takeIf { it.hasNumberValue() }?.numberValue?.toInt() ?: 3
         if (groupAt > 0) list.orEmpty().groupBy { it.repo to it.area }.filterValues { it.size >= groupAt }.forEach { (key, rows) ->
             val where = if (key.second.isNotEmpty()) "${repoName(key.first)} · ${key.second}" else repoName(key.first)
-            Text("${rows.size} held in $where: a worker's worth. The lead is told.", Modifier.testTag("backlog-group-$where"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text("${rows.size} held in $where: a worker's worth.", Modifier.testTag("backlog-group-$where"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         list?.forEach { it ->
             val asked = if (it.hasRequestedAt()) it.requestedAt.toMillis() - state.clockSkewMs else 0L

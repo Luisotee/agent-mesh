@@ -77,7 +77,7 @@ export function BacklogList({ host, runId, readOnly = false }: { host: HostRunti
       {error && !items?.length && <p role="alert" className="text-xs text-destructive">Couldn't read the held work: {error}</p>}
       {workersWorth(items ?? [], groupAt).map((g) => (
         <p key={`${g.repo}\0${g.area}`} className="mb-1.5 text-xs text-primary">
-          {g.count} held in {g.area ? `${repoName(g.repo)} · ${g.area}` : repoName(g.repo)}: a worker's worth. The lead is told.
+          {g.count} held in {g.area ? `${repoName(g.repo)} · ${g.area}` : repoName(g.repo)}: a worker's worth.
         </p>
       ))}
       <ul className="space-y-2">

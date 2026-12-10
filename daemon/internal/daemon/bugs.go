@@ -647,7 +647,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 		if action == "filed" {
 			verb = "filed"
 		}
-		note := fmt.Sprintf("agent-mesh bug report: %s %s #%d (%s). Bug reports are on; the text is redacted, posted under your gh login, and `mesh bug report --dry-run` shows what would go.", caller.Name, verb, number, url)
+		note := fmt.Sprintf(bugReportNotePrefix+"%s %s #%d (%s). Bug reports are on; the text is redacted, posted under your gh login, and `mesh bug report --dry-run` shows what would go.", caller.Name, verb, number, url)
 		if first {
 			note += " To turn reports off: `mesh set --key bugs.report --value false`."
 		}
@@ -665,6 +665,9 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	}
 	return post(action, "", comment, number, url)
 }
+
+// bugReportNotePrefix starts the info the user gets after a post; `notify.go` makes a notice of a message that has it.
+const bugReportNotePrefix = "agent-mesh bug report: "
 
 func bugJoin(t bugText) string {
 	if t.title == "" {
