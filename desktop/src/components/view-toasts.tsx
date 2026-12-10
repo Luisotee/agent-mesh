@@ -35,9 +35,9 @@ export function ViewToasts() {
   if (rows.length === 0) return null
   const lookup = (hostId: string) => hosts.find((h) => h.info.id === hostId)?.store.getState()
   return (
-    <div role="region" aria-label="Requests to show a view" className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2">
+    <div role="region" aria-label="Requests to show a view" className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2 max-sm:right-3 max-sm:bottom-[calc(0.75rem+max(env(safe-area-inset-bottom),var(--keyboard-inset,0px)))] max-sm:left-3">
       {rows.map((r) => (
-        <div key={r.id} role="status" className="pointer-events-auto flex w-80 items-start gap-2 rounded-lg border bg-popover p-3 text-sm shadow-lg">
+        <div key={r.id} role="status" className="pointer-events-auto flex w-80 items-start gap-2 rounded-lg border bg-popover p-3 text-sm shadow-lg max-sm:w-full">
           <Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <p className="min-w-0 flex-1 text-[13px]">
             <span className="font-medium">{r.request.from || 'An agent'}</span> wants to show you {describeView(r, (h, id) => lookup(h)?.agents[id]?.name, (h, id) => lookup(h)?.runs[id]?.title)}.

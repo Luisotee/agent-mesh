@@ -70,7 +70,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
           title={pending || 'Change the model or effort: the same conversation goes on'}
           onClick={load}
           onPointerEnter={load}
-          className={cn('flex h-8 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:pointer-events-none disabled:opacity-50', pending && 'text-state-needs')}
+          className={cn('flex h-8 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 text-xs coarse:h-10 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:pointer-events-none disabled:opacity-50', pending && 'text-state-needs')}
         >
           <span data-testid="model-chip" className="min-w-0">
             {pending ? (

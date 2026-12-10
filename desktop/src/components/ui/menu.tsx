@@ -19,7 +19,7 @@ export type MenuEntry =
 const POPUP =
   'z-50 min-w-48 max-h-(--available-height) overflow-y-auto origin-(--transform-origin) rounded-md border bg-popover p-1 text-[13px] text-foreground shadow-lg outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 const ITEM =
-  'flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
+  'flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none coarse:py-3 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
 
 function Items({ entries }: { entries: MenuEntry[] }) {
   // A heading and the entries after it (to the next heading or line) are one labelled group.

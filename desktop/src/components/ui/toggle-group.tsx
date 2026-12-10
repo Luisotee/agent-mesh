@@ -28,7 +28,7 @@ export function Segment<Value extends string>({ value, className, ...props }: { 
   return (
     <Toggle<Value>
       value={value}
-      className={cn('flex h-6 min-w-0 flex-1 items-center justify-center gap-1 truncate rounded px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50 data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-sm', className)}
+      className={cn('flex h-6 min-w-0 flex-1 items-center justify-center gap-1 truncate rounded px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-50 data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-sm coarse:h-11', className)}
       {...props}
     />
   )

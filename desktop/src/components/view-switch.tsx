@@ -33,7 +33,7 @@ export function ViewSwitch({ host, agentId, tab, setTab, chord }: { host: HostRu
         aria-pressed={shown === t}
         aria-label={label}
         onClick={() => setTab(t)}
-        className={cn('flex h-6 items-center gap-1 rounded px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring', shown === t ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+        className={cn('flex h-6 items-center gap-1 rounded px-1.5 text-xs coarse:h-10 coarse:px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring', shown === t ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
       >
         {icon} {label}
       </button>

@@ -22,7 +22,7 @@ export function CommandPalette() {
         <Base.Backdrop className="fixed inset-0 z-40 bg-black/50" />
         <Base.Popup
           aria-label="Command palette"
-          className="fixed top-[12vh] left-1/2 z-50 flex max-h-[70vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-popover shadow-xl outline-none"
+          className="fixed top-[12dvh] left-1/2 z-50 flex max-h-[min(70dvh,calc(88dvh-var(--keyboard-inset,0px)))] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-popover shadow-xl outline-none"
         >
           <Base.Title className="sr-only">Command palette</Base.Title>
           <Base.Description className="sr-only">Type to filter; Enter runs the highlighted command; Escape closes.</Base.Description>
@@ -151,14 +151,14 @@ function Palette({ onDone }: { onDone: () => void }) {
               aria-selected={i === at}
               onMouseMove={() => setAt(i)}
               onClick={() => choose(c)}
-              className={cn('flex cursor-pointer items-baseline gap-2 px-3 py-1.5 text-[13px]', i === at && 'bg-accent text-accent-foreground')}
+              className={cn('flex cursor-pointer items-baseline gap-2 px-3 py-1.5 text-[13px] coarse:py-3', i === at && 'bg-accent text-accent-foreground')}
             >
-              <span className="w-24 shrink-0 text-xs text-muted-foreground">{c.group}</span>
+              <span className="w-24 shrink-0 text-xs text-muted-foreground max-sm:hidden">{c.group}</span>
               <span className="min-w-0 flex-1 truncate">
                 {c.title}
                 {c.detail && <span className="ml-2 text-xs text-muted-foreground">{c.detail}</span>}
               </span>
-              {chord && <kbd className="shrink-0 rounded border px-1 font-mono text-xs text-muted-foreground">{displayChord(chord)}</kbd>}
+              {chord && <kbd className="shrink-0 rounded border px-1 font-mono text-xs text-muted-foreground coarse:hidden">{displayChord(chord)}</kbd>}
             </li>
           )
         })}

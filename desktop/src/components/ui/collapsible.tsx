@@ -17,7 +17,7 @@ export function Fold({ title, summary, defaultOpen = false, reveal, onRevealed, 
   }, [reveal, onRevealed])
   return (
     <Base.Root open={open} onOpenChange={setOpen} render={<section aria-label={title} className={cn('border-b px-3 py-2', className)} />}>
-      <Base.Trigger className="group flex w-full items-center gap-1.5 rounded text-left text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <Base.Trigger className="group flex w-full items-center gap-1.5 rounded text-left text-xs coarse:min-h-11 font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronRight className="size-3.5 transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none" />
         <span className="flex-1">{title}</span>
         {!open && summary !== undefined && <span className="font-normal text-foreground tabular-nums">{summary}</span>}
