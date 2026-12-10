@@ -39,7 +39,8 @@ message TranscriptEntry {
   // For a tool call: the tool's name, and a one-line summary of what it was asked (a command, a path, a pattern).
   string tool = 5;
   string tool_input = 6;
-  // Ties a call to its result.
+  // Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task
+  // notification).
   string tool_use_id = 7;
   bool is_error = 8;
   // `text` was cut to fit.

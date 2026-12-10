@@ -160,7 +160,8 @@ type TranscriptEntry struct {
 	// For a tool call: the tool's name, and a one-line summary of what it was asked (a command, a path, a pattern).
 	Tool      string `protobuf:"bytes,5,opt,name=tool,proto3" json:"tool,omitempty"`
 	ToolInput string `protobuf:"bytes,6,opt,name=tool_input,json=toolInput,proto3" json:"tool_input,omitempty"`
-	// Ties a call to its result.
+	// Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task
+	// notification).
 	ToolUseId string `protobuf:"bytes,7,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
 	IsError   bool   `protobuf:"varint,8,opt,name=is_error,json=isError,proto3" json:"is_error,omitempty"`
 	// `text` was cut to fit.

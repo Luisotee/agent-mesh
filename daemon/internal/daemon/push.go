@@ -127,6 +127,9 @@ type pusher struct {
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
 	answerDue map[string]bool
+	// typedDue is the agents whose poll of the user (`input` notice) was seen in their own terminal: the turn that
+	// takes it is the answer, told when it ends (`takeTypedPrompt`).
+	typedDue map[string]bool
 }
 
 // maxSpawned bounds the spawned cache; past it the cache starts over (an agent launched long ago is in the store).

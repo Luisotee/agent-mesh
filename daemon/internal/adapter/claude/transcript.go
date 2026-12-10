@@ -61,6 +61,9 @@ var (
 	taskSummary = regexp.MustCompile(`(?s)<summary>(.*?)</summary>`)
 	taskEvent   = regexp.MustCompile(`(?s)<event>(.*?)</event>`)
 	taskStatus  = regexp.MustCompile(`<status>(.*?)</status>`)
+	// The tool call a background task's notification answers: a subagent's call returns at once (the CLI launches it
+	// asynchronously) and the notification, written when it stops, names the call it belongs to.
+	taskUseID = regexp.MustCompile(`<tool-use-id>(.*?)</tool-use-id>`)
 )
 
 type transcriptLine struct {
@@ -189,7 +192,7 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_COMMAND_OUTPUT, Text: out, IsError: m[1] == "stderr"}
 	}
 	if flags.notification {
-		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: notificationLine(text)}
+		return taskEntry(text)
 	}
 	// What the user pasted is theirs whatever it starts with: the marks below are looked for before the paste tags go, so a pasted
 	// doorbell or `<bash-stdout>` is shown as typed text and not taken for the real one.
@@ -211,32 +214,43 @@ func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 	// A line the CLI wrote itself (a background job's notification, an interrupted turn) is an event, not the user's
 	// prompt. A paste that holds one is still the user's.
 	if !pasted {
-		if s := eventText(text, flags.interrupt); s != "" {
-			return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: s}
+		if e := eventEntry(text, flags.interrupt); e != nil {
+			return e
 		}
 	}
 	text = strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))
 	return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: text}
 }
 
-// eventText is the one line a user-role line the CLI wrote itself shows as an event, or "" when the user wrote it:
+// eventEntry is the one line a user-role line the CLI wrote itself shows as an event, or nil when the user wrote it:
 // a `<task-notification>` in a record too old to mark it as one (a whole one, not a prompt that starts by naming it),
 // and the `[Request interrupted by user]` marker an interrupted turn leaves. An interrupt only counts when the record
 // says it was one (`interrupt`): a user who types the marker verbatim keeps their prompt.
-func eventText(text string, interrupt bool) string {
+func eventEntry(text string, interrupt bool) *agentmeshv1.TranscriptEntry {
 	if strings.HasPrefix(text, "<task-notification>") && strings.Contains(text, "</task-notification>") {
-		return notificationLine(text)
+		return taskEntry(text)
 	}
 	if !interrupt {
-		return ""
+		return nil
 	}
 	switch text {
 	case "[Request interrupted by user]":
-		return "The user interrupted the turn."
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: "The user interrupted the turn."}
 	case "[Request interrupted by user for tool use]":
-		return "The user interrupted the tool call."
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: "The user interrupted the tool call."}
 	}
-	return ""
+	return nil
+}
+
+// taskEntry is the event a background task's notification shows, carrying the tool call it answers when the record
+// names one: a subagent's call returns at once, and its notification is what says the subagent stopped. A record that
+// doesn't name the call leaves the id empty.
+func taskEntry(text string) *agentmeshv1.TranscriptEntry {
+	e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: notificationLine(text)}
+	if m := taskUseID.FindStringSubmatch(text); m != nil {
+		e.ToolUseId = strings.TrimSpace(m[1])
+	}
+	return e
 }
 
 // notificationLine is the one line a background task's notification shows as: its `<summary>`, else its `<event>`,
