@@ -299,20 +299,22 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   const online = useHostState(host, (s) => s.conn.kind === 'ready')
   const flushing = useRef(false)
   useEffect(() => {
-    if (!online || readOnly || flushing.current || !heldPrompts.some((h) => !h.error)) return
+    // In order: a prompt the host refused stays first, with its reason, and the ones behind it wait for Retry or Drop.
+    if (!online || readOnly || flushing.current || !heldPrompts[0] || heldPrompts[0].error) return
     flushing.current = true
     void (async () => {
       try {
-        for (let next = heldPrompts.find((h) => !h.error); next; next = loadHeld(hostId, agentId).find((h) => !h.error)) {
+        for (let next = loadHeld(hostId, agentId)[0]; next && !next.error; next = loadHeld(hostId, agentId)[0]) {
+          // Out of the stored list before the call: a chat opened again (another tab, a second pane) mid-send must not send it too.
+          keepHeld((cur) => cur.filter((h) => h.id !== next.id))
           try {
             const res = await promptAgent(host.client, agentId, next.body)
-            keepHeld((cur) => cur.filter((h) => h.id !== next!.id))
             if (res.queued) host.store.setState(addPrompt(res.queued))
             sentNow(next.body, !!res.queued)
             afterSend()
           } catch (e) {
             const why = host.store.getState().conn.kind === 'ready' ? say(e) : 'The connection dropped while this was being sent: look in the chat before sending it again.'
-            keepHeld((cur) => cur.map((h) => (h.id === next!.id ? { ...h, error: why } : h)))
+            keepHeld((cur) => [{ ...next, error: why }, ...cur])
           }
         }
       } finally {
@@ -649,7 +651,7 @@ function HeldList({ agentId, held, online, readOnly, change }: { agentId: string
   }
   return (
     <section aria-label="Held prompts" className="flex flex-col items-end gap-1.5">
-      {held.map((h) => {
+      {held.map((h, i) => {
         const q = splitImages(h.body)
         return (
           <div key={h.id} data-kind="held" className="flex max-w-[85%] flex-col items-end gap-0.5">
@@ -659,7 +661,7 @@ function HeldList({ agentId, held, online, readOnly, change }: { agentId: string
             </div>
             <p className={cn('flex items-center gap-1.5 text-xs', h.error ? 'text-destructive' : 'text-muted-foreground')}>
               <Clock className="size-3" />
-              <span>{h.error ? `Not sent: ${h.error}` : online ? 'Sending…' : 'Not connected: sent when it is back'}</span>
+              <span>{h.error ? `Not sent: ${h.error}` : !online ? 'Not connected: sent when it is back' : held.slice(0, i).some((x) => x.error) ? 'Held behind the one before it' : 'Sending…'}</span>
               {!readOnly && h.error && online && (
                 <button type="button" onClick={() => change((cur) => cur.map((x) => (x.id === h.id ? { ...x, error: undefined } : x)))} className="rounded px-1 text-xs text-foreground underline underline-offset-2 hover:bg-muted">
                   Retry

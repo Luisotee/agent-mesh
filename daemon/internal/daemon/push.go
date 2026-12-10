@@ -169,6 +169,7 @@ func (p *pusher) run(ctx context.Context) {
 	p.mu.Lock()
 	p.ctx = ctx
 	p.mu.Unlock()
+	p.seedWaits(ctx)
 	p.replay(ctx)
 	for {
 		select {
@@ -408,6 +409,36 @@ func (p *pusher) forget(id int64) {
 	err := p.d.store.Write(p.baseCtx(), meshActor, "", func(t *store.Tx) error { return t.DequeuePush(id) })
 	if err != nil && p.baseCtx().Err() == nil {
 		p.d.log.Warn("push: forgetting a delivered push", "err", err)
+	}
+}
+
+// seedWaits learns after a restart which agents a delivered push may still be asking something of the user for, since
+// the memory of it is gone and a delivered push leaves no row: every agent at a prompt, and the authors of the plans and
+// questions that wait for the user or a lead. A few too many only cost a cancel that clears nothing.
+func (p *pusher) seedWaits(ctx context.Context) {
+	r := p.d.store.Read(ctx)
+	agents, err := r.ListAgents("")
+	if err != nil {
+		p.d.log.Warn("push: reading what waits on the user", "err", err)
+		return
+	}
+	for _, a := range agents {
+		if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+			p.noteWait(a.Id, true)
+		}
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State == v1.AgentState_AGENT_STATE_EXITED {
+			continue
+		}
+		if open, err := r.Waiting(a.Id); err == nil {
+			for _, m := range open {
+				p.noteWait(m.From.GetId(), true)
+			}
+		}
+	}
+	if asked, err := r.Waiting(userRecipient); err == nil {
+		for _, m := range asked {
+			p.noteWait(m.From.GetId(), true)
+		}
 	}
 }
 

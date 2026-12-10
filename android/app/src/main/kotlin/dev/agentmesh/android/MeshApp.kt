@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.io.File
@@ -81,7 +82,7 @@ class AppContainer(
      * app is in front or its connection service runs ([connectAll]).
      */
     private val started = HashSet<String>()
-    private var everyHost = false
+    @Volatile private var everyHost = false
 
     init {
         // The host's `app.theme`: the first host (in list order) that has set one itself (followedTheme).
@@ -122,7 +123,10 @@ class AppContainer(
 
     /** Connects one host (a push wake that needs it: an action on its notification, a new endpoint to register). */
     fun connect(hostId: String) {
-        _runtimes.value[hostId]?.let(::startOnce)
+        val rt = _runtimes.value[hostId]
+        if (rt != null) return startOnce(rt)
+        // The saved hosts' runtimes are built a moment after the process starts: connect it as soon as it is.
+        scope.launch { startOnce(_runtimes.first { it.containsKey(hostId) }.getValue(hostId)) }
     }
 
     /** Connects every host, and every host added from now on: the app is in front, or its connection service runs. */

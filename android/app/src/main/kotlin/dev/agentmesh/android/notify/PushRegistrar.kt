@@ -108,7 +108,8 @@ class PushRegistrar(
     fun onEndpoint(hostId: String, e: SavedEndpoint) {
         store.put(hostId, e)
         if (!enabled.value) return
-        val rt = runtimes.value[hostId] ?: return
+        // A process woken for this endpoint may not have built its runtimes yet: connecting waits for the host's.
+        val rt = runtimes.value[hostId] ?: return connect(hostId)
         set(hostId, PushStatus("Waiting for the host", ok = false))
         if (rt.state.value.conn !is ConnState.Ready) {
             // Registers once it is connected (watch): connect this host alone.

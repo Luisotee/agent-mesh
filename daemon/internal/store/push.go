@@ -161,7 +161,7 @@ func scanPush(sc interface{ Scan(...any) error }) (PushRecord, error) {
 	return p, nil
 }
 
-// QueuedPush is a push made for a phone and not yet taken by its push service (migration 0037).
+// QueuedPush is a push made for a phone and not yet taken by its push service (migration 0038).
 type QueuedPush struct {
 	ID       int64
 	DeviceID string
