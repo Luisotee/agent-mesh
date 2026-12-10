@@ -10,6 +10,7 @@ import { MarkdownField } from '@/components/ui/markdown-field'
 import { invoked, opensDialog } from '@/composer-commands'
 import { useComposerAssist } from './composer-assist'
 import { loadDraft, saveDraft } from '@/layout'
+import { loadHeld, saveHeld, type Held } from '@/outbox'
 import { useApp, useAppState, useHostState } from '@/context'
 import { messageTime, messagesOf, statusSentence } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
@@ -282,6 +283,48 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
     if (!queuedAtOnce) setSending((cur) => [...cur, { id: ++sendId.current, body, at: Date.now(), seen: loaded ? snapshot() : undefined }])
   }
 
+  // Prompts sent with no connection are held here (and on this device) and typed in order once it is back. A host that
+  // refuses one leaves it with the reason. The stored list is the truth: `held` only draws it.
+  const hostId = host.info.id
+  const [heldPrompts, setHeldPrompts] = useState<Held[]>(() => loadHeld(hostId, agentId))
+  useEffect(() => setHeldPrompts(loadHeld(hostId, agentId)), [hostId, agentId])
+  const keepHeld = useCallback(
+    (change: (cur: Held[]) => Held[]) => {
+      const next = change(loadHeld(hostId, agentId))
+      saveHeld(hostId, agentId, next)
+      setHeldPrompts(next)
+    },
+    [hostId, agentId],
+  )
+  const online = useHostState(host, (s) => s.conn.kind === 'ready')
+  const flushing = useRef(false)
+  useEffect(() => {
+    // In order: a prompt the host refused stays first, with its reason, and the ones behind it wait for Retry or Drop.
+    if (!online || readOnly || flushing.current || !heldPrompts[0] || heldPrompts[0].error) return
+    flushing.current = true
+    void (async () => {
+      try {
+        for (let next = loadHeld(hostId, agentId)[0]; next && !next.error; next = loadHeld(hostId, agentId)[0]) {
+          // Out of the stored list before the call: a chat opened again (another tab, a second pane) mid-send must not send it too.
+          keepHeld((cur) => cur.filter((h) => h.id !== next.id))
+          try {
+            const res = await promptAgent(host.client, agentId, next.body)
+            if (res.queued) host.store.setState(addPrompt(res.queued))
+            sentNow(next.body, !!res.queued)
+            afterSend()
+          } catch (e) {
+            const why = host.store.getState().conn.kind === 'ready' ? say(e) : 'The connection dropped while this was being sent: look in the chat before sending it again.'
+            keepHeld((cur) => [{ ...next, error: why }, ...cur])
+          }
+        }
+      } finally {
+        flushing.current = false
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, heldPrompts, readOnly, hostId, agentId])
+  const holdPrompt = (body: string) => keepHeld((cur) => [...cur, { id: crypto.randomUUID(), body, at: Date.now() }])
+
   // Scrolling: follow the end while the reader is at it; keep the place when earlier entries come in above. Sending
   // goes to the end whatever the reader was at, and a pill brings a reader who scrolled up back.
   const scroller = useRef<HTMLDivElement>(null)
@@ -458,6 +501,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
             ))}
           </ol>
         )}
+        {heldPrompts.length > 0 && <HeldList agentId={agentId} held={heldPrompts} online={online} readOnly={readOnly} change={keepHeld} />}
         {queued.length > 0 && <QueuedList host={host} agentId={agentId} prompts={queued} readOnly={readOnly} />}
       </div>
       {away && (
@@ -479,7 +523,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
       <p role="status" data-testid="chat-status" className="truncate text-xs text-muted-foreground">
         {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait, workers)}
       </p>
-      <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
+      <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onHold={holdPrompt} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
       {!readOnly && agent.adoptedPid === 0 && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}
     </section>
   )
@@ -597,6 +641,50 @@ function QueuedList({ host, agentId, prompts, readOnly }: { host: HostRuntime; a
   )
 }
 
+/** The prompts sent with no connection, or refused by the host: sent in order once it is back; Edit takes one back into the box, Drop forgets it. */
+function HeldList({ agentId, held, online, readOnly, change }: { agentId: string; held: Held[]; online: boolean; readOnly: boolean; change: (f: (cur: Held[]) => Held[]) => void }) {
+  const app = useApp()
+  const edit = (h: Held) => {
+    const back = splitImages(h.body)
+    app.store.setState({ composerFill: { agentId, text: back.text, images: back.paths } })
+    change((cur) => cur.filter((x) => x.id !== h.id))
+  }
+  return (
+    <section aria-label="Held prompts" className="flex flex-col items-end gap-1.5">
+      {held.map((h, i) => {
+        const q = splitImages(h.body)
+        return (
+          <div key={h.id} data-kind="held" className="flex max-w-[85%] flex-col items-end gap-0.5">
+            <div className={cn('w-fit min-w-0 max-w-full rounded-lg border border-dashed bg-accent/50 px-3 py-2 opacity-80', h.error && 'border-destructive/60')}>
+              {q.paths.length > 0 && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Paperclip className="size-3.5" />{attachmentCount(q.paths)}</p>}
+              {q.text && <Markdown breaks className="text-[13px] break-words">{q.text}</Markdown>}
+            </div>
+            <p className={cn('flex items-center gap-1.5 text-xs', h.error ? 'text-destructive' : 'text-muted-foreground')}>
+              <Clock className="size-3" />
+              <span>{h.error ? `Not sent: ${h.error}` : !online ? 'Not connected: sent when it is back' : held.slice(0, i).some((x) => x.error) ? 'Held behind the one before it' : 'Sending…'}</span>
+              {!readOnly && h.error && online && (
+                <button type="button" onClick={() => change((cur) => cur.map((x) => (x.id === h.id ? { ...x, error: undefined } : x)))} className="rounded px-1 text-xs text-foreground underline underline-offset-2 hover:bg-muted">
+                  Retry
+                </button>
+              )}
+              <Tip label="Take it back to edit">
+                <button type="button" aria-label="Edit the held prompt" onClick={() => edit(h)} className="grid size-5 place-items-center rounded hover:bg-muted">
+                  <Pencil className="size-3" />
+                </button>
+              </Tip>
+              <Tip label="Drop it">
+                <button type="button" aria-label="Drop the held prompt" onClick={() => change((cur) => cur.filter((x) => x.id !== h.id))} className="grid size-5 place-items-center rounded hover:bg-muted">
+                  <X className="size-3" />
+                </button>
+              </Tip>
+            </p>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 /** "An image", "3 images", "A file", "2 attachments": what a prompt carries, for a line that does not show them. */
 function attachmentCount(paths: string[]): string {
   const images = paths.every(isImagePath)
@@ -610,7 +698,7 @@ interface Dropper {
   attach(files: File[]): void
 }
 
-function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropper, onSending }: { host: HostRuntime; agentId: string; readOnly: boolean; onSent: () => void; openTerminal: () => void; active: boolean; dropper: React.RefObject<Dropper | null>; onSending: (body: string, queuedAtOnce: boolean) => void }) {
+function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropper, onSending, onHold }: { host: HostRuntime; agentId: string; readOnly: boolean; onSent: () => void; openTerminal: () => void; active: boolean; dropper: React.RefObject<Dropper | null>; onSending: (body: string, queuedAtOnce: boolean) => void; onHold: (body: string) => void }) {
   const app = useApp()
   const agent = useHostState(host, (s) => s.agents[agentId])
   // The app follows its first host's keys, as for the shortcuts (Settings edits them there).
@@ -764,14 +852,19 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
         setBusy(false)
         return
       }
-      const res = await promptAgent(host.client, agentId, body, now)
-      const dialog = !res.queued && !!cmd && opensDialog(cmd.command, cmd.args)
-      // A queued prompt shows in the queue and a command that opens a dialog in the terminal: no bubble for either.
-      onSending(body, !!res.queued || dialog)
-      if (res.queued) host.store.setState(addPrompt(res.queued))
-      // Typed at once, a dialog is on the terminal's screen now: take the user there (an adopted session has no
-      // terminal of the daemon's to show).
-      else if (dialog && !adopted) openTerminal()
+      // No connection: the prompt waits in the chat (shown as held) and goes in order when it is back. A `/command` is
+      // not held: it depends on the agent's state now.
+      if (host.store.getState().conn.kind !== 'ready' && !body.startsWith('/')) onHold(body)
+      else {
+        const res = await promptAgent(host.client, agentId, body, now)
+        const dialog = !res.queued && !!cmd && opensDialog(cmd.command, cmd.args)
+        // A queued prompt shows in the queue and a command that opens a dialog in the terminal: no bubble for either.
+        onSending(body, !!res.queued || dialog)
+        if (res.queued) host.store.setState(addPrompt(res.queued))
+        // Typed at once, a dialog is on the terminal's screen now: take the user there (an adopted session has no
+        // terminal of the daemon's to show).
+        else if (dialog && !adopted) openTerminal()
+      }
       // What was sent goes; text written while it was in flight stays. The saved draft too, directly: a composer
       // unmounted meanwhile (another tab opened) runs no updater.
       const left = (cur: string) => {

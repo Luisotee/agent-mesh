@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -52,6 +53,11 @@ const (
 	pushInbox = 256
 )
 
+// pushKindCancel is the payload kind that tells the phone a plan, question or prompt it was pushed is answered: it
+// clears that agent's notification. It has the topic of the push it cancels, so one still waiting at the push
+// service (the phone was offline) is replaced by it, and the phone never sees the answered one.
+const pushKindCancel = "cancel"
+
 // pushPayload is the plaintext of a push, read by the app (android/.../notify/PushPayload.kt).
 type pushPayload struct {
 	V      int    `json:"v"`
@@ -69,6 +75,8 @@ type pushJob struct {
 	endpoint string
 	keys     [32]byte // the keys it was encrypted for (keyPrint)
 	msg      webpush.Message
+	// id is the row that keeps it across a restart (store.QueuedPush); 0: not kept.
+	id int64
 }
 
 // keyPrint identifies a registration's WebPush keys.
@@ -112,6 +120,10 @@ type pusher struct {
 	spawned map[string]*v1.Agent
 	// runs is what decide remembers of each run (a lead's finish, told once). Only the dispatcher touches it.
 	runs map[string]*runState
+	// waitPushed is the agents whose latest push asked something of the user (a plan, a question, a prompt): when the
+	// answer comes from elsewhere, a cancel push takes its place (same topic) at the push service and clears the phone.
+	waitMu     sync.Mutex
+	waitPushed map[string]bool
 	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
 	answerMu  sync.Mutex
 	answerDue map[string]bool
@@ -157,6 +169,8 @@ func (p *pusher) run(ctx context.Context) {
 	p.mu.Lock()
 	p.ctx = ctx
 	p.mu.Unlock()
+	p.seedWaits(ctx)
+	p.replay(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -195,6 +209,9 @@ func (p *pusher) dispatch(ctx context.Context, evs []*v1.Event) {
 		return a
 	}
 	for _, e := range evs {
+		if id := resolvedWait(e); id != "" {
+			p.cancelWait(ctx, id)
+		}
 		ns := p.decide(r, e, lookup)
 		if _, exit := e.Payload.(*v1.Event_AgentExited); exit {
 			delete(p.spawned, e.AgentId)
@@ -306,18 +323,232 @@ func (p *pusher) pushMessage(reg store.PushRecord, pl pushPayload, urgent bool) 
 }
 
 func (p *pusher) send(regs []store.PushRecord, pl pushPayload, urgent bool) {
+	if pl.Agent != "" && pl.Kind != "test" {
+		p.noteWait(pl.Agent, pl.Kind != pushKindCancel && asksUser(pl.Kind))
+	}
 	for _, reg := range regs {
 		m, err := p.pushMessage(reg, pl, urgent)
 		if err != nil {
 			p.d.log.Warn("push: encrypting", "device", reg.DeviceID, "err", err)
 			continue
 		}
-		p.queue(reg.DeviceID, pushJob{endpoint: reg.Endpoint, keys: keyPrint(reg), msg: m})
+		j := pushJob{endpoint: reg.Endpoint, keys: keyPrint(reg), msg: m}
+		if pl.Kind != "test" {
+			id, fresh := p.keep(reg, m, pl, urgent)
+			if !fresh {
+				continue // this notice is already queued for this endpoint
+			}
+			j.id = id
+		}
+		p.queue(reg.DeviceID, j)
+	}
+}
+
+// asksUser says whether a push of this kind asks something of the user (notice.Waiting).
+func asksUser(kind string) bool {
+	return kind == notice.Input || kind == notice.Plan || kind == notice.Question
+}
+
+// noteWait remembers whether the latest push to an agent asks the user something: a push after it (the topic holds one
+// per agent) replaces it at the push service.
+func (p *pusher) noteWait(agent string, waiting bool) {
+	p.waitMu.Lock()
+	defer p.waitMu.Unlock()
+	if !waiting {
+		delete(p.waitPushed, agent)
+		return
+	}
+	if p.waitPushed == nil || len(p.waitPushed) >= maxSpawned {
+		p.waitPushed = map[string]bool{}
+	}
+	p.waitPushed[agent] = true
+}
+
+// keep stores a push until it is delivered, so a restart replays it. It returns the row's id (0 when it could not be
+// stored: the push is still sent, only a restart loses it) and false when the same notice is already queued for the
+// endpoint.
+func (p *pusher) keep(reg store.PushRecord, m webpush.Message, pl pushPayload, urgent bool) (int64, bool) {
+	ctx := p.baseCtx()
+	var id int64
+	dedupe := ""
+	if pl.Seq > 0 {
+		dedupe = strconv.FormatInt(pl.Seq, 10)
+	}
+	k := keyPrint(reg)
+	err := p.d.store.Write(ctx, meshActor, "", func(t *store.Tx) error {
+		if err := t.ExpirePushQueue(t.Now().Add(-pushTTL)); err != nil {
+			return err
+		}
+		var err error
+		id, err = t.EnqueuePush(store.QueuedPush{DeviceID: reg.DeviceID, Endpoint: reg.Endpoint, Keys: k[:], Body: m.Body, Topic: m.Topic, Urgent: urgent,
+			AgentID: pl.Agent, Waiting: asksUser(pl.Kind), Dedupe: dedupe, QueuedAt: t.Now()})
+		return err
+	})
+	if err != nil {
+		p.d.log.Warn("push: keeping a push for a restart", "device", reg.DeviceID, "err", err)
+		return 0, true
+	}
+	return id, id != 0 || dedupe == ""
+}
+
+// baseCtx is the context the pusher runs under (Background before it starts).
+func (p *pusher) baseCtx() context.Context {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.ctx != nil {
+		return p.ctx
+	}
+	return context.Background()
+}
+
+// forget drops a delivered or dropped push's row.
+func (p *pusher) forget(id int64) {
+	if id == 0 {
+		return
+	}
+	err := p.d.store.Write(p.baseCtx(), meshActor, "", func(t *store.Tx) error { return t.DequeuePush(id) })
+	if err != nil && p.baseCtx().Err() == nil {
+		p.d.log.Warn("push: forgetting a delivered push", "err", err)
+	}
+}
+
+// seedWaits learns after a restart which agents a delivered push may still be asking something of the user for, since
+// the memory of it is gone and a delivered push leaves no row: every agent at a prompt, and the authors of the plans and
+// questions that wait for the user or a lead. A few too many only cost a cancel that clears nothing.
+func (p *pusher) seedWaits(ctx context.Context) {
+	r := p.d.store.Read(ctx)
+	agents, err := r.ListAgents("")
+	if err != nil {
+		p.d.log.Warn("push: reading what waits on the user", "err", err)
+		return
+	}
+	for _, a := range agents {
+		if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+			p.noteWait(a.Id, true)
+		}
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State == v1.AgentState_AGENT_STATE_EXITED {
+			continue
+		}
+		if open, err := r.Waiting(a.Id); err == nil {
+			for _, m := range open {
+				p.noteWait(m.From.GetId(), true)
+			}
+		}
+	}
+	if asked, err := r.Waiting(userRecipient); err == nil {
+		for _, m := range asked {
+			p.noteWait(m.From.GetId(), true)
+		}
+	}
+}
+
+// replay queues again what a restart interrupted: the pushes the push service had not taken, for the registrations they
+// were encrypted for, in the order they were made. One older than the push TTL, or for a registration that has changed
+// or gone, is dropped. A push that had been delivered when meshd stopped may go twice; the phone drops the repeat by the
+// notice's number.
+func (p *pusher) replay(ctx context.Context) {
+	err := p.d.store.Write(ctx, meshActor, "", func(t *store.Tx) error { return t.ExpirePushQueue(t.Now().Add(-pushTTL)) })
+	var rows []store.QueuedPush
+	if err == nil {
+		rows, err = p.d.store.Read(ctx).PushQueue()
+	}
+	if err != nil {
+		p.d.log.Warn("push: reading the queue", "err", err)
+		return
+	}
+	now := p.d.now()
+	for _, q := range rows {
+		reg, err := p.d.store.Read(ctx).Push(q.DeviceID)
+		k := keyPrint(reg)
+		if err != nil || reg.Endpoint != q.Endpoint || !bytes.Equal(k[:], q.Keys) {
+			p.forget(q.ID)
+			continue
+		}
+		urgency := "normal"
+		if q.Urgent {
+			urgency = "high"
+		}
+		if q.Waiting {
+			p.noteWait(q.AgentID, true)
+		}
+		ttl := pushTTL - now.Sub(q.QueuedAt)
+		if ttl <= 0 {
+			p.forget(q.ID)
+			continue
+		}
+		m := webpush.Message{Body: q.Body, TTL: ttl, Urgency: urgency, Topic: q.Topic}
+		if reg.Vapid {
+			// The VAPID header is short-lived, so it is made again, not kept.
+			if p.d.vapid == nil {
+				p.forget(q.ID)
+				continue
+			}
+			if m.Authorization, err = p.d.vapid.Authorization(reg.Endpoint, now); err != nil {
+				p.forget(q.ID)
+				continue
+			}
+		}
+		p.queue(q.DeviceID, pushJob{endpoint: q.Endpoint, keys: k, id: q.ID, msg: m})
+	}
+	if len(rows) > 0 {
+		p.d.log.Info("push: replayed the queue", "pushes", len(rows))
+	}
+}
+
+// resolvedWait names the agent whose wait on the user this event ends, or "": its prompt answered or gone (it left the
+// needs-input state or exited), or the user (a device, the app or `mesh approve`) wrote to it, which answers a plan or a question.
+func resolvedWait(e *v1.Event) string {
+	switch pl := e.Payload.(type) {
+	case *v1.Event_AgentStateChanged:
+		if ch := pl.AgentStateChanged; ch.From == v1.AgentState_AGENT_STATE_NEEDS_INPUT && ch.To != v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+			return e.AgentId
+		}
+	case *v1.Event_AgentExited:
+		return e.AgentId
+	case *v1.Event_MessageSent:
+		if m := pl.MessageSent.GetMessage(); m != nil && m.GetFrom().GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE && m.ToId != userRecipient {
+			return m.ToId
+		}
+	}
+	return ""
+}
+
+// cancelWait pushes a cancel for an agent whose last push asked something of the user, if one did.
+func (p *pusher) cancelWait(ctx context.Context, agent string) {
+	p.waitMu.Lock()
+	was := p.waitPushed[agent]
+	delete(p.waitPushed, agent)
+	p.waitMu.Unlock()
+	if !was {
+		return
+	}
+	to, err := p.d.store.Read(ctx).ListPush()
+	if err != nil || len(to) == 0 {
+		return
+	}
+	// A cancel is no notice and is not kept in the queue's dedupe, and it never counts as a wait.
+	for _, reg := range to {
+		if reg.Vapid {
+			continue // a browser must show something for every push it gets: a cancel would be a blank notification
+		}
+		m, err := p.pushMessage(reg, pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent, At: p.d.now().UnixMilli()}, false)
+		if err != nil {
+			continue
+		}
+		pl := pushPayload{V: 1, Daemon: p.d.daemonID, Kind: pushKindCancel, Agent: agent}
+		id, _ := p.keep(reg, m, pl, false)
+		p.queue(reg.DeviceID, pushJob{endpoint: reg.Endpoint, keys: keyPrint(reg), msg: m, id: id})
 	}
 }
 
 // queue hands a job to its endpoint's sender, starting it on first use; a full queue drops its oldest job.
 func (p *pusher) queue(device string, j pushJob) {
+	var dropped []int64
+	defer func() {
+		for _, id := range dropped {
+			p.forget(id)
+		}
+	}()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.ctx == nil || p.ctx.Err() != nil {
@@ -339,7 +570,8 @@ func (p *pusher) queue(device string, j pushJob) {
 			return
 		default:
 			select {
-			case <-s.ch:
+			case old := <-s.ch:
+				dropped = append(dropped, old.id)
 				p.d.log.Warn("push: queue full; oldest push dropped", "device", device)
 			default:
 			}
@@ -380,7 +612,13 @@ func (p *pusher) sender(ctx context.Context, k senderKey, s *pushSender) {
 			leave()
 			return
 		case j := <-s.ch:
-			if p.deliver(ctx, k.device, j) {
+			ok := p.deliver(ctx, k.device, j)
+			// Taken, refused for good or out of retries (or its registration gone): nothing is left to replay. A push
+			// cut short by a shutdown stays for the next start.
+			if ctx.Err() == nil {
+				p.forget(j.id)
+			}
+			if ok {
 				continue
 			}
 			// The registration has another endpoint or none (revoked, unregistered, gone), or new keys: that job is

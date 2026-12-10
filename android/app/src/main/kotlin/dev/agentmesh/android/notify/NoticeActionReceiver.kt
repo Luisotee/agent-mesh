@@ -25,6 +25,8 @@ class NoticeActionReceiver : BroadcastReceiver() {
             try {
                 withTimeout(timeoutMs) {
                     val rt = container.runtimes.first { it.containsKey(host) }[host]!!
+                    // The process may have been woken for this tap alone: connect this host, not every one.
+                    container.connect(host)
                     val name = rt.state.value.agents[agent]?.name ?: "the agent"
                     try {
                         // Not just connected: the snapshot and the run's messages too, or a guard would see an empty conversation.
