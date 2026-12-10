@@ -13,7 +13,7 @@ What it can read is the outside of the connection: the source address, the host 
 - **In memory, while it runs:** which host id belongs to which daemon key, and the connections open right now. There is no database, no account and no message store; a restart forgets all of it.
 - **Logs, for debugging only and for a short time:** the refusals and failures above, with the source address, the host id, the request path and a status code. No request or response body, no terminal output, no file, no prompt.
 
-The hosted site serves the web client's static files; it has no account and stores nothing about you. Serving a page, like any site, shows it the browser's address and the time.
+The hosted site serves the web client's static files from Cloudflare Pages; it has no account and stores nothing about you, and the page runs no analytics. Serving a page, like any site, shows the host that serves it the browser's address and the time: for the page that is Cloudflare, under its own privacy policy (the relay is a separate server and sees neither the page's visitors nor their traffic's content).
 
 ## What is not the relay's
 

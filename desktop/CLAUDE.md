@@ -16,7 +16,7 @@ pnpm test                     # unit tests (vitest, jsdom): src/**/*.test.ts(x) 
 pnpm test src/store.test.ts   # one file
 pnpm typecheck                # the product code of the renderer and the main process (tsconfig.check.json, electron/tsconfig.json); `pnpm typecheck:all` adds the tests and e2e
 pnpm gen                      # TypeScript from ../proto after a .proto change
-scripts/build-hosted.sh       # the hosted web client into dist-hosted/ (needs Go for daemon/cmd/mesh-web; `pnpm build:hosted`, entry `hosted.html`; VITE_DEFAULT_RELAY); not in scripts/check.sh
+scripts/build-hosted.sh       # the hosted web client into dist-hosted/ (needs Go for daemon/cmd/mesh-web; `pnpm build:hosted`, entry `hosted.html`; VITE_DEFAULT_RELAY; `../scripts/deploy-pages.sh` publishes it); not in scripts/check.sh
 pnpm build:web                # the web client into dist-web/ (`vite.web.config.ts`, entry `web.html`; `scripts/web-index.mjs` names the page index.html), part of scripts/check.sh; `scripts/build-web.sh` is what release.sh, install.sh and daemon-resources.sh call
 pnpm build && pnpm e2e        # the end-to-end tests: the built app over CDP, against a real meshd
 pnpm build && pnpm shots      # re-takes the README's four pictures into docs/media (e2e/readme.shots.ts: a fake run, made-up knowledge entries and made-up quota bars on a throwaway meshd; not part of the check). SHOTS_HOLD=<dir> SHOTS_LISTEN=127.0.0.1:<port> keeps the host up for the Android pictures (android/README.md, "Pictures for the README")
