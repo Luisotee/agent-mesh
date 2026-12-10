@@ -17,8 +17,8 @@ export function BrowserNotify({ host }: { host: HostRuntime }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
-    void pushState().then(setState)
-  }, [])
+    void pushState(key).then(setState, () => setState('unsupported'))
+  }, [key])
   async function run(act: () => Promise<unknown>, done = '') {
     setBusy(true)
     setError('')
@@ -30,7 +30,7 @@ export function BrowserNotify({ host }: { host: HostRuntime }) {
       setError(say(e))
     } finally {
       setBusy(false)
-      setState(await pushState())
+      setState(await pushState(key).catch(() => 'unsupported' as const))
     }
   }
   return (

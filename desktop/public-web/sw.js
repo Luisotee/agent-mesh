@@ -61,6 +61,18 @@ self.addEventListener('push', (event) => {
   )
 })
 
+// The browser rotated the subscription (Firefox does, Chrome sometimes): subscribe again with the same key. The worker holds
+// no token, so the host learns the new endpoint when the page next loads (`src/web/push.ts` `syncPush`).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const old = event.oldSubscription
+  if (!old || !old.options || !old.options.applicationServerKey) return
+  event.waitUntil(
+    self.registration.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: old.options.applicationServerKey })
+      .catch(() => {}),
+  )
+})
+
 // A click opens the agent the notice is about: the open page is told, and none open starts one at /?agent=…&tab=…
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

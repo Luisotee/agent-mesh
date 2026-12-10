@@ -29,19 +29,46 @@ const fromB64url = (s: string): Uint8Array<ArrayBuffer> => {
 /** Whether this browser can take web push at all (iOS only from an installed Home Screen app). */
 export const pushSupported = (): boolean => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
-/** Where this browser stands: the subscription it holds, if the user allowed it. */
-export async function pushState(): Promise<PushState> {
-  subscribed = false
-  if (!pushSupported()) return 'unsupported'
-  if (Notification.permission === 'denied') return 'blocked'
-  const reg = await navigator.serviceWorker.getRegistration()
-  const sub = await reg?.pushManager.getSubscription()
-  subscribed = !!sub && Notification.permission === 'granted'
-  return subscribed ? 'on' : 'off'
+/** Whether a subscription was made with the host's key: one made with another (the host's key was replaced) is pushed to in vain. */
+const madeWith = (sub: PushSubscription, vapidKey: string): boolean => !!vapidKey && b64url(sub.options.applicationServerKey) === vapidKey
+
+/** Where this browser stands: 'on' only for a subscription made with the host's key `vapidKey`, the permission given. */
+export async function pushState(vapidKey: string): Promise<PushState> {
+  let state: PushState = 'off'
+  if (!pushSupported()) state = 'unsupported'
+  else if (Notification.permission === 'denied') state = 'blocked'
+  else if (Notification.permission === 'granted') {
+    const reg = await navigator.serviceWorker.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (sub && madeWith(sub, vapidKey)) state = 'on'
+  }
+  subscribed = state === 'on'
+  return state
 }
 
-// Read once at load, so the page knows before its first notice.
-void pushState().catch(() => {})
+/**
+ * Keeps the host's registration of this browser true, on load: a browser that holds a subscription has it registered
+ * again (idempotent: the host may have dropped it, or the browser rotated it, `sw.js` `pushsubscriptionchange`), and one
+ * made with another key than the host's now is made again with it. The page raises no notice of its own only once the
+ * host holds the subscription: when the host can't be told, the page stays the one that notifies.
+ */
+export async function syncPush(client: MeshClient, vapidKey: string): Promise<void> {
+  subscribed = false
+  try {
+    if (!pushSupported() || Notification.permission !== 'granted' || !vapidKey) return
+    const reg = await navigator.serviceWorker.getRegistration()
+    let sub = await reg?.pushManager.getSubscription()
+    if (!reg || !sub) return
+    if (!madeWith(sub, vapidKey)) {
+      await sub.unsubscribe()
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(vapidKey) })
+    }
+    await registerPush(client, { endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) })
+    subscribed = true
+  } catch {
+    subscribed = false
+  }
+}
 
 /**
  * Turns web push on: asks for the permission (this must run in a click), subscribes with the host's key and registers the

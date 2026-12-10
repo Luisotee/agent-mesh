@@ -38,6 +38,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { useViewportLayout } from '@/viewport'
 import { useKeyboardInset } from '@/keyboard'
 import { useReloadOnNewDaemon } from '@/web/version'
+import { syncPush } from '@/web/push'
 
 export function App({ api }: { api: DesktopApi }) {
   const model = useMemo(() => createAppModel(api), [api])
@@ -94,6 +95,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
         <>
           <ThemeSync host={host} />
           {web && <VersionWatch host={host} />}
+          {web && <PushWatch host={host} />}
           <main className="flex min-w-0 flex-1 flex-col pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
             <ConnectionBanner host={host} />
             <UpdateBanner host={host} />
@@ -272,6 +274,15 @@ function MainPaneBody({ host }: { host: HostRuntime }) {
 /** The web client's page reloads once when its daemon comes back as another version (`web/version.ts`). */
 function VersionWatch({ host }: { host: HostRuntime }) {
   useReloadOnNewDaemon(host)
+  return null
+}
+
+/** The web client keeps its browser's push subscription registered with the host (`web/push.ts` `syncPush`), when the host's key is known. */
+function PushWatch({ host }: { host: HostRuntime }) {
+  const key = useHostState(host, (s) => s.daemon?.vapidPublicKey ?? '')
+  useEffect(() => {
+    void syncPush(host.client, key)
+  }, [host, key])
   return null
 }
 

@@ -146,10 +146,10 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
       onNotificationClick(cb) {
         clicks.add(cb)
         if (waiting) {
+          // The app holds it until its host list is read (`model.ts` `coldClick`).
           const c = waiting
           waiting = undefined
-          // The host list is not read yet: give the app a moment to take its hosts.
-          setTimeout(() => cb(c), 0)
+          cb(c)
         }
         return () => clicks.delete(cb)
       },
