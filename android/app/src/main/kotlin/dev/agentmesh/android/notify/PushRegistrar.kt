@@ -60,6 +60,8 @@ class PushRegistrar(
     private val runtimes: StateFlow<Map<String, HostRuntime>>,
     private val enabled: StateFlow<Boolean>,
     private val scope: CoroutineScope,
+    /** Starts a host's connection when it isn't running (the process woke for a push: only the host that needs it connects). */
+    private val connect: (String) -> Unit = {},
 ) {
     private val _status = MutableStateFlow<Map<String, PushStatus>>(emptyMap())
     val status: StateFlow<Map<String, PushStatus>> get() = _status
@@ -108,7 +110,11 @@ class PushRegistrar(
         if (!enabled.value) return
         val rt = runtimes.value[hostId] ?: return
         set(hostId, PushStatus("Waiting for the host", ok = false))
-        if (rt.state.value.conn !is ConnState.Ready) return
+        if (rt.state.value.conn !is ConnState.Ready) {
+            // Registers once it is connected (watch): connect this host alone.
+            connect(hostId)
+            return
+        }
         synchronized(pending) {
             pending.remove(hostId)?.cancel()
             // Undispatched: it takes its turn now, behind a call already asked for.

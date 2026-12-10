@@ -35,6 +35,7 @@ class ConnectionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val container = (application as MeshApp).container
+        container.connectAll()
         ServiceCompat.startForeground(this, ID, build(this, "Connecting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         // Started again on every foregrounding: one watcher only.
         watching?.cancel()

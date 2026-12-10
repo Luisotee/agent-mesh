@@ -16,7 +16,7 @@ data class PushPayload(
     val daemon: String = "",
     /** The event it came from, so the live stream and the push post it once. 0 for a test push. */
     val seq: Long = 0,
-    /** A [NoticeKind] key, or "test". */
+    /** A [NoticeKind] key, "test", or "cancel" (the plan, question or prompt pushed for [agent] is answered). */
     val kind: String = "",
     val title: String = "",
     val body: String = "",
@@ -28,6 +28,9 @@ data class PushPayload(
 ) {
     val isTest: Boolean get() = kind == KIND_TEST
 
+    /** Clears the notification of [agent]'s plan, question or prompt, which was answered elsewhere. */
+    val isCancel: Boolean get() = kind == KIND_CANCEL && agent.isNotEmpty()
+
     /** The notice to post, or null for a kind this app doesn't know (a newer daemon's). */
     fun toNotice(): Notice? {
         val k = NoticeKind.entries.firstOrNull { it.key == kind } ?: return null
@@ -37,6 +40,7 @@ data class PushPayload(
 
     companion object {
         const val KIND_TEST = "test"
+        const val KIND_CANCEL = "cancel"
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Reads a push's plaintext; null when it isn't one of ours (version 1). */

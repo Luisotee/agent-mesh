@@ -73,7 +73,15 @@ class AppContainer(
     val runtimes: StateFlow<Map<String, HostRuntime>> get() = _runtimes
 
     /** Gives each host this device's push endpoint, while push is on. */
-    val pushRegistrar = PushRegistrar(pushStore, runtimes, prefs.push, scope)
+    val pushRegistrar = PushRegistrar(pushStore, runtimes, prefs.push, scope, connect = ::connect)
+
+    /**
+     * The hosts whose connection is started. The process also starts for a push, a notification's action or a
+     * distributor's endpoint, and then only the host it concerns connects ([connect]); every host connects once the
+     * app is in front or its connection service runs ([connectAll]).
+     */
+    private val started = HashSet<String>()
+    private var everyHost = false
 
     init {
         // The host's `app.theme`: the first host (in list order) that has set one itself (followedTheme).
@@ -89,13 +97,13 @@ class AppContainer(
                 val next = LinkedHashMap<String, HostRuntime>()
                 for (h in list) next[h.id] = old[h.id] ?: HostRuntime(h.id, hosts, newApi, scope, outboxStore = prefs).also {
                     watchNotices(it)
-                    it.start()
+                    if (everyHost) startOnce(it)
                     // UnifiedPush asks an app to register on every start: the library sends the endpoint again
                     // only when it changed.
                     if (prefs.push.value) runCatching { push.register(h.id, h.name) }
                 }
                 for ((id, rt) in old) if (id !in next) {
-                    rt.stop()
+                    if (synchronized(started) { started.remove(id) }) rt.stop()
                     noticeJobs.remove(id)?.cancel()
                     // The host learns the endpoint is gone at its next push (404/410) and drops it.
                     runCatching { push.unregister(id) }
@@ -107,6 +115,21 @@ class AppContainer(
     }
 
     private val noticeJobs = HashMap<String, Job>()
+
+    private fun startOnce(rt: HostRuntime) {
+        if (synchronized(started) { started.add(rt.hostId) }) rt.start()
+    }
+
+    /** Connects one host (a push wake that needs it: an action on its notification, a new endpoint to register). */
+    fun connect(hostId: String) {
+        _runtimes.value[hostId]?.let(::startOnce)
+    }
+
+    /** Connects every host, and every host added from now on: the app is in front, or its connection service runs. */
+    fun connectAll() {
+        everyHost = true
+        _runtimes.value.values.forEach(::startOnce)
+    }
 
     /** What happens on a host that the user may want to hear about: the notices the host marked `notify` (its own settings). */
     private fun watchNotices(rt: HostRuntime) {
@@ -132,6 +155,8 @@ class AppContainer(
         val host = hosts.get(hostId) ?: return
         if (host.daemonId != null && p.daemon != host.daemonId) return
         if (p.isTest) return notifier.showInfo(hostId, p.title, p.body)
+        // The plan or question it announced is answered elsewhere: clear it. Nothing to connect for it.
+        if (p.isCancel) return notifier.cancel(hostId, p.agent)
         p.toNotice()?.let { show(hostId, it) }
     }
 
@@ -158,11 +183,15 @@ class AppContainer(
         pushRegistrar.unregisterAt(ids)
     }
 
-    fun nudgeAll() = _runtimes.value.values.forEach { it.nudge() }
+    /** A hint that the network or the app changed: the hosts already connecting try again now. */
+    fun nudgeAll() = _runtimes.value.values.filter { synchronized(started) { it.hostId in started } }.forEach { it.nudge() }
 
     fun watchProcess(context: Context) {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = nudgeAll()
+            override fun onStart(owner: LifecycleOwner) {
+                connectAll()
+                nudgeAll()
+            }
         })
         val cm = context.getSystemService(ConnectivityManager::class.java)
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"net/url"
@@ -51,6 +52,10 @@ func (t *Tx) PutPush(deviceID, endpoint string, p256dh, auth []byte, events []st
 	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM push_endpoints WHERE endpoint = ? AND device_id != ?`, endpoint, deviceID); err != nil {
 		return err
 	}
+	// What was queued for another endpoint, or for the old keys (which the phone can no longer read), goes.
+	if err := t.DropPushQueue(deviceID, endpoint, KeyPrint(p256dh, auth)); err != nil {
+		return err
+	}
 	now := nanos(t.now)
 	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO push_endpoints (device_id, endpoint, p256dh, auth, created_at, updated_at, events, vapid)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -77,6 +82,9 @@ func (t *Tx) DeletePush(deviceID, endpoint string) (bool, error) {
 		return false, err
 	}
 	n, err := res.RowsAffected()
+	if err == nil && n > 0 {
+		_, err = t.tx.ExecContext(t.ctx, `DELETE FROM push_queue WHERE device_id = ?`, deviceID)
+	}
 	return n > 0, err
 }
 
@@ -151,4 +159,83 @@ func scanPush(sc interface{ Scan(...any) error }) (PushRecord, error) {
 		p.FailingSince = time.Unix(0, failing.Int64)
 	}
 	return p, nil
+}
+
+// QueuedPush is a push made for a phone and not yet taken by its push service (migration 0037).
+type QueuedPush struct {
+	ID       int64
+	DeviceID string
+	Endpoint string
+	// Keys is the fingerprint of the WebPush keys Body was encrypted for.
+	Keys []byte
+	Body []byte
+	// Topic replaces a push with the same one still waiting at the push service.
+	Topic   string
+	Urgent  bool
+	AgentID string
+	// Waiting: it asks something of the user (a plan, a question, a prompt), so a later answer may cancel it.
+	Waiting bool
+	// Dedupe is the notice's event number ("" for a push that is not one), so a notice is queued once per endpoint.
+	Dedupe   string
+	QueuedAt time.Time
+}
+
+// EnqueuePush keeps a push until it is delivered. It returns the row's id, or 0 when a push with the same Dedupe is
+// already queued for that device and endpoint.
+func (t *Tx) EnqueuePush(q QueuedPush) (int64, error) {
+	res, err := t.tx.ExecContext(t.ctx, `INSERT OR IGNORE INTO push_queue (device_id, endpoint, keys, body, topic, urgent, agent_id, waiting, dedupe, queued_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		q.DeviceID, q.Endpoint, q.Keys, q.Body, q.Topic, boolInt(q.Urgent), q.AgentID, boolInt(q.Waiting), q.Dedupe, nanos(q.QueuedAt))
+	if err != nil {
+		return 0, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// DequeuePush forgets a push that was delivered, refused for good or dropped.
+func (t *Tx) DequeuePush(id int64) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM push_queue WHERE id = ?`, id)
+	return err
+}
+
+// DropPushQueue forgets a device's queued pushes: those for an endpoint other than keepEndpoint, or for the same one
+// under keys other than keepKeys (a nil keepKeys keeps none of them, nor an empty keepEndpoint any endpoint).
+func (t *Tx) DropPushQueue(deviceID, keepEndpoint string, keepKeys []byte) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM push_queue WHERE device_id = ? AND (endpoint != ? OR keys != ?)`, deviceID, keepEndpoint, keepKeys)
+	return err
+}
+
+// ExpirePushQueue forgets the pushes queued before the given time: the push service would no longer hold them either.
+func (t *Tx) ExpirePushQueue(before time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM push_queue WHERE queued_at < ?`, nanos(before))
+	return err
+}
+
+// PushQueue lists the queued pushes in the order they were made.
+func (r Reader) PushQueue() ([]QueuedPush, error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT id, device_id, endpoint, keys, body, topic, urgent, agent_id, waiting, dedupe, queued_at FROM push_queue ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []QueuedPush
+	for rows.Next() {
+		var q QueuedPush
+		var urgent, waiting, at int64
+		if err := rows.Scan(&q.ID, &q.DeviceID, &q.Endpoint, &q.Keys, &q.Body, &q.Topic, &urgent, &q.AgentID, &waiting, &q.Dedupe, &at); err != nil {
+			return nil, err
+		}
+		q.Urgent, q.Waiting, q.QueuedAt = urgent != 0, waiting != 0, time.Unix(0, at)
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+// KeyPrint identifies a registration's WebPush keys: what a queued push says it was encrypted for.
+func KeyPrint(p256dh, auth []byte) []byte {
+	sum := sha256.Sum256(append(append([]byte{}, p256dh...), auth...))
+	return sum[:]
 }
