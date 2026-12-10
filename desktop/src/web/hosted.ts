@@ -92,9 +92,10 @@ export function createHostedApi(): DesktopApi {
       },
       async remove(id) {
         const h = find(id)
-        saveHosts(loadHosts().filter((x) => x.hostId !== id))
         if (!h) return
         // Signing out also unpairs this browser on the host (RevokeSelf), so its token is no use to anyone who copies it.
+        // The relay client loads first: a page that can't load it keeps the host (and says so) rather than forget a
+        // token the host still accepts. A host that doesn't answer within 10 s is forgotten here all the same.
         const w = await meshWasm()
         await new Promise<void>((done) => {
           const t = setTimeout(done, 10000)
@@ -105,6 +106,7 @@ export function createHostedApi(): DesktopApi {
             }
           })
         })
+        saveHosts(loadHosts().filter((x) => x.hostId !== id))
         w.forget(JSON.stringify(h))
       },
       fixed: false,
@@ -134,7 +136,7 @@ export function createHostedApi(): DesktopApi {
       )
       return () => {
         live = false
-        cancel?.()
+        quietly(cancel)
       }
     },
     openSocket(hostId, path, onEvent) {
@@ -150,10 +152,10 @@ export function createHostedApi(): DesktopApi {
           (err: unknown) => onEvent({ type: 'error', code: 'unreachable', message: err instanceof Error ? err.message : String(err) }),
         )
       return {
-        send: (data) => sock?.send(data),
+        send: (data) => quietly(() => sock?.send(data)),
         close: () => {
           closed = true
-          sock?.close()
+          quietly(() => sock?.close())
         },
       }
     },
@@ -173,5 +175,14 @@ export function createHostedApi(): DesktopApi {
         return (await (await meshWasm()).readDrop(relay, code, wait)) || undefined
       },
     },
+  }
+}
+
+/** Calls a handle of the relay client that may be released already (its call or socket ended): that throws, and there is nothing left to do. */
+function quietly(f: (() => void) | undefined) {
+  try {
+    f?.()
+  } catch {
+    // released: the call or socket already ended
   }
 }

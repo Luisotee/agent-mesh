@@ -30,8 +30,8 @@ func ReadDrop(ctx context.Context, relayURL, code string, wait int) (string, err
 		return "", err
 	}
 	u, err := url.Parse(strings.TrimSpace(relayURL))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return "", fmt.Errorf("bad relay URL %q: want https", relayURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !relaySchemeOK(u) || u.Host == "" {
+		return "", fmt.Errorf("bad relay URL %q: want https (plain http only on this machine)", relayURL)
 	}
 	u.Path = strings.TrimRight(u.Path, "/") + "/v1/pair/" + id
 	u.RawQuery = "wait=" + strconv.Itoa(wait)

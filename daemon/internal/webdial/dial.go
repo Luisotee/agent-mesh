@@ -50,18 +50,36 @@ func wsURL(relayURL, hostID string) (string, error) {
 	if err != nil || u.Host == "" {
 		return "", fmt.Errorf("bad relay URL %q", relayURL)
 	}
-	switch u.Scheme {
-	case "https", "wss":
+	if !relaySchemeOK(u) {
+		return "", fmt.Errorf("bad relay URL %q: want https (plain http only on this machine)", relayURL)
+	}
+	if u.Scheme == "https" || u.Scheme == "wss" {
 		u.Scheme = "wss"
-	case "http", "ws":
+	} else {
 		u.Scheme = "ws"
-	default:
-		return "", fmt.Errorf("bad relay URL %q: want https", relayURL)
 	}
 	u.Path = strings.TrimRight(u.Path, "/") + "/v1/client/connect"
 	u.RawQuery = url.Values{"host_id": {hostID}}.Encode()
 	u.Fragment = ""
 	return u.String(), nil
+}
+
+// relaySchemeOK reports whether u is a relay address to use: https (wss), or plain http (ws) only on a loopback host.
+// Inside, everything is pinned TLS or sealed, but the relay's challenge answer and the relay token's use would cross a
+// network in the clear, and an https page can't open a plain one anyway: a dev relay on this machine is the case left.
+func relaySchemeOK(u *url.URL) bool {
+	switch u.Scheme {
+	case "https", "wss":
+		return true
+	case "http", "ws":
+		h := u.Hostname()
+		if strings.EqualFold(h, "localhost") {
+			return true
+		}
+		ip := net.ParseIP(h)
+		return ip != nil && ip.IsLoopback()
+	}
+	return false
 }
 
 // Dial opens a stream to the host through its relay and returns it inside TLS pinned to the host's fingerprint,

@@ -41,7 +41,8 @@ func main() {
 // promise runs fn off the JS thread (a blocking call there would hold the event loop the network needs) and settles
 // a Promise with its result: a JSON string, or an Error carrying `code` ("refused" for a failure retrying won't fix).
 func promise(fn func() (any, error)) js.Value {
-	return js.Global().Get("Promise").New(js.FuncOf(func(_ js.Value, args []js.Value) any {
+	// The executor runs inside the Promise constructor, once: its handle is released as soon as New returns.
+	exec := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		resolve, reject := args[0], args[1]
 		go func() {
 			v, err := fn()
@@ -52,7 +53,9 @@ func promise(fn func() (any, error)) js.Value {
 			resolve.Invoke(v)
 		}()
 		return nil
-	}))
+	})
+	defer exec.Release()
+	return js.Global().Get("Promise").New(exec)
 }
 
 func errCode(err error) string {
@@ -143,6 +146,8 @@ func request(_ js.Value, a []js.Value) any {
 	onEvent := a[2]
 	emit := func(ev map[string]any) { onEvent.Invoke(js.ValueOf(ev)) }
 	ctx, cancel := context.WithCancel(context.Background())
+	// Released when the call ends: a later call of it throws in JS, which web/wasm.ts catches (nothing left to cancel).
+	cancelFn := js.FuncOf(func(js.Value, []js.Value) any { cancel(); return nil })
 	h, err := hostOf(a[0])
 	req := a[1]
 	method, path := req.Get("method").String(), req.Get("path").String()
@@ -156,6 +161,7 @@ func request(_ js.Value, a []js.Value) any {
 	}
 	body := bytesOf(req.Get("body"))
 	go func() {
+		defer cancelFn.Release()
 		defer cancel()
 		if err != nil {
 			emit(map[string]any{"type": "error", "code": "failed", "message": err.Error()})
@@ -212,7 +218,7 @@ func request(_ js.Value, a []js.Value) any {
 			}
 		}
 	}()
-	return js.FuncOf(func(js.Value, []js.Value) any { cancel(); return nil })
+	return cancelFn
 }
 
 // openSocket(hostJSON, path, onEvent) → {send(Uint8Array), close()}: a terminal's WebSocket, the same events as the
@@ -227,7 +233,16 @@ func openSocket(_ js.Value, a []js.Value) any {
 	out := make(chan []byte, 256)
 	var sock *webdial.Socket
 	closed := false
-	go func() {
+	var sendFn, closeFn js.Func
+	// Started once sendFn and closeFn exist: its end releases them.
+	run := func() {
+		// The socket's end, however it came (closed here, by the host, or the stream broke): the writer and the pinned
+		// connection go, and so do the handles JS holds (a later call throws in JS, which web/wasm.ts catches).
+		defer func() {
+			cancel()
+			sendFn.Release()
+			closeFn.Release()
+		}()
 		if herr != nil {
 			emit(map[string]any{"type": "error", "code": "failed", "message": herr.Error()})
 			return
@@ -245,6 +260,7 @@ func openSocket(_ js.Value, a []js.Value) any {
 			s.Close()
 			return
 		}
+		defer s.Close()
 		sockCh <- s
 		// One writer, in order: a terminal's input must reach it in the order it was typed.
 		go func() {
@@ -273,7 +289,7 @@ func openSocket(_ js.Value, a []js.Value) any {
 			}
 			emit(map[string]any{"type": "message", "data": toJS(m)})
 		}
-	}()
+	}
 	current := func() *webdial.Socket {
 		if sock == nil {
 			select {
@@ -283,23 +299,23 @@ func openSocket(_ js.Value, a []js.Value) any {
 		}
 		return sock
 	}
-	return js.ValueOf(map[string]any{
-		"send": js.FuncOf(func(_ js.Value, b []js.Value) any {
-			if s := current(); s != nil && !closed {
-				select {
-				case out <- bytesOf(b[0]):
-				default: // a terminal that stopped reading: drop rather than hold the page
-				}
+	sendFn = js.FuncOf(func(_ js.Value, b []js.Value) any {
+		if s := current(); s != nil && !closed {
+			select {
+			case out <- bytesOf(b[0]):
+			default: // a terminal that stopped reading: drop rather than hold the page
 			}
-			return nil
-		}),
-		"close": js.FuncOf(func(js.Value, []js.Value) any {
-			closed = true
-			cancel()
-			if s := current(); s != nil {
-				go s.Close()
-			}
-			return nil
-		}),
+		}
+		return nil
 	})
+	closeFn = js.FuncOf(func(js.Value, []js.Value) any {
+		closed = true
+		cancel()
+		if s := current(); s != nil {
+			go s.Close()
+		}
+		return nil
+	})
+	go run()
+	return js.ValueOf(map[string]any{"send": sendFn, "close": closeFn})
 }
