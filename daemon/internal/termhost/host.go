@@ -236,7 +236,7 @@ func (h *Host) hangUpAll() {
 	for _, t := range terms {
 		t.closeClients("shutdown")
 		if !t.isExited() {
-			t.signalTree(syscall.SIGHUP)
+			_ = t.signalTree(syscall.SIGHUP)
 		} else {
 			t.signalLeftovers(syscall.SIGHUP)
 		}
@@ -254,7 +254,7 @@ func (h *Host) hangUpAll() {
 		select {
 		case <-t.done:
 		case <-time.After(2 * time.Second):
-			t.signalTree(syscall.SIGKILL)
+			_ = t.signalTree(syscall.SIGKILL)
 		}
 		t.pt.Close()
 	}
@@ -318,7 +318,7 @@ func (h *Host) CreateTerminal(_ context.Context, req *connect.Request[termv1.Cre
 	ticks, err := proc.StartTicks(pt.Pid())
 	tty, terr := proc.TTY(pt.Pid())
 	if err = errors.Join(err, terr); err != nil {
-		pt.Kill()
+		_ = pt.Kill()
 		pt.Wait()
 		pt.Close()
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("identifying the new process: %w", err))
@@ -380,7 +380,7 @@ func (h *Host) KillTerminal(_ context.Context, req *connect.Request[termv1.KillT
 			select {
 			case <-t.done:
 			case <-time.After(h.cfg.KillGrace):
-				t.signalTree(syscall.SIGKILL)
+				_ = t.signalTree(syscall.SIGKILL)
 			}
 		}()
 	}
@@ -613,7 +613,7 @@ func (t *Terminal) replyLoop() {
 	for {
 		select {
 		case b := <-t.replies:
-			t.pt.Write(b)
+			_, _ = t.pt.Write(b)
 		case <-t.done:
 			return
 		}
@@ -733,7 +733,7 @@ func (t *Terminal) setSizeLocked(cols, rows uint16, except *client) {
 	t.epochAt = t.ring.End()
 	t.screen.Resize(int(cols), int(rows))
 	if !t.exited {
-		t.pt.Resize(cols, rows)
+		_ = t.pt.Resize(cols, rows)
 	}
 	f := frameOf(&termv1.Resized{Epoch: t.epoch, Offset: t.epochAt, Cols: uint32(cols), Rows: uint32(rows)})
 	for c := range t.clients {

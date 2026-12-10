@@ -111,7 +111,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 				if _, err := os.Stat(opened); err == nil {
 					mu.Lock()
 					if !reaped {
-						group.Kill()
+						_ = group.Kill()
 					}
 					mu.Unlock()
 					return
@@ -131,7 +131,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 			useDone <- err
 			mu.Lock()
 			if !reaped {
-				group.Kill()
+				_ = group.Kill()
 			}
 			mu.Unlock()
 		}()

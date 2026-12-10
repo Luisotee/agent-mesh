@@ -51,7 +51,7 @@ func supervise(args []string, logPath string, extraEnv []string) int {
 	defer stop()
 	backoff := time.Second
 	for {
-		cmd := exec.Command(self, args...)
+		cmd := exec.Command(self, args...) //nolint:gosec // G702: self is this binary's own os.Executable path and args its own flags, nothing from a request
 		cmd.Env = append(append(os.Environ(), extraEnv...), supervisedEnv+"="+strconv.Itoa(os.Getpid()))
 		cmd.Stdout, cmd.Stderr = out, out
 		hideWindow(cmd)
@@ -69,13 +69,13 @@ func supervise(args []string, logPath string, extraEnv []string) int {
 		case <-ctx.Done():
 			// Asked to stop: pass it on, and kill a meshd that doesn't stop in time (Windows has no signal to pass).
 			if cmd.Process.Signal(syscall.SIGTERM) != nil {
-				cmd.Process.Kill()
+				_ = cmd.Process.Kill()
 			}
 			select {
-			case <-done:
+			case <-done: //nolint:errcheck // the exit status is not needed: stopping was asked for
 			case <-time.After(20 * time.Second):
-				cmd.Process.Kill()
-				<-done
+				_ = cmd.Process.Kill()
+				<-done //nolint:errcheck // reaped after the kill; its status is not needed
 			}
 			return 0
 		}
@@ -182,7 +182,7 @@ func (l *cappedLog) Write(p []byte) (int, error) {
 	if l.size+int64(len(p)) > l.max && l.size > 0 {
 		l.f.Close()
 		os.Remove(l.path + ".1")
-		os.Rename(l.path, l.path+".1")
+		_ = os.Rename(l.path, l.path+".1")
 		if err := l.open(); err != nil {
 			return 0, err
 		}
