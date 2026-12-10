@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 )
 
 // Available says whether this host can install an update unattended.
@@ -73,6 +74,13 @@ func stopServiceForRestore(p Plan, logf func(string, ...any)) {
 func restartService(p Plan, logf func(string, ...any)) error {
 	domain := "gui/" + strconv.Itoa(os.Getuid())
 	_ = exec.Command("launchctl", "bootout", domain+"/dev.agentmesh.meshd").Run()
+	// bootout returns before the label is free; bootstrap right after it fails with an I/O error (as install.sh notes).
+	for i := 0; i < 10; i++ {
+		if err := exec.Command("launchctl", "print", domain+"/dev.agentmesh.meshd").Run(); err != nil {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 	plist := filepath.Join(launchDir(), "dev.agentmesh.meshd.plist")
 	if out, err := exec.Command("launchctl", "bootstrap", domain, plist).CombinedOutput(); err != nil {
 		return fmt.Errorf("launchctl bootstrap: %v: %s", err, out)

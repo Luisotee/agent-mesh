@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -148,9 +149,10 @@ func installRelease(p Plan, tree string, logf func(string, ...any)) error {
 func waitVersion(state, want, notInstance string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	token, _ := os.ReadFile(filepath.Join(state, "device.token"))
+	tokenStr := strings.TrimSpace(string(token))
 	var last error
 	for {
-		c, err := client.Dial(state, string(token), client.Options{DialTimeout: 3 * time.Second})
+		c, err := client.Dial(state, tokenStr, client.Options{DialTimeout: 3 * time.Second})
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			h, herr := c.Mesh.Hello(ctx, connect.NewRequest(&v1.HelloRequest{}))
@@ -285,6 +287,16 @@ func replaceTree(src, dst string) error {
 			tmp := target + ".restore-tmp"
 			if err := copyFile(path, tmp, info.Mode().Perm()); err != nil {
 				return err
+			}
+			if runtime.GOOS == "windows" {
+				// A running .exe cannot be overwritten in place; move it aside as the installer does.
+				if _, statErr := os.Stat(target); statErr == nil {
+					aside := target + ".old-" + fmt.Sprint(time.Now().UnixNano())
+					if err := os.Rename(target, aside); err != nil {
+						_ = os.Remove(tmp)
+						return err
+					}
+				}
 			}
 			if err := os.Rename(tmp, target); err != nil {
 				_ = os.Remove(tmp)

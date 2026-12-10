@@ -246,8 +246,14 @@ private fun UpdateRow(runtime: HostRuntime) {
             scope.launch {
                 try {
                     failed = false
-                    note = runtime.updateDaemon(force = true).message.ifEmpty { "Installing: the host restarts itself and the app reconnects." }
-                    started = true
+                    val r = runtime.updateDaemon(force = true)
+                    if (r.installing) {
+                        note = r.message.ifEmpty { "Installing: the host restarts itself and the app reconnects." }
+                        started = true
+                    } else {
+                        failed = true
+                        note = r.lastError.ifEmpty { r.message.ifEmpty { "The host did not start the update." } }
+                    }
                 } catch (e: Exception) {
                     failed = true
                     note = e.message ?: "Could not start the update."

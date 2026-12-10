@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 )
@@ -39,8 +40,8 @@ func (d *Daemon) stateDir() string { return d.paths.Dir }
 // UpdateDaemon checks for a release and (unless check is set) installs it when the host is idle. Only the host's own
 // device may call it: an agent must not decide when the daemon restarts.
 func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error) {
-	if err := requireHostDevice(ctx, "update the daemon"); err != nil {
-		return nil, err
+	if actor := auth.ActorFrom(ctx); actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return nil, denied("only a device may update the daemon")
 	}
 	out := d.updateStatus(ctx)
 	if d.updateKind() != "release" {

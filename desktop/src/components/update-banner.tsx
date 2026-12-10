@@ -35,7 +35,11 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
     setError('')
     try {
       const r = await updateDaemon(host.client, { force: true })
-      setNote(r.message || (r.installing ? `${latest} is installing: the host restarts itself and the app reconnects.` : ''))
+      if (r.installing) {
+        setNote(r.message || `${latest} is installing: the host restarts itself and the app reconnects.`)
+      } else {
+        setError(r.lastError || r.message || 'The host did not start the update.')
+      }
     } catch (e) {
       setError(say(e))
     } finally {
