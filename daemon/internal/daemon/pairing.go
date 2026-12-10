@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -124,10 +125,19 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 	if relayURL == "" {
 		relayURL = cfgRelayURL
 		relayTCP = d.cfg.Relay.TCP
-		ourRelay = d.cfg.Relay.Token != ""
+		ourRelay = cfgRelayURL != ""
 	} else if cfgRelayURL != "" && sameRelayURL(relayURL, cfgRelayURL) {
 		relayTCP = d.cfg.Relay.TCP
-		ourRelay = d.cfg.Relay.Token != ""
+		ourRelay = true
+	}
+	// A host-specific key makes its devices' relay tokens unguessable, which an open relay (no shared secret)
+	// needs. Read before the write so a missing key fails the call without a stored pairing.
+	var relayHostKey []byte
+	if ourRelay {
+		var kerr error
+		if relayHostKey, kerr = d.relayClientKey(); kerr != nil {
+			return nil, failedPrecondition("couldn't read this host's relay client key: %v", kerr)
+		}
 	}
 	directURL := strings.TrimSpace(req.Msg.DirectUrl)
 	if directURL != "" {
@@ -174,7 +184,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		devID := ids.New("dev", 10)
 		var relayClientTok string
 		if ourRelay {
-			relayClientTok = relay.DeviceToken(d.cfg.Relay.Token, d.daemonID, devID)
+			relayClientTok = d.relayDeviceToken(relayHostKey, devID)
 		}
 		name := strings.TrimSpace(req.Msg.Name)
 		var uri, webLink string
@@ -604,7 +614,9 @@ func (d *Daemon) relayTokensChanged() {
 }
 
 // relayClientTokens is the set of client tokens the relay may accept for this host: every open pairing until it
-// expires (first, so a host at the relay's cap can still pair), then every paired device not revoked.
+// expires (first, so a host at the relay's cap can still pair), then every paired device not revoked. Tokens are
+// derived from this host's per-host key (relayClientKey). On a relay with a shared secret, the tokens an older
+// daemon gave that relay are kept too, so devices paired before the move keep working until they are revoked.
 func (d *Daemon) relayClientTokens() ([]*relayv1.ClientToken, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -618,19 +630,61 @@ func (d *Daemon) relayClientTokens() ([]*relayv1.ClientToken, error) {
 	if err != nil {
 		return nil, err
 	}
-	entry := func(devID string, ttl int64) *relayv1.ClientToken {
-		h := relay.TokenHash(relay.DeviceToken(d.cfg.Relay.Token, d.daemonID, devID))
-		return &relayv1.ClientToken{Sha256: h[:], TtlSeconds: ttl}
+	key, err := d.relayClientKey()
+	if err != nil {
+		return nil, err
 	}
-	out := make([]*relayv1.ClientToken, 0, len(devs)+len(open))
+	legacy := strings.TrimSpace(d.cfg.Relay.Token)
+	entry := func(devID string, ttl int64, withLegacy bool) []*relayv1.ClientToken {
+		h := relay.TokenHash(d.relayDeviceToken(key, devID))
+		out := []*relayv1.ClientToken{{Sha256: h[:], TtlSeconds: ttl}}
+		if withLegacy && legacy != "" {
+			lh := relay.TokenHash(relay.DeviceToken(legacy, d.daemonID, devID))
+			out = append(out, &relayv1.ClientToken{Sha256: lh[:], TtlSeconds: ttl})
+		}
+		return out
+	}
+	out := make([]*relayv1.ClientToken, 0, 2*(len(devs)+len(open)))
 	for _, p := range open {
 		// Rounded up, and at least 1: 0 would mean no expiry.
-		out = append(out, entry(p.DeviceID, max(1, int64((p.ExpiresAt.Sub(now)+time.Second-1)/time.Second))))
+		ttl := max(1, int64((p.ExpiresAt.Sub(now)+time.Second-1)/time.Second))
+		out = append(out, entry(p.DeviceID, ttl, true)...)
 	}
 	for _, dev := range devs {
-		out = append(out, entry(dev.Id, 0))
+		out = append(out, entry(dev.Id, 0, true)...)
 	}
 	return out, nil
+}
+
+// relayClientKey is this host's key for the relay device tokens, made once: 32 random bytes in the state dir, never
+// logged or sent. It needs no relay secret, so an open relay's tokens are still unguessable and host-specific.
+func (d *Daemon) relayClientKey() ([]byte, error) {
+	d.relayKeyMu.Lock()
+	defer d.relayKeyMu.Unlock()
+	path := d.paths.RelayClientKey()
+	key, err := os.ReadFile(path)
+	if err == nil {
+		if len(key) != 32 {
+			return nil, fmt.Errorf("%s is %d bytes, not 32", path, len(key))
+		}
+		return key, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	key = make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	if err := fsutil.WriteAtomic(path, key, 0o600); err != nil {
+		return nil, err
+	}
+	return key, nil
+}
+
+// relayDeviceToken is the client token device devID presents to the relay for this host.
+func (d *Daemon) relayDeviceToken(key []byte, devID string) string {
+	return relay.DeviceToken(hex.EncodeToString(key), d.daemonID, devID)
 }
 
 // redeemKey is this host's key for the redeem ids it sends (remote.RedeemID), made once: 32 random bytes in the

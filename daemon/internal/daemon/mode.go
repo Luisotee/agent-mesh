@@ -300,7 +300,7 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 	} else {
 		next[entry] = mode
 	}
-	_, err = d.changeSetting(tx, l, next, false)
+	_, _, err = d.changeSetting(tx, l, next, false)
 	return err
 }
 

@@ -44,6 +44,9 @@ const NonceHeader = "X-Agentmesh-Nonce"
 // registerProofLabel prefixes what a daemon signs to prove its key at registration.
 const registerProofLabel = "agentmesh-relay-register-v1\x00"
 
+// relayFullMsg is what an open relay tells a daemon when its host caps are reached; the daemon retries with backoff.
+const relayFullMsg = "relay is full: try again later"
+
 // RegisterProofDigest is what a daemon signs (ECDSA, ASN.1) to prove its key when it registers hostID.
 func RegisterProofDigest(hostID string, nonce []byte) []byte {
 	h := sha256.New()
@@ -60,8 +63,11 @@ var (
 
 // ServerConfig configures a relay Server.
 type ServerConfig struct {
-	// Secret is the shared token that daemons authenticate with and client tokens derive from. Required.
+	// Secret is the shared token that daemons authenticate with and client tokens derive from. Required unless Open.
 	Secret string
+	// Open runs the relay without a shared secret (mesh-relay --open): any daemon may register if it proves its
+	// key and declares its client tokens. The open-mode limits below apply. A secret must not be set with it.
+	Open   bool
 	Logger *slog.Logger
 	Now    func() time.Time
 	// PreambleTimeout bounds the handshake on the raw TCP listener after its first line, the MESH2 answer (default 10s);
@@ -74,8 +80,22 @@ type ServerConfig struct {
 	// MaxPendingPerHost caps simultaneous unresolved dial-back tickets per host (default 64).
 	MaxPendingPerHost int
 	// MaxStreamsPerHost caps a host's streams, pending dial-backs and spliced ones together, over both client
-	// listeners (default 256): a token holder can't open streams without bound.
+	// listeners (default 256, or 64 in open mode): a token holder can't open streams without bound.
 	MaxStreamsPerHost int
+	// MaxHosts caps live host sessions in open mode (default 1000).
+	MaxHosts int
+	// MaxHostsPerSource caps host registrations from one source per minute in open mode (default 30).
+	MaxHostsPerSource int
+	// MaxPins caps the host ids bound to a key in open mode (default MaxHosts), so the pin map is not a memory sink.
+	MaxPins int
+	// StreamIdleTimeout, in open mode, closes a spliced stream that sent no bytes in either direction for this long
+	// (default 30m; 0 keeps it open).
+	StreamIdleTimeout time.Duration
+	// HostBandwidth, in open mode, is the sustained bytes per second one host's streams together may carry
+	// (default 5 MiB/s; 0 removes the cap). A stream over budget waits (TCP backpressure), it is not killed.
+	HostBandwidth int64
+	// HostBurst is HostBandwidth's burst in bytes (default 32 MiB).
+	HostBurst int64
 	// PinGrace is how long a host id stays bound to the key of its last proven session after that session ends
 	// (default 5m): while it holds, only that key registers the id ("Binding a host id to its daemon").
 	PinGrace time.Duration
@@ -219,25 +239,34 @@ type Server struct {
 	mux *http.ServeMux
 
 	limits *handshakeLimiter
+	// registers caps host registrations per source in open mode.
+	registers *windowLimiter
 
 	mu       sync.Mutex
 	hosts    map[string]*hostSession
 	tickets  map[string]*pendingTicket
 	mesh1Log map[string]time.Time // when each host's last MESH1 client was logged (noteMESH1)
-	// pins binds a host id to the key of its proven session, while it lives and PinGrace after.
+	// pins binds a host id to the key of its proven session, while it lives and PinGrace after (in open mode, for
+	// the relay's lifetime).
 	pins map[string]*hostPin
 	// streams counts each host's spliced streams (a dial-back delivered and not yet ended).
 	streams map[string]int
 	// drops holds the sealed pairing links daemons leave for browsers (drops.go).
-	drops    *dropStore
+	drops *dropStore
+	// buckets holds, in open mode, the bandwidth bucket each host's streams share.
+	buckets map[string]*bucketRef
 	stopping chan struct{}
 	stopOnce sync.Once
 }
 
 // NewServer creates a relay Server.
 func NewServer(cfg ServerConfig) (*Server, error) {
-	if strings.TrimSpace(cfg.Secret) == "" {
-		return nil, errors.New("relay secret is required")
+	if cfg.Open {
+		if strings.TrimSpace(cfg.Secret) != "" {
+			return nil, errors.New("relay is open: a secret must not be set")
+		}
+	} else if strings.TrimSpace(cfg.Secret) == "" {
+		return nil, errors.New("relay secret is required (or run the relay with --open)")
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -258,7 +287,31 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		cfg.MaxPendingPerHost = 64
 	}
 	if cfg.MaxStreamsPerHost == 0 {
-		cfg.MaxStreamsPerHost = 256
+		if cfg.Open {
+			cfg.MaxStreamsPerHost = 64
+		} else {
+			cfg.MaxStreamsPerHost = 256
+		}
+	}
+	if cfg.Open {
+		if cfg.MaxHosts == 0 {
+			cfg.MaxHosts = 1000
+		}
+		if cfg.MaxHostsPerSource == 0 {
+			cfg.MaxHostsPerSource = 30
+		}
+		if cfg.MaxPins == 0 {
+			cfg.MaxPins = cfg.MaxHosts
+		}
+		if cfg.StreamIdleTimeout == 0 {
+			cfg.StreamIdleTimeout = 30 * time.Minute
+		}
+		if cfg.HostBandwidth == 0 {
+			cfg.HostBandwidth = 5 << 20
+		}
+		if cfg.HostBurst == 0 {
+			cfg.HostBurst = 32 << 20
+		}
 	}
 	if cfg.PinGrace == 0 {
 		cfg.PinGrace = 5 * time.Minute
@@ -285,17 +338,19 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		cfg.BlockFor = time.Minute
 	}
 	s := &Server{
-		cfg:      cfg,
-		limits:   newHandshakeLimiter(cfg, cfg.Now),
-		log:      cfg.Logger,
-		now:      cfg.Now,
-		mux:      http.NewServeMux(),
-		hosts:    map[string]*hostSession{},
-		tickets:  map[string]*pendingTicket{},
-		pins:     map[string]*hostPin{},
-		streams:  map[string]int{},
-		drops:    newDropStore(),
-		stopping: make(chan struct{}),
+		cfg:       cfg,
+		limits:    newHandshakeLimiter(cfg, cfg.Now),
+		registers: newWindowLimiter(cfg.MaxHostsPerSource, time.Minute, cfg.Now),
+		log:       cfg.Logger,
+		now:       cfg.Now,
+		mux:       http.NewServeMux(),
+		hosts:     map[string]*hostSession{},
+		tickets:   map[string]*pendingTicket{},
+		pins:      map[string]*hostPin{},
+		streams:   map[string]int{},
+		drops:     newDropStore(),
+		buckets:   map[string]*bucketRef{},
+		stopping:  make(chan struct{}),
 	}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
@@ -535,7 +590,53 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 	if len(extra) > 0 {
 		clientConn = &prefixConn{Conn: rawConn, extra: extra}
 	}
-	Splice(ctx, clientConn, ps.conn)
+	s.splice(ctx, clientConn, ps.conn, hostID)
+}
+
+// splice joins a client connection to its host's stream. In open mode it also cuts an idle tunnel and holds the
+// host to its shared bandwidth budget.
+func (s *Server) splice(ctx context.Context, a, b net.Conn, hostID string) {
+	var opt SpliceOptions
+	if s.cfg.Open {
+		opt.IdleTimeout = s.cfg.StreamIdleTimeout
+		opt.Bucket = s.hostBucket(hostID)
+		defer s.releaseBucket(hostID)
+	}
+	SpliceWithOptions(ctx, a, b, opt)
+}
+
+// bucketRef is one host's shared bandwidth bucket and how many streams hold it. The map entry goes when the last
+// stream ends, so host ids an open relay sees come and go do not accumulate.
+type bucketRef struct {
+	b    *tokenBucket
+	refs int
+}
+
+// hostBucket returns the bandwidth bucket hostID's streams share, creating it on first use. Every call must be
+// paired with releaseBucket when the stream ends.
+func (s *Server) hostBucket(hostID string) *tokenBucket {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.buckets[hostID]
+	if r == nil {
+		r = &bucketRef{b: newTokenBucket(s.cfg.HostBandwidth, s.cfg.HostBurst, s.now)}
+		s.buckets[hostID] = r
+	}
+	r.refs++
+	return r.b
+}
+
+// releaseBucket drops one stream's hold on hostID's bucket, removing the bucket with its last stream.
+func (s *Server) releaseBucket(hostID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.buckets[hostID]
+	if r == nil {
+		return
+	}
+	if r.refs--; r.refs <= 0 {
+		delete(s.buckets, hostID)
+	}
 }
 
 // clientError is a handshake refusal that is told to the client as `ERR <code> <msg>`.
@@ -684,10 +785,28 @@ func (s *Server) admitHTTP(w http.ResponseWriter, r *http.Request, key string) b
 	return false
 }
 
+// refuseBadStream counts a stream request with a missing or spent ticket as a failed handshake of its source in
+// open mode, where no bearer proves the caller. It reports true when it already answered the request.
+func (s *Server) refuseBadStream(w http.ResponseWriter, r *http.Request) bool {
+	if !s.cfg.Open {
+		return false
+	}
+	key := httpSourceKey(r, s.cfg.TrustedProxies)
+	if !s.admitHTTP(w, r, key) {
+		return true
+	}
+	s.limits.release(key, outcomeFailed)
+	return false
+}
+
 // checkDaemonSecret checks a daemon endpoint's bearer secret. A right secret always passes and counts against
 // nothing, so a daemon behind an address it shares with a misbehaving client is never held off. A wrong one counts
 // as a failed handshake of its source (shared with the raw TCP listener), and a source held off hears 429.
 func (s *Server) checkDaemonSecret(w http.ResponseWriter, r *http.Request) bool {
+	if s.cfg.Open {
+		// An open relay has no bearer; the daemon still proves its key at registration and holds a ticket on a stream.
+		return true
+	}
 	if ValidSecret(s.cfg.Secret, auth.BearerToken(r.Header)) {
 		return true
 	}
@@ -702,6 +821,12 @@ func (s *Server) checkDaemonSecret(w http.ResponseWriter, r *http.Request) bool 
 
 func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	if !s.checkDaemonSecret(w, r) {
+		return
+	}
+	key := httpSourceKey(r, s.cfg.TrustedProxies)
+	if s.cfg.Open && !s.registers.allow(key) {
+		// Counted before the upgrade, so a source cannot walk around its registration cap with refused sockets.
+		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many host registrations: wait a minute")
 		return
 	}
 	nonce := make([]byte, 32)
@@ -738,9 +863,29 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	if reg.DeviceTokens {
 		sess.setTokens(reg.ClientTokens, s.now())
 	}
+	if s.cfg.Open {
+		// An open relay has no secret to fall back to, so it accepts only a host that proves its key and declares
+		// the client tokens its devices present. A daemon from before this mode does neither; without the token
+		// declaration its clients would be checked against a host-wide token derived from the empty secret, which
+		// anyone could compute, so it is refused before it is accepted, with a reason its log shows.
+		switch {
+		case !reg.DeviceTokens:
+			s.log.Warn("daemon registration refused", "source", key, "why", "no client tokens")
+			_ = ws.Close(CloseBadRequest, "open relay: the daemon must declare its client tokens (update it)")
+			return
+		case len(reg.DaemonSpki) == 0 || len(reg.Proof) == 0:
+			s.log.Warn("daemon registration refused", "source", key, "why", "no key proof")
+			_ = ws.Close(CloseBadRequest, "open relay: the daemon must prove its key")
+			return
+		}
+	}
 	if len(reg.DaemonSpki) > 0 || len(reg.Proof) > 0 {
 		if err := verifyRegisterProof(reg, nonce); err != nil {
-			s.log.Warn("daemon registration refused: bad key proof", "host", sess.id, "err", err)
+			if s.cfg.Open {
+				s.log.Warn("daemon registration refused", "source", key, "why", "bad key proof")
+			} else {
+				s.log.Warn("daemon registration refused: bad key proof", "host", sess.id, "err", err)
+			}
 			_ = ws.Close(CloseBadRequest, "bad key proof")
 			return
 		}
@@ -748,7 +893,17 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if why := s.claimHost(ctx, sess); why != "" {
-		s.log.Warn("daemon registration refused", "host", sess.id, "why", why, "proven", sess.proven)
+		if s.cfg.Open {
+			s.log.Warn("daemon registration refused", "source", key, "why", why)
+			if why == relayFullMsg {
+				// Its own code, so the daemon's log says the relay is full rather than that another session holds
+				// the host id.
+				_ = ws.Close(websocket.StatusTryAgainLater, why)
+				return
+			}
+		} else {
+			s.log.Warn("daemon registration refused", "host", sess.id, "why", why, "proven", sess.proven)
+		}
 		_ = ws.Close(CloseHostInUse, why)
 		return
 	}
@@ -758,7 +913,9 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		if s.hosts[sess.id] == sess {
 			delete(s.hosts, sess.id)
-			if p := s.pins[sess.id]; p != nil && sess.proven && p.key == sess.key && p.until.IsZero() {
+			// In open mode a pin lives as long as the relay: a stranger who reconnects with the same host id later
+			// must still prove the same key. The map is bounded by MaxPins.
+			if p := s.pins[sess.id]; !s.cfg.Open && p != nil && sess.proven && p.key == sess.key && p.until.IsZero() {
 				p.until = s.now().Add(s.cfg.PinGrace)
 			}
 		}
@@ -864,7 +1021,14 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 		}
 		old := s.hosts[sess.id]
 		if old == nil {
-			s.installLocked(sess)
+			if s.cfg.Open && len(s.hosts) >= s.cfg.MaxHosts {
+				s.mu.Unlock()
+				return relayFullMsg
+			}
+			if !s.installLocked(sess) {
+				s.mu.Unlock()
+				return relayFullMsg
+			}
 			s.mu.Unlock()
 			return ""
 		}
@@ -891,7 +1055,10 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 			s.mu.Unlock()
 			continue
 		}
-		s.installLocked(sess)
+		if !s.installLocked(sess) {
+			s.mu.Unlock()
+			return relayFullMsg
+		}
 		s.mu.Unlock()
 		s.log.Info("replacing daemon control connection", "host", sess.id, "why", err)
 		_ = old.ws.Close(CloseReplaced, "replaced")
@@ -900,12 +1067,19 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 	}
 }
 
-// installLocked registers sess for its host id and binds the id to its key when it proved one. s.mu is held.
-func (s *Server) installLocked(sess *hostSession) {
+// installLocked registers sess for its host id and binds the id to its key when it proved one. s.mu is held. It
+// returns false when open mode's pin cap is full and the session would add a pin, so the caller refuses it.
+func (s *Server) installLocked(sess *hostSession) bool {
+	if sess.proven && s.cfg.Open {
+		if _, ok := s.pins[sess.id]; !ok && len(s.pins) >= s.cfg.MaxPins {
+			return false
+		}
+	}
 	s.hosts[sess.id] = sess
 	if sess.proven {
 		s.pins[sess.id] = &hostPin{key: sess.key}
 	}
+	return true
 }
 
 func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
@@ -914,6 +1088,9 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	}
 	tk := r.URL.Query().Get("ticket")
 	if tk == "" {
+		if s.refuseBadStream(w, r) {
+			return
+		}
 		http.Error(w, "missing ticket", http.StatusBadRequest)
 		return
 	}
@@ -926,6 +1103,9 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	if !ok {
+		if s.refuseBadStream(w, r) {
+			return
+		}
 		http.Error(w, "invalid or already used ticket", http.StatusNotFound)
 		return
 	}
@@ -1027,7 +1207,7 @@ func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cc := NewWSConn(ws, nil, nil)
-	Splice(r.Context(), cc, ps.conn)
+	s.splice(r.Context(), cc, ps.conn, hostID)
 }
 
 // serveClientWSChallenge runs MESH2 over an accepted WebSocket (docs/relay.md, "Browser clients"): the relay sends

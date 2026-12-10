@@ -95,7 +95,7 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 			continue
 		}
 		if t != nil {
-			if _, err := d.changeSetting(t, l, pv.Value, false); err != nil {
+			if _, _, err := d.changeSetting(t, l, pv.Value, false); err != nil {
 				return nil, err
 			}
 		}

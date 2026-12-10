@@ -32,8 +32,11 @@ var (
 
 // ConnectorConfig configures a daemon's outbound connection to a relay Server.
 type ConnectorConfig struct {
-	RelayURL      string
-	Secret        string
+	RelayURL string
+	Secret   string
+	// Open connects to an open relay (mesh-relay --open), which has no secret: the daemon sends no bearer and proves
+	// its key at registration. Secret must be empty with it.
+	Open          bool
 	HostID        string
 	HostName      string
 	DaemonVersion string
@@ -67,6 +70,9 @@ type Connector struct {
 	tokensChanged chan struct{}
 	// tokenRetry is the first wait after a failed read of the client tokens; it doubles up to tokenRetryMax.
 	tokenRetry time.Duration
+	// quiet is set for the hosted relay: reachability failures are logged once, then at debug, so a host that is
+	// offline (or has not been deployed to yet) does not write a warning every backoff.
+	quiet bool
 
 	online atomic.Bool
 
@@ -83,8 +89,12 @@ func NewConnector(cfg ConnectorConfig) (*Connector, error) {
 	if strings.TrimSpace(cfg.RelayURL) == "" {
 		return nil, errors.New("relay URL is required")
 	}
-	if strings.TrimSpace(cfg.Secret) == "" {
-		return nil, errors.New("relay secret is required")
+	if cfg.Open {
+		if strings.TrimSpace(cfg.Secret) != "" {
+			return nil, errors.New("relay is open: a secret must not be set")
+		}
+	} else if strings.TrimSpace(cfg.Secret) == "" {
+		return nil, errors.New("relay secret is required (or connect to an open relay)")
 	}
 	if strings.TrimSpace(cfg.HostID) == "" {
 		return nil, errors.New("host_id is required")
@@ -119,6 +129,7 @@ func NewConnector(cfg ConnectorConfig) (*Connector, error) {
 		tokensChanged: make(chan struct{}, 1),
 		tokenRetry:    time.Second,
 		dropAcks:      map[string]chan string{},
+		quiet:         strings.TrimRight(cfg.RelayURL, "/") == HostedRelayURL,
 	}, nil
 }
 
@@ -158,6 +169,7 @@ func (c *Connector) Run(ctx context.Context) error {
 	backoff := 100 * time.Millisecond
 	const maxBackoff = 30 * time.Second
 	refused := false
+	unreachable := 0 // consecutive attempts that never registered, for the hosted relay's quiet log
 
 	for {
 		acked, err := c.connectOnce(ctx)
@@ -175,6 +187,9 @@ func (c *Connector) Run(ctx context.Context) error {
 			backoff = 100 * time.Millisecond
 			refused = false
 		}
+		if acked {
+			unreachable = 0
+		}
 		switch {
 		case errors.Is(err, errControlRefused) || errors.Is(err, errControlReplaced):
 			// Said loudly once (another daemon or process registers this host id with the relay's secret), then
@@ -186,7 +201,19 @@ func (c *Connector) Run(ctx context.Context) error {
 			}
 			refused = true
 		default:
-			c.log.Warn("relay control disconnected; retrying", "err", err, "backoff", backoff)
+			switch {
+			case !c.quiet:
+				c.log.Warn("relay control disconnected; retrying", "err", err, "backoff", backoff)
+			case !acked && unreachable == 0:
+				c.log.Warn("hosted relay unreachable; retrying in the background", "err", err)
+			case !acked:
+				c.log.Debug("hosted relay still unreachable; retrying", "err", err, "backoff", backoff)
+			default:
+				c.log.Warn("relay control disconnected; retrying", "err", err, "backoff", backoff)
+			}
+		}
+		if !acked {
+			unreachable++
 		}
 		select {
 		case <-ctx.Done():
@@ -281,7 +308,10 @@ func (c *Connector) pushClientTokens(connCtx context.Context, ws *websocket.Conn
 const controlDialTimeout = 15 * time.Second
 
 func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err error) {
-	hdr := http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
+	var hdr http.Header
+	if !c.cfg.Open {
+		hdr = http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
+	}
 	// The handshake gets its own deadline: on the daemon's ctx alone, a relay that took the TCP connection and never
 	// answered the upgrade would hold the reconnect forever (the dial only bounds the TCP connect).
 	dctx, dcancel := context.WithTimeout(ctx, controlDialTimeout)
@@ -527,7 +557,10 @@ func (c *Connector) Drop(ctx context.Context, id string, sealed []byte, ttl time
 func (c *Connector) handleDialBack(ctx context.Context, ticket string) {
 	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	hdr := http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
+	var hdr http.Header
+	if !c.cfg.Open {
+		hdr = http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
+	}
 	u := c.wsBase + "/v1/daemon/stream?ticket=" + url.QueryEscape(ticket)
 	ws, _, err := websocket.Dial(dctx, u, &websocket.DialOptions{
 		HTTPClient: c.hc,

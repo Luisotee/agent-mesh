@@ -666,7 +666,7 @@ func (d *Daemon) SetProfile(ctx context.Context, req *connect.Request[v1.SetProf
 		if err != nil {
 			return invalid("%v", err)
 		}
-		if _, err := d.changeSetting(tx, l, v, false); err != nil {
+		if _, _, err := d.changeSetting(tx, l, v, false); err != nil {
 			return err
 		}
 		specs, warnings, err := profile.ParseJSON(map[string]any{name: obj})
@@ -707,7 +707,7 @@ func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.Dele
 		if err != nil {
 			return invalid("%v", err)
 		}
-		_, err = d.changeSetting(tx, l, v, false)
+		_, _, err = d.changeSetting(tx, l, v, false)
 		return err
 	})
 	if err != nil {

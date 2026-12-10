@@ -56,21 +56,41 @@ func main() {
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long (tests)")
 	trustedProxy := flag.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated CIDRs or addresses of reverse proxies in front of --listen whose X-Forwarded-For names the client for the per-source limits (empty: trust none)")
 	noMesh1 := flag.Bool("no-mesh1", false, "refuse the old MESH1 preamble, which sends a client token in the clear (only once every app and daemon speaks MESH2)")
-	maxStreams := flag.Int("max-streams-per-host", 256, "most streams one host may have open through the relay at once, pending dial-backs and spliced ones together, over both client listeners")
+	maxStreams := flag.Int("max-streams-per-host", 0, "most streams one host may have open through the relay at once, pending dial-backs and spliced ones together, over both client listeners (default 256, or 64 with --open)")
 	webOrigin := flag.String("web-origin", "", "comma-separated browser pages, besides one served from this relay's own host, that may use the browser endpoints (/v1/client/connect, /v1/pair/{id}): host patterns (web.example.com, *.example.com: https pages only, or http on localhost) or full origins (https://web.example.com)")
+	open := flag.Bool("open", false, "run without a shared secret: any daemon may register if it proves its key and declares its client tokens, under the --open-mode limits (docs/relay.md, \"Open relay\")")
+	maxHosts := flag.Int("max-hosts", 0, "open mode: most live host sessions (default 1000)")
+	maxHostsPerSource := flag.Int("max-hosts-per-source", 0, "open mode: most host registrations from one source per minute (default 30)")
+	maxPins := flag.Int("max-pins", 0, "open mode: most host ids bound to keys at once (default --max-hosts)")
+	idleTimeout := flag.Duration("stream-idle-timeout", 0, "open mode: close a stream with no bytes in either direction for this long (default 30m; negative keeps streams open)")
+	hostBandwidth := flag.Int("host-bandwidth", 0, "open mode: sustained MiB/s one host's streams share (default 5; negative removes the cap)")
+	hostBurst := flag.Int("host-burst", 0, "open mode: the burst of --host-bandwidth in MiB (default 32)")
+	logLevel := flag.String("log-level", "", "log level: info, warn, error or debug (default info, or warn with --open)")
 	flag.Parse()
 
 	if *genToken {
 		fmt.Println(relay.NewSecret())
 		return
 	}
-	secret, err := loadSecret(*tokenFile)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
+	var secret string
+	var err error
+	if *open {
+		// A token is not needed; read one only so NewServer can refuse the mix. An unreadable one is not an open
+		// relay's problem.
+		secret, _ = loadSecret(*tokenFile)
+	} else {
+		secret, err = loadSecret(*tokenFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "mesh-relay:", err)
+			os.Exit(2)
+		}
+	}
+	if *maxStreams < 0 {
+		fmt.Fprintln(os.Stderr, "mesh-relay: --max-streams-per-host must not be negative")
 		os.Exit(2)
 	}
-	if *maxStreams < 1 {
-		fmt.Fprintln(os.Stderr, "mesh-relay: --max-streams-per-host must be at least 1")
+	if *maxHosts < 0 || *maxHostsPerSource < 0 || *maxPins < 0 {
+		fmt.Fprintln(os.Stderr, "mesh-relay: the --max-hosts, --max-hosts-per-source and --max-pins caps must not be negative")
 		os.Exit(2)
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
@@ -84,9 +104,22 @@ func main() {
 		os.Exit(2)
 	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1, TrustedProxies: trusted, WebOrigins: splitList(*webOrigin),
-		MaxStreamsPerHost: *maxStreams})
+	level := slog.LevelInfo
+	if *open {
+		// An open relay's routine lines (registrations, disconnects) say nothing worth a default log.
+		level = slog.LevelWarn
+	}
+	if *logLevel != "" {
+		if err := level.UnmarshalText([]byte(strings.ToLower(*logLevel))); err != nil {
+			fmt.Fprintln(os.Stderr, "mesh-relay: --log-level:", err)
+			os.Exit(2)
+		}
+	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Open: *open, Logger: log, DisableMESH1: *noMesh1,
+		TrustedProxies: trusted, WebOrigins: splitList(*webOrigin), MaxStreamsPerHost: *maxStreams, MaxHosts: *maxHosts,
+		MaxHostsPerSource: *maxHostsPerSource, MaxPins: *maxPins, StreamIdleTimeout: *idleTimeout,
+		HostBandwidth: int64(*hostBandwidth) << 20, HostBurst: int64(*hostBurst) << 20})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
 		os.Exit(1)

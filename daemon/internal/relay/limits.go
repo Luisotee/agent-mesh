@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -219,4 +220,104 @@ func (l *handshakeLimiter) evictIdle(now time.Time) bool {
 		}
 	}
 	return false
+}
+
+// windowLimiter allows limit actions per key in each window (open mode's registrations per source). A window starts
+// at the key's first action and does not slide: one burst per window, which is what a reconnect loop hits.
+type windowLimiter struct {
+	limit  int
+	window time.Duration
+	clock  func() time.Time
+
+	mu   sync.Mutex
+	seen map[string]*windowState
+}
+
+type windowState struct {
+	start time.Time
+	n     int
+}
+
+func newWindowLimiter(limit int, window time.Duration, clock func() time.Time) *windowLimiter {
+	return &windowLimiter{limit: limit, window: window, clock: clock, seen: map[string]*windowState{}}
+}
+
+// allow reports whether key may start one more action now, and counts it when it may.
+func (l *windowLimiter) allow(key string) bool {
+	if l.limit <= 0 {
+		return true
+	}
+	now := l.clock()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s := l.seen[key]
+	if s == nil || now.Sub(s.start) >= l.window {
+		if s == nil && len(l.seen) >= maxSources && !l.evict(now) {
+			return false
+		}
+		s = &windowState{start: now}
+		l.seen[key] = s
+	}
+	if s.n >= l.limit {
+		return false
+	}
+	s.n++
+	return true
+}
+
+// evict drops one key whose window is over, to make room for a new one. It reports whether it found one.
+func (l *windowLimiter) evict(now time.Time) bool {
+	for k, s := range l.seen {
+		if now.Sub(s.start) >= l.window {
+			delete(l.seen, k)
+			return true
+		}
+	}
+	return false
+}
+
+// tokenBucket is a byte budget refilled at rate bytes per second, with a burst. One host's streams share one, so the
+// cap is on the host, not on a stream: a host with three tunnels gets a third of the rate each on average, and a
+// stream that is over budget waits (TCP backpressure) rather than being cut.
+type tokenBucket struct {
+	rate  float64
+	burst float64
+	clock func() time.Time
+
+	mu     sync.Mutex
+	tokens float64
+	last   time.Time
+}
+
+func newTokenBucket(rate, burst int64, clock func() time.Time) *tokenBucket {
+	return &tokenBucket{rate: float64(rate), burst: float64(burst), clock: clock, tokens: float64(burst)}
+}
+
+// reserve takes n bytes from the bucket and returns how long the caller must wait before sending them.
+func (b *tokenBucket) reserve(n int) time.Duration {
+	if b.rate <= 0 || n <= 0 {
+		return 0
+	}
+	now := b.clock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.last.IsZero() {
+		b.last = now
+	} else if now.After(b.last) {
+		b.tokens = math.Min(b.burst, b.tokens+now.Sub(b.last).Seconds()*b.rate)
+		b.last = now
+	}
+	base := now
+	if b.last.After(base) {
+		base = b.last // a wait already queued ahead of this call
+	}
+	b.tokens -= float64(n)
+	if b.tokens >= 0 {
+		return 0
+	}
+	wait := time.Duration(-b.tokens / b.rate * float64(time.Second))
+	b.tokens = 0
+	// The debt is carried by moving the refill origin past the wait, so callers arriving meanwhile queue behind it.
+	b.last = base.Add(wait)
+	return wait
 }

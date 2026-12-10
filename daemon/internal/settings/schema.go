@@ -82,11 +82,12 @@ const (
 	GroupLimits        = "Limits and quota"
 	GroupDelivery      = "Delivery"
 	GroupVoice         = "Voice and recordings"
+	GroupRemote        = "Remote access"
 	GroupUpdates       = "Updates"
 )
 
 // Groups lists every group a leaf may name.
-var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupVoice, GroupLimits, GroupDelivery, GroupUpdates}
+var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupVoice, GroupLimits, GroupDelivery, GroupRemote, GroupUpdates}
 
 // validLabel is a short name in sentence case: it starts with a capital letter (or a digit), has no trailing full
 // stop and is not a sentence of its own.
@@ -923,6 +924,14 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a worker may sit at a prompt its lead does not hold for it (a dialog, a question) before you are told it is stuck: its lead is told after accountability.input_after and unsticks what it can first; 0 tells you at once"},
 		Leaf{Key: "push.allow_private_endpoints", Label: "Allow private push endpoints", Group: GroupNotifications, Advanced: true, Type: Bool, Default: false,
 			Summary: "let a device's push endpoint be on a loopback, private or link-local address (a ntfy on this host or the LAN); off, meshd pushes only to public addresses, so a paired device can't make it POST into this network; only the host's own device may change it"},
+		Leaf{Key: "relay.hosted", Label: "Use the hosted relay", Group: GroupRemote, Type: Bool, Default: true, Restart: true,
+			Summary: "reach this host through agent-mesh's hosted relay, so apps and the web client connect with no relay of your own; " +
+				"a host that sets relay.url or relay.tcp below uses that instead"},
+		Leaf{Key: "relay.url", Label: "Relay URL", Group: GroupRemote, Type: String, Default: "", Restart: true,
+			Summary: "your own relay's HTTP/WebSocket address, for example https://relay.example.com; empty uses the hosted relay when " +
+				"relay.hosted is on, and set relay.tcp too so native apps can reach it"},
+		Leaf{Key: "relay.tcp", Label: "Relay TCP address", Group: GroupRemote, Type: String, Default: "", Restart: true,
+			Summary: "your relay's raw TCP client address that paired apps use, for example relay.example.com:8443"},
 		Leaf{Key: "update.auto", Label: "Update automatically", Group: GroupUpdates, Type: Bool, Default: true,
 			Summary: "install a newer signed release on this host by itself, once a day in the two hours after the quiet hour and only while no agent works (`mesh update` installs on demand whatever this says; a dev or unmanaged build never updates)"},
 		Leaf{Key: "update.check_every", Label: "Check for a new release every", Group: GroupUpdates, Advanced: true, Type: Seconds, Default: 21600.0,
