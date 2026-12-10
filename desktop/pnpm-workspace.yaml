@@ -7,3 +7,11 @@ allowBuilds:
 # electron-builder's templates sit under node_modules/.pnpm/<package and peers>/: a shorter store dir name keeps the
 # installer buildable in a deep checkout such as an agent's worktree.
 virtualStoreDirMaxLength: 60
+# Security overrides (Dependabot: transitive tar/glob/minimatch under electron-builder 26.18):
+# force the patched majors. Drop when electron-builder updates past them.
+overrides:
+  tar: 8.1.7
+  glob: 14.0.9
+  minimatch: 11.0.12
+minimumReleaseAgeExclude:
+  - tar@8.1.7
