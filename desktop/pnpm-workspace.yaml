@@ -10,8 +10,6 @@ virtualStoreDirMaxLength: 60
 # Security overrides (Dependabot: transitive tar/glob/minimatch under electron-builder 26.18):
 # force the patched majors. Drop when electron-builder updates past them.
 overrides:
-  tar: 8.1.7
+  tar: 8.1.5
   glob: 14.0.9
   minimatch: 11.0.12
-minimumReleaseAgeExclude:
-  - tar@8.1.7
