@@ -5,8 +5,8 @@ package settings
 var AskerKinds = []string{"opencode", "agy", "claude"}
 
 // askerDefaults are the shipped models of the asker role (docs/model-routing-research.md, section 6.4): the free
-// models first, at high effort, so a question costs no Claude quota and DeepSeek's cap stays for reviews; when
-// they are spent the same CLI's Go DeepSeek takes over, then agy's hydrogen, then Claude's Sonnet. A CLI the
+// models first, at high effort, so a question costs no Claude quota and the cheap model's cap stays for reviews; when
+// they are spent the same CLI's cheap paid Go model takes over, then agy's hydrogen, then Claude's Sonnet. A CLI the
 // default kind list leaves out (Copilot) still has a list, for a host that adds it to `roles.asker.kinds`.
 var askerDefaults = []struct {
 	kind   string

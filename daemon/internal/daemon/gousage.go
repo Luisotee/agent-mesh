@@ -26,10 +26,10 @@ const (
 	goUsageURL   = "https://opencode.ai/inference/go/v1/usage"
 	goUsageTTL   = 5 * time.Minute
 	goUsageStale = 60 * time.Minute
-	// goDeepseekIn/goDeepseekOut are DeepSeek V4.1 Flash on Go's listed prices per 1M tokens, the "cheaper" line:
+	// goCheapIn/goCheapOut are the cheap paid Go model's listed prices per 1M tokens (DeepSeek V4.1 Flash in 2026-12), the "cheaper" line:
 	// a Go model allowed by neither list is still allowed when its input and output are at or below these.
-	goDeepseekIn  = 0.15
-	goDeepseekOut = 0.6
+	goCheapIn  = 0.15
+	goCheapOut = 0.6
 )
 
 // goGroup is the provider group a hold covers: every OpenCode Go model at once.
@@ -437,7 +437,7 @@ func (d *Daemon) openCodePrice(model string) (goPrice, bool) {
 	return p, ok
 }
 
-// goModelPricedCheap reports whether a Go model's listed input and output prices are at or below DeepSeek's. It is
+// goModelPricedCheap reports whether a Go model's listed input and output prices are at or below the cheap paid model's. It is
 // the "or cheaper" half of the user's rule; without a listing it is false (only a listed model runs then).
 func (d *Daemon) goModelPricedCheap(model string) bool {
 	d.rt.openCode.mu.Lock()
@@ -447,5 +447,5 @@ func (d *Daemon) goModelPricedCheap(model string) bool {
 	if !ok {
 		return false
 	}
-	return p.in <= goDeepseekIn && p.out <= goDeepseekOut
+	return p.in <= goCheapIn && p.out <= goCheapOut
 }

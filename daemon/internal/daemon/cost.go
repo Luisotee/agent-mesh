@@ -1138,7 +1138,7 @@ func newCostTally(priced bool) *costTally {
 }
 
 // learnGo records the Go models the run's agents ran, from their recorded models: a Claude worker on one writes
-// DeepSeek ids into its transcript, which would otherwise be priced at Claude's Opus rates.
+// bare Go model ids into its transcript, which would otherwise be priced at Claude's Opus rates.
 func (ct *costTally) learnGo(segments map[string][]*costSegment) {
 	for _, segs := range segments {
 		for _, seg := range segs {

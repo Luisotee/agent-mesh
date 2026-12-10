@@ -69,7 +69,7 @@ type openCodeRuntime struct {
 	// costs is each listed model's cost class (opencode.CostClasses); nil until a listing was read.
 	costs map[string]string
 	// prices is each listed model's input and output price per 1M tokens (opencode.ModelInfo.Cost), for the Go
-	// "or cheaper than DeepSeek" rule; nil until a listing was read.
+	// "or cheaper than the cheap model" rule; nil until a listing was read.
 	prices map[string]goPrice
 	// windows is each listed model's context window (`opencode.ModelInfo.Limit.Context`): a Claude agent on a Go
 	// model gets it as its window. nil until a listing was read.
