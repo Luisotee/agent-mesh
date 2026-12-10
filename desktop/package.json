@@ -19,7 +19,7 @@
     "pack:dir": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --dir",
     "pack:check": "node scripts/check-package.mjs",
     "pack:mac:dir": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --mac dir --x64 --arm64 --publish never",
-    "pack:win": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --win zip"
+    "pack:win": "node scripts/make-icons.mjs --app build/icon.png && bash scripts/daemon-resources.sh && pnpm build && electron-builder --win zip --x64 --arm64"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",

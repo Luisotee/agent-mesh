@@ -57,11 +57,30 @@ const daemonStop = new RegExp(
     "(?=[^;&|\\n]*(?:agent-mesh|\\bmeshd\\b|\\bmesh-term\\b))",
 )
 
+// and on Windows its logon task "agent-mesh" (`mesh service`): schtasks /End, /Delete or /Change, PowerShell's Stop-,
+// Unregister- or Disable-ScheduledTask, or `mesh service stop|uninstall|install` with no --task of its own (a scratch
+// task named agent-mesh-<other> is a live check's).
+const winDaemonStop =
+  /(?:^|[\s;&|(`{'"/\\])(?:schtasks(?:\.exe)?\b[^;&|\n]*?[/-](?:end|delete|change)\b|(?:stop|unregister|disable)-scheduledtask\b)[^;&|\n]*?\bagent-mesh(?:$|[\s"';&|)])/i
+const winDaemonStopPiped = /\b(?:get-scheduledtask|gst)\b[^;&|\n]*?\bagent-mesh(?:$|[\s"'])[^;\n]*\|\s*(?:stop|unregister|disable)-scheduledtask\b/i
+const meshServiceStop =
+  /(?:^|[\s;&|(`{'"/\\])mesh(?:\.exe)?["']?(?:\s+-\S+(?:\s+[^-\s;&|]\S*)?)*\s+service\s+(?:stop|uninstall|install)\b[^;&|\n]*/gi
+// a `mesh service` command that names a task of its own other than the live "agent-mesh" (a live check's)
+const otherTask = (cmd) => {
+  const m = /--?task(?:=|\s+)["']?([^\s"';&|]+)/i.exec(cmd)
+  return m !== null && m[1].replace(/^\\/, "").toLowerCase() !== "agent-mesh"
+}
+const stopsDaemon = (command) =>
+  daemonStop.test(command) ||
+  winDaemonStop.test(command) ||
+  winDaemonStopPiped.test(command) ||
+  [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
+
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
     const command = String(output.args?.command ?? "")
-    if (daemonStop.test(command)) {
+    if (stopsDaemon(command)) {
       throw new Error(
         "agent-mesh: refused, that stops the live agent-mesh daemon every agent on this host runs under, and stopping it " +
           "ends them all (a temp HOME does not isolate `systemctl --user`). For a live check start a dev meshd with a temp " +

@@ -10,9 +10,10 @@ import { Dialer } from './route.js'
 /**
  * Finding the daemon on this machine, for the first run. Nothing here takes a command from the renderer: it passes
  * an id (`native`, `wsl:<distro>`) and one of two fix names, and main runs fixed commands for them. On Windows the
- * daemon lives in a WSL distro: the app asks it (through `wsl.exe`) whether it runs and listens, and pairs with it the
- * way any other device does, with a one-time link that `mesh pair` made inside the distro, so the certificate pin
- * comes over a channel that is the user's own machine.
+ * daemon runs natively (the installer sets it up as the logon task `agent-mesh`, reached over loopback TCP), or in a
+ * WSL distro: the app asks the distro (through `wsl.exe`) whether it runs and listens, and pairs with it the way any
+ * other device does, with a one-time link that `mesh pair` made inside the distro, so the certificate pin comes over a
+ * channel that is the user's own machine.
  */
 
 export interface RunResult {
@@ -109,10 +110,14 @@ export function parseDistros(out: Buffer): string[] {
     .filter((l) => l && !/^docker-desktop/i.test(l))
 }
 
-/** The state dir a daemon started by the installed units uses (`mesh` finds it the same way). */
-export function defaultStateDir(env: NodeJS.ProcessEnv, home: string): string {
+/** The state dir a daemon started by the installed units (on Windows, the logon task) uses; `mesh` finds it the same way. */
+export function defaultStateDir(env: NodeJS.ProcessEnv, home: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return path.win32.join(env.LOCALAPPDATA || path.win32.join(home, 'AppData', 'Local'), 'agent-mesh', 'state')
   return path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'agent-mesh-daemon')
 }
+
+/** The logon task `mesh service install` registers on Windows, which `start` runs. */
+export const WINDOWS_TASK = 'agent-mesh'
 
 // The probe runs in the distro as a login shell fed on stdin (no quoting through wsl.exe's command line). It prints
 // only `@@MESH key=value` lines; a profile's own chatter is ignored.
@@ -189,14 +194,19 @@ export class Local {
     return this.inflight
   }
 
-  private scan(): Promise<LocalCandidate[]> {
-    return this.deps.platform === 'win32' ? this.scanWsl() : this.scanNative()
+  private async scan(): Promise<LocalCandidate[]> {
+    if (this.deps.platform !== 'win32') return this.scanNative()
+    // Windows: the native daemon first; a WSL distro's only when it has agent-mesh, or when there is no native one.
+    const [native, wsl] = await Promise.all([this.scanWindows(), this.scanWsl()])
+    const withMesh = wsl.filter((c) => c.state !== 'not-installed')
+    if (native.state !== 'not-installed') return [native, ...withMesh]
+    return withMesh.length > 0 ? withMesh : [native]
   }
 
   // ── Linux and macOS: the state dir ──
 
   private stateDir(): string {
-    return defaultStateDir(this.deps.env, this.deps.home)
+    return defaultStateDir(this.deps.env, this.deps.home, this.deps.platform)
   }
 
   /** Whether the installed service can be started from here: systemd's user unit on Linux, the LaunchAgent on macOS. */
@@ -235,6 +245,28 @@ export class Local {
       return [{ id: 'native', label, state: 'not-running', detail: `A daemon left its socket in ${dir} but doesn't answer: it isn't running (or this app can't read its device token).`, fixes: this.canStartNative() ? ['start'] : [] }]
     }
     return [{ id: 'native', label, state: 'ready', detail: `A daemon is running here (${dir}).`, fixes: [] }]
+  }
+
+  // ── Windows: the native daemon (the logon task) ──
+
+  private async scanWindows(): Promise<LocalCandidate> {
+    const dir = this.stateDir()
+    const label = 'This computer'
+    const host: StoredHost = { id: 'probe', name: label, kind: 'state-dir', path: dir }
+    if (existsSync(path.win32.join(dir, 'meshd.json')) && (await this.deps.hello(host))) {
+      return { id: 'native', label, state: 'ready', detail: `A daemon is running here (${dir}).`, fixes: [] }
+    }
+    const task = await this.deps.run('schtasks', ['/Query', '/TN', WINDOWS_TASK], undefined, 15_000)
+    if (task.code === 0) {
+      return { id: 'native', label, state: 'not-running', detail: `agent-mesh is installed but its daemon isn't running (the logon task ${WINDOWS_TASK}).`, fixes: ['start'] }
+    }
+    return {
+      id: 'native',
+      label,
+      state: 'not-installed',
+      detail: 'No agent-mesh daemon is set up on this computer. Reinstall the app to set it up (its installer does), or connect to a daemon in WSL or on another machine.',
+      fixes: [],
+    }
   }
 
   // ── Windows: a daemon in a WSL distro ──
@@ -356,7 +388,10 @@ export class Local {
     if (!found || !found.fixes.includes(fix)) throw new Error('that fix is not on offer: look again')
     const script = fix === 'start' ? START : ENABLE_LISTEN
     let r: RunResult
-    if (id === 'native') {
+    if (id === 'native' && this.deps.platform === 'win32') {
+      r = await this.deps.run('schtasks', ['/Run', '/TN', WINDOWS_TASK], undefined, 30_000)
+      if (r.code !== 0) throw new Error(`schtasks /Run /TN ${WINDOWS_TASK} failed`)
+    } else if (id === 'native') {
       // Only `start` is ever offered natively.
       if (this.deps.platform === 'darwin') {
         // The LaunchAgent install.sh wrote: start it (-k restarts a loaded one), or load it when it never was.
@@ -385,7 +420,9 @@ export class Local {
     }
     // Still where it was: say so, rather than showing the same card as if nothing happened.
     const now = list.find((c) => c.id === id)
-    if (now && fix === 'start' && now.state === 'not-running') throw new Error("Started it, but the daemon still isn't answering. Look at its log: journalctl --user -u agent-mesh")
+    if (now && fix === 'start' && now.state === 'not-running') {
+      throw new Error(id === 'native' && this.deps.platform === 'win32' ? `Started it, but the daemon still isn't answering. Look at its log: ${path.win32.join(this.stateDir(), 'meshd.log')}` : "Started it, but the daemon still isn't answering. Look at its log: journalctl --user -u agent-mesh")
+    }
     if (now && fix === 'enable-listen' && now.state === 'no-listen') throw new Error("Restarted it, but the daemon isn't listening yet. Is port 9443 in use? Look at its log: journalctl --user -u agent-mesh")
     return list
   }

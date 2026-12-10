@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue.svg"></a>
-  <img alt="Daemon runs on Linux and WSL" src="https://img.shields.io/badge/daemon-Linux%20%7C%20WSL-555.svg">
+  <img alt="Daemon runs on Linux, macOS and Windows" src="https://img.shields.io/badge/daemon-Linux%20%7C%20macOS%20%7C%20Windows-555.svg">
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-supported-2ea44f.svg">
   <img alt="Antigravity" src="https://img.shields.io/badge/Antigravity-supported-2ea44f.svg">
   <img alt="OpenCode" src="https://img.shields.io/badge/OpenCode-supported-2ea44f.svg">
@@ -99,7 +99,7 @@ For the others, ✅ was found in the project's repo and ❌ was not found there 
 
 ## Install
 
-The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. Download from the [v0.1.2 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.2):
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Download from the [v0.1.2 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.2):
 
 | You want | Download |
 |---|---|
@@ -112,7 +112,7 @@ You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for pull req
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held only by their own git worktree and branch, a deny list for read-only agents, and a rule to push their own branch and never merge or deploy. Use it where that is acceptable, or turn it off (`mesh set --key skip_permissions --value false`). [Details](docs/install.md#requirements).
 
-**1. Install the daemon** in a Linux or macOS terminal, or inside your WSL distro on Windows ([turn systemd on there first](docs/install.md#windows-wsl)). It needs systemd user services (macOS: [launchd](docs/install.md#macos)) and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian and Ubuntu; other distros there):
+**1. Install the daemon** in a Linux or macOS terminal, or inside your WSL distro on Windows ([turn systemd on there first](docs/install.md#windows-wsl)). After v0.1.2, the Windows installer sets up a native daemon itself, no WSL needed ([Windows](docs/install.md#windows)). It needs systemd user services (macOS: [launchd](docs/install.md#macos)) and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian and Ubuntu; other distros there):
 
 ```bash
 V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
@@ -146,7 +146,7 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 ## Before you try it
 
-- **Linux, WSL and macOS (not yet run on a Mac), and early.** No native Windows daemon; v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
+- **Linux, WSL, macOS (not yet run on a Mac) and native Windows (after v0.1.2), and early.** v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Bug reports are opt-in:** the setup agent asks. If you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh itself is filed here, redacted, under your `gh` login, at most 15 a day; off by default ([what is sent](docs/configuration.md#bug-reports)).
 

@@ -152,7 +152,31 @@ func pipedKill(line string) bool {
 // counts powering the host off). Every agent of the host runs under that daemon, so stopping it ends them all (an
 // agent's `install.sh --uninstall` in a temp HOME did, 2026-12-09: a temp HOME does not isolate `systemctl --user`).
 func MatchLiveDaemonStop(cmdline string) string {
+	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
+		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
+	}
+	for _, m := range meshServiceStopRE.FindAllStringSubmatch(cmdline, -1) {
+		if !otherTask(m[0]) {
+			return "stops, restarts or removes the agent-mesh daemon (mesh service " + strings.ToLower(m[2]) + ")"
+		}
+	}
 	return MatchHomeLockout([]string{cmdline})
+}
+
+// winDaemonStopRE is the stop of the Windows daemon's logon task "agent-mesh" (`mesh service`): schtasks /End, /Delete
+// or /Change, or PowerShell's Stop-, Unregister- or Disable-ScheduledTask, naming that task (not agent-mesh-<other>, a
+// scratch task of a live check). meshServiceStopRE is `mesh service stop|uninstall|install` (install restarts it) with no --task of its own.
+var (
+	winDaemonStopRE = regexp.MustCompile(`(?i)(?:^|[\s;&|(` + "`" + `{'"/\\])((?:schtasks(?:\.exe)?\b[^;&|\n]*?[/-](?:end|delete|change)\b|(?:stop|unregister|disable)-scheduledtask\b)[^;&|\n]*?\bagent-mesh(?:$|[\s"';&|)])|` +
+		`(?:get-scheduledtask|gst)\b[^;&|\n]*?\bagent-mesh(?:$|[\s"'])[^;\n]*\|\s*(?:stop|unregister|disable)-scheduledtask\b)`)
+	meshServiceStopRE = regexp.MustCompile(`(?i)(?:^|[\s;&|(` + "`" + `{'"/\\])mesh(?:\.exe)?["']?((?:\s+-\S+(?:\s+[^-\s;&|]\S*)?)*)\s+service\s+(stop|uninstall|install)\b[^;&|\n]*`)
+	taskFlagRE        = regexp.MustCompile(`(?i)--?task(?:=|\s+)["']?([^\s"';&|]+)`)
+)
+
+// otherTask says whether a `mesh service` command names a task of its own (--task) other than the live "agent-mesh".
+func otherTask(cmd string) bool {
+	m := taskFlagRE.FindStringSubmatch(cmd)
+	return m != nil && !strings.EqualFold(strings.TrimPrefix(m[1], `\`), "agent-mesh")
 }
 
 // DaemonStopAdvice is what a refused stop of the live daemon tells the agent.
