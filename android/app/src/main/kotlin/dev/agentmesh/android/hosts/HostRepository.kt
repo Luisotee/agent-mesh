@@ -1,6 +1,7 @@
 package dev.agentmesh.android.hosts
 
 import dev.agentmesh.android.net.Route
+import dev.agentmesh.android.net.isPreambleWord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -134,7 +135,7 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
     /** The host moved its relay and said so (`Hello`): keep the new address with this device's token for it in one write; the pin stays. An empty token (an older host) keeps the stored one. Used at the next connection. */
     fun setRelay(id: String, relayTcp: String, relayClientToken: String = "") = synchronized(lock) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
-        val token = relayClientToken.trim().takeIf { it.isNotEmpty() && !it.any(Char::isWhitespace) } ?: ""
+        val token = relayClientToken.trim().takeIf { isPreambleWord(it) } ?: ""
         if (cur.host.routes.none { it is Route.Relay && (it.relayTcp != relayTcp || (token.isNotEmpty() && it.relayClientToken != token)) }) return@synchronized
         val routes = cur.host.routes.map {
             if (it is Route.Relay) it.copy(relayTcp = relayTcp, relayClientToken = if (token.isNotEmpty()) token else it.relayClientToken) else it
