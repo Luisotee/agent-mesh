@@ -343,7 +343,7 @@ func (d *Daemon) withinBackgroundGrace(a *v1.Agent, waitMax time.Duration) bool 
 // found (an older page whose calls all ended says the rest are ended too, see taskToolRunning).
 const (
 	taskToolReadBytes = 256 << 10
-	taskToolScanBytes = 2 << 20
+	taskToolScanBytes = 1 << 20
 )
 
 // subagentTools are the tool calls that start a subagent in the agent's own conversation: Claude's `Task` and its
