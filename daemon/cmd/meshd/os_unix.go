@@ -20,6 +20,9 @@ func defaultLogFile(string) string { return "" }
 
 func hideWindow(*exec.Cmd) {}
 
+// holdChild ties the supervised meshd to the supervisor where the OS needs it: not here.
+func holdChild(*exec.Cmd) {}
+
 // underServiceManager says whether a service manager started this meshd, and so will start it again: its
 // supervisor, or systemd, which sets INVOCATION_ID, but everything the unit launches inherits it, so meshd started
 // by hand from a terminal that descends from a unit would exit and stay down. The parent must be systemd itself.

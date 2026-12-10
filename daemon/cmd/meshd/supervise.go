@@ -58,6 +58,7 @@ func supervise(args []string, logPath string) int {
 			say("starting meshd: %v", err)
 			return 1
 		}
+		holdChild(cmd)
 		done := make(chan error, 1)
 		go func() { done <- cmd.Wait() }()
 		var err error
