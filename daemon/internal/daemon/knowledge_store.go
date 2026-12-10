@@ -251,6 +251,10 @@ func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 					s.hasStore = false
 				}
 			})
+			// A home that withdrew this host's access leaves it no copy of the store on disk either.
+			if refused {
+				d.removeKnowledgeCache()
+			}
 		} else {
 			st := resp.Msg.GetStatus()
 			now := d.now()
@@ -415,6 +419,10 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 	if err != nil {
 		return nil, err
 	}
+	local, h, err := d.knowledgeHome(r)
+	if err != nil {
+		return nil, err
+	}
 	kind := strings.TrimSpace(req.Msg.Kind)
 	if who.kind != "" {
 		kind = who.kind // an agent is shown what its own CLI may be told, whatever it asks
@@ -430,9 +438,21 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 		return nil
 	})
 	if err != nil {
+		// A home that refuses this host (revoked or un-owned) leaves it no copy of the store on disk either.
+		if c := connect.CodeOf(err); c == connect.CodePermissionDenied || c == connect.CodeUnauthenticated {
+			d.removeKnowledgeCache()
+		} else if !local && isHomeUnreachable(err) {
+			if resp, ok := d.cachedKnowledgeResponse(h, name, kind, err); ok {
+				return connect.NewResponse(resp), nil
+			}
+		}
 		return nil, err
 	}
 	if forwarded {
+		// A full read (no name, no CLI kind) is the copy to keep for when the home is next down.
+		if h != nil && name == "" && kind == "" {
+			d.saveKnowledgeCache(h, out)
+		}
 		out.Status = d.knowledgeStatusInfo(r)
 		return connect.NewResponse(out), nil
 	}

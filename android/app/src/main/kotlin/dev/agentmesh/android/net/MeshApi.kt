@@ -51,6 +51,7 @@ import dev.agentmesh.gen.agentmesh.v1.SetGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteRequest
+import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSecretRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPluginsRequest
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
@@ -405,6 +406,9 @@ interface MeshApi {
 
     /** The secrets' metadata: what each is and what may use it, never a value. */
     suspend fun listSecrets(): List<SecretInfo> = emptyList()
+
+    /** Says what may use a secret, on the home host (the whole policy at once). */
+    suspend fun setSecretPolicy(request: SetSecretPolicyRequest) {}
 
     /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
     suspend fun listGuidance(): List<GuidanceNote> = emptyList()
@@ -773,6 +777,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     }
 
     override suspend fun listSecrets(): List<SecretInfo> = service.listSecrets(ListSecretsRequest.getDefaultInstance()).ok().secretsList
+
+    override suspend fun setSecretPolicy(request: SetSecretPolicyRequest) {
+        service.setSecretPolicy(request.toBuilder().setMeta(newMeta()).build()).ok()
+    }
 
     override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList
 

@@ -231,8 +231,8 @@ func scanText(id, text string) (string, []string, []*v1.ScanCandidate) {
 func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	if actor != nil && IsAgent(actor.Class) {
-		// The text is the user's own notes: only the setup agent, and only on a model that may be told of them (as for
-		// `private.files`); it then holds what the file said, so it stays off free models.
+		// The text is the user's own notes: only the setup agent, and only on a model that may be told of them; it then
+		// holds what the file said, so it stays off free models.
 		if !d.setupMaySeePrivate(ctx, actor) {
 			return nil, denied("only the user and the setup agent on a paid model may read a file for the knowledge store")
 		}

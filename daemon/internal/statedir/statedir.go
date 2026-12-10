@@ -75,6 +75,10 @@ func (p Paths) AgentToken(id string) string  { return filepath.Join(p.Agent(id),
 func (p Paths) SecretsKey() string { return filepath.Join(p.Dir, "secrets.key") }
 func (p Paths) SecretsRun() string { return filepath.Join(p.Dir, "secrets-run") }
 
+// KnowledgeCache is the last copy of the store's hosts and notes read from a home that is another host, for a read
+// while that home does not answer (it holds no secret: the store itself is the home).
+func (p Paths) KnowledgeCache() string { return filepath.Join(p.Dir, "knowledge-cache.json") }
+
 // RedeemKey is this host's key for the redeem ids it sends with a pairing link (an HMAC of the link's token under it),
 // so a retry whose reply was lost is known by the host as the same client's.
 func (p Paths) RedeemKey() string { return filepath.Join(p.Dir, "redeem.key") }

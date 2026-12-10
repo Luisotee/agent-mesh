@@ -105,9 +105,6 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		for _, key := range d.schema.Keys(req.Msg.Prefix) {
 			l, _ := d.schema.Lookup(key)
 			rec := set[key]
-			if key == "private.files" && !d.seesPrivateFiles(ctx) {
-				rec = nil // the paths of the user's private files are shown to the user and the setup agent only (knowledge.go)
-			}
 			s, err := settingOf(l, rec)
 			if err != nil {
 				return err
@@ -173,11 +170,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		out.Setting, err = d.changeSetting(t, l, v, false)
 		return err
 	})
-	if err == nil && l.Key == "private.files" {
-		d.syncRulesBlocks(ctx) // removes the older block
-		d.markSetupTold(ctx)
-	}
 	if err == nil && l.Key == "knowledge.home" {
+		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
+		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
@@ -198,10 +193,8 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		out.Setting, err = d.changeSetting(t, l, nil, true)
 		return err
 	})
-	if err == nil && l.Key == "private.files" {
-		d.syncRulesBlocks(ctx)
-	}
 	if err == nil && l.Key == "knowledge.home" {
+		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
@@ -232,7 +225,6 @@ var agentBarredSettings = map[string]bool{
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
 // another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
 var userOnlySettings = map[string]bool{
-	"private.files":    true, // the files naming the user's servers or credentials, an import source now (knowledge.go)
 	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
 	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
 }
@@ -240,11 +232,10 @@ var userOnlySettings = map[string]bool{
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 	if userOnlySettings[key] {
 		a := auth.ActorFrom(ctx)
-		// The setup agent sets the preferences file as before; the private files only on a model that may see them.
-		ok := a != nil && (!IsAgent(a.Class) || (key == "private.files" && d.setupMaySeePrivate(ctx, a)) ||
-			(key != "private.files" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)))
+		// The setup agent sets these on the user's yes in the chat.
+		ok := a != nil && (!IsAgent(a.Class) || (a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)))
 		if !ok {
-			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent%s", key, map[bool]string{true: " on a paid model", false: ""}[key == "private.files"])
+			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent", key)
 		}
 	}
 	if agentBarredSettings[key] {

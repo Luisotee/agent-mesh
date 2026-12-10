@@ -3,10 +3,6 @@ package daemon
 import (
 	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/types/known/structpb"
-
-	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
 func TestAManagedBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing.T) {
@@ -33,20 +29,6 @@ func TestAManagedBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing
 	}
 	if got := setBlock("", privateBegin, privateEnd, ""); got != "" {
 		t.Errorf("nothing to remove: %q", got)
-	}
-}
-
-func TestAnEntrysKindsDefaultToTheUsersThree(t *testing.T) {
-	t.Parallel()
-	def := privateFile{Path: "/x"}
-	for kind, want := range map[string]bool{"claude": true, "agy": true, "opencode": true, "copilot": false} {
-		if got := def.allows(kind); got != want {
-			t.Errorf("default allows(%s) = %v, want %v", kind, got, want)
-		}
-	}
-	named := privateFile{Path: "/x", Kinds: []string{"copilot"}}
-	if !named.allows("copilot") || named.allows("claude") {
-		t.Error("named kinds are exactly those named")
 	}
 }
 
@@ -78,23 +60,6 @@ func TestTheFreeRefusalOfAnAgentWithNoRepoReadsAsASentence(t *testing.T) {
 	t.Parallel()
 	if got := freeCause("", privateHolderListed); !strings.HasPrefix(got, "this agent was told") {
 		t.Errorf("%q", got)
-	}
-}
-
-func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *testing.T) {
-	t.Parallel()
-	v := structpb.NewStringValue("/srv/servers.md")
-	ev := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "private.files", Value: v, Previous: v}}}
-	got := redactPrivateEvent(ev).GetSettingChanged()
-	if got.Key != "private.files" || got.Value != nil || got.Previous != nil {
-		t.Errorf("redacted: %v", got)
-	}
-	if ev.GetSettingChanged().Value == nil {
-		t.Error("the original event was changed: the user's stream shares it")
-	}
-	other := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "quota_stop", Value: v}}}
-	if redactPrivateEvent(other) != other {
-		t.Error("another setting's event was copied or changed")
 	}
 }
 

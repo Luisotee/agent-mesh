@@ -1055,6 +1055,63 @@ func (x *SSHSignResponse) GetRest() []byte {
 	return nil
 }
 
+// A file the program is given, written into the input directory under the scratch directory (neither the program's
+// HOME nor its working directory) under this name, so it cannot configure the program by being read from either; the
+// program gets its absolute path in AGENT_MESH_INPUTS, one path a line. It is not secret: only the value of the secret
+// itself is redacted from the output.
+type SecretInput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A base name, with no slash: the file is written into the input directory.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Content       []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretInput) Reset() {
+	*x = SecretInput{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretInput) ProtoMessage() {}
+
+func (x *SecretInput) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretInput.ProtoReflect.Descriptor instead.
+func (*SecretInput) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SecretInput) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretInput) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
 // Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
 // (and its base64, hex and PEM forms) replaced by `[secret:<name>]`. The program gets a clean environment, no stdin and a
 // scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
@@ -1065,14 +1122,16 @@ type RunWithSecretRequest struct {
 	Argv       []string `protobuf:"bytes,2,rep,name=argv,proto3" json:"argv,omitempty"`
 	OnBehalfOf string   `protobuf:"bytes,3,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	// The CLI kind of that agent (counts only from a paired host).
-	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Files to write into the program's input directory before it runs.
+	Inputs        []*SecretInput `protobuf:"bytes,5,rep,name=inputs,proto3" json:"inputs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RunWithSecretRequest) Reset() {
 	*x = RunWithSecretRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1084,7 +1143,7 @@ func (x *RunWithSecretRequest) String() string {
 func (*RunWithSecretRequest) ProtoMessage() {}
 
 func (x *RunWithSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1097,7 +1156,7 @@ func (x *RunWithSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunWithSecretRequest.ProtoReflect.Descriptor instead.
 func (*RunWithSecretRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{13}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RunWithSecretRequest) GetName() string {
@@ -1128,7 +1187,16 @@ func (x *RunWithSecretRequest) GetKind() string {
 	return ""
 }
 
-// One piece of the output, or the end: exactly one of the three is set.
+func (x *RunWithSecretRequest) GetInputs() []*SecretInput {
+	if x != nil {
+		return x.Inputs
+	}
+	return nil
+}
+
+// One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
+// waits that long plus a margin, not its own), sent before the program starts. Otherwise exactly one of stdout,
+// stderr, done and error is set.
 type RunWithSecretResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Stdout   []byte                 `protobuf:"bytes,1,opt,name=stdout,proto3" json:"stdout,omitempty"`
@@ -1136,14 +1204,16 @@ type RunWithSecretResponse struct {
 	Done     bool                   `protobuf:"varint,3,opt,name=done,proto3" json:"done,omitempty"`
 	ExitCode int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
 	// Why the program did not run or was stopped, when it was.
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// The home's `secrets.run_timeout` in seconds, in the first message only.
+	TimeoutSeconds int32 `protobuf:"varint,6,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RunWithSecretResponse) Reset() {
 	*x = RunWithSecretResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +1225,7 @@ func (x *RunWithSecretResponse) String() string {
 func (*RunWithSecretResponse) ProtoMessage() {}
 
 func (x *RunWithSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +1238,7 @@ func (x *RunWithSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunWithSecretResponse.ProtoReflect.Descriptor instead.
 func (*RunWithSecretResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RunWithSecretResponse) GetStdout() []byte {
@@ -1206,6 +1276,13 @@ func (x *RunWithSecretResponse) GetError() string {
 	return ""
 }
 
+func (x *RunWithSecretResponse) GetTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
 // Run a command as root on a knowledge host with its sudo password. The home host's meshd opens the ssh connection
 // itself (the host's ssh key, the host key checked against the home user's known_hosts) and runs
 // `sudo -S -p ” -- sh -c 'exec </dev/null; <command>'` with the password as the channel's only input: it never reaches
@@ -1225,7 +1302,7 @@ type SSHSudoRequest struct {
 
 func (x *SSHSudoRequest) Reset() {
 	*x = SSHSudoRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1314,7 @@ func (x *SSHSudoRequest) String() string {
 func (*SSHSudoRequest) ProtoMessage() {}
 
 func (x *SSHSudoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1327,7 @@ func (x *SSHSudoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSudoRequest.ProtoReflect.Descriptor instead.
 func (*SSHSudoRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{15}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SSHSudoRequest) GetHost() string {
@@ -1281,7 +1358,9 @@ func (x *SSHSudoRequest) GetKind() string {
 	return ""
 }
 
-// One piece of the output, or the end: exactly one of the three is set.
+// One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
+// waits that long plus a margin, not its own), sent before the command starts. Otherwise exactly one of stdout,
+// stderr, done and error is set.
 type SSHSudoResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Stdout   []byte                 `protobuf:"bytes,1,opt,name=stdout,proto3" json:"stdout,omitempty"`
@@ -1289,14 +1368,16 @@ type SSHSudoResponse struct {
 	Done     bool                   `protobuf:"varint,3,opt,name=done,proto3" json:"done,omitempty"`
 	ExitCode int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
 	// Why the command did not run or was stopped, when it was.
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// The home's `secrets.run_timeout` in seconds, in the first message only.
+	TimeoutSeconds int32 `protobuf:"varint,6,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SSHSudoResponse) Reset() {
 	*x = SSHSudoResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1389,7 @@ func (x *SSHSudoResponse) String() string {
 func (*SSHSudoResponse) ProtoMessage() {}
 
 func (x *SSHSudoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1402,7 @@ func (x *SSHSudoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSudoResponse.ProtoReflect.Descriptor instead.
 func (*SSHSudoResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{16}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SSHSudoResponse) GetStdout() []byte {
@@ -1359,6 +1440,13 @@ func (x *SSHSudoResponse) GetError() string {
 	return ""
 }
 
+func (x *SSHSudoResponse) GetTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
 // A break-glass key: an ssh key of this host's own for one knowledge host, kept in its state dir (never shown to an
 // agent), so `mesh ssh` still logs in when the home host or its relay is down. The home installed its public half in
 // the host user's `authorized_keys` with the comment `agent-mesh-break-glass <this daemon's id>`.
@@ -1380,7 +1468,7 @@ type BreakGlassInfo struct {
 
 func (x *BreakGlassInfo) Reset() {
 	*x = BreakGlassInfo{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1480,7 @@ func (x *BreakGlassInfo) String() string {
 func (*BreakGlassInfo) ProtoMessage() {}
 
 func (x *BreakGlassInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1493,7 @@ func (x *BreakGlassInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BreakGlassInfo.ProtoReflect.Descriptor instead.
 func (*BreakGlassInfo) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{17}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *BreakGlassInfo) GetHost() string {
@@ -1483,7 +1571,7 @@ type AddBreakGlassRequest struct {
 
 func (x *AddBreakGlassRequest) Reset() {
 	*x = AddBreakGlassRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1495,7 +1583,7 @@ func (x *AddBreakGlassRequest) String() string {
 func (*AddBreakGlassRequest) ProtoMessage() {}
 
 func (x *AddBreakGlassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1508,7 +1596,7 @@ func (x *AddBreakGlassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBreakGlassRequest.ProtoReflect.Descriptor instead.
 func (*AddBreakGlassRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{18}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AddBreakGlassRequest) GetMeta() *RequestMeta {
@@ -1534,7 +1622,7 @@ type AddBreakGlassResponse struct {
 
 func (x *AddBreakGlassResponse) Reset() {
 	*x = AddBreakGlassResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1634,7 @@ func (x *AddBreakGlassResponse) String() string {
 func (*AddBreakGlassResponse) ProtoMessage() {}
 
 func (x *AddBreakGlassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1647,7 @@ func (x *AddBreakGlassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBreakGlassResponse.ProtoReflect.Descriptor instead.
 func (*AddBreakGlassResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{19}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AddBreakGlassResponse) GetKey() *BreakGlassInfo {
@@ -1577,7 +1665,7 @@ type ListBreakGlassRequest struct {
 
 func (x *ListBreakGlassRequest) Reset() {
 	*x = ListBreakGlassRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1589,7 +1677,7 @@ func (x *ListBreakGlassRequest) String() string {
 func (*ListBreakGlassRequest) ProtoMessage() {}
 
 func (x *ListBreakGlassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1602,7 +1690,7 @@ func (x *ListBreakGlassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBreakGlassRequest.ProtoReflect.Descriptor instead.
 func (*ListBreakGlassRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{20}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{21}
 }
 
 type ListBreakGlassResponse struct {
@@ -1614,7 +1702,7 @@ type ListBreakGlassResponse struct {
 
 func (x *ListBreakGlassResponse) Reset() {
 	*x = ListBreakGlassResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1714,7 @@ func (x *ListBreakGlassResponse) String() string {
 func (*ListBreakGlassResponse) ProtoMessage() {}
 
 func (x *ListBreakGlassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +1727,7 @@ func (x *ListBreakGlassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBreakGlassResponse.ProtoReflect.Descriptor instead.
 func (*ListBreakGlassResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{21}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListBreakGlassResponse) GetKeys() []*BreakGlassInfo {
@@ -1659,7 +1747,7 @@ type CheckBreakGlassRequest struct {
 
 func (x *CheckBreakGlassRequest) Reset() {
 	*x = CheckBreakGlassRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1759,7 @@ func (x *CheckBreakGlassRequest) String() string {
 func (*CheckBreakGlassRequest) ProtoMessage() {}
 
 func (x *CheckBreakGlassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1772,7 @@ func (x *CheckBreakGlassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckBreakGlassRequest.ProtoReflect.Descriptor instead.
 func (*CheckBreakGlassRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{22}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CheckBreakGlassRequest) GetHost() string {
@@ -1705,7 +1793,7 @@ type CheckBreakGlassResponse struct {
 
 func (x *CheckBreakGlassResponse) Reset() {
 	*x = CheckBreakGlassResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +1805,7 @@ func (x *CheckBreakGlassResponse) String() string {
 func (*CheckBreakGlassResponse) ProtoMessage() {}
 
 func (x *CheckBreakGlassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1730,7 +1818,7 @@ func (x *CheckBreakGlassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckBreakGlassResponse.ProtoReflect.Descriptor instead.
 func (*CheckBreakGlassResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{23}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CheckBreakGlassResponse) GetKey() *BreakGlassInfo {
@@ -1759,7 +1847,7 @@ type RemoveBreakGlassRequest struct {
 
 func (x *RemoveBreakGlassRequest) Reset() {
 	*x = RemoveBreakGlassRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1771,7 +1859,7 @@ func (x *RemoveBreakGlassRequest) String() string {
 func (*RemoveBreakGlassRequest) ProtoMessage() {}
 
 func (x *RemoveBreakGlassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1784,7 +1872,7 @@ func (x *RemoveBreakGlassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBreakGlassRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBreakGlassRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{24}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RemoveBreakGlassRequest) GetMeta() *RequestMeta {
@@ -1809,7 +1897,7 @@ type RemoveBreakGlassResponse struct {
 
 func (x *RemoveBreakGlassResponse) Reset() {
 	*x = RemoveBreakGlassResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1821,7 +1909,7 @@ func (x *RemoveBreakGlassResponse) String() string {
 func (*RemoveBreakGlassResponse) ProtoMessage() {}
 
 func (x *RemoveBreakGlassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1834,7 +1922,7 @@ func (x *RemoveBreakGlassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBreakGlassResponse.ProtoReflect.Descriptor instead.
 func (*RemoveBreakGlassResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{25}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{26}
 }
 
 // On the home: put a paired host's break-glass public key in a knowledge host's `authorized_keys` (replacing that
@@ -1853,7 +1941,7 @@ type SetBreakGlassKeyRequest struct {
 
 func (x *SetBreakGlassKeyRequest) Reset() {
 	*x = SetBreakGlassKeyRequest{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1953,7 @@ func (x *SetBreakGlassKeyRequest) String() string {
 func (*SetBreakGlassKeyRequest) ProtoMessage() {}
 
 func (x *SetBreakGlassKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1966,7 @@ func (x *SetBreakGlassKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBreakGlassKeyRequest.ProtoReflect.Descriptor instead.
 func (*SetBreakGlassKeyRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{26}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetBreakGlassKeyRequest) GetHost() string {
@@ -1924,7 +2012,7 @@ type SetBreakGlassKeyResponse struct {
 
 func (x *SetBreakGlassKeyResponse) Reset() {
 	*x = SetBreakGlassKeyResponse{}
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1936,7 +2024,7 @@ func (x *SetBreakGlassKeyResponse) String() string {
 func (*SetBreakGlassKeyResponse) ProtoMessage() {}
 
 func (x *SetBreakGlassKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1949,7 +2037,7 @@ func (x *SetBreakGlassKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBreakGlassKeyResponse.ProtoReflect.Descriptor instead.
 func (*SetBreakGlassKeyResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{27}
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SetBreakGlassKeyResponse) GetAddress() string {
@@ -2083,31 +2171,37 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x0fSSHSignResponse\x12\x16\n" +
 	"\x06format\x18\x01 \x01(\tR\x06format\x12\x12\n" +
 	"\x04blob\x18\x02 \x01(\fR\x04blob\x12\x12\n" +
-	"\x04rest\x18\x03 \x01(\fR\x04rest\"t\n" +
+	"\x04rest\x18\x03 \x01(\fR\x04rest\";\n" +
+	"\vSecretInput\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\"\xa7\x01\n" +
 	"\x14RunWithSecretRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04argv\x18\x02 \x03(\tR\x04argv\x12 \n" +
 	"\fon_behalf_of\x18\x03 \x01(\tR\n" +
 	"onBehalfOf\x12\x12\n" +
-	"\x04kind\x18\x04 \x01(\tR\x04kind\"\x8e\x01\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x121\n" +
+	"\x06inputs\x18\x05 \x03(\v2\x19.agentmesh.v1.SecretInputR\x06inputs\"\xb7\x01\n" +
 	"\x15RunWithSecretResponse\x12\x16\n" +
 	"\x06stdout\x18\x01 \x01(\fR\x06stdout\x12\x16\n" +
 	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12\x12\n" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
 	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"t\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12'\n" +
+	"\x0ftimeout_seconds\x18\x06 \x01(\x05R\x0etimeoutSeconds\"t\n" +
 	"\x0eSSHSudoRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12 \n" +
 	"\fon_behalf_of\x18\x03 \x01(\tR\n" +
 	"onBehalfOf\x12\x12\n" +
-	"\x04kind\x18\x04 \x01(\tR\x04kind\"\x88\x01\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\"\xb1\x01\n" +
 	"\x0fSSHSudoResponse\x12\x16\n" +
 	"\x06stdout\x18\x01 \x01(\fR\x06stdout\x12\x16\n" +
 	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12\x12\n" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
 	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"\xa0\x02\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12'\n" +
+	"\x0ftimeout_seconds\x18\x06 \x01(\x05R\x0etimeoutSeconds\"\xa0\x02\n" +
 	"\x0eBreakGlassInfo\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
@@ -2163,7 +2257,7 @@ func file_agentmesh_v1_secrets_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_secrets_proto_rawDescData
 }
 
-var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_agentmesh_v1_secrets_proto_goTypes = []any{
 	(*SecretInfo)(nil),               // 0: agentmesh.v1.SecretInfo
 	(*ListSecretsRequest)(nil),       // 1: agentmesh.v1.ListSecretsRequest
@@ -2178,45 +2272,47 @@ var file_agentmesh_v1_secrets_proto_goTypes = []any{
 	(*SSHPublicKeyResponse)(nil),     // 10: agentmesh.v1.SSHPublicKeyResponse
 	(*SSHSignRequest)(nil),           // 11: agentmesh.v1.SSHSignRequest
 	(*SSHSignResponse)(nil),          // 12: agentmesh.v1.SSHSignResponse
-	(*RunWithSecretRequest)(nil),     // 13: agentmesh.v1.RunWithSecretRequest
-	(*RunWithSecretResponse)(nil),    // 14: agentmesh.v1.RunWithSecretResponse
-	(*SSHSudoRequest)(nil),           // 15: agentmesh.v1.SSHSudoRequest
-	(*SSHSudoResponse)(nil),          // 16: agentmesh.v1.SSHSudoResponse
-	(*BreakGlassInfo)(nil),           // 17: agentmesh.v1.BreakGlassInfo
-	(*AddBreakGlassRequest)(nil),     // 18: agentmesh.v1.AddBreakGlassRequest
-	(*AddBreakGlassResponse)(nil),    // 19: agentmesh.v1.AddBreakGlassResponse
-	(*ListBreakGlassRequest)(nil),    // 20: agentmesh.v1.ListBreakGlassRequest
-	(*ListBreakGlassResponse)(nil),   // 21: agentmesh.v1.ListBreakGlassResponse
-	(*CheckBreakGlassRequest)(nil),   // 22: agentmesh.v1.CheckBreakGlassRequest
-	(*CheckBreakGlassResponse)(nil),  // 23: agentmesh.v1.CheckBreakGlassResponse
-	(*RemoveBreakGlassRequest)(nil),  // 24: agentmesh.v1.RemoveBreakGlassRequest
-	(*RemoveBreakGlassResponse)(nil), // 25: agentmesh.v1.RemoveBreakGlassResponse
-	(*SetBreakGlassKeyRequest)(nil),  // 26: agentmesh.v1.SetBreakGlassKeyRequest
-	(*SetBreakGlassKeyResponse)(nil), // 27: agentmesh.v1.SetBreakGlassKeyResponse
-	(*timestamppb.Timestamp)(nil),    // 28: google.protobuf.Timestamp
-	(*RequestMeta)(nil),              // 29: agentmesh.v1.RequestMeta
+	(*SecretInput)(nil),              // 13: agentmesh.v1.SecretInput
+	(*RunWithSecretRequest)(nil),     // 14: agentmesh.v1.RunWithSecretRequest
+	(*RunWithSecretResponse)(nil),    // 15: agentmesh.v1.RunWithSecretResponse
+	(*SSHSudoRequest)(nil),           // 16: agentmesh.v1.SSHSudoRequest
+	(*SSHSudoResponse)(nil),          // 17: agentmesh.v1.SSHSudoResponse
+	(*BreakGlassInfo)(nil),           // 18: agentmesh.v1.BreakGlassInfo
+	(*AddBreakGlassRequest)(nil),     // 19: agentmesh.v1.AddBreakGlassRequest
+	(*AddBreakGlassResponse)(nil),    // 20: agentmesh.v1.AddBreakGlassResponse
+	(*ListBreakGlassRequest)(nil),    // 21: agentmesh.v1.ListBreakGlassRequest
+	(*ListBreakGlassResponse)(nil),   // 22: agentmesh.v1.ListBreakGlassResponse
+	(*CheckBreakGlassRequest)(nil),   // 23: agentmesh.v1.CheckBreakGlassRequest
+	(*CheckBreakGlassResponse)(nil),  // 24: agentmesh.v1.CheckBreakGlassResponse
+	(*RemoveBreakGlassRequest)(nil),  // 25: agentmesh.v1.RemoveBreakGlassRequest
+	(*RemoveBreakGlassResponse)(nil), // 26: agentmesh.v1.RemoveBreakGlassResponse
+	(*SetBreakGlassKeyRequest)(nil),  // 27: agentmesh.v1.SetBreakGlassKeyRequest
+	(*SetBreakGlassKeyResponse)(nil), // 28: agentmesh.v1.SetBreakGlassKeyResponse
+	(*timestamppb.Timestamp)(nil),    // 29: google.protobuf.Timestamp
+	(*RequestMeta)(nil),              // 30: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_secrets_proto_depIdxs = []int32{
-	28, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
-	28, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
+	29, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
-	29, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 4: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	29, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	29, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 7: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	28, // 8: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
-	28, // 9: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
-	29, // 10: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	17, // 11: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	17, // 12: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
-	17, // 13: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	29, // 14: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	13, // 8: agentmesh.v1.RunWithSecretRequest.inputs:type_name -> agentmesh.v1.SecretInput
+	29, // 9: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
+	29, // 10: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
+	30, // 11: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	18, // 12: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	18, // 13: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
+	18, // 14: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	30, // 15: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_secrets_proto_init() }
@@ -2232,7 +2328,7 @@ func file_agentmesh_v1_secrets_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_secrets_proto_rawDesc), len(file_agentmesh_v1_secrets_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
