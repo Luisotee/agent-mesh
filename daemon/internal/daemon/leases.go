@@ -904,12 +904,13 @@ func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client,
 			d.log.Warn("revoking a lease", "lease", l.Id, "err", err)
 		}
 	}
-	// A worker the holder rule bars (a free model, say) could never use it: no lease, and no notice.
+	// A worker the holder rule bars (a free model, or one this host's model list does not show as paid) gets no
+	// lease and no notice: a secret never reaches a model this host cannot vouch for.
 	shadow := proto.Clone(remoteAgent).(*v1.Agent)
 	shadow.RunId, shadow.Bridge = "", false
 	if !d.knowledgeHolder(d.store.Read(ctx), shadow) {
-		undo("not needed: the worker may not be told the store (its model or role)")
-		return ""
+		undo("the worker may not be told the store (its model or role)")
+		return "no knowledge lease: " + remoteAgent.Name + " is on a model this host does not list as paid (free models never use the store)"
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		return tx.PutRemoteLease(store.RemoteLease{LeaseID: l.Id, MirrorAgentID: mirror.Id, HostID: h.Id, Home: homeID,
