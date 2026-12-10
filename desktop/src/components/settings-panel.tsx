@@ -71,7 +71,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
       {/* A phone has no room beside the groups: they are a row to swipe above the settings. */}
       {sections.length > 0 && (
         <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
-          <nav aria-label="Setting groups" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col md:gap-0.5 md:overflow-x-visible md:overflow-y-auto">
+          <nav aria-label="Setting groups" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto">
             {sections.map((x) => (
               <button
                 key={x.group}
