@@ -107,7 +107,7 @@ private fun BlockHeader(title: String) = SectionHeader(title)
 @Composable
 private fun BackgroundSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val list = remember(state.agents, state.agentWaits, state.waiting, state.messages) {
+    val list = remember(state.agents, state.agentWaits, state.waiting, state.messages, state.runs) {
         backgroundOfRun(runId, state.agents.values, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet())
     }
     if (list.isEmpty()) return
