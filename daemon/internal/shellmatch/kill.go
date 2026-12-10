@@ -2,6 +2,7 @@ package shellmatch
 
 import (
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -20,7 +21,7 @@ var patternKillers = map[string]bool{"pkill": true, "killall": true, "killall5":
 // `.Kill()` fed by `Get-Process <name>`, `wmic process … delete|terminate` and a `Win32_Process` Terminate; a kill by
 // PID (`taskkill /PID`, `Stop-Process -Id`) passes.
 func MatchPatternKill(cmdline string) string {
-	if windowsLookupKill(cmdline) {
+	if runtime.GOOS == "windows" && windowsLookupKill(cmdline) {
 		return "Stop-Process of a Get-Process result"
 	}
 	switch got := matchLine(cmdline, 0, killFinal); got {
@@ -82,9 +83,10 @@ var (
 )
 
 var (
-	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line
-	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +
-		`(?i)\b(?:get-process|gps)\b[^;]*\.kill\(\)|(?i)win32_process\b.*\bterminate\b`)
+	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line; read on
+	// Windows only, so a Linux `ps aux | grep x` or a line quoting these forms (a grep, a commit message) is not refused
+	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps|ps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +
+		`(?i)\b(?:get-process|gps|ps)\b[^;]*\.kill\(\)|(?i)win32_process\b.*\bterminate\b`)
 )
 
 // windowsLookupKill says whether the line kills what a Get-Process by name found (or terminates Win32_Process
@@ -102,8 +104,12 @@ func windowsLookupKill(line string) bool {
 // psNamed says whether PowerShell parameters pick processes by name: -Name (or a prefix, `-n`), or -ProcessName.
 func psNamed(args []string) bool {
 	for i, a := range args {
-		w := strings.TrimSuffix(strings.ToLower(a), ":")
+		// the value may be attached (`-Name:node`)
+		w, attached, _ := strings.Cut(strings.ToLower(a), ":")
 		if len(w) > 1 && w[0] == '-' && (strings.HasPrefix("name", w[1:]) || strings.HasPrefix("processname", w[1:]) && len(w) > 2) {
+			if attached != "" {
+				return true
+			}
 			// bash's `kill -n 9 <pid>` names a signal by number
 			return i+1 >= len(args) || strings.Trim(args[i+1], "0123456789") != ""
 		}

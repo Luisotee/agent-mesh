@@ -218,6 +218,13 @@ func matchTokens(tokens []string, depth int, final finalMatch) string {
 		if name == "start-process" || name == "saps" || name == "start" {
 			// Start-Process [-FilePath] <file> [-ArgumentList] <a>,<b>, and cmd's start [/b /wait …] ["title"] <command>
 			tokens = startArgs(tokens[1:])
+			// cmd's start takes a first quoted word as the window's title, and the words lost their quotes: read the
+			// line without it too (`start "title" git push`).
+			if name == "start" && len(tokens) > 1 {
+				if got := matchLine(strings.Join(tokens[1:], " "), depth+1, final); got != "" {
+					return got
+				}
+			}
 			continue
 		}
 		if shells[name] {
@@ -478,10 +485,15 @@ func startArgs(words []string) []string {
 				continue
 			}
 		}
+		// An -ArgumentList string is split into words again by PowerShell (`-ArgumentList "push --force"`).
 		for _, part := range strings.Split(words[i], ",") {
-			if part != "" || len(out) == 0 {
-				out = append(out, part)
+			if strings.TrimSpace(part) == "" {
+				if len(out) == 0 {
+					out = append(out, part)
+				}
+				continue
 			}
+			out = append(out, strings.Fields(part)...)
 		}
 	}
 	return out

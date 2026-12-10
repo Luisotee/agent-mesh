@@ -32,15 +32,19 @@ const winStart = "(?:^|[;&|(`{\\n]|\\$\\(|\\s)\\s*(?:\\S*[\\\\/])?"
 const winKillers = [
   new RegExp(winStart + "taskkill(?:\\.exe)?\\b[^;&|\\n]*\\s[/-](?:im|fi)\\b", "i"),
   new RegExp(winStart + "(?:stop-process|spps|kill)\\b[^;&|\\n]*\\s-(?:n|na|nam|name|processname)\\b(?!:?\\s*\\d+\\b)", "i"),
-  /\b(?:get-process|gps)\b(?![^|;]*-id\b)[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b/i,
-  /\b(?:get-process|gps)\b(?![^;]*-id\b)[^;]*\.kill\(\)/i,
+  /\b(?:get-process|gps|ps)\b(?![^|;]*-id\b)[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b/i,
+  /\b(?:get-process|gps|ps)\b(?![^;]*-id\b)[^;]*\.kill\(\)/i,
   /\bwmic(?:\.exe)?\b(?![^;&|\n]*processid)[^;&|\n]*\bprocess\b[^;&|\n]*\b(?:delete|terminate)\b/i,
   /\bwin32_process\b.*\bterminate\b/i,
 ]
 
+// The Windows forms are read on Windows only: on Linux `ps aux | grep x` is not a kill, and a line quoting them (a grep,
+// a commit message) is not refused.
+const WIN = process.platform === "win32"
+
 const killsByPattern = (command) =>
   killers.test(command) ||
-  winKillers.some((re) => re.test(command)) ||
+  (WIN && winKillers.some((re) => re.test(command))) ||
   (hasKill.test(command) &&
     (capturedPs.test(command) || pipedPs.test(command) || unscopedIn(captured, command) || unscopedIn(pipedLookup, command)))
 
