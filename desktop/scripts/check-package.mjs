@@ -17,7 +17,7 @@ run('pnpm', ['exec', 'electron-builder', '--linux', 'deb'], { stdio: 'inherit' }
 
 const deb = readdirSync(path.join(root, 'release')).find((f) => f.endsWith('.deb'))
 if (!deb) throw new Error('electron-builder made no .deb')
-const fsys = run('dpkg-deb', ['--fsys-tarfile', path.join(root, 'release', deb)], { encoding: 'buffer' })
+const fsys = run('dpkg-deb', ['--fsys-tarfile', path.join(root, 'release', deb)], { encoding: 'buffer', maxBuffer: 512 * 1024 * 1024 })
 const entry = run('tar', ['-xO', '-f', '-', '--wildcards', './usr/share/applications/*.desktop'],
   { input: fsys, stdio: ['pipe', 'pipe', 'inherit'] })
 if (!/^MimeType=.*x-scheme-handler\/agentmesh;/m.test(entry)) throw new Error(`the deb's desktop entry does not handle agentmesh://:\n${entry}`)
