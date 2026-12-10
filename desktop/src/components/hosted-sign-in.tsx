@@ -50,7 +50,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
           This page was opened with a sign-in code for the relay {fromLink.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host.
         </p>
       )}
-      <div role="tablist" className="flex gap-1">
+      <div role="tablist" className="flex flex-wrap gap-1">
         {(
           [
             ['enter', 'Enter a code'],

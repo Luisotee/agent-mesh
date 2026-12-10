@@ -196,8 +196,8 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
     if (opened) setManual(true)
   }, [opened])
   return (
-    <div className="grid h-dvh place-items-center overflow-y-auto p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-[34rem] max-w-full flex-col gap-4 rounded-lg border bg-card p-6">
+    <div className="grid h-dvh grid-cols-1 place-items-center overflow-y-auto p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex w-full max-w-[34rem] min-w-0 flex-col gap-4 rounded-lg border bg-card p-4 sm:p-6">
         <div>
           <h1 className="text-lg font-semibold">Connect to agent-mesh</h1>
           <p className="text-[13px] text-muted-foreground">
