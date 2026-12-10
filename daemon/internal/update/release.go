@@ -351,7 +351,7 @@ func extractTarGz(archivePath, dest string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if _, err := io.Copy(out, tr); err != nil {
+			if _, err := io.Copy(out, tr); err != nil { //nolint:gosec // G110: the archive is extracted only after its SHA256SUMS and signature are verified.
 				out.Close()
 				return "", err
 			}
@@ -406,7 +406,7 @@ func extractZip(archivePath, dest string) (string, error) {
 			rc.Close()
 			return "", err
 		}
-		if _, err := io.Copy(out, rc); err != nil {
+		if _, err := io.Copy(out, rc); err != nil { //nolint:gosec // G110: the archive is extracted only after its SHA256SUMS and signature are verified.
 			rc.Close()
 			out.Close()
 			return "", err

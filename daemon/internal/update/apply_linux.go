@@ -35,7 +35,7 @@ func Launch(exe, planPath string) error {
 		}
 	}
 	args = append(args, exe, "--apply-update", planPath)
-	cmd := exec.Command(run, args...)
+	cmd := exec.Command(run, args...) //nolint:gosec // G702: run is systemd-run from PATH; every argument is a flag or a path this daemon owns.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("systemd-run: %v: %s", err, out)

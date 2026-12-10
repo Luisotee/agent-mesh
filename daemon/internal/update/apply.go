@@ -209,7 +209,7 @@ func copyTree(src, dst string) error {
 				return err
 			}
 			_ = os.Remove(target)
-			return os.Symlink(link, target)
+			return os.Symlink(link, target) //nolint:gosec // G122: both paths are under this install or its snapshot dir, never an archive path.
 		case info.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm())
 		default:
@@ -257,7 +257,7 @@ func replaceTree(src, dst string) error {
 				return err
 			}
 			_ = os.Remove(target)
-			return os.Symlink(link, target)
+			return os.Symlink(link, target) //nolint:gosec // G122: both paths are under this install or its snapshot dir, never an archive path.
 		case info.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm())
 		default:
