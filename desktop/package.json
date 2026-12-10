@@ -13,6 +13,7 @@
     "test": "vitest run",
     "build": "vite build && tsc -p electron/tsconfig.json",
     "build:web": "vite build -c vite.web.config.ts && node scripts/web-index.mjs",
+    "build:hosted": "vite build -c vite.hosted.config.ts && node scripts/web-index.mjs dist-hosted hosted.html",
     "e2e": "scripts/e2e.sh",
     "shots": "scripts/shots.sh",
     "start": "electron .",

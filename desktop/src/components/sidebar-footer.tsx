@@ -31,8 +31,9 @@ export function SidebarFooter() {
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<HostRuntime>()
   const fixed = app.api.hosts.fixed
-  // A browser has the one host that served the page: nothing to connect, only to sign out of (Remove).
-  const noAdd = fixed || app.api.platform === 'web'
+  // The page meshd serves has that one host: nothing to connect, only to sign out of (Remove). The hosted page signs in
+  // to more through their relay (browserSignIn).
+  const noAdd = fixed || (app.api.platform === 'web' && !app.api.browserSignIn)
   const many = hosts.length > 1
   // One way to each thing: the gear opens the settings; a new lead starts from a tab's
   // + or a project's menu. The Hosts menu is for the hosts themselves (and each one's settings when there are several).
