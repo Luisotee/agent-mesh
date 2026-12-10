@@ -2224,6 +2224,9 @@ message HelloResponse {
   // host has no relay, or the caller may not see it.
   string relay_url = 10;
   string relay_tcp = 11;
+  // What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+  // web client's address was taken by another process, so it is not served.
+  repeated string warnings = 12;
 }
 
 message StartRunRequest {

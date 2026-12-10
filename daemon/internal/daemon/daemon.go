@@ -159,6 +159,9 @@ type Daemon struct {
 	webPort atomic.Int32
 	// capabilities the host advertises in Hello.
 	capabilities []string
+	// webSkipped says why the web listener is not up although it was asked for and a build exists (the address is taken by
+	// another process, which could then serve the page's own origin): Hello's warning and a notice. Set before serving.
+	webSkipped string
 	// notify, when set, is told that an agent has a message to deliver.
 	notify func(agentID string)
 	rt     *runtime
@@ -506,6 +509,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	if d.cfg.Web != "" && d.web != nil {
 		if wl, err := listenLoopback(d.cfg.Web); err != nil {
 			d.log.Warn("web listener skipped", "addr", d.cfg.Web, "err", err)
+			d.webSkipped = fmt.Sprintf("the web client is not served: %s could not be listened on (%v)", d.cfg.Web, err)
 		} else {
 			plainListeners = append(plainListeners, wl)
 			d.info.Web = wl.Addr().String()
@@ -557,6 +561,9 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	d.runBackground(bg)
 	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
 	d.goBG(func() { d.push.run(bg) })
+	if d.webSkipped != "" {
+		d.goBG(func() { d.webSkippedNotice(bg) })
+	}
 	d.goBG(func() { d.recordingsResume(bg) })
 	if d.cfg.Tailnet != nil {
 		d.serveTailnet(bg, tlsSrv)

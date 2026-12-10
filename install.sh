@@ -424,9 +424,9 @@ daemon_install() {
     [[ ! -d "$REPO/web" ]] || web_src="$REPO/web"
   elif has pnpm; then
     web_src="$("$REPO/desktop/scripts/build-web.sh")" \
-      || { echo "note: building the web client failed: meshd will serve no web page" >&2; web_src=""; }
+      || { echo "note: building the web client failed: meshd will serve no web page (an earlier install's is removed)" >&2; web_src=""; }
   else
-    echo "note: pnpm is not on PATH, so the web client is not built and meshd serves no web page (install pnpm and re-run install.sh)" >&2
+    echo "note: pnpm is not on PATH, so the web client is not built and meshd serves no web page (an earlier install's is removed; install pnpm and re-run install.sh)" >&2
   fi
   if [[ -n "$web_src" ]]; then
     cp -R "$web_src" "$stage/web" \
@@ -454,6 +454,10 @@ daemon_install() {
     mv "$stage/web" "$DAEMON_LIB/web"
     rm -rf "$DAEMON_LIB/web.old"
     echo "installed $DAEMON_LIB/web"
+  elif [[ -e "$DAEMON_LIB/web" ]]; then
+    # No build was staged: an earlier install's page would be served by this newer meshd, a version behind it.
+    rm -rf "$DAEMON_LIB/web"
+    echo "removed the web client of an earlier install, $DAEMON_LIB/web: this one has no build to replace it, so meshd serves no web page"
   fi
   if [[ "$MACOS" == 1 ]]; then
     launchd_install "$unit_src" || return 1

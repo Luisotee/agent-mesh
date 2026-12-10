@@ -165,6 +165,9 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
 		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(),
 	}
+	if d.webSkipped != "" {
+		out.Warnings = append(out.Warnings, d.webSkipped)
+	}
 	// The relay's address goes to a paired device or host link only, so a relay move reaches them; an agent (a free
 	// model included) is never told a server address.
 	switch out.Actor.GetClass() {

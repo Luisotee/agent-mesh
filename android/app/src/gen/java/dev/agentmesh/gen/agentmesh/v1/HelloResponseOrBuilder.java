@@ -232,4 +232,49 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRelayTcpBytes();
+
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @return A list containing the warnings.
+   */
+  java.util.List<java.lang.String>
+      getWarningsList();
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @return The count of warnings.
+   */
+  int getWarningsCount();
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param index The index of the element to return.
+   * @return The warnings at the given index.
+   */
+  java.lang.String getWarnings(int index);
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param index The index of the element to return.
+   * @return The warnings at the given index.
+   */
+  com.google.protobuf.ByteString
+      getWarningsBytes(int index);
 }

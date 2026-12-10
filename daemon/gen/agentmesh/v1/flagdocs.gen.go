@@ -403,6 +403,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.HelloResponse.instance_id":                "Changes on every daemon start.",
 	"agentmesh.v1.HelloResponse.relay_url":                  "The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the host has no relay, or the caller may not see it.",
 	"agentmesh.v1.HelloResponse.server_time":                "The host's clock when it answered. A client measures how far its own clock is from the host's with it, to judge whether an event's time is recent (the host's clock may be minutes off, WSL's often is).",
+	"agentmesh.v1.HelloResponse.warnings":                   "What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the web client's address was taken by another process, so it is not served.",
 	"agentmesh.v1.HoldPullRequestRequest.release":           "Release the hold instead of placing it (refused for a root).",
 	"agentmesh.v1.HoldPullRequestRequest.url":               "The PR's url, as ListPullRequests gives it.",
 	"agentmesh.v1.HoldPullRequestResponse.pull_requests":    "The PR as recorded now, once for each agent that owns it.",

@@ -127,7 +127,7 @@ export function PairPanel({ host }: { host: HostRuntime }) {
 
       <TailnetPanel key={host.info.id} host={host} onUse={made ? undefined : setDirectUrl} onRunning={setTailnetUp} />
 
-      {caps.includes('web') && <BrowserLink host={host} />}
+      {caps.includes('web') && onThisMachine(host.info) && <BrowserLink host={host} />}
 
       {!made && (
         <form onSubmit={create} className="flex max-w-md flex-col gap-3">
@@ -217,6 +217,17 @@ export function PairPanel({ host }: { host: HostRuntime }) {
  * A link that signs a browser in to this host's web client (`mesh pair --web`): it needs no relay or address, since the
  * browser opens the page from the host itself. The token is in the link's fragment, which a browser never sends anywhere.
  */
+/**
+ * Whether the host runs on the machine this window is on: a state dir, an address at loopback, or the daemon the app
+ * scans for. A browser link opens at the host's own loopback address, which is only this machine's for such a host.
+ */
+function onThisMachine(info: HostRuntime['info']): boolean {
+  if (info.here === true || info.kind === 'state-dir') return true
+  if (info.kind !== 'tcp') return false
+  const name = info.target.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')
+  return name === 'localhost' || name === '::1' || /^127\./.test(name)
+}
+
 function BrowserLink({ host }: { host: HostRuntime }) {
   const app = useApp()
   const [url, setUrl] = useState('')
