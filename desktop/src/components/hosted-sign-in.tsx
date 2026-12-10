@@ -1,4 +1,3 @@
-import jsQR from 'jsqr'
 import { useEffect, useRef, useState } from 'react'
 import type { OpenedLink } from '../../shared/api'
 import { Button } from '@/components/ui/button'
@@ -16,14 +15,15 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000
 /**
  * The hosted web client's sign-in (docs/relay.md, "Pairing drops"): this browser reaches a host only through its
  * relay, end to end encrypted, and signs in with a code. Either a phone (or any signed-in app) shows a code that this
- * browser types or scans, or this browser shows a code that the phone scans and approves.
+ * browser types, or this browser shows a code that the phone approves. The browser never scans: the phone scans.
  */
 export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?: OpenedLink }) {
   const app = useApp()
   const signIn = app.api.browserSignIn!
   const fromLink = opened ? codeOf(opened.link) : undefined
-  const [mode, setMode] = useState<'enter' | 'scan' | 'show'>('enter')
+  const [mode, setMode] = useState<'show' | 'enter'>(fromLink ? 'enter' : 'show')
   const [relay, setRelay] = useState(fromLink?.relay ?? signIn.defaultRelay)
+  const [pastedForeign, setPastedForeign] = useState<{ link: string; relay: string } | undefined>(undefined)
   const [error, setError] = useState(() => takeSignInError() ?? '')
   const [busy, setBusy] = useState(false)
 
@@ -40,6 +40,51 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
     }
   }
 
+  function submit(text: string) {
+    const t = text.trim()
+    if (!t) return
+    // A raw pairing link signs in as is (redeem reads it directly) — but a link someone sent would sign this
+    // browser in to their host, so it gets the same warning and second confirm as a pasted code link.
+    if (t.startsWith('agentmesh://pair')) {
+      if (pastedForeign?.link !== t) {
+        let linkRelay = ''
+        try {
+          linkRelay = new URL(t).searchParams.get('r') ?? ''
+        } catch {
+          linkRelay = ''
+        }
+        setPastedForeign({ link: t, relay: linkRelay })
+        return
+      }
+      setPastedForeign(undefined)
+      void add(t)
+      return
+    }
+    // A pasted full link (the QR code's `#pair=<code>&r=<relay>`) signs in as is; a typed code rides this relay.
+    const parsed = codeOf(t)
+    if (parsed) {
+      // A pasted link for another relay than this build's default signs this browser in to whoever made it:
+      // show the same warning an opened link gets, and sign in only on a second confirm.
+      if (parsed.relay && parsed.relay !== signIn.defaultRelay) {
+        if (pastedForeign?.link !== t) {
+          setPastedForeign({ link: t, relay: parsed.relay })
+          if (parsed.relay !== relay) setRelay(parsed.relay)
+          return
+        }
+        setPastedForeign(undefined)
+        if (parsed.relay !== relay) setRelay(parsed.relay)
+        void add(t)
+        return
+      }
+      setPastedForeign(undefined)
+      if (parsed.relay && parsed.relay !== relay) setRelay(parsed.relay)
+      void add(t)
+      return
+    }
+    setPastedForeign(undefined)
+    void add(`#${new URLSearchParams({ pair: t, r: relay })}`)
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] text-muted-foreground">
@@ -50,12 +95,16 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
           This page was opened with a sign-in code for the relay {fromLink.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host.
         </p>
       )}
+      {pastedForeign && !fromLink && (
+        <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
+          You pasted a sign-in{pastedForeign.relay ? ` for the relay ${pastedForeign.relay}` : ' link'}. Sign in only if it came from your own phone or computer just now: a code or link someone sent you would sign this browser in to their host. Press Sign in again to confirm.
+        </p>
+      )}
       <div role="tablist" className="flex flex-wrap gap-1">
         {(
           [
+            ['show', 'Show a code'],
             ['enter', 'Enter a code'],
-            ['scan', 'Scan its QR code'],
-            ['show', 'Show a code instead'],
           ] as const
         ).map(([m, label]) => (
           <Button key={m} role="tab" aria-selected={mode === m} variant={mode === m ? 'secondary' : 'ghost'} size="sm" onClick={() => setMode(m)}>
@@ -63,9 +112,8 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
           </Button>
         ))}
       </div>
-      {mode === 'enter' && <EnterCode initial={fromLink?.code} busy={busy} onCode={(code) => void add(`#${new URLSearchParams({ pair: code, r: relay })}`)} />}
-      {mode === 'scan' && <ScanCode onText={(text) => void add(text)} onError={setError} />}
       {mode === 'show' && <ShowCode relay={relay} onLink={(link) => void add(link)} onError={setError} />}
+      {mode === 'enter' && <EnterCode initial={fromLink?.code} busy={busy} onCode={submit} />}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer coarse:py-3">Relay</summary>
         <Field label="Relay address" hint="The relay your hosts use (meshd --relay-url). A code this browser shows must be approved by a host on the same relay.">
@@ -77,76 +125,21 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
   )
 }
 
-function EnterCode({ initial, busy, onCode }: { initial?: string; busy: boolean; onCode: (code: string) => void }) {
+function EnterCode({ initial, busy, onCode }: { initial?: string; busy: boolean; onCode: (text: string) => void }) {
   const [code, setCode] = useState(initial ?? '')
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onCode(code.trim())
+        onCode(code)
       }}
       className="flex flex-col gap-3"
     >
-      <Field label="Code" hint="16 letters and digits, as the other device shows them. A code works once, for 5 minutes.">
+      <Field label="Code" hint="16 letters and digits, as the other device shows them — or paste the full sign-in link. A code works once, for 5 minutes.">
         <Input required autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" spellCheck={false} className="font-mono uppercase" />
       </Field>
       <Button type="submit" disabled={busy}>Sign in</Button>
     </form>
-  )
-}
-
-/** The camera, read for a QR code: the other device's sign-in link (`…#pair=<code>&r=<relay>`). */
-function ScanCode({ onText, onError }: { onText: (text: string) => void; onError: (e: string) => void }) {
-  const video = useRef<HTMLVideoElement>(null)
-  // The latest callbacks, so a re-render of the parent doesn't restart the camera.
-  const cb = useRef({ onText, onError })
-  cb.current = { onText, onError }
-  useEffect(() => {
-    let stream: MediaStream | undefined
-    let frame = 0
-    let done = false
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    const tick = () => {
-      const v = video.current
-      if (done || !v || !ctx) return
-      if (v.readyState >= v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
-        canvas.width = v.videoWidth
-        canvas.height = v.videoHeight
-        ctx.drawImage(v, 0, 0)
-        const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
-        const qr = jsQR(img.data, img.width, img.height)
-        if (qr && (qr.data.includes('pair=') || qr.data.startsWith('agentmesh://pair'))) {
-          done = true
-          cb.current.onText(qr.data)
-          return
-        }
-      }
-      frame = requestAnimationFrame(tick)
-    }
-    navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then((s) => {
-        if (done) return s.getTracks().forEach((t) => t.stop())
-        stream = s
-        if (video.current) {
-          video.current.srcObject = s
-          void video.current.play()
-        }
-        frame = requestAnimationFrame(tick)
-      })
-      .catch((e: unknown) => cb.current.onError(`The camera is not available (${e instanceof Error ? e.message : String(e)}): enter the code instead.`))
-    return () => {
-      done = true
-      cancelAnimationFrame(frame)
-      stream?.getTracks().forEach((t) => t.stop())
-    }
-  }, [])
-  return (
-    <div className="flex flex-col gap-2">
-      <video ref={video} muted playsInline className="aspect-square w-full max-w-72 self-center rounded-md bg-black object-cover" />
-      <p className="text-xs text-muted-foreground">Point the camera at the QR code the other device shows for signing in a browser.</p>
-    </div>
   )
 }
 
