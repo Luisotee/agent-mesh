@@ -20,7 +20,7 @@ const tailLines = 15 // lines of an agent's screen an alert quotes
 // workTextCached is `Its work: …` from git and the PRs last read, with no call to GitHub: for a write that holds
 // the database. "" for an agent with no branch of its own.
 func (d *Daemon) workTextCached(r store.Reader, a *v1.Agent) string {
-	if !ownsPRs(a) {
+	if !localPRs(a) {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

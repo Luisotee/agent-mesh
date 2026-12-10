@@ -28,6 +28,7 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -50,11 +51,14 @@ var prURLRE = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
 // way. A read under way changes none of the first two: until one has completed and been recorded, what is told
 // is the last finished read, or "not read" for an agent never read.
 type prTracker struct {
-	mu    sync.Mutex
-	tried map[string]prTry
-	ghMu  sync.Mutex // serialises ghProblem's check
-	ghAt  time.Time  // when the `gh` CLI was last checked (ghProblem), and what it said
-	ghWhy string
+	mu      sync.Mutex
+	tried   map[string]prTry
+	ghMu    sync.Mutex // serialises ghProblem's check
+	ghAt    time.Time  // when the `gh` CLI was last checked (ghProblem), and what it said
+	ghWhy   string
+	mirAt   map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
+	mirBusy map[string]bool      // the guest runs whose mirror pass is still running
+	mirWhy  map[string]string    // what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or ""
 }
 
 type prTry struct {
@@ -103,7 +107,56 @@ func (t *prTracker) lastRead(agentID string) time.Time {
 func (t *prTracker) finish(agentID string, now time.Time, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.tried == nil {
+		t.tried = map[string]prTry{}
+	}
 	t.tried[agentID] = prTry{at: now, ok: ok}
+}
+
+// mirrorStart claims a guest run's mirror pass: false while the last one started under every ago, or while one is
+// still running (0 is off, and a link it never read is due).
+func (t *prTracker) mirrorStart(key string, now time.Time, every time.Duration) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if every <= 0 || t.mirBusy[key] {
+		return false
+	}
+	if at, seen := t.mirAt[key]; seen && now.Sub(at) < every {
+		return false
+	}
+	if t.mirAt == nil {
+		t.mirAt = map[string]time.Time{}
+	}
+	if t.mirBusy == nil {
+		t.mirBusy = map[string]bool{}
+	}
+	t.mirAt[key], t.mirBusy[key] = now, true
+	return true
+}
+
+// mirrorEnd ends a guest run's mirror pass, so the next one may start.
+func (t *prTracker) mirrorEnd(key string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.mirBusy, key)
+}
+
+// mirrorProblem is what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or "" (it works, or was
+// never read).
+func (t *prTracker) mirrorProblem(hostID string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.mirWhy[hostID]
+}
+
+// setMirrorProblem records what a host's last mirror pass said of its GitHub.
+func (t *prTracker) setMirrorProblem(hostID, why string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.mirWhy == nil {
+		t.mirWhy = map[string]string{}
+	}
+	t.mirWhy[hostID] = why
 }
 
 // ghProblemTTL is how long a check of the `gh` CLI is kept: it is asked on every list, and `gh auth status` is a process.
@@ -166,6 +219,10 @@ func (t *prTracker) read(agentID string) bool {
 func ownsPRs(a *v1.Agent) bool {
 	return a.Role != v1.AgentRole_AGENT_ROLE_ROOT && !adapter.ReadOnly(a.Role) && !a.Peer && a.Repo != "" && a.Branch != ""
 }
+
+// localPRs is a change worker whose PRs GitHub on this host can read: its own branch, not a mirror of one on a paired
+// host (whose PRs come from that host's read, mirrorPRs).
+func localPRs(a *v1.Agent) bool { return ownsPRs(a) && a.RemoteId == "" }
 
 // ghPR is what `gh pr list` and `gh pr view` say of a PR.
 type ghPRState struct {
@@ -551,7 +608,7 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 // refreshPRs reads an agent's PRs from GitHub (calls on ghCtx, which may be cut short; the database on ctx) when they
 // are due (or `force`) and records what changed. It never fails the caller: a read that fails keeps the last state, marks it stale and is tried again after prRetryTTL.
 func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool) {
-	if !ownsPRs(a) {
+	if !localPRs(a) {
 		return
 	}
 	now := d.nowTime()
@@ -707,7 +764,7 @@ func (d *Daemon) refreshAll(ctx, ghCtx context.Context, agents []*v1.Agent, forc
 	sem := make(chan struct{}, prFetchers)
 	var wg sync.WaitGroup
 	for _, a := range agents {
-		if !ownsPRs(a) {
+		if !localPRs(a) {
 			continue
 		}
 		wg.Add(1)
@@ -804,7 +861,7 @@ func evidenceText(ev *v1.WorkEvidence, prs []*v1.PullRequest, prsRead bool) stri
 
 // workText is `its work: …` for an alert about a change worker (a refresh first, so an open PR is told), or "".
 func (d *Daemon) workText(ctx context.Context, a *v1.Agent) string {
-	if !ownsPRs(a) {
+	if !localPRs(a) {
 		return ""
 	}
 	d.refreshPRs(ctx, ctx, a, false)
@@ -866,8 +923,8 @@ func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID 
 			return nil, err
 		}
 		done := rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE
-		if done || len(prs) == 0 {
-			row.Evidence = workEvidence(ctx, a)
+		if localPRs(a) && (done || len(prs) == 0) {
+			row.Evidence = workEvidence(ctx, a) // a mirror's worktree is on its host: nothing to measure here
 		}
 		if done { // before it, an open PR with no round yet is no news (reviewWord)
 			row.Reviews = d.reviewWord(r, a)
@@ -914,7 +971,150 @@ func (d *Daemon) ListPullRequests(ctx context.Context, req *connect.Request[v1.L
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.ListPullRequestsResponse{Agents: rows, GithubProblem: d.ghProblem(ctx)}), nil
+	return connect.NewResponse(&v1.ListPullRequestsResponse{Agents: rows, GithubProblem: d.githubProblemFor(ctx, agents)}), nil
+}
+
+// githubProblemFor says why no PR can be read for the change workers listed: this host's `gh` when one of them runs
+// here, else what the mirror passes said of the hosts the others run on (a run whose workers all run elsewhere is read
+// there, and its GitHub is that host's to report).
+func (d *Daemon) githubProblemFor(ctx context.Context, agents []*v1.Agent) string {
+	local, mirror := false, false
+	for _, a := range agents {
+		if !ownsPRs(a) {
+			continue
+		}
+		if a.RemoteId != "" {
+			mirror = true
+		} else {
+			local = true
+		}
+	}
+	if local {
+		return d.ghProblem(ctx)
+	}
+	if mirror {
+		for _, a := range agents {
+			if !ownsPRs(a) || a.RemoteId == "" {
+				continue
+			}
+			if why := d.prs.mirrorProblem(a.HostId); why != "" {
+				return why
+			}
+		}
+	}
+	return ""
+}
+
+// mirrorRefreshEvery is the seconds between a guest run's mirror PR passes (`prs.mirror_refresh`; 0 is off).
+func (d *Daemon) mirrorRefreshEvery(ctx context.Context) time.Duration {
+	v, err := d.Setting(d.store.Read(ctx), "prs.mirror_refresh")
+	f, _ := v.(float64)
+	if err != nil || f <= 0 {
+		return 0
+	}
+	return time.Duration(f * float64(time.Second))
+}
+
+// mirrorPRs copies what the host says of its own change workers' PRs onto their mirrors here, on its own pass and
+// after the agents are synced (`prs.mirror_refresh`). The rows are the host's: a failed read deletes nothing and marks
+// them stale, and a clean one drops the rows it no longer returns. The watch's cursors here (the feedback cursor, a
+// failing head) and the user's hold are this host's to keep.
+func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, runID, localRunID string, byRemote map[string]*v1.Agent) {
+	if len(byRemote) == 0 {
+		return
+	}
+	// B's own read may take a while (its `gh` calls): bound it, so a pass that hangs cannot outlive its own cadence.
+	mctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	res, err := c.Mesh.ListPullRequests(mctx, connect.NewRequest(&v1.ListPullRequestsRequest{RunId: runID, Refresh: true}))
+	if err != nil {
+		d.log.Debug("mirror pull requests", "host", h.Name, "err", err)
+		now := d.now()
+		for _, m := range byRemote {
+			d.prs.finish(m.Id, now, false) // not read: its rows read as stale, never as "no PR"
+		}
+		return
+	}
+	d.prs.setMirrorProblem(h.Id, res.Msg.GithubProblem)
+	now := d.now()
+	read := map[string]bool{}
+	ended := map[string]string{} // a merge or close seen now: this run's reviewers of it end after the write
+	err = d.store.Write(ctx, d.hostActor(h), "", func(tx *store.Tx) error {
+		for _, row := range res.Msg.Agents {
+			mirror := byRemote[row.AgentId]
+			if mirror == nil {
+				continue
+			}
+			read[mirror.Id] = !row.ReadFailed
+			old, err := tx.AgentPRs(mirror.Id)
+			if err != nil {
+				return err
+			}
+			prev := map[string]*v1.PullRequest{}
+			for _, p := range old {
+				prev[store.PRKey(p.Url)] = p
+			}
+			for _, p := range row.PullRequests {
+				n := proto.Clone(p).(*v1.PullRequest)
+				n.AgentId = mirror.Id
+				n.Stale = p.Stale || row.ReadFailed
+				o := prev[store.PRKey(p.Url)]
+				if o != nil {
+					n.FeedbackCursor, n.FailingHead, n.FeedbackResumes = o.FeedbackCursor, o.FailingHead, o.FeedbackResumes
+					delete(prev, store.PRKey(p.Url))
+				}
+				if err := tx.PutAgentPR(n); err != nil { // it keeps the user's hold
+					return err
+				}
+				if (o == nil || o.State != n.State) && (n.State == "merged" || n.State == "closed") {
+					ended[store.PRKey(n.Url)] = n.State
+				}
+				if o == nil || o.State != n.State || o.Checks != n.Checks {
+					ev := &v1.PullRequestChanged{PullRequest: n}
+					if o != nil {
+						ev.FromState, ev.FromChecks = o.State, o.Checks
+					}
+					if _, err := tx.AppendEvent(&v1.Event{RunId: mirror.RunId, AgentId: mirror.Id,
+						Payload: &v1.Event_PullRequestChanged{PullRequestChanged: ev}}); err != nil {
+						return err
+					}
+				}
+			}
+			if row.ReadFailed {
+				for _, o := range prev { // the host could not read it: the rows keep their last state, marked stale
+					if o.Stale {
+						continue
+					}
+					o.Stale = true
+					if err := tx.PutAgentPR(o); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			for _, o := range prev { // rows the host's clean read no longer returns
+				if err := tx.DeleteAgentPR(mirror.Id, o.Url); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		d.log.Debug("mirror pull requests", "host", h.Name, "err", err)
+		return
+	}
+	for id, ok := range read {
+		d.prs.finish(id, now, ok)
+	}
+	for url, state := range ended {
+		// Off this pass's path, as in refreshPRs: stopping a process waits for it.
+		d.goBG(func() {
+			bg, cancel := d.stopCtx()
+			defer cancel()
+			d.retireReviewersOfPR(bg, localRunID, url, state) // the asks are this host's: the local run's id
+		})
+	}
 }
 
 // briefPRs reads the PRs of the change workers the brief lists (the first briefRows), by agent id.

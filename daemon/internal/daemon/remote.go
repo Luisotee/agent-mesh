@@ -719,6 +719,31 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			d.log.Debug("mirror agent state", "agent", mirror.Id, "err", err)
 		}
 	}
+	// B's own PR read can be slow (its `gh` calls): it runs off this 2 s loop, on a client of its own, once every
+	// prs.mirror_refresh per link, and never while an earlier pass still runs.
+	if key := h.Id + "/" + local.LocalRunId; d.prs.mirrorStart(key, d.now(), d.mirrorRefreshEvery(ctx)) {
+		mirrors := make(map[string]*v1.Agent, len(byRemote))
+		for remoteID, mirror := range byRemote {
+			mirrors[remoteID] = mirror
+		}
+		host := proto.Clone(h).(*v1.Host)
+		d.goBG(func() {
+			defer d.prs.mirrorEnd(key)
+			bg, cancel := d.stopCtx()
+			defer cancel()
+			pc, err := d.dialHost(bg, host, l.Token)
+			if err != nil {
+				d.log.Debug("mirror pull requests", "host", host.Name, "err", err)
+				now := d.now()
+				for _, m := range mirrors {
+					d.prs.finish(m.Id, now, false) // not read: its rows read as stale, never as the last state
+				}
+				return
+			}
+			defer pc.HTTP.CloseIdleConnections()
+			d.mirrorPRs(bg, pc, host, l.RunID, local.LocalRunId, mirrors)
+		})
+	}
 	for {
 		res, err := c.Mesh.ListMessages(ctx, connect.NewRequest(&v1.ListMessagesRequest{
 			RunId: l.RunID, AfterId: *after, Limit: 200}))

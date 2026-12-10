@@ -360,7 +360,7 @@ func (d *Daemon) prFeedbackPass(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			if ownsPRs(a) {
+			if localPRs(a) {
 				d.watchAgentPRs(ctx, a, mode)
 			}
 		}
