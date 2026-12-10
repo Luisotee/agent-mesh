@@ -418,19 +418,18 @@ func chain(models ...string) []any {
 	return out
 }
 
-// opencodeLight is trivial work: DeepSeek on Go. Free models never build (they are for askers and reviewers only): a
+// opencodeLight is trivial work: the cheap paid Go model. Free models never build (they are for askers and reviewers only): a
 // host without OpenCode Go has no OpenCode build model, and a spawn says so.
 var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}
 
-// opencodeGoFirst is the Go model a build tier uses: DeepSeek V4.1 Flash, the cheap paid one. expandChain drops a
+// opencodeGoFirst is the Go model a build tier uses: the cheap paid one. expandChain drops a
 // model OpenCode doesn't list, so a host without Go has no OpenCode build model at all.
 var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
 
-// opencodeGoAllowed is the shipped reading of the user's rule for Go: DeepSeek V4.1 Flash or cheaper, meaning at
-// least as many requests per five hours as DeepSeek's 43,300 (or free). That is the two Muse Spark contributors
+// opencodeGoAllowed is the shipped reading of the user's rule for Go: the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12) or cheaper, meaning at
+// least as many requests per five hours as the cheap line's 43,300 in 2026-12 (or free). That is the two Muse Spark contributors
 // (45,300; they train on request data and this account's console setting refuses them, so they are allowed but kept
-// out of the chains) and Go's free models. The dearer Go models (Kimi about $9.80, GLM about $6.90 against DeepSeek's
-// $0.25 over similar call counts) spend the shared allowance many times faster and are refused unless a host adds
+// out of the chains) and Go's free models. The dearer Go models (Kimi about $9.80, GLM about $6.90 against about $0.25 for the cheap model over similar call counts in 2026-12) spend the shared allowance many times faster and are refused unless a host adds
 // one here. `opencode/*-free` (Zen) models are outside this list's scope.
 var opencodeGoAllowed = []string{
 	"opencode-go/deepseek-v4.1-flash",
@@ -442,14 +441,14 @@ var opencodeGoAllowed = []string{
 	"opencode-go/iceman-contributor-free",
 }
 
-// opencodeStrongNote: OpenCode's strong tier is DeepSeek on Go, which plans well-scoped work it then executes; open
+// opencodeStrongNote: OpenCode's strong tier is the cheap paid Go model, which plans well-scoped work it then executes; open
 // design and the daemon's hardest parts still plan on Claude, and the root picks per task.
-const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the cheap Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the shared allowance many times faster and are refused, not even by name, unless added to `opencode.go_models`"
+const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). The cheap paid Go model (DeepSeek V4.1 Flash in 2026-12) is the Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the shared allowance many times faster and are refused, not even by name, unless added to `opencode.go_models`"
 
 // tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
 // works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus
 // executes a plan at medium, which beats Sonnet at high for about its cost); review is a fresh reviewer's effort on
-// the tier (Opus medium, Sonnet high, agy medium, DeepSeek high: the effort of one review is not the author's).
+// the tier (Opus medium, Sonnet high, agy medium, OpenCode high: the effort of one review is not the author's).
 // note, when set, replaces the tier's shared note (tierNotes).
 var tierDefaults = []struct {
 	kind, tier         string
@@ -550,10 +549,10 @@ func DefaultLeaves() []Leaf {
 			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family (one slot: a free model first, then Claude, then agy, whose plan is small); a risky PR gets a relay instead, which is where a second family comes in"},
 		Leaf{Key: "review.relay", Label: "Reviewers of a risky PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
 			Default: []any{chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet"), chain("agy:hydrogen", "claude:sonnet"), chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet")},
-			Summary: "the three steps of a risky PR's relay (one that is not security-sensitive: see `review.relay.security`), one slot each, each taking its first entry that is installed, free and has not failed in this step (a kind, or `kind:model`): DeepSeek V4.1 Flash (free, else Go's DeepSeek, else agy's Hydrogen, else Claude Sonnet last) reviews, the author fixes, agy's Hydrogen (else Claude Sonnet) reviews, the author fixes, DeepSeek reviews the fix commits (step 3 resumes step 1's reviewer when it is the same CLI and family). Step 2 is the only place agy is a first pick. A model a slot names is used even when it is the author's own family, and the answer says so"},
+			Summary: "the three steps of a risky PR's relay (one that is not security-sensitive: see `review.relay.security`), one slot each, each taking its first entry that is installed, free and has not failed in this step (a kind, or `kind:model`): the cheap model's free variant (else the cheap paid Go model, else agy's Hydrogen, else Claude Sonnet last) reviews, the author fixes, agy's Hydrogen (else Claude Sonnet) reviews, the author fixes, the cheap Go model reviews the fix commits (step 3 resumes step 1's reviewer when it is the same CLI and family). Step 2 is the only place agy is a first pick. A model a slot names is used even when it is the author's own family, and the answer says so"},
 		Leaf{Key: "review.relay.security", Label: "Reviewers of a security-sensitive PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
 			Default: []any{chain("claude:opus", "agy:neon"), chain("opencode:opencode-go/deepseek-v4.1-flash", "opencode"), chain("claude:sonnet", "agy:hydrogen")},
-			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is in `review.security.repos`), shaped like `review.relay`: Claude Opus (else agy's Neon) reviews, the author fixes, DeepSeek V4.1 Flash (paid, on OpenCode Go; else another OpenCode model, never agy or Claude) reviews, the author fixes, Sonnet (else Hydrogen) reviews the fix commits. Its Claude security review runs before step 1, as for any such PR. A Claude step that cannot run because Claude is at a limit or its reserve (and agy cannot either) is held and the user is asked, never given to another model; a host with no Claude installed is not held: the review line says `no Claude: security review not run` and the relay runs on what the chains name. Every other risky PR uses `review.relay`"},
+			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is in `review.security.repos`), shaped like `review.relay`: Claude Opus (else agy's Neon) reviews, the author fixes, the cheap paid Go model (on OpenCode Go; else another OpenCode model, never agy or Claude) reviews, the author fixes, Sonnet (else Hydrogen) reviews the fix commits. Its Claude security review runs before step 1, as for any such PR. A Claude step that cannot run because Claude is at a limit or its reserve (and agy cannot either) is held and the user is asked, never given to another model; a host with no Claude installed is not held: the review line says `no Claude: security review not run` and the relay runs on what the chains name. Every other risky PR uses `review.relay`"},
 		Leaf{Key: "review.security.repos", Label: "Repos with a security review", Group: GroupReviews, Type: Strings, Default: []any{},
 			Summary: "repos (a path, or a bare name of a repo's folder) that opted in to the security review of security-sensitive PRs: a PR marked security-sensitive there (`mesh spawn --security`, `mesh approve --security`, or the worker's own `mesh ask --review <PR> --security`) is reviewed by a fresh Claude reviewer on the strong tier with the installed scanners (gitleaks, osv-scanner, govulncheck) and `/security-review`, and its review outcome stays NEEDS YOU until that is judged. Empty by default: no repo is in it, and agent-mesh's own is not meant to be. The scanners read the public vulnerability databases (api.osv.dev, vuln.go.dev), the one network use; a root may ask the review of any PR by hand"},
 		Leaf{Key: "review.re_review.skip", Label: "Reviewers not asked again after a fix", Group: GroupReviews, Type: Kinds, Default: chain("copilot"), Choices: AgentKinds,
@@ -626,7 +625,7 @@ func DefaultLeaves() []Leaf {
 			Summary:  "super projects: a JSON object from a group's name to the repos it holds (absolute paths, at least two), shown as one tree in the apps; an agent started in a group runs in a folder of its own that names each repo and loads their rules, skills and subagents where its CLI can (`--add-dir`)",
 			Validate: checkProjectGroups},
 		Leaf{Key: "titles.model", Label: "Run titles", Group: GroupAgents, Type: String, Default: "auto",
-			Summary: "who names a run from its first message when the user gave it no title: `auto` is DeepSeek V4.1 Flash on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
+			Summary: "who names a run from its first message when the user gave it no title: `auto` is the cheap paid Go model on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
 		Leaf{Key: "titles.retitle", Label: "Rename runs as their work moves on", Group: GroupAgents, Type: Bool, Default: true,
 			Summary: "name a run again from time to time from what it is doing now (a run, a chat, a lead's line), when a small model wrote its title; a title you or a lead set by hand is never replaced. It reads the run's transcript and messages, which can carry server details, so it always uses Claude Haiku on your own login (or a non-free Claude model `titles.model` names), never OpenCode Go or a free model; `titles.model` `off` turns it off too"},
 		Leaf{Key: "titles.retitle_every", Label: "Rename a run at most every", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 1800.0,
@@ -651,9 +650,9 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "recordings.kind", Label: "Recording interpreter CLI", Group: GroupVoice, Advanced: true, Type: String, Default: "auto", Choices: []string{"auto", "claude", "agy", "opencode"},
 			Summary: "the CLI of the agent that interprets a recording; `auto` is the first installed of claude, opencode, agy. In a project or super project it runs on that CLI's `mid` tier; in the scratch project, on that CLI's model of the cheap chain (see `recordings.scratch_model`)"},
 		Leaf{Key: "recordings.scratch_model", Label: "Scratch project agent model", Group: GroupVoice, Advanced: true, Type: String, Default: "auto",
-			Summary: "the model of the agent that interprets a recording opened in the scratch project (nothing fit, or the pick failed): `auto` is the cheap chain's first model, the same list the pick uses (the free OpenCode models DeepSeek V4.1 Flash then hy4-flash-free, then Go's DeepSeek, then agy's cheapest model, then Claude Haiku; of the CLI `recordings.kind` names when it names one), moving to the next when one will not start; `mid` is the same `mid` tier a project's agent uses; or `<kind>:<model>` (`claude:haiku`, `opencode:opencode/hy4-flash-free`). A free OpenCode model keeps or trains on prompts and is not told the user's guidance or knowledge store, so such an agent writes its results beside the transcript and asks where they go. An agent in a project or super project always runs on the `mid` tier"},
+			Summary: "the model of the agent that interprets a recording opened in the scratch project (nothing fit, or the pick failed): `auto` is the cheap chain's first model, the same list the pick uses (the free OpenCode models, the cheap model's free variant then hy4-flash-free, then the cheap paid Go model, then agy's cheapest model, then Claude Haiku; of the CLI `recordings.kind` names when it names one), moving to the next when one will not start; `mid` is the same `mid` tier a project's agent uses; or `<kind>:<model>` (`claude:haiku`, `opencode:opencode/hy4-flash-free`). A free OpenCode model keeps or trains on prompts and is not told the user's guidance or knowledge store, so such an agent writes its results beside the transcript and asks where they go. An agent in a project or super project always runs on the `mid` tier"},
 		Leaf{Key: "recordings.pick_model", Label: "Project pick model", Group: GroupVoice, Advanced: true, Type: String, Default: "auto",
-			Summary: "the model that picks the project a recording is about, from its transcript (the user accepted that a free model reads it, 2026-12-04; a free model is not sent the guidance notes nor the text of a repo in `repos.no_free_models`): `auto` tries the free OpenCode models (DeepSeek V4.1 Flash, then hy4-flash-free), then DeepSeek V4.1 Flash on OpenCode Go (when the host has a Go key and room), then the cheapest listed agy model (a Flash if `agy models` lists one, else Hydrogen at low effort), then Claude Haiku, moving to the next when a turn fails, and uses the scratch project only when all fail (the apps show why); `off` never picks (the scratch project); any other value is one model, tried alone: `opencode/<id>`, `agy:<id>` or a Claude model id"},
+			Summary: "the model that picks the project a recording is about, from its transcript (the user accepted that a free model reads it, 2026-12-04; a free model is not sent the guidance notes nor the text of a repo in `repos.no_free_models`): `auto` tries the free OpenCode models (the cheap model's free variant, then hy4-flash-free), then the cheap paid Go model on OpenCode Go (when the host has a Go key and room), then the cheapest listed agy model (a Flash if `agy models` lists one, else Hydrogen at low effort), then Claude Haiku, moving to the next when a turn fails, and uses the scratch project only when all fail (the apps show why); `off` never picks (the scratch project); any other value is one model, tried alone: `opencode/<id>`, `agy:<id>` or a Claude model id"},
 		Leaf{Key: "retired.archive_after_hours", Label: "Archive retired workers after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 24.0,
 			Summary: "a retired worker's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed; 0 never removes one"},
 		Leaf{Key: "retired.archive_after_hours_lead", Label: "Archive retired roots and plain agents after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 48.0,
@@ -706,7 +705,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "when the disk that holds the daemon's state passes this share used, the root of each open run and the user are told once (not again until it drops below and passes it again); 0 never warns"},
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoFirst...),
-			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},
+			Summary: "the OpenCode Go models the host treats as the cheap line (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below the cheap line's): today's shipped reading of the user's cheap-or-cheaper rule, with `opencode.go_models`"},
 		Leaf{Key: "quota_stop.claude", Label: "Stop starting Claude agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "Claude's five-hour reserve (the bare `quota_stop` moves it, as they share a default); set this key to change only Claude"},
 		Leaf{Key: "quota_stop_weekly.claude", Label: "Stop starting Claude agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,
@@ -783,7 +782,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an OpenCode agent's open reply may go with no new part while a tool call is running (a long gate, a test suite, a build) before its parent is told once; `opencode.stall_after` applies when no tool is running, and a declared wait holds either; 0 never tells"},
 		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoAllowed...),
-			Summary: "the opencode-go/ models this host allows: DeepSeek V4.1 Flash or cheaper, meaning at least as many requests per five hours as DeepSeek's 43,300, or free (the shipped list is today's reading of it: DeepSeek, the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
+			Summary: "the opencode-go/ models this host allows: the cheap paid Go model or cheaper, meaning at least as many requests per five hours as the cheap line's 43,300, or free (the shipped list is today's reading of it: the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12), the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
@@ -892,7 +891,7 @@ func DefaultLeaves() []Leaf {
 			Default: "https://opencode.ai/inference/go/anthropic",
 			Summary: "base URL Claude Code gets as ANTHROPIC_BASE_URL when a Claude worker runs on a Go model (the Go side speaks the Anthropic Messages API here); change it only if OpenCode moves it"},
 		Leaf{Key: "claude.go.window", Label: "Go model window on Claude", Group: GroupAgents, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "context window used for a Go model the OpenCode listing doesn't size, and the one the model has to report to the canary; DeepSeek V4.1 Flash is listed at 1,000,000"},
+			Summary: "context window used for a Go model the OpenCode listing doesn't size, and the one the model has to report to the canary; the cheap paid Go model is listed at 1,000,000 (DeepSeek V4.1 Flash in 2026-12)"},
 		Leaf{Key: "canary.claude.enabled", Label: "Canary Go models on Claude Code updates", Group: GroupAgents, Type: Bool, Default: true,
 			Summary: "when the claude binary's version changes, run one headless turn per Go model a Claude chain names, on the Go model, to check the launch still works and the window is what it should be; a failure holds that model for Go picks and alerts the leads"},
 		Leaf{Key: "canary.claude.retry", Label: "Retry a failed canary after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 3600.0,

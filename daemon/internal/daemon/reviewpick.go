@@ -157,10 +157,6 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 	return newPick(kind, m0, false), true
 }
 
-// goDeepSeekFallback is the paid OpenCode model a held free slot falls to: the same CLI on Go's allowance, so a
-// relay's "DeepSeek free" step does not skip Go for the next slot. The reserve guard still applies to it.
-const goDeepSeekFallback = "opencode-go/deepseek-v4.1-flash"
-
 // profilePick is a slot's `@profile`: the profile's kind, its chain's first model (allowed, not held: a named model's
 // checks), its review effort and its MCP servers. why says what is wrong with it, "" when it is fine.
 func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (reviewerPick, string) {
@@ -193,7 +189,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 }
 
 // pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
-// The second result is why not, "" when it is fine. A held free OpenCode model falls to Go's DeepSeek first.
+// The second result is why not, "" when it is fine. A held free OpenCode model falls to the cheap paid Go model first.
 func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
@@ -205,12 +201,13 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 	}
 	now := d.now()
 	if until, _, err := r.ModelHold(kind, model, now); err == nil && !until.IsZero() {
-		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, goDeepSeekFallback) {
-			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, goDeepSeekFallback, now); gerr == nil && gu.IsZero() {
+		cheap := d.goCheapModel(r)
+		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) {
+			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
-				if d.goModelAtReserveCached(goDeepSeekFallback, lim, true) == nil {
-					p := newPick(opencode.Kind, goDeepSeekFallback, true)
-					p.note = model + " is held: this slot runs on Go's DeepSeek"
+				if d.goModelAtReserveCached(cheap, lim, true) == nil {
+					p := newPick(opencode.Kind, cheap, true)
+					p.note = model + " is held: this slot runs on the cheap paid Go model"
 					return p, ""
 				}
 			}

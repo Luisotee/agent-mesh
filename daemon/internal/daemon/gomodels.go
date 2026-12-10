@@ -7,13 +7,24 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// OpenCode Go's models all draw one shared allowance, and the dearer ones spend it many times faster than DeepSeek
-// V4.1 Flash for similar work (the user measured about $9.80 for Kimi and $6.90 for GLM against $0.25 for DeepSeek).
-// So the host allows only the Go models it lists (`opencode.go_models`, DeepSeek only by default): anything that
+// OpenCode Go's models all draw one shared allowance, and the dearer ones spend it many times faster than the cheap
+// paid model (DeepSeek V4.1 Flash in 2026-12) for similar work (the user measured about $9.80 for Kimi and $6.90 for GLM against $0.25 for the cheap model).
+// So the host allows only the Go models it lists (`opencode.go_models`, the cheap paid model only by default): anything that
 // would land on another one is refused, or skipped in a chain. Free models and other CLIs are unaffected.
 
 // opencodeGoPrefix is the provider prefix an OpenCode Go model carries.
 const opencodeGoPrefix = "opencode-go/"
+
+// goCheapModel is the cheap paid Go model the daemon uses wherever one is needed (titles, recording picks, the
+// held-free-slot fallback, the Go reserve alert): the first model of the host's `opencode.go_cheap` list, which
+// ships as the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12). A host that changes `opencode.go_cheap` moves
+// every cheap-line pick at once, without a code change.
+func (d *Daemon) goCheapModel(r store.Reader) string {
+	if list, err := d.goModels(r, "opencode.go_cheap"); err == nil && len(list) > 0 {
+		return list[0]
+	}
+	return shippedCheapGoModel
+}
 
 // goModels is a list setting of Go models (`opencode.go_models` or `opencode.go_cheap`).
 func (d *Daemon) goModels(r store.Reader, key string) ([]string, error) {
@@ -31,7 +42,7 @@ func (d *Daemon) goModels(r store.Reader, key string) ([]string, error) {
 }
 
 // goAllowed reports whether model may run: anything that is not an OpenCode Go model passes; a Go model must be on
-// the host's `opencode.go_models` or `opencode.go_cheap` list, or be priced at or below DeepSeek V4.1 Flash ("or
+// the host's `opencode.go_models` or `opencode.go_cheap` list, or be priced at or below the cheap paid Go model ("or
 // cheaper"). A read error refuses the Go model (the safe side: it never spends the allowance by mistake).
 func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 	if !strings.HasPrefix(model, opencodeGoPrefix) {
@@ -60,7 +71,7 @@ func (d *Daemon) goRefusal(r store.Reader, model string) error {
 	}
 	return invalid("%s is an OpenCode Go model this host doesn't allow (`opencode.go_models` lists %s): every Go model "+
 		"draws one shared allowance, and the others cost many times more for similar work, so only a listed one may run; "+
-		"use DeepSeek V4.1 Flash, a free model, another CLI, or add %s to `opencode.go_models`", model, allowed, model)
+		"use the cheap paid Go model, a free model, another CLI, or add %s to `opencode.go_models`", model, allowed, model)
 }
 
 // allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.
@@ -102,7 +113,7 @@ func (d *Daemon) dropFreeKeepPaid(chain []string, usable func(string) bool) []st
 }
 
 // reviewChain is the OpenCode order for a review: the free variant of each build model first (when the listing has
-// it, e.g. opencode-go/deepseek-v4.1-flash-deepseek), then the build model, then the free models. A review may run on
+// it, e.g. the cheap paid Go model → its free variant), then the build model, then the free models. A review may run on
 // a free model (its quota is unknown, so it is not a builder); a worker, planner or executor never does. A free model
 // the PR's diff won't fit falls to the next in the order, the paid one.
 func (d *Daemon) reviewChain(kind string, chain []string) []string {

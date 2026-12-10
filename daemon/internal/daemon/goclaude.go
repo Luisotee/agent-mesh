@@ -75,7 +75,7 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	// agent otherwise never does. Read it here so the first launch gets the listed window, not the fallback.
 	d.warmGoWindow(ctx, r, model)
 	window := d.goContextWindow(r, model)
-	// Claude Code already assumes 1M for an unknown model (DeepSeek's own size): the size is declared only for a
+	// Claude Code already assumes 1M for an unknown model (the cheap Go model's own size in 2026-12): the size is declared only for a
 	// model with a smaller window. The auto-compact window is set for every model, a 1M one too (it would otherwise
 	// compact near 1M): the model's window, or the agent's when that is lower.
 	if window > 0 && window < 1_000_000 {

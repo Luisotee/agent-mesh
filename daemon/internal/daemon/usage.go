@@ -1503,7 +1503,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 			}
 		}
 		if activeGo[run.Id] && !golimits.off() {
-			if hit := d.goModelAtReserveCached("opencode-go/deepseek-v4.1-flash", golimits, false); hit != nil {
+			if hit := d.goModelAtReserveCached(d.goCheapModel(r), golimits, false); hit != nil {
 				expiresAt := hit.resets
 				if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
 					expiresAt = min

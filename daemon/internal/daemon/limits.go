@@ -678,7 +678,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	tier := phaseRoute(a)
 	if tier == "" {
 		// A role-path asker (no tier: `roles.asker.*` or `roles.understand.*`) walks its role's chain, so a free
-		// model that is spent falls to the next of the same CLI (its Go DeepSeek), then agy, then Claude on a fresh
+		// model that is spent falls to the next of the same CLI (the cheap paid Go model), then agy, then Claude on a fresh
 		// ask. A reviewer and a worker always have a tier; a named-model asker has no chain.
 		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER {
 			return "", nil

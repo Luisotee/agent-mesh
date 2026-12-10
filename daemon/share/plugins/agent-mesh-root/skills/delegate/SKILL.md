@@ -5,7 +5,7 @@ description: >-
   another repo; large tasks get their plan reviewed first, each PR gets self-review and outside reviewers, and every
   agent's model and effort is a tier the root picks per task. Use it, typed or not, when the user wants work or a question handed to agents,
   in this repo or others ("have Claude do it", "delegate this", "ask the shop-api agent"), or when you judge workers
-  would do it better (several repos, a task list, parallel work, a long job you would otherwise do inline). The root picks each worker's CLI (Claude, agy and OpenCode included) by the work, and a request that names one (agy, Gemini, Hydrogen, Flash; OpenCode, DeepSeek) sets it. Not for a PR review the user asks
+  would do it better (several repos, a task list, parallel work, a long job you would otherwise do inline). The root picks each worker's CLI (Claude, agy and OpenCode included) by the work, and a request that names one (agy, Gemini, Hydrogen, Flash; OpenCode, Go, cheap) sets it. Not for a PR review the user asks
   for on its own (`delegate-review`), or for a mesh agent (your task came by a `📬 [mesh]` doorbell).
 argument-hint: <what to build, fix or ask, in which repos, or a task list>
 ---

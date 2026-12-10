@@ -300,7 +300,7 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 
 // cheapChain is the cheap models a recording uses, in the order to try them, and the ones left out with why (a CLI the
 // host lacks is skipped with its reason, never a block), in the user's order (2026-12-04): the free OpenCode models,
-// OpenCode Go's DeepSeek when the host has a key and room, agy's cheapest model (a Flash if `agy models` lists one, else
+// the cheap paid Go model when the host has a key and room, agy's cheapest model (a Flash if `agy models` lists one, else
 // Hydrogen at its lowest effort), and last Claude Haiku on the user's own login. It picks the project, and runs the agent
 // that interprets a recording opened in the scratch project (`recordings.scratch_model`).
 func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string) {
@@ -318,15 +318,16 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 			steps = append(steps, d.openCodeStep(m, costs[m] == opencode.CostZero))
 		}
 	}
-	// 2. OpenCode Go, when its key is there, the model is allowed and its weekly meter has room.
+	// 2. OpenCode Go, when its key is there, the cheap model is allowed and its weekly meter has room.
+	cheap := d.goCheapModel(r)
 	if _, err := d.goKey(); err != nil {
 		skipped = append(skipped, "OpenCode Go: no key on this host")
-	} else if !d.goAllowed(r, titleGoModel) {
-		skipped = append(skipped, "OpenCode Go: "+titleGoModel+" is not allowed here")
+	} else if !d.goAllowed(r, cheap) {
+		skipped = append(skipped, "OpenCode Go: "+cheap+" is not allowed here")
 	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
 		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
 	} else {
-		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(titleGoModel)+")", titleGoModel, true, false))
+		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(cheap)+")", cheap, true, false))
 	}
 	// 3. agy's cheapest model.
 	if _, ok := d.agyBinary(); !ok && d.rt.cfg.Binaries["agy"] == "" {

@@ -6,13 +6,13 @@ import (
 )
 
 // modelFamily is the vendor line a model belongs to: what a review round keeps apart so two reviewers are two
-// independent opinions (two DeepSeek models are one family, Sonnet and a Go-hosted DeepSeek on Claude Code are two).
+// independent opinions (two models of one vendor are one family, Sonnet and a Go-hosted model on Claude Code are two).
 // The model id decides first (a Claude worker may run a Go model, an agy one a Claude model); a model that says
 // nothing falls to its CLI's own family (Claude, agy: Gemini), else the id itself, so an unknown model is its own
 // family. "" model is the CLI's default model, so a kind with one vendor answers by kind.
 func modelFamily(kind, model string) string {
 	m := strings.ToLower(strings.TrimSpace(model))
-	// Only the model name counts, not the provider that hosts it: `opencode-go/deepseek-v4.1-flash`, `opencode/…-free`.
+	// Only the model name counts, not the provider that hosts it: `opencode-go/<model>`, `opencode/…-free`.
 	if i := strings.LastIndex(m, "/"); i >= 0 {
 		m = m[i+1:]
 	}

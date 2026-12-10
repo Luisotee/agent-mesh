@@ -127,7 +127,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 }
 
 // defaultKind is the CLI a spawn or an ask runs on when the caller names none: OpenCode in budget mode (its free
-// models first, then Go's DeepSeek), Claude in balanced and quality. One that is not installed falls to the other,
+// models first, then the cheap paid Go model), Claude in balanced and quality. One that is not installed falls to the other,
 // then to the first CLI installed. It never refuses: a host with no CLI fails later, in the adapter, saying what is
 // missing.
 func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
