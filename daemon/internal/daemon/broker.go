@@ -92,7 +92,7 @@ func newRedactor(name string, value []byte) *redactor {
 // newRedactorForms replaces each form (longest first) by `[secret:<name>]`.
 func newRedactorForms(name string, forms []string) *redactor {
 	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
-	args := make([]string, 0, 2*len(forms))
+	args := make([]string, 0, len(forms))
 	hold := 0
 	for _, f := range forms {
 		args = append(args, f, "[secret:"+name+"]")

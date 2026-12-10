@@ -568,7 +568,7 @@ func reviewPRKey(repo, prURL string, prNum int32) string {
 	if num == 0 && prURL != "" {
 		if m := pullNumRE.FindStringSubmatch(prURL); m != nil {
 			if n, err := strconv.Atoi(m[1]); err == nil {
-				num = int32(n)
+				num = int32Clamped(n)
 			}
 		}
 	}
@@ -593,7 +593,7 @@ func reviewTaskPRFromBody(repo, body string) string {
 	}
 	ref := m[1]
 	if n, err := strconv.Atoi(ref); err == nil && n > 0 {
-		return reviewPRKey(repo, "", int32(n))
+		return reviewPRKey(repo, "", int32Clamped(n))
 	}
 	if pm := pullNumRE.FindStringSubmatch(ref); pm != nil {
 		if n, err := strconv.Atoi(pm[1]); err == nil {
@@ -608,7 +608,7 @@ func reviewTaskPRFromBody(repo, body string) string {
 					}
 				}
 			}
-			return reviewPRKey(r, ref, int32(n))
+			return reviewPRKey(r, ref, int32Clamped(n))
 		}
 	}
 	return ref

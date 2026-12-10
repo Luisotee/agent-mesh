@@ -667,7 +667,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 	}
 	var urls []string
 	seen := map[string]bool{}
-	for _, u := range prURLRE.FindAllString(body, -1) {
+	for _, u := range prURLs(body) {
 		if k := prKey(u); !seen[k] {
 			seen[k] = true
 			urls = append(urls, u)

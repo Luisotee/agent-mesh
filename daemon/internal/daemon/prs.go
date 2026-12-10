@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -45,7 +44,85 @@ const (
 // briefGitHubWait is how long a brief waits for GitHub before it shows the last state (a var: tests shorten it).
 var briefGitHubWait = 8 * time.Second
 
-var prURLRE = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
+// prURLs returns the pull request links in s, in the order they appear: only github.com/<owner>/<repo>/pull/<n>
+// counts, and not one that sits inside a larger URL (a host, a path or a query string around it).
+func prURLs(s string) []string {
+	const prefix = "https://github.com/"
+	const after = " \t\r\n\"'<>()[]`," // a collapsed markdown cell or a sentence ends a link here
+	var out []string
+	for {
+		i := strings.Index(s, prefix)
+		if i < 0 {
+			return out
+		}
+		if i > 0 && urlInner(s[i-1]) {
+			s = s[i+len(prefix):]
+			continue
+		}
+		s = s[i:]
+		end := strings.IndexAny(s, after)
+		if end < 0 {
+			end = len(s)
+		}
+		if u, ok := prURL(s[:end]); ok {
+			out = append(out, u)
+			s = s[len(u):]
+			continue
+		}
+		s = s[end:]
+	}
+}
+
+// urlInner reports whether c can sit inside a URL, so a github link right after it is part of a larger URL.
+func urlInner(c byte) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.ContainsRune("-._~/?=&%@#!$*+", rune(c))
+}
+
+// prURL reports whether s is a GitHub pull request URL, returning it up to the PR number.
+func prURL(s string) (string, bool) {
+	const prefix = "https://github.com/"
+	rest, ok := strings.CutPrefix(s, prefix)
+	if !ok {
+		return "", false
+	}
+	parts := strings.SplitN(rest, "/", 4)
+	if len(parts) != 4 || !repoPart(parts[0]) || !repoPart(parts[1]) || parts[2] != "pull" {
+		return "", false
+	}
+	num := parts[3]
+	n := 0
+	for n < len(num) && num[n] >= '0' && num[n] <= '9' {
+		n++
+	}
+	if n == 0 {
+		return "", false
+	}
+	return prefix + parts[0] + "/" + parts[1] + "/pull/" + num[:n], true
+}
+
+func isPRURL(s string) bool {
+	_, ok := prURL(s)
+	return ok
+}
+
+// repoPart reports whether s is what a GitHub owner or repository name is made of.
+func repoPart(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '.', c == '_':
+		default:
+			return false
+		}
+	}
+	return true
+}
 
 // prTracker remembers, per agent, when its PRs were last read, whether that worked and whether a read is under
 // way. A read under way changes none of the first two: until one has completed and been recorded, what is told
@@ -538,14 +615,14 @@ func (d *Daemon) linkPRs(ctx context.Context, actor *v1.Actor, m *v1.SendMessage
 			}
 		}
 		if url == "" && n > 0 {
-			if p, err := d.viewPR(ctx, self, strconv.Itoa(int(n))); err == nil && prURLRE.MatchString(p.URL) {
+			if p, err := d.viewPR(ctx, self, strconv.Itoa(int(n))); err == nil && isPRURL(p.URL) {
 				url = p.URL
 			}
 		}
 		if url == "" {
 			return nil, invalid("PR %d could not be read from GitHub: put its link in the body instead of --pr", n)
 		}
-		if !slices.Contains(prURLRE.FindAllString(body, -1), url) {
+		if !slices.Contains(prURLs(body), url) {
 			body += "\n\nPR: " + url
 		}
 	}
@@ -567,7 +644,7 @@ func reportPRs(msgs []*v1.Message, a *v1.Agent) []string {
 		}
 		seen := map[string]bool{}
 		var urls []string
-		for _, u := range prURLRE.FindAllString(m.Body, -1) {
+		for _, u := range prURLs(m.Body) {
 			if k := prKey(u); !seen[k] {
 				seen[k] = true
 				urls = append(urls, u)
@@ -732,7 +809,7 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 					continue
 				}
 				num, _ := strconv.Atoi(u[strings.LastIndex(u, "/")+1:])
-				if err := tx.PutAgentPR(&v1.PullRequest{AgentId: a.Id, Url: u, Number: int32(num), State: "unknown",
+				if err := tx.PutAgentPR(&v1.PullRequest{AgentId: a.Id, Url: u, Number: int32Clamped(num), State: "unknown",
 					Source: "report", CheckedAt: timestamppb.New(now), Stale: true}); err != nil {
 					return err
 				}
@@ -788,7 +865,7 @@ func workEvidence(ctx context.Context, a *v1.Agent) *v1.WorkEvidence {
 			if a.BaseCommit != "" {
 				if n, err := gitRO(ctx, a.Repo, "rev-list", "--count", a.BaseCommit+".."+tip); err == nil {
 					if c, err := strconv.Atoi(n); err == nil {
-						ev.Commits, ev.HasCommits = int32(c), true
+						ev.Commits, ev.HasCommits = int32Clamped(c), true
 					}
 				}
 			}

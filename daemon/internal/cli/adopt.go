@@ -5,6 +5,7 @@ package cli
 // identity the daemon kept for it by walking up its own process tree to that session (daemon/internal/daemon/adopt.go).
 
 import (
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -121,7 +122,7 @@ func fillAdoptRequest(env Env, req proto.Message) (hint string) {
 	if !ok {
 		return ""
 	}
-	m.Set(pidF, protoreflect.ValueOfInt32(int32(pid)))
+	m.Set(pidF, protoreflect.ValueOfInt32(int32Clamped(pid)))
 	m.Set(startF, protoreflect.ValueOfUint64(start))
 	if kind != opencode.Kind {
 		return ""
@@ -137,4 +138,16 @@ func fillAdoptRequest(env Env, req proto.Message) (hint string) {
 		return ""
 	}
 	return path
+}
+
+// int32Clamped converts n to an int32, saturating at the type's bounds, so a pid read from the process table keeps its
+// meaning instead of wrapping.
+func int32Clamped(n int) int32 {
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if n < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(n)
 }

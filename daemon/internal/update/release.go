@@ -364,11 +364,10 @@ func extract(archivePath, dest string) (string, error) {
 }
 
 func safeJoin(dest, name string) (string, error) {
-	clean := filepath.Clean(name)
-	if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || clean == ".." {
+	if !filepath.IsLocal(name) {
 		return "", fmt.Errorf("archive entry %q is outside the tree", name)
 	}
-	return filepath.Join(dest, clean), nil
+	return filepath.Join(dest, name), nil
 }
 
 func extractTarGz(archivePath, dest string) (string, error) {
@@ -418,14 +417,8 @@ func extractTarGz(archivePath, dest string) (string, error) {
 				return "", err
 			}
 			out.Close()
-		case tar.TypeSymlink:
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-				return "", err
-			}
-			_ = os.Remove(p)
-			if err := os.Symlink(h.Linkname, p); err != nil {
-				return "", err
-			}
+		default:
+			return "", fmt.Errorf("archive entry %q is not a regular file", h.Name)
 		}
 	}
 	if root == "" {
