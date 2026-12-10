@@ -334,6 +334,18 @@ service MeshService {
     };
   }
 
+  // Deliver a message into another run on this paired host, for an agent there that another paired host leads:
+  // the caller's HOST link says who it is, and its vouch names the agent that wrote. Only a HOST token may call
+  // this; the daemon is its caller (a run's lead sends `mesh send <host>/<ref>`, not this).
+  rpc SendCrossRun(SendCrossRunRequest) returns (SendCrossRunResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      cli: "host-send"
+      summary: "Deliver a message into a run for the agent that wrote it on a paired host"
+    };
+  }
+
   // The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
   // own run's.
   rpc ListHeldTasks(ListHeldTasksRequest) returns (ListHeldTasksResponse) {
@@ -347,7 +359,6 @@ service MeshService {
       summary: "List the tasks held for another task"
     };
   }
-
   // Drop a held task: it is never sent.
   rpc CancelHeldTask(CancelHeldTaskRequest) returns (CancelHeldTaskResponse) {
     option (action) = {
@@ -2917,6 +2928,40 @@ message StopAgentRequest {
 
 message StopAgentResponse {
   Agent agent = 1;
+}
+
+// Vouch is the sender a call from a paired host carries: the agent that wrote, as its own host knows it. The
+// receiving host checks it against the pairing's recorded peer (`daemon_id`/`host_name` on the host link), so a
+// host cannot vouch for an agent or a host that is not its own.
+message Vouch {
+  // The agent that wrote, as its own host knows it: its id, run and name, all required.
+  string sender_agent_id = 1;
+  string sender_run_id = 2;
+  string sender_name = 3;
+  // The role the agent holds on its own host: only a root or a worker may speak across hosts.
+  AgentRole sender_role = 4;
+  string sender_daemon_id = 5;
+  string sender_host_name = 6;
+  // For a worker's reply: the id, on the receiving host, of the message it answers (the one stored with that
+  // host's `remote_id`). Empty for a root's new conversation.
+  string reply_to_remote_id = 7;
+}
+
+message SendCrossRunRequest {
+  RequestMeta meta = 1;
+  // The target on this host, in the root style: an agent id, `<run>/<name>`, or a name unique among the open runs.
+  string to = 2;
+  MessageType type = 3;
+  string body = 4;
+  // Who wrote it on the other host, checked against the host link's pairing.
+  Vouch vouch = 5;
+  // The sender's message id: stored here as the message's `remote_id`, so a reply can name it and a resend after a
+  // lost answer finds the one it already made.
+  string id = 6;
+}
+
+message SendCrossRunResponse {
+  Message message = 1;
 }
 
 message SendMessageRequest {

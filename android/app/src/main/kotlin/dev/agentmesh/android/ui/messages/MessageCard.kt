@@ -87,7 +87,7 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
                 // The type, "waiting for you" and the time keep their width on one line each; the name takes what is left and
                 // is cut with an ellipsis (a long name beside the chip used to wrap in the middle of a word).
                 Text(messageLabel(m.type), color = accent, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                Text(if (mine) "to ${m.toName.ifEmpty { m.toId }}" else "from ${m.from.name.ifEmpty { m.from.id }}${if (m.from.runId.isNotEmpty() && m.from.runId != m.runId) " (run ${m.from.runId})" else ""}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (mine) "to ${m.toName.ifEmpty { m.toId }}" else "from ${m.from.name.ifEmpty { m.from.id }}${fromWhere(m)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (open) Text("waiting for you", style = MaterialTheme.typography.labelSmall, color = colors.needs, maxLines = 1, softWrap = false)
                 Text(stamp(m, skewMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
@@ -96,6 +96,14 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
             if (open && canAnswer) AnswerForm(runtime, m)
         }
     }
+}
+
+/** Where a sender of another run or host runs: names repeat across runs, and a foreign one says its host too. */
+private fun fromWhere(m: Message): String {
+    val parts = ArrayList<String>(2)
+    if (m.from.runId.isNotEmpty() && m.from.runId != m.runId) parts += "run ${m.from.runId}"
+    if (m.fromHostName.isNotEmpty()) parts += "host ${m.fromHostName}"
+    return if (parts.isEmpty()) "" else " (${parts.joinToString(", ")})"
 }
 
 private fun stamp(m: Message, skewMs: Long): String =

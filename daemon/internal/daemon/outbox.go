@@ -98,8 +98,11 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 	} else if err != nil {
 		return false
 	}
+	if o.Kind == "host-send" {
+		return d.replayCrossOutbox(ctx, h, o)
+	}
 	if o.Kind != "mirror" {
-		return true // host-send rows are PR 5's to replay; nothing to attempt yet
+		return true
 	}
 	if _, err := d.getAgent(r, o.TargetID); err != nil {
 		d.dropOutbox(ctx, h, o.ID, "the agent is gone") // its mirror was retired here
@@ -110,10 +113,10 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 		d.dropOutbox(ctx, h, o.ID, fmt.Sprintf("no guest run on %s: stop the run and spawn it again", h.Name))
 		return true
 	}
-	c, err := d.dialHost(ctx, h, l.Token)
+	c, err := d.dialForQueue(ctx, h, l.Token)
 	if err != nil {
 		if undeliverable(err) {
-			d.dropOutbox(ctx, h, o.ID, err.Error()) // the link itself is refused: a retry says the same
+			d.dropOutbox(ctx, h, o.ID, err.Error()) // the link is gone or refused: a retry says the same
 			return true
 		}
 		d.bumpOutbox(ctx, h, o.ID, err)
@@ -144,7 +147,58 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 		d.bumpOutbox(ctx, h, o.ID, err)
 		return false
 	}
-	d.finishOutboxSend(ctx, h, o.ID, res.Msg)
+	d.finishOutboxSend(ctx, h, o.ID, false, res.Msg)
+	return true
+}
+
+// replayCrossOutbox sends one queued cross-host message again: the trace holds who wrote it here, and the message of
+// that host it answers (if any) holds the id that host knows it by.
+func (d *Daemon) replayCrossOutbox(ctx context.Context, h *v1.Host, o store.OutboxRow) bool {
+	r := d.store.Read(ctx)
+	trace, err := r.MessageByID(o.ID)
+	if err != nil {
+		d.dropOutbox(ctx, h, o.ID, "its message is gone")
+		return true
+	}
+	replyTo := ""
+	if o.Re != "" {
+		if answered, err := r.MessageByID(o.Re); err == nil {
+			replyTo = answered.GetRemoteId()
+		}
+	}
+	role := v1.AgentRole_AGENT_ROLE_WORKER
+	if trace.From.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT {
+		role = v1.AgentRole_AGENT_ROLE_ROOT
+	}
+	c, err := d.dialForQueue(ctx, h, "")
+	if err != nil {
+		if undeliverable(err) {
+			d.dropOutbox(ctx, h, o.ID, err.Error())
+			return true
+		}
+		d.bumpOutbox(ctx, h, o.ID, err)
+		return false
+	}
+	defer c.HTTP.CloseIdleConnections()
+	mid := "xrun:" + o.ID
+	if o.Mid != "" {
+		mid = o.Mid
+	}
+	res, err := c.Mesh.SendCrossRun(ctx, connect.NewRequest(&v1.SendCrossRunRequest{
+		To: o.TargetID, Type: v1.MessageType(o.Type), Body: o.Body, Id: o.ID,
+		Vouch: &v1.Vouch{SenderAgentId: trace.From.Id, SenderRunId: trace.From.RunId, SenderName: trace.From.Name,
+			SenderRole: role, SenderDaemonId: d.daemonID, SenderHostName: d.hostName, ReplyToRemoteId: replyTo},
+		Meta: &v1.RequestMeta{MutationId: mid},
+	}))
+	if err != nil {
+		if undeliverable(err) {
+			d.dropOutbox(ctx, h, o.ID, err.Error())
+			return true
+		}
+		d.bumpOutbox(ctx, h, o.ID, err)
+		return false
+	}
+	d.finishOutboxSend(ctx, h, o.ID, true, &v1.SendMessageResponse{Message: res.Msg.GetMessage()})
 	return true
 }
 
@@ -166,8 +220,9 @@ func (d *Daemon) localGuestLink(ctx context.Context, h *v1.Host, runID string) (
 	return remoteRunLink{}, false
 }
 
-// finishOutboxSend records a delivery: the local message goes from queued to sent, with the host's id of it.
-func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, sent *v1.SendMessageResponse) {
+// finishOutboxSend records a delivery: the local message goes from queued to sent, with the host's id of it. cross
+// keeps the addressee as that host resolved it, which a reply is checked against.
+func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, cross bool, sent *v1.SendMessageResponse) {
 	ctx = auth.WithActor(ctx, d.hostActor(h))
 	_, err := d.write(ctx, nil, agentmeshv1connect.MeshServiceSendMessageProcedure, &v1.SendMessageResponse{},
 		func(t *store.Tx) error {
@@ -201,6 +256,9 @@ func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, se
 			}
 			local.RemoteId, local.Queued, local.QueuedReason = remoteID, false, ""
 			if m := sent.GetMessage(); m != nil {
+				if cross && m.GetToId() != "" {
+					local.ToId = m.GetToId()
+				}
 				if m.CreatedAt != nil {
 					local.CreatedAt = m.CreatedAt
 				}
@@ -397,10 +455,10 @@ func (d *Daemon) remoteLink(ctx context.Context, h *v1.Host, to *v1.Agent) (remo
 			last = err
 			continue
 		}
-		c, err := d.dialHost(ctx, h, l.Token)
+		c, err := d.dialForQueue(ctx, h, l.Token)
 		if err != nil {
 			if undeliverable(err) {
-				return remoteRunLink{}, nil, err // the link is refused for good: a replay would say the same
+				return remoteRunLink{}, nil, err // the link is gone or refused: a replay would say the same
 			}
 			return remoteRunLink{}, nil, hostDownError{err} // the host is down: queue, never look for another row
 		}

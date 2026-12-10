@@ -19,6 +19,11 @@ message RedeemPairingRequest {
   // client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
   // the one it never received being replaced. Empty means the token is spent by the first call, as before.
   string redeem_id = 3;
+  // The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+  // minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+  // from. An app leaves both empty; they are ignored for a device pairing.
+  string daemon_id = 4;
+  string host_name = 5;
 }
 
 message RedeemPairingResponse {

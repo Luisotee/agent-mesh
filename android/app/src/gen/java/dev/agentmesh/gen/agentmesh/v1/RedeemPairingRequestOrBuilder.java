@@ -73,4 +73,40 @@ public interface RedeemPairingRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRedeemIdBytes();
+
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @return The daemonId.
+   */
+  java.lang.String getDaemonId();
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @return The bytes for daemonId.
+   */
+  com.google.protobuf.ByteString
+      getDaemonIdBytes();
+
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @return The hostName.
+   */
+  java.lang.String getHostName();
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @return The bytes for hostName.
+   */
+  com.google.protobuf.ByteString
+      getHostNameBytes();
 }

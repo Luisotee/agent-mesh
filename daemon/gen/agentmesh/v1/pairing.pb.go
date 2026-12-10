@@ -30,7 +30,12 @@ type RedeemPairingRequest struct {
 	// A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
 	// client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
 	// the one it never received being replaced. Empty means the token is spent by the first call, as before.
-	RedeemId      string `protobuf:"bytes,3,opt,name=redeem_id,json=redeemId,proto3" json:"redeem_id,omitempty"`
+	RedeemId string `protobuf:"bytes,3,opt,name=redeem_id,json=redeemId,proto3" json:"redeem_id,omitempty"`
+	// The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+	// minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+	// from. An app leaves both empty; they are ignored for a device pairing.
+	DaemonId      string `protobuf:"bytes,4,opt,name=daemon_id,json=daemonId,proto3" json:"daemon_id,omitempty"`
+	HostName      string `protobuf:"bytes,5,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -82,6 +87,20 @@ func (x *RedeemPairingRequest) GetDeviceName() string {
 func (x *RedeemPairingRequest) GetRedeemId() string {
 	if x != nil {
 		return x.RedeemId
+	}
+	return ""
+}
+
+func (x *RedeemPairingRequest) GetDaemonId() string {
+	if x != nil {
+		return x.DaemonId
+	}
+	return ""
+}
+
+func (x *RedeemPairingRequest) GetHostName() string {
+	if x != nil {
+		return x.HostName
 	}
 	return ""
 }
@@ -184,12 +203,14 @@ var File_agentmesh_v1_pairing_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_pairing_proto_rawDesc = "" +
 	"\n" +
-	"\x1aagentmesh/v1/pairing.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\"j\n" +
+	"\x1aagentmesh/v1/pairing.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\"\xa4\x01\n" +
 	"\x14RedeemPairingRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +
 	"deviceName\x12\x1b\n" +
-	"\tredeem_id\x18\x03 \x01(\tR\bredeemId\"\x89\x02\n" +
+	"\tredeem_id\x18\x03 \x01(\tR\bredeemId\x12\x1b\n" +
+	"\tdaemon_id\x18\x04 \x01(\tR\bdaemonId\x12\x1b\n" +
+	"\thost_name\x18\x05 \x01(\tR\bhostName\"\x89\x02\n" +
 	"\x15RedeemPairingResponse\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +

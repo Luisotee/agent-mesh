@@ -80,6 +80,9 @@ const (
 	MeshServiceDeleteAgentProcedure = "/agentmesh.v1.MeshService/DeleteAgent"
 	// MeshServiceSendMessageProcedure is the fully-qualified name of the MeshService's SendMessage RPC.
 	MeshServiceSendMessageProcedure = "/agentmesh.v1.MeshService/SendMessage"
+	// MeshServiceSendCrossRunProcedure is the fully-qualified name of the MeshService's SendCrossRun
+	// RPC.
+	MeshServiceSendCrossRunProcedure = "/agentmesh.v1.MeshService/SendCrossRun"
 	// MeshServiceListHeldTasksProcedure is the fully-qualified name of the MeshService's ListHeldTasks
 	// RPC.
 	MeshServiceListHeldTasksProcedure = "/agentmesh.v1.MeshService/ListHeldTasks"
@@ -539,6 +542,10 @@ type MeshServiceClient interface {
 	// or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
 	// it. A device sends to any agent.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// Deliver a message into another run on this paired host, for an agent there that another paired host leads:
+	// the caller's HOST link says who it is, and its vouch names the agent that wrote. Only a HOST token may call
+	// this; the daemon is its caller (a run's lead sends `mesh send <host>/<ref>`, not this).
+	SendCrossRun(context.Context, *connect.Request[v1.SendCrossRunRequest]) (*connect.Response[v1.SendCrossRunResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
@@ -1120,6 +1127,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceSendMessageProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("SendMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		sendCrossRun: connect.NewClient[v1.SendCrossRunRequest, v1.SendCrossRunResponse](
+			httpClient,
+			baseURL+MeshServiceSendCrossRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SendCrossRun")),
 			connect.WithClientOptions(opts...),
 		),
 		listHeldTasks: connect.NewClient[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse](
@@ -2066,6 +2079,7 @@ type meshServiceClient struct {
 	deleteRun             *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
 	deleteAgent           *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
 	sendMessage           *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	sendCrossRun          *connect.Client[v1.SendCrossRunRequest, v1.SendCrossRunResponse]
 	listHeldTasks         *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
 	cancelHeldTask        *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
 	addBacklogItem        *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
@@ -2324,6 +2338,11 @@ func (c *meshServiceClient) DeleteAgent(ctx context.Context, req *connect.Reques
 // SendMessage calls agentmesh.v1.MeshService.SendMessage.
 func (c *meshServiceClient) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	return c.sendMessage.CallUnary(ctx, req)
+}
+
+// SendCrossRun calls agentmesh.v1.MeshService.SendCrossRun.
+func (c *meshServiceClient) SendCrossRun(ctx context.Context, req *connect.Request[v1.SendCrossRunRequest]) (*connect.Response[v1.SendCrossRunResponse], error) {
+	return c.sendCrossRun.CallUnary(ctx, req)
 }
 
 // ListHeldTasks calls agentmesh.v1.MeshService.ListHeldTasks.
@@ -3154,6 +3173,10 @@ type MeshServiceHandler interface {
 	// or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
 	// it. A device sends to any agent.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// Deliver a message into another run on this paired host, for an agent there that another paired host leads:
+	// the caller's HOST link says who it is, and its vouch names the agent that wrote. Only a HOST token may call
+	// this; the daemon is its caller (a run's lead sends `mesh send <host>/<ref>`, not this).
+	SendCrossRun(context.Context, *connect.Request[v1.SendCrossRunRequest]) (*connect.Response[v1.SendCrossRunResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
@@ -3731,6 +3754,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceSendMessageProcedure,
 		svc.SendMessage,
 		connect.WithSchema(meshServiceMethods.ByName("SendMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSendCrossRunHandler := connect.NewUnaryHandler(
+		MeshServiceSendCrossRunProcedure,
+		svc.SendCrossRun,
+		connect.WithSchema(meshServiceMethods.ByName("SendCrossRun")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceListHeldTasksHandler := connect.NewUnaryHandler(
@@ -4695,6 +4724,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceDeleteAgentHandler.ServeHTTP(w, r)
 		case MeshServiceSendMessageProcedure:
 			meshServiceSendMessageHandler.ServeHTTP(w, r)
+		case MeshServiceSendCrossRunProcedure:
+			meshServiceSendCrossRunHandler.ServeHTTP(w, r)
 		case MeshServiceListHeldTasksProcedure:
 			meshServiceListHeldTasksHandler.ServeHTTP(w, r)
 		case MeshServiceCancelHeldTaskProcedure:
@@ -5092,6 +5123,10 @@ func (UnimplementedMeshServiceHandler) DeleteAgent(context.Context, *connect.Req
 
 func (UnimplementedMeshServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SendMessage is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SendCrossRun(context.Context, *connect.Request[v1.SendCrossRunRequest]) (*connect.Response[v1.SendCrossRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SendCrossRun is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error) {

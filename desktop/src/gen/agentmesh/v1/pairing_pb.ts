@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/pairing.proto.
  */
 export const file_agentmesh_v1_pairing: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvcGFpcmluZy5wcm90bxIMYWdlbnRtZXNoLnYxIk0KFFJlZGVlbVBhaXJpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJEhEKCXJlZGVlbV9pZBgDIAEoCSK8AQoVUmVkZWVtUGFpcmluZ1Jlc3BvbnNlEhEKCWRldmljZV9pZBgBIAEoCRITCgtkZXZpY2VfbmFtZRgCIAEoCRInCgVjbGFzcxgDIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEhQKDGRldmljZV90b2tlbhgEIAEoCRIPCgdob3N0X2lkGAUgASgJEhEKCWhvc3RfbmFtZRgGIAEoCRIYChBjZXJ0X2ZpbmdlcnByaW50GAcgASgJMmoKDlBhaXJpbmdTZXJ2aWNlElgKDVJlZGVlbVBhaXJpbmcSIi5hZ2VudG1lc2gudjEuUmVkZWVtUGFpcmluZ1JlcXVlc3QaIy5hZ2VudG1lc2gudjEuUmVkZWVtUGFpcmluZ1Jlc3BvbnNlYgZwcm90bzM", [file_agentmesh_v1_actor]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvcGFpcmluZy5wcm90bxIMYWdlbnRtZXNoLnYxInMKFFJlZGVlbVBhaXJpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJEhEKCXJlZGVlbV9pZBgDIAEoCRIRCglkYWVtb25faWQYBCABKAkSEQoJaG9zdF9uYW1lGAUgASgJIrwBChVSZWRlZW1QYWlyaW5nUmVzcG9uc2USEQoJZGV2aWNlX2lkGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJEicKBWNsYXNzGAMgASgOMhguYWdlbnRtZXNoLnYxLkFjdG9yQ2xhc3MSFAoMZGV2aWNlX3Rva2VuGAQgASgJEg8KB2hvc3RfaWQYBSABKAkSEQoJaG9zdF9uYW1lGAYgASgJEhgKEGNlcnRfZmluZ2VycHJpbnQYByABKAkyagoOUGFpcmluZ1NlcnZpY2USWAoNUmVkZWVtUGFpcmluZxIiLmFnZW50bWVzaC52MS5SZWRlZW1QYWlyaW5nUmVxdWVzdBojLmFnZW50bWVzaC52MS5SZWRlZW1QYWlyaW5nUmVzcG9uc2ViBnByb3RvMw", [file_agentmesh_v1_actor]);
 
 /**
  * @generated from message agentmesh.v1.RedeemPairingRequest
@@ -40,6 +40,20 @@ export type RedeemPairingRequest = Message<"agentmesh.v1.RedeemPairingRequest"> 
    * @generated from field: string redeem_id = 3;
    */
   redeemId: string;
+
+  /**
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   *
+   * @generated from field: string daemon_id = 4;
+   */
+  daemonId: string;
+
+  /**
+   * @generated from field: string host_name = 5;
+   */
+  hostName: string;
 };
 
 /**

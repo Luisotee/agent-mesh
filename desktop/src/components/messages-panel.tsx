@@ -24,8 +24,11 @@ function preview(body: string): string {
 
 function fromName(m: Message): string {
   const name = m.from?.name || m.from?.id || 'someone'
-  // An agent of another run: names repeat across runs, so say which.
-  return m.from?.runId && m.from.runId !== m.runId ? `${name} (run ${m.from.runId})` : name
+  // An agent of another run: names repeat across runs, so say which; one of another host says where it runs too.
+  const run = m.from?.runId && m.from.runId !== m.runId ? `run ${m.from.runId}` : ''
+  const host = m.fromHostName ? `host ${m.fromHostName}` : ''
+  const where = [run, host].filter(Boolean).join(', ')
+  return where ? `${name} (${where})` : name
 }
 
 function stamp(m: Message): string {

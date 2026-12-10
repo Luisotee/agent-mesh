@@ -18,6 +18,8 @@ public  final class RedeemPairingRequest extends
     token_ = "";
     deviceName_ = "";
     redeemId_ = "";
+    daemonId_ = "";
+    hostName_ = "";
   }
   public static final int TOKEN_FIELD_NUMBER = 1;
   private java.lang.String token_;
@@ -227,6 +229,130 @@ public  final class RedeemPairingRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     redeemId_ = value.toStringUtf8();
+
+  }
+
+  public static final int DAEMON_ID_FIELD_NUMBER = 4;
+  private java.lang.String daemonId_;
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @return The daemonId.
+   */
+  @java.lang.Override
+  public java.lang.String getDaemonId() {
+    return daemonId_;
+  }
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @return The bytes for daemonId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDaemonIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(daemonId_);
+  }
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @param value The daemonId to set.
+   */
+  private void setDaemonId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    daemonId_ = value;
+  }
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   */
+  private void clearDaemonId() {
+
+    daemonId_ = getDefaultInstance().getDaemonId();
+  }
+  /**
+   * <pre>
+   * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+   * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+   * from. An app leaves both empty; they are ignored for a device pairing.
+   * </pre>
+   *
+   * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+   * @param value The bytes for daemonId to set.
+   */
+  private void setDaemonIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    daemonId_ = value.toStringUtf8();
+
+  }
+
+  public static final int HOST_NAME_FIELD_NUMBER = 5;
+  private java.lang.String hostName_;
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @return The hostName.
+   */
+  @java.lang.Override
+  public java.lang.String getHostName() {
+    return hostName_;
+  }
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @return The bytes for hostName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getHostNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(hostName_);
+  }
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @param value The hostName to set.
+   */
+  private void setHostName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    hostName_ = value;
+  }
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   */
+  private void clearHostName() {
+
+    hostName_ = getDefaultInstance().getHostName();
+  }
+  /**
+   * <code>string host_name = 5 [json_name = "hostName"];</code>
+   * @param value The bytes for hostName to set.
+   */
+  private void setHostNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    hostName_ = value.toStringUtf8();
 
   }
 
@@ -544,6 +670,134 @@ public  final class RedeemPairingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+     * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+     * from. An app leaves both empty; they are ignored for a device pairing.
+     * </pre>
+     *
+     * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+     * @return The daemonId.
+     */
+    @java.lang.Override
+    public java.lang.String getDaemonId() {
+      return instance.getDaemonId();
+    }
+    /**
+     * <pre>
+     * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+     * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+     * from. An app leaves both empty; they are ignored for a device pairing.
+     * </pre>
+     *
+     * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+     * @return The bytes for daemonId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDaemonIdBytes() {
+      return instance.getDaemonIdBytes();
+    }
+    /**
+     * <pre>
+     * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+     * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+     * from. An app leaves both empty; they are ignored for a device pairing.
+     * </pre>
+     *
+     * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+     * @param value The daemonId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDaemonId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDaemonId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+     * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+     * from. An app leaves both empty; they are ignored for a device pairing.
+     * </pre>
+     *
+     * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDaemonId() {
+      copyOnWrite();
+      instance.clearDaemonId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The redeeming daemon's own id and name, sent only when this is a host link (`mesh pair --for-host`): the
+     * minter stores them with the pairing and its HOST token, so it can check who a later message really comes
+     * from. An app leaves both empty; they are ignored for a device pairing.
+     * </pre>
+     *
+     * <code>string daemon_id = 4 [json_name = "daemonId"];</code>
+     * @param value The bytes for daemonId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDaemonIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDaemonIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string host_name = 5 [json_name = "hostName"];</code>
+     * @return The hostName.
+     */
+    @java.lang.Override
+    public java.lang.String getHostName() {
+      return instance.getHostName();
+    }
+    /**
+     * <code>string host_name = 5 [json_name = "hostName"];</code>
+     * @return The bytes for hostName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHostNameBytes() {
+      return instance.getHostNameBytes();
+    }
+    /**
+     * <code>string host_name = 5 [json_name = "hostName"];</code>
+     * @param value The hostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setHostName(value);
+      return this;
+    }
+    /**
+     * <code>string host_name = 5 [json_name = "hostName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHostName() {
+      copyOnWrite();
+      instance.clearHostName();
+      return this;
+    }
+    /**
+     * <code>string host_name = 5 [json_name = "hostName"];</code>
+     * @param value The bytes for hostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setHostNameBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RedeemPairingRequest)
   }
   @java.lang.Override
@@ -563,10 +817,12 @@ public  final class RedeemPairingRequest extends
             "token_",
             "deviceName_",
             "redeemId_",
+            "daemonId_",
+            "hostName_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -183,9 +183,10 @@ func noAnswer(ctx context.Context, err error) bool {
 // Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
 // carried (no token is needed for it). redeemID is this host's secret for this link (RedeemID): with it, a call
 // whose reply was lost is retried over the relay, and the host answers the retry with a fresh token for the same
-// device. Without it (none given), only a route that refused outright is tried again.
-func Redeem(ctx context.Context, r Route, pairingToken, redeemID string) (*Agent, error) {
-	req := &v1.RedeemPairingRequest{Token: pairingToken, RedeemId: redeemID}
+// device. Without it (none given), only a route that refused outright is tried again. selfID and selfName are this
+// daemon's own, sent for a host link so the minter can bind later calls to the pairing (empty for a device link).
+func Redeem(ctx context.Context, r Route, pairingToken, redeemID, selfID, selfName string) (*Agent, error) {
+	req := &v1.RedeemPairingRequest{Token: pairingToken, RedeemId: redeemID, DaemonId: selfID, HostName: selfName}
 	c, err := New(r, "", true)
 	if err == nil {
 		defer func() { c.HTTP.CloseIdleConnections() }()

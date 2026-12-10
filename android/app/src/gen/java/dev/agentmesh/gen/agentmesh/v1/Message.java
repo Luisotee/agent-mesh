@@ -23,6 +23,8 @@ public  final class Message extends
     re_ = "";
     remoteId_ = "";
     queuedReason_ = "";
+    fromHostId_ = "";
+    fromHostName_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -867,6 +869,125 @@ public  final class Message extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     queuedReason_ = value.toStringUtf8();
+
+  }
+
+  public static final int FROM_HOST_ID_FIELD_NUMBER = 16;
+  private java.lang.String fromHostId_;
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @return The fromHostId.
+   */
+  @java.lang.Override
+  public java.lang.String getFromHostId() {
+    return fromHostId_;
+  }
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @return The bytes for fromHostId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getFromHostIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(fromHostId_);
+  }
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @param value The fromHostId to set.
+   */
+  private void setFromHostId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    fromHostId_ = value;
+  }
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   */
+  private void clearFromHostId() {
+
+    fromHostId_ = getDefaultInstance().getFromHostId();
+  }
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @param value The bytes for fromHostId to set.
+   */
+  private void setFromHostIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    fromHostId_ = value.toStringUtf8();
+
+  }
+
+  public static final int FROM_HOST_NAME_FIELD_NUMBER = 17;
+  private java.lang.String fromHostName_;
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @return The fromHostName.
+   */
+  @java.lang.Override
+  public java.lang.String getFromHostName() {
+    return fromHostName_;
+  }
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @return The bytes for fromHostName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getFromHostNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(fromHostName_);
+  }
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @param value The fromHostName to set.
+   */
+  private void setFromHostName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    fromHostName_ = value;
+  }
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   */
+  private void clearFromHostName() {
+
+    fromHostName_ = getDefaultInstance().getFromHostName();
+  }
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @param value The bytes for fromHostName to set.
+   */
+  private void setFromHostNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    fromHostName_ = value.toStringUtf8();
 
   }
 
@@ -1846,6 +1967,129 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+     * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+     * </pre>
+     *
+     * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+     * @return The fromHostId.
+     */
+    @java.lang.Override
+    public java.lang.String getFromHostId() {
+      return instance.getFromHostId();
+    }
+    /**
+     * <pre>
+     * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+     * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+     * </pre>
+     *
+     * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+     * @return The bytes for fromHostId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getFromHostIdBytes() {
+      return instance.getFromHostIdBytes();
+    }
+    /**
+     * <pre>
+     * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+     * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+     * </pre>
+     *
+     * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+     * @param value The fromHostId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromHostId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setFromHostId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+     * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+     * </pre>
+     *
+     * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFromHostId() {
+      copyOnWrite();
+      instance.clearFromHostId();
+      return this;
+    }
+    /**
+     * <pre>
+     * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+     * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+     * </pre>
+     *
+     * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+     * @param value The bytes for fromHostId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromHostIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setFromHostIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+     * @return The fromHostName.
+     */
+    @java.lang.Override
+    public java.lang.String getFromHostName() {
+      return instance.getFromHostName();
+    }
+    /**
+     * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+     * @return The bytes for fromHostName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getFromHostNameBytes() {
+      return instance.getFromHostNameBytes();
+    }
+    /**
+     * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+     * @param value The fromHostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromHostName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setFromHostName(value);
+      return this;
+    }
+    /**
+     * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFromHostName() {
+      copyOnWrite();
+      instance.clearFromHostName();
+      return this;
+    }
+    /**
+     * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+     * @param value The bytes for fromHostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFromHostNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setFromHostNameBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -1878,11 +2122,14 @@ public  final class Message extends
             "remoteId_",
             "queued_",
             "queuedReason_",
+            "fromHostId_",
+            "fromHostName_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
-              "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208";
+              "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
+              "\u0208\u0011\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

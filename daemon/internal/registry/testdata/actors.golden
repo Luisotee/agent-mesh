@@ -472,6 +472,7 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/SSHSudo
+  /agentmesh.v1.MeshService/SendCrossRun
   /agentmesh.v1.MeshService/SetBreakGlassKey
   /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetKnowledgeHost

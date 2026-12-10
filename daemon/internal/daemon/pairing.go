@@ -311,6 +311,16 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 	if len(redeemID) > maxRedeemID {
 		return nil, invalid("the redeem id is longer than %d bytes", maxRedeemID)
 	}
+	// A host link carries the other host's own identity (its daemon id and name) so a message it later vouches for
+	// can be checked against it. An older peer sends neither: the pairing still works, and cross-host messages ask
+	// for a re-pair.
+	peerID, peerName := strings.TrimSpace(req.Msg.DaemonId), strings.TrimSpace(req.Msg.HostName)
+	if peerID != "" && !validCrossID(peerID) {
+		return nil, invalid("the other host's daemon id is not a valid id")
+	}
+	if len([]rune(peerName)) > maxHostLabel || strings.ContainsAny(peerName, "\x00\r\n\t") {
+		return nil, invalid("the other host's name is at most %d characters", maxHostLabel)
+	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		rec, err := tx.Pairing(auth.Hash(tok))
 		if errors.Is(err, store.ErrNotFound) {
@@ -343,14 +353,20 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			devID = ids.New("dev", 10)
 		}
 		devTok := auth.NewToken()
-		if err := tx.MarkPairingUsed(rec.Hash, devID, redeemHash(redeemID)); err != nil {
+		// Only a host link's token remembers the peer: a device's token has no host behind it.
+		if rec.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+			peerID, peerName = "", ""
+		}
+		if err := tx.MarkPairingUsed(rec.Hash, devID, redeemHash(redeemID), peerID, peerName); err != nil {
 			return err
 		}
 		if err := tx.PutToken(auth.Hash(devTok), store.TokenRecord{
-			Class:     rec.Class,
-			SubjectID: devID,
-			Name:      name,
-			Owned:     rec.Owned,
+			Class:        rec.Class,
+			SubjectID:    devID,
+			Name:         name,
+			Owned:        rec.Owned,
+			PeerDaemonID: peerID,
+			PeerName:     peerName,
 		}); err != nil {
 			return err
 		}
