@@ -134,7 +134,9 @@ export default {
         const seen = new Set()
         for (const m of all) {
           seen.add(m.session)
-          if (active.has(m.session)) continue
+          const e = active.get(m.session)
+          if (e && e.m.agent === m.agent && e.m.state === m.state) continue
+          if (e) stop(m.session) // same session, another run's row: its channel moved
           try {
             await ctx.session.get({ sessionID: m.session })
           } catch {

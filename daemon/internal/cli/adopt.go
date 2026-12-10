@@ -73,6 +73,14 @@ func withAdoptedIdentity(env Env, state string) Env {
 		if err != nil || f.Pid != p || !proc.Same(p, f.Start) || f.Env[client.TokenEnv] == "" {
 			continue
 		}
+		// A shared OpenCode 2 service is one pid for every session, so a shell in another of its sessions must not act
+		// as the adopted root: the file names its session, and the session's own shell has it in OPENCODE_SESSION_ID
+		// (OpenCode 2 natively, 1.x through the adopt plugin).
+		if f.Session != "" {
+			if s := env.Getenv("OPENCODE_SESSION_ID"); s != "" && s != f.Session {
+				continue
+			}
+		}
 		inner := env.Getenv
 		env.Getenv = func(k string) string {
 			if v := inner(k); v != "" {

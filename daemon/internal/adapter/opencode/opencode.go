@@ -170,6 +170,13 @@ func SessionExists(dbPath, sessionID string) (bool, error) {
 	if sessionInV2(db, sessionID) {
 		return true, nil
 	}
+	var tables int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'session'`).Scan(&tables); err != nil {
+		return false, err
+	}
+	if tables == 0 { // a V2-only database: no 1.x table to look in
+		return false, nil
+	}
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM session WHERE id = ?`, sessionID).Scan(&n); err != nil {
 		return false, err

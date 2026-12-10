@@ -395,7 +395,7 @@ func (d *Daemon) writeAdoptedFile(a *v1.Agent, token string) error {
 			env[k] = v
 		}
 	}
-	b, err := json.Marshal(statedir.AdoptedFile{Pid: int(a.AdoptedPid), Start: a.AdoptedPidStart, Agent: a.Id, Env: env})
+	b, err := json.Marshal(statedir.AdoptedFile{Pid: int(a.AdoptedPid), Start: a.AdoptedPidStart, Agent: a.Id, Session: a.SessionId, Env: env})
 	if err != nil {
 		return err
 	}

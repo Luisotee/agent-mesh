@@ -142,10 +142,11 @@ func ReadInfo(dir string) (Info, error) {
 // the CLI reads to act as that root: the session's process (a pid is only the session's while it started at
 // Start) and the AGENT_MESH_* environment an agent would have been started with.
 type AdoptedFile struct {
-	Pid   int               `json:"pid"`
-	Start uint64            `json:"start"`
-	Agent string            `json:"agent"`
-	Env   map[string]string `json:"env"`
+	Pid     int               `json:"pid"`
+	Start   uint64            `json:"start"`
+	Agent   string            `json:"agent"`
+	Session string            `json:"session,omitempty"` // the session id, so a shell of another session under one shared OpenCode 2 service doesn't take this identity
+	Env     map[string]string `json:"env"`
 }
 
 // ReadAdopted reads the file of an adopted session; not found is os.ErrNotExist.

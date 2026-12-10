@@ -70,7 +70,7 @@ export const AdoptPlugin = async (input) => {
   if (globalThis[FLAG]) return {}
   globalThis[FLAG] = true
 
-  let active = null // { session, agent, ctlDir, timer }
+  let active = null // { session, agent, state, ctlDir, timer }
 
   const publish = (m, ready, session) => {
     try {
@@ -138,7 +138,7 @@ export const AdoptPlugin = async (input) => {
       for (const n of names) take(n)
     }, CMD_POLL_MS)
     if (timer.unref) timer.unref()
-    active = { session: m.session, agent: m.agent, ctlDir, timer }
+    active = { session: m.session, agent: m.agent, state: m.state, ctlDir, timer }
   }
 
   const tick = () => {
@@ -150,7 +150,7 @@ export const AdoptPlugin = async (input) => {
       }
       return
     }
-    if (active && active.session === m.session) return
+    if (active && active.session === m.session && active.agent === m.agent && active.state === m.state) return
     if (active) {
       publish(active, false, "")
       stop()
