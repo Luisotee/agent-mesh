@@ -2118,8 +2118,9 @@ type SpawnAgentRequest struct {
 	// A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
 	// the account's connectors together, so any of them loads all of them and the user's other MCP servers.
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
-	// Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR)
-	// or "root"; empty means the `review.by` setting.
+	// Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR),
+	// "root" (its parent) or "none" (no round: its `done` is not bounced for a PR of its own); empty means the `review.by`
+	// setting.
 	Reviews string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	// A plain agent: the user's own conversation with the CLI, like running it in a terminal (role ROOT, no task, no
 	// plan). The mesh never resets or compacts it, and sends it no root reminders or context hints.
@@ -7889,7 +7890,7 @@ type ApproveAgentRequest struct {
 	Body string `protobuf:"bytes,7,opt,name=body,proto3" json:"body,omitempty"`
 	// Why this tier, recorded on the reopen.
 	Why string `protobuf:"bytes,8,opt,name=why,proto3" json:"why,omitempty"`
-	// Who runs the review rounds of this worker's PR from now on: "worker", "relay" or "root"; empty leaves it as it is.
+	// Who runs the review rounds of this worker's PR from now on: "worker", "relay", "root" or "none"; empty leaves it as it is.
 	Reviews string `protobuf:"bytes,9,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	// Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
 	// kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and

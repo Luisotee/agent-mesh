@@ -595,7 +595,7 @@ type ScheduleTarget struct {
 	About string `protobuf:"bytes,13,opt,name=about,proto3" json:"about,omitempty"`
 	// The user's MCP servers the agent loads (Claude only, with `claude.lean` on).
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
-	// Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+	// Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
 	Reviews string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	// The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
 	// security review. A WORKER schedule only.

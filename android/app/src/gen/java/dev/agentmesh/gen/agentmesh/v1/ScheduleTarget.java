@@ -989,7 +989,7 @@ public  final class ScheduleTarget extends
   private java.lang.String reviews_;
   /**
    * <pre>
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    * </pre>
    *
    * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -1001,7 +1001,7 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    * </pre>
    *
    * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -1014,7 +1014,7 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    * </pre>
    *
    * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -1028,7 +1028,7 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    * </pre>
    *
    * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -1039,7 +1039,7 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    * </pre>
    *
    * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -2175,7 +2175,7 @@ public  final class ScheduleTarget extends
 
     /**
      * <pre>
-     * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+     * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
      * </pre>
      *
      * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -2187,7 +2187,7 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+     * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
      * </pre>
      *
      * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -2200,7 +2200,7 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+     * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
      * </pre>
      *
      * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -2215,7 +2215,7 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+     * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
      * </pre>
      *
      * <code>string reviews = 15 [json_name = "reviews"];</code>
@@ -2228,7 +2228,7 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+     * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
      * </pre>
      *
      * <code>string reviews = 15 [json_name = "reviews"];</code>
