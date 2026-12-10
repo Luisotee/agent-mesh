@@ -64,6 +64,8 @@ func UnixHTTP(socket string, dialTimeout time.Duration) *http.Client {
 type Options struct {
 	// DialTimeout bounds connecting to the socket (default 2 s).
 	DialTimeout time.Duration
+	// Headers are extra HTTP headers sent on every RPC over the local Unix socket (e.g. adopted agy credentials).
+	Headers http.Header
 }
 
 // Token picks the caller's token: AGENT_MESH_TOKEN when set (an agent), else the host's device token.
@@ -96,6 +98,23 @@ func Dial(stateDir, token string, opts Options) (*Conn, error) {
 		socket = info.Socket
 	}
 	hc := UnixHTTP(socket, opts.DialTimeout)
+	interceptors := []connect.Interceptor{auth.ClientToken(token)}
+	if len(opts.Headers) > 0 {
+		hdr := opts.Headers.Clone()
+		interceptors = append(interceptors, connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				for k, vals := range hdr {
+					if req.Header().Get(k) != "" {
+						continue
+					}
+					for _, v := range vals {
+						req.Header().Add(k, v)
+					}
+				}
+				return next(ctx, req)
+			}
+		}))
+	}
 	return &Conn{HTTP: hc, Token: token, Mesh: agentmeshv1connect.NewMeshServiceClient(hc, BaseURL,
-		connect.WithInterceptors(auth.ClientToken(token)))}, nil
+		connect.WithInterceptors(interceptors...))}, nil
 }

@@ -6,6 +6,7 @@ package cli
 
 import (
 	"math"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
@@ -38,8 +40,8 @@ func ancestors() []int {
 }
 
 // adoptableAbove is the nearest process above this one that is a Claude Code session (a record under the Claude
-// config folder, `sessions/<pid>.json`, whose `procStart` is that process's own) or an OpenCode process, and which
-// CLI it is.
+// config folder, `sessions/<pid>.json`, whose `procStart` is that process's own), an OpenCode process, or an
+// Antigravity (`agy`) process, and which CLI it is.
 func adoptableAbove(env Env) (pid int, start uint64, kind string, ok bool) {
 	cfg := map[string]string{"CLAUDE_CONFIG_DIR": env.Getenv("CLAUDE_CONFIG_DIR"), "HOME": env.Getenv("HOME")}
 	table, _ := proc.Table()
@@ -52,12 +54,43 @@ func adoptableAbove(env Env) (pid int, start uint64, kind string, ok bool) {
 			return p, t, claude.Kind, true
 		}
 		for _, in := range table {
-			if in.PID == p && opencode.IsProcess(in.Argv) {
+			if in.PID != p {
+				continue
+			}
+			if opencode.IsProcess(in.Argv) {
 				return p, t, opencode.Kind, true
+			}
+			if agy.IsProcess(in.Argv) {
+				return p, t, agy.Kind, true
 			}
 		}
 	}
 	return 0, 0, "", false
+}
+
+// agyAdoptHeaders collects an agy session's live language-server credentials from env into local Unix-socket HTTP
+// headers. Returns nil unless all three ANTIGRAVITY_* variables are present.
+func agyAdoptHeaders(env Env, includeCwd bool) http.Header {
+	addr := strings.TrimSpace(env.Getenv(agy.EnvLSAddress))
+	csrf := strings.TrimSpace(env.Getenv(agy.EnvCSRFToken))
+	conv := strings.TrimSpace(env.Getenv(agy.EnvConversationID))
+	if addr == "" || csrf == "" || conv == "" {
+		return nil
+	}
+	h := make(http.Header)
+	h.Set(agy.HeaderAddress, addr)
+	h.Set(agy.HeaderCSRF, csrf)
+	h.Set(agy.HeaderConversation, conv)
+	if includeCwd {
+		getwd := env.Getwd
+		if getwd == nil {
+			getwd = os.Getwd
+		}
+		if cwd, err := getwd(); err == nil && cwd != "" {
+			h.Set(agy.HeaderCwd, cwd)
+		}
+	}
+	return h
 }
 
 // withAdoptedIdentity makes a `mesh` run from an adopted session act as that session's root: when no
@@ -92,6 +125,11 @@ func withAdoptedIdentity(env Env, state string) Env {
 			}
 			return ""
 		}
+		// An adopted agy root sends its live credentials on every local mesh command so meshd re-captures them in
+		// memory immediately after a daemon restart (nothing is stored on disk).
+		if h := agyAdoptHeaders(env, false); len(h) > 0 {
+			env.dialHeaders = h
+		}
 		return env
 	}
 	return env
@@ -102,6 +140,9 @@ func withAdoptedIdentity(env Env, state string) Env {
 // a root already needs).
 func identityFor(args []string, env Env, state string) Env {
 	if len(args) > 0 && args[0] == "adopt" {
+		if h := agyAdoptHeaders(env, true); len(h) > 0 {
+			env.dialHeaders = h
+		}
 		return env
 	}
 	return withAdoptedIdentity(env, state)

@@ -156,6 +156,7 @@ func (d *Daemon) stopRetiredProcess(ctx context.Context, agentID string) error {
 	_ = os.Remove(d.leanMCPFile(agentID))
 	ctx = context.WithoutCancel(ctx)
 	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil && isAdopted(a) {
+		d.agyCreds.Delete(agentID)
 		_ = os.Remove(d.paths.Adopted(int(a.AdoptedPid))) // its token is revoked: the file names nothing
 		d.removeAdoptMarker(int(a.AdoptedPid), a.AdoptedPidStart)
 	}
