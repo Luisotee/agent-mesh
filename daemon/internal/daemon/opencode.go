@@ -189,7 +189,9 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 		d.rt.openCode.prices = prices
 		d.rt.openCode.windows = windows
 		for m, w := range d.rt.openCode.goCatalog {
-			d.rt.openCode.prices[m] = goPrice{in: w.In, out: w.Out, cacheRead: w.Cache, hasCache: w.HasCache}
+			p := d.rt.openCode.prices[m]
+			p.in, p.out, p.cacheRead, p.hasCache = w.In, w.Out, w.Cache, w.HasCache
+			d.rt.openCode.prices[m] = p
 			if w.Context > 0 {
 				d.rt.openCode.windows[m] = w.Context
 			}

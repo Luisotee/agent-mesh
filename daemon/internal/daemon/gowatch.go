@@ -375,7 +375,9 @@ func (d *Daemon) mergeGoCatalog(models map[string]goWatched) {
 		d.rt.openCode.windows = map[string]int{}
 	}
 	for m, w := range models {
-		d.rt.openCode.prices[m] = goPrice{in: w.In, out: w.Out, cacheRead: w.Cache, hasCache: w.HasCache}
+		p := d.rt.openCode.prices[m]
+		p.in, p.out, p.cacheRead, p.hasCache = w.In, w.Out, w.Cache, w.HasCache
+		d.rt.openCode.prices[m] = p
 		if w.Context > 0 {
 			d.rt.openCode.windows[m] = w.Context
 		}
