@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,9 +21,11 @@ import (
 	"unicode"
 
 	"connectrpc.com/connect"
+	"golang.org/x/crypto/nacl/box"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -69,6 +72,9 @@ func redactForms(value []byte) []string {
 		add(hex.EncodeToString(f))
 		add(strings.ToUpper(hex.EncodeToString(f)))
 		add(jsonInner(string(f)))
+		add(reverseStr(string(f)))
+		add(url.QueryEscape(string(f)))
+		add(url.PathEscape(string(f)))
 	}
 	if bytes.ContainsRune(value, '\n') {
 		for _, l := range strings.Split(string(value), "\n") {
@@ -86,6 +92,15 @@ func redactForms(value []byte) []string {
 
 func newRedactor(name string, value []byte) *redactor {
 	return newRedactorForms(name, redactForms(value))
+}
+
+// reverseStr reverses s (the cheap extra form of a value a program may print).
+func reverseStr(s string) string {
+	r := []rune(s)
+	for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
+		r[i], r[j] = r[j], r[i]
+	}
+	return string(r)
 }
 
 // newRedactorForms replaces each form (longest first) by `[secret:<name>]`.
@@ -156,7 +171,9 @@ func (s *brokerSink) emit(b []byte) error {
 }
 
 // RunWithSecret runs an allowlisted program with a secret and streams its redacted output. On a host that is not the
-// home it is forwarded: the program runs at the home, from a scratch dir of its own.
+// home it is forwarded, unless the secret's run_on names this host and the program is allowed: then it runs here,
+// with the value released per run, sealed to a one-run key. The program runs at the home from a scratch dir of its
+// own, or here in the caller's working directory.
 func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunWithSecretRequest], stream *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	m := req.Msg
 	r := d.store.Read(ctx)
@@ -168,6 +185,14 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	local, ref, err := d.homeFor(ctx, r)
 	if err != nil {
 		return err
+	}
+	if !local && ref.held == nil {
+		if run, ok, ferr := d.localSecretRun(ctx, r, who, name, m); ferr != nil {
+			return ferr
+		} else if ok {
+			return d.runBrokered(ctx, stream, *run, who)
+		}
+		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
 	}
 	if !local {
 		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
@@ -203,7 +228,105 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 			return invalid("an argument holds a NUL byte")
 		}
 	}
-	timeout := d.runTimeout(r)
+	return d.runBrokered(ctx, stream, brokerRun{name: name, prog: prog, argv: m.Argv, inputs: m.Inputs,
+		kind: info.Kind, injectAs: info.InjectAs, env: info.Env, value: value,
+		dir: "", timeout: d.runTimeout(r), path: "/usr/local/bin:/usr/bin:/bin"}, who)
+}
+
+// localSecretRun fetches the secret's policy and value from the home and builds a local run, when the secret's
+// run_on names this host and the program is allowed. It returns ok=false when the run must be forwarded to the home
+// instead. A lease never runs locally: its host is not owned and could never receive the value.
+func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller, name string, m *v1.RunWithSecretRequest) (*brokerRun, bool, error) {
+	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
+		return nil, false, invalid("give the program and its arguments after --")
+	}
+	prog := m.Argv[0]
+	if !filepath.IsAbs(prog) {
+		// The home refuses a relative program; forward so the error stays the home's.
+		return nil, false, nil
+	}
+	var info *v1.SecretInfo
+	_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(&v1.ListSecretsRequest{Name: name, Kind: who.kind}))
+		if err != nil {
+			return err
+		}
+		if len(resp.Msg.Secrets) > 0 {
+			info = resp.Msg.Secrets[0]
+		}
+		return nil
+	})
+	if ferr != nil {
+		return nil, false, ferr
+	}
+	if info == nil || !slices.Contains(info.RunOn, d.daemonID) || !slices.Contains(info.Allow, prog) {
+		return nil, false, nil
+	}
+	if info.Kind == "ssh_key" || info.Kind == "sudo" {
+		return nil, false, nil
+	}
+	if info.InjectAs == "" {
+		return nil, false, nil
+	}
+	pub, priv, err := box.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, false, err
+	}
+	var rel *v1.ReleaseSecretResponse
+	_, ferr = d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		resp, err := c.Mesh.ReleaseSecret(ctx, connect.NewRequest(&v1.ReleaseSecretRequest{Name: name, Program: prog,
+			OnBehalfOf: who.name, Kind: who.kind, RecipientKey: pub[:]}))
+		if err != nil {
+			return err
+		}
+		rel = resp.Msg
+		return nil
+	})
+	if ferr != nil {
+		return nil, false, ferr
+	}
+	plain, ok := box.OpenAnonymous(nil, rel.SealedValue, pub, priv)
+	wipeBytes(rel.SealedValue)
+	clearPub := *pub
+	wipeBytes(clearPub[:])
+	clearPriv := *priv
+	wipeBytes(clearPriv[:])
+	if !ok {
+		return nil, false, errors.New("the home's answer did not open")
+	}
+	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)
+	return &brokerRun{name: name, prog: prog, argv: m.Argv, inputs: m.Inputs,
+		kind: rel.Kind, injectAs: rel.InjectAs, env: rel.Env, value: secretValue{b: plain},
+		dir: strings.TrimSpace(m.Dir), timeout: d.runTimeout(r),
+		path: filepath.Dir(prog) + ":/usr/local/bin:/usr/bin:/bin"}, true, nil
+}
+
+// brokerRun is one program run with a secret: the value stays in the run's goroutine and is wiped at the end.
+type brokerRun struct {
+	name     string
+	prog     string
+	argv     []string
+	inputs   []*v1.SecretInput
+	kind     string
+	injectAs string
+	env      []string
+	value    secretValue
+	dir      string // the working directory; empty means the scratch dir
+	timeout  time.Duration
+	path     string // the PATH the program gets
+}
+
+// runBrokered runs the program with the secret and streams its redacted output. The home calls it with dir "" (the
+// scratch, as before) and no path prefix; a host the secret may run on calls it with the caller's working directory.
+func (d *Daemon) runBrokered(ctx context.Context, stream *connect.ServerStream[v1.RunWithSecretResponse], run brokerRun, who kcaller) error {
+	name, prog, value := run.name, run.prog, run.value
+	defer value.wipe()
+	for _, a := range run.argv {
+		if strings.ContainsRune(a, 0) {
+			return invalid("an argument holds a NUL byte")
+		}
+	}
+	timeout := run.timeout
 	// The home's own timeout goes first: a host that forwards the run waits that long plus a margin, not its own
 	// (a home with a longer timeout must not be cut early by the caller).
 	if err := stream.Send(&v1.RunWithSecretResponse{TimeoutSeconds: int32(timeout / time.Second)}); err != nil {
@@ -215,31 +338,45 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		return err
 	}
 	defer os.RemoveAll(scratch)
-	env := []string{"HOME=" + scratch, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
-	if len(m.Inputs) > 0 {
+	dir := scratch
+	if run.dir != "" {
+		if !filepath.IsAbs(run.dir) {
+			return invalid("the working directory must be absolute")
+		}
+		if fi, serr := os.Stat(run.dir); serr != nil || !fi.IsDir() {
+			return invalid("the working directory %q does not exist", run.dir)
+		}
+		dir = run.dir
+	}
+	path := run.path
+	if path == "" {
+		path = "/usr/local/bin:/usr/bin:/bin"
+	}
+	env := []string{"HOME=" + scratch, "PATH=" + path, "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
+	if len(run.inputs) > 0 {
 		in := filepath.Join(scratch, brokerInputsDir)
 		if err := os.Mkdir(in, 0o700); err != nil {
 			return err
 		}
-		if err := writeInputs(in, m.Inputs); err != nil {
+		if err := writeInputs(in, run.inputs); err != nil {
 			return err
 		}
-		paths := make([]string, 0, len(m.Inputs))
-		for _, f := range m.Inputs {
+		paths := make([]string, 0, len(run.inputs))
+		for _, f := range run.inputs {
 			paths = append(paths, filepath.Join(in, strings.TrimSpace(f.GetName())))
 		}
 		env = append(env, brokerInputsEnv+"="+strings.Join(paths, "\n"))
 	}
-	env = append(env, info.Env...)
-	switch info.Kind {
+	env = append(env, run.env...)
+	switch run.kind {
 	case "file":
 		p := filepath.Join(scratch, "secret")
 		if err := os.WriteFile(p, value.expose(), 0o600); err != nil {
 			return err
 		}
-		env = append(env, info.InjectAs+"="+p)
+		env = append(env, run.injectAs+"="+p)
 	default:
-		env = append(env, info.InjectAs+"="+string(value.expose()))
+		env = append(env, run.injectAs+"="+string(value.expose()))
 	}
 
 	rctx, cancel := context.WithTimeout(ctx, timeout)
@@ -254,9 +391,9 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		stopMu.Unlock()
 		cancel()
 	}
-	cmd := exec.CommandContext(rctx, prog, m.Argv[1:]...)
+	cmd := exec.CommandContext(rctx, prog, run.argv[1:]...)
 	cmd.Env = env
-	cmd.Dir = scratch
+	cmd.Dir = dir
 	group := proc.Isolate(cmd, false)
 	defer group.Close()
 	cmd.Cancel = group.Kill

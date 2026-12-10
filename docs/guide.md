@@ -123,6 +123,10 @@ Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server 
 
 **A way back in.** `mesh ssh` signs its login at your home server through the relay, so an agent that stops the home or breaks the relay would cut the connection it needs to undo that. `mesh break-glass add --host <host>` puts a key of this machine on that host, proves it logs in, and keeps it as a fallback used only when the home can't be reached (you get a notice when it is). Until one logs in, `mesh ssh` refuses a command that stops, restarts or masks agent-mesh on that host, or powers it off, and says how to add one. Pairing a device also survives a lost reply: if the answer to a pairing link never arrived, the same device can redeem it again, and nobody else can.
 
+## Use a secret on the host you work on
+
+By default `mesh secret run` runs the program on the home host that holds your secrets. When the program must run where you work (a deploy tool with its config there, for example), the agent asks once: `mesh secret request --name <secret> --program <absolute path> --inject-as <VARIABLE> --why <one line>`. You approve it with `mesh secret approve --id <id>` on the home host, or the Approve button in the desktop app's Settings › Knowledge list, and from then on `mesh secret run <secret> -- <program> …` runs it on that host, in the current directory, with the value kept out of transcripts, logs and disk. Take the host off the secret's list (the "Hosts it may also run on" field, or `mesh secret policy --run-on`), un-own its link, or delete the secret to stop it; it takes effect at the next run.
+
 ## Notifications
 
 The host decides what is worth a ping, once, for every app: an agent **stuck** on something only you can answer (a plan, a question, a permission, a lead in error), and an agent that **answered** a question you asked. The desktop shows a native notification and a tray badge; the Android app gets a push even when it is closed, through UnifiedPush (an ntfy app pointed at your own ntfy server or ntfy.sh). Which events notify is a host setting (`app.notify.events`).

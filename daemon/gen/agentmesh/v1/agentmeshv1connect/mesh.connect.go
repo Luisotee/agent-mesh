@@ -379,6 +379,15 @@ const (
 	// MeshServiceRunWithSecretProcedure is the fully-qualified name of the MeshService's RunWithSecret
 	// RPC.
 	MeshServiceRunWithSecretProcedure = "/agentmesh.v1.MeshService/RunWithSecret"
+	// MeshServiceReleaseSecretProcedure is the fully-qualified name of the MeshService's ReleaseSecret
+	// RPC.
+	MeshServiceReleaseSecretProcedure = "/agentmesh.v1.MeshService/ReleaseSecret"
+	// MeshServiceRequestSecretUseProcedure is the fully-qualified name of the MeshService's
+	// RequestSecretUse RPC.
+	MeshServiceRequestSecretUseProcedure = "/agentmesh.v1.MeshService/RequestSecretUse"
+	// MeshServiceDecideSecretUseProcedure is the fully-qualified name of the MeshService's
+	// DecideSecretUse RPC.
+	MeshServiceDecideSecretUseProcedure = "/agentmesh.v1.MeshService/DecideSecretUse"
 	// MeshServiceAddBreakGlassProcedure is the fully-qualified name of the MeshService's AddBreakGlass
 	// RPC.
 	MeshServiceAddBreakGlassProcedure = "/agentmesh.v1.MeshService/AddBreakGlass"
@@ -882,6 +891,12 @@ type MeshServiceClient interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error)
+	// Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
+	// Ask the user to allow a program, on a host, to use a secret.
+	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
+	// Approve or decline a pending secret use request. Only a device of the home host.
+	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -1819,6 +1834,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		releaseSecret: connect.NewClient[v1.ReleaseSecretRequest, v1.ReleaseSecretResponse](
+			httpClient,
+			baseURL+MeshServiceReleaseSecretProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ReleaseSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		requestSecretUse: connect.NewClient[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse](
+			httpClient,
+			baseURL+MeshServiceRequestSecretUseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RequestSecretUse")),
+			connect.WithClientOptions(opts...),
+		),
+		decideSecretUse: connect.NewClient[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse](
+			httpClient,
+			baseURL+MeshServiceDecideSecretUseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DecideSecretUse")),
+			connect.WithClientOptions(opts...),
+		),
 		addBreakGlass: connect.NewClient[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse](
 			httpClient,
 			baseURL+MeshServiceAddBreakGlassProcedure,
@@ -2194,6 +2227,9 @@ type meshServiceClient struct {
 	sSHPublicKey          *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
 	sSHSign               *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
 	runWithSecret         *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
+	releaseSecret         *connect.Client[v1.ReleaseSecretRequest, v1.ReleaseSecretResponse]
+	requestSecretUse      *connect.Client[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse]
+	decideSecretUse       *connect.Client[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse]
 	addBreakGlass         *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
 	listBreakGlass        *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
 	checkBreakGlass       *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
@@ -2915,6 +2951,21 @@ func (c *meshServiceClient) RunWithSecret(ctx context.Context, req *connect.Requ
 	return c.runWithSecret.CallServerStream(ctx, req)
 }
 
+// ReleaseSecret calls agentmesh.v1.MeshService.ReleaseSecret.
+func (c *meshServiceClient) ReleaseSecret(ctx context.Context, req *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error) {
+	return c.releaseSecret.CallUnary(ctx, req)
+}
+
+// RequestSecretUse calls agentmesh.v1.MeshService.RequestSecretUse.
+func (c *meshServiceClient) RequestSecretUse(ctx context.Context, req *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error) {
+	return c.requestSecretUse.CallUnary(ctx, req)
+}
+
+// DecideSecretUse calls agentmesh.v1.MeshService.DecideSecretUse.
+func (c *meshServiceClient) DecideSecretUse(ctx context.Context, req *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error) {
+	return c.decideSecretUse.CallUnary(ctx, req)
+}
+
 // AddBreakGlass calls agentmesh.v1.MeshService.AddBreakGlass.
 func (c *meshServiceClient) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {
 	return c.addBreakGlass.CallUnary(ctx, req)
@@ -3513,6 +3564,12 @@ type MeshServiceHandler interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error
+	// Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
+	// Ask the user to allow a program, on a host, to use a secret.
+	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
+	// Approve or decline a pending secret use request. Only a device of the home host.
+	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -4446,6 +4503,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceReleaseSecretHandler := connect.NewUnaryHandler(
+		MeshServiceReleaseSecretProcedure,
+		svc.ReleaseSecret,
+		connect.WithSchema(meshServiceMethods.ByName("ReleaseSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRequestSecretUseHandler := connect.NewUnaryHandler(
+		MeshServiceRequestSecretUseProcedure,
+		svc.RequestSecretUse,
+		connect.WithSchema(meshServiceMethods.ByName("RequestSecretUse")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDecideSecretUseHandler := connect.NewUnaryHandler(
+		MeshServiceDecideSecretUseProcedure,
+		svc.DecideSecretUse,
+		connect.WithSchema(meshServiceMethods.ByName("DecideSecretUse")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceAddBreakGlassHandler := connect.NewUnaryHandler(
 		MeshServiceAddBreakGlassProcedure,
 		svc.AddBreakGlass,
@@ -4954,6 +5029,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSSHSignHandler.ServeHTTP(w, r)
 		case MeshServiceRunWithSecretProcedure:
 			meshServiceRunWithSecretHandler.ServeHTTP(w, r)
+		case MeshServiceReleaseSecretProcedure:
+			meshServiceReleaseSecretHandler.ServeHTTP(w, r)
+		case MeshServiceRequestSecretUseProcedure:
+			meshServiceRequestSecretUseHandler.ServeHTTP(w, r)
+		case MeshServiceDecideSecretUseProcedure:
+			meshServiceDecideSecretUseHandler.ServeHTTP(w, r)
 		case MeshServiceAddBreakGlassProcedure:
 			meshServiceAddBreakGlassHandler.ServeHTTP(w, r)
 		case MeshServiceListBreakGlassProcedure:
@@ -5583,6 +5664,18 @@ func (UnimplementedMeshServiceHandler) SSHSign(context.Context, *connect.Request
 
 func (UnimplementedMeshServiceHandler) RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RunWithSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReleaseSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RequestSecretUse is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DecideSecretUse is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {

@@ -1829,6 +1829,39 @@ service MeshService {
     };
   }
 
+  // Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+  rpc ReleaseSecret(ReleaseSecretRequest) returns (ReleaseSecretResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      cli: "secret-release"
+      summary: "Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd)"
+    };
+  }
+
+  // Ask the user to allow a program, on a host, to use a secret.
+  rpc RequestSecretUse(RequestSecretUseRequest) returns (RequestSecretUseResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "secret-request"
+      summary: "Ask the user to allow a program on a host to use a secret"
+    };
+  }
+
+  // Approve or decline a pending secret use request. Only a device of the home host.
+  rpc DecideSecretUse(DecideSecretUseRequest) returns (DecideSecretUseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "secret-approve"
+      summary: "Approve or decline a pending secret use request"
+    };
+  }
+
   // Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
   // `mesh ssh` still gets in when the home or its relay is down.
   rpc AddBreakGlass(AddBreakGlassRequest) returns (AddBreakGlassResponse) {

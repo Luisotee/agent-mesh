@@ -258,7 +258,8 @@ func boundTo(h *v1.KnowledgeHost) string {
 }
 
 // secretView is a secret's metadata as an RPC shows it: whether an ssh key is still confirmed for its host is read
-// from the host's entry now.
+// from the host's entry now, and the run_on host names are filled in (an id no longer found shows as "<id> (gone)").
+
 func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 	out := proto.Clone(info).(*v1.SecretInfo)
 	if info.SshHost != "" {
@@ -270,6 +271,7 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 			out.SshConfirmed = named == info.Name && boundTo(h) == info.BoundTo
 		}
 	}
+	out.RunOnNames = runOnNames(r, out.RunOn)
 	return out
 }
 
@@ -323,6 +325,20 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	}
 	if name != "" && len(out.Secrets) == 0 {
 		return nil, notFound("no secret %q (`mesh secret list`)", name)
+	}
+	if a := auth.ActorFrom(ctx); a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
+		if local, _, lerr := d.knowledgeHome(r); lerr == nil && local {
+			d.secretReqMu.Lock()
+			for _, q := range d.secretReqs {
+				if name != "" && q.name != name {
+					continue
+				}
+				out.Requests = append(out.Requests, &v1.SecretUseRequest{Id: q.id, Name: q.name,
+					Program: q.program, InjectAs: q.injectAs, Env: q.env, Why: q.why, By: q.by,
+					HostName: q.hostName, At: tsOf(q.at)})
+			}
+			d.secretReqMu.Unlock()
+		}
 	}
 	return connect.NewResponse(out), nil
 }
@@ -513,7 +529,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			// A replacement keeps what the user said may use it, unless it is another kind of secret, or another ssh
 			// key (the confirmation was for the old one).
 			if old.Kind == kind {
-				info.Env, info.InjectAs, info.Allow, info.Kinds = old.Env, old.InjectAs, old.Allow, old.Kinds
+				info.Env, info.InjectAs, info.Allow, info.Kinds, info.RunOn = old.Env, old.InjectAs, old.Allow, old.Kinds, old.RunOn
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
 				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home. It
 				// keeps the host it was for, unbound, so an app can offer to confirm it again in one step.
@@ -684,6 +700,10 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 	if err := checkLine("about", m.About, 255); err != nil {
 		return nil, err
 	}
+	runOn, err := resolveRunOn(d.store.Read(ctx), m.RunOn)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.SetSecretPolicyResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetSecretPolicyProcedure, out, func(t *store.Tx) error {
 		info, err := t.Reader.GetSecretInfo(name)
@@ -699,11 +719,14 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		if info.Kind == "sudo" && (len(allow) > 0 || inject != "" || len(env) > 0) {
 			return invalid("a sudo password is used by `mesh ssh --sudo` on the host it is confirmed for: it has no programs, variables or inject_as")
 		}
+		if (info.Kind == "ssh_key" || info.Kind == "sudo") && (len(runOn) > 0 || len(m.RunOn) > 0) {
+			return invalid("an ssh key or a sudo password is used on the home host only: it has no run_on")
+		}
 		if (info.Kind == "ssh_key" || info.Kind == "sudo") && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
 			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds
 		}
-		info.Allow, info.Env, info.InjectAs, info.Kinds = allow, env, inject, kinds
+		info.Allow, info.Env, info.InjectAs, info.Kinds, info.RunOn = allow, env, inject, kinds, runOn
 		if m.About != "" {
 			info.About = strings.TrimSpace(m.About)
 		}

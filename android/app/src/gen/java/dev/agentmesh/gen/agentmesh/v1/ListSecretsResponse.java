@@ -16,6 +16,7 @@ public  final class ListSecretsResponse extends
     ListSecretsResponseOrBuilder {
   private ListSecretsResponse() {
     secrets_ = emptyProtobufList();
+    requests_ = emptyProtobufList();
   }
   public static final int SECRETS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretInfo> secrets_;
@@ -109,6 +110,144 @@ public  final class ListSecretsResponse extends
   private void removeSecrets(int index) {
     ensureSecretsIsMutable();
     secrets_.remove(index);
+  }
+
+  public static final int REQUESTS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> requests_;
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> getRequestsList() {
+    return requests_;
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.SecretUseRequestOrBuilder> 
+      getRequestsOrBuilderList() {
+    return requests_;
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  @java.lang.Override
+  public int getRequestsCount() {
+    return requests_.size();
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.SecretUseRequest getRequests(int index) {
+    return requests_.get(index);
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.SecretUseRequestOrBuilder getRequestsOrBuilder(
+      int index) {
+    return requests_.get(index);
+  }
+  private void ensureRequestsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> tmp = requests_;
+    if (!tmp.isModifiable()) {
+      requests_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void setRequests(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRequestsIsMutable();
+    requests_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void addRequests(dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRequestsIsMutable();
+    requests_.add(value);
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void addRequests(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRequestsIsMutable();
+    requests_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void addAllRequests(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> values) {
+    ensureRequestsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, requests_);
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void clearRequests() {
+    requests_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  private void removeRequests(int index) {
+    ensureRequestsIsMutable();
+    requests_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListSecretsResponse parseFrom(
@@ -310,6 +449,156 @@ public  final class ListSecretsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> getRequestsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRequestsList());
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    @java.lang.Override
+    public int getRequestsCount() {
+      return instance.getRequestsCount();
+    }/**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.SecretUseRequest getRequests(int index) {
+      return instance.getRequests(index);
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder setRequests(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+      copyOnWrite();
+      instance.setRequests(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder setRequests(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRequests(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder addRequests(dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+      copyOnWrite();
+      instance.addRequests(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder addRequests(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest value) {
+      copyOnWrite();
+      instance.addRequests(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder addRequests(
+        dev.agentmesh.gen.agentmesh.v1.SecretUseRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.addRequests(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder addRequests(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretUseRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.addRequests(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder addAllRequests(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> values) {
+      copyOnWrite();
+      instance.addAllRequests(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder clearRequests() {
+      copyOnWrite();
+      instance.clearRequests();
+      return this;
+    }
+    /**
+     * <pre>
+     * The pending use requests, filled only for a device of the home host.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+     */
+    public Builder removeRequests(int index) {
+      copyOnWrite();
+      instance.removeRequests(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListSecretsResponse)
   }
   @java.lang.Override
@@ -328,9 +617,12 @@ public  final class ListSecretsResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "secrets_",
             dev.agentmesh.gen.agentmesh.v1.SecretInfo.class,
+            "requests_",
+            dev.agentmesh.gen.agentmesh.v1.SecretUseRequest.class,
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u001b\u0002\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

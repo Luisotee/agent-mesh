@@ -28,6 +28,7 @@ public  final class SetSecretPolicyRequest extends
     kinds_ = emptyProtobufList();
     sshHost_ = "";
     about_ = "";
+    runOn_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -128,7 +129,7 @@ public  final class SetSecretPolicyRequest extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> allow_;
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -140,7 +141,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -152,7 +153,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -165,7 +166,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -187,7 +188,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -202,7 +203,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -216,7 +217,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -230,7 +231,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -240,7 +241,7 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -661,6 +662,144 @@ public  final class SetSecretPolicyRequest extends
 
   }
 
+  public static final int RUN_ON_FIELD_NUMBER = 9;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> runOn_;
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @return A list containing the runOn.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getRunOnList() {
+    return runOn_;
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @return The count of runOn.
+   */
+  @java.lang.Override
+  public int getRunOnCount() {
+    return runOn_.size();
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getRunOn(int index) {
+    return runOn_.get(index);
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the runOn at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunOnBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        runOn_.get(index));
+  }
+  private void ensureRunOnIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        runOn_;  if (!tmp.isModifiable()) {
+      runOn_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param index The index to set the value at.
+   * @param value The runOn to set.
+   */
+  private void setRunOn(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnIsMutable();
+    runOn_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param value The runOn to add.
+   */
+  private void addRunOn(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnIsMutable();
+    runOn_.add(value);
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param values The runOn to add.
+   */
+  private void addAllRunOn(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureRunOnIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, runOn_);
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   */
+  private void clearRunOn() {
+    runOn_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param value The bytes of the runOn to add.
+   */
+  private void addRunOnBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureRunOnIsMutable();
+    runOn_.add(value.toStringUtf8());
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -862,7 +1001,7 @@ public  final class SetSecretPolicyRequest extends
 
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -876,7 +1015,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -888,7 +1027,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -901,7 +1040,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -915,7 +1054,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -931,7 +1070,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -946,7 +1085,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -961,7 +1100,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -974,7 +1113,7 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * Absolute paths of the programs that may be run with the secret on the home host.
+     * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
      * </pre>
      *
      * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -1400,6 +1539,143 @@ public  final class SetSecretPolicyRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @return A list containing the runOn.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getRunOnList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRunOnList());
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @return The count of runOn.
+     */
+    @java.lang.Override
+    public int getRunOnCount() {
+      return instance.getRunOnCount();
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param index The index of the element to return.
+     * @return The runOn at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getRunOn(int index) {
+      return instance.getRunOn(index);
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the runOn at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunOnBytes(int index) {
+      return instance.getRunOnBytes(index);
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param index The index to set the value at.
+     * @param value The runOn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunOn(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setRunOn(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param value The runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOn(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addRunOn(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param values The runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllRunOn(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllRunOn(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunOn() {
+      copyOnWrite();
+      instance.clearRunOn();
+      return this;
+    }
+    /**
+     * <pre>
+     * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+     * like allow). Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+     * @param value The bytes of the runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOnBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addRunOnBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetSecretPolicyRequest)
   }
   @java.lang.Override
@@ -1425,10 +1701,11 @@ public  final class SetSecretPolicyRequest extends
             "kinds_",
             "sshHost_",
             "about_",
+            "runOn_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0003\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u021a\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u0208\b\u0208";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0004\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u021a\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u0208\b\u0208\t\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -79,6 +79,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/RequestPermission
+  /agentmesh.v1.MeshService/RequestSecretUse
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
   /agentmesh.v1.MeshService/ResolveModel
@@ -155,6 +156,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
+  /agentmesh.v1.MeshService/RequestSecretUse
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
@@ -259,6 +261,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteAgent
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
@@ -346,6 +349,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ReopenRecording
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/RequestBacklogStart
+  /agentmesh.v1.MeshService/RequestSecretUse
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
   /agentmesh.v1.MeshService/ResolveModel
@@ -464,7 +468,9 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/MintLease
+  /agentmesh.v1.MeshService/ReleaseSecret
   /agentmesh.v1.MeshService/RenewLease
+  /agentmesh.v1.MeshService/RequestSecretUse
   /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RevertKnowledge
   /agentmesh.v1.MeshService/RevokeLease

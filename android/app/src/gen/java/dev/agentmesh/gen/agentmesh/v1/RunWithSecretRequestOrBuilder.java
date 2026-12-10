@@ -120,4 +120,24 @@ public interface RunWithSecretRequestOrBuilder extends
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
    */
   int getInputsCount();
+
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  java.lang.String getDir();
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  com.google.protobuf.ByteString
+      getDirBytes();
 }

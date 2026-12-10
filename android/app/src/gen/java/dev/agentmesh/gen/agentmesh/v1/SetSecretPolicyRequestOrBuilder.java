@@ -35,7 +35,7 @@ public interface SetSecretPolicyRequestOrBuilder extends
 
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -45,7 +45,7 @@ public interface SetSecretPolicyRequestOrBuilder extends
       getAllowList();
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -54,7 +54,7 @@ public interface SetSecretPolicyRequestOrBuilder extends
   int getAllowCount();
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -64,7 +64,7 @@ public interface SetSecretPolicyRequestOrBuilder extends
   java.lang.String getAllow(int index);
   /**
    * <pre>
-   * Absolute paths of the programs that may be run with the secret on the home host.
+   * Absolute paths of the programs that may be run with the secret on the home host, or a host in run_on.
    * </pre>
    *
    * <code>repeated string allow = 3 [json_name = "allow"];</code>
@@ -193,4 +193,49 @@ public interface SetSecretPolicyRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @return A list containing the runOn.
+   */
+  java.util.List<java.lang.String>
+      getRunOnList();
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @return The count of runOn.
+   */
+  int getRunOnCount();
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  java.lang.String getRunOn(int index);
+  /**
+   * <pre>
+   * Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
+   * like allow). Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>repeated string run_on = 9 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  com.google.protobuf.ByteString
+      getRunOnBytes(int index);
 }

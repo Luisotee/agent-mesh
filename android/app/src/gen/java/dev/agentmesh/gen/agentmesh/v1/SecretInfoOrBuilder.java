@@ -119,7 +119,7 @@ public interface SecretInfoOrBuilder extends
 
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -129,7 +129,7 @@ public interface SecretInfoOrBuilder extends
       getAllowList();
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -138,7 +138,7 @@ public interface SecretInfoOrBuilder extends
   int getAllowCount();
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -148,7 +148,7 @@ public interface SecretInfoOrBuilder extends
   java.lang.String getAllow(int index);
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -354,4 +354,90 @@ public interface SecretInfoOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPublicKeyBytes();
+
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @return A list containing the runOn.
+   */
+  java.util.List<java.lang.String>
+      getRunOnList();
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @return The count of runOn.
+   */
+  int getRunOnCount();
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  java.lang.String getRunOn(int index);
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  com.google.protobuf.ByteString
+      getRunOnBytes(int index);
+
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @return A list containing the runOnNames.
+   */
+  java.util.List<java.lang.String>
+      getRunOnNamesList();
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @return The count of runOnNames.
+   */
+  int getRunOnNamesCount();
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param index The index of the element to return.
+   * @return The runOnNames at the given index.
+   */
+  java.lang.String getRunOnNames(int index);
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param index The index of the element to return.
+   * @return The runOnNames at the given index.
+   */
+  com.google.protobuf.ByteString
+      getRunOnNamesBytes(int index);
 }
