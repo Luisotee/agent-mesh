@@ -218,7 +218,7 @@ func (d *Daemon) undoOpenCode(ctx context.Context, a *v1.Agent, dbPath string, u
 			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s did not take the /undo of message %s (%d of %d): check its terminal", a.Name, undo[steps-i], i, steps))
 		}
 		if !d.clearInputBox(ctx, a) {
-			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s's input box could not be cleared after /undo: clear it in its terminal, then retry", a.Name))
+			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s's input box could not be cleared after /undo, and the undo is staged: clear it in its terminal, then /redo (or type a prompt to keep the undo) before rewinding again", a.Name))
 		}
 	}
 	return nil

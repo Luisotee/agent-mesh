@@ -318,7 +318,7 @@ export const MeshPlugin = async (input) => {
     }
     if (state(sessionID).child) return // a subagent's turn is not the agent's
     if (type === "session.compacted") {
-      remind(sessionID).catch(() => {})
+      remind(sessionID)
       return
     }
     const status = props.status
