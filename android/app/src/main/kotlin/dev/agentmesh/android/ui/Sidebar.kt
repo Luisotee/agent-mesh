@@ -622,8 +622,8 @@ private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a
                 // The lead's model and effort, short ("Opus 5.5 · high"), so the run says what it runs on.
                 if (lead != null) Text(modelLine(lead), Modifier.testTag("lead-model-${r.run.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HelperIcons(r.helpers, waits, skewMs) { h -> a.openAgent(r.hostId, h.id, Tab.Chat) }
             if (lead != null) VendorIcon(lead.kind, lead.model, size = 16.dp)
+            HelperIcons(r.helpers, waits, skewMs) { h -> a.openAgent(r.hostId, h.id, Tab.Chat) }
         }
         // Held down, a run offers what a run can do, and its lead what an agent can. A read-only device sees only what reads.
         DropdownMenu(menu, { menu = false }) {
@@ -677,8 +677,8 @@ private fun WorkerItem(hostId: String, w: WorkerRow, repo: String, depth: Int, c
             Text(agent.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (w.elsewhere) Chip(dev.agentmesh.android.derive.repoName(agent.repo))
         }
-        HelperIcons(w.helpers, waits, skewMs) { h -> a.openAgent(hostId, h.id, Tab.Chat) }
         VendorIcon(agent.kind, agent.model, size = 14.dp)
+        HelperIcons(w.helpers, waits, skewMs) { h -> a.openAgent(hostId, h.id, Tab.Chat) }
     }
     DropdownMenu(menu, { menu = false }) { AgentMenuItems(hostId, agent, canAct, a) { menu = false } }
     }

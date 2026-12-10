@@ -13,11 +13,11 @@ private fun working(a: Agent) = a.state == AgentState.AGENT_STATE_WORKING || a.s
 /** A helper working now, with the clock skew of the host it is on. */
 data class BackgroundHelper(val hostId: String, val agent: Agent, val skewMs: Long)
 
-/** Every asker and reviewer working now on one host, for the drawer's Background section; newest first. */
+/** Every asker and reviewer working now on one host, for the drawer's Background section (sorted across hosts by [backgroundSorted]). */
 fun backgroundOf(hostId: String, agents: Collection<Agent>, skewMs: Long): List<BackgroundHelper> =
     agents.filter { isHelper(it) && working(it) }.map { BackgroundHelper(hostId, it, skewMs) }
 
-/** The Background section's order across hosts: the newest started first, then by name so equal times keep a stable place. */
+/** The Background section's order across hosts: the newest started first, then by id so equal times keep a stable place. */
 fun backgroundSorted(all: List<BackgroundHelper>): List<BackgroundHelper> =
     all.sortedWith(compareByDescending<BackgroundHelper> { it.agent.createdMillis }.thenBy { it.agent.id })
 

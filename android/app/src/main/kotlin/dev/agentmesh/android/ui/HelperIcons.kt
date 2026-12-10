@@ -26,12 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.derive.BackgroundHelper
 import dev.agentmesh.android.derive.modelLine
+import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.android.derive.ranFor
 import dev.agentmesh.android.derive.roleLabel
 import dev.agentmesh.android.derive.statusSentence
@@ -73,18 +75,20 @@ fun HelperIcon(a: Agent, wait: AgentWait?, skewMs: Long, onOpen: () -> Unit, mod
     val state = statusSentence(a, wait, 0)
     val about = a.about.trim()
     val colors = stateColors
-    val pulse = if ((a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING) && !LocalReducedMotion.current) {
-        rememberInfiniteTransition(label = "helper-dot").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha").value
-    } else 1f
+    // Read in the draw phase (graphicsLayer below), so the pulse redraws the dot and recomposes nothing.
+    val pulse: State<Float>? = if ((a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING) && !LocalReducedMotion.current) {
+        rememberInfiniteTransition(label = "helper-dot").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha")
+    } else null
     Box(modifier) {
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable { open = true }
                 .semantics { contentDescription = "${roleLabel(a.role)} ${a.name}: ${about.ifEmpty { state }}" }.testTag("helper-${a.id}"),
             contentAlignment = Alignment.Center,
         ) {
-            VendorIcon(a.kind, a.model, size = 15.dp)
+            // The model's own provider (the desktop's `modelVendor`), the observed one for an agent on the CLI's default.
+            VendorIcon(vendor = modelVendor(a.kind, a.model.ifEmpty { a.observedModel }), kind = a.kind, size = 15.dp)
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).alpha(pulse)
+                Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).graphicsLayer { alpha = pulse?.value ?: 1f }
                     .background(dotColor(a, colors), CircleShape).border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
             )
         }
