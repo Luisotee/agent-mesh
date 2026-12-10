@@ -117,7 +117,7 @@ func (d *Daemon) claudeDirGate(ctx context.Context, a *v1.Agent) {
 		}
 		return
 	}
-	// ↓ moves the cursor off the default "No, exit" (which exits Claude); Enter answers once it is on "Yes, add it".
+	// ↓ moves the cursor off the "No" option (which exits Claude, or starts it without the folder); Enter answers once it is on "Yes, add it".
 	// One key a pass, on what the screen shows: ↓ from "Yes" would wrap to "No".
 	key := "\x1b[B"
 	if onYes {

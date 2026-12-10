@@ -37,8 +37,8 @@ func AddDirs(args []string, cwd string) []string {
 // AddDirDialog reads Claude Code's "Adding a new directory" dialog off a screen (2.1.334: a folder added with
 // `--add-dir` or `/add-dir` that no config trusts; it holds the session before any hook fires, even under
 // --dangerously-skip-permissions). It reports the folder it names (a long path is wrapped over several lines, joined
-// here) and whether the cursor is on "Yes, add it" (else on the default "No, exit", which exits Claude when
-// answered).
+// here) and whether the cursor is on "Yes, add it" (else on the "No" option: "No, exit", which exits Claude, or
+// since 2.1.34x "No, start without it", which starts without the folder).
 func AddDirDialog(lines []string) (dir string, onYes, ok bool) {
 	start := -1
 	for i, l := range lines {
@@ -67,7 +67,7 @@ func AddDirDialog(lines []string) (dir string, onYes, ok bool) {
 		cursor := strings.HasPrefix(l, "❯")
 		l = strings.TrimSpace(strings.TrimPrefix(l, "❯"))
 		switch l {
-		case "No, exit":
+		case "No, exit", "No, start without it":
 			no = true
 		case "Yes, add it":
 			yes = true
