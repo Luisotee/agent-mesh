@@ -60,10 +60,7 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			return nil, invalid("%v", err)
 		}
 		if codeRelay != "" && !sameRelayURL(codeRelay, relayURL) {
-			msg := fmt.Sprintf("this browser waits on the relay %s, but this host uses %s: set the hosted page's Relay to %s and show a new code there (the page this host serves through web.public_url carries it already)", codeRelay, relayURL, relayURL)
-			if !sameRelayURL(relayURL, relay.HostedRelayURL) {
-				msg += fmt.Sprintf("; or point this host at the hosted relay %s", relay.HostedRelayURL)
-			}
+			msg := fmt.Sprintf("this browser waits on the relay %s, but this host uses its own relay %s: open the link or scan the QR code the Sign in a browser screen shows (they carry the relay), which works only if that relay has a public HTTPS certificate; otherwise move this host to the hosted relay with `mesh set --key relay.url --value ''`, `mesh set --key relay.tcp --value ''` and `mesh set --key relay.hosted --value true` (a --relay-url flag or $AGENT_MESH_RELAY_URL/$AGENT_MESH_RELAY_TCP in a systemd drop-in wins over settings)", codeRelay, relayURL)
 			return nil, failedPrecondition("%s", msg)
 		}
 		code = c

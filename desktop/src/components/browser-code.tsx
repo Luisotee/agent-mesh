@@ -60,7 +60,7 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
       </p>
       {customRelay && (
         <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
-          This host uses its own relay ({relay}). On the hosted page, set Relay to {relay} before entering the code — the QR code and link already carry it. Or point this host at the hosted relay.
+          This host uses its own relay ({relay}). Sign in by opening the link or scanning the QR code this screen shows — they carry the relay — which works only if that relay has a public HTTPS certificate. Otherwise move this host to the hosted relay: <code className="font-mono">mesh set --key relay.url --value ''</code>, <code className="font-mono">mesh set --key relay.tcp --value ''</code> and <code className="font-mono">mesh set --key relay.hosted --value true</code> (a --relay-url flag or AGENT_MESH_RELAY_URL / AGENT_MESH_RELAY_TCP in a systemd drop-in wins over settings).
         </p>
       )}
       <label className="flex items-center gap-2 text-xs">

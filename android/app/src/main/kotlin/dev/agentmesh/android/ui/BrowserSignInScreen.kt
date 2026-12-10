@@ -155,7 +155,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             val shownRelay = shown?.relayUrl.orEmpty().ifEmpty { hostRelay }
             if (shownRelay.isNotEmpty() && normRelay(shownRelay) != normRelay(HOSTED_RELAY_URL)) {
                 Text(
-                    "This host uses its own relay ($shownRelay). On the hosted page, set Relay to $shownRelay before entering the code — the QR code and link already carry it. Or point this host at the hosted relay.",
+                    "This host uses its own relay ($shownRelay). Sign in by opening the link or scanning the QR code this screen shows — they carry the relay — which works only if that relay has a public HTTPS certificate. Otherwise move this host to the hosted relay: mesh set --key relay.url --value '', mesh set --key relay.tcp --value '' and mesh set --key relay.hosted --value true (a --relay-url flag or AGENT_MESH_RELAY_URL / AGENT_MESH_RELAY_TCP in a systemd drop-in wins over settings).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
