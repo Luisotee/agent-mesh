@@ -60,7 +60,11 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			return nil, invalid("%v", err)
 		}
 		if codeRelay != "" && !sameRelayURL(codeRelay, relayURL) {
-			return nil, failedPrecondition("this browser waits on the relay %s, but this host uses %s: open the sign-in page this host's relay serves (its web.public_url page, whose link carries r=%s) and show a new code there; or point this host at the hosted relay %s", codeRelay, relayURL, relayURL, relay.HostedRelayURL)
+			msg := fmt.Sprintf("this browser waits on the relay %s, but this host uses %s: set the hosted page's Relay to %s and show a new code there (the page this host serves through web.public_url carries it already)", codeRelay, relayURL, relayURL)
+			if !sameRelayURL(relayURL, relay.HostedRelayURL) {
+				msg += fmt.Sprintf("; or point this host at the hosted relay %s", relay.HostedRelayURL)
+			}
+			return nil, failedPrecondition("%s", msg)
 		}
 		code = c
 	}

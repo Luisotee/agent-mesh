@@ -120,7 +120,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     }) { pad ->
         if (scanning) {
             Column(Modifier.inScaffold(pad).fillMaxSize()) {
-                Text("Point the camera at the QR code the browser shows (Show a code instead, on the hosted page).", Modifier.padding(16.dp))
+                Text("Point the camera at the QR code the browser shows (Show a code, on the hosted page).", Modifier.padding(16.dp))
                 QrScanner(
                     onCode = { text = it; scanning = false }, onError = { error = it; scanning = false },
                     modifier = Modifier.weight(1f).fillMaxWidth(), accept = { BrowserCode.parse(it)?.relay != null },

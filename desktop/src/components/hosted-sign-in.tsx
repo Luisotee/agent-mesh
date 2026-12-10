@@ -21,7 +21,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
   const app = useApp()
   const signIn = app.api.browserSignIn!
   const fromLink = opened ? codeOf(opened.link) : undefined
-  const [mode, setMode] = useState<'show' | 'enter'>('show')
+  const [mode, setMode] = useState<'show' | 'enter'>(fromLink ? 'enter' : 'show')
   const [relay, setRelay] = useState(fromLink?.relay ?? signIn.defaultRelay)
   const [error, setError] = useState(() => takeSignInError() ?? '')
   const [busy, setBusy] = useState(false)
