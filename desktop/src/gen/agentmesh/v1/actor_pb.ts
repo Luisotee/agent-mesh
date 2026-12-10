@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/actor.proto.
  */
 export const file_agentmesh_v1_actor: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvYWN0b3IucHJvdG8SDGFnZW50bWVzaC52MSJaCgVBY3RvchInCgVjbGFzcxgBIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGcnVuX2lkGAQgASgJKtgBCgpBY3RvckNsYXNzEhsKF0FDVE9SX0NMQVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNUT1JfQ0xBU1NfUk9PVBABEhYKEkFDVE9SX0NMQVNTX1dPUktFUhACEhUKEUFDVE9SX0NMQVNTX0FTS0VSEAMSGAoUQUNUT1JfQ0xBU1NfUkVWSUVXRVIQBBIWChJBQ1RPUl9DTEFTU19ERVZJQ0UQBRIgChxBQ1RPUl9DTEFTU19SRUFEX09OTFlfREVWSUNFEAYSFAoQQUNUT1JfQ0xBU1NfSE9TVBAHYgZwcm90bzM");
+  fileDesc("ChhhZ2VudG1lc2gvdjEvYWN0b3IucHJvdG8SDGFnZW50bWVzaC52MSJaCgVBY3RvchInCgVjbGFzcxgBIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGcnVuX2lkGAQgASgJKu8BCgpBY3RvckNsYXNzEhsKF0FDVE9SX0NMQVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNUT1JfQ0xBU1NfUk9PVBABEhYKEkFDVE9SX0NMQVNTX1dPUktFUhACEhUKEUFDVE9SX0NMQVNTX0FTS0VSEAMSGAoUQUNUT1JfQ0xBU1NfUkVWSUVXRVIQBBIWChJBQ1RPUl9DTEFTU19ERVZJQ0UQBRIgChxBQ1RPUl9DTEFTU19SRUFEX09OTFlfREVWSUNFEAYSFAoQQUNUT1JfQ0xBU1NfSE9TVBAHEhUKEUFDVE9SX0NMQVNTX0xFQVNFEAhiBnByb3RvMw");
 
 /**
  * Actor is the resolved caller of an action, recorded with every event it causes.
@@ -113,6 +113,14 @@ export enum ActorClass {
    * @generated from enum value: ACTOR_CLASS_HOST = 7;
    */
   HOST = 7,
+
+  /**
+   * A knowledge lease (lease.proto): a paired host the user does not own, calling the home for one worker the user
+   * placed there. It may only use the knowledge store and secrets, and only while its lease lives.
+   *
+   * @generated from enum value: ACTOR_CLASS_LEASE = 8;
+   */
+  LEASE = 8,
 }
 
 /**

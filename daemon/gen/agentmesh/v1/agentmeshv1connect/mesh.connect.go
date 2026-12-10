@@ -399,6 +399,22 @@ const (
 	// MeshServiceCloseGuestRunProcedure is the fully-qualified name of the MeshService's CloseGuestRun
 	// RPC.
 	MeshServiceCloseGuestRunProcedure = "/agentmesh.v1.MeshService/CloseGuestRun"
+	// MeshServiceMintLeaseProcedure is the fully-qualified name of the MeshService's MintLease RPC.
+	MeshServiceMintLeaseProcedure = "/agentmesh.v1.MeshService/MintLease"
+	// MeshServiceRenewLeaseProcedure is the fully-qualified name of the MeshService's RenewLease RPC.
+	MeshServiceRenewLeaseProcedure = "/agentmesh.v1.MeshService/RenewLease"
+	// MeshServiceRevokeLeaseProcedure is the fully-qualified name of the MeshService's RevokeLease RPC.
+	MeshServiceRevokeLeaseProcedure = "/agentmesh.v1.MeshService/RevokeLease"
+	// MeshServiceListLeasesProcedure is the fully-qualified name of the MeshService's ListLeases RPC.
+	MeshServiceListLeasesProcedure = "/agentmesh.v1.MeshService/ListLeases"
+	// MeshServiceLeaseLogProcedure is the fully-qualified name of the MeshService's LeaseLog RPC.
+	MeshServiceLeaseLogProcedure = "/agentmesh.v1.MeshService/LeaseLog"
+	// MeshServiceHoldLeaseProcedure is the fully-qualified name of the MeshService's HoldLease RPC.
+	MeshServiceHoldLeaseProcedure = "/agentmesh.v1.MeshService/HoldLease"
+	// MeshServiceLeaseHeldProcedure is the fully-qualified name of the MeshService's LeaseHeld RPC.
+	MeshServiceLeaseHeldProcedure = "/agentmesh.v1.MeshService/LeaseHeld"
+	// MeshServiceDropLeaseProcedure is the fully-qualified name of the MeshService's DropLease RPC.
+	MeshServiceDropLeaseProcedure = "/agentmesh.v1.MeshService/DropLease"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
 	// MeshServiceGetTrialsProcedure is the fully-qualified name of the MeshService's GetTrials RPC.
@@ -882,6 +898,23 @@ type MeshServiceClient interface {
 	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
 	// stops, so workers there are not left running (a bridge root token may not call StopRun).
 	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
+	// On the home: mint a knowledge lease for a worker the calling host placed on a host the user does not own
+	// (lease.proto). Only a paired host this home marks owned calls it; the home mints its own without a call.
+	MintLease(context.Context, *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error)
+	// On the home: renew a lease the calling host minted, to at most its cap.
+	RenewLease(context.Context, *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error)
+	// On the home: end a lease at once. The host that minted it, or a device of the home.
+	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
+	// On the home: the knowledge leases, live ones first.
+	ListLeases(context.Context, *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error)
+	// On the home: the record of the leases: minted, revoked, expired, and every use.
+	LeaseLog(context.Context, *connect.Request[v1.LeaseLogRequest]) (*connect.Response[v1.LeaseLogResponse], error)
+	// On a worker's host, from a guest run's bridge root: hold a lease for one of its workers, in memory only.
+	HoldLease(context.Context, *connect.Request[v1.HoldLeaseRequest]) (*connect.Response[v1.HoldLeaseResponse], error)
+	// On a worker's host, from a guest run's bridge root: whether it still holds a worker's lease.
+	LeaseHeld(context.Context, *connect.Request[v1.LeaseHeldRequest]) (*connect.Response[v1.LeaseHeldResponse], error)
+	// On a worker's host, from a guest run's bridge root: forget a worker's lease.
+	DropLease(context.Context, *connect.Request[v1.DropLeaseRequest]) (*connect.Response[v1.DropLeaseResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -1821,6 +1854,54 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
 			connect.WithClientOptions(opts...),
 		),
+		mintLease: connect.NewClient[v1.MintLeaseRequest, v1.MintLeaseResponse](
+			httpClient,
+			baseURL+MeshServiceMintLeaseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("MintLease")),
+			connect.WithClientOptions(opts...),
+		),
+		renewLease: connect.NewClient[v1.RenewLeaseRequest, v1.RenewLeaseResponse](
+			httpClient,
+			baseURL+MeshServiceRenewLeaseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RenewLease")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeLease: connect.NewClient[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse](
+			httpClient,
+			baseURL+MeshServiceRevokeLeaseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RevokeLease")),
+			connect.WithClientOptions(opts...),
+		),
+		listLeases: connect.NewClient[v1.ListLeasesRequest, v1.ListLeasesResponse](
+			httpClient,
+			baseURL+MeshServiceListLeasesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListLeases")),
+			connect.WithClientOptions(opts...),
+		),
+		leaseLog: connect.NewClient[v1.LeaseLogRequest, v1.LeaseLogResponse](
+			httpClient,
+			baseURL+MeshServiceLeaseLogProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("LeaseLog")),
+			connect.WithClientOptions(opts...),
+		),
+		holdLease: connect.NewClient[v1.HoldLeaseRequest, v1.HoldLeaseResponse](
+			httpClient,
+			baseURL+MeshServiceHoldLeaseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("HoldLease")),
+			connect.WithClientOptions(opts...),
+		),
+		leaseHeld: connect.NewClient[v1.LeaseHeldRequest, v1.LeaseHeldResponse](
+			httpClient,
+			baseURL+MeshServiceLeaseHeldProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("LeaseHeld")),
+			connect.WithClientOptions(opts...),
+		),
+		dropLease: connect.NewClient[v1.DropLeaseRequest, v1.DropLeaseResponse](
+			httpClient,
+			baseURL+MeshServiceDropLeaseProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DropLease")),
+			connect.WithClientOptions(opts...),
+		),
 		getCost: connect.NewClient[v1.GetCostRequest, v1.GetCostResponse](
 			httpClient,
 			baseURL+MeshServiceGetCostProcedure,
@@ -2107,6 +2188,14 @@ type meshServiceClient struct {
 	sSHSudo               *connect.Client[v1.SSHSudoRequest, v1.SSHSudoResponse]
 	createGuestRun        *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun         *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
+	mintLease             *connect.Client[v1.MintLeaseRequest, v1.MintLeaseResponse]
+	renewLease            *connect.Client[v1.RenewLeaseRequest, v1.RenewLeaseResponse]
+	revokeLease           *connect.Client[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse]
+	listLeases            *connect.Client[v1.ListLeasesRequest, v1.ListLeasesResponse]
+	leaseLog              *connect.Client[v1.LeaseLogRequest, v1.LeaseLogResponse]
+	holdLease             *connect.Client[v1.HoldLeaseRequest, v1.HoldLeaseResponse]
+	leaseHeld             *connect.Client[v1.LeaseHeldRequest, v1.LeaseHeldResponse]
+	dropLease             *connect.Client[v1.DropLeaseRequest, v1.DropLeaseResponse]
 	getCost               *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
 	getTrials             *connect.Client[v1.GetTrialsRequest, v1.GetTrialsResponse]
 	checkModels           *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
@@ -2847,6 +2936,46 @@ func (c *meshServiceClient) CloseGuestRun(ctx context.Context, req *connect.Requ
 	return c.closeGuestRun.CallUnary(ctx, req)
 }
 
+// MintLease calls agentmesh.v1.MeshService.MintLease.
+func (c *meshServiceClient) MintLease(ctx context.Context, req *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error) {
+	return c.mintLease.CallUnary(ctx, req)
+}
+
+// RenewLease calls agentmesh.v1.MeshService.RenewLease.
+func (c *meshServiceClient) RenewLease(ctx context.Context, req *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error) {
+	return c.renewLease.CallUnary(ctx, req)
+}
+
+// RevokeLease calls agentmesh.v1.MeshService.RevokeLease.
+func (c *meshServiceClient) RevokeLease(ctx context.Context, req *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error) {
+	return c.revokeLease.CallUnary(ctx, req)
+}
+
+// ListLeases calls agentmesh.v1.MeshService.ListLeases.
+func (c *meshServiceClient) ListLeases(ctx context.Context, req *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error) {
+	return c.listLeases.CallUnary(ctx, req)
+}
+
+// LeaseLog calls agentmesh.v1.MeshService.LeaseLog.
+func (c *meshServiceClient) LeaseLog(ctx context.Context, req *connect.Request[v1.LeaseLogRequest]) (*connect.Response[v1.LeaseLogResponse], error) {
+	return c.leaseLog.CallUnary(ctx, req)
+}
+
+// HoldLease calls agentmesh.v1.MeshService.HoldLease.
+func (c *meshServiceClient) HoldLease(ctx context.Context, req *connect.Request[v1.HoldLeaseRequest]) (*connect.Response[v1.HoldLeaseResponse], error) {
+	return c.holdLease.CallUnary(ctx, req)
+}
+
+// LeaseHeld calls agentmesh.v1.MeshService.LeaseHeld.
+func (c *meshServiceClient) LeaseHeld(ctx context.Context, req *connect.Request[v1.LeaseHeldRequest]) (*connect.Response[v1.LeaseHeldResponse], error) {
+	return c.leaseHeld.CallUnary(ctx, req)
+}
+
+// DropLease calls agentmesh.v1.MeshService.DropLease.
+func (c *meshServiceClient) DropLease(ctx context.Context, req *connect.Request[v1.DropLeaseRequest]) (*connect.Response[v1.DropLeaseResponse], error) {
+	return c.dropLease.CallUnary(ctx, req)
+}
+
 // GetCost calls agentmesh.v1.MeshService.GetCost.
 func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return c.getCost.CallUnary(ctx, req)
@@ -3384,6 +3513,23 @@ type MeshServiceHandler interface {
 	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
 	// stops, so workers there are not left running (a bridge root token may not call StopRun).
 	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
+	// On the home: mint a knowledge lease for a worker the calling host placed on a host the user does not own
+	// (lease.proto). Only a paired host this home marks owned calls it; the home mints its own without a call.
+	MintLease(context.Context, *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error)
+	// On the home: renew a lease the calling host minted, to at most its cap.
+	RenewLease(context.Context, *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error)
+	// On the home: end a lease at once. The host that minted it, or a device of the home.
+	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
+	// On the home: the knowledge leases, live ones first.
+	ListLeases(context.Context, *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error)
+	// On the home: the record of the leases: minted, revoked, expired, and every use.
+	LeaseLog(context.Context, *connect.Request[v1.LeaseLogRequest]) (*connect.Response[v1.LeaseLogResponse], error)
+	// On a worker's host, from a guest run's bridge root: hold a lease for one of its workers, in memory only.
+	HoldLease(context.Context, *connect.Request[v1.HoldLeaseRequest]) (*connect.Response[v1.HoldLeaseResponse], error)
+	// On a worker's host, from a guest run's bridge root: whether it still holds a worker's lease.
+	LeaseHeld(context.Context, *connect.Request[v1.LeaseHeldRequest]) (*connect.Response[v1.LeaseHeldResponse], error)
+	// On a worker's host, from a guest run's bridge root: forget a worker's lease.
+	DropLease(context.Context, *connect.Request[v1.DropLeaseRequest]) (*connect.Response[v1.DropLeaseResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -4319,6 +4465,54 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceMintLeaseHandler := connect.NewUnaryHandler(
+		MeshServiceMintLeaseProcedure,
+		svc.MintLease,
+		connect.WithSchema(meshServiceMethods.ByName("MintLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRenewLeaseHandler := connect.NewUnaryHandler(
+		MeshServiceRenewLeaseProcedure,
+		svc.RenewLease,
+		connect.WithSchema(meshServiceMethods.ByName("RenewLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRevokeLeaseHandler := connect.NewUnaryHandler(
+		MeshServiceRevokeLeaseProcedure,
+		svc.RevokeLease,
+		connect.WithSchema(meshServiceMethods.ByName("RevokeLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListLeasesHandler := connect.NewUnaryHandler(
+		MeshServiceListLeasesProcedure,
+		svc.ListLeases,
+		connect.WithSchema(meshServiceMethods.ByName("ListLeases")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceLeaseLogHandler := connect.NewUnaryHandler(
+		MeshServiceLeaseLogProcedure,
+		svc.LeaseLog,
+		connect.WithSchema(meshServiceMethods.ByName("LeaseLog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceHoldLeaseHandler := connect.NewUnaryHandler(
+		MeshServiceHoldLeaseProcedure,
+		svc.HoldLease,
+		connect.WithSchema(meshServiceMethods.ByName("HoldLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceLeaseHeldHandler := connect.NewUnaryHandler(
+		MeshServiceLeaseHeldProcedure,
+		svc.LeaseHeld,
+		connect.WithSchema(meshServiceMethods.ByName("LeaseHeld")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDropLeaseHandler := connect.NewUnaryHandler(
+		MeshServiceDropLeaseProcedure,
+		svc.DropLease,
+		connect.WithSchema(meshServiceMethods.ByName("DropLease")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetCostHandler := connect.NewUnaryHandler(
 		MeshServiceGetCostProcedure,
 		svc.GetCost,
@@ -4745,6 +4939,22 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceCloseGuestRunProcedure:
 			meshServiceCloseGuestRunHandler.ServeHTTP(w, r)
+		case MeshServiceMintLeaseProcedure:
+			meshServiceMintLeaseHandler.ServeHTTP(w, r)
+		case MeshServiceRenewLeaseProcedure:
+			meshServiceRenewLeaseHandler.ServeHTTP(w, r)
+		case MeshServiceRevokeLeaseProcedure:
+			meshServiceRevokeLeaseHandler.ServeHTTP(w, r)
+		case MeshServiceListLeasesProcedure:
+			meshServiceListLeasesHandler.ServeHTTP(w, r)
+		case MeshServiceLeaseLogProcedure:
+			meshServiceLeaseLogHandler.ServeHTTP(w, r)
+		case MeshServiceHoldLeaseProcedure:
+			meshServiceHoldLeaseHandler.ServeHTTP(w, r)
+		case MeshServiceLeaseHeldProcedure:
+			meshServiceLeaseHeldHandler.ServeHTTP(w, r)
+		case MeshServiceDropLeaseProcedure:
+			meshServiceDropLeaseHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
 		case MeshServiceGetTrialsProcedure:
@@ -5370,6 +5580,38 @@ func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CloseGuestRun is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) MintLease(context.Context, *connect.Request[v1.MintLeaseRequest]) (*connect.Response[v1.MintLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.MintLease is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RenewLease(context.Context, *connect.Request[v1.RenewLeaseRequest]) (*connect.Response[v1.RenewLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RenewLease is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RevokeLease is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListLeases(context.Context, *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListLeases is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) LeaseLog(context.Context, *connect.Request[v1.LeaseLogRequest]) (*connect.Response[v1.LeaseLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.LeaseLog is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) HoldLease(context.Context, *connect.Request[v1.HoldLeaseRequest]) (*connect.Response[v1.HoldLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HoldLease is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) LeaseHeld(context.Context, *connect.Request[v1.LeaseHeldRequest]) (*connect.Response[v1.LeaseHeldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.LeaseHeld is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DropLease(context.Context, *connect.Request[v1.DropLeaseRequest]) (*connect.Response[v1.DropLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DropLease is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {

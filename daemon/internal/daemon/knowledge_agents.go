@@ -90,6 +90,9 @@ func (d *Daemon) knowledgeEditor(ctx context.Context, r store.Reader, by *v1.Kno
 		}
 		author = proto.Clone(by).(*v1.KnowledgeAuthor)
 	}
+	if who.lease != nil {
+		author = leaseAuthor(who.lease, by.GetKind()) // the lease's own worker, whatever its host says
+	}
 	if author == nil {
 		author = &v1.KnowledgeAuthor{By: "user (" + who.name + ")"}
 	}

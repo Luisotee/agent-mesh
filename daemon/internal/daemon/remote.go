@@ -197,6 +197,7 @@ func (d *Daemon) remoteStopRun(ctx context.Context, localRunID string) {
 		return
 	}
 	for _, rr := range rrs {
+		d.endLeasesOfRun(ctx, rr.RunId) // its workers' knowledge leases end with it, the host up or not (leases.go)
 		h, err := r.GetHost(rr.HostId)
 		if err != nil {
 			continue
@@ -282,12 +283,24 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	// B runs this as the guest run's ROOT, which must say what a worker is for; a caller that may leave it out
 	// (a device or a worker, not a root) gets it derived here the way a local spawn does.
 	about, _ := spawnAbout(m, role, run)
+	// A worker on a host the user does not own uses the knowledge store through a lease (leases.go), held there for
+	// its slug before it starts so its first prompt already has it.
+	var lease *v1.MintLeaseResponse
+	var leaseHomeID, leaseNote string
+	if role == v1.AgentRole_AGENT_ROLE_WORKER && d.hasKnowledgeStore(r) {
+		if why := d.leaseBarred(r, actor); why != "" {
+			leaseNote = "no knowledge lease: " + why
+		} else {
+			lease, leaseHomeID, leaseNote = d.leaseForSpawn(ctx, h, c, link, run, m.Slug)
+		}
+	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: m.Kind, Model: m.Model, Effort: m.Effort,
 		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Security: m.Security, Title: capTitle(m.Title),
 		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: m.Why, Items: m.Items, Task: m.Task, Meta: m.Meta,
 	}))
 	if err != nil {
+		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
 		return nil, err
 	}
 	out := &v1.SpawnAgentResponse{}
@@ -304,8 +317,13 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		return nil
 	})
 	if err != nil {
+		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
 		return nil, err
 	}
+	if lease != nil {
+		leaseNote = d.leaseSpawned(ctx, h, link, out.Agent, res.Msg.Agent, lease, leaseHomeID)
+	}
+	out.Lease = leaseNote
 	// The task went in B's SpawnAgentRequest, in the same transaction as the worker there: a failed send can no
 	// longer leave a worker that got no task, and a replay with the same mutation id returns that worker with it.
 	return connect.NewResponse(out), nil
@@ -1048,6 +1066,7 @@ func (d *Daemon) remoteStop(ctx context.Context, a *v1.Agent, retire bool) error
 	defer c.HTTP.CloseIdleConnections()
 	if retire {
 		_, err = c.Mesh.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.RemoteId}))
+		d.endLeaseOfMirror(ctx, a, c, "the worker was retired") // its knowledge lease ends with it (leases.go)
 	} else {
 		_, err = c.Mesh.StopAgent(ctx, connect.NewRequest(&v1.StopAgentRequest{Agent: a.RemoteId}))
 	}

@@ -21,6 +21,9 @@ enum ActorClass {
   // A paired host's bootstrap token (`mesh pair --for-host`): it may only hello and create a guest run, which
   // hands it a run-scoped root token for that run. It reads and changes nothing else on this host.
   ACTOR_CLASS_HOST = 7;
+  // A knowledge lease (lease.proto): a paired host the user does not own, calling the home for one worker the user
+  // placed there. It may only use the knowledge store and secrets, and only while its lease lives.
+  ACTOR_CLASS_LEASE = 8;
 }
 
 // Actor is the resolved caller of an action, recorded with every event it causes.

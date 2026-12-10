@@ -577,6 +577,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	}
 	d.sweepSecretsRun()                      // the scratch dirs of programs a stopped daemon left (broker.go)
 	d.goBG(func() { d.watchKnowledge(ctx) }) // whether the home host lets this host use its knowledge store (knowledge_store.go)
+	d.goBG(func() { d.leaseLoop(ctx) })      // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -1579,6 +1580,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if spawnCommittedHook != nil {
 		spawnCommittedHook(agent.Id)
+	}
+	if role == v1.AgentRole_AGENT_ROLE_WORKER {
+		d.claimLease(runID, m.Slug, agent.Id) // a knowledge lease its guest run's bridge root held for it (leases.go)
 	}
 	launched, err := d.launch(ctx, agent, token, plan)
 	if err != nil {

@@ -851,6 +851,47 @@ public interface MeshServiceClientInterface {
   public suspend fun closeGuestRun(request: CloseGuestRunRequest, headers: Headers = emptyMap()): ResponseMessage<CloseGuestRunResponse>
 
   /**
+   *  On the home: mint a knowledge lease for a worker the calling host placed on a host the user does not own
+   *  (lease.proto). Only a paired host this home marks owned calls it; the home mints its own without a call.
+   */
+  public suspend fun mintLease(request: MintLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<MintLeaseResponse>
+
+  /**
+   *  On the home: renew a lease the calling host minted, to at most its cap.
+   */
+  public suspend fun renewLease(request: RenewLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<RenewLeaseResponse>
+
+  /**
+   *  On the home: end a lease at once. The host that minted it, or a device of the home.
+   */
+  public suspend fun revokeLease(request: RevokeLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeLeaseResponse>
+
+  /**
+   *  On the home: the knowledge leases, live ones first.
+   */
+  public suspend fun listLeases(request: ListLeasesRequest, headers: Headers = emptyMap()): ResponseMessage<ListLeasesResponse>
+
+  /**
+   *  On the home: the record of the leases: minted, revoked, expired, and every use.
+   */
+  public suspend fun leaseLog(request: LeaseLogRequest, headers: Headers = emptyMap()): ResponseMessage<LeaseLogResponse>
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: hold a lease for one of its workers, in memory only.
+   */
+  public suspend fun holdLease(request: HoldLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<HoldLeaseResponse>
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: whether it still holds a worker's lease.
+   */
+  public suspend fun leaseHeld(request: LeaseHeldRequest, headers: Headers = emptyMap()): ResponseMessage<LeaseHeldResponse>
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: forget a worker's lease.
+   */
+  public suspend fun dropLease(request: DropLeaseRequest, headers: Headers = emptyMap()): ResponseMessage<DropLeaseResponse>
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */

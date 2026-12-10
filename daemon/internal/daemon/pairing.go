@@ -655,6 +655,10 @@ func (d *Daemon) relayClientTokens(relayURL string) ([]*relayv1.ClientToken, err
 	for _, dev := range devs {
 		out = append(out, entry(dev.Id, 0, true)...)
 	}
+	// A live knowledge lease's own token, until its cap: a revoke or an expiry changes the set (leases.go).
+	for _, l := range d.leaseRelayTokens(r, now) {
+		out = append(out, entry(l.Id, max(1, int64((l.CapAt.AsTime().Sub(now)+time.Second-1)/time.Second))))
+	}
 	return out, nil
 }
 

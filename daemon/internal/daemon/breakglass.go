@@ -216,6 +216,9 @@ func (d *Daemon) breakGlassCaller(ctx context.Context) (kcaller, error) {
 	if who.host {
 		return who, denied("a break-glass key is made and used by the host that holds it, not over a host link")
 	}
+	if d.callerLease(ctx, r) != nil {
+		return who, denied("a worker on a lease uses the knowledge home's keys, never this host's break-glass keys")
+	}
 	return who, nil
 }
 

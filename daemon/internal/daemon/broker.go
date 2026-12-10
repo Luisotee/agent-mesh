@@ -23,7 +23,6 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
-	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -166,12 +165,12 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		return err
 	}
 	name := strings.TrimSpace(m.Name)
-	local, h, err := d.knowledgeHome(r)
+	local, ref, err := d.homeFor(ctx, r)
 	if err != nil {
 		return err
 	}
 	if !local {
-		return d.forwardRun(ctx, h, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
+		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
 	}
 	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
 		return invalid("give the program and its arguments after --")
@@ -198,6 +197,7 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	if !filepath.IsAbs(prog) || !slices.Contains(info.Allow, prog) {
 		return denied("%q may not be run with %s: the allowed programs are %s (write the absolute path)", prog, name, strings.Join(info.Allow, ", "))
 	}
+	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)
 	for _, a := range m.Argv {
 		if strings.ContainsRune(a, 0) {
 			return invalid("an argument holds a NUL byte")
@@ -392,16 +392,12 @@ const forwardWaitMargin = time.Minute
 // secrets.run_timeout and sends that timeout first, so this host waits that long plus forwardWaitMargin; until that
 // first message arrives this host's own timeout is the bound. A cancelled caller cancels the relay and so the program.
 // A link that dies mid-run is caught by the transport's HTTP/2 health check.
-func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecretRequest, out *connect.ServerStream[v1.RunWithSecretResponse]) error {
-	route, token, err := d.hostRoute(h)
-	if err != nil {
-		return d.knowledgeUnreachable(h, err)
-	}
+func (d *Daemon) forwardRun(ctx context.Context, h homeRef, req *v1.RunWithSecretRequest, out *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
-	c, err := remote.Dial(dctx, route, token)
+	c, err := d.dialHome(dctx, h)
 	dcancel()
 	if err != nil {
-		return d.knowledgeUnreachable(h, err)
+		return err
 	}
 	defer c.HTTP.CloseIdleConnections()
 	cctx, cancel := context.WithCancel(ctx)
@@ -426,7 +422,7 @@ func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecr
 	arm(d.runTimeout(d.store.Read(ctx)) + forwardWaitMargin)
 	st, err := c.Mesh.RunWithSecret(cctx, connect.NewRequest(req))
 	if err != nil {
-		return d.homeErr(h, err)
+		return d.homeRefErr(h, err)
 	}
 	defer st.Close()
 	for st.Receive() {
@@ -443,9 +439,9 @@ func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecr
 		if timedOut.Load() {
 			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the home did not finish within its secrets.run_timeout plus a minute"))
 		}
-		return d.homeErr(h, err)
+		return d.homeRefErr(h, err)
 	}
-	d.kstate.seen(d.now())
+	d.homeRefSeen(h)
 	return nil
 }
 

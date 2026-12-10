@@ -281,7 +281,7 @@ func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, f
 	}
 	if who.host {
 		who.kind = strings.TrimSpace(forwardedKind)
-		if f := strings.TrimSpace(forwardedFor); f != "" {
+		if f := strings.TrimSpace(forwardedFor); f != "" && who.lease == nil { // a lease is named by its own worker
 			who.name = who.name + "/" + f
 		}
 	}

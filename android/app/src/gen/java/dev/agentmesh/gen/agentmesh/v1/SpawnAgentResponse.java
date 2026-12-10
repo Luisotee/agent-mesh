@@ -20,6 +20,7 @@ public  final class SpawnAgentResponse extends
     defaultModel_ = "";
     defaultEffort_ = "";
     defaultReason_ = "";
+    lease_ = "";
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -356,6 +357,78 @@ public  final class SpawnAgentResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     defaultReason_ = value.toStringUtf8();
+
+  }
+
+  public static final int LEASE_FIELD_NUMBER = 7;
+  private java.lang.String lease_;
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @return The lease.
+   */
+  @java.lang.Override
+  public java.lang.String getLease() {
+    return lease_;
+  }
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @return The bytes for lease.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeaseBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(lease_);
+  }
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @param value The lease to set.
+   */
+  private void setLease(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    lease_ = value;
+  }
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   */
+  private void clearLease() {
+
+    lease_ = getDefaultInstance().getLease();
+  }
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @param value The bytes for lease to set.
+   */
+  private void setLeaseBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    lease_ = value.toStringUtf8();
 
   }
 
@@ -803,6 +876,80 @@ public  final class SpawnAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+     * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+     * </pre>
+     *
+     * <code>string lease = 7 [json_name = "lease"];</code>
+     * @return The lease.
+     */
+    @java.lang.Override
+    public java.lang.String getLease() {
+      return instance.getLease();
+    }
+    /**
+     * <pre>
+     * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+     * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+     * </pre>
+     *
+     * <code>string lease = 7 [json_name = "lease"];</code>
+     * @return The bytes for lease.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeaseBytes() {
+      return instance.getLeaseBytes();
+    }
+    /**
+     * <pre>
+     * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+     * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+     * </pre>
+     *
+     * <code>string lease = 7 [json_name = "lease"];</code>
+     * @param value The lease to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLease(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLease(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+     * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+     * </pre>
+     *
+     * <code>string lease = 7 [json_name = "lease"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLease() {
+      copyOnWrite();
+      instance.clearLease();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+     * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+     * </pre>
+     *
+     * <code>string lease = 7 [json_name = "lease"];</code>
+     * @param value The bytes for lease to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeaseBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLeaseBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentResponse)
   }
   @java.lang.Override
@@ -826,10 +973,11 @@ public  final class SpawnAgentResponse extends
             "defaultModel_",
             "defaultEffort_",
             "defaultReason_",
+            "lease_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

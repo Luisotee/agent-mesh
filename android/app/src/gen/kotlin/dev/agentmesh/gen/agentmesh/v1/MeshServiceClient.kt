@@ -2283,6 +2283,127 @@ public class MeshServiceClient(
 
 
   /**
+   *  On the home: mint a knowledge lease for a worker the calling host placed on a host the user does not own
+   *  (lease.proto). Only a paired host this home marks owned calls it; the home mints its own without a call.
+   */
+  override suspend fun mintLease(request: MintLeaseRequest, headers: Headers): ResponseMessage<MintLeaseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/MintLease",
+      dev.agentmesh.gen.agentmesh.v1.MintLeaseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.MintLeaseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the home: renew a lease the calling host minted, to at most its cap.
+   */
+  override suspend fun renewLease(request: RenewLeaseRequest, headers: Headers): ResponseMessage<RenewLeaseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RenewLease",
+      dev.agentmesh.gen.agentmesh.v1.RenewLeaseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RenewLeaseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the home: end a lease at once. The host that minted it, or a device of the home.
+   */
+  override suspend fun revokeLease(request: RevokeLeaseRequest, headers: Headers): ResponseMessage<RevokeLeaseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RevokeLease",
+      dev.agentmesh.gen.agentmesh.v1.RevokeLeaseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RevokeLeaseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the home: the knowledge leases, live ones first.
+   */
+  override suspend fun listLeases(request: ListLeasesRequest, headers: Headers): ResponseMessage<ListLeasesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListLeases",
+      dev.agentmesh.gen.agentmesh.v1.ListLeasesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListLeasesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the home: the record of the leases: minted, revoked, expired, and every use.
+   */
+  override suspend fun leaseLog(request: LeaseLogRequest, headers: Headers): ResponseMessage<LeaseLogResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/LeaseLog",
+      dev.agentmesh.gen.agentmesh.v1.LeaseLogRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.LeaseLogResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: hold a lease for one of its workers, in memory only.
+   */
+  override suspend fun holdLease(request: HoldLeaseRequest, headers: Headers): ResponseMessage<HoldLeaseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/HoldLease",
+      dev.agentmesh.gen.agentmesh.v1.HoldLeaseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.HoldLeaseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: whether it still holds a worker's lease.
+   */
+  override suspend fun leaseHeld(request: LeaseHeldRequest, headers: Headers): ResponseMessage<LeaseHeldResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/LeaseHeld",
+      dev.agentmesh.gen.agentmesh.v1.LeaseHeldRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.LeaseHeldResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On a worker's host, from a guest run's bridge root: forget a worker's lease.
+   */
+  override suspend fun dropLease(request: DropLeaseRequest, headers: Headers): ResponseMessage<DropLeaseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DropLease",
+      dev.agentmesh.gen.agentmesh.v1.DropLeaseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DropLeaseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */

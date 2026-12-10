@@ -102,4 +102,26 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDefaultReasonBytes();
+
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @return The lease.
+   */
+  java.lang.String getLease();
+  /**
+   * <pre>
+   * For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+   * use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+   * </pre>
+   *
+   * <code>string lease = 7 [json_name = "lease"];</code>
+   * @return The bytes for lease.
+   */
+  com.google.protobuf.ByteString
+      getLeaseBytes();
 }

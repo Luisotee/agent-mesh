@@ -139,6 +139,7 @@ type Daemon struct {
 
 	crossRun    rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
 	kwrites     rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
+	leaseHolds  leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	progress    claude.ProgressCache // the todo bars' session files (progress.go)
 	agyCreds    agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)
 	cfg         Config
@@ -463,6 +464,9 @@ func (d *Daemon) ResolveToken(ctx context.Context, hash string) (*v1.Actor, erro
 	}
 	if err != nil {
 		return nil, err
+	}
+	if rec.Class == v1.ActorClass_ACTOR_CLASS_LEASE {
+		return d.resolveLease(d.store.Read(ctx), rec) // only while the lease lives (leases.go)
 	}
 	return &v1.Actor{Class: rec.Class, Id: rec.SubjectID, Name: rec.Name, RunId: rec.RunID}, nil
 }

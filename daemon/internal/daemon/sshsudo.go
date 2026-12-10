@@ -22,7 +22,6 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -127,7 +126,7 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 		return err
 	}
 	host := strings.TrimSpace(m.Host)
-	local, home, err := d.knowledgeHome(r)
+	local, home, err := d.homeFor(ctx, r)
 	if err != nil {
 		return err
 	}
@@ -198,6 +197,7 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	sum := sha256.Sum256([]byte(m.Command))
 	d.log.Info("sudo used", "secret", sudoInfo.Name, "host", host, "by", who.name,
 		"command_len", len(m.Command), "command_sha256", hex.EncodeToString(sum[:8]))
+	d.leaseUsedBy(ctx, who, "sudo on "+host+" (command sha256 "+hex.EncodeToString(sum[:8])+")")
 	runErr := d.runSudo(rctx, h, signer, hostKey, algos, input, m.Command, sudoInfo.Name, pw.expose(), stream, stop)
 
 	stopMu.Lock()
@@ -319,16 +319,12 @@ func newSudoRedactor(name string, pw []byte) *redactor {
 
 // forwardSudo runs the command through the home host and relays its stream, bounded as forwardRun is: the home sends
 // its own secrets.run_timeout first, and this host waits that long plus forwardWaitMargin from then on.
-func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoRequest, out *connect.ServerStream[v1.SSHSudoResponse]) error {
-	route, token, err := d.hostRoute(h)
-	if err != nil {
-		return d.knowledgeUnreachable(h, err)
-	}
+func (d *Daemon) forwardSudo(ctx context.Context, h homeRef, req *v1.SSHSudoRequest, out *connect.ServerStream[v1.SSHSudoResponse]) error {
 	dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
-	c, err := remote.Dial(dctx, route, token)
+	c, err := d.dialHome(dctx, h)
 	dcancel()
 	if err != nil {
-		return d.knowledgeUnreachable(h, err)
+		return err
 	}
 	defer c.HTTP.CloseIdleConnections()
 	cctx, cancel := context.WithCancel(ctx)
@@ -353,7 +349,7 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 	arm(d.runTimeout(d.store.Read(ctx)) + forwardWaitMargin)
 	st, err := c.Mesh.SSHSudo(cctx, connect.NewRequest(req))
 	if err != nil {
-		return d.homeErr(h, err)
+		return d.homeRefErr(h, err)
 	}
 	defer st.Close()
 	for st.Receive() {
@@ -370,8 +366,8 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 		if timedOut.Load() {
 			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the home did not finish within its secrets.run_timeout plus a minute"))
 		}
-		return d.homeErr(h, err)
+		return d.homeRefErr(h, err)
 	}
-	d.kstate.seen(d.now())
+	d.homeRefSeen(h)
 	return nil
 }
