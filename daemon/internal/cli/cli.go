@@ -76,9 +76,10 @@ func DefaultState(env Env) string {
 }
 
 // InstalledState is where the installed daemon keeps its state: <$XDG_STATE_HOME or ~/.local/state>/agent-mesh-daemon,
-// and on Windows %LOCALAPPDATA%\agent-mesh\state (the logon task's, `mesh service install`).
+// and on Windows %LOCALAPPDATA%\agent-mesh\state (the logon task's, `mesh service install`, and where the desktop app
+// looks: XDG_STATE_HOME is not read there).
 func InstalledState(env Env) string {
-	if runtime.GOOS == "windows" && env.Getenv("XDG_STATE_HOME") == "" {
+	if runtime.GOOS == "windows" {
 		if base := env.Getenv("LOCALAPPDATA"); base != "" {
 			return filepath.Join(base, "agent-mesh", "state")
 		}

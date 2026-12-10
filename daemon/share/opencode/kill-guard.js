@@ -62,9 +62,19 @@ const daemonStop = new RegExp(
 // task named agent-mesh-<other> is a live check's).
 const winDaemonStop =
   /(?:^|[\s;&|(`{'"/\\])(?:schtasks(?:\.exe)?\b[^;&|\n]*?[/-](?:end|delete|change)\b|(?:stop|unregister|disable)-scheduledtask\b)[^;&|\n]*?\bagent-mesh(?:$|[\s"';&|)])/i
-const meshServiceStop = /(?:^|[\s;&|(`{'"/\\])mesh(?:\.exe)?["']?\s+service\s+(?:stop|uninstall|install)\b/i
+const winDaemonStopPiped = /\b(?:get-scheduledtask|gst)\b[^;&|\n]*?\bagent-mesh(?:$|[\s"'])[^;\n]*\|\s*(?:stop|unregister|disable)-scheduledtask\b/i
+const meshServiceStop =
+  /(?:^|[\s;&|(`{'"/\\])mesh(?:\.exe)?["']?(?:\s+-\S+(?:\s+[^-\s;&|]\S*)?)*\s+service\s+(?:stop|uninstall|install)\b[^;&|\n]*/gi
+// a `mesh service` command that names a task of its own other than the live "agent-mesh" (a live check's)
+const otherTask = (cmd) => {
+  const m = /--?task(?:=|\s+)["']?([^\s"';&|]+)/i.exec(cmd)
+  return m !== null && m[1].replace(/^\\/, "").toLowerCase() !== "agent-mesh"
+}
 const stopsDaemon = (command) =>
-  daemonStop.test(command) || winDaemonStop.test(command) || (meshServiceStop.test(command) && !command.includes("--task"))
+  daemonStop.test(command) ||
+  winDaemonStop.test(command) ||
+  winDaemonStopPiped.test(command) ||
+  [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
 
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {

@@ -146,8 +146,17 @@ func serviceInstall(env Env, o serviceOpts) error {
 	// A running meshd is restarted on the new files; the terminal host keeps running its old program (and its agents)
 	// until it exits, as on Linux.
 	_ = schtasks("/End", "/TN", o.task)
-	if err := schtasks("/Run", "/TN", o.task); err != nil {
-		return err
+	var runErr error
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(time.Second)
+		}
+		if runErr = schtasks("/Run", "/TN", o.task); runErr == nil {
+			break
+		}
+	}
+	if runErr != nil {
+		return runErr
 	}
 	fmt.Fprintf(env.Stdout, "agent-mesh installed and started (state in %s). Try: mesh hello\n", o.state)
 	return nil
@@ -232,6 +241,23 @@ func installUserFiles(env Env, o serviceOpts) {
 			fmt.Fprintln(env.Stderr, "warning:", err)
 		}
 	}
+	// copyOwned copies one file, unless a file of that name is there that an earlier install didn't write (the
+	// user's own command or plugin): that one is left alone, with a note, and never recorded for uninstall.
+	copyOwned := func(src, dst string) {
+		if _, err := os.Stat(dst); err == nil && !slices.Contains(m.Files, dst) {
+			fmt.Fprintf(env.Stderr, "skip: %s exists and is not agent-mesh's\n", dst)
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			warn(err)
+			return
+		}
+		if err := copyFile(src, dst); err != nil {
+			warn(err)
+			return
+		}
+		m.Files = addOnce(m.Files, dst)
+	}
 	copySkill := func(src, dst string) {
 		if _, err := os.Stat(dst); err == nil && !slices.Contains(m.Dirs, dst) {
 			fmt.Fprintf(env.Stderr, "skip: %s exists and is not agent-mesh's\n", dst)
@@ -273,7 +299,7 @@ func installUserFiles(env Env, o serviceOpts) {
 	if has("claude") {
 		settings := filepath.Join(claudeDir, "settings.json")
 		plugin := claudePluginAtUserScope(claudeDir, "agent-mesh")
-		if err := claudeUserHooks(settings, "mesh", !plugin); err != nil {
+		if err := claudeUserHooks(settings, hookMesh(o.lib), !plugin); err != nil {
 			warn(err)
 		} else if !plugin {
 			m.Settings = addOnce(m.Settings, settings)
@@ -281,17 +307,11 @@ func installUserFiles(env Env, o serviceOpts) {
 	}
 	if has("opencode") {
 		oc := filepath.Join(xdgConfig, "opencode")
-		plugin := filepath.Join(oc, "plugins", "agent-mesh-guidance.js")
-		if err := os.MkdirAll(filepath.Dir(plugin), 0o755); err == nil && copyFile(filepath.Join(share, "opencode", "guidance-plugin.js"), plugin) == nil {
-			m.Files = addOnce(m.Files, plugin)
-		}
+		copyOwned(filepath.Join(share, "opencode", "guidance-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-guidance.js"))
 		copySkill(filepath.Join(share, "opencode", "v2", "guidance"), filepath.Join(oc, "plugins", "agent-mesh-guidance-v2"))
 		for _, name := range openCodeCommands {
 			copySkill(skillSource(share, name), filepath.Join(oc, "skills", name))
-			cmdFile := filepath.Join(oc, "commands", name+".md")
-			if err := os.MkdirAll(filepath.Dir(cmdFile), 0o755); err == nil && copyFile(filepath.Join(share, "opencode", "commands", name+".md"), cmdFile) == nil {
-				m.Files = addOnce(m.Files, cmdFile)
-			}
+			copyOwned(filepath.Join(share, "opencode", "commands", name+".md"), filepath.Join(oc, "commands", name+".md"))
 		}
 		rules := filepath.Join(oc, "AGENTS.md")
 		if _, err := os.Stat(rules); err == nil || !has("claude") {
@@ -303,6 +323,18 @@ func installUserFiles(env Env, o serviceOpts) {
 		}
 	}
 	warn(m.write(manifestPath))
+}
+
+// hookMesh is how the user's Claude hooks name mesh: lib's mesh.exe by its path with forward slashes, which Git Bash,
+// cmd and PowerShell all run unquoted (so the hooks work before a new PATH reaches Claude, and with --no-path); a path
+// that would need quotes (a space in the user's name) gives the bare `mesh`, since PowerShell won't run a quoted path
+// without `&`.
+func hookMesh(lib string) string {
+	p := filepath.ToSlash(filepath.Join(lib, "bin", "mesh.exe"))
+	if strings.ContainsAny(p, " \t\"'`$%&()[]{};,!^@#") {
+		return "mesh"
+	}
+	return p
 }
 
 func serviceUninstall(env Env, o serviceOpts) error {
@@ -337,17 +369,25 @@ func serviceUninstall(env Env, o serviceOpts) error {
 			}
 		}
 		for _, s := range m.Settings {
-			if err := claudeUserHooks(s, "mesh", false); err != nil {
+			if err := claudeUserHooks(s, hookMesh(o.lib), false); err != nil {
 				fmt.Fprintln(env.Stderr, "warning:", err)
 			}
 		}
 	}
 	// lib goes; a program still running from it (this mesh.exe, when run from lib) is renamed aside and left.
 	self, _ := os.Executable()
-	if self != "" && strings.HasPrefix(strings.ToLower(self), strings.ToLower(filepath.Clean(o.lib))+`\`) {
+	inLib := self != "" && strings.HasPrefix(strings.ToLower(self), strings.ToLower(filepath.Clean(o.lib))+`\`)
+	if inLib {
 		_ = os.Rename(self, self+".old-"+time.Now().Format("20060102150405"))
 	}
-	if err := os.RemoveAll(o.lib); err != nil {
+	// Windows lets go of an ended program's exe a moment after it ends: try again for a few seconds (this mesh.exe,
+	// when it runs from lib, stays until it exits).
+	err := os.RemoveAll(o.lib)
+	for try := 0; err != nil && try < 5; try++ {
+		time.Sleep(time.Second)
+		err = os.RemoveAll(o.lib)
+	}
+	if err != nil {
 		fmt.Fprintf(env.Stderr, "note: %s is not fully removed (%v): delete it once nothing runs from it\n", o.lib, err)
 	}
 	fmt.Fprintf(env.Stdout, "agent-mesh uninstalled (the state in %s is kept)\n", o.state)
