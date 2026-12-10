@@ -86,6 +86,22 @@ func pipedKill(line string) bool {
 	return false
 }
 
+// MatchLiveDaemonStop names what a shell line run by an agent would do to the agent-mesh daemon of the host it runs
+// on, or "": stop, restart, disable, mask or kill its units or processes (MatchHomeLockout's reading, which also
+// counts powering the host off). Every agent of the host runs under that daemon, so stopping it ends them all (an
+// agent's `install.sh --uninstall` in a temp HOME did, 2026-12-09: a temp HOME does not isolate `systemctl --user`).
+func MatchLiveDaemonStop(cmdline string) string {
+	return MatchHomeLockout([]string{cmdline})
+}
+
+// DaemonStopAdvice is what a refused stop of the live daemon tells the agent.
+func DaemonStopAdvice(what string) string {
+	return "refused (" + what + "): that is the live agent-mesh daemon every agent on this host runs under, and " +
+		"stopping it ends them all. A temp HOME does not isolate `systemctl --user`. For a live check start a dev meshd " +
+		"with a temp state dir of its own (daemon/README.md, \"Live checks\"); installing or upgrading the live daemon " +
+		"(./install.sh) is the user's or the root's."
+}
+
 // KillAdvice is what a refused pattern kill tells the agent.
 func KillAdvice(what string) string {
 	return "refused (" + what + "): it signals every process on this machine that matches, other agents' sessions " +

@@ -30,10 +30,26 @@ const killsByPattern = (command) =>
   (hasKill.test(command) &&
     (capturedPs.test(command) || pipedPs.test(command) || unscopedIn(captured, command) || unscopedIn(pipedLookup, command)))
 
+// a stop of the live daemon every agent runs under (`shellmatch.MatchLiveDaemonStop`): systemctl's or service's stop,
+// restart, disable, mask or kill verb and an agent-mesh unit in the same command, in either order (`service agent-mesh
+// stop`). A temp HOME does not isolate `systemctl --user`.
+const daemonStop = new RegExp(
+  start + lead + "(?:\\S*/)?(?:systemctl|service)\\b" +
+    "(?=[^;&|\\n]*\\b(?:stop|restart|kill|disable|mask|try-restart|reload-or-restart|condrestart|isolate)\\b)" +
+    "(?=[^;&|\\n]*(?:agent-mesh|\\bmeshd\\b|\\bmesh-term\\b))",
+)
+
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
     const command = String(output.args?.command ?? "")
+    if (daemonStop.test(command)) {
+      throw new Error(
+        "agent-mesh: refused, that stops the live agent-mesh daemon every agent on this host runs under, and stopping it " +
+          "ends them all (a temp HOME does not isolate `systemctl --user`). For a live check start a dev meshd with a temp " +
+          "state dir of its own; installing or upgrading the live daemon (./install.sh) is the user's or the root's.",
+      )
+    }
     if (killsByPattern(command)) {
       throw new Error(
         "agent-mesh: refused, a kill by pattern (pkill, killall, kill of a pgrep/pidof result) signals every process on " +

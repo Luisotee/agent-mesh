@@ -35,6 +35,9 @@ func matchLockoutCommand(toks []string) string {
 		case lockoutPrefixes[t], strings.Contains(toks[i], "="), t == "-c", strings.HasPrefix(t, "-") && i > 0 && lockoutPrefixes[filepath.Base(toks[i-1])]:
 			i++
 			continue
+		case i > 0 && filepath.Base(toks[i-1]) == "timeout" && isDuration(t):
+			i++
+			continue
 		case t == "sh" || t == "bash" || t == "dash" || t == "zsh":
 			i++
 			continue
@@ -122,6 +125,20 @@ func namesMesh(toks []string) bool {
 		}
 	}
 	return false
+}
+
+// isDuration is whether a word is timeout(1)'s duration: digits, maybe a fraction, maybe one unit letter.
+func isDuration(t string) bool {
+	t = strings.TrimRight(t, "smhd")
+	if t == "" {
+		return false
+	}
+	for _, r := range t {
+		if (r < '0' || r > '9') && r != '.' {
+			return false
+		}
+	}
+	return true
 }
 
 func hasWord(toks []string, want ...string) bool {
