@@ -283,14 +283,14 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 		return nil
 	})
 	if ferr != nil {
+		wipeBytes(pub[:])
+		wipeBytes(priv[:])
 		return nil, false, ferr
 	}
 	plain, ok := box.OpenAnonymous(nil, rel.SealedValue, pub, priv)
 	wipeBytes(rel.SealedValue)
-	clearPub := *pub
-	wipeBytes(clearPub[:])
-	clearPriv := *priv
-	wipeBytes(clearPriv[:])
+	wipeBytes(pub[:])
+	wipeBytes(priv[:])
 	if !ok {
 		return nil, false, errors.New("the home's answer did not open")
 	}
