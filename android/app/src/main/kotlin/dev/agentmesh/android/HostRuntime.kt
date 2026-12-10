@@ -448,8 +448,11 @@ class HostRuntime(
         try {
             val role = if (worker) dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER else dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT
             val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
+            // A paired host resolves a bare name in its own repos.dir; our absolute path is this host's.
+            val remote = worker && c.host.isNotEmpty()
+            val repo = if (remote && d.repo.isNotEmpty()) dev.agentmesh.android.derive.repoName(d.repo) else d.repo
             val agent = api.spawn(
-                dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else ""),
+                dev.agentmesh.android.net.SpawnSpec(runId, repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else ""),
             ).agent.let { made ->
                 // The chip's choice is stored with the agent once it exists; a refusal leaves the host's default, which the chip shows.
                 if (c.language.isEmpty()) made else runCatching { api.setLanguage(agent = made.id, language = c.language).agent }.getOrNull() ?: made

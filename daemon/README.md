@@ -326,7 +326,7 @@ meshd serves the desktop app's page to a browser, so the app needs no Electron (
 
 A host pairs with another as a host link: `mesh pair --for-host` on B, then `mesh host add <uri>` on A (`mesh host list|ping|remove` keep and check the link). A run led on A can spawn a worker on B with `mesh spawn --host <host> --repo <path on B or a repos.dir name there> ...`; the repo is B's to resolve, so it is not made absolute against A's working directory.
 
-`ListHosts` answers any paired device, not only the host it runs on, so an app can offer the links: the desktop and Android worker drafts send `SpawnAgentRequest.host`, and both apps show a mirror agent's `Agent.host_name` as an "on <host>" badge beside its model (a queued message shows its `queued_reason`).
+`ListHosts` answers any paired device, not only the host it runs on, so an app can offer the links: the desktop and Android worker drafts send `SpawnAgentRequest.host` with the repo's bare name (B resolves it in its own `repos.dir`), and both apps show a mirror agent's `Agent.host_name` as an "on <host>" badge beside its model (a queued message shows its `queued_reason`).
 
 A creates one guest run on B per run of its own (titled `remote: <title>`) and a bridge root agent that leads it, then acts on B as that bridge root. B launches the worker with its own CLI, model, tiers, worktree and checks. On A the worker is a mirror agent (`Agent.host_id`, `Agent.remote_id`) with no process, terminal or worktree: it spends no local capacity or quota, and every lifecycle pass skips it.
 

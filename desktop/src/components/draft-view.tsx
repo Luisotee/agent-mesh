@@ -53,13 +53,13 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const [pool, setPool] = useState<Array<{ name: string; unreachable: boolean }>>([])
   const [on, setOn] = useState('')
   useEffect(() => {
-    if (draft?.role !== 'worker') return
+    if (draft?.role !== 'worker' || !synced) return
     let live = true
     listHosts(host.client).then((r) => live && setPool(r.hosts.filter((h) => h.name).map((h) => ({ name: h.name, unreachable: h.unreachable }))), () => {})
     return () => {
       live = false
     }
-  }, [host.client, draft?.role])
+  }, [host.client, draft?.role, synced])
   // The language this chat's dictation uses; empty follows the run's (a worker's) or the host's default, and is set on the agent when it starts.
   const [language, setLanguage] = useState('')
   const hostLanguage = useHostState(host, (s) => (draft?.role === 'worker' && s.runs[draft.runId]?.language) || dictationDefault(s.settings))
