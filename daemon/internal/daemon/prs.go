@@ -51,13 +51,14 @@ var prURLRE = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
 // way. A read under way changes none of the first two: until one has completed and been recorded, what is told
 // is the last finished read, or "not read" for an agent never read.
 type prTracker struct {
-	mu     sync.Mutex
-	tried  map[string]prTry
-	ghMu   sync.Mutex // serialises ghProblem's check
-	ghAt   time.Time  // when the `gh` CLI was last checked (ghProblem), and what it said
-	ghWhy  string
-	mirAt  map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
-	mirWhy map[string]string    // what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or ""
+	mu      sync.Mutex
+	tried   map[string]prTry
+	ghMu    sync.Mutex // serialises ghProblem's check
+	ghAt    time.Time  // when the `gh` CLI was last checked (ghProblem), and what it said
+	ghWhy   string
+	mirAt   map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
+	mirBusy map[string]bool      // the guest runs whose mirror pass is still running
+	mirWhy  map[string]string    // what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or ""
 }
 
 type prTry struct {
@@ -106,25 +107,38 @@ func (t *prTracker) lastRead(agentID string) time.Time {
 func (t *prTracker) finish(agentID string, now time.Time, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.tried == nil {
+		t.tried = map[string]prTry{}
+	}
 	t.tried[agentID] = prTry{at: now, ok: ok}
 }
 
-// mirrorDue claims a guest run's mirror pass: false while the last one is younger than every (0 is off, and a check it
-// never did is due).
-func (t *prTracker) mirrorDue(key string, now time.Time, every time.Duration) bool {
+// mirrorStart claims a guest run's mirror pass: false while the last one started under every ago, or while one is
+// still running (0 is off, and a link it never read is due).
+func (t *prTracker) mirrorStart(key string, now time.Time, every time.Duration) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if every <= 0 {
+	if every <= 0 || t.mirBusy[key] {
+		return false
+	}
+	if at, seen := t.mirAt[key]; seen && now.Sub(at) < every {
 		return false
 	}
 	if t.mirAt == nil {
 		t.mirAt = map[string]time.Time{}
 	}
-	if at, seen := t.mirAt[key]; seen && now.Sub(at) < every {
-		return false
+	if t.mirBusy == nil {
+		t.mirBusy = map[string]bool{}
 	}
-	t.mirAt[key] = now
+	t.mirAt[key], t.mirBusy[key] = now, true
 	return true
+}
+
+// mirrorEnd ends a guest run's mirror pass, so the next one may start.
+func (t *prTracker) mirrorEnd(key string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.mirBusy, key)
 }
 
 // mirrorProblem is what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or "" (it works, or was
@@ -909,8 +923,8 @@ func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID 
 			return nil, err
 		}
 		done := rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE
-		if done || len(prs) == 0 {
-			row.Evidence = workEvidence(ctx, a)
+		if localPRs(a) && (done || len(prs) == 0) {
+			row.Evidence = workEvidence(ctx, a) // a mirror's worktree is on its host: nothing to measure here
 		}
 		if done { // before it, an open PR with no round yet is no news (reviewWord)
 			row.Reviews = d.reviewWord(r, a)
@@ -980,7 +994,7 @@ func (d *Daemon) githubProblemFor(ctx context.Context, agents []*v1.Agent) strin
 	}
 	if mirror {
 		for _, a := range agents {
-			if a.RemoteId == "" {
+			if !ownsPRs(a) || a.RemoteId == "" {
 				continue
 			}
 			if why := d.prs.mirrorProblem(a.HostId); why != "" {
@@ -1001,29 +1015,34 @@ func (d *Daemon) mirrorRefreshEvery(ctx context.Context) time.Duration {
 	return time.Duration(f * float64(time.Second))
 }
 
-// mirrorPRs copies what the host says of its own change workers' PRs onto their mirrors here, on the mirror tick's
-// client and after the agents are synced (`prs.mirror_refresh`). The rows are the host's: a failed read deletes nothing
-// and marks them stale, and a clean one drops the rows it no longer returns. The watch's cursors here (the feedback
-// cursor, a failing head) and the user's hold are this host's to keep.
+// mirrorPRs copies what the host says of its own change workers' PRs onto their mirrors here, on its own pass and
+// after the agents are synced (`prs.mirror_refresh`). The rows are the host's: a failed read deletes nothing and marks
+// them stale, and a clean one drops the rows it no longer returns. The watch's cursors here (the feedback cursor, a
+// failing head) and the user's hold are this host's to keep.
 func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, runID, localRunID string, byRemote map[string]*v1.Agent) {
 	if len(byRemote) == 0 {
 		return
 	}
-	if !d.prs.mirrorDue(h.Id+"/"+localRunID, d.now(), d.mirrorRefreshEvery(ctx)) {
-		return
-	}
-	res, err := c.Mesh.ListPullRequests(ctx, connect.NewRequest(&v1.ListPullRequestsRequest{RunId: runID, Refresh: true}))
+	// B's own read may take a while (its `gh` calls): bound it, so a pass that hangs cannot outlive its own cadence.
+	mctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	res, err := c.Mesh.ListPullRequests(mctx, connect.NewRequest(&v1.ListPullRequestsRequest{RunId: runID, Refresh: true}))
 	if err != nil {
 		d.log.Debug("mirror pull requests", "host", h.Name, "err", err)
+		now := d.now()
+		for _, m := range byRemote {
+			d.prs.finish(m.Id, now, false) // not read: its rows read as stale, never as "no PR"
+		}
 		return
 	}
 	d.prs.setMirrorProblem(h.Id, res.Msg.GithubProblem)
 	now := d.now()
 	read := map[string]bool{}
+	ended := map[string]string{} // a merge or close seen now: this run's reviewers of it end after the write
 	err = d.store.Write(ctx, d.hostActor(h), "", func(tx *store.Tx) error {
 		for _, row := range res.Msg.Agents {
 			mirror := byRemote[row.AgentId]
-			if mirror == nil || mirror.State == v1.AgentState_AGENT_STATE_RETIRED {
+			if mirror == nil {
 				continue
 			}
 			read[mirror.Id] = !row.ReadFailed
@@ -1047,6 +1066,9 @@ func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, ru
 				if err := tx.PutAgentPR(n); err != nil { // it keeps the user's hold
 					return err
 				}
+				if o != nil && (n.State == "merged" || n.State == "closed") && o.State != n.State {
+					ended[store.PRKey(n.Url)] = n.State
+				}
 				if o == nil || o.State != n.State || o.Checks != n.Checks {
 					ev := &v1.PullRequestChanged{PullRequest: n}
 					if o != nil {
@@ -1059,7 +1081,16 @@ func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, ru
 				}
 			}
 			if row.ReadFailed {
-				continue // the host could not read it: the rows keep their last state
+				for _, o := range prev { // the host could not read it: the rows keep their last state, marked stale
+					if o.Stale {
+						continue
+					}
+					o.Stale = true
+					if err := tx.PutAgentPR(o); err != nil {
+						return err
+					}
+				}
+				continue
 			}
 			for _, o := range prev { // rows the host's clean read no longer returns
 				if err := tx.DeleteAgentPR(mirror.Id, o.Url); err != nil {
@@ -1075,6 +1106,14 @@ func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, ru
 	}
 	for id, ok := range read {
 		d.prs.finish(id, now, ok)
+	}
+	for url, state := range ended {
+		// Off this pass's path, as in refreshPRs: stopping a process waits for it.
+		d.goBG(func() {
+			bg, cancel := d.stopCtx()
+			defer cancel()
+			d.retireReviewersOfPR(bg, runID, url, state)
+		})
 	}
 }
 
