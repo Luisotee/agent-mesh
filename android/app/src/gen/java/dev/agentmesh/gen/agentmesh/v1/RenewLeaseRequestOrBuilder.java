@@ -69,7 +69,8 @@ public interface RenewLeaseRequestOrBuilder extends
 
   /**
    * <pre>
-   * The worker's CLI: set on a lease that has none, never changed after.
+   * The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's
+   * renewals leave it empty.
    * </pre>
    *
    * <code>string kind = 5 [json_name = "kind"];</code>
@@ -78,7 +79,8 @@ public interface RenewLeaseRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The worker's CLI: set on a lease that has none, never changed after.
+   * The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's
+   * renewals leave it empty.
    * </pre>
    *
    * <code>string kind = 5 [json_name = "kind"];</code>

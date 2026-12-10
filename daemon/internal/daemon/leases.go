@@ -225,6 +225,10 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 	if err != nil {
 		return nil, err
 	}
+	if kind == "" && m.Replaces == "" {
+		// The CLI is resolved by the host that places the worker, never left to the worker's host to report.
+		return nil, invalid("a lease names the worker's CLI (kind)")
+	}
 	out := &v1.MintLeaseResponse{}
 	redact := func(p proto.Message) proto.Message {
 		c := proto.Clone(p).(*v1.MintLeaseResponse)
@@ -869,6 +873,31 @@ func (d *Daemon) leaseBarred(r store.Reader, actor *v1.Actor) string {
 	return ""
 }
 
+// leaseSpawnKind is the CLI a worker spawned on another host runs with a lease, resolved on this host (the spawn's
+// kind, else its profile's here, else this host's default for the run), with why there is no lease ("" when there may
+// be one): a CLI this host cannot resolve, or a model it does not list as paid (a free model never uses the store).
+// The holder rule reads what this host resolved, never the worker's host's report.
+func (d *Daemon) leaseSpawnKind(r store.Reader, runID string, m *v1.SpawnAgentRequest) (string, string) {
+	kind := m.Kind
+	if kind == "" && strings.TrimSpace(m.Profile) != "" {
+		row, err := d.pickProfile(r, "", m.Profile)
+		if err != nil || row.Kind == "" {
+			return "", "the spawn names a profile this host cannot resolve to a CLI (give --kind)"
+		}
+		kind = row.Kind
+	}
+	if kind == "" {
+		kind = d.defaultKindFor(r, runID, m.Repo, m.Model, m.Tier, m.ExecTier)
+	}
+	if k, err := leaseKind(kind); err != nil || k == "" {
+		return "", "this host cannot resolve the worker's CLI (give --kind)"
+	}
+	if !d.knowledgeHolder(r, &v1.Agent{Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: kind, Model: m.Model}) {
+		return "", "the worker's model is not one this host lists as paid (free models never use the store; name a paid --model)"
+	}
+	return kind, ""
+}
+
 // leaseForSpawn mints a lease for a worker about to be spawned on h in the guest run of link and has h hold it for
 // the worker's slug. It returns the lease (nil, with why, when there is none).
 func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client, link remoteRunLink, run *v1.Run, slug, kind string) (*v1.MintLeaseResponse, string, string) {
@@ -906,7 +935,7 @@ func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client
 // leaseSpawned records a lease handed to a worker just spawned, binds it to the worker at the home, and tells the
 // user: a secret may now reach a host they do not own, which is never silent.
 func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client, link remoteRunLink, mirror, remoteAgent *v1.Agent,
-	res *v1.MintLeaseResponse, homeID string) string {
+	res *v1.MintLeaseResponse, homeID, kind string) string {
 	l := res.Lease
 	undo := func(why string) {
 		_, _ = c.Mesh.DropLease(ctx, connect.NewRequest(&v1.DropLeaseRequest{RunId: link.RunID, AgentId: remoteAgent.Id}))
@@ -914,13 +943,11 @@ func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client,
 			d.log.Warn("revoking a lease", "lease", l.Id, "err", err)
 		}
 	}
-	// A worker the holder rule bars (a free model, or one this host's model list does not show as paid) gets no
-	// lease and no notice: a secret never reaches a model this host cannot vouch for.
-	shadow := proto.Clone(remoteAgent).(*v1.Agent)
-	shadow.RunId, shadow.Bridge = "", false
-	if !d.knowledgeHolder(d.store.Read(ctx), shadow) {
-		undo("the worker may not be told the store (its model or role)")
-		return "no knowledge lease: " + remoteAgent.Name + " is on a model this host does not list as paid (free models never use the store)"
+	// The lease is bound to the CLI this host resolved and told the worker's host to run (leaseSpawnKind); a worker
+	// that runs another gets none.
+	if remoteAgent.Kind != kind {
+		undo("the worker runs another CLI than its lease's")
+		return fmt.Sprintf("no knowledge lease: %s runs %s, not the %s its lease was for", remoteAgent.Name, plain(remoteAgent.Kind), kind)
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		return tx.PutRemoteLease(store.RemoteLease{LeaseID: l.Id, MirrorAgentID: mirror.Id, HostID: h.Id, Home: homeID,
@@ -932,7 +959,7 @@ func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client,
 		undo("its owner could not record it")
 		return "no knowledge lease (it could not be recorded): " + err.Error()
 	}
-	if err := d.renewAt(ctx, homeID, &v1.RenewLeaseRequest{Id: l.Id, AgentId: remoteAgent.Id, AgentName: remoteAgent.Name, Kind: remoteAgent.Kind}); err != nil {
+	if err := d.renewAt(ctx, homeID, &v1.RenewLeaseRequest{Id: l.Id, AgentId: remoteAgent.Id, AgentName: remoteAgent.Name, Kind: kind}); err != nil {
 		d.log.Warn("binding a lease to its worker", "lease", l.Id, "err", err)
 	}
 	line := fmt.Sprintf("knowledge lease %s: %s on %s (a host you do not own) may use the knowledge store and secrets on %s until it is retired, at most until %s (`mesh lease-log --id %s` on %s)",
@@ -1059,7 +1086,7 @@ func (d *Daemon) renewOne(ctx context.Context, rl store.RemoteLease) {
 		d.replaceLease(cctx, c, mirror, rl)
 		return
 	}
-	err = d.renewAt(cctx, rl.Home, &v1.RenewLeaseRequest{Id: rl.LeaseID, AgentId: rl.RemoteAgentID, AgentName: mirror.Name, Kind: mirror.Kind})
+	err = d.renewAt(cctx, rl.Home, &v1.RenewLeaseRequest{Id: rl.LeaseID, AgentId: rl.RemoteAgentID, AgentName: mirror.Name})
 	switch {
 	case connect.CodeOf(err) == connect.CodeResourceExhausted:
 		d.leaseCapped(ctx, mirror, rl, c)

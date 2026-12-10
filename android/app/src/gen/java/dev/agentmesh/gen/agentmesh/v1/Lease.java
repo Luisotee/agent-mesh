@@ -909,9 +909,9 @@ public  final class Lease extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    * </pre>
    *
    * <code>string kind = 17 [json_name = "kind"];</code>
@@ -923,9 +923,9 @@ public  final class Lease extends
   }
   /**
    * <pre>
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    * </pre>
    *
    * <code>string kind = 17 [json_name = "kind"];</code>
@@ -938,9 +938,9 @@ public  final class Lease extends
   }
   /**
    * <pre>
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    * </pre>
    *
    * <code>string kind = 17 [json_name = "kind"];</code>
@@ -954,9 +954,9 @@ public  final class Lease extends
   }
   /**
    * <pre>
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    * </pre>
    *
    * <code>string kind = 17 [json_name = "kind"];</code>
@@ -967,9 +967,9 @@ public  final class Lease extends
   }
   /**
    * <pre>
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    * </pre>
    *
    * <code>string kind = 17 [json_name = "kind"];</code>
@@ -1979,9 +1979,9 @@ public  final class Lease extends
 
     /**
      * <pre>
-     * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-     * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-     * refused every call.
+     * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+     * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+     * worker's host says. A lease with none (one an older host minted) is refused every call.
      * </pre>
      *
      * <code>string kind = 17 [json_name = "kind"];</code>
@@ -1993,9 +1993,9 @@ public  final class Lease extends
     }
     /**
      * <pre>
-     * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-     * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-     * refused every call.
+     * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+     * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+     * worker's host says. A lease with none (one an older host minted) is refused every call.
      * </pre>
      *
      * <code>string kind = 17 [json_name = "kind"];</code>
@@ -2008,9 +2008,9 @@ public  final class Lease extends
     }
     /**
      * <pre>
-     * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-     * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-     * refused every call.
+     * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+     * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+     * worker's host says. A lease with none (one an older host minted) is refused every call.
      * </pre>
      *
      * <code>string kind = 17 [json_name = "kind"];</code>
@@ -2025,9 +2025,9 @@ public  final class Lease extends
     }
     /**
      * <pre>
-     * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-     * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-     * refused every call.
+     * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+     * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+     * worker's host says. A lease with none (one an older host minted) is refused every call.
      * </pre>
      *
      * <code>string kind = 17 [json_name = "kind"];</code>
@@ -2040,9 +2040,9 @@ public  final class Lease extends
     }
     /**
      * <pre>
-     * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-     * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-     * refused every call.
+     * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+     * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+     * worker's host says. A lease with none (one an older host minted) is refused every call.
      * </pre>
      *
      * <code>string kind = 17 [json_name = "kind"];</code>

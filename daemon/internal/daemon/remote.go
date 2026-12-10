@@ -287,15 +287,26 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	// its slug before it starts so its first prompt already has it.
 	var lease *v1.MintLeaseResponse
 	var leaseHomeID, leaseNote string
+	kind := m.Kind
 	if role == v1.AgentRole_AGENT_ROLE_WORKER && d.hasKnowledgeStore(r) {
-		if why := d.leaseBarred(r, actor); why != "" {
+		// The lease's CLI is resolved here, never taken from what the worker's host reports, and that host is told
+		// to run it: a lease is bound to the CLI and model this host vouched for.
+		leaseKind, why := d.leaseSpawnKind(r, run.Id, m)
+		if why == "" {
+			why = d.leaseBarred(r, actor)
+		}
+		if why != "" {
 			leaseNote = "no knowledge lease: " + why
 		} else {
-			lease, leaseHomeID, leaseNote = d.leaseForSpawn(ctx, h, c, link, run, m.Slug, m.Kind)
+			kind = leaseKind
+			lease, leaseHomeID, leaseNote = d.leaseForSpawn(ctx, h, c, link, run, m.Slug, leaseKind)
+			if lease == nil {
+				kind = m.Kind
+			}
 		}
 	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
-		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: m.Kind, Model: m.Model, Effort: m.Effort,
+		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
 		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Security: m.Security, Title: capTitle(m.Title),
 		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: m.Why, Items: m.Items, Task: m.Task, Meta: m.Meta,
 	}))
@@ -321,7 +332,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		return nil, err
 	}
 	if lease != nil {
-		leaseNote = d.leaseSpawned(ctx, h, c, link, out.Agent, res.Msg.Agent, lease, leaseHomeID)
+		leaseNote = d.leaseSpawned(ctx, h, c, link, out.Agent, res.Msg.Agent, lease, leaseHomeID, kind)
 	}
 	out.Lease = leaseNote
 	// The task went in B's SpawnAgentRequest, in the same transaction as the worker there: a failed send can no

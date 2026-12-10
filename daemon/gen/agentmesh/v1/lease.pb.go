@@ -47,9 +47,9 @@ type Lease struct {
 	EndedWhy string `protobuf:"bytes,15,opt,name=ended_why,json=endedWhy,proto3" json:"ended_why,omitempty"`
 	// The lease it replaced (the worker's host lost it in a restart); the cap is the first one's.
 	Replaces string `protobuf:"bytes,16,opt,name=replaces,proto3" json:"replaces,omitempty"`
-	// The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-	// changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-	// refused every call.
+	// The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+	// worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+	// worker's host says. A lease with none (one an older host minted) is refused every call.
 	Kind          string `protobuf:"bytes,17,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -294,7 +294,7 @@ type MintLeaseRequest struct {
 	OwnerAgent   string                 `protobuf:"bytes,8,opt,name=owner_agent,json=ownerAgent,proto3" json:"owner_agent,omitempty"`
 	// A lease of the same worker to replace (revoked here); the new one keeps its cap.
 	Replaces string `protobuf:"bytes,9,opt,name=replaces,proto3" json:"replaces,omitempty"`
-	// The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+	// The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
 	Kind          string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -519,7 +519,8 @@ type RenewLeaseRequest struct {
 	// and never changed after.
 	AgentId   string `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	AgentName string `protobuf:"bytes,4,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
-	// The worker's CLI: set on a lease that has none, never changed after.
+	// The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's
+	// renewals leave it empty.
 	Kind          string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

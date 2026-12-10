@@ -477,7 +477,7 @@ public  final class MintLeaseRequest extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -489,7 +489,7 @@ public  final class MintLeaseRequest extends
   }
   /**
    * <pre>
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -502,7 +502,7 @@ public  final class MintLeaseRequest extends
   }
   /**
    * <pre>
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -516,7 +516,7 @@ public  final class MintLeaseRequest extends
   }
   /**
    * <pre>
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -527,7 +527,7 @@ public  final class MintLeaseRequest extends
   }
   /**
    * <pre>
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -1102,7 +1102,7 @@ public  final class MintLeaseRequest extends
 
     /**
      * <pre>
-     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
      * </pre>
      *
      * <code>string kind = 10 [json_name = "kind"];</code>
@@ -1114,7 +1114,7 @@ public  final class MintLeaseRequest extends
     }
     /**
      * <pre>
-     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
      * </pre>
      *
      * <code>string kind = 10 [json_name = "kind"];</code>
@@ -1127,7 +1127,7 @@ public  final class MintLeaseRequest extends
     }
     /**
      * <pre>
-     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
      * </pre>
      *
      * <code>string kind = 10 [json_name = "kind"];</code>
@@ -1142,7 +1142,7 @@ public  final class MintLeaseRequest extends
     }
     /**
      * <pre>
-     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
      * </pre>
      *
      * <code>string kind = 10 [json_name = "kind"];</code>
@@ -1155,7 +1155,7 @@ public  final class MintLeaseRequest extends
     }
     /**
      * <pre>
-     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
      * </pre>
      *
      * <code>string kind = 10 [json_name = "kind"];</code>

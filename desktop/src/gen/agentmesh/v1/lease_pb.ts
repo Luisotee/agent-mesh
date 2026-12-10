@@ -115,9 +115,9 @@ export type Lease = Message<"agentmesh.v1.Lease"> & {
   replaces: string;
 
   /**
-   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
-   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
-   * refused every call.
+   * The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+   * worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+   * worker's host says. A lease with none (one an older host minted) is refused every call.
    *
    * @generated from field: string kind = 17;
    */
@@ -224,7 +224,7 @@ export type MintLeaseRequest = Message<"agentmesh.v1.MintLeaseRequest"> & {
   replaces: string;
 
   /**
-   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
    *
    * @generated from field: string kind = 10;
    */
@@ -329,7 +329,8 @@ export type RenewLeaseRequest = Message<"agentmesh.v1.RenewLeaseRequest"> & {
   agentName: string;
 
   /**
-   * The worker's CLI: set on a lease that has none, never changed after.
+   * The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's
+   * renewals leave it empty.
    *
    * @generated from field: string kind = 5;
    */
