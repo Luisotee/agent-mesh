@@ -13,7 +13,8 @@
 # release signing key, never in a repo. The token is never an argument and this script keeps it nowhere else. Optional:
 # PAGES_PROJECT (default agent-mesh), PAGES_BRANCH (the production branch, default main), VITE_DEFAULT_RELAY (the relay
 # the sign-in offers first, default https://relay.agent-mesh.luisotee.com) and WRANGLER_VERSION (pinned, run through
-# npx). The project is made once: `npx wrangler pages project create agent-mesh --production-branch main`.
+# npx). The project is made once: `npx wrangler@<WRANGLER_VERSION> pages project create agent-mesh --production-branch main`. Needs a clean tree
+# (the deployment is labelled with HEAD) and Node 22.12 or newer (wrangler 4).
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="${PAGES_PROJECT:-agent-mesh}"
@@ -32,14 +33,16 @@ fi
 [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_API_TOKEN (environment or $env_file)" >&2; exit 1; }
 [[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_ACCOUNT_ID (environment or $env_file)" >&2; exit 1; }
 command -v npx >/dev/null || { echo "deploy-pages.sh: npx is not on PATH (Node)" >&2; exit 1; }
-export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
+  || { echo "deploy-pages.sh: wrangler 4 needs Node 22.12 or newer (this is $(node -v))" >&2; exit 1; }
 # No usage reports from wrangler: the page and its build are the whole upload.
 export WRANGLER_SEND_METRICS=false
 
-[[ -z "$(git -C "$repo" status --porcelain)" ]] || echo "deploy-pages.sh: warning: the working tree is dirty; the page is built from it" >&2
-page="$("$repo/desktop/scripts/build-hosted.sh")"
+[[ -z "$(git -C "$repo" status --porcelain)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
+# The build runs code from node_modules: it never gets the token.
+page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/desktop/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
 commit="$(git -C "$repo" rev-parse HEAD)"
 cd "$repo"
-npx --yes "wrangler@$wrangler_version" pages deploy "$page" --project-name "$project" --branch "$branch" \
+CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" npx --yes "wrangler@$wrangler_version" pages deploy "$page" --project-name "$project" --branch "$branch" \
   --commit-hash "$commit" --commit-message "agent-mesh ${commit:0:12}"
