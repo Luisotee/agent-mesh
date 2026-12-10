@@ -906,7 +906,7 @@ func (t *Tx) PruneMutations(hookBefore, before time.Time) (int64, error) {
 }
 
 // ScrubPairingMutation keeps a CreatePairing mutation record (so retries with the same mutation_id replay
-// instead of minting a fresh token) while clearing its secret fields (token, uri, relay_client_token).
+// instead of minting a fresh token) while clearing its secret fields (token, uri, web_url, relay_client_token).
 func (t *Tx) ScrubPairingMutation(actorID, id string) error {
 	if actorID == "" || id == "" {
 		return nil
@@ -924,6 +924,7 @@ func (t *Tx) ScrubPairingMutation(actorID, id string) error {
 	}
 	resp.Token = ""
 	resp.Uri = ""
+	resp.WebUrl = "" // the web link holds the token in its fragment
 	resp.RelayClientToken = ""
 	scrubbed, err := proto.Marshal(resp)
 	if err != nil {
