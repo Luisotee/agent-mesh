@@ -426,6 +426,50 @@ public  final class CreatePairingRequest extends
     owned_ = false;
   }
 
+  public static final int WEB_FIELD_NUMBER = 9;
+  private boolean web_;
+  /**
+   * <pre>
+   * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+   * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+   * the host serves no web client. Cannot be combined with `for_host`.
+   * </pre>
+   *
+   * <code>bool web = 9 [json_name = "web"];</code>
+   * @return The web.
+   */
+  @java.lang.Override
+  public boolean getWeb() {
+    return web_;
+  }
+  /**
+   * <pre>
+   * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+   * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+   * the host serves no web client. Cannot be combined with `for_host`.
+   * </pre>
+   *
+   * <code>bool web = 9 [json_name = "web"];</code>
+   * @param value The web to set.
+   */
+  private void setWeb(boolean value) {
+    
+    web_ = value;
+  }
+  /**
+   * <pre>
+   * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+   * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+   * the host serves no web client. Cannot be combined with `for_host`.
+   * </pre>
+   *
+   * <code>bool web = 9 [json_name = "web"];</code>
+   */
+  private void clearWeb() {
+
+    web_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CreatePairingRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -943,6 +987,52 @@ public  final class CreatePairingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+     * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+     * the host serves no web client. Cannot be combined with `for_host`.
+     * </pre>
+     *
+     * <code>bool web = 9 [json_name = "web"];</code>
+     * @return The web.
+     */
+    @java.lang.Override
+    public boolean getWeb() {
+      return instance.getWeb();
+    }
+    /**
+     * <pre>
+     * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+     * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+     * the host serves no web client. Cannot be combined with `for_host`.
+     * </pre>
+     *
+     * <code>bool web = 9 [json_name = "web"];</code>
+     * @param value The web to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWeb(boolean value) {
+      copyOnWrite();
+      instance.setWeb(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+     * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+     * the host serves no web client. Cannot be combined with `for_host`.
+     * </pre>
+     *
+     * <code>bool web = 9 [json_name = "web"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWeb() {
+      copyOnWrite();
+      instance.clearWeb();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreatePairingRequest)
   }
   @java.lang.Override
@@ -968,10 +1058,11 @@ public  final class CreatePairingRequest extends
             "relayUrl_",
             "forHost_",
             "owned_",
+            "web_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0007\u0004\u0002\u0005\u0208\u0006\u0208\u0007\u0007\b\u0007";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0007\u0004\u0002\u0005\u0208\u0006\u0208\u0007\u0007\b\u0007\t\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

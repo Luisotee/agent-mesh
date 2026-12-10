@@ -149,7 +149,16 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			return nil, failedPrecondition("this host's own address is unusable for a link: %v", err)
 		}
 	}
-	if relayURL == "" && directURL == "" {
+	if req.Msg.Web {
+		// The browser reaches this daemon on the address it opened the page from: the link names no relay or address.
+		if req.Msg.ForHost {
+			return nil, invalid("a web link cannot be a host link")
+		}
+		if d.webURL() == "" {
+			return nil, failedPrecondition("this host serves no web client: start meshd with --web (a loopback address) and a --web-dir that holds the web build")
+		}
+		relayURL, relayTCP, directURL, ourRelay = "", "", "", false
+	} else if relayURL == "" && directURL == "" {
 		// A link with no address in it can't be redeemed from anywhere: say why, so the user can give the host one.
 		return nil, failedPrecondition("%s", d.noRouteCause())
 	}
@@ -168,20 +177,27 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			relayClientTok = relay.DeviceToken(d.cfg.Relay.Token, d.daemonID, devID)
 		}
 		name := strings.TrimSpace(req.Msg.Name)
-		uri, err := pairing.EncodeURI(pairing.Payload{
-			HostID:           d.daemonID,
-			HostName:         d.hostName,
-			CertFingerprint:  d.certFP,
-			Token:            tok,
-			RelayURL:         relayURL,
-			RelayTCP:         relayTCP,
-			RelayClientToken: relayClientTok,
-			DirectURL:        directURL,
-			DeviceName:       name,
-			ForHost:          req.Msg.ForHost,
-		})
-		if err != nil {
-			return err
+		var uri, webLink string
+		if req.Msg.Web {
+			// The token rides in the fragment, which a browser never sends to a server.
+			webLink = d.webURL() + "#pair=" + tok
+		} else {
+			var err error
+			uri, err = pairing.EncodeURI(pairing.Payload{
+				HostID:           d.daemonID,
+				HostName:         d.hostName,
+				CertFingerprint:  d.certFP,
+				Token:            tok,
+				RelayURL:         relayURL,
+				RelayTCP:         relayTCP,
+				RelayClientToken: relayClientTok,
+				DirectURL:        directURL,
+				DeviceName:       name,
+				ForHost:          req.Msg.ForHost,
+			})
+			if err != nil {
+				return err
+			}
 		}
 		if err := tx.PutPairing(store.PairingRecord{
 			Hash:       auth.Hash(tok),
@@ -207,6 +223,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		out.RelayClientToken = relayClientTok
 		out.DirectUrl = directURL
 		out.Uri = uri
+		out.WebUrl = webLink
 		out.ExpiresAt = tsOf(exp)
 		return nil
 	})

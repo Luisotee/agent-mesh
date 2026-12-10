@@ -12,6 +12,7 @@
     "typecheck:all": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p electron/tsconfig.json",
     "test": "vitest run",
     "build": "vite build && tsc -p electron/tsconfig.json",
+    "build:web": "vite build -c vite.web.config.ts && node scripts/web-index.mjs",
     "e2e": "scripts/e2e.sh",
     "shots": "scripts/shots.sh",
     "start": "electron .",

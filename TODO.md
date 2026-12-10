@@ -24,7 +24,7 @@ Ideas from comparing agent-mesh with stablyai/orca and getpaseo/paseo. Paseo was
 
 **Apps (plan in `docs/apps.md`)**
 
-herdr and the terminal workflow are replaced by a daemon per host plus desktop and Android apps (a web client is deferred); nothing of herdr is kept. Steps, in order (`docs/apps.md`, "Order of work"):
+herdr and the terminal workflow are replaced by a daemon per host plus desktop and Android apps (the web client is built: `daemon/README.md`, "Web client"); nothing of herdr is kept. Steps, in order (`docs/apps.md`, "Order of work"):
 
 - [ ] Accountability follow-ups: a background-command check for agy (a Claude or OpenCode agent with a background command running is no longer nudged, `internal/daemon/background.go`; agy's commands have a process shape nothing here has read, and a real agy is never run: read it from an agy's own `ps` on a dev meshd by hand, then add it beside `shellCommand`).
 - [ ] Daemon protocol (`daemon/share`), follow-ups: agy has no plugin dir or per-launch skills flag, so an agy agent reads a skill's `SKILL.md` by path (check agy's workspace skills folder, `.agents/skills` or similar, for a per-worktree link).

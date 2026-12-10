@@ -22,6 +22,7 @@ public  final class HelloResponse extends
     clis_ = emptyProtobufList();
     relayUrl_ = "";
     relayTcp_ = "";
+    warnings_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -788,6 +789,144 @@ public  final class HelloResponse extends
     checkByteStringIsUtf8(value);
     relayTcp_ = value.toStringUtf8();
 
+  }
+
+  public static final int WARNINGS_FIELD_NUMBER = 12;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> warnings_;
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @return A list containing the warnings.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getWarningsList() {
+    return warnings_;
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @return The count of warnings.
+   */
+  @java.lang.Override
+  public int getWarningsCount() {
+    return warnings_.size();
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param index The index of the element to return.
+   * @return The warnings at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getWarnings(int index) {
+    return warnings_.get(index);
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the warnings at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWarningsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        warnings_.get(index));
+  }
+  private void ensureWarningsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        warnings_;  if (!tmp.isModifiable()) {
+      warnings_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param index The index to set the value at.
+   * @param value The warnings to set.
+   */
+  private void setWarnings(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWarningsIsMutable();
+    warnings_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param value The warnings to add.
+   */
+  private void addWarnings(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWarningsIsMutable();
+    warnings_.add(value);
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param values The warnings to add.
+   */
+  private void addAllWarnings(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureWarningsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, warnings_);
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   */
+  private void clearWarnings() {
+    warnings_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+   * web client's address was taken by another process, so it is not served.
+   * </pre>
+   *
+   * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+   * @param value The bytes of the warnings to add.
+   */
+  private void addWarningsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureWarningsIsMutable();
+    warnings_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -1672,6 +1811,143 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @return A list containing the warnings.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getWarningsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getWarningsList());
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @return The count of warnings.
+     */
+    @java.lang.Override
+    public int getWarningsCount() {
+      return instance.getWarningsCount();
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param index The index of the element to return.
+     * @return The warnings at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getWarnings(int index) {
+      return instance.getWarnings(index);
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the warnings at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWarningsBytes(int index) {
+      return instance.getWarningsBytes(index);
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param index The index to set the value at.
+     * @param value The warnings to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWarnings(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setWarnings(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param value The warnings to add.
+     * @return This builder for chaining.
+     */
+    public Builder addWarnings(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addWarnings(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param values The warnings to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllWarnings(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllWarnings(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWarnings() {
+      copyOnWrite();
+      instance.clearWarnings();
+      return this;
+    }
+    /**
+     * <pre>
+     * What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+     * web client's address was taken by another process, so it is not served.
+     * </pre>
+     *
+     * <code>repeated string warnings = 12 [json_name = "warnings"];</code>
+     * @param value The bytes of the warnings to add.
+     * @return This builder for chaining.
+     */
+    public Builder addWarningsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addWarningsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -1700,11 +1976,12 @@ public  final class HelloResponse extends
             "clis_",
             "relayUrl_",
             "relayTcp_",
+            "warnings_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
-              "\u0002\t\u021a\n\u0208\u000b\u0208";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
+              "\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009\u0002\t\u021a" +
+              "\n\u0208\u000b\u0208\f\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

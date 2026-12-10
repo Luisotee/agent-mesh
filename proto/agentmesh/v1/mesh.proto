@@ -2224,6 +2224,9 @@ message HelloResponse {
   // host has no relay, or the caller may not see it.
   string relay_url = 10;
   string relay_tcp = 11;
+  // What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
+  // web client's address was taken by another process, so it is not served.
+  repeated string warnings = 12;
 }
 
 message StartRunRequest {
@@ -3369,6 +3372,10 @@ message CreatePairingRequest {
   // With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
   // (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
   bool owned = 8;
+  // A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+  // reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+  // the host serves no web client. Cannot be combined with `for_host`.
+  bool web = 9;
 }
 
 message CreatePairingResponse {
@@ -3389,6 +3396,9 @@ message CreatePairingResponse {
   // Canonical `agentmesh://pair?...` URI for QR codes and pairing links.
   string uri = 10;
   google.protobuf.Timestamp expires_at = 11;
+  // With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+  // token is in the fragment, which a browser never sends to a server.
+  string web_url = 12;
 }
 
 message ListDevicesRequest {

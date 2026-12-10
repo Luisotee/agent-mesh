@@ -47,7 +47,7 @@ skill_source() { # the installed copy's folder for a skill
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
 HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an old install left it
-DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # bin/ (meshd, mesh-term, mesh) and share/ (protocol, skills), copied, not linked
+DAEMON_LIB="$HOME/.local/lib/agent-mesh"  # bin/ (meshd, mesh-term, mesh), share/ (protocol, skills) and web/ (the web client), copied, not linked
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 DAEMON_UNITS=(agent-mesh.service agent-mesh-term.service)
 LAUNCH_DIR="$HOME/Library/LaunchAgents"  # macOS: the same two services as launchd LaunchAgents, by label
@@ -418,6 +418,20 @@ daemon_install() {
   # Every fallible copy is made before the first replacement; what follows is renames.
   cp -R "$share_src" "$stage/share" \
     || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
+  # The web client, which meshd serves from <lib>/web: a release archive carries it; a checkout builds it when pnpm is here.
+  local web_src=""
+  if [[ "$prebuilt" == 1 ]]; then
+    [[ ! -d "$REPO/web" ]] || web_src="$REPO/web"
+  elif has pnpm; then
+    web_src="$("$REPO/desktop/scripts/build-web.sh")" \
+      || { echo "note: building the web client failed: meshd will serve no web page (an earlier install's is removed)" >&2; web_src=""; }
+  else
+    echo "note: pnpm is not on PATH, so the web client is not built and meshd serves no web page (an earlier install's is removed; install pnpm and re-run install.sh)" >&2
+  fi
+  if [[ -n "$web_src" ]]; then
+    cp -R "$web_src" "$stage/web" \
+      || { echo "install.sh: copying $web_src failed; nothing was changed" >&2; return 1; }
+  fi
   write_shipped "$stage/share" \
     && keep_user_files "$DAEMON_LIB/share" "$stage/share" \
     || { echo "install.sh: keeping the files in $DAEMON_LIB/share that agent-mesh doesn't ship failed; nothing was changed" >&2; return 1; }
@@ -434,6 +448,17 @@ daemon_install() {
   mv "$stage/share" "$DAEMON_LIB/share"
   rm -rf "$DAEMON_LIB/share.old"
   echo "installed $DAEMON_LIB/share"
+  if [[ -d "$stage/web" ]]; then
+    rm -rf "$DAEMON_LIB/web.old"
+    [[ ! -e "$DAEMON_LIB/web" ]] || mv "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
+    mv "$stage/web" "$DAEMON_LIB/web"
+    rm -rf "$DAEMON_LIB/web.old"
+    echo "installed $DAEMON_LIB/web"
+  elif [[ -e "$DAEMON_LIB/web" ]]; then
+    # No build was staged: an earlier install's page would be served by this newer meshd, a version behind it.
+    rm -rf "$DAEMON_LIB/web"
+    echo "removed the web client of an earlier install, $DAEMON_LIB/web: this one has no build to replace it, so meshd serves no web page"
+  fi
   if [[ "$MACOS" == 1 ]]; then
     launchd_install "$unit_src" || return 1
   else
@@ -513,7 +538,7 @@ daemon_uninstall() {
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
-  rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old"
+  rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old" "$DAEMON_LIB/web" "$DAEMON_LIB/web.old"
   remove_shipped "$DAEMON_LIB/share"
   rmdir "$DAEMON_LIB" 2>/dev/null || true
   echo "daemon uninstalled (its state in ~/.local/state/agent-mesh-daemon is kept)"

@@ -122,4 +122,16 @@ public interface CreatePairingRequestOrBuilder extends
    * @return The owned.
    */
   boolean getOwned();
+
+  /**
+   * <pre>
+   * A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+   * reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+   * the host serves no web client. Cannot be combined with `for_host`.
+   * </pre>
+   *
+   * <code>bool web = 9 [json_name = "web"];</code>
+   * @return The web.
+   */
+  boolean getWeb();
 }

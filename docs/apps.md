@@ -6,7 +6,7 @@ Mockups of the desktop and Android screens (all themes, the run tree, the live d
 
 This is a refactor of agent-mesh, not an add-on: where this plan and `docs/design.md` or `CLAUDE.md` disagree, this plan wins. design.md stays as the record of what the `bin/mesh` era learned, and its lessons apply unless this plan overrules them.
 
-agent-mesh moves from herdr panes and a terminal CLI to its own apps. Windows, Linux and Android are required; macOS, iOS (once someone pays for the Apple developer account) would be nice to have; a browser client is deferred (2026-11-25). herdr and the terminal workflow are replaced, not kept alongside: there is one user so far, so nothing legacy has to survive.
+agent-mesh moves from herdr panes and a terminal CLI to its own apps. Windows, Linux and Android are required; macOS, iOS (once someone pays for the Apple developer account) would be nice to have; a browser client was deferred (2026-11-25) and is built (2026-12-10: meshd serves the desktop's page, `daemon/README.md` "Web client"). herdr and the terminal workflow are replaced, not kept alongside: there is one user so far, so nothing legacy has to survive.
 
 ## Principles
 
@@ -290,7 +290,7 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 
 ### Other
 
-- ★ A Docker image and a static binary for VPS installs (P). The daemon serving the UI to a browser is deferred (2026-11-25).
+- ★ A Docker image and a static binary for VPS installs (P). The daemon serving the UI to a browser was deferred (2026-11-25) and is done (2026-12-10): `daemon/README.md`, "Web client".
 - ★ First-run onboarding: detect CLIs, add projects, pair a phone (P). Built for the desktop (2026-11-26): the app finds the daemon on this machine (a state dir; on Windows the native daemon the installer set up, reached over loopback TCP, or a WSL distro through `wsl.exe`, paired with a link made by `mesh pair` inside it) and opens a chat with the setup agent (`StartSetup`: a lead agent in a `setup` run, instructed by `protocol/SETUP.md`, with the rights to pair devices and read the tailnet that only the host's own device had; that is a boundary for well-behaved agents through the API, not against a hostile one: every agent runs as the same unix user and can read the host device's token file (0600) in the state dir). Open: detecting CLIs and logins in the app itself, the AI doing the pre-connection fixes (before a connection there is no chat), Android's first run.
 - ★ Voice messages and recordings (P, O). **Built (2026-12-03):** a mic in the composer (record, the host transcribes, the text goes in the field to edit and send) and a Record button (a meeting, an interview, a note: the machine's audio too on the Windows desktop) whose finished recording opens a plain agent on its transcript. No realtime voice mode and no speech output (the user: "Scrap talking live. Just voice messages is enough."). See "Voice and recordings" under Decided.
 - A diagnostics report (P, O).
@@ -327,7 +327,7 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 2. **Desktop app, first version:** hosts, workspaces and the lead-agent view, terminals, plan approval, questions, reports, settings, native notifications, tray icon.
 3. **Connections:** the relay and pairing by QR, then built-in Tailscale.
 4. **Android app:** status, notifications with actions through UnifiedPush, plans, questions, reports, the terminal.
-5. **Then:** the structured chat view, schedules, usage, third-party plugins (install, consent, the index), and the rest of the list. **Deferred (the user's call, 2026-11-25):** the web (browser) client, and the git, PR and CI review features ("Git, review, PRs and CI": diff viewer, line comments, git actions, the PR panel, CI wake-ups). Agents keep doing git and PRs through their own shell, as today; the apps show and steer agents, not code review, until these are picked up again.
+5. **Then:** the structured chat view, schedules, usage, third-party plugins (install, consent, the index), and the rest of the list. **Deferred (the user's call, 2026-11-25):** the git, PR and CI review features ("Git, review, PRs and CI": diff viewer, line comments, git actions, the PR panel, CI wake-ups). Agents keep doing git and PRs through their own shell, as today; the apps show and steer agents, not code review, until these are picked up again.
 
 The switchover that ends step 1 is planned in "Switchover" below.
 

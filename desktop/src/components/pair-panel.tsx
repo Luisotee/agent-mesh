@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { Input, Select } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
-import { useHostState } from '@/context'
+import { useApp, useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { CreatePairingResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { Device } from '@/gen/agentmesh/v1/types_pb'
@@ -127,6 +127,8 @@ export function PairPanel({ host }: { host: HostRuntime }) {
 
       <TailnetPanel key={host.info.id} host={host} onUse={made ? undefined : setDirectUrl} onRunning={setTailnetUp} />
 
+      {caps.includes('web') && onThisMachine(host.info) && <BrowserLink host={host} />}
+
       {!made && (
         <form onSubmit={create} className="flex max-w-md flex-col gap-3">
           <Field label="Name of the device" hint="Optional; the device may give its own name.">
@@ -208,6 +210,69 @@ export function PairPanel({ host }: { host: HostRuntime }) {
         )}
       </div>
     </section>
+  )
+}
+
+/**
+ * A link that signs a browser in to this host's web client (`mesh pair --web`): it needs no relay or address, since the
+ * browser opens the page from the host itself. The token is in the link's fragment, which a browser never sends anywhere.
+ */
+/**
+ * Whether the host runs on the machine this window is on: a state dir, an address at loopback, or the daemon the app
+ * scans for. A browser link opens at the host's own loopback address, which is only this machine's for such a host.
+ */
+function onThisMachine(info: HostRuntime['info']): boolean {
+  if (info.here === true || info.kind === 'state-dir') return true
+  if (info.kind !== 'tcp') return false
+  const name = info.target.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')
+  return name === 'localhost' || name === '::1' || /^127\./.test(name)
+}
+
+function BrowserLink({ host }: { host: HostRuntime }) {
+  const app = useApp()
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  async function make() {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await createPairing(host.client, { name: '', readOnly: false, ttlSeconds: 600, directUrl: '', web: true })
+      setUrl(res.webUrl)
+      setCopied(false)
+    } catch (err) {
+      setError(say(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex max-w-xl flex-col gap-2">
+      <h2 className="text-sm font-semibold">Sign in a browser</h2>
+      <p className="text-xs text-muted-foreground">
+        This host serves its own web client. Make a one-time link (10 minutes) and open it in the browser on this computer; it works once and the browser stays signed in until you revoke it below.
+      </p>
+      {url ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex gap-2">
+            <Input readOnly aria-label="Browser sign-in link" value={url} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <Button
+              variant="outline"
+              onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true), () => setError("couldn't copy: select the link and copy it"))}
+            >
+              {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
+            </Button>
+            <Button variant="outline" onClick={() => app.api.openExternal(url)}>Open</Button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <Button variant="outline" disabled={busy} onClick={() => void make()}>Make a browser link</Button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </div>
   )
 }
 

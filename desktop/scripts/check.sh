@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The check for desktop/ (CI runs this same script, .github/workflows/ci.yml): locked install, generated TypeScript current, typecheck and build
-# of the product code, in about a minute. It runs no test: the unit and e2e suites are deprecated (desktop/CLAUDE.md,
+# of the product code (the Electron app and the web client), in about a minute. It runs no test: the unit and e2e suites are deprecated (desktop/CLAUDE.md,
 # "The old suites"), and the typecheck leaves the test files out (tsconfig.check.json).
 #
 #   desktop/scripts/check.sh                   # install, generated code current, typecheck, build
@@ -43,6 +43,9 @@ pnpm typecheck
 
 step "build"
 pnpm build
+
+step "build (web client)"
+pnpm build:web
 
 step "shellcheck"
 "$desktop_dir/../scripts/lint-shell.sh" desktop

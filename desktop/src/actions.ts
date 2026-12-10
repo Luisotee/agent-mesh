@@ -251,8 +251,8 @@ export const resetSetting = (c: MeshClient, key: string) => c.resetSetting({ met
  * A one-time pairing token and its `agentmesh://pair` link, for a new device (a QR code and a link to copy). Only
  * the host's own device may ask: a paired device is refused.
  */
-export const createPairing = (c: MeshClient, input: { name: string; readOnly: boolean; ttlSeconds: number; directUrl: string }) =>
-  c.createPairing({ meta: meta(), name: input.name, readOnly: input.readOnly, ttlSeconds: BigInt(input.ttlSeconds), directUrl: input.directUrl })
+export const createPairing = (c: MeshClient, input: { name: string; readOnly: boolean; ttlSeconds: number; directUrl: string; web?: boolean }) =>
+  c.createPairing({ meta: meta(), name: input.name, readOnly: input.readOnly, ttlSeconds: BigInt(input.ttlSeconds), directUrl: input.directUrl, web: input.web ?? false })
 
 export const listDevices = (c: MeshClient) => c.listDevices({ includeRevoked: false })
 

@@ -182,4 +182,26 @@ public interface CreatePairingResponseOrBuilder extends
    * @return The expiresAt.
    */
   com.google.protobuf.Timestamp getExpiresAt();
+
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @return The webUrl.
+   */
+  java.lang.String getWebUrl();
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @return The bytes for webUrl.
+   */
+  com.google.protobuf.ByteString
+      getWebUrlBytes();
 }

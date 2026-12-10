@@ -25,6 +25,7 @@ public  final class CreatePairingResponse extends
     relayClientToken_ = "";
     directUrl_ = "";
     uri_ = "";
+    webUrl_ = "";
   }
   private int bitField0_;
   public static final int PAIRING_ID_FIELD_NUMBER = 1;
@@ -647,6 +648,78 @@ public  final class CreatePairingResponse extends
   private void clearExpiresAt() {
     expiresAt_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int WEB_URL_FIELD_NUMBER = 12;
+  private java.lang.String webUrl_;
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @return The webUrl.
+   */
+  @java.lang.Override
+  public java.lang.String getWebUrl() {
+    return webUrl_;
+  }
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @return The bytes for webUrl.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWebUrlBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(webUrl_);
+  }
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @param value The webUrl to set.
+   */
+  private void setWebUrl(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    webUrl_ = value;
+  }
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   */
+  private void clearWebUrl() {
+
+    webUrl_ = getDefaultInstance().getWebUrl();
+  }
+  /**
+   * <pre>
+   * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+   * token is in the fragment, which a browser never sends to a server.
+   * </pre>
+   *
+   * <code>string web_url = 12 [json_name = "webUrl"];</code>
+   * @param value The bytes for webUrl to set.
+   */
+  private void setWebUrlBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    webUrl_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CreatePairingResponse parseFrom(
@@ -1388,6 +1461,80 @@ public  final class CreatePairingResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+     * token is in the fragment, which a browser never sends to a server.
+     * </pre>
+     *
+     * <code>string web_url = 12 [json_name = "webUrl"];</code>
+     * @return The webUrl.
+     */
+    @java.lang.Override
+    public java.lang.String getWebUrl() {
+      return instance.getWebUrl();
+    }
+    /**
+     * <pre>
+     * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+     * token is in the fragment, which a browser never sends to a server.
+     * </pre>
+     *
+     * <code>string web_url = 12 [json_name = "webUrl"];</code>
+     * @return The bytes for webUrl.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWebUrlBytes() {
+      return instance.getWebUrlBytes();
+    }
+    /**
+     * <pre>
+     * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+     * token is in the fragment, which a browser never sends to a server.
+     * </pre>
+     *
+     * <code>string web_url = 12 [json_name = "webUrl"];</code>
+     * @param value The webUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebUrl(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWebUrl(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+     * token is in the fragment, which a browser never sends to a server.
+     * </pre>
+     *
+     * <code>string web_url = 12 [json_name = "webUrl"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWebUrl() {
+      copyOnWrite();
+      instance.clearWebUrl();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+     * token is in the fragment, which a browser never sends to a server.
+     * </pre>
+     *
+     * <code>string web_url = 12 [json_name = "webUrl"];</code>
+     * @param value The bytes for webUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebUrlBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWebUrlBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreatePairingResponse)
   }
   @java.lang.Override
@@ -1416,11 +1563,12 @@ public  final class CreatePairingResponse extends
             "directUrl_",
             "uri_",
             "expiresAt_",
+            "webUrl_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
-              "\u000b\u1009\u0000";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u1009" +
+              "\u0000\f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
