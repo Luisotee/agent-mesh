@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useApp, useAppState } from '@/context'
 import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { roleLabel, statusSentence } from '@/derive'
-import { useHostViews, useNow } from '@/hooks'
+import { useAgentWait, useHostViews, useNow } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { modelLine, shownEffort, shownModel } from '@/models'
 import { modelVendor } from '@/vendor'
@@ -36,7 +36,7 @@ function dotClass(a: Agent): string {
 /** "4 min" of running time, from when the agent was created (the host's clock, corrected by its skew). */
 function ran(a: Agent, now: number, skew: number): string {
   if (!a.createdAt) return ''
-  const s = Math.max(0, Math.round((now - skew - (Number(a.createdAt.seconds) * 1000 + a.createdAt.nanos / 1e6)) / 1000))
+  const s = Math.max(0, Math.round((now + skew - (Number(a.createdAt.seconds) * 1000 + a.createdAt.nanos / 1e6)) / 1000))
   if (s < 60) return `${s} s`
   if (s < 3600) return `${Math.floor(s / 60)} min`
   return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`
@@ -52,7 +52,9 @@ export function HelperIcon({ hostId, agent: a, now, skew, side = 'right' }: { ho
   const model = modelLine({ kind: a.kind, model: shownModel(a), effort: shownEffort(a) })
   const time = ran(a, now, skew)
   const about = a.about.trim()
-  const state = statusSentence(a, undefined, 0)
+  // What an idle one waits on (a job, a declared wait, a question), as its row says it.
+  const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
+  const state = statusSentence(a, wait, 0)
   return (
     <Tip
       side={side}
