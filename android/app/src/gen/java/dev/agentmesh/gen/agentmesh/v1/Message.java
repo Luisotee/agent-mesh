@@ -22,6 +22,7 @@ public  final class Message extends
     body_ = "";
     re_ = "";
     remoteId_ = "";
+    queuedReason_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -758,6 +759,114 @@ public  final class Message extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     remoteId_ = value.toStringUtf8();
+
+  }
+
+  public static final int QUEUED_FIELD_NUMBER = 14;
+  private boolean queued_;
+  /**
+   * <pre>
+   * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+   * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+   * </pre>
+   *
+   * <code>bool queued = 14 [json_name = "queued"];</code>
+   * @return The queued.
+   */
+  @java.lang.Override
+  public boolean getQueued() {
+    return queued_;
+  }
+  /**
+   * <pre>
+   * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+   * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+   * </pre>
+   *
+   * <code>bool queued = 14 [json_name = "queued"];</code>
+   * @param value The queued to set.
+   */
+  private void setQueued(boolean value) {
+    
+    queued_ = value;
+  }
+  /**
+   * <pre>
+   * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+   * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+   * </pre>
+   *
+   * <code>bool queued = 14 [json_name = "queued"];</code>
+   */
+  private void clearQueued() {
+
+    queued_ = false;
+  }
+
+  public static final int QUEUED_REASON_FIELD_NUMBER = 15;
+  private java.lang.String queuedReason_;
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @return The queuedReason.
+   */
+  @java.lang.Override
+  public java.lang.String getQueuedReason() {
+    return queuedReason_;
+  }
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @return The bytes for queuedReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getQueuedReasonBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(queuedReason_);
+  }
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @param value The queuedReason to set.
+   */
+  private void setQueuedReason(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    queuedReason_ = value;
+  }
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   */
+  private void clearQueuedReason() {
+
+    queuedReason_ = getDefaultInstance().getQueuedReason();
+  }
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @param value The bytes for queuedReason to set.
+   */
+  private void setQueuedReasonBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    queuedReason_ = value.toStringUtf8();
 
   }
 
@@ -1625,6 +1734,118 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+     * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+     * </pre>
+     *
+     * <code>bool queued = 14 [json_name = "queued"];</code>
+     * @return The queued.
+     */
+    @java.lang.Override
+    public boolean getQueued() {
+      return instance.getQueued();
+    }
+    /**
+     * <pre>
+     * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+     * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+     * </pre>
+     *
+     * <code>bool queued = 14 [json_name = "queued"];</code>
+     * @param value The queued to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQueued(boolean value) {
+      copyOnWrite();
+      instance.setQueued(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+     * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+     * </pre>
+     *
+     * <code>bool queued = 14 [json_name = "queued"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQueued() {
+      copyOnWrite();
+      instance.clearQueued();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+     * </pre>
+     *
+     * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+     * @return The queuedReason.
+     */
+    @java.lang.Override
+    public java.lang.String getQueuedReason() {
+      return instance.getQueuedReason();
+    }
+    /**
+     * <pre>
+     * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+     * </pre>
+     *
+     * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+     * @return The bytes for queuedReason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getQueuedReasonBytes() {
+      return instance.getQueuedReasonBytes();
+    }
+    /**
+     * <pre>
+     * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+     * </pre>
+     *
+     * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+     * @param value The queuedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQueuedReason(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setQueuedReason(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+     * </pre>
+     *
+     * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQueuedReason() {
+      copyOnWrite();
+      instance.clearQueuedReason();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+     * </pre>
+     *
+     * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+     * @param value The bytes for queuedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQueuedReasonBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setQueuedReasonBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -1655,11 +1876,13 @@ public  final class Message extends
             "waitUntil_",
             "re_",
             "remoteId_",
+            "queued_",
+            "queuedReason_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
-              "\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009\u0002\n" +
-              "\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208";
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
+              "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

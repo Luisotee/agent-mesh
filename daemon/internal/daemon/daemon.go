@@ -189,6 +189,7 @@ type Daemon struct {
 	archiveRetry sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
 
 	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)
+	outboxWake     chan struct{}  // a message to a paired host is queued or a host answered: replay now (outbox.go)
 	remoteSpawnsMu sync.Mutex     // guards remoteSpawns
 	remoteSpawns   map[string]int // local run id -> remote spawns in flight (remote.go)
 	bgMu           sync.Mutex     // guards bgClosed: no goBG once close() waits
@@ -244,6 +245,7 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
+		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
 		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "delete_run", "schedules"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}

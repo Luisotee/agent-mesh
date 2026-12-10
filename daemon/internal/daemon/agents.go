@@ -568,6 +568,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
+	d.goBG(func() { d.outboxLoop(ctx) })          // messages kept for a paired host that did not answer (outbox.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
 	d.goBG(func() { d.updateLoop(ctx) })          // GitHub releases and the quiet-hour self-update (update.go)
 	if d.rt.cfg.SeedOpenCodeDeps {

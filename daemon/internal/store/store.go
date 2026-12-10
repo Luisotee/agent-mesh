@@ -617,6 +617,12 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 	return t.trackWaiting(m)
 }
 
+// DeleteMessage removes a stored message (its duplicate was imported under another id).
+func (t *Tx) DeleteMessage(id string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)
+	return err
+}
+
 // trackWaiting keeps the `waiting` table in step with a newly stored message: a plan or question waits on its
 // recipient until an answer to its author comes after it; an answer clears what its recipient had waiting
 // before it, when it came from the user (a device) or an unclassed caller, and only what the agent that answered

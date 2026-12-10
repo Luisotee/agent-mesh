@@ -45,6 +45,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 		`DELETE FROM backlog WHERE run_id = ?`,
 		`DELETE FROM run_decisions WHERE run_id = ?`,
 		`DELETE FROM worktrees WHERE run_id = ?`,
+		`DELETE FROM remote_outbox WHERE run_id = ?`,
 		`DELETE FROM agents WHERE run_id = ?`,
 		`DELETE FROM runs WHERE id = ?`,
 	} {

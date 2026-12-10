@@ -211,4 +211,35 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRemoteIdBytes();
+
+  /**
+   * <pre>
+   * The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+   * answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+   * </pre>
+   *
+   * <code>bool queued = 14 [json_name = "queued"];</code>
+   * @return The queued.
+   */
+  boolean getQueued();
+
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @return The queuedReason.
+   */
+  java.lang.String getQueuedReason();
+  /**
+   * <pre>
+   * Why it waits, or why it was dropped: "waiting for &lt;host&gt;", or the error that made it undeliverable.
+   * </pre>
+   *
+   * <code>string queued_reason = 15 [json_name = "queuedReason"];</code>
+   * @return The bytes for queuedReason.
+   */
+  com.google.protobuf.ByteString
+      getQueuedReasonBytes();
 }

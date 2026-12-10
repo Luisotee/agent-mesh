@@ -399,6 +399,11 @@ message Message {
   // The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
   // and there is the same message. Empty for a local one.
   string remote_id = 13;
+  // The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+  // answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+  bool queued = 14;
+  // Why it waits, or why it was dropped: "waiting for <host>", or the error that made it undeliverable.
+  string queued_reason = 15;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

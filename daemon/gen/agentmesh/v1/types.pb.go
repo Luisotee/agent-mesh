@@ -1872,7 +1872,12 @@ type Message struct {
 	Re string `protobuf:"bytes,12,opt,name=re,proto3" json:"re,omitempty"`
 	// The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
 	// and there is the same message. Empty for a local one.
-	RemoteId      string `protobuf:"bytes,13,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
+	RemoteId string `protobuf:"bytes,13,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
+	// The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host
+	// answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
+	Queued bool `protobuf:"varint,14,opt,name=queued,proto3" json:"queued,omitempty"`
+	// Why it waits, or why it was dropped: "waiting for <host>", or the error that made it undeliverable.
+	QueuedReason  string `protobuf:"bytes,15,opt,name=queued_reason,json=queuedReason,proto3" json:"queued_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1994,6 +1999,20 @@ func (x *Message) GetRe() string {
 func (x *Message) GetRemoteId() string {
 	if x != nil {
 		return x.RemoteId
+	}
+	return ""
+}
+
+func (x *Message) GetQueued() bool {
+	if x != nil {
+		return x.Queued
+	}
+	return false
+}
+
+func (x *Message) GetQueuedReason() string {
+	if x != nil {
+		return x.QueuedReason
 	}
 	return ""
 }
@@ -6074,7 +6093,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12=\n" +
 	"\frequested_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x126\n" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
-	"\x05fresh\x18\t \x01(\bR\x05fresh\"\xe1\x03\n" +
+	"\x05fresh\x18\t \x01(\bR\x05fresh\"\x9e\x04\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6091,7 +6110,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"wait_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\twaitUntil\x12\x0e\n" +
 	"\x02re\x18\f \x01(\tR\x02re\x12\x1b\n" +
-	"\tremote_id\x18\r \x01(\tR\bremoteId\":\n" +
+	"\tremote_id\x18\r \x01(\tR\bremoteId\x12\x16\n" +
+	"\x06queued\x18\x0e \x01(\bR\x06queued\x12#\n" +
+	"\rqueued_reason\x18\x0f \x01(\tR\fqueuedReason\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

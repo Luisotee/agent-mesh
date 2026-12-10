@@ -369,7 +369,7 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 		Tier: m.Tier, Effort: m.Effort, Meta: &v1.RequestMeta{MutationId: mid},
 	}))
 	if err != nil {
-		return nil, err
+		return nil, hostSendError{err} // the host failed it, not the local write: the caller may keep and replay it
 	}
 	out := &v1.SendMessageResponse{}
 	_, err = d.write(ctx, &v1.RequestMeta{MutationId: mid}, agentmeshv1connect.MeshServiceSendMessageProcedure, out,
@@ -949,12 +949,33 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 			return out, true, nil
 		}
 	}
-	l, c, err := d.clientForMirror(ctx, to)
+	h, err := r.GetHost(to.HostId)
 	if err != nil {
+		return nil, true, err
+	}
+	if n, err := r.OutboxCount(h.Id); err == nil && n > 0 {
+		// Earlier messages for this host wait: this one goes behind them, in the outbox, so a task never
+		// overtakes the message it answers even when the host answers between two ticks.
+		out, qerr := d.queueRemote(ctx, actor, h, to, m, nil)
+		return out, true, qerr
+	}
+	l, c, err := d.remoteLink(ctx, h, to)
+	if err != nil {
+		var down hostDownError
+		if errors.As(err, &down) {
+			// The host did not answer: the message is kept and replayed when it does, never lost as it was.
+			out, qerr := d.queueRemote(ctx, actor, h, to, m, down.err)
+			return out, true, qerr
+		}
 		return nil, true, err
 	}
 	defer c.HTTP.CloseIdleConnections()
 	out, err := d.remoteSend(ctx, c, l, actor, to.RunId, to, m, m.Meta.GetMutationId(), r)
+	var hs hostSendError
+	if errors.As(err, &hs) && !undeliverable(hs.err) {
+		qout, qerr := d.queueRemote(ctx, actor, h, to, m, hs.err)
+		return qout, true, qerr
+	}
 	return out, true, err
 }
 
