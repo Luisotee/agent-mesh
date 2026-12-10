@@ -18,6 +18,7 @@ public  final class RenewLeaseRequest extends
     id_ = "";
     agentId_ = "";
     agentName_ = "";
+    kind_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -230,6 +231,73 @@ public  final class RenewLeaseRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     agentName_ = value.toStringUtf8();
+
+  }
+
+  public static final int KIND_FIELD_NUMBER = 5;
+  private java.lang.String kind_;
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  @java.lang.Override
+  public java.lang.String getKind() {
+    return kind_;
+  }
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKindBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(kind_);
+  }
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @param value The kind to set.
+   */
+  private void setKind(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    kind_ = value;
+  }
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   */
+  private void clearKind() {
+
+    kind_ = getDefaultInstance().getKind();
+  }
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @param value The bytes for kind to set.
+   */
+  private void setKindBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    kind_ = value.toStringUtf8();
 
   }
 
@@ -549,6 +617,75 @@ public  final class RenewLeaseRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The worker's CLI: set on a lease that has none, never changed after.
+     * </pre>
+     *
+     * <code>string kind = 5 [json_name = "kind"];</code>
+     * @return The kind.
+     */
+    @java.lang.Override
+    public java.lang.String getKind() {
+      return instance.getKind();
+    }
+    /**
+     * <pre>
+     * The worker's CLI: set on a lease that has none, never changed after.
+     * </pre>
+     *
+     * <code>string kind = 5 [json_name = "kind"];</code>
+     * @return The bytes for kind.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKindBytes() {
+      return instance.getKindBytes();
+    }
+    /**
+     * <pre>
+     * The worker's CLI: set on a lease that has none, never changed after.
+     * </pre>
+     *
+     * <code>string kind = 5 [json_name = "kind"];</code>
+     * @param value The kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKind(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worker's CLI: set on a lease that has none, never changed after.
+     * </pre>
+     *
+     * <code>string kind = 5 [json_name = "kind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKind() {
+      copyOnWrite();
+      instance.clearKind();
+      return this;
+    }
+    /**
+     * <pre>
+     * The worker's CLI: set on a lease that has none, never changed after.
+     * </pre>
+     *
+     * <code>string kind = 5 [json_name = "kind"];</code>
+     * @param value The bytes for kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKindBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKindBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RenewLeaseRequest)
   }
   @java.lang.Override
@@ -570,10 +707,11 @@ public  final class RenewLeaseRequest extends
             "id_",
             "agentId_",
             "agentName_",
+            "kind_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -65,7 +66,7 @@ func (d *Daemon) leaseDead(r store.Reader, l *v1.Lease, now time.Time) string {
 	case !now.Before(l.CapAt.AsTime()):
 		return "it reached its 12 h cap"
 	case !now.Before(l.ExpiresAt.AsTime()):
-		return "it expired (not renewed)"
+		return leaseExpiredWhy
 	case !d.leasesOn(r):
 		return "knowledge.leases is off on the home"
 	}
@@ -78,6 +79,18 @@ func (d *Daemon) leaseDead(r store.Reader, l *v1.Lease, now time.Time) string {
 		}
 	}
 	return ""
+}
+
+// leaseExpiredWhy is why a lease that was not renewed in time ended: the one end a replacement may follow.
+const leaseExpiredWhy = "it expired (not renewed)"
+
+// leaseKind checks a lease's CLI kind: empty (not known yet) or one of the CLIs an entry may name.
+func leaseKind(kind string) (string, error) {
+	kind = strings.TrimSpace(kind)
+	if kind != "" && !slices.Contains(knowledgeKinds, kind) {
+		return "", invalid("kind %q: one of %s", kind, strings.Join(knowledgeKinds, ", "))
+	}
+	return kind, nil
 }
 
 // resolveLease is ResolveToken for a lease's token: the lease's actor while it lives, else an unknown token.
@@ -96,13 +109,13 @@ func leaseWho(l *v1.Lease) string {
 
 // leaseAuthor is who a change made through a lease is recorded under: its worker, from the lease, never from the
 // worker's host's own say.
-func leaseAuthor(l *v1.Lease, kind string) *v1.KnowledgeAuthor {
+func leaseAuthor(l *v1.Lease) *v1.KnowledgeAuthor {
 	by := fmt.Sprintf("agent %s (run %s, %s, through lease %s)", plain(l.AgentName), plain(l.RunId), plain(l.Host), l.Id)
 	if len(by) > 255 {
 		by = strings.ToValidUTF8(by[:255], "")
 	}
 	return &v1.KnowledgeAuthor{By: by, Agent: true, AgentName: plain(l.AgentName), RunId: l.RunId, Host: plain(l.Host),
-		Kind: strings.TrimSpace(kind)}
+		Kind: l.Kind}
 }
 
 // leaseLogOwn are the calls that record their use themselves, with what they used.
@@ -113,7 +126,7 @@ var leaseLogOwn = map[string]bool{
 }
 
 // leaseCaller is knowledgeCaller's answer for a lease. A lease acts as the paired host its worker is on (no
-// break-glass, the CLI kind taken from the request), named and recorded as its worker.
+// break-glass), named and recorded as its worker, with its worker's CLI from the lease, never from the request.
 func (d *Daemon) leaseCaller(ctx context.Context, r store.Reader, a *v1.Actor, write bool) (kcaller, error) {
 	l, err := r.GetLease(a.Id)
 	if err != nil {
@@ -125,12 +138,15 @@ func (d *Daemon) leaseCaller(ctx context.Context, r store.Reader, a *v1.Actor, w
 	if write {
 		return kcaller{}, denied("a worker on a host the user does not own may not change what is the user's alone (secrets, secret policy, who owns a host)")
 	}
+	if l.Kind == "" {
+		return kcaller{}, denied("the lease of %s is not bound to its worker's CLI yet: try again in a moment", leaseWho(l))
+	}
 	if ci, ok := connect.CallInfoForHandlerContext(ctx); ok && !leaseLogOwn[ci.Spec().Procedure] {
 		p := ci.Spec().Procedure
 		d.leaseUsed(ctx, l.Id, p[strings.LastIndex(p, "/")+1:])
 	}
-	return kcaller{host: true, name: "lease " + l.Id + " (" + leaseWho(l) + ")", lease: l,
-		author: leaseAuthor(l, "")}, nil
+	return kcaller{host: true, kind: l.Kind, name: "lease " + l.Id + " (" + leaseWho(l) + ")", lease: l,
+		author: leaseAuthor(l)}, nil
 }
 
 // leaseUsed records a use of a lease. Best effort: a failure is logged.
@@ -206,6 +222,10 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 	if strings.TrimSpace(m.Host) == "" || strings.TrimSpace(m.RunId) == "" || strings.TrimSpace(m.AgentName) == "" {
 		return nil, invalid("a lease names the worker's host, its run and the worker")
 	}
+	kind, err := leaseKind(m.Kind)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.MintLeaseResponse{}
 	redact := func(p proto.Message) proto.Message {
 		c := proto.Clone(p).(*v1.MintLeaseResponse)
@@ -224,6 +244,12 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 			if old.MintedBy != mintedBy || old.RunId != m.RunId || (old.AgentId != "" && m.AgentId != "" && old.AgentId != m.AgentId) {
 				return denied("lease %s is not this worker's", m.Replaces)
 			}
+			// Only a lease that lives or lapsed (its host restarted and was not renewed) is replaced: one that was
+			// revoked, replaced or ended any other way stays ended, whatever the worker's host says it lost.
+			if old.RevokedAt != nil && old.EndedWhy != leaseExpiredWhy {
+				return failedPrecondition("lease %s ended (%s): it is not replaced", old.Id, old.EndedWhy)
+			}
+			kind = old.Kind
 			capAt = old.CapAt.AsTime()
 			if !now.Before(capAt) {
 				return connect.NewError(connect.CodeResourceExhausted, errors.New("the worker's lease reached its 12 h cap"))
@@ -237,7 +263,7 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 		l := &v1.Lease{Id: id, MintedBy: mintedBy, Host: strings.TrimSpace(m.Host), HostDaemonId: m.HostDaemonId, RunId: m.RunId,
 			AgentId: m.AgentId, AgentName: strings.TrimSpace(m.AgentName), OwnerRunId: m.OwnerRunId, OwnerAgent: m.OwnerAgent,
 			CreatedAt: tsOf(now), ExpiresAt: tsOf(minTime(now.Add(leaseTTL), capAt)), CapAt: tsOf(capAt), RenewedAt: tsOf(now),
-			Replaces: m.Replaces}
+			Replaces: m.Replaces, Kind: kind}
 		if err := tx.PutLease(l); err != nil {
 			return err
 		}
@@ -284,8 +310,12 @@ func (d *Daemon) renewLease(ctx context.Context, mintedBy string, m *v1.RenewLea
 	if err := checkLine("agent_name", m.AgentName, 255); err != nil {
 		return nil, err
 	}
+	kind, err := leaseKind(m.Kind)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.RenewLeaseResponse{}
-	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRenewLeaseProcedure, out, func(tx *store.Tx) error {
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRenewLeaseProcedure, out, func(tx *store.Tx) error {
 		l, err := tx.GetLease(m.Id)
 		if err != nil || l.MintedBy != mintedBy {
 			return notFound("no lease %s of yours", m.Id)
@@ -311,6 +341,12 @@ func (d *Daemon) renewLease(ctx context.Context, mintedBy string, m *v1.RenewLea
 			case m.AgentId:
 			default:
 				return denied("lease %s is bound to another worker", l.Id)
+			}
+		}
+		if l.Kind == "" && kind != "" {
+			l.Kind = kind // once: never changed after
+			if err := tx.AppendLeaseLog(l.Id, "bound", "to the CLI "+kind); err != nil {
+				return err
 			}
 		}
 		l.ExpiresAt, l.RenewedAt = tsOf(minTime(now.Add(leaseTTL), l.CapAt.AsTime())), tsOf(now)
@@ -818,7 +854,7 @@ func (d *Daemon) leaseBarred(r store.Reader, actor *v1.Actor) string {
 
 // leaseForSpawn mints a lease for a worker about to be spawned on h in the guest run of link and has h hold it for
 // the worker's slug. It returns the lease (nil, with why, when there is none).
-func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client, link remoteRunLink, run *v1.Run, slug string) (*v1.MintLeaseResponse, string, string) {
+func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client, link remoteRunLink, run *v1.Run, slug, kind string) (*v1.MintLeaseResponse, string, string) {
 	r := d.store.Read(ctx)
 	if !d.hasKnowledgeStore(r) {
 		return nil, "", ""
@@ -832,7 +868,7 @@ func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client
 		homeID = home.Id
 	}
 	res, err := d.mintAt(ctx, homeID, &v1.MintLeaseRequest{Host: h.Name, HostDaemonId: h.HostId, RunId: link.RunID,
-		AgentName: slug, OwnerRunId: run.Id, OwnerAgent: slug})
+		AgentName: slug, OwnerRunId: run.Id, OwnerAgent: slug, Kind: kind})
 	if err != nil {
 		return nil, "", "no knowledge lease (the worker cannot use the store or secrets): " + errMessage(err)
 	}
@@ -862,7 +898,7 @@ func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, link remoteRunLin
 	if err != nil {
 		d.log.Warn("recording a lease", "lease", l.Id, "err", err)
 	}
-	if err := d.renewAt(ctx, homeID, &v1.RenewLeaseRequest{Id: l.Id, AgentId: remoteAgent.Id, AgentName: remoteAgent.Name}); err != nil {
+	if err := d.renewAt(ctx, homeID, &v1.RenewLeaseRequest{Id: l.Id, AgentId: remoteAgent.Id, AgentName: remoteAgent.Name, Kind: remoteAgent.Kind}); err != nil {
 		d.log.Warn("binding a lease to its worker", "lease", l.Id, "err", err)
 	}
 	line := fmt.Sprintf("knowledge lease %s: %s on %s (a host you do not own) may use the knowledge store and secrets on %s until it is retired, at most until %s (`mesh lease-log --id %s` on %s)",
@@ -988,7 +1024,7 @@ func (d *Daemon) renewOne(ctx context.Context, rl store.RemoteLease) {
 		d.replaceLease(cctx, c, mirror, rl)
 		return
 	}
-	err = d.renewAt(cctx, rl.Home, &v1.RenewLeaseRequest{Id: rl.LeaseID, AgentId: rl.RemoteAgentID, AgentName: mirror.Name})
+	err = d.renewAt(cctx, rl.Home, &v1.RenewLeaseRequest{Id: rl.LeaseID, AgentId: rl.RemoteAgentID, AgentName: mirror.Name, Kind: mirror.Kind})
 	switch {
 	case connect.CodeOf(err) == connect.CodeResourceExhausted:
 		d.leaseCapped(ctx, mirror, rl, c)
@@ -1011,6 +1047,11 @@ func (d *Daemon) replaceLease(ctx context.Context, c *remote.Client, mirror *v1.
 		AgentId: rl.RemoteAgentID, AgentName: mirror.Name, OwnerRunId: mirror.RunId, OwnerAgent: mirror.Name, Replaces: rl.LeaseID})
 	if connect.CodeOf(err) == connect.CodeResourceExhausted {
 		d.leaseCapped(ctx, mirror, rl, c)
+		return
+	}
+	if code := connect.CodeOf(err); code == connect.CodeFailedPrecondition || code == connect.CodeNotFound || code == connect.CodePermissionDenied {
+		// The home will not replace it (revoked by the user, leases off, un-owned): the worker loses the store.
+		d.endRemoteLease(ctx, rl, "ended at the home: "+errMessage(err), c)
 		return
 	}
 	if err != nil {

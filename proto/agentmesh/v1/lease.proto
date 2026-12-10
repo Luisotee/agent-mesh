@@ -34,6 +34,10 @@ message Lease {
   string ended_why = 15;
   // The lease it replaced (the worker's host lost it in a restart); the cap is the first one's.
   string replaces = 16;
+  // The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
+  // changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
+  // refused every call.
+  string kind = 17;
 }
 
 // One line of the home's record of a lease: minted, revoked, expired, or a use (which call, which secret).
@@ -57,6 +61,8 @@ message MintLeaseRequest {
   string owner_agent = 8;
   // A lease of the same worker to replace (revoked here); the new one keeps its cap.
   string replaces = 9;
+  // The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+  string kind = 10;
 }
 
 message MintLeaseResponse {
@@ -81,6 +87,8 @@ message RenewLeaseRequest {
   // and never changed after.
   string agent_id = 3;
   string agent_name = 4;
+  // The worker's CLI: set on a lease that has none, never changed after.
+  string kind = 5;
 }
 
 message RenewLeaseResponse {

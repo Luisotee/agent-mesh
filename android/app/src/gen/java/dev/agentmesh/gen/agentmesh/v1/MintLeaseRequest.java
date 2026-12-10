@@ -27,6 +27,7 @@ public  final class MintLeaseRequest extends
     ownerRunId_ = "";
     ownerAgent_ = "";
     replaces_ = "";
+    kind_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -469,6 +470,73 @@ public  final class MintLeaseRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     replaces_ = value.toStringUtf8();
+
+  }
+
+  public static final int KIND_FIELD_NUMBER = 10;
+  private java.lang.String kind_;
+  /**
+   * <pre>
+   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  @java.lang.Override
+  public java.lang.String getKind() {
+    return kind_;
+  }
+  /**
+   * <pre>
+   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKindBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(kind_);
+  }
+  /**
+   * <pre>
+   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The kind to set.
+   */
+  private void setKind(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    kind_ = value;
+  }
+  /**
+   * <pre>
+   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   */
+  private void clearKind() {
+
+    kind_ = getDefaultInstance().getKind();
+  }
+  /**
+   * <pre>
+   * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The bytes for kind to set.
+   */
+  private void setKindBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    kind_ = value.toStringUtf8();
 
   }
 
@@ -1032,6 +1100,75 @@ public  final class MintLeaseRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The kind.
+     */
+    @java.lang.Override
+    public java.lang.String getKind() {
+      return instance.getKind();
+    }
+    /**
+     * <pre>
+     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The bytes for kind.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKindBytes() {
+      return instance.getKindBytes();
+    }
+    /**
+     * <pre>
+     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKind(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKind() {
+      copyOnWrite();
+      instance.clearKind();
+      return this;
+    }
+    /**
+     * <pre>
+     * The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The bytes for kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKindBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKindBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.MintLeaseRequest)
   }
   @java.lang.Override
@@ -1058,10 +1195,11 @@ public  final class MintLeaseRequest extends
             "ownerRunId_",
             "ownerAgent_",
             "replaces_",
+            "kind_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

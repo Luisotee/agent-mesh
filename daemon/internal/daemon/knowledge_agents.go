@@ -91,7 +91,7 @@ func (d *Daemon) knowledgeEditor(ctx context.Context, r store.Reader, by *v1.Kno
 		author = proto.Clone(by).(*v1.KnowledgeAuthor)
 	}
 	if who.lease != nil {
-		author = leaseAuthor(who.lease, by.GetKind()) // the lease's own worker, whatever its host says
+		author = leaseAuthor(who.lease) // the lease's own worker and CLI, whatever its host says
 	}
 	if author == nil {
 		author = &v1.KnowledgeAuthor{By: "user (" + who.name + ")"}
@@ -273,7 +273,7 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 		return nil, err
 	}
 	kind := who.kind
-	if who.host {
+	if who.host && who.lease == nil {
 		kind = strings.TrimSpace(m.Kind) // a paired host forwarding its agent's request names that agent's CLI (as ListKnowledge's kind)
 	}
 	entry, name := strings.TrimSpace(m.Entry), strings.TrimSpace(m.Name)

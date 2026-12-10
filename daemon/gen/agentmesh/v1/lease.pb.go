@@ -46,7 +46,11 @@ type Lease struct {
 	// Why it ended: who revoked it, or "replaced", "cap".
 	EndedWhy string `protobuf:"bytes,15,opt,name=ended_why,json=endedWhy,proto3" json:"ended_why,omitempty"`
 	// The lease it replaced (the worker's host lost it in a restart); the cap is the first one's.
-	Replaces      string `protobuf:"bytes,16,opt,name=replaces,proto3" json:"replaces,omitempty"`
+	Replaces string `protobuf:"bytes,16,opt,name=replaces,proto3" json:"replaces,omitempty"`
+	// The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
+	// changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
+	// refused every call.
+	Kind          string `protobuf:"bytes,17,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -193,6 +197,13 @@ func (x *Lease) GetReplaces() string {
 	return ""
 }
 
+func (x *Lease) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 // One line of the home's record of a lease: minted, revoked, expired, or a use (which call, which secret).
 type LeaseLogEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -282,7 +293,9 @@ type MintLeaseRequest struct {
 	OwnerRunId   string                 `protobuf:"bytes,7,opt,name=owner_run_id,json=ownerRunId,proto3" json:"owner_run_id,omitempty"`
 	OwnerAgent   string                 `protobuf:"bytes,8,opt,name=owner_agent,json=ownerAgent,proto3" json:"owner_agent,omitempty"`
 	// A lease of the same worker to replace (revoked here); the new one keeps its cap.
-	Replaces      string `protobuf:"bytes,9,opt,name=replaces,proto3" json:"replaces,omitempty"`
+	Replaces string `protobuf:"bytes,9,opt,name=replaces,proto3" json:"replaces,omitempty"`
+	// The worker's CLI when the spawn names one (a replacement keeps the replaced lease's).
+	Kind          string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -376,6 +389,13 @@ func (x *MintLeaseRequest) GetOwnerAgent() string {
 func (x *MintLeaseRequest) GetReplaces() string {
 	if x != nil {
 		return x.Replaces
+	}
+	return ""
+}
+
+func (x *MintLeaseRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
 	}
 	return ""
 }
@@ -497,8 +517,10 @@ type RenewLeaseRequest struct {
 	Id    string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	// The worker's id and name on its host, once it is spawned: set on the lease by the first renew that names them,
 	// and never changed after.
-	AgentId       string `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	AgentName     string `protobuf:"bytes,4,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	AgentId   string `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentName string `protobuf:"bytes,4,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	// The worker's CLI: set on a lease that has none, never changed after.
+	Kind          string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -557,6 +579,13 @@ func (x *RenewLeaseRequest) GetAgentId() string {
 func (x *RenewLeaseRequest) GetAgentName() string {
 	if x != nil {
 		return x.AgentName
+	}
+	return ""
+}
+
+func (x *RenewLeaseRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
 	}
 	return ""
 }
@@ -1291,7 +1320,7 @@ var File_agentmesh_v1_lease_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_lease_proto_rawDesc = "" +
 	"\n" +
-	"\x18agentmesh/v1/lease.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xda\x04\n" +
+	"\x18agentmesh/v1/lease.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x04\n" +
 	"\x05Lease\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tminted_by\x18\x02 \x01(\tR\bmintedBy\x12\x12\n" +
@@ -1316,13 +1345,14 @@ const file_agentmesh_v1_lease_proto_rawDesc = "" +
 	"\n" +
 	"revoked_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x1b\n" +
 	"\tended_why\x18\x0f \x01(\tR\bendedWhy\x12\x1a\n" +
-	"\breplaces\x18\x10 \x01(\tR\breplaces\"\x98\x01\n" +
+	"\breplaces\x18\x10 \x01(\tR\breplaces\x12\x12\n" +
+	"\x04kind\x18\x11 \x01(\tR\x04kind\"\x98\x01\n" +
 	"\rLeaseLogEntry\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x19\n" +
 	"\blease_id\x18\x03 \x01(\tR\aleaseId\x12\x16\n" +
 	"\x06action\x18\x04 \x01(\tR\x06action\x12\x16\n" +
-	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xab\x02\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xbf\x02\n" +
 	"\x10MintLeaseRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12$\n" +
@@ -1335,7 +1365,9 @@ const file_agentmesh_v1_lease_proto_rawDesc = "" +
 	"ownerRunId\x12\x1f\n" +
 	"\vowner_agent\x18\b \x01(\tR\n" +
 	"ownerAgent\x12\x1a\n" +
-	"\breplaces\x18\t \x01(\tR\breplaces\"\xc9\x02\n" +
+	"\breplaces\x18\t \x01(\tR\breplaces\x12\x12\n" +
+	"\x04kind\x18\n" +
+	" \x01(\tR\x04kind\"\xc9\x02\n" +
 	"\x11MintLeaseResponse\x12)\n" +
 	"\x05lease\x18\x01 \x01(\v2\x13.agentmesh.v1.LeaseR\x05lease\x12\x14\n" +
 	"\x05token\x18\x02 \x01(\tR\x05token\x12,\n" +
@@ -1346,13 +1378,14 @@ const file_agentmesh_v1_lease_proto_rawDesc = "" +
 	"\n" +
 	"direct_url\x18\a \x01(\tR\tdirectUrl\x12\x1b\n" +
 	"\trelay_url\x18\b \x01(\tR\brelayUrl\x12\x1b\n" +
-	"\trelay_tcp\x18\t \x01(\tR\brelayTcp\"\x8c\x01\n" +
+	"\trelay_tcp\x18\t \x01(\tR\brelayTcp\"\xa0\x01\n" +
 	"\x11RenewLeaseRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x19\n" +
 	"\bagent_id\x18\x03 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
-	"agent_name\x18\x04 \x01(\tR\tagentName\"?\n" +
+	"agent_name\x18\x04 \x01(\tR\tagentName\x12\x12\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\"?\n" +
 	"\x12RenewLeaseResponse\x12)\n" +
 	"\x05lease\x18\x01 \x01(\v2\x13.agentmesh.v1.LeaseR\x05lease\"e\n" +
 	"\x12RevokeLeaseRequest\x12-\n" +

@@ -66,4 +66,24 @@ public interface RenewLeaseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAgentNameBytes();
+
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * The worker's CLI: set on a lease that has none, never changed after.
+   * </pre>
+   *
+   * <code>string kind = 5 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
 }

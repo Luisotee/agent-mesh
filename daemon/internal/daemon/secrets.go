@@ -279,7 +279,7 @@ func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, f
 	if err != nil {
 		return who, err
 	}
-	if who.host {
+	if who.host && who.lease == nil { // a lease's CLI is the lease's own (leaseCaller), never the request's
 		who.kind = strings.TrimSpace(forwardedKind)
 		if f := strings.TrimSpace(forwardedFor); f != "" && who.lease == nil { // a lease is named by its own worker
 			who.name = who.name + "/" + f

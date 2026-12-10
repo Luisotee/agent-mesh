@@ -291,7 +291,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		if why := d.leaseBarred(r, actor); why != "" {
 			leaseNote = "no knowledge lease: " + why
 		} else {
-			lease, leaseHomeID, leaseNote = d.leaseForSpawn(ctx, h, c, link, run, m.Slug)
+			lease, leaseHomeID, leaseNote = d.leaseForSpawn(ctx, h, c, link, run, m.Slug, m.Kind)
 		}
 	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{

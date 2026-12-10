@@ -244,4 +244,28 @@ public interface LeaseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReplacesBytes();
+
+  /**
+   * <pre>
+   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
+   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
+   * refused every call.
+   * </pre>
+   *
+   * <code>string kind = 17 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * The worker's CLI, set by the minting host (the spawn's kind, else the worker's at the first renew) and never
+   * changed after: a call through the lease is that CLI's, whatever the worker's host says. A lease with none is
+   * refused every call.
+   * </pre>
+   *
+   * <code>string kind = 17 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
 }
