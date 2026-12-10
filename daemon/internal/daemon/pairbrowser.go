@@ -97,15 +97,16 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			return err
 		}
 		if err := tx.PutPairing(store.PairingRecord{
-			Hash:       auth.Hash(tok),
-			ID:         pid,
-			Name:       name,
-			Class:      class,
-			CreatedAt:  now,
-			ExpiresAt:  exp,
-			DeviceID:   devID,
-			MutationID: req.Msg.Meta.GetMutationId(),
-			CreatedBy:  tx.Actor,
+			Hash:      auth.Hash(tok),
+			ID:        pid,
+			Name:      name,
+			Class:     class,
+			CreatedAt: now,
+			ExpiresAt: exp,
+			DeviceID:  devID,
+			// No MutationID: the stored response (redact) holds no secret, and the redeem's scrub reads the one it
+			// names as a CreatePairingResponse.
+			CreatedBy: tx.Actor,
 		}); err != nil {
 			return err
 		}
