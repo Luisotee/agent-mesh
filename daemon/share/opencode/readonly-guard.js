@@ -26,7 +26,15 @@ import { lstatSync, readlinkSync } from "node:fs"
 // fs calls (node reads `/c/x` as `\c\x` on the current drive).
 const WIN = process.platform === "win32"
 const posix = (p) => (WIN && p ? p.replace(/\\/g, "/").replace(/^([A-Za-z]):(?=\/|$)/, (_, d) => "/" + d.toLowerCase()) : p)
-const drives = (s) => (WIN ? s.replace(/(^|[\s"'=<>;&|(])([A-Za-z]):[\\/]/g, (_, b, d) => b + "/" + d.toLowerCase() + "/") : s)
+// drives is a command line with its Windows paths spelt as the guard reads them: the profile's variables as $HOME, a
+// path that starts with a drive, $HOME or `~` with its backslashes as slashes (PowerShell's separator; under Git Bash
+// such a backslash is an escape, so this reads more paths, never fewer), then `C:/` as `/c/`.
+const drives = (s) => {
+  if (!WIN) return s
+  s = s.replace(/\$\{env:userprofile\}|\$env:userprofile|%userprofile%/gi, "$HOME")
+  s = s.replace(/(^|[\s"'=<>;&|(])((?:[A-Za-z]:|\$HOME|~)\\[^\s"'`;&|<>()]*)/g, (_, b, w) => b + w.replace(/\\/g, "/"))
+  return s.replace(/(^|[\s"'=<>;&|(])([A-Za-z]):[\\/]/g, (_, b, d) => b + "/" + d.toLowerCase() + "/")
+}
 const fsPath = (p) => (WIN ? p.replace(/^\/([A-Za-z])(?=\/|$)/, "$1:") : p)
 const fold = (p) => (WIN ? p.toLowerCase() : p)
 const norm = (p) => {
