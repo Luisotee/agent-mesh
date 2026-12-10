@@ -707,8 +707,8 @@ func EvaluatePreToolUse(raw []byte, denyPublish bool) (bool, string) {
 }
 
 // EvaluatePatternKill checks a Claude PreToolUse payload's shell call (shellCommand) for a kill by pattern (`pkill`,
-// `killall`, `kill $(pgrep …)`), which every agent is refused, not only a read-only one: it fails open, so a payload
-// it can't read passes.
+// `killall`, `kill $(pgrep …)`) or a stop of the live daemon (`systemctl --user stop agent-mesh`), which every agent
+// is refused, not only a read-only one: it fails open, so a payload it can't read passes.
 func EvaluatePatternKill(raw []byte) (bool, string) {
 	var p payload
 	if json.Unmarshal(raw, &p) != nil {
@@ -720,6 +720,9 @@ func EvaluatePatternKill(raw []byte) (bool, string) {
 	}
 	if what := shellmatch.MatchPatternKill(cmd); what != "" {
 		return true, shellmatch.KillAdvice(what)
+	}
+	if what := shellmatch.MatchLiveDaemonStop(cmd); what != "" {
+		return true, shellmatch.DaemonStopAdvice(what)
 	}
 	return false, ""
 }

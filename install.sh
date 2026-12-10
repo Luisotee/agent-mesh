@@ -70,6 +70,18 @@ link() { # link <target> <link-path>: replace an old symlink, refuse to clobber 
 }
 
 has() { command -v "$1" >/dev/null; }
+# use_systemctl: whether to drive the user's systemd units. Not with a real systemctl while HOME is not the user's
+# home: `systemctl --user` reaches the real user session whatever HOME says, so an install or `--uninstall` in a temp
+# HOME would stop the live daemon every agent runs under (it did, 2026-12-09). A test's stub, a script, is still driven.
+use_systemctl() {
+  has systemctl || return 1
+  local real_home sc
+  real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+  [[ -n "$real_home" ]] || return 0
+  [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]] && return 0
+  sc=$(realpath "$(command -v systemctl)" 2>/dev/null || command -v systemctl)
+  [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
+}
 
 # Rewrite a rule file without the marked block, optionally appending a fresh one.
 set_block() { # set_block <file> <add: 0|1>
@@ -338,7 +350,7 @@ daemon_install() {
     mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
     echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
   done
-  if has systemctl; then
+  if use_systemctl; then
     # restart, not just start: an upgrade runs the new meshd (the terminal host stays up, and its terminals with it)
     if systemctl --user daemon-reload && systemctl --user enable agent-mesh.service >/dev/null \
         && systemctl --user restart agent-mesh.service; then
@@ -346,6 +358,8 @@ daemon_install() {
     else
       echo "warning: systemctl --user could not start agent-mesh.service (no user session?): the files are installed; start it with 'systemctl --user enable --now agent-mesh.service'" >&2
     fi
+  elif has systemctl; then
+    echo "note: HOME ($HOME) is not your home, so the live user units were left alone: start meshd yourself (meshd --state <a state dir>)" >&2
   else
     echo "note: systemctl is not on PATH: start meshd yourself (meshd --state ~/.local/state/agent-mesh-daemon)" >&2
   fi
@@ -404,14 +418,14 @@ remove_shipped() {
 
 daemon_uninstall() {
   local unit b
-  if has systemctl; then
+  if use_systemctl; then
     systemctl --user disable --now "${DAEMON_UNITS[@]}" >/dev/null 2>&1 || true
   fi
   for unit in "${DAEMON_UNITS[@]}"; do
     rm -f "$UNIT_DIR/$unit" "$UNIT_DIR/$unit.d/path.conf"
     rmdir "$UNIT_DIR/$unit.d" 2>/dev/null || true
   done
-  if has systemctl; then systemctl --user daemon-reload || true; fi
+  if use_systemctl; then systemctl --user daemon-reload || true; fi
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
