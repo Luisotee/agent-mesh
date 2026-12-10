@@ -75,13 +75,14 @@ import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.WorkerRow
-import dev.agentmesh.android.derive.anyWorking
 import dev.agentmesh.android.derive.buildProjects
 import dev.agentmesh.android.derive.cliKinds
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.hostClis
 import androidx.lifecycle.repeatOnLifecycle
-import dev.agentmesh.android.derive.helpersLabel
+import dev.agentmesh.android.derive.BackgroundHelper
+import dev.agentmesh.android.derive.backgroundOf
+import dev.agentmesh.android.derive.backgroundSorted
 import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.QuotaSection
 import dev.agentmesh.android.derive.quotaSections
@@ -131,6 +132,10 @@ data class SidebarModel(
     val agentWaits: Map<String, Map<String, AgentWait>> = emptyMap(),
     /** The same projects by host: its Setup chat, its super projects, then the projects no group holds (what the drawer draws when not searching). */
     val sections: List<HostSection> = emptyList(),
+    /** Each host's clock skew (how far its clock is ahead of ours), for a helper's running time. */
+    val skews: Map<String, Long> = emptyMap(),
+    /** The askers and reviewers working now, across the hosts, newest first (the Background section). */
+    val background: List<BackgroundHelper> = emptyList(),
 ) {
     /** More than one host is paired: rows carry a host badge. */
     val many: Boolean get() = hosts.size > 1
@@ -181,7 +186,9 @@ fun rememberSidebar(): SidebarModel {
                 unread += s.activity.count { it.notice.forUser && it.seq > (seen[rt.hostId] ?: 0L) }
             }
             rts.forEachIndexed { i, rt -> waitsByHost[rt.hostId] = states[i].agentWaits }
-            SidebarModel(status, buildProjects(side, pins), waiting, unread, waitsByHost, buildHosts(side, pins))
+            val skews = rts.indices.associate { rts[it].hostId to states[it].clockSkewMs }
+            val background = backgroundSorted(rts.indices.flatMap { backgroundOf(rts[it].hostId, states[it].agents.values, states[it].clockSkewMs) })
+            SidebarModel(status, buildProjects(side, pins), waiting, unread, waitsByHost, buildHosts(side, pins), skews, background)
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
     // Until the first model is built, the paired hosts are loading (not "no hosts").
@@ -280,6 +287,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 }
             }
         }
+        BackgroundSection(model.background, model.agentWaits) { h, id -> a.openAgent(h, id, Tab.Chat) }
         QuotaFooter(model, active)
         HorizontalDivider()
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -445,9 +453,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.leadItems(
 ) {
     val waits = model.agentWaits[r.hostId].orEmpty()
     val canAct = model.hosts.none { it.hostId == r.hostId && it.readOnly }
-    item(key = "l:$prefix:${p.key}:${r.run.id}", contentType = "lead") { LeadItem(r, p.repo, current, a, canAct, waits) }
+    item(key = "l:$prefix:${p.key}:${r.run.id}", contentType = "lead") { LeadItem(r, p.repo, current, a, canAct, waits, model.skews[r.hostId] ?: 0L) }
     flatWorkers(r.workers, 0).forEach { (w, depth) ->
-        item(key = "w:$prefix:${p.key}:${w.agent.id}", contentType = "worker") { WorkerItem(r.hostId, w, if (w.elsewhere) w.agent.repo else p.repo, depth, current, a, canAct, waits) }
+        item(key = "w:$prefix:${p.key}:${w.agent.id}", contentType = "worker") { WorkerItem(r.hostId, w, if (w.elsewhere) w.agent.repo else p.repo, depth, current, a, canAct, waits, model.skews[r.hostId] ?: 0L) }
     }
     if (r.ended.isNotEmpty()) {
         val key = "ended:${r.hostId}:${r.run.id}"
@@ -581,7 +589,7 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
+private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>, skewMs: Long) {
     val lead = r.lead
     // The lead's row is marked when its chat is open.
     val here = (lead != null && current == (r.hostId to lead.id))
@@ -610,12 +618,12 @@ private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a
                         lead?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                         color = if (r.needs > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    HelperChip(r.helpers)
                 }
                 // The lead's model and effort, short ("Opus 5.5 · high"), so the run says what it runs on.
                 if (lead != null) Text(modelLine(lead), Modifier.testTag("lead-model-${r.run.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (lead != null) VendorIcon(lead.kind, lead.model, size = 16.dp)
+            HelperIcons(r.helpers, waits, skewMs) { h -> a.openAgent(r.hostId, h.id, Tab.Chat) }
         }
         // Held down, a run offers what a run can do, and its lead what an agent can. A read-only device sees only what reads.
         DropdownMenu(menu, { menu = false }) {
@@ -653,7 +661,7 @@ private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: Sid
 private val LocalAgentAction = androidx.compose.runtime.staticCompositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
 
 @Composable
-private fun WorkerItem(hostId: String, w: WorkerRow, repo: String, depth: Int, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
+private fun WorkerItem(hostId: String, w: WorkerRow, repo: String, depth: Int, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>, skewMs: Long) {
     val agent: Agent = w.agent
     val here = current == (hostId to agent.id)
     var menu by remember { mutableStateOf(false) }
@@ -668,9 +676,9 @@ private fun WorkerItem(hostId: String, w: WorkerRow, repo: String, depth: Int, c
         Row(Modifier.padding(start = 10.dp).weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(agent.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (w.elsewhere) Chip(dev.agentmesh.android.derive.repoName(agent.repo))
-            HelperChip(w.helpers)
         }
         VendorIcon(agent.kind, agent.model, size = 14.dp)
+        HelperIcons(w.helpers, waits, skewMs) { h -> a.openAgent(hostId, h.id, Tab.Chat) }
     }
     DropdownMenu(menu, { menu = false }) { AgentMenuItems(hostId, agent, canAct, a) { menu = false } }
     }
@@ -700,14 +708,6 @@ private fun EndedItem(hostId: String, agent: Agent, repo: String, current: Pair<
         }
         DropdownMenu(menu, { menu = false }) { AgentMenuItems(hostId, agent, canAct, a) { menu = false } }
     }
-}
-
-/** "2 reviews, 1 asker": the read-only agents folded into a row, as one chip that takes the working colour while one of them works. */
-@Composable
-private fun HelperChip(helpers: List<Agent>) {
-    val label = helpersLabel(helpers)
-    if (label.isEmpty()) return
-    Chip("·$label", if (anyWorking(helpers)) stateColors.working else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
