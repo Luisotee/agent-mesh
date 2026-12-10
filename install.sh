@@ -57,6 +57,7 @@ case "$(uname -s)" in Darwin) MACOS=1 SERVICE_DIR=launchd ;; *) MACOS=0 SERVICE_
 DAEMON_BINS=(meshd mesh-term mesh)  # built from daemon/cmd/<name>
 # --tailscale needs these (daemon/internal/tailnet.BuildTags): no tsnet log upload, no Tailscale peerapi on the node
 DAEMON_TAGS=ts_omit_logtail,ts_omit_peerapiserver
+SYSTEMD_DEFAULT_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"  # what a unit sees without a PATH drop-in
 BEGIN="<!-- agent-mesh:begin (managed by agent-mesh/install.sh) -->"
 END="<!-- agent-mesh:end -->"
 
@@ -290,10 +291,16 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
     cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
     mkdir -p "$UNIT_DIR/$unit.d"
     unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
-    if [[ "$unit" == agent-mesh-term.service ]]; then
-      same "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf" || TERM_CHANGED=1
+    if [[ -f "$UNIT_DIR/$unit.d/path.conf" && "$PATH" == "$SYSTEMD_DEFAULT_PATH" ]]; then
+      # systemd's own PATH would hide claude, agy or opencode from the unit: keep the PATH an earlier install resolved
+      # (the self-update's helper runs install.sh with the daemon's login PATH, never this one's)
+      rm -f "$UNIT_DIR/$unit.d/path.conf.new"
+    else
+      if [[ "$unit" == agent-mesh-term.service ]]; then
+        same "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf" || TERM_CHANGED=1
+      fi
+      mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
     fi
-    mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
     echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
   done
   if use_systemctl; then

@@ -45,6 +45,7 @@ import dev.agentmesh.android.store.withSettings
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Setting
+import dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -390,6 +391,10 @@ class HostRuntime(
         _state.update { it.copy(settings = it.settings + (s.key to s)) }
     }
 
+    /** Asks a released, service-managed host about a newer version ([check]) or installs it ([force]); meshd restarts itself. */
+    suspend fun updateDaemon(check: Boolean = false, force: Boolean = false): UpdateDaemonResponse =
+        checkNotNull(current) { "not connected" }.updateDaemon(check, force)
+
     // ── What the user does: each is an action of the registry, and its stored message joins the state at once ──
 
     /** The client once the connection is ready (a terminal attaches only to a host that answered). */
@@ -580,6 +585,8 @@ class HostRuntime(
             _state.update { HostState(conn = it.conn, daemon = hello, log = it.log) }
         }
         if (known != hello.daemonId) repo.setDaemonId(hostId, hello.daemonId)
+        // Each heartbeat is the host's latest word on its version and a newer release (it may have restarted for one).
+        _state.update { it.copy(daemon = hello) }
         // A host that moved its relay says where it is now: keep it, so the pairing survives (docs/relay.md). Unchecked on a phone.
         val relayTcp = hello.relayTcp
         if (relayTcp.isNotEmpty() && isPreambleWord(relayTcp) && splitHostPort(relayTcp) != null) repo.setRelayTcp(hostId, relayTcp)

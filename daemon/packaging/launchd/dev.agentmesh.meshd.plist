@@ -36,6 +36,9 @@
   </dict>
   <key>ThrottleInterval</key>
   <integer>2</integer>
+  <!-- A self-update's helper runs in its own session; launchd must not take it down with meshd's restart. -->
+  <key>AbandonProcessGroup</key>
+  <true/>
   <key>ExitTimeOut</key>
   <integer>15</integer>
   <key>StandardOutPath</key>

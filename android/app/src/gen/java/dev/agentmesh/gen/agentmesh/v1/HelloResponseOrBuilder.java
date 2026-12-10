@@ -277,4 +277,32 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWarningsBytes(int index);
+
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @return The latestVersion.
+   */
+  java.lang.String getLatestVersion();
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @return The bytes for latestVersion.
+   */
+  com.google.protobuf.ByteString
+      getLatestVersionBytes();
+
+  /**
+   * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+   * @return The updateAvailable.
+   */
+  boolean getUpdateAvailable();
 }

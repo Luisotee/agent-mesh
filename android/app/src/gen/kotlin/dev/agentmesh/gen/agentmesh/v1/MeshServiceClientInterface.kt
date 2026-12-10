@@ -963,4 +963,12 @@ public interface MeshServiceClientInterface {
    *  mutations, and standalone worktree preparation before exec is idempotent.
    */
   public suspend fun openAgent(request: OpenAgentRequest, headers: Headers = emptyMap()): ResponseMessage<OpenAgentResponse>
+
+  /**
+   *  Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+   *  restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
+   *  reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
+   *  unmanaged build never checks or installs, and says so.
+   */
+  public suspend fun updateDaemon(request: UpdateDaemonRequest, headers: Headers = emptyMap()): ResponseMessage<UpdateDaemonResponse>
 }

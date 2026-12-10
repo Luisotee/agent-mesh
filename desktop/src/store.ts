@@ -450,7 +450,8 @@ export function storeSink(store: HostStore) {
     onFrame: (f: Frame) => store.setState((s) => applyFrame(s, f)),
     onHello: (h: HelloResponse) => {
       const t = h.serverTime
-      if (t) store.setState({ clockSkewMs: Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) - Date.now() })
+      // A newer host answers a reconnect's Hello too (after it restarted for an update): take its word each time.
+      store.setState((s) => ({ daemon: h, clockSkewMs: t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) - Date.now() : s.clockSkewMs }))
     },
     cursor: () => store.getState().cursor,
     log: (text: string) =>

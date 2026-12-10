@@ -83,6 +83,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/RunHousekeeping
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
@@ -156,6 +157,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
@@ -195,6 +197,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResolveModel
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
@@ -224,6 +227,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResolveModel
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
@@ -346,6 +350,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/RunHousekeeping
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
@@ -383,6 +388,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/TranscribeAudio
   /agentmesh.v1.MeshService/UnregisterPush
+  /agentmesh.v1.MeshService/UpdateDaemon
   /agentmesh.v1.MeshService/UpdateSchedule
   /agentmesh.v1.MeshService/WithdrawPrompt
   permission terminal.input
@@ -431,6 +437,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/RegisterPush
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/RevokeSelf
+  /agentmesh.v1.MeshService/RouteModel
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/TestPush

@@ -38,6 +38,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
@@ -94,6 +95,9 @@ type Config struct {
 	// status so its service manager starts it again. Set only by a meshd that runs under one; without it a change
 	// that needs a restart says so.
 	Restart func()
+	// UpdateManaged says this binary is an install.sh release (not a dev or unmanaged copy): only then does the
+	// daemon check GitHub and install a newer release (update.go, internal/update).
+	UpdateManaged bool
 	// TailnetCheck, when set, says whether this binary can run a Tailscale node (SetTailnet asks before it turns one on).
 	TailnetCheck func() error
 	Now          func() time.Time
@@ -165,6 +169,10 @@ type Daemon struct {
 	// notify, when set, is told that an agent has a message to deliver.
 	notify func(agentID string)
 	rt     *runtime
+
+	updateCheckMu  sync.Mutex // one GitHub check at a time; guards updateRel and updateChecking
+	updateChecking bool
+	updateRel      *update.Release
 
 	setupMu      sync.Mutex // StartSetup, so two callers make one setup run
 	streamsMu    sync.Mutex

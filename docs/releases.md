@@ -86,6 +86,8 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 
 **Android distribution.** The APK is distributed from GitHub Releases; a Google Play listing is planned, but a new personal Play developer account must run a closed test with a minimum number of testers for a set time before it can publish to production.
 
+**How the daemon updates itself.** A host installed from a release checks GitHub for the latest release and installs it with its own `install.sh` (`daemon/README.md`, "Updates"). Before running it, meshd downloads this OS and arch's archive and `SHA256SUMS`/`SHA256SUMS.minisig` into `<state>/update/`, verifies the signature in memory against the copy of `release/minisign.pub` it ships (`internal/update/minisign.pub`; `daemon/scripts/check.sh` fails when the two files differ) and checks every listed file's SHA-256, so the release must carry both files as the desktop app's update needs too. It installs at `update.at` (`03:00` local by default) once a day and only while no agent is working; `mesh update` or the apps' button installs now. It waits 90 s for the new daemon, restores the previous files from a snapshot and restarts it if it doesn't answer, and records the result in `<state>/update/result.json`. A dev checkout, a daemon not under a service manager and a host without the shipped marker never update themselves. Rotating the key ships the new `release/minisign.pub` in the release that installs last under the old one, as with the apps.
+
 ## Publish (the maintainer)
 
 1. Verify `dist` as above, on the machine that built it.

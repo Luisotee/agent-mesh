@@ -450,6 +450,9 @@ const (
 	MeshServiceRingAgentProcedure = "/agentmesh.v1.MeshService/RingAgent"
 	// MeshServiceOpenAgentProcedure is the fully-qualified name of the MeshService's OpenAgent RPC.
 	MeshServiceOpenAgentProcedure = "/agentmesh.v1.MeshService/OpenAgent"
+	// MeshServiceUpdateDaemonProcedure is the fully-qualified name of the MeshService's UpdateDaemon
+	// RPC.
+	MeshServiceUpdateDaemonProcedure = "/agentmesh.v1.MeshService/UpdateDaemon"
 )
 
 // MeshServiceClient is a client for the agentmesh.v1.MeshService service.
@@ -928,6 +931,11 @@ type MeshServiceClient interface {
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
 	OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error)
+	// Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+	// restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
+	// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
+	// unmanaged build never checks or installs, and says so.
+	UpdateDaemon(context.Context, *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error)
 }
 
 // NewMeshServiceClient constructs a client for the agentmesh.v1.MeshService service. By default, it
@@ -1919,6 +1927,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("OpenAgent")),
 			connect.WithClientOptions(opts...),
 		),
+		updateDaemon: connect.NewClient[v1.UpdateDaemonRequest, v1.UpdateDaemonResponse](
+			httpClient,
+			baseURL+MeshServiceUpdateDaemonProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("UpdateDaemon")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -2087,6 +2101,7 @@ type meshServiceClient struct {
 	setTailnet            *connect.Client[v1.SetTailnetRequest, v1.SetTailnetResponse]
 	ringAgent             *connect.Client[v1.RingAgentRequest, v1.RingAgentResponse]
 	openAgent             *connect.Client[v1.OpenAgentRequest, v1.OpenAgentResponse]
+	updateDaemon          *connect.Client[v1.UpdateDaemonRequest, v1.UpdateDaemonResponse]
 }
 
 // Hello calls agentmesh.v1.MeshService.Hello.
@@ -2904,6 +2919,11 @@ func (c *meshServiceClient) OpenAgent(ctx context.Context, req *connect.Request[
 	return c.openAgent.CallUnary(ctx, req)
 }
 
+// UpdateDaemon calls agentmesh.v1.MeshService.UpdateDaemon.
+func (c *meshServiceClient) UpdateDaemon(ctx context.Context, req *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error) {
+	return c.updateDaemon.CallUnary(ctx, req)
+}
+
 // MeshServiceHandler is an implementation of the agentmesh.v1.MeshService service.
 type MeshServiceHandler interface {
 	// The handshake: who the daemon is and what it supports. A connection is ready once this answers.
@@ -3380,6 +3400,11 @@ type MeshServiceHandler interface {
 	// Intentionally write: false (no RequestMeta): one-time terminal tickets must not be stored or replayed from
 	// mutations, and standalone worktree preparation before exec is idempotent.
 	OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error)
+	// Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+	// restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
+	// reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
+	// unmanaged build never checks or installs, and says so.
+	UpdateDaemon(context.Context, *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error)
 }
 
 // NewMeshServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -4367,6 +4392,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("OpenAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceUpdateDaemonHandler := connect.NewUnaryHandler(
+		MeshServiceUpdateDaemonProcedure,
+		svc.UpdateDaemon,
+		connect.WithSchema(meshServiceMethods.ByName("UpdateDaemon")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/agentmesh.v1.MeshService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MeshServiceHelloProcedure:
@@ -4695,6 +4726,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRingAgentHandler.ServeHTTP(w, r)
 		case MeshServiceOpenAgentProcedure:
 			meshServiceOpenAgentHandler.ServeHTTP(w, r)
+		case MeshServiceUpdateDaemonProcedure:
+			meshServiceUpdateDaemonHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -5354,4 +5387,8 @@ func (UnimplementedMeshServiceHandler) RingAgent(context.Context, *connect.Reque
 
 func (UnimplementedMeshServiceHandler) OpenAgent(context.Context, *connect.Request[v1.OpenAgentRequest]) (*connect.Response[v1.OpenAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.OpenAgent is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) UpdateDaemon(context.Context, *connect.Request[v1.UpdateDaemonRequest]) (*connect.Response[v1.UpdateDaemonResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.UpdateDaemon is not implemented"))
 }
