@@ -83,13 +83,13 @@ import kotlinx.coroutines.launch
  * again (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
  */
 @Composable
-fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean, onOpen: (String) -> Unit) {
+fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean, openAgent: String = "", onOpen: (String) -> Unit) {
     val setup = runtime.state.collectAsStateWithLifecycleCompat().value.runs[runId]?.setup == true
     val skew = runtime.state.collectAsStateWithLifecycleCompat().value.clockSkewMs
     var overview by remember(runtime.hostId, runId) { mutableStateOf<RunOverview?>(null) }
     Column(Modifier.testTag("run-block")) {
         PipelineSection(runtime, runId, repo, onOpen) { overview = it }
-        BackgroundSection(runtime, runId, onOpen)
+        BackgroundSection(runtime, runId, openAgent, onOpen)
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
@@ -105,10 +105,10 @@ private fun BlockHeader(title: String) = SectionHeader(title)
  * the Live tray's right: each says what it is and what it works on, its state and its model; a tap opens it. Not there when none is live.
  */
 @Composable
-private fun BackgroundSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit) {
+private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: String, onOpen: (String) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val list = remember(state.agents, state.agentWaits, state.waiting, state.messages, state.runs) {
-        backgroundOfRun(runId, state.agents.values, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet())
+    val list = remember(state.agents, state.agentWaits, state.waiting, state.messages, state.runs, openAgent) {
+        backgroundOfRun(runId, state.agents.values, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet(), openAgent)
     }
     if (list.isEmpty()) return
     BlockHeader("Background · ${list.size}")

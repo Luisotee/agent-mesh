@@ -1009,7 +1009,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 				fmt.Sprintf("%s of run %s could not be resumed (%s): a new %s reviewer instead", reuse.Name, reuse.RunId, firstLine(why), j.kind))
 		}
 		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.tag), To: reuse.Id,
-			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec)}))
+			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec), About: reviewAbout(j.pr, reviewedAt, false, j.step)}))
 		if err != nil {
 			return fail(reuse.Name, err.Error())
 		}

@@ -35,7 +35,7 @@ fun backgroundSubject(a: Agent): String {
     return about.removePrefix("Question: ")
 }
 
-/** The live background agents of one run, newest first (a finished or stopped one rests; an idle one shows only while something waits on it). */
-fun backgroundOfRun(runId: String, agents: Collection<Agent>, waits: Map<String, AgentWait>, waiting: Set<String>): List<Agent> =
-    agents.filter { it.runId == runId && isBackground(it) && isActive(it, it.id in waiting, waits[it.id], keep = false) }
+/** The live background agents of one run, newest first (a finished or stopped one rests; an idle one shows only while something waits on it, or while it is the open agent). */
+fun backgroundOfRun(runId: String, agents: Collection<Agent>, waits: Map<String, AgentWait>, waiting: Set<String>, open: String = ""): List<Agent> =
+    agents.filter { it.runId == runId && isBackground(it) && isActive(it, it.id in waiting, waits[it.id], keep = it.id == open) }
         .sortedWith(compareByDescending<Agent> { it.createdMillis }.thenBy { it.id })

@@ -48,7 +48,7 @@ export function Dock() {
   const waits = new Set(all.filter((t) => t.waiting).map((t) => t.agent.id))
   const ownWaits = new Map(all.map((t) => [t.agent.id, t.wait]))
   const live = shown.filter(({ tile: t, helpers }) => isActive(t.agent, { waiting: t.waiting, wait: t.wait, keep: t.isNew || (t.hostId === hostId && t.agent.id === agentId) }) || helpers.some((h) => isActive(h, { waiting: waits.has(h.id), wait: ownWaits.get(h.id), keep: t.hostId === hostId && h.id === agentId })))
-  const resting = shown.reduce((n, t) => n + (live.includes(t) ? 0 : 1 + t.helpers.length), 0)
+  const resting = shown.reduce((n, t) => n + (live.includes(t) ? 0 : 1), 0)
   const listed = showResting ? shown : live
   const tiles = listed.map((t) => t.tile)
   // This run's background agents, the live ones (a lead's own tray with no run open shows none): idle ones rest like a worker's tile does.
