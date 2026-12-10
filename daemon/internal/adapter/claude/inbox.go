@@ -79,11 +79,10 @@ func (a *Adapter) DeliverNative(_ context.Context, req *connect.Request[adapterv
 // launchInbound is the `crossSessionInbound` of the `--settings` a process was launched with, from its command line
 // (inline JSON, or the path of a settings file); "" when it has none, or none that sets it.
 func launchInbound(procDir string, pid int) string {
-	raw, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "cmdline"))
+	args, err := cmdlineOf(procDir, pid)
 	if err != nil {
 		return ""
 	}
-	args := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 	value := ""
 	for i, arg := range args {
 		var v string

@@ -18,9 +18,9 @@ export const NSIS_UNINSTALLER = 'Uninstall agent-mesh.exe'
 /**
  * Whether this install can update itself the way the docs say: the NSIS installer (Windows, `nsis`: the uninstaller is
  * beside the exe) and the AppImage (Linux). A deb would be installed by electron-updater as root (`dpkg -i` through
- * pkexec), there is no zip artifact on macOS for its updater, and the Windows zip carries the same update config as
+ * pkexec), macOS can't (Squirrel.Mac needs a Developer ID signature and the zips are only ad-hoc signed: `macupdate.ts` links to the release page instead), and the Windows zip carries the same update config as
  * the installer (electron-builder writes it into the folder both are made from), so it would install a second copy:
- * none of those looks for updates. A deb is updated by the package manager, a dmg or a zip by a new download.
+ * none of those looks for updates. A deb is updated by the package manager, a macOS or Windows zip by a new download.
  */
 export function canSelfUpdate(platform: string, env: { APPIMAGE?: string }, nsis: boolean): boolean {
   if (platform === 'win32') return nsis

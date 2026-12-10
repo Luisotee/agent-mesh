@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The daemon as a LaunchAgent (macOS), the counterpart of systemd/agent-mesh.service. install.sh fills in @HOME@ and @PATH@
+     (the installing shell's PATH: launchd's own is too short to find claude, agy or opencode) and loads it with
+     `launchctl bootstrap gui/<uid>`. AGENT_MESH_LAUNCHD tells meshd that launchd, and not a terminal, started it, so an
+     app's "restart" exits 75 and launchd starts it again. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.agentmesh.meshd</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@HOME@/.local/lib/agent-mesh/bin/meshd</string>
+    <string>--state</string>
+    <string>@HOME@/.local/state/agent-mesh-daemon</string>
+    <string>--term-launch</string>
+    <string>launchd</string>
+    <string>--term-unit</string>
+    <string>dev.agentmesh.term</string>
+    <string>--policy-file</string>
+    <string>@HOME@/.config/agent-mesh.json</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>@PATH@</string>
+    <key>AGENT_MESH_LAUNCHD</key>
+    <string>1</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>2</integer>
+  <key>ExitTimeOut</key>
+  <integer>15</integer>
+  <key>StandardOutPath</key>
+  <string>@HOME@/Library/Logs/agent-mesh/meshd.log</string>
+  <key>StandardErrorPath</key>
+  <string>@HOME@/Library/Logs/agent-mesh/meshd.log</string>
+</dict>
+</plist>

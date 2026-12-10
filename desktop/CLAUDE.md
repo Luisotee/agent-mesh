@@ -19,6 +19,7 @@ pnpm gen                      # TypeScript from ../proto after a .proto change
 pnpm build && pnpm e2e        # the end-to-end tests: the built app over CDP, against a real meshd
 pnpm build && pnpm shots      # re-takes the README's four pictures into docs/media (e2e/readme.shots.ts: a fake run, made-up knowledge entries and made-up quota bars on a throwaway meshd; not part of the check). SHOTS_HOLD=<dir> SHOTS_LISTEN=127.0.0.1:<port> keeps the host up for the Android pictures (android/README.md, "Pictures for the README")
 pnpm pack:win                 # a Windows zip (builds on Linux without wine); the NSIS installer (`pnpm pack`) needs wine or a Windows host, see README "Packaging"
+pnpm pack:mac:dir             # the two macOS .app folders (Apple Silicon, Intel); `scripts/build-mac.sh` zips them with an ad-hoc signature from rcodesign, `docs/releases.md`
 pnpm pack:dir                 # the unpacked installer app in release/ (electron-builder.json; `pnpm pack:check` builds the deb and checks its agentmesh:// entry, opt-in)
 ```
 

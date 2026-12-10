@@ -18,6 +18,7 @@
     "pack": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder",
     "pack:dir": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --dir",
     "pack:check": "node scripts/check-package.mjs",
+    "pack:mac:dir": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --mac dir --x64 --arm64 --publish never",
     "pack:win": "node scripts/make-icons.mjs --app build/icon.png && pnpm build && electron-builder --win zip"
   },
   "dependencies": {
