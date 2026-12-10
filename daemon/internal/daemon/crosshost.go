@@ -44,6 +44,12 @@ func (d *Daemon) crossHostSend(ctx context.Context, m *v1.SendMessageRequest) (*
 	if err != nil {
 		return nil, false, nil // the plain write says why an agent with no row can't send
 	}
+	// An agent of a guest run, or its bridge root, is led from another host: it sends nothing to a third host, the
+	// pivot remote.go bars for a spawn. Its message takes the plain path, where `<host>/<name>` names nothing, so the
+	// refusal says no more than any unknown ref (and shows nothing of the hosts this one pairs with).
+	if d.crossHostBarred(r, self) {
+		return nil, false, nil
+	}
 	ref := strings.TrimSpace(m.To)
 	if host, target, ok := strings.Cut(ref, "/"); ok && host != "" && target != "" {
 		h, herr := hostByRef(r, host)
@@ -97,6 +103,17 @@ func (d *Daemon) crossHostSend(ctx context.Context, m *v1.SendMessageRequest) (*
 		return nil, true, herr
 	}
 	return d.crossToHost(ctx, self, h, h.Name+"/"+from.From.Name, from.From.Id, m, from)
+}
+
+// crossHostBarred says whether an agent may not send across hosts: a bridge root, an agent of a run a host created
+// (owned or not: the bar of remote.go's spawn), or one whose run can't be read. guestBarred alone would let a guest
+// run of an owned host through.
+func (d *Daemon) crossHostBarred(r store.Reader, a *v1.Agent) bool {
+	if a.Bridge || d.guestBarred(r, a) {
+		return true
+	}
+	run, err := r.GetRun(a.RunId)
+	return err != nil || run == nil || run.CreatedBy.GetClass() == v1.ActorClass_ACTOR_CLASS_HOST
 }
 
 // crossHostWriter finds the message from another host that a ref names: its id, its name, or `<run or host>/<name or
