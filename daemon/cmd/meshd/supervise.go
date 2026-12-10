@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -25,8 +26,9 @@ const logMax = 10 << 20
 // supervise runs meshd with args (this meshd's own, without --supervise) and starts it again when it exits 75 (a
 // restart asked for from the app) at once, or after a crash with a backoff; a clean exit or a usage error (2) ends
 // it. It is the service manager where there is no systemd: the Windows logon task runs `meshd --supervise`. meshd's
-// output goes to logPath, size-capped.
-func supervise(args []string, logPath string) int {
+// output goes to logPath, size-capped; extraEnv (the secrets this process took out of its environment) goes back into
+// meshd's.
+func supervise(args []string, logPath string, extraEnv []string) int {
 	self, err := os.Executable()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "meshd --supervise:", err)
@@ -50,7 +52,7 @@ func supervise(args []string, logPath string) int {
 	backoff := time.Second
 	for {
 		cmd := exec.Command(self, args...)
-		cmd.Env = append(os.Environ(), supervisedEnv+"="+strconv.Itoa(os.Getpid()))
+		cmd.Env = append(append(os.Environ(), extraEnv...), supervisedEnv+"="+strconv.Itoa(os.Getpid()))
 		cmd.Stdout, cmd.Stderr = out, out
 		hideWindow(cmd)
 		started := time.Now()
@@ -117,15 +119,28 @@ func supervised() bool {
 	return err == nil && pid == os.Getppid()
 }
 
-// withoutFlag drops --name and -name, and their =value forms, from args.
+// withoutFlag drops the boolean flag name from args: -name and --name, with any =value.
 func withoutFlag(args []string, name string) []string {
 	out := make([]string, 0, len(args))
-	for _, a := range args {
-		switch a {
-		case "-" + name, "--" + name, "-" + name + "=true", "--" + name + "=true":
+	for i, a := range args {
+		if a == "--" {
+			return append(out, args[i:]...)
+		}
+		if f := strings.TrimLeft(a, "-"); len(f) < len(a) && len(a)-len(f) <= 2 && (f == name || strings.HasPrefix(f, name+"=")) {
 			continue
 		}
 		out = append(out, a)
+	}
+	return out
+}
+
+// envOf returns the variables of names that are set, as KEY=VALUE.
+func envOf(names ...string) []string {
+	var out []string
+	for _, n := range names {
+		if v, ok := os.LookupEnv(n); ok {
+			out = append(out, n+"="+v)
+		}
 	}
 	return out
 }

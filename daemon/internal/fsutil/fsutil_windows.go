@@ -54,8 +54,16 @@ func checkPrivate(path string, _ os.FileInfo, _ bool) error {
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
 			return err
 		}
-		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+		if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 {
+			continue // applies to children only, not to this file
+		}
+		switch ace.Header.AceType {
+		case windows.ACCESS_ALLOWED_ACE_TYPE:
+		case aceDenied, aceDeniedObject, aceDeniedCallback, aceDeniedCallbackObject, aceAudit, aceMandatoryLabel:
 			continue
+		default:
+			// An object or callback allow entry keeps its SID elsewhere: rather than misread it, refuse.
+			return fmt.Errorf("%s has an access entry of type %d this check can't read: refusing it", path, ace.Header.AceType)
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
 		if sid.Equals(me) || isTrusted(sid) {
@@ -65,6 +73,16 @@ func checkPrivate(path string, _ os.FileInfo, _ bool) error {
 	}
 	return nil
 }
+
+// The ACE types (winnt.h) that grant nothing, which x/sys/windows doesn't name.
+const (
+	aceDenied               = 1
+	aceAudit                = 2
+	aceDeniedObject         = 6
+	aceDeniedCallback       = 10
+	aceDeniedCallbackObject = 12
+	aceMandatoryLabel       = 0x11
+)
 
 func isTrusted(sid *windows.SID) bool {
 	for _, t := range trusted {

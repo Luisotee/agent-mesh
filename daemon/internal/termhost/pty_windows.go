@@ -14,11 +14,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 )
 
-var (
-	ntdll           = windows.NewLazySystemDLL("ntdll.dll")
-	ntResumeProcess = ntdll.NewProc("NtResumeProcess")
-)
-
 // winPTY is a program on a pseudo console (ConPTY), in a job object of its own: every process it starts joins the
 // job, and the job ends them all (also when mesh-term itself ends, by KILL_ON_JOB_CLOSE).
 type winPTY struct {
@@ -66,8 +61,8 @@ func startPTY(argv []string, dir string, env []string, cols, rows uint16) (ptyPr
 	if err := windows.AssignProcessToJobObject(job, process); err != nil {
 		return fail(err)
 	}
-	if r, _, _ := ntResumeProcess.Call(uintptr(process)); r != 0 {
-		return fail(windows.NTStatus(r))
+	if err := proc.ResumeHandle(process); err != nil {
+		return fail(err)
 	}
 	return &winPTY{cpty: cpty, pid: pid, process: process, job: job}, nil
 }

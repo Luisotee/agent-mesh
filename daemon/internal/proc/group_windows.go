@@ -17,7 +17,7 @@ import (
 // for cmd.Cancel) ends every process of the group.
 func Isolate(cmd *exec.Cmd, _ bool) *Group {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW,
+		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW | windows.CREATE_SUSPENDED,
 		HideWindow:    true,
 	}
 	return &Group{cmd: cmd}
@@ -30,9 +30,11 @@ type Group struct {
 	job windows.Handle
 }
 
-// Started puts the started cmd in a new job object. A process the cmd started in the moment before is not in it. A
-// job that can't be made leaves a group that only ends the cmd itself.
+// Started puts the started cmd, which Isolate made start suspended, in a new job object and then lets it run, so
+// every process it starts is in the job. It must follow every successful Start: the cmd does nothing until it does.
+// A job that can't be made leaves a group that only ends the cmd itself.
 func (g *Group) Started() {
+	defer Resume(g.cmd.Process.Pid)
 	job, err := NewJob()
 	if err != nil {
 		return
@@ -44,6 +46,29 @@ func (g *Group) Started() {
 	g.mu.Lock()
 	g.job = job
 	g.mu.Unlock()
+}
+
+var (
+	ntdll           = windows.NewLazySystemDLL("ntdll.dll")
+	ntResumeProcess = ntdll.NewProc("NtResumeProcess")
+)
+
+// ResumeHandle lets a process started with CREATE_SUSPENDED run.
+func ResumeHandle(h windows.Handle) error {
+	if r, _, _ := ntResumeProcess.Call(uintptr(h)); r != 0 {
+		return windows.NTStatus(r)
+	}
+	return nil
+}
+
+// Resume lets process pid, started with CREATE_SUSPENDED, run.
+func Resume(pid int) error {
+	h, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(pid))
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(h)
+	return ResumeHandle(h)
 }
 
 // Kill ends every process of the group.

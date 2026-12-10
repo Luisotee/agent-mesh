@@ -32,6 +32,9 @@ func main() {
 	fsutil.EnsureHomeEnv()
 	// Secrets given in the environment are read and taken out of it first, before the login shell, git, gh or
 	// anything else meshd starts could inherit them, whether or not the flag that uses them is on.
+	// A supervisor passes them on to the meshd it starts, which takes them the same way.
+	secretEnv := envOf("AGENT_MESH_TAILSCALE_AUTH_KEY", "AGENT_MESH_RELAY_TOKEN",
+		"AGENT_MESH_TAILSCALE_AUTH_KEY_FILE", "AGENT_MESH_RELAY_TOKEN_FILE")
 	tsKeyEnv := takeEnv("AGENT_MESH_TAILSCALE_AUTH_KEY")
 	relayTokenEnv := takeEnv("AGENT_MESH_RELAY_TOKEN")
 	self, _ := os.Executable()
@@ -72,7 +75,14 @@ func main() {
 		if lf == "" {
 			lf = defaultLogFile(*state)
 		}
-		os.Exit(supervise(withoutFlag(os.Args[1:], "supervise"), lf))
+		// The state dir is made here, owner-only, before the log file's folder could make it with its parent's access.
+		if *state != "" {
+			if err := fsutil.EnsureDir(*state); err != nil {
+				fmt.Fprintln(os.Stderr, "meshd --supervise:", err)
+				os.Exit(1)
+			}
+		}
+		os.Exit(supervise(withoutFlag(os.Args[1:], "supervise"), lf, secretEnv))
 	}
 	// Agents run in worktrees: a relative path to the CLI would not lead anywhere there, nor name its folder.
 	if abs, err := filepath.Abs(*mesh); err == nil {
