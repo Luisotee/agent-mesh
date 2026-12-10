@@ -78,20 +78,31 @@ func canonicalRoot(dir string) string {
 	return filepath.Dir(common)
 }
 
-// trustedFolder reports whether the config trusts a folder the way Claude reads it.
+// trustedFolder reports whether the config trusts a folder the way Claude reads it: the nearest entry that says
+// either way decides, so a folder's own `hasTrustDialogAccepted: false` (left by an earlier "No" to its dialog)
+// overrides a trusted parent (checked live on 2.1.341: such a folder still shows "Adding a new directory"). A folder
+// with no say of its own follows its canonical git root (a worktree's main checkout), then its parents.
 func trustedFolder(projects map[string]json.RawMessage, dir string) bool {
-	trusted := func(key string) bool {
+	says := func(key string) (trusted, set bool) {
 		var p struct {
-			Trusted bool `json:"hasTrustDialogAccepted"`
+			Trusted *bool `json:"hasTrustDialogAccepted"`
 		}
-		return json.Unmarshal(projects[key], &p) == nil && p.Trusted
+		if json.Unmarshal(projects[key], &p) != nil || p.Trusted == nil {
+			return false, false
+		}
+		return *p.Trusted, true
 	}
-	if root := canonicalRoot(dir); root != "" && trusted(root) {
-		return true
+	if t, ok := says(dir); ok {
+		return t
 	}
-	for cur := dir; ; cur = filepath.Dir(cur) {
-		if trusted(cur) {
-			return true
+	if root := canonicalRoot(dir); root != "" && root != dir {
+		if t, ok := says(root); ok {
+			return t
+		}
+	}
+	for cur := filepath.Dir(dir); ; cur = filepath.Dir(cur) {
+		if t, ok := says(cur); ok {
+			return t
 		}
 		if filepath.Dir(cur) == cur {
 			return false
