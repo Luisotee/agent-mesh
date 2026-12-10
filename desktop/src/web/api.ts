@@ -1,3 +1,5 @@
+import type { Transport } from '@connectrpc/connect'
+import { createConnectTransport } from '@connectrpc/connect-web'
 import type { BridgeErrorCode, DesktopApi, HostInfo, NoticeClick, SocketEvent } from '../../shared/api'
 import { type WebHost, sameOriginHost } from './host'
 import { pairingToken, signIn } from './pairing'
@@ -12,17 +14,19 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
   const clicks = new Set<(c: NoticeClick) => void>()
   const info = (): HostInfo => ({ id: host.id, name: host.name(), kind: 'tcp', target: new URL(host.origin).host })
   const wsOrigin = host.origin.replace(/^http/, 'ws')
+  // The pairing service takes no device token, so its calls are made on a plain transport to the same origin.
+  const pairing = createConnectTransport({ baseUrl: host.origin, useBinaryFormat: true })
 
   return {
     platform: 'web',
     hosts: {
       async list() {
-        await redeemFragment(host)
+        await redeemFragment(host, pairing)
         return host.token() ? [info()] : []
       },
       async add(h) {
         if (h.kind !== 'pair') throw new Error('a browser signs in with a pairing link')
-        await signIn(host, h.link, h.deviceName)
+        await signIn(host, pairing, h.link, h.deviceName)
         return info()
       },
       async remove() {
@@ -145,13 +149,13 @@ export function takeSignInError(): string | undefined {
  * `mesh pair --web` opens the page at `#pair=<token>`: the token is in the fragment, which a browser never sends to a
  * server. Redeemed once, and taken out of the address (so it is not in the history or a bookmark).
  */
-async function redeemFragment(host: WebHost): Promise<void> {
+async function redeemFragment(host: WebHost, pairing: Transport): Promise<void> {
   const hash = location.hash
   if (!hash.startsWith('#pair=')) return
   history.replaceState(null, '', location.pathname + location.search)
   try {
     const token = pairingToken(hash)
-    if (token) await signIn(host, token)
+    if (token) await signIn(host, pairing, token)
   } catch (e) {
     sessionStorage.setItem(SIGN_IN_ERROR, e instanceof Error ? e.message : String(e))
   }

@@ -1,5 +1,4 @@
-import { createClient } from '@connectrpc/connect'
-import { createConnectTransport } from '@connectrpc/connect-web'
+import { createClient, type Transport } from '@connectrpc/connect'
 import { PairingService } from '../gen/agentmesh/v1/pairing_pb'
 import type { WebHost } from './host'
 
@@ -19,13 +18,14 @@ export function deviceName(ua: string = navigator.userAgent): string {
 }
 
 /**
- * Redeems a pairing token with the host and keeps the device token it gets. The pairing service needs no token
- * (the one-time token is the credential); the request goes to the page's own origin like every other.
+ * Redeems a pairing token with the host and keeps the device token it gets. The pairing service needs no token (the
+ * one-time token is the credential): `transport` is a token-free one to the page's own origin, which `api.ts` makes, so
+ * that file stays the one place the web client reaches the network.
  */
-export async function signIn(host: WebHost, input: string, name: string = deviceName()): Promise<void> {
+export async function signIn(host: WebHost, transport: Transport, input: string, name: string = deviceName()): Promise<void> {
   const token = pairingToken(input)
   if (!token) throw new Error('That is not a pairing link: it has no pairing token (amp_…). Make one with `mesh pair --web`.')
-  const svc = createClient(PairingService, createConnectTransport({ baseUrl: host.origin, useBinaryFormat: true }))
+  const svc = createClient(PairingService, transport)
   const res = await svc.redeemPairing({ token, deviceName: name })
   host.signedIn(res.deviceToken, res.hostName)
 }

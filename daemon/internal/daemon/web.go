@@ -154,11 +154,11 @@ func (d *Daemon) allowBrowserHost(host string) bool {
 	return port != 0 && loopbackHost(host, port)
 }
 
-// webURL is the address that opens the web client, or "" when this daemon serves none.
+// webURL is the address that opens the web client (the one the listener is bound to, so a `--web [::1]:47600` gives a
+// link that reaches it), or "" when this daemon serves none.
 func (d *Daemon) webURL() string {
-	port := int(d.webPort.Load())
-	if port == 0 || d.web == nil {
+	if d.webPort.Load() == 0 || d.web == nil || d.info.Web == "" {
 		return ""
 	}
-	return "http://127.0.0.1:" + strconv.Itoa(port) + "/"
+	return "http://" + d.info.Web + "/"
 }
