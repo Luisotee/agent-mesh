@@ -96,15 +96,21 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 					n.ForUser = true
 					if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
 						n.Body = asks
+					} else {
+						p.noteTypedPrompt(id) // typed in the terminal; a card is answered from an app and must not tell one
 					}
-					p.noteTypedPrompt(id)
 					p.announce(ctx, e, n)
 				})
 				return nil
 			}
 			// The user's own agent: the quote is the state's detail, and nothing reads the screen in decide (it runs in
 			// the pusher, and a screen read waits for the terminal host). Without a detail it is read in the background.
-			if body != "" || asks != "" {
+			if asks != "" {
+				// A card is answered from an app: that answer is told as one (a prompt typed in the terminal is not
+				// this prompt).
+				return []*notice.Notice{n}
+			}
+			if body != "" {
 				p.noteTypedPrompt(a.Id)
 				return []*notice.Notice{n}
 			}
@@ -118,10 +124,15 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 				}
 				if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
 					n.Body = asks
-				} else if printed := d.screenPrinted(ctx, cur.TerminalId); printed != "" {
+					p.announce(ctx, e, n)
+					return
+				}
+				// Marked before the screen read, so a turn that takes the prompt meanwhile still ends with its notice
+				// (a device answer wins at that end, and a state change clears the mark).
+				p.noteTypedPrompt(id)
+				if printed := d.screenPrinted(ctx, cur.TerminalId); printed != "" {
 					n.Body = printed
 				}
-				p.noteTypedPrompt(id)
 				p.announce(ctx, e, n)
 			})
 			return nil

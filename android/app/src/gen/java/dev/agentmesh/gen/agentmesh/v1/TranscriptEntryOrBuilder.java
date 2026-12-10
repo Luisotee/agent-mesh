@@ -106,7 +106,8 @@ public interface TranscriptEntryOrBuilder extends
 
   /**
    * <pre>
-   * Ties a call to its result.
+   * Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task
+   * notification).
    * </pre>
    *
    * <code>string tool_use_id = 7 [json_name = "toolUseId"];</code>
@@ -115,7 +116,8 @@ public interface TranscriptEntryOrBuilder extends
   java.lang.String getToolUseId();
   /**
    * <pre>
-   * Ties a call to its result.
+   * Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task
+   * notification).
    * </pre>
    *
    * <code>string tool_use_id = 7 [json_name = "toolUseId"];</code>

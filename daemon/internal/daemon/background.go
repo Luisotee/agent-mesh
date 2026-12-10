@@ -338,8 +338,13 @@ func (d *Daemon) withinBackgroundGrace(a *v1.Agent, waitMax time.Duration) bool 
 	return d.now().Sub(a.LastActivity.AsTime()) < min(backgroundGrace, waitMax)
 }
 
-// taskToolReadBytes bounds the tail of a conversation read for a running subagent call: one turn's end.
-const taskToolReadBytes = 256 << 10
+// taskToolReadBytes is one page of the conversation read for a running subagent call, and taskToolScanBytes how far
+// back the search goes: a call can sit behind a stretch of large tool results, so the pages continue until a call is
+// found (an older page whose calls all ended says the rest are ended too, see taskToolRunning).
+const (
+	taskToolReadBytes = 256 << 10
+	taskToolScanBytes = 2 << 20
+)
 
 // subagentTools are the tool calls that start a subagent in the agent's own conversation: Claude's `Task` and its
 // alias `Agent`.
@@ -351,9 +356,10 @@ var subagentTools = map[string]bool{"Task": true, "Agent": true}
 const asyncAgentResult = "Async agent launched successfully"
 
 // taskToolRunning reports whether a Claude agent's conversation holds a subagent call that hasn't ended: it still
-// runs, so a wait on it would be woken. It reads the conversation's tail (one turn's end), and a tail without the
-// call reports nothing: a subagent started long before it is no reason to hold a wait. Claude only; the other CLIs
-// have no such conversation to read here.
+// runs, so a wait on it would be woken. It reads the conversation backward a page at a time while the pages hold no
+// call, up to taskToolScanBytes: a call the conversation has outgrown (a subagent started long before) is no reason
+// to hold a wait. A call whose CLI died with the subagent alive never gets its notification and reads as running
+// while it stays in the scanned window. Claude only; the other CLIs have no such conversation to read here.
 func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) bool {
 	if a.Kind != claude.Kind || a.SessionId == "" || stopped(a) || !d.rt.adapters.HasCapability(a.Kind, transcript.Cap) {
 		return false
@@ -364,29 +370,43 @@ func (d *Daemon) taskToolRunning(ctx context.Context, a *v1.Agent) bool {
 	}
 	rctx, cancel := context.WithTimeout(ctx, exitWordsRead)
 	defer cancel()
-	res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
-		SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: -1, Backward: true, MaxBytes: taskToolReadBytes}))
-	if err != nil {
-		return false
-	}
 	ended := map[string]bool{}
-	for _, e := range res.Msg.Entries {
-		switch e.Kind {
-		case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
-			if e.ToolUseId != "" && !strings.HasPrefix(e.Text, asyncAgentResult) {
-				ended[e.ToolUseId] = true
-			}
-		case v1.TranscriptKind_TRANSCRIPT_KIND_EVENT:
-			// The subagent's own notification, which the adapter ties to the call it answers.
-			if e.ToolUseId != "" {
-				ended[e.ToolUseId] = true
+	off, covered := int64(-1), int64(0)
+	for covered < taskToolScanBytes {
+		res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
+			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: taskToolReadBytes}))
+		if err != nil {
+			return false
+		}
+		calls := 0
+		for _, e := range res.Msg.Entries {
+			switch e.Kind {
+			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
+				if e.ToolUseId != "" && !strings.HasPrefix(e.Text, asyncAgentResult) {
+					ended[e.ToolUseId] = true
+				}
+			case v1.TranscriptKind_TRANSCRIPT_KIND_EVENT:
+				// The subagent's own notification, which the adapter ties to the call it answers.
+				if e.ToolUseId != "" {
+					ended[e.ToolUseId] = true
+				}
 			}
 		}
-	}
-	for _, e := range res.Msg.Entries {
-		if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && subagentTools[e.Tool] && e.ToolUseId != "" && !ended[e.ToolUseId] {
-			return true
+		for _, e := range res.Msg.Entries {
+			if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && subagentTools[e.Tool] && e.ToolUseId != "" {
+				calls++
+				if !ended[e.ToolUseId] {
+					return true
+				}
+			}
 		}
+		// An older call's end comes after it in the record: it is in this page or one already read, so a page whose
+		// calls all ended ends the search.
+		if calls > 0 || res.Msg.AtStart || res.Msg.StartOffset <= 0 {
+			return false
+		}
+		covered += res.Msg.EndOffset - res.Msg.StartOffset
+		off = res.Msg.StartOffset
 	}
 	return false
 }

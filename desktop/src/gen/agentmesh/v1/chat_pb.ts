@@ -60,7 +60,8 @@ export type TranscriptEntry = Message<"agentmesh.v1.TranscriptEntry"> & {
   toolInput: string;
 
   /**
-   * Ties a call to its result.
+   * Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task
+   * notification).
    *
    * @generated from field: string tool_use_id = 7;
    */

@@ -1079,7 +1079,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.TranscriptEntry.questions":                "For a tool call that is a question to the user (Claude's `AskUserQuestion`): what it asks, so the chat can show it after it was answered. `tool_input` is its one-line summary.",
 	"agentmesh.v1.TranscriptEntry.text":                     "The prompt, the reply (Markdown), the tool's answer, or the doorbell's first line.",
 	"agentmesh.v1.TranscriptEntry.tool":                     "For a tool call: the tool's name, and a one-line summary of what it was asked (a command, a path, a pattern).",
-	"agentmesh.v1.TranscriptEntry.tool_use_id":              "Ties a call to its result.",
+	"agentmesh.v1.TranscriptEntry.tool_use_id":              "Ties a call to its result; also set on the event that ends a call the CLI started in the background (its task notification).",
 	"agentmesh.v1.TranscriptEntry.truncated":                "`text` was cut to fit.",
 	"agentmesh.v1.TrialArm.stratum":                         "What the arms are balanced within: \"<kind>/<role>/<model at spawn>\".",
 	"agentmesh.v1.TrialArm.trial":                           "The trial's setting: \"compact.claude_window_trial\", \"compact.claude_idle_trial\" or \"opencode.free_compact_trial\".",

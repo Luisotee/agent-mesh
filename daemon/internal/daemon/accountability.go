@@ -248,21 +248,33 @@ func (d *Daemon) waitHoldFor(ctx context.Context, a *v1.Agent, after time.Durati
 }
 
 // helperRunning reports whether an agent has a helper it started that has not spoken yet: a live child of the
-// asker or reviewer role (`mesh spawn --role asker`) with no message from it since it started. A peer asker is not
-// one: the ask it answers is matched by openOwnAsk. A helper that reported and was given another job is not read
-// again (it spoke after its start); its parent's wait then rests on the helper's own word.
+// asker or reviewer role (`mesh spawn --role asker`) with no report to the agent since it started. A peer asker is
+// not one: the ask it answers is matched by openOwnAsk. A helper that reported and was given another job is not read
+// again (it spoke after its start); its parent's wait then rests on the helper's own word. A `wait` or an `info`
+// while the helper works (a reviewer is told to send one) is not a report: the helper is still on its job. A helper
+// that is in error or limited, or that started more than `ask.timeout` ago, keeps no wait either: it cannot finish,
+// and the wait would hold `wait_max` on a stuck child.
 func (d *Daemon) helperRunning(ctx context.Context, a *v1.Agent) bool {
 	r := d.store.Read(ctx)
 	agents, err := r.ListAgents(a.RunId)
 	if err != nil {
 		return false
 	}
+	timeout, terr := d.askTimeout(r, 0)
+	now := d.now()
 	var helpers []*v1.Agent
 	for _, c := range agents {
-		if c.ParentId == a.Id && !stopped(c) &&
-			(c.Role == v1.AgentRole_AGENT_ROLE_ASKER || c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER) {
-			helpers = append(helpers, c)
+		if c.ParentId != a.Id || stopped(c) ||
+			(c.Role != v1.AgentRole_AGENT_ROLE_ASKER && c.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+			continue
 		}
+		if c.State == v1.AgentState_AGENT_STATE_ERROR || c.State == v1.AgentState_AGENT_STATE_LIMITED {
+			continue
+		}
+		if terr == nil && timeout > 0 && c.CreatedAt != nil && now.Sub(c.CreatedAt.AsTime()) > timeout {
+			continue
+		}
+		helpers = append(helpers, c)
 	}
 	if len(helpers) == 0 {
 		return false
@@ -276,6 +288,9 @@ func (d *Daemon) helperRunning(ctx context.Context, a *v1.Agent) bool {
 		for _, m := range msgs {
 			if foreignMsg(m) || m.From.GetId() != c.Id {
 				continue
+			}
+			if m.ToId != a.Id || !isReport(m.Type) {
+				continue // a question to one of its own children, a `wait` or an `info`: not its report
 			}
 			if c.CreatedAt == nil || !m.CreatedAt.AsTime().Before(c.CreatedAt.AsTime()) {
 				spoke = true
