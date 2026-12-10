@@ -238,9 +238,10 @@ func databaseMoved(p Plan, since time.Time) (bool, string) {
 	dbPath := filepath.Join(p.State, "meshd.db")
 	have, err := store.FileSchemaVersion(dbPath)
 	if err != nil {
-		// Unreadable is not proof the schema did not move: restore a pre-upgrade copy when one exists, so the old
-		// build can open the database.
-		return true, newestBackup(dbPath, since)
+		// An unreadable version is not proof the schema moved: restore a pre-upgrade copy when one exists, and
+		// otherwise roll back as usual rather than keep a build that failed on a guess.
+		backup := newestBackup(dbPath, since)
+		return backup != "", backup
 	}
 	if have <= p.Schema {
 		return false, ""
