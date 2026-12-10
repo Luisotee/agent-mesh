@@ -54,7 +54,7 @@ export const listPermissions = (c: MeshClient) => c.listPermissions({})
 export const decidePermission = (c: MeshClient, id: string, decision: 'allow' | 'deny', why = '', extra: { answers?: Array<{ question: string; labels: string[]; other: string }>; mode?: string; values?: Array<{ name: string; values: string[] }> } = {}) =>
   c.decidePermission({ meta: meta(), id, decision, why, answers: extra.answers ?? [], mode: extra.mode ?? '', values: extra.values ?? [] })
 
-export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task' | 'host'>, 'profile'> & {
+export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task'>, 'profile'> & {
   /** A host profile to run on; empty for the tier. */
   profile?: string
   role: AgentRole
