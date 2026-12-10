@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
@@ -57,20 +58,37 @@ func (d *Daemon) crossHostSend(ctx context.Context, m *v1.SendMessageRequest) (*
 				m.To = target
 				return nil, false, nil
 			}
+			// A worker starts no conversation there: `<host>/<ref>` is the reply the protocol asks for when an agent
+			// of that host wrote to it.
+			if self.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+				reply, rerr := crossHostWriter(r, actor.Id, h.Id, target)
+				if rerr != nil {
+					return nil, true, rerr
+				}
+				if reply != nil {
+					return d.crossToHost(ctx, self, h, ref, reply.From.Id, m, reply)
+				}
+			}
 			return d.crossToHost(ctx, self, h, ref, target, m, nil)
 		}
 	}
 	// A ref that names no agent here may be an agent of another host that wrote to this one (the reply). Only then
 	// is it a send: every other unknown ref keeps the plain path's error.
-	if _, terr := d.resolveSendTarget(r, actor, ref); terr == nil || connect.CodeOf(terr) != connect.CodeNotFound {
+	_, terr := d.resolveSendTarget(r, actor, ref)
+	local := terr == nil
+	if terr != nil && connect.CodeOf(terr) != connect.CodeNotFound {
 		return nil, false, nil
 	}
-	from, ferr := crossHostWriter(r, actor.Id, ref)
+	from, ferr := crossHostWriter(r, actor.Id, "", ref)
 	if ferr != nil {
 		return nil, true, ferr
 	}
-	if from == nil {
+	if from == nil || local && self.Role != v1.AgentRole_AGENT_ROLE_WORKER {
 		return nil, false, nil
+	}
+	if local {
+		// A worker's reply must not be guessed: the same name here and there is refused, never shadowed.
+		return nil, true, denied("%q names an agent of this run and one of another host that wrote to you: give an id", ref)
 	}
 	h, herr := r.GetHostByHostID(from.FromHostId)
 	if errors.Is(herr, store.ErrNotFound) {
@@ -81,29 +99,47 @@ func (d *Daemon) crossHostSend(ctx context.Context, m *v1.SendMessageRequest) (*
 	return d.crossToHost(ctx, self, h, h.Name+"/"+from.From.Name, from.From.Id, m, from)
 }
 
-// crossHostWriter finds the message from another host that a ref names: its id, or the unique name among those that
-// wrote here. It is nil when no such message exists, and an error when the name is shared.
-func crossHostWriter(r store.Reader, selfID, ref string) (*v1.Message, error) {
+// crossHostWriter finds the message from another host that a ref names: its id, its name, or `<run or host>/<name or
+// id>`, counting the agents that wrote, not their messages, and giving the newest message of that agent. hostID, when
+// set, narrows it to one host. It is nil when no such agent exists, and an error when the ref names several.
+func crossHostWriter(r store.Reader, selfID, hostID, ref string) (*v1.Message, error) {
 	msgs, err := r.Inbox(selfID, true)
 	if err != nil {
 		return nil, err
 	}
-	var found []*v1.Message
+	newest := make(map[string]*v1.Message)
 	for _, m := range msgs {
 		if m.FromHostId == "" || m.From == nil {
 			continue
 		}
-		if m.From.Id == ref || m.From.Name == ref {
-			found = append(found, m)
+		if hostID != "" && m.FromHostId != hostID {
+			continue
+		}
+		if !crossNames(ref, m.From.Id, m.From.Name) {
+			continue
+		}
+		if prev := newest[m.From.Id]; prev == nil || newerMsg(m, prev) {
+			newest[m.From.Id] = m
 		}
 	}
-	switch len(found) {
-	case 0:
-		return nil, nil
-	case 1:
-		return found[0], nil
+	if len(newest) == 1 {
+		for _, m := range newest {
+			return m, nil
+		}
 	}
-	return nil, failedPrecondition("%q names several agents of other hosts that wrote to you: give an id", ref)
+	if len(newest) > 1 {
+		return nil, failedPrecondition("%q names several agents of other hosts that wrote to you: give an id", ref)
+	}
+	return nil, nil
+}
+
+// newerMsg reports whether a arrived after b.
+func newerMsg(a, b *v1.Message) bool {
+	at, bt := a.GetCreatedAt(), b.GetCreatedAt()
+	if at == nil {
+		return false
+	}
+	return bt == nil || at.AsTime().After(bt.AsTime())
 }
 
 // crossToHost sends one message to h and keeps this run's trace of it: delivered with the host's id of it, or queued
@@ -112,6 +148,23 @@ func (d *Daemon) crossToHost(ctx context.Context, self *v1.Agent, h *v1.Host, sh
 	m *v1.SendMessageRequest, reply *v1.Message) (*v1.SendMessageResponse, bool, error) {
 	if err := checkCrossHost(self, m, reply); err != nil {
 		return nil, true, err
+	}
+	// A retry of a send whose answer was lost must not deliver a second message: the delivery goes out before the
+	// write, so the recorded reply is read here first (write.go stores it under the actor and the mutation id).
+	if mid := m.Meta.GetMutationId(); mid != "" {
+		proc, resp, err := d.store.Read(ctx).Mutation(self.Id, mid)
+		switch {
+		case err == nil && proc != agentmeshv1connect.MeshServiceSendMessageProcedure:
+			return nil, true, reusedMutation(mid, proc)
+		case err == nil:
+			out := &v1.SendMessageResponse{}
+			if err := proto.Unmarshal(resp, out); err != nil {
+				return nil, true, err
+			}
+			return out, true, nil
+		case !errors.Is(err, store.ErrNotFound):
+			return nil, true, err
+		}
 	}
 	if err := d.takeCrossRunSlot(self.Id, d.now()); err != nil {
 		return nil, true, err
@@ -138,6 +191,11 @@ func (d *Daemon) crossToHost(ctx context.Context, self *v1.Agent, h *v1.Host, sh
 			}
 		} else {
 			trace.RemoteId = sent.GetId()
+			// The addressee as that host resolved it: the answer this one later gets must name that agent, whatever
+			// ref was typed, so the trace keeps the id rather than compare names.
+			if sent.GetToId() != "" {
+				trace.ToId = sent.GetToId()
+			}
 			if sent.GetCreatedAt() != nil {
 				trace.CreatedAt = sent.CreatedAt
 			}
@@ -262,8 +320,8 @@ func (d *Daemon) SendCrossRun(ctx context.Context, req *connect.Request[v1.SendC
 	if _, err := r.GetRun(v.SenderRunId); err == nil {
 		return nil, denied("%s is one of this host's own runs: hosts exchange messages between their runs, not within one", v.SenderRunId)
 	}
-	if a, err := r.GetAgent(v.SenderAgentId); err == nil && a.RemoteId != "" {
-		return nil, denied("%s is a mirror here (an agent on another host); a message names the host it is for", v.SenderName)
+	if _, err := r.GetAgent(v.SenderAgentId); err == nil {
+		return nil, denied("%s names an agent of this host: a vouch names the sending host's own agent", v.SenderName)
 	}
 	to, err := d.resolveSendTarget(r, actor, m.GetTo())
 	if err != nil {
@@ -287,7 +345,9 @@ func (d *Daemon) SendCrossRun(ctx context.Context, req *connect.Request[v1.SendC
 			return nil, err
 		}
 	}
-	if wait := d.crossRun.allow(v.SenderAgentId, d.now(), crossRunCap, crossRunWindow); wait > 0 {
+	// The window is the host's own, so it counts per link and sender: a host that picks a new id per message gets no
+	// more than one named there, and the id can never be one this host already uses.
+	if wait := d.crossRun.allow(peerID+":"+v.SenderAgentId, d.now(), crossRunCap, crossRunWindow); wait > 0 {
 		return nil, connect.NewError(connect.CodeResourceExhausted,
 			fmt.Errorf("%s sent %d messages in %s: wait %s", v.SenderName, crossRunCap, crossRunWindow, wait.Round(1e9)))
 	}
@@ -360,7 +420,15 @@ func crossReplied(r store.Reader, to *v1.Agent, v *v1.Vouch) error {
 	if answered.RunId != to.RunId || answered.From.GetId() != to.Id {
 		return denied("%s answers a message this host did not write to it", v.SenderName)
 	}
-	if answered.ToId != v.SenderAgentId && !crossNames(answered.ToName, v.SenderAgentId, v.SenderName) {
+	if answered.ToId != "" {
+		// A delivered (or replayed) trace keeps the addressee as that host resolved it: the id decides, not a name
+		// one run may share with another.
+		if answered.ToId != v.SenderAgentId {
+			return denied("%s answers a message that was not for it", v.SenderName)
+		}
+		return nil
+	}
+	if !crossNames(answered.ToName, v.SenderAgentId, v.SenderName) {
 		return denied("%s answers a message that was not for it", v.SenderName)
 	}
 	return nil

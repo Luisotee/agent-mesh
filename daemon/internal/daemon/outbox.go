@@ -147,7 +147,7 @@ func (d *Daemon) replayOutboxRow(ctx context.Context, h *v1.Host, o store.Outbox
 		d.bumpOutbox(ctx, h, o.ID, err)
 		return false
 	}
-	d.finishOutboxSend(ctx, h, o.ID, res.Msg)
+	d.finishOutboxSend(ctx, h, o.ID, false, res.Msg)
 	return true
 }
 
@@ -198,7 +198,7 @@ func (d *Daemon) replayCrossOutbox(ctx context.Context, h *v1.Host, o store.Outb
 		d.bumpOutbox(ctx, h, o.ID, err)
 		return false
 	}
-	d.finishOutboxSend(ctx, h, o.ID, &v1.SendMessageResponse{Message: res.Msg.GetMessage()})
+	d.finishOutboxSend(ctx, h, o.ID, true, &v1.SendMessageResponse{Message: res.Msg.GetMessage()})
 	return true
 }
 
@@ -220,8 +220,9 @@ func (d *Daemon) localGuestLink(ctx context.Context, h *v1.Host, runID string) (
 	return remoteRunLink{}, false
 }
 
-// finishOutboxSend records a delivery: the local message goes from queued to sent, with the host's id of it.
-func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, sent *v1.SendMessageResponse) {
+// finishOutboxSend records a delivery: the local message goes from queued to sent, with the host's id of it. cross
+// keeps the addressee as that host resolved it, which a reply is checked against.
+func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, cross bool, sent *v1.SendMessageResponse) {
 	ctx = auth.WithActor(ctx, d.hostActor(h))
 	_, err := d.write(ctx, nil, agentmeshv1connect.MeshServiceSendMessageProcedure, &v1.SendMessageResponse{},
 		func(t *store.Tx) error {
@@ -255,6 +256,9 @@ func (d *Daemon) finishOutboxSend(ctx context.Context, h *v1.Host, id string, se
 			}
 			local.RemoteId, local.Queued, local.QueuedReason = remoteID, false, ""
 			if m := sent.GetMessage(); m != nil {
+				if cross && m.GetToId() != "" {
+					local.ToId = m.GetToId()
+				}
 				if m.CreatedAt != nil {
 					local.CreatedAt = m.CreatedAt
 				}

@@ -340,7 +340,11 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		for _, m := range mail {
 			from := m.From.GetName()
 			if foreignMsg(m) {
-				from += " (another run, " + m.From.RunId + ")"
+				from += " (another run, " + m.From.RunId
+				if m.FromHostName != "" {
+					from += " on " + m.FromHostName
+				}
+				from += ")"
 			}
 			heads = append(heads, fmt.Sprintf("%s from %s at %s: %s", strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")),
 				from, m.CreatedAt.AsTime().UTC().Format(time.RFC3339), firstLineOf(m.Body, 120)))
