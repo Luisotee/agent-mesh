@@ -174,7 +174,10 @@ function applyEvent(s: HostState, e: Event): HostState {
     }
     case 'userNotice': {
       const at = e.time ? Number(e.time.seconds) * 1000 + Math.floor(e.time.nanos / 1e6) : 0
-      return { ...next, activity: [...s.activity, { seq: e.seq, at, notice: p.value }].slice(-MAX_ACTIVITY) }
+      // A later notice with the same tag replaces the earlier one (a decision or expiry clears the pending ask).
+      const tag = p.value.tag
+      const kept = tag ? s.activity.filter((i) => i.notice.tag !== tag) : s.activity
+      return { ...next, activity: [...kept, { seq: e.seq, at, notice: p.value }].slice(-MAX_ACTIVITY) }
     }
     case 'messageDelivered': {
       const m = s.messages[p.value.messageId]

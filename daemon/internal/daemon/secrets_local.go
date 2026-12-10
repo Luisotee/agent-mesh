@@ -305,6 +305,10 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	for id, q := range d.secretReqs {
 		if now.Sub(q.at) > secretReqKeep {
 			delete(d.secretReqs, id)
+			if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+				"Secret request expired: "+q.name, q.program+" was not approved in time")); rerr != nil {
+				d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
+			}
 		}
 	}
 	for _, q := range d.secretReqs {
@@ -376,6 +380,10 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 			return nil, err
 		}
 		out.Secret = &v1.SecretInfo{Name: q.name}
+		if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+			"Secret request declined: "+q.name, q.program+" was not allowed")); rerr != nil {
+			d.log.Warn("recording a secret request decision notice", "id", id, "err", rerr)
+		}
 		return connect.NewResponse(out), nil
 	}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceDecideSecretUseProcedure, out, func(t *store.Tx) error {
@@ -433,5 +441,9 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		return nil, err
 	}
 	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+		"Secret request approved: "+q.name, q.program+" may now run with it")); rerr != nil {
+		d.log.Warn("recording a secret request decision notice", "id", id, "err", rerr)
+	}
 	return connect.NewResponse(out), nil
 }

@@ -51,6 +51,8 @@ import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
+import dev.agentmesh.gen.agentmesh.v1.DecideSecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.RevertGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest
@@ -175,7 +177,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
-    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
+    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -442,6 +444,12 @@ interface MeshApi {
 
     /** Says what may use a secret, on the home host (the whole policy at once). */
     suspend fun setSecretPolicy(request: SetSecretPolicyRequest) {}
+
+    /** Pending secret use requests, on the home host (empty elsewhere). */
+    suspend fun listSecretRequests(): List<SecretUseRequest> = emptyList()
+
+    /** Approves or declines a pending secret use request, on the home host. */
+    suspend fun decideSecretUse(id: String, decline: Boolean = false) {}
 
     /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
     suspend fun listGuidance(): List<GuidanceNote> = emptyList()
@@ -830,6 +838,12 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun setSecretPolicy(request: SetSecretPolicyRequest) {
         service.setSecretPolicy(request.toBuilder().setMeta(newMeta()).build()).ok()
+    }
+
+    override suspend fun listSecretRequests(): List<SecretUseRequest> = service.listSecrets(ListSecretsRequest.getDefaultInstance()).ok().requestsList
+
+    override suspend fun decideSecretUse(id: String, decline: Boolean) {
+        service.decideSecretUse(DecideSecretUseRequest.newBuilder().setMeta(newMeta()).setId(id).setDecline(decline).build()).ok()
     }
 
     override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList

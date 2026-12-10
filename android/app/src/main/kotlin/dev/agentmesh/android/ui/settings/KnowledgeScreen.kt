@@ -58,6 +58,7 @@ import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeService
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var hosts by remember(runtime.hostId) { mutableStateOf<List<KnowledgeHost>>(emptyList()) }
     var notes by remember(runtime.hostId) { mutableStateOf<List<KnowledgeNote>>(emptyList()) }
     var secrets by remember(runtime.hostId) { mutableStateOf<List<SecretInfo>>(emptyList()) }
+    var requests by remember(runtime.hostId) { mutableStateOf<List<SecretUseRequest>>(emptyList()) }
     var guidance by remember(runtime.hostId) { mutableStateOf<List<GuidanceNote>>(emptyList()) }
     var guidanceScope by remember { mutableStateOf<String?>(null) }
     var loaded by remember(runtime.hostId) { mutableStateOf(false) }
@@ -128,6 +130,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var secretsError by remember(runtime.hostId) { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Editing?>(null) }
+    val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<AgentAction.DeleteKnowledge?>(null) }
     LaunchedEffect(runtime.hostId, again) {
         try {
@@ -148,6 +151,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             // The secrets are the home's: a home that does not answer has none to list, and a failure of theirs shows in their group only.
             secretsError = ""
             secrets = emptyList()
+            requests = emptyList()
             if (k.status.reachable) {
                 try {
                     secrets = api.listSecrets()
@@ -155,6 +159,16 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                     throw e
                 } catch (e: Exception) {
                     secretsError = say(e)
+                }
+                // Pending approvals only exist on the home itself.
+                if (k.status.isHome) {
+                    try {
+                        requests = api.listSecretRequests()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A refusal (not the home after all) leaves no requests to show.
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -223,6 +237,16 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 if (secretsError.isNotEmpty()) item(key = "secrets-error") {
                     Text(secretsError, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
+                if (status?.isHome == true && requests.isNotEmpty()) {
+                    item(key = "secretreq-head") { Header("Waiting for your approval (${requests.size})", false, "") {} }
+                }
+                items(requests.filter { status?.isHome == true }, key = { "sq:${it.id}" }) { q ->
+                    RequestEntry(
+                        "knowledge-secret-request-${q.id}", q,
+                        onApprove = { scope.launch { try { runtime.awaitApi().decideSecretUse(q.id); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                        onDecline = { scope.launch { try { runtime.awaitApi().decideSecretUse(q.id, decline = true); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                    )
+                }
                 items(secrets, key = { "s:${it.name}" }) { s ->
                     Entry(
                         "knowledge-secret-${s.name}", s.name, s.about,
@@ -275,6 +299,20 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
         if (onEdit != null && (canAct || editAlways)) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
         if (onPolicy != null) TextButton(onClick = onPolicy, Modifier.heightIn(min = 44.dp).testTag("$tag-policy")) { Text("Policy") }
         if (canAct && onDelete != null) TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
+    }
+}
+
+/** A pending secret use request on the home host: what asks, where, and Approve / Decline. */
+@Composable
+private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit, onDecline: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
+            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
+            Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
+        TextButton(onClick = onDecline, Modifier.heightIn(min = 44.dp).testTag("$tag-decline")) { Text("Decline") }
     }
 }
 
