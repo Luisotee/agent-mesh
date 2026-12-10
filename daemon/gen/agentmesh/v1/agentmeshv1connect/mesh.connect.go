@@ -787,8 +787,8 @@ type MeshServiceClient interface {
 	// A root's request is held for the user (a prompt the apps show, `permission_id`): the host is paired only once
 	// the user allows it, and the root is told the outcome in a message.
 	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
-	// The hosts paired to this one, newest first, with the last ping's result. A root may list them only once it was
-	// told of the user's knowledge store.
+	// The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
+	// where a worker runs), and a root once it was told of the user's knowledge store.
 	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
 	// Forget a paired host and its token here. The other host keeps its own record of this one.
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
@@ -3289,8 +3289,8 @@ type MeshServiceHandler interface {
 	// A root's request is held for the user (a prompt the apps show, `permission_id`): the host is paired only once
 	// the user allows it, and the root is told the outcome in a message.
 	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
-	// The hosts paired to this one, newest first, with the last ping's result. A root may list them only once it was
-	// told of the user's knowledge store.
+	// The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
+	// where a worker runs), and a root once it was told of the user's knowledge store.
 	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
 	// Forget a paired host and its token here. The other host keeps its own record of this one.
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
