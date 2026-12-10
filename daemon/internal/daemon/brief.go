@@ -170,8 +170,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	}
 	if isRoot {
 		out = append(out, d.modeLine(r, run.Id)...)
-		mode, _ := d.modeFor(r, run.Id, "")
-		out = append(out, d.paceLines(ctx, mode)...)
+		out = append(out, d.paceLines(ctx)...)
 		out = append(out, d.pickLines(ctx, r, run.Id)...)
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.profileLines(r)...)

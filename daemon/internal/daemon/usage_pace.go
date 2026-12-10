@@ -85,10 +85,11 @@ func paceLean(used, elapsed float64) string {
 	return ""
 }
 
-// paceLines are the root's brief lines on the pools running ahead of their window or well under it, from the cached
-// meters only (a brief makes no network call): where to move work (an "ahead" pool) and where there is room (an
-// "under" one). In budget mode only the "ahead" lines are told: a pool with room is not a reason to spend it.
-func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
+// paceLines are the root's brief lines on the pools running ahead of their window, from the cached meters only (a
+// brief makes no network call): where to move work away from. A pool well under its pace gets no line (the user,
+// 2026-12-09): "room for more" pushed roots onto a pool whose weekly limit then ran out sooner. The "use it now" line
+// is told only for a weekly or longer window: a five-hour window resets too often to be worth steering work by.
+func (d *Daemon) paceLines(ctx context.Context) []string {
 	now := d.now()
 	r := d.store.Read(ctx)
 	soonOn := d.settingBool(r, "usage.reset_soon")
@@ -112,18 +113,14 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 		}
 		return fmt.Sprintf("%s resets in %s with %.0f%% unused: use it now", name, ago(left), 100-used)
 	}
-	add := func(name string, used, elapsed float64, resets time.Time, ahead, under string) {
-		if s := soonLine(name, used, resets); s != "" {
-			soon = append(soon, s)
-		}
-		line := fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ", name, used, elapsed)
-		switch paceLean(used, elapsed) {
-		case "ahead":
-			out = append(out, line+"ahead of its pace; "+ahead)
-		case "under":
-			if mode != modeBudget {
-				out = append(out, line+"well under its pace; "+under)
+	add := func(name string, used, elapsed float64, resets time.Time, long bool, ahead string) {
+		if long {
+			if s := soonLine(name, used, resets); s != "" {
+				soon = append(soon, s)
 			}
+		}
+		if paceLean(used, elapsed) == "ahead" {
+			out = append(out, fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ahead of its pace; %s", name, used, elapsed, ahead))
 		}
 	}
 	if snap := d.claudeUsage(ctx, false, false); snap != nil {
@@ -138,7 +135,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 				if key == "seven_day" {
 					name = "Claude week"
 				}
-				add(name, w.Used, elapsed, rt, "it can run out before its reset", "room for more on Claude")
+				add(name, w.Used, elapsed, rt, key == "seven_day", "it can run out before its reset")
 			}
 		}
 	}
@@ -147,7 +144,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
 				used := float64(100 - row.Left)
 				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
-				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, "it can run out before its reset", "room for more on agy")
+				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, row.Weekly(), "it can run out before its reset")
 			}
 		}
 	}
@@ -156,7 +153,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
-			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, "it is the cheap pool: keep using it", "room for more on DeepSeek on Go")
+			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, w.Key != "rolling", "it is the cheap pool: keep using it")
 		}
 	}
 	return append(soon, out...)
