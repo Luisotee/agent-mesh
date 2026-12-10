@@ -504,7 +504,7 @@ func plannerOwesItsPlan(r store.Reader, a *v1.Agent) (bool, error) {
 // additionNote is what a planner hears when a `Direct task` reaches it mid-plan: the task is more work for its plan.
 const additionNote = "The task you were just sent says \"Direct task (no plan)\", but you are still planning: it is an addition to " +
 	"your task, not a decision to skip the plan. Cover it in your plan and send the plan; editing stays off until your " +
-	"parent approves it."
+	"parent approves it, and if the approval lands while you are still in your turn, end your turn to pick up edit rights."
 
 // mayMove is who may approve, switch or resume an agent: a device, or the agent's parent.
 func mayMove(actor *v1.Actor, a *v1.Agent, what string) error {
@@ -693,6 +693,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if extra := strings.TrimSpace(m.Body); extra != "" {
 			body += "\n\n" + extra
+		}
+		if reopen && (a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_STARTING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) {
+			body += "\n\nYour current turn still denies edits: end your turn now; you relaunch with edits allowed and your plan back."
 		}
 		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_ANSWER, body); err != nil {
 			return err

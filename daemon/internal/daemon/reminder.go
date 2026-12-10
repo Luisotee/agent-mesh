@@ -87,7 +87,7 @@ func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING:
 		s := "planning: research, write the plan, run the `check-plan` skill on it, then send it as a `plan`, and change nothing until it is approved"
 		if a.DenyEdits {
-			s += " (until then mesh denies edits to your worktree and `git push`: a denial is expected, not something to work around)"
+			s += " (until then mesh denies edits to your worktree and `git push`: a denial is expected, not something to work around; if your plan is approved while you are still in your turn, end your turn to pick up edit rights: you relaunch with edits allowed and your plan back)"
 		}
 		return s
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING:

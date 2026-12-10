@@ -810,6 +810,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			replanText = "\n\n" + d.replanNote(t.Reader, to)
 			msgBody += replanText
 		}
+		if direct && to.PendingReopen != nil && (to.State == v1.AgentState_AGENT_STATE_WORKING || to.State == v1.AgentState_AGENT_STATE_STARTING || to.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) {
+			msgBody += "\n\nYour current turn still denies edits: end your turn now; you relaunch with edits allowed and your plan back."
+		}
 		willPrep := stopped(to) && resumes(req.Msg.Type) && prep != nil && prepTarget != nil && to.Id == prepTarget.Id
 		// A task, answer or question to an agent whose process is gone brings it back, in its own conversation,
 		// to read it (design §18). An info is only stored: it is read when the agent is next resumed. A task
