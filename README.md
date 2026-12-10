@@ -65,7 +65,7 @@ Each line links to its doc.
 
 **Servers and machines**
 - **Servers managed for you.** A knowledge store of hosts, notes and sealed secrets; `mesh ssh` signs without agents seeing a key; `/server-audit` ranks and proposes fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
-- **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run on one host starts workers on another: [machines](docs/guide.md#more-than-one-machine).
+- **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run on one host starts workers on another, messages across hosts, and lends them the knowledge store by lease: [machines](docs/guide.md#more-than-one-machine).
 - **Works the moment you install.** A hosted relay carries your phones, desktop and the web client with no server of yours: encrypted, nothing stored, short logs ([privacy](docs/relay-privacy.md); turn it off or [self-host](docs/self-hosting.md) it).
 - **Disk housekeeping.** Idle worktrees, dependency and temp folders are removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
 - **A daemon that updates itself.** A released host checks for a signed release and installs it at a quiet hour, only when no agent is working, rolling back if it doesn't come back; `mesh update` does it now: [updates](daemon/README.md#updates).
