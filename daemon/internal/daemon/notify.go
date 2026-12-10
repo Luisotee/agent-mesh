@@ -223,6 +223,12 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
 		}
 		return []*notice.Notice{n}
+	case *v1.Event_DevicePaired:
+		// A new device can drive every agent here: the user hears of each one, wherever it was signed in from
+		// (a browser a phone let in through the relay included).
+		dev := pl.DevicePaired.GetDevice()
+		return []*notice.Notice{{Kind: notice.Notify, Title: "A device was paired", Body: notice.Line(dev.GetName() + " can now reach " + d.hostName + "."),
+			Tab: notice.TabOverview, ForUser: true, Tag: "device-" + dev.GetId()}}
 	case *v1.Event_PullRequestChanged:
 		pr := pl.PullRequestChanged.GetPullRequest()
 		if pr == nil {

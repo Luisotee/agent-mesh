@@ -103,6 +103,10 @@ type ServerConfig struct {
 	// limits (httpSourceKey): a reverse proxy in front of --listen. Empty trusts none, so every request is keyed by
 	// its peer address.
 	TrustedProxies []netip.Prefix
+	// WebOrigins are the browser pages, besides one served from the relay's own host, that may use the browser
+	// endpoints (`/v1/client/connect` and `/v1/pair/{id}`): host patterns (`web.example.com`, `*.example.com`) or
+	// full origins (`https://web.example.com`), as `mesh-relay --web-origin` gives them. Empty allows no other page.
+	WebOrigins []string
 }
 
 // hostPin is the key a host id is bound to. until is zero while a session with the key is registered.
@@ -223,7 +227,9 @@ type Server struct {
 	// pins binds a host id to the key of its proven session, while it lives and PinGrace after.
 	pins map[string]*hostPin
 	// streams counts each host's spliced streams (a dial-back delivered and not yet ended).
-	streams  map[string]int
+	streams map[string]int
+	// drops holds the sealed pairing links daemons leave for browsers (drops.go).
+	drops    *dropStore
 	stopping chan struct{}
 	stopOnce sync.Once
 }
@@ -288,6 +294,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		tickets:  map[string]*pendingTicket{},
 		pins:     map[string]*hostPin{},
 		streams:  map[string]int{},
+		drops:    newDropStore(),
 		stopping: make(chan struct{}),
 	}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -296,6 +303,8 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	s.mux.HandleFunc("GET /v1/daemon/control", s.serveDaemonControl)
 	s.mux.HandleFunc("GET /v1/daemon/stream", s.serveDaemonStream)
 	s.mux.HandleFunc("GET /v1/client/connect", s.serveClientWS)
+	s.mux.HandleFunc("GET /v1/pair/{id}", s.servePairDrop)
+	go s.sweepDrops()
 	return s, nil
 }
 
@@ -799,6 +808,17 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 			if sess.deviceTokens {
 				sess.setTokens(v.ClientTokens.GetTokens(), s.now())
 			}
+		case *relayv1.ControlFrame_PairingDrop:
+			why := s.drops.put(sess.id, v.PairingDrop, s.now())
+			if why != "" {
+				s.log.Info("pairing drop refused", "host", sess.id, "why", why)
+			}
+			if err := sess.sendFrame(ctx, &relayv1.ControlFrame{Frame: &relayv1.ControlFrame_PairingDropAck{
+				PairingDropAck: &relayv1.PairingDropAck{Id: v.PairingDrop.GetId(), Error: why},
+			}}); err != nil {
+				_ = ws.CloseNow()
+				return
+			}
 		}
 	}
 }
@@ -946,8 +966,10 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// serveClientWS is an optional WebSocket client endpoint (/v1/client/connect?host_id=...) for future browser
-// clients; native clients use ServeClientTCP directly.
+// serveClientWS is the WebSocket client endpoint (/v1/client/connect?host_id=...), for browsers (the web client's
+// WebAssembly dialer); native clients use ServeClientTCP. A request with no Authorization header (a browser can't
+// set one on a WebSocket) runs the MESH2 challenge as WebSocket messages instead (serveClientWSChallenge), so its
+// token never crosses the wire either; one with a bearer token is checked before the upgrade, as before.
 //
 // Until its token is checked a request counts against its source like a raw TCP handshake, on the same limiter
 // (docs/relay.md, "Per-source limits"): a source held off there is held off here, and the other way round.
@@ -960,6 +982,16 @@ func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
 	if hostID == "" {
 		s.limits.release(key, outcomeFailed)
 		s.refuseHTTP(w, r, key, http.StatusBadRequest, "missing host_id")
+		return
+	}
+	if r.Header.Get("Origin") != "" && !webOriginAllowed(r.Header.Get("Origin"), r.Host, s.cfg.WebOrigins) {
+		s.limits.release(key, outcomeFailed)
+		s.refuseHTTP(w, r, key, http.StatusForbidden, "this page's origin may not use the relay (mesh-relay --web-origin)")
+		return
+	}
+	accept := &websocket.AcceptOptions{InsecureSkipVerify: true} // the Origin was checked just above
+	if auth.BearerToken(r.Header) == "" {
+		s.serveClientWSChallenge(w, r, key, hostID, accept)
 		return
 	}
 	if err := s.authorizeClient(hostID, auth.BearerToken(r.Header)); err != nil {
@@ -989,9 +1021,106 @@ func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer close(ps.done)
 
-	ws, err := websocket.Accept(w, r, nil)
+	ws, err := websocket.Accept(w, r, accept)
 	if err != nil {
 		_ = ps.conn.Close()
+		return
+	}
+	cc := NewWSConn(ws, nil, nil)
+	Splice(r.Context(), cc, ps.conn)
+}
+
+// serveClientWSChallenge runs MESH2 over an accepted WebSocket (docs/relay.md, "Browser clients"): the relay sends
+// the text message `CHAL <nonce>`, the client answers `AUTH <mac>` (wire.PreambleMAC), and the relay answers `OK`
+// once the daemon dialed back, or `ERR <code> <message>` and closes. After OK the WebSocket's binary messages carry
+// the client's end-to-end TLS, which the relay splices to the daemon unread.
+func (s *Server) serveClientWSChallenge(w http.ResponseWriter, r *http.Request, key, hostID string, accept *websocket.AcceptOptions) {
+	ws, err := websocket.Accept(w, r, accept)
+	if err != nil {
+		s.limits.release(key, outcomeFailed)
+		return
+	}
+	ws.SetReadLimit(512)
+	how := outcomeOK
+	released := false
+	release := func() {
+		if !released {
+			released = true
+			s.limits.release(key, how)
+		}
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.PreambleTimeout)
+	defer cancel()
+	// A reply gets its own few seconds: the handshake's may be spent by a slow dial-back.
+	reply := func(text string) error {
+		wctx, wcancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer wcancel()
+		return ws.Write(wctx, websocket.MessageText, []byte(text))
+	}
+	refuse := func(code, msg string) {
+		_ = reply("ERR " + code + " " + strings.ReplaceAll(msg, "\n", " "))
+		_ = ws.Close(websocket.StatusPolicyViolation, code)
+	}
+	nonce := make([]byte, 32)
+	if _, err := rand.Read(nonce); err != nil {
+		refuse("unavailable", "no randomness")
+		return
+	}
+	s.mu.Lock()
+	online := s.hosts[hostID] != nil
+	s.mu.Unlock()
+	if !online {
+		how = outcomeOffline
+		refuse("offline", "daemon offline")
+		return
+	}
+	if err := ws.Write(ctx, websocket.MessageText, []byte("CHAL "+base64.RawURLEncoding.EncodeToString(nonce))); err != nil {
+		how = outcomeFailed
+		_ = ws.CloseNow()
+		return
+	}
+	typ, msg, err := ws.Read(ctx)
+	if err != nil {
+		how = outcomeFailed
+		_ = ws.CloseNow()
+		return
+	}
+	mac, ok := strings.CutPrefix(string(msg), "AUTH ")
+	if typ != websocket.MessageText || !ok || strings.ContainsAny(mac, " \t\r\n") {
+		how = outcomeFailed
+		refuse("bad_request", "expected AUTH <mac>")
+		return
+	}
+	if err := s.authorizeClientMAC(hostID, nonce, mac); err != nil {
+		if errors.Is(err, errDaemonOffline) {
+			how = outcomeOffline
+			refuse("offline", "daemon offline")
+		} else {
+			how = outcomeFailed
+			refuse("auth", "invalid relay token")
+		}
+		return
+	}
+	release() // authorized: the dial-back wait and the splice count against no limit
+	ps, err := s.openStream(r.Context(), hostID)
+	if err != nil {
+		switch {
+		case errors.Is(err, errDaemonOffline):
+			refuse("offline", "daemon offline")
+		case errors.Is(err, errRelayBusy):
+			refuse("busy", "too many streams for this host")
+		case errors.Is(err, errDialBackTimeout):
+			refuse("timeout", "dial-back timed out")
+		default:
+			refuse("unavailable", err.Error())
+		}
+		return
+	}
+	defer close(ps.done)
+	if err := reply("OK"); err != nil {
+		_ = ps.conn.Close()
+		_ = ws.CloseNow()
 		return
 	}
 	cc := NewWSConn(ws, nil, nil)

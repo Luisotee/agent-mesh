@@ -8,6 +8,9 @@ var FieldDocs = map[string]string{
 	"agentmesh.relay.v1.ClientToken.ttl_seconds": "Seconds from when the relay receives it until it refuses it (a pairing not yet redeemed); 0 is no expiry. Relative, so a relay whose clock is off from the host's still keeps the pairing's lifetime.",
 	"agentmesh.relay.v1.ControlFrame.register":   "Daemon to relay.",
 	"agentmesh.relay.v1.ControlFrame.registered": "Relay to daemon.",
+	"agentmesh.relay.v1.PairingDrop.id":          "The drop's id, derived from the code (base64url of 16 bytes).",
+	"agentmesh.relay.v1.PairingDrop.sealed":      "The link, sealed with AES-256-GCM under a key derived from the code (at most 4 KiB).",
+	"agentmesh.relay.v1.PairingDrop.ttl_seconds": "Seconds the relay keeps it; the relay holds it 5 minutes at most.",
 	"agentmesh.relay.v1.Register.daemon_spki":    "Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the relay can bind host_id to that key (docs/relay.md, \"Binding a host id to its daemon\"). Sent only when the relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the public key; proof is its ASN.1 ECDSA signature over SHA-256(\"agentmesh-relay-register-v1\\0\" + host_id + \"\\0\" + nonce), the nonce as the raw bytes the header encodes.",
 	"agentmesh.relay.v1.Register.device_tokens":  "The daemon gives the relay its devices' tokens: the relay then accepts a client only by a token in client_tokens (or a later ClientTokens), never by the host-wide token derived from the relay secret.",
 }

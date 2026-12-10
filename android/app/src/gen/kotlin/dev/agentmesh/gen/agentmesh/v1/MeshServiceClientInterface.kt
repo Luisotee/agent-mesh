@@ -436,6 +436,15 @@ public interface MeshServiceClientInterface {
   public suspend fun createPairing(request: CreatePairingRequest, headers: Headers = emptyMap()): ResponseMessage<CreatePairingResponse>
 
   /**
+   *  Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
+   *  `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
+   *  from its QR or typed), the host signs that browser in. Either way the host seals a one-time pairing link with a key
+   *  derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
+   *  (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
+   */
+  public suspend fun pairBrowser(request: PairBrowserRequest, headers: Headers = emptyMap()): ResponseMessage<PairBrowserResponse>
+
+  /**
    *  List paired devices. Only the host's own device, or the root of the setup run, may call this.
    */
   public suspend fun listDevices(request: ListDevicesRequest, headers: Headers = emptyMap()): ResponseMessage<ListDevicesResponse>

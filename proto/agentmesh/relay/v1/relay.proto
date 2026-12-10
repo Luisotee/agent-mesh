@@ -12,9 +12,11 @@ message ControlFrame {
     DialBack dial_back = 2;
     Ping ping = 3;
     ClientTokens client_tokens = 4;
+    PairingDrop pairing_drop = 5;
     // Relay to daemon.
     Registered registered = 10;
     Pong pong = 11;
+    PairingDropAck pairing_drop_ack = 12;
   }
 }
 
@@ -67,4 +69,23 @@ message Ping {
 
 message Pong {
   int64 seq = 1;
+}
+
+// PairingDrop leaves a sealed pairing link on the relay for a browser that holds its code (daemon to relay,
+// after Registered; docs/relay.md, "Pairing drops"). The relay keeps it in memory only, hands it to the first
+// GET /v1/pair/{id} and forgets it, or forgets it at its TTL. It can't open it: the key comes from the code,
+// which never reaches the relay.
+message PairingDrop {
+  // The drop's id, derived from the code (base64url of 16 bytes).
+  string id = 1;
+  // The link, sealed with AES-256-GCM under a key derived from the code (at most 4 KiB).
+  bytes sealed = 2;
+  // Seconds the relay keeps it; the relay holds it 5 minutes at most.
+  int64 ttl_seconds = 3;
+}
+
+// PairingDropAck answers a PairingDrop (relay to daemon): error is empty when the relay holds the drop.
+message PairingDropAck {
+  string id = 1;
+  string error = 2;
 }

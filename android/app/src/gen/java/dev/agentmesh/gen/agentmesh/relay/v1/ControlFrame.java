@@ -30,8 +30,10 @@ public  final class ControlFrame extends
     DIAL_BACK(2),
     PING(3),
     CLIENT_TOKENS(4),
+    PAIRING_DROP(5),
     REGISTERED(10),
     PONG(11),
+    PAIRING_DROP_ACK(12),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -51,8 +53,10 @@ public  final class ControlFrame extends
         case 2: return DIAL_BACK;
         case 3: return PING;
         case 4: return CLIENT_TOKENS;
+        case 5: return PAIRING_DROP;
         case 10: return REGISTERED;
         case 11: return PONG;
+        case 12: return PAIRING_DROP_ACK;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -294,6 +298,56 @@ public  final class ControlFrame extends
     }
   }
 
+  public static final int PAIRING_DROP_FIELD_NUMBER = 5;
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   */
+  @java.lang.Override
+  public boolean hasPairingDrop() {
+    return frameCase_ == 5;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop getPairingDrop() {
+    if (frameCase_ == 5) {
+       return (dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop) frame_;
+    }
+    return dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   */
+  private void setPairingDrop(dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop value) {
+    java.util.Objects.requireNonNull(value);
+    frame_ = value;
+    frameCase_ = 5;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   */
+  private void mergePairingDrop(dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop value) {
+    java.util.Objects.requireNonNull(value);
+    if (frameCase_ == 5 &&
+        frame_ != dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop.getDefaultInstance()) {
+      frame_ = dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop.newBuilder((dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop) frame_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      frame_ = value;
+    }
+    frameCase_ = 5;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   */
+  private void clearPairingDrop() {
+    if (frameCase_ == 5) {
+      frameCase_ = 0;
+      frame_ = null;
+    }
+  }
+
   public static final int REGISTERED_FIELD_NUMBER = 10;
   /**
    * <pre>
@@ -409,6 +463,56 @@ public  final class ControlFrame extends
    */
   private void clearPong() {
     if (frameCase_ == 11) {
+      frameCase_ = 0;
+      frame_ = null;
+    }
+  }
+
+  public static final int PAIRING_DROP_ACK_FIELD_NUMBER = 12;
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   */
+  @java.lang.Override
+  public boolean hasPairingDropAck() {
+    return frameCase_ == 12;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck getPairingDropAck() {
+    if (frameCase_ == 12) {
+       return (dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck) frame_;
+    }
+    return dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   */
+  private void setPairingDropAck(dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck value) {
+    java.util.Objects.requireNonNull(value);
+    frame_ = value;
+    frameCase_ = 12;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   */
+  private void mergePairingDropAck(dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck value) {
+    java.util.Objects.requireNonNull(value);
+    if (frameCase_ == 12 &&
+        frame_ != dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck.getDefaultInstance()) {
+      frame_ = dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck.newBuilder((dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck) frame_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      frame_ = value;
+    }
+    frameCase_ = 12;
+  }
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   */
+  private void clearPairingDropAck() {
+    if (frameCase_ == 12) {
       frameCase_ = 0;
       frame_ = null;
     }
@@ -746,6 +850,54 @@ public  final class ControlFrame extends
     }
 
     /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    @java.lang.Override
+    public boolean hasPairingDrop() {
+      return instance.hasPairingDrop();
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop getPairingDrop() {
+      return instance.getPairingDrop();
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    public Builder setPairingDrop(dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop value) {
+      copyOnWrite();
+      instance.setPairingDrop(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    public Builder setPairingDrop(
+        dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPairingDrop(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    public Builder mergePairingDrop(dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop value) {
+      copyOnWrite();
+      instance.mergePairingDrop(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+     */
+    public Builder clearPairingDrop() {
+      copyOnWrite();
+      instance.clearPairingDrop();
+      return this;
+    }
+
+    /**
      * <pre>
      * Relay to daemon.
      * </pre>
@@ -865,6 +1017,54 @@ public  final class ControlFrame extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    @java.lang.Override
+    public boolean hasPairingDropAck() {
+      return instance.hasPairingDropAck();
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck getPairingDropAck() {
+      return instance.getPairingDropAck();
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    public Builder setPairingDropAck(dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck value) {
+      copyOnWrite();
+      instance.setPairingDropAck(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    public Builder setPairingDropAck(
+        dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPairingDropAck(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    public Builder mergePairingDropAck(dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck value) {
+      copyOnWrite();
+      instance.mergePairingDropAck(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+     */
+    public Builder clearPairingDropAck() {
+      copyOnWrite();
+      instance.clearPairingDropAck();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.relay.v1.ControlFrame)
   }
   @java.lang.Override
@@ -887,12 +1087,14 @@ public  final class ControlFrame extends
             dev.agentmesh.gen.agentmesh.relay.v1.DialBack.class,
             dev.agentmesh.gen.agentmesh.relay.v1.Ping.class,
             dev.agentmesh.gen.agentmesh.relay.v1.ClientTokens.class,
+            dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop.class,
             dev.agentmesh.gen.agentmesh.relay.v1.Registered.class,
             dev.agentmesh.gen.agentmesh.relay.v1.Pong.class,
+            dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck.class,
           };
           java.lang.String info =
-              "\u0000\u0006\u0001\u0000\u0001\u000b\u0006\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003<\u0000\u0004<\u0000\n<\u0000\u000b<\u0000";
+              "\u0000\b\u0001\u0000\u0001\f\b\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\u0005<\u0000\n<\u0000\u000b<\u0000\f<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

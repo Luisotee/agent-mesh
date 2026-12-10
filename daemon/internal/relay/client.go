@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/relay/wire"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
 )
 
@@ -23,16 +24,16 @@ const BaseURL = "https://meshd"
 
 var (
 	// ErrAuth means the relay rejected the client relay token.
-	ErrAuth = errors.New("relay rejected client token")
+	ErrAuth = wire.ErrAuth
 	// ErrOffline means the target daemon is not connected to the relay.
-	ErrOffline = errors.New("daemon offline on relay")
+	ErrOffline = wire.ErrOffline
 	// ErrRelayTooOld means the relay does not speak MESH2: it is older than this client, so update mesh-relay first.
-	ErrRelayTooOld = errors.New("the relay is older than this client (it does not speak MESH2): update mesh-relay")
+	ErrRelayTooOld = wire.ErrRelayTooOld
 	// ErrTimeout means the daemon did not dial back in time.
-	ErrTimeout = errors.New("relay dial-back timed out")
+	ErrTimeout = wire.ErrTimeout
 	// ErrBusy means the relay holds this source off for now (too many failures or connections from it), or the host
 	// has too many streams waiting: retry later.
-	ErrBusy = errors.New("relay busy")
+	ErrBusy = wire.ErrBusy
 )
 
 // DialRelayTCP opens a raw TCP connection to relayTCPAddr, completes the MESH2 preamble, and upgrades the
@@ -101,28 +102,7 @@ func DialRelayTCP(ctx context.Context, relayTCPAddr, hostID, clientToken, certFi
 	return tc, nil
 }
 
-func parseRelayError(line string) error {
-	rest, ok := strings.CutPrefix(line, "ERR ")
-	if !ok {
-		return fmt.Errorf("unexpected relay response %q", line)
-	}
-	code, msg, _ := strings.Cut(rest, " ")
-	if code == "bad_request" && strings.Contains(msg, "expected MESH1") {
-		return ErrRelayTooOld
-	}
-	switch code {
-	case "auth":
-		return fmt.Errorf("%w: %s", ErrAuth, msg)
-	case "offline":
-		return fmt.Errorf("%w: %s", ErrOffline, msg)
-	case "timeout":
-		return fmt.Errorf("%w: %s", ErrTimeout, msg)
-	case "busy":
-		return fmt.Errorf("%w: %s", ErrBusy, msg)
-	default:
-		return fmt.Errorf("relay %s: %s", code, msg)
-	}
-}
+func parseRelayError(line string) error { return wire.ParseError(line) }
 
 // DialRelayWS opens a WebSocket stream through /v1/client/connect and upgrades it to pinned end-to-end TLS.
 func DialRelayWS(ctx context.Context, relayHTTP *http.Client, relayURL, hostID, clientToken, certFingerprint string, nextProtos ...string) (net.Conn, error) {

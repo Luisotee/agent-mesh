@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/relay/wire"
 )
 
 // SecretPrefix identifies relay shared secrets and derived client relay tokens.
@@ -36,7 +37,7 @@ func DeviceToken(relaySecret, hostID, deviceID string) string {
 }
 
 // TokenHash is the SHA-256 of a client relay token, the form the relay keeps it in.
-func TokenHash(token string) [sha256.Size]byte { return sha256.Sum256([]byte(token)) }
+func TokenHash(token string) [sha256.Size]byte { return wire.TokenHash(token) }
 
 // ValidSecret reports whether got matches the relay secret in constant time.
 func ValidSecret(want, got string) bool {
@@ -55,22 +56,16 @@ func ValidClientToken(relaySecret, hostID, got string) bool {
 	return subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
 }
 
-// PreambleMACKey is what the relay holds of a client token for the MESH2 handshake: the SHA-256 of the token, the
-// same hash it already keeps (ClientToken.sha256). A client derives it from its token; the relay never needs the token.
-func PreambleMACKey(token string) [sha256.Size]byte { return TokenHash(token) }
+// PreambleMACKey is what the relay holds of a client token for the MESH2 handshake (wire.PreambleMACKey).
+func PreambleMACKey(token string) [sha256.Size]byte { return wire.PreambleMACKey(token) }
 
-// PreambleMAC answers the relay's challenge in the MESH2 handshake (docs/relay.md, "MESH2"): an HMAC-SHA256, keyed
-// by the token's hash, over a fixed label, the host id and the relay's nonce. The token itself never crosses the wire.
+// PreambleMAC answers the relay's challenge in the MESH2 handshake (wire.PreambleMAC).
 func PreambleMAC(token, hostID string, nonce []byte) string {
-	k := PreambleMACKey(token)
-	return preambleMAC(k[:], hostID, nonce)
+	return wire.PreambleMAC(token, hostID, nonce)
 }
 
 func preambleMAC(key []byte, hostID string, nonce []byte) string {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte("agentmesh-relay-v2\x00" + hostID + "\x00"))
-	mac.Write(nonce)
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return wire.MACWithKey(key, hostID, nonce)
 }
 
 // validPreambleMAC reports whether got answers the challenge for the token whose hash is key, in constant time.

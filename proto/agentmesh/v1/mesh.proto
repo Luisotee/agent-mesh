@@ -991,6 +991,20 @@ service MeshService {
     };
   }
 
+  // Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
+  // `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
+  // from its QR or typed), the host signs that browser in. Either way the host seals a one-time pairing link with a key
+  // derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
+  // (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
+  rpc PairBrowser(PairBrowserRequest) returns (PairBrowserResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "pair-browser"
+      summary: "Sign a browser in through the relay with a code"
+    };
+  }
+
   // List paired devices. Only the host's own device, or the root of the setup run, may call this.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option (action) = {
@@ -3448,6 +3462,32 @@ message CreatePairingResponse {
   // With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
   // token is in the fragment, which a browser never sends to a server.
   string web_url = 12;
+}
+
+message PairBrowserRequest {
+  RequestMeta meta = 1;
+  // The code a browser shows (`XXXX-XXXX-XXXX-XXXX`, or its `agentmesh://browser?c=…&r=…` link). Empty: the host
+  // makes one for the browser to enter. It gives the browser that shows the code control of this host: approve only
+  // a code shown by a browser you are using now, never one someone sent you.
+  string code = 2;
+  // Optional label for the browser, 64 characters at most (the browser may override it when it signs in).
+  string name = 3;
+  // Sign the browser in read-only.
+  bool read_only = 4;
+}
+
+message PairBrowserResponse {
+  // The code, as a person reads it (`XXXX-XXXX-XXXX-XXXX`).
+  string code = 1;
+  // The hosted web client's address that signs a browser in with this code (`<web.public_url>/#pair=…&r=…`), for a
+  // QR code; empty when the setting `web.public_url` is empty.
+  string url = 2;
+  // The relay the browser reads the drop from and reaches the host through.
+  string relay_url = 3;
+  string host_id = 4;
+  string host_name = 5;
+  // When the code stops working.
+  google.protobuf.Timestamp expires_at = 6;
 }
 
 message ListDevicesRequest {
