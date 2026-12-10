@@ -605,6 +605,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "how many messages to agents on a paired host may wait there while it is unreachable: past it the oldest are dropped and marked with why, so nothing is lost silently; 0 keeps every one"},
 		Leaf{Key: "hosts.outbox_days", Label: "Drop queued messages after (days)", Group: GroupAgents, Advanced: true, Type: Int, Default: 7.0,
 			Summary: "days a message to an agent on a paired host waits for it before it is dropped and marked with why; 0 waits forever"},
+		Leaf{Key: "hosts.guest_run_stale_hours", Label: "Close an idle guest run after", Group: GroupAgents, Advanced: true, Type: Int, Default: 72.0,
+			Summary: "hours a guest run on this host whose creator no longer has a live token and that only its bridge root holds, with no event in that time, may stay open before this host closes it (a guest run with any agent is never closed by age); 0 turns the age rule off, a revoked or missing creator token still closes it"},
 		Leaf{Key: "secrets.run_timeout", Label: "Secret run timeout", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
 			Summary: "how long a program run with a secret (`mesh secret run`, on the home host) may take before it is stopped, in seconds"},
 		Leaf{Key: "secrets.agent_ssh_sock", Label: "Agents keep the ssh agent socket", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,

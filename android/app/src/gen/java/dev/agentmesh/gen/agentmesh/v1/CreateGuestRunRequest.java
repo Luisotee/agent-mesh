@@ -18,6 +18,7 @@ public  final class CreateGuestRunRequest extends
     title_ = "";
     name_ = "";
     about_ = "";
+    localRunId_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -245,6 +246,78 @@ public  final class CreateGuestRunRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     about_ = value.toStringUtf8();
+
+  }
+
+  public static final int LOCAL_RUN_ID_FIELD_NUMBER = 5;
+  private java.lang.String localRunId_;
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @return The localRunId.
+   */
+  @java.lang.Override
+  public java.lang.String getLocalRunId() {
+    return localRunId_;
+  }
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @return The bytes for localRunId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLocalRunIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(localRunId_);
+  }
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @param value The localRunId to set.
+   */
+  private void setLocalRunId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    localRunId_ = value;
+  }
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   */
+  private void clearLocalRunId() {
+
+    localRunId_ = getDefaultInstance().getLocalRunId();
+  }
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @param value The bytes for localRunId to set.
+   */
+  private void setLocalRunIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    localRunId_ = value.toStringUtf8();
 
   }
 
@@ -579,6 +652,80 @@ public  final class CreateGuestRunRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+     * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+     * </pre>
+     *
+     * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+     * @return The localRunId.
+     */
+    @java.lang.Override
+    public java.lang.String getLocalRunId() {
+      return instance.getLocalRunId();
+    }
+    /**
+     * <pre>
+     * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+     * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+     * </pre>
+     *
+     * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+     * @return The bytes for localRunId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLocalRunIdBytes() {
+      return instance.getLocalRunIdBytes();
+    }
+    /**
+     * <pre>
+     * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+     * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+     * </pre>
+     *
+     * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+     * @param value The localRunId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLocalRunId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLocalRunId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+     * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+     * </pre>
+     *
+     * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLocalRunId() {
+      copyOnWrite();
+      instance.clearLocalRunId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+     * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+     * </pre>
+     *
+     * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+     * @param value The bytes for localRunId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLocalRunIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLocalRunIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreateGuestRunRequest)
   }
   @java.lang.Override
@@ -600,10 +747,11 @@ public  final class CreateGuestRunRequest extends
             "title_",
             "name_",
             "about_",
+            "localRunId_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

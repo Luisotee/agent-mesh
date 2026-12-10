@@ -14074,7 +14074,10 @@ type CreateGuestRunRequest struct {
 	// A label for the bridge root (default "bridge"), kept unique within the run.
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// One line on what the run is for, shown beside the bridge root.
-	About         string `protobuf:"bytes,4,opt,name=about,proto3" json:"about,omitempty"`
+	About string `protobuf:"bytes,4,opt,name=about,proto3" json:"about,omitempty"`
+	// The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+	// second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+	LocalRunId    string `protobuf:"bytes,5,opt,name=local_run_id,json=localRunId,proto3" json:"local_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14133,6 +14136,13 @@ func (x *CreateGuestRunRequest) GetName() string {
 func (x *CreateGuestRunRequest) GetAbout() string {
 	if x != nil {
 		return x.About
+	}
+	return ""
+}
+
+func (x *CreateGuestRunRequest) GetLocalRunId() string {
+	if x != nil {
+		return x.LocalRunId
 	}
 	return ""
 }
@@ -15328,12 +15338,14 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vserver_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"serverTime\x12)\n" +
 	"\x10protocol_version\x18\x03 \x01(\x05R\x0fprotocolVersion\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\tR\aversion\"\x86\x01\n" +
+	"\aversion\x18\x04 \x01(\tR\aversion\"\xa8\x01\n" +
 	"\x15CreateGuestRunRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
-	"\x05about\x18\x04 \x01(\tR\x05about\"\xb4\x01\n" +
+	"\x05about\x18\x04 \x01(\tR\x05about\x12 \n" +
+	"\flocal_run_id\x18\x05 \x01(\tR\n" +
+	"localRunId\"\xb4\x01\n" +
 	"\x16CreateGuestRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12)\n" +
 	"\x05agent\x18\x02 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x14\n" +

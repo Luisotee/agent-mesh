@@ -767,6 +767,28 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 	if r := []rune(title); len(r) > maxRunTitle {
 		title = string(r[:maxRunTitle])
 	}
+	localRunID := strings.TrimSpace(req.Msg.LocalRunId)
+	if len(localRunID) > maxLocalRunID {
+		return nil, invalid("the local run id is longer than %d bytes", maxLocalRunID)
+	}
+	if localRunID != "" {
+		// A create whose answer was lost, retried without its mutation id: the run it already made is here.
+		if g, err := d.store.Read(ctx).GuestRunByLocalRun(actor.Id, localRunID); err == nil {
+			out, gerr := d.regrantGuestRun(ctx, actor, g)
+			if gerr == nil {
+				return connect.NewResponse(out), nil
+			}
+			if !errors.Is(gerr, errGuestRunGone) {
+				return nil, gerr
+			}
+			// Its run is closed or gone: forget the row and make a new guest run for this caller.
+			_ = d.store.Write(ctx, actor, "", func(t *store.Tx) error {
+				return t.DeleteGuestRun(actor.Id, localRunID)
+			})
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+	}
 	token := auth.NewToken()
 	out := &v1.CreateGuestRunResponse{}
 	replayed, err := d.writeRedacted(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateGuestRunProcedure, out, func(t *store.Tx) error {
@@ -804,6 +826,12 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 			SubjectID: agent.Id, Name: agent.Name, RunID: run.Id}); err != nil {
 			return err
 		}
+		if localRunID != "" {
+			if err := t.PutGuestRun(store.GuestRun{HostID: actor.Id, LocalRunID: localRunID, RunID: run.Id,
+				BridgeAgentID: agent.Id, CreatedAt: now}); err != nil {
+				return err
+			}
+		}
 		if _, err := t.AppendEvent(&v1.Event{RunId: run.Id,
 			Payload: &v1.Event_RunStarted{RunStarted: &v1.RunStarted{Run: run}}}); err != nil {
 			return err
@@ -825,9 +853,82 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 		return nil, err
 	}
 	if replayed && out.Token == "" {
-		return nil, failedPrecondition("the guest run was already created: its token cannot be issued again")
+		// The stored answer keeps the run and its bridge agent but not the token (a secret is scrubbed): mint a
+		// fresh one for that agent, so a create the caller never saw answered is not a dead end.
+		if out.Run.GetId() == "" || out.Agent.GetId() == "" || !out.Agent.GetBridge() {
+			return nil, failedPrecondition("the guest run was already created: its token cannot be issued again")
+		}
+		fresh := auth.NewToken()
+		agent, err := d.regrantBridgeToken(ctx, actor, out.Run.Id, out.Agent.Id, localRunID, fresh)
+		if errors.Is(err, errGuestRunGone) {
+			return nil, failedPrecondition("the guest run was already created and has since closed: spawn it again")
+		}
+		if err != nil {
+			return nil, err
+		}
+		out.Agent, out.Token = agent, fresh
 	}
 	return connect.NewResponse(out), nil
+}
+
+// errGuestRunGone says a guest run row points at a run or bridge agent that is closed or deleted.
+var errGuestRunGone = errors.New("the guest run is gone")
+
+// maxLocalRunID bounds the caller's own run id the guest run is filed under.
+const maxLocalRunID = 64
+
+// regrantGuestRun answers a retried create from the guest run this caller already made: the same run and bridge
+// agent, a fresh bridge token (the previous one is revoked), so no second run is started.
+func (d *Daemon) regrantGuestRun(ctx context.Context, actor *v1.Actor, g store.GuestRun) (*v1.CreateGuestRunResponse, error) {
+	run, err := d.store.Read(ctx).GetRun(g.RunID)
+	if err != nil || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return nil, errGuestRunGone
+	}
+	token := auth.NewToken()
+	agent, err := d.regrantBridgeToken(ctx, actor, g.RunID, g.BridgeAgentID, g.LocalRunID, token)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.CreateGuestRunResponse{Run: run, Agent: agent, Token: token, HostId: d.daemonID,
+		HostName: d.hostName}, nil
+}
+
+// regrantBridgeToken replaces the bridge root's run token with token, keeping the run and the agent as they are.
+func (d *Daemon) regrantBridgeToken(ctx context.Context, actor *v1.Actor, runID, agentID, localRunID,
+	token string) (*v1.Agent, error) {
+	var agent *v1.Agent
+	err := d.store.Write(ctx, actor, "", func(t *store.Tx) error {
+		run, err := t.GetRun(runID)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && run.Status != v1.RunStatus_RUN_STATUS_OPEN) {
+			return errGuestRunGone
+		}
+		if err != nil {
+			return err
+		}
+		a, err := t.GetAgent(agentID)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && (a.RunId != runID || !a.Bridge)) {
+			return errGuestRunGone
+		}
+		if err != nil {
+			return err
+		}
+		if err := t.RevokeTokens(a.Id); err != nil {
+			return err
+		}
+		if err := t.PutToken(auth.Hash(token), store.TokenRecord{Class: v1.ActorClass_ACTOR_CLASS_ROOT,
+			SubjectID: a.Id, Name: a.Name, RunID: runID}); err != nil {
+			return err
+		}
+		if localRunID != "" {
+			if err := t.PutGuestRun(store.GuestRun{HostID: actor.Id, LocalRunID: localRunID, RunID: runID,
+				BridgeAgentID: a.Id, CreatedAt: t.Now()}); err != nil {
+				return err
+			}
+		}
+		agent = a
+		return nil
+	})
+	return agent, err
 }
 
 // CloseGuestRun closes a guest run for the host that created it, with StopRun's worktree removal. The bridge root

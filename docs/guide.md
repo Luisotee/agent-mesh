@@ -117,7 +117,7 @@ Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server 
 
 ## More than one machine
 
-- **Remote workers:** `mesh pair --for-host` on one machine and `mesh host add <link>` on another link them, and a run led on the first can start a worker on the second (`mesh spawn --host`): it runs there with that machine's repos, CLIs and checks, and shows up as an agent in your run.
+- **Remote workers:** `mesh pair --for-host` on one machine and `mesh host add <link>` on another link them, and a run led on the first can start a worker on the second (`mesh spawn --host`): it runs there with that machine's repos, CLIs and checks, and shows up as an agent in your run. A spawn whose answer was lost finds the run it already made, and a guest run whose leading host is gone, or that nobody touched for `hosts.guest_run_stale_hours` (72 hours; 0 off), is closed where it runs.
 - **Apps:** pair a desktop or a phone with a QR code or a link (`mesh pair`); every device has its own token and can be revoked (`mesh devices`, `mesh revoke-device`). A host with no open port is reached through a self-hosted relay ([`relay.md`](relay.md)) or the daemon's built-in Tailscale node (`meshd --tailscale`).
 - **Knowledge store:** your hosts, notes and secrets live on one home machine and the others use them over the link you mark as yours.
 

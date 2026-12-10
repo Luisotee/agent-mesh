@@ -4190,6 +4190,9 @@ message CreateGuestRunRequest {
   string name = 3;
   // One line on what the run is for, shown beside the bridge root.
   string about = 4;
+  // The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+  // second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+  string local_run_id = 5;
 }
 
 message CreateGuestRunResponse {
