@@ -851,6 +851,12 @@ func call(ctx context.Context, conn *client.Conn, env Env, a *registry.Action, r
 		}
 		return renderText(a.CLI, res.Msg, out)
 	}
+	// Hello carries the caller's own relay client token for a move: it is for the stored route, never for display.
+	if a.CLI == "hello" {
+		if fd := res.Msg.ProtoReflect().Descriptor().Fields().ByName("relay_client_token"); fd != nil {
+			res.Msg.ProtoReflect().Clear(fd)
+		}
+	}
 	b, err := pretty.Marshal(res.Msg)
 	if err != nil {
 		return err

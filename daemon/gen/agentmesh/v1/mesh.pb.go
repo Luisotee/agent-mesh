@@ -300,8 +300,12 @@ type HelloResponse struct {
 	// The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
 	// (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
 	VapidPublicKey string `protobuf:"bytes,15,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+	// re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+	// host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+	RelayClientToken string `protobuf:"bytes,16,opt,name=relay_client_token,json=relayClientToken,proto3" json:"relay_client_token,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HelloResponse) Reset() {
@@ -435,6 +439,13 @@ func (x *HelloResponse) GetUpdateAvailable() bool {
 func (x *HelloResponse) GetVapidPublicKey() string {
 	if x != nil {
 		return x.VapidPublicKey
+	}
+	return ""
+}
+
+func (x *HelloResponse) GetRelayClientToken() string {
+	if x != nil {
+		return x.RelayClientToken
 	}
 	return ""
 }
@@ -14569,7 +14580,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x17agentmesh/v1/mesh.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\x1a\x16agentmesh/v1/ask.proto\x1a\x17agentmesh/v1/bugs.proto\x1a\x17agentmesh/v1/chat.proto\x1a\x1bagentmesh/v1/commands.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x1bagentmesh/v1/guidance.proto\x1a\x1cagentmesh/v1/knowledge.proto\x1a\x18agentmesh/v1/lease.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x19agentmesh/v1/plugin.proto\x1a\x15agentmesh/v1/pr.proto\x1a\x19agentmesh/v1/report.proto\x1a\x1bagentmesh/v1/schedule.proto\x1a\x1aagentmesh/v1/secrets.proto\x1a\x18agentmesh/v1/tools.proto\x1a\x18agentmesh/v1/types.proto\x1a\x18agentmesh/v1/voice.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\fHelloRequest\x12\x16\n" +
 	"\x06client\x18\x01 \x01(\tR\x06client\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xbf\x04\n" +
+	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xed\x04\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -14589,7 +14600,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\bwarnings\x18\f \x03(\tR\bwarnings\x12%\n" +
 	"\x0elatest_version\x18\r \x01(\tR\rlatestVersion\x12)\n" +
 	"\x10update_available\x18\x0e \x01(\bR\x0fupdateAvailable\x12(\n" +
-	"\x10vapid_public_key\x18\x0f \x01(\tR\x0evapidPublicKey\"p\n" +
+	"\x10vapid_public_key\x18\x0f \x01(\tR\x0evapidPublicKey\x12,\n" +
+	"\x12relay_client_token\x18\x10 \x01(\tR\x10relayClientToken\"p\n" +
 	"\x13UpdateDaemonRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05check\x18\x02 \x01(\bR\x05check\x12\x14\n" +

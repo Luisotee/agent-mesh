@@ -129,15 +129,18 @@ export class Hosts {
   }
 
   /**
-   * Keeps a paired host's new relay address (the host said it moved its relay). The stored host is replaced by a copy,
-   * so the dialer kept with the old one is not reused for the new address; its open streams run on until they end.
+   * Keeps a paired host's new relay address and its token for it (the host said it moved its relay). Both go into the
+   * stored route in one write, so a crash cannot leave a new address with the old token; an empty token (a host older
+   * than per-move tokens) keeps the stored one and never clears it. The stored host is replaced by a copy, so the
+   * dialer kept with the old one is not reused for the new address; its open streams run on until they end.
    */
-  async setRelay(id: string, to: { host: string; port: number }): Promise<void> {
+  async setRelay(id: string, to: { host: string; port: number; token?: string }): Promise<void> {
     if (this.fixed) return
     const at = this.list.findIndex((h) => h.id === id)
     const h = this.list[at]
     if (!h || h.kind !== 'paired' || !h.route.relay) return
-    const next: StoredHost = { ...h, route: { ...h.route, relay: { ...h.route.relay, host: to.host, port: to.port } } }
+    const token = to.token !== undefined && to.token !== '' ? to.token : h.route.relay.token
+    const next: StoredHost = { ...h, route: { ...h.route, relay: { ...h.route.relay, host: to.host, port: to.port, token } } }
     this.list = this.list.map((x, i) => (i === at ? next : x))
     await this.save()
   }

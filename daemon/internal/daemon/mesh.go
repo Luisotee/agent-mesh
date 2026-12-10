@@ -173,10 +173,19 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		out.Warnings = append(out.Warnings, d.webSkipped)
 	}
 	// The relay's address goes to a paired device or host link only, so a relay move reaches them; an agent (a free
-	// model included) is never told a server address.
+	// model included) is never told a server address. The caller's own relay client token goes with it, so a
+	// device or link that follows the move re-dials with a token the new relay accepts: derived per device, like
+	// the pairing and lease tokens, for the new relay's address. A key that can't be read leaves the token empty
+	// rather than failing Hello; with --relay-old-url the token is for the new relay (cfg.Relay.URL), which is
+	// what the client switches to.
 	switch out.Actor.GetClass() {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE, v1.ActorClass_ACTOR_CLASS_HOST:
 		out.RelayUrl, out.RelayTcp = d.cfg.Relay.URL, d.cfg.Relay.TCP
+		if id := out.Actor.GetId(); id != "" && strings.TrimSpace(d.cfg.Relay.URL) != "" {
+			if key, err := d.relayClientKey(); err == nil {
+				out.RelayClientToken = d.relayDeviceToken(key, d.cfg.Relay.URL, id)
+			}
+		}
 	}
 	// A version is not sensitive: every actor (an agent included) may see that a newer release exists. Only a device
 	// that may call UpdateDaemon is told one is installable, so a read-only device is not offered a button it cannot use.

@@ -77,20 +77,36 @@ func (d *Daemon) hostRoute(h *v1.Host) (remote.Route, string, error) {
 		RelayClientToken: f.RelayClientToken,
 		CertFingerprint:  h.CertFingerprint,
 		OnHello: func(hello *v1.HelloResponse) {
-			if hello.GetRelayTcp() != "" && (hello.GetRelayTcp() != h.RelayTcp || hello.GetRelayUrl() != h.RelayUrl) {
-				d.learnHostRelay(h.HostId, hello)
+			tcp := strings.TrimSpace(hello.GetRelayTcp())
+			if tcp == "" {
+				return
 			}
+			tok := strings.TrimSpace(hello.GetRelayClientToken())
+			if strings.ContainsAny(tok, " \t\r\n") {
+				tok = ""
+			}
+			if tcp == h.RelayTcp && hello.GetRelayUrl() == h.RelayUrl && (tok == "" || tok == f.RelayClientToken) {
+				return // same route, and no new token: nothing to follow
+			}
+			d.learnHostRelay(h.HostId, hello)
 		},
 	}, f.Token, nil
 }
 
 // learnHostRelay follows a paired host that moved its relay: the host names its relay in `Hello` (to a host link
 // only), and a link that reaches the host over a relay (it holds a relay token) keeps the new address instead of
-// the one it was paired over. The answer is trusted as far as the pinned certificate and the host's token are: a
-// relay never sees the token (MESH2 sends only a proof of it) and the inner TLS is pinned to the link's fingerprint,
-// so a wrong address costs reach, not secrecy. It runs in the background and never fails a dial.
+// the one it was paired over. The Hello token for the new relay is stored together with the address in the same
+// link-file write, so a crash between the two cannot leave a new address with the old token; an empty token (a host
+// older than per-move tokens) keeps the stored one and never clears it. The answer is trusted as far as the pinned
+// certificate and the host's token are: a relay never sees the token (MESH2 sends only a proof of it) and the inner
+// TLS is pinned to the link's fingerprint, so a wrong address costs reach, not secrecy. It runs in the background
+// and never fails a dial.
 func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 	tcp, url := strings.TrimSpace(hello.GetRelayTcp()), strings.TrimSpace(hello.GetRelayUrl())
+	tok := strings.TrimSpace(hello.GetRelayClientToken())
+	if strings.ContainsAny(tok, " \t\r\n") {
+		tok = "" // a token never holds whitespace: keep the stored one, never store a broken one
+	}
 	if tcp == "" || hello.GetActor().GetClass() != v1.ActorClass_ACTOR_CLASS_HOST || !validRelayTCP(tcp) {
 		return
 	}
@@ -104,8 +120,11 @@ func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 		if url == "" || !validRelayURL(url) {
 			url = f.RelayURL // a host with only --relay-tcp says no URL: keep the one we have
 		}
+		if tok == "" {
+			tok = f.RelayClientToken // an older host names no token: keep the stored one, never clear it
+		}
 		// Dials that overlapped this one may have written it already, and so may an earlier answer.
-		if cur, err := d.store.Read(context.Background()).GetHostByHostID(hostID); err == nil && cur.RelayTcp == tcp && cur.RelayUrl == url {
+		if cur, err := d.store.Read(context.Background()).GetHostByHostID(hostID); err == nil && cur.RelayTcp == tcp && cur.RelayUrl == url && tok == f.RelayClientToken {
 			return
 		}
 		// The row is what a dial reads, so it goes first: a failure here leaves both as they were, and the next dial tries again.
@@ -124,7 +143,7 @@ func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 			d.log.Warn("could not record a host's new relay address", "host", hostID, "err", err)
 			return
 		}
-		f.RelayTCP, f.RelayURL = tcp, url
+		f.RelayTCP, f.RelayURL, f.RelayClientToken = tcp, url, tok
 		if err := d.putHostLink(f); err != nil {
 			d.log.Warn("could not save a host's new relay address", "host", hostID, "err", err)
 			return

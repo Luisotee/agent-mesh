@@ -25,6 +25,7 @@ public  final class HelloResponse extends
     warnings_ = emptyProtobufList();
     latestVersion_ = "";
     vapidPublicKey_ = "";
+    relayClientToken_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1098,6 +1099,83 @@ public  final class HelloResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     vapidPublicKey_ = value.toStringUtf8();
+
+  }
+
+  public static final int RELAY_CLIENT_TOKEN_FIELD_NUMBER = 16;
+  private java.lang.String relayClientToken_;
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @return The relayClientToken.
+   */
+  @java.lang.Override
+  public java.lang.String getRelayClientToken() {
+    return relayClientToken_;
+  }
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @return The bytes for relayClientToken.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRelayClientTokenBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(relayClientToken_);
+  }
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @param value The relayClientToken to set.
+   */
+  private void setRelayClientToken(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    relayClientToken_ = value;
+  }
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   */
+  private void clearRelayClientToken() {
+
+    relayClientToken_ = getDefaultInstance().getRelayClientToken();
+  }
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @param value The bytes for relayClientToken to set.
+   */
+  private void setRelayClientTokenBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    relayClientToken_ = value.toStringUtf8();
 
   }
 
@@ -2296,6 +2374,85 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+     * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+     * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+     * </pre>
+     *
+     * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+     * @return The relayClientToken.
+     */
+    @java.lang.Override
+    public java.lang.String getRelayClientToken() {
+      return instance.getRelayClientToken();
+    }
+    /**
+     * <pre>
+     * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+     * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+     * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+     * </pre>
+     *
+     * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+     * @return The bytes for relayClientToken.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRelayClientTokenBytes() {
+      return instance.getRelayClientTokenBytes();
+    }
+    /**
+     * <pre>
+     * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+     * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+     * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+     * </pre>
+     *
+     * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+     * @param value The relayClientToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayClientToken(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRelayClientToken(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+     * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+     * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+     * </pre>
+     *
+     * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRelayClientToken() {
+      copyOnWrite();
+      instance.clearRelayClientToken();
+      return this;
+    }
+    /**
+     * <pre>
+     * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+     * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+     * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+     * </pre>
+     *
+     * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+     * @param value The bytes for relayClientToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayClientTokenBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRelayClientTokenBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -2328,11 +2485,13 @@ public  final class HelloResponse extends
             "latestVersion_",
             "updateAvailable_",
             "vapidPublicKey_",
+            "relayClientToken_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
-              "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208";
+              "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208\u0010" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
