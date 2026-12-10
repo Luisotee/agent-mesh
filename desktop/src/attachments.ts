@@ -122,10 +122,12 @@ export function imagesUnsupported(kind: string): string {
 /**
  * What is typed into an agent's terminal for a file stored on the host: Claude Code takes the path itself (it attaches an
  * image path, and reads any other file when asked), the other CLIs their `@path` mention (Gemini CLI, OpenCode and Copilot all
- * read a file by it). A backslash or a space in a path is escaped with a backslash, as their prompts take it. A trailing space ends the mention.
+ * read a file by it). A backslash in a POSIX path and a space in either are escaped with a backslash, as their prompts
+ * take it (a Windows path keeps its backslashes). A trailing space ends the mention.
  */
 export function terminalAttachText(kind: string, path: string): string {
-  const p = path.replace(/\\/g, '\\\\').replace(/ /g, '\\ ')
+  const win = /^[A-Za-z]:[\\/]|^\\\\/.test(path)
+  const p = (win ? path : path.replace(/\\/g, '\\\\')).replace(/ /g, '\\ ')
   return (kind === 'claude' ? p : `@${p}`) + ' '
 }
 

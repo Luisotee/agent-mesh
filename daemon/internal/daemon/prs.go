@@ -45,25 +45,41 @@ const (
 var briefGitHubWait = 8 * time.Second
 
 // prURLs returns the pull request links in s, in the order they appear: only github.com/<owner>/<repo>/pull/<n>
-// counts, so a host or a query string that merely contains one is not taken.
+// counts, and not one that sits inside a larger URL (a host, a path or a query string around it).
 func prURLs(s string) []string {
 	const prefix = "https://github.com/"
+	const after = " \t\r\n\"'<>()[]`," // a collapsed markdown cell or a sentence ends a link here
 	var out []string
 	for {
 		i := strings.Index(s, prefix)
 		if i < 0 {
 			return out
 		}
+		if i > 0 && urlInner(s[i-1]) {
+			s = s[i+len(prefix):]
+			continue
+		}
 		s = s[i:]
-		end := strings.IndexAny(s, " \t\r\n\"'<>()[]`,")
+		end := strings.IndexAny(s, after)
 		if end < 0 {
 			end = len(s)
 		}
 		if u, ok := prURL(s[:end]); ok {
 			out = append(out, u)
+			s = s[len(u):]
+			continue
 		}
 		s = s[end:]
 	}
+}
+
+// urlInner reports whether c can sit inside a URL, so a github link right after it is part of a larger URL.
+func urlInner(c byte) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.ContainsRune("-._~/?=&%@#!$*+", rune(c))
 }
 
 // prURL reports whether s is a GitHub pull request URL, returning it up to the PR number.
