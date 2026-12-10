@@ -203,10 +203,34 @@ func (d *Daemon) finishRetire(ctx context.Context, agentID string) error {
 	if stopErr != nil {
 		return stopErr
 	}
+	// Its process is gone and its terminal let go: its temp dir has nothing left to keep, nor a helper's or planner's.
+	d.removeAgentTempLocked(ctx, agentID)
+	d.removeRetiredFamilyTemps(ctx, agentID)
 	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil {
 		d.sweepAsync([]*v1.Agent{a})
 	}
 	return nil
+}
+
+// removeRetiredFamilyTemps removes the temp dirs of the reviewers, peer askers and planner retired with parentID. It
+// goes by the store, so a helper whose stop has not let its terminal go yet is left for the next pass.
+func (d *Daemon) removeRetiredFamilyTemps(ctx context.Context, parentID string) {
+	r := d.store.Read(ctx)
+	all, err := r.ListAgents("")
+	if err != nil {
+		return
+	}
+	for _, c := range all {
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
+		if c.ParentId == parentID && c.State == v1.AgentState_AGENT_STATE_RETIRED && helper {
+			d.removeAgentTemp(ctx, c.Id)
+		}
+	}
+	if p, err := r.GetAgent(parentID); err == nil && p.PlannerId != "" {
+		if pl, err := r.GetAgent(p.PlannerId); err == nil && pl.State == v1.AgentState_AGENT_STATE_RETIRED {
+			d.removeAgentTemp(ctx, pl.Id)
+		}
+	}
 }
 
 // RetireAgent retires an agent: its process stops, its conversation stays.

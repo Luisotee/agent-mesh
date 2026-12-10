@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -12,9 +14,10 @@ import (
 
 // A full disk stops every agent at once (a worktree, a build, a conversation file all fail to write), and agent-mesh is one
 // of the things that fills it: a worktree per agent with its dependencies and builds. So when the filesystem that holds the
-// daemon's state passes `housekeeping.disk_alert_percent` used, the root of each open run gets one `[mesh alert disk]` info
-// and the user one notice. The alert is not repeated while the disk stays over the line, nor after a restart (the daemon
-// keeps that it was sent in the store's meta table): only after it dropped below and passed it again.
+// daemon's state or its temp dir passes `housekeeping.disk_alert_percent` used, the root of each open run gets one
+// `[mesh alert disk]` info and the user one notice. The alert is not repeated while a watched disk stays over the line, nor
+// after a restart (the daemon keeps that it was sent in the store's meta table): only after every watched disk dropped below
+// and one passed it again.
 
 // diskAlertMeta is the meta key that holds "1" while an alert for the disk being over the line was sent.
 const diskAlertMeta = "disk_alerted"
@@ -40,8 +43,28 @@ func (d *Daemon) diskAlertPass(ctx context.Context) {
 	if err != nil || limit <= 0 {
 		return
 	}
-	used, ok := diskUsedPercent(d.paths.Dir)
-	if !ok {
+	// Both the state's disk and the temp dir: /tmp is memory on some hosts and fills long before the state's disk.
+	watched := []struct{ path, where string }{
+		{d.paths.Dir, "The disk that holds the daemon's state"},
+		{os.TempDir(), "The temp dir"},
+	}
+	used, where := 0.0, ""
+	seen := map[string]bool{}
+	for _, w := range watched {
+		p := filepath.Clean(w.path)
+		if p == "" || p == "." || seen[p] {
+			continue
+		}
+		seen[p] = true
+		u, ok := diskUsedPercent(p)
+		if !ok {
+			continue
+		}
+		if where == "" || u > used {
+			used, where = u, w.where
+		}
+	}
+	if where == "" {
 		return
 	}
 	v, merr := r.Meta(diskAlertMeta)
@@ -62,14 +85,14 @@ func (d *Daemon) diskAlertPass(ctx context.Context) {
 	if err := d.putDiskAlerted(ctx, "1"); err != nil {
 		return
 	}
-	d.sendDiskAlert(ctx, used, limit)
+	d.sendDiskAlert(ctx, used, limit, where)
 }
 
 func (d *Daemon) putDiskAlerted(ctx context.Context, v string) error {
 	return d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(diskAlertMeta, v) })
 }
 
-func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
+func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int, where string) {
 	r := d.store.Read(ctx)
 	runs, err := r.ListRuns(false) // the open ones
 	if err != nil {
@@ -87,11 +110,11 @@ func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
 			firstRun = run.Id
 		}
 	}
-	body := fmt.Sprintf("[mesh alert disk] The disk that holds the daemon's state is %.0f%% used (the line is %d%%). "+
+	body := fmt.Sprintf("[mesh alert disk] %s is %.0f%% used (the line is %d%%). "+
 		"Tell the user: agents stop when it is full. The daemon removes retired agents' worktrees, old database backups, idle "+
 		"worktrees' dependency folders, the Go cache over its cap and its own leftover temp folders by itself (`retired.archive_after_hours`, "+
 		"the `housekeeping.*` settings); `mesh disk` lists what is left, by part, and the open runs with their size, which are the "+
-		"user's to close or delete; anything else big is theirs to decide on. Nothing for you to send; this is told once until the disk drops below the line and passes it again.", used, limit)
+		"user's to close or delete; anything else big is theirs to decide on. Nothing for you to send; this is told once until the disk drops below the line and passes it again.", where, used, limit)
 	for _, a := range agents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
 			continue
@@ -113,7 +136,7 @@ func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
 		}
 	}
 	n := &notice.Notice{Kind: notice.Error, Title: fmt.Sprintf("The disk is %.0f%% full", used),
-		Body: "agent-mesh's disk passed the warning line. It removes retired agents' worktrees, old backups, idle dependency folders and its leftover temp folders by itself; `mesh disk` shows what is left.",
+		Body: "A disk agent-mesh uses passed the warning line. It removes retired agents' worktrees, old backups, idle dependency folders and its leftover temp folders by itself; `mesh disk` shows what is left.",
 		Tab:  notice.TabOverview, ForUser: true, Tag: "disk"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)

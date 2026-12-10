@@ -29,8 +29,8 @@ gate_skip_unless_needed daemon # a change that cannot break this part ends here,
 # in /tmp for unix socket paths (shortdir follows MESH_TEST_SHORT_TMP). A killed gate leaves nothing behind.
 scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/mesh-check-daemon.XXXXXX")
 short=$(mktemp -d /tmp/mesh-check-short.XXXXXX)
-export TMPDIR="$scratch/tmp" GOTMPDIR="$scratch/gotmp" MESH_TEST_SHORT_TMP="$short"
-mkdir -p "$TMPDIR" "$GOTMPDIR"
+export TMPDIR="$scratch/tmp" GOTMPDIR="$scratch/gotmp" TEMP="$scratch/tmp" TMP="$scratch/tmp" CLAUDE_CODE_TMPDIR="$scratch/claude" MESH_TEST_SHORT_TMP="$short"
+mkdir -p "$TMPDIR" "$GOTMPDIR" "$CLAUDE_CODE_TMPDIR"
 trap 'rm -rf "$scratch" "$short"' EXIT
 
 source "$repo/scripts/gate-record.sh"

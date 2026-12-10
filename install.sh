@@ -392,6 +392,10 @@ daemon_install() {
     done
   else
     echo "building the daemon (go build)..."
+    # On disk, not the shared /tmp tmpfs (memory on some hosts), and named so a killed install's folder is swept.
+    local btmp
+    btmp="$(mktemp -d "${TMPDIR:-/var/tmp}/ck.XXXXXX")"
+    mkdir -p "$btmp/tmp" "$btmp/gotmp"
     local pkgs=()
     for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
     # The commit stamps every binary, so a bug report says which build it came from.
@@ -401,8 +405,12 @@ daemon_install() {
     if [[ -n "$commit" ]]; then
       stamp=(-ldflags "-X github.com/Luisotee/agent-mesh/daemon/internal/version.Commit=$commit -X github.com/Luisotee/agent-mesh/daemon/internal/version.CommitTime=$ctime")
     fi
-    (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" ${stamp[@]+"${stamp[@]}"} -o "$stage/bin/" "${pkgs[@]}") \
-      || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
+    if ! (cd "$REPO/daemon" && TMPDIR="$btmp/tmp" GOTMPDIR="$btmp/gotmp" "$go" build -trimpath -tags "$DAEMON_TAGS" ${stamp[@]+"${stamp[@]}"} -o "$stage/bin/" "${pkgs[@]}"); then
+      rm -rf "$btmp"
+      echo "install.sh: the build failed; nothing was changed" >&2
+      return 1
+    fi
+    rm -rf "$btmp"
   fi
   for b in "${DAEMON_BINS[@]}"; do
     [[ -x "$stage/bin/$b" ]] || { echo "install.sh: no $b was staged; nothing was changed" >&2; return 1; }
