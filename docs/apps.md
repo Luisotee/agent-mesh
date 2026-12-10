@@ -10,7 +10,7 @@ agent-mesh moves from herdr panes and a terminal CLI to its own apps. Windows, L
 
 ## Principles
 
-- **Self-hosted and free.** Everything runs on the user's own machines and VPS, or on free tiers. Nothing depends on a service run by us: the relay and the push server are ones the user hosts.
+- **Self-hosted and free.** Everything runs on the user's own machines and VPS, or on free tiers. It works out of the box through a hosted relay and web page we run (2026-12-10): memory-only, carrying encrypted traffic it can't read, and a setting away from self-hosting the relay, the web page and web push: `docs/relay.md`, "The hosted relay". No feature needs our service: direct and Tailscale routes work without it, and a self-hosted relay works the same.
 - **Agents can do everything the UI can.** Every UI action is an API action, settings included, and so is opening views in the user's app. The UI has no abilities of its own.
 - **Every action records its actor.** Each action is logged with who did it, a device or an agent by name, so it's always clear who approved or changed what.
 - **Modular, and extensible without a PR.** The built-in features use the same extension points as user plugins, and anyone installs a plugin from a git URL or a folder: nothing has to be merged into agent-mesh ("Plugins").

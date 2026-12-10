@@ -58,7 +58,7 @@ Native apps (Android OkHttp, desktop Node) connect here directly over TCP (`TCP_
 
 Each paired device has a relay token of its own, so the relay refuses a revoked device at the preamble, before it asks the daemon to dial back:
 
-- **The token** is `"amr_" + base64url_nopad(HMAC-SHA256(relay_secret, "agentmesh-device-v1:" + host_id + ":" + device_id))`. The daemon stores nothing new: it derives each device's token again when it needs it.
+- **The token** is `"amr_" + base64url_nopad(HMAC-SHA256(relay_secret, "agentmesh-device-v1:" + host_id + ":" + device_id))`. The daemon stores nothing new: it derives each device's token again when it needs it. On an open relay the key is `<state>/relay-client.key` instead of the relay secret, so the token is unguessable without one ("Open relay").
 - **The link carries it.** `CreatePairing` mints the device's id together with the pairing (`pairings.device_id`). The link's `rt` is that device's token, valid for the redemption itself and, once redeemed, for the device's whole life. Apps store it as before.
 - **The daemon tells the relay which tokens are valid**, by SHA-256 hash (the relay never holds a token):
   - `Register.device_tokens = true` carries the first set in `client_tokens`, atomically with registration.
@@ -89,13 +89,13 @@ Before a connection or request is authenticated it counts against its **source**
 
 - **Raw TCP listener:** a new connection has 3 s to send its first line (the rest of the handshake, 10 s): a real client sends it at once. At most 32 handshakes open at once per source; more get `ERR busy too many connections`. There is no cap over all sources, on purpose: one that idle connections could fill would let a few addresses lock every client out.
 - **Failures:** 20 failed handshakes or requests within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute` on TCP, `429` with `Retry-After: 60` on HTTP (a source at its open cap gets `429` without it). A failure is a wrong proof or token, a bad line or request (a missing `host_id`), a wrong daemon secret, or a stall (no full line in time, or the client gone). An `ERR offline` / `503` answer has a budget of its own, 120 a minute: a client retrying a host that is switched off is not an attacker, but a source probing which hosts are online is still held off.
-- **HTTP listener:** `/v1/client/connect` follows the same rules as a TCP handshake until its token is checked. `/v1/daemon/control` and `/v1/daemon/stream` count only a wrong secret: the right one always passes, so a daemon behind an address it shares with a misbehaving device is never locked out. `/healthz` is not limited.
+- **HTTP listener:** `/v1/client/connect` follows the same rules as a TCP handshake until its token is checked. `/v1/daemon/control` and `/v1/daemon/stream` count only a wrong secret: the right one always passes, so a daemon behind an address it shares with a misbehaving device is never locked out. An open relay instead limits new registrations per source (`--max-hosts-per-source`) and counts a missing or used ticket as a failed handshake. `/healthz` is not limited.
 - **The source address:** on TCP it is the connection's remote address, so port 8443 must face clients directly: behind a TCP proxy or a NAT that hides the client address (Docker's userland proxy, say), every client shares one key and the limits apply to all of them together. On HTTP it is the peer address, unless the peer is a trusted proxy (`--trusted-proxy`, comma-separated CIDRs or addresses, default `127.0.0.1/32,::1/128`; empty trusts none): then it is the rightmost `X-Forwarded-For` entry that is not a trusted proxy itself, the one the proxy appended, which a client can't forge. A trusted peer can name any client in that header, so it can also get another address held off on both listeners: trust only the proxy (its address, or a network only it and the relay are on), never a wide range. A CDN in front of the proxy (Cloudflare, say) puts its edge in the header, so its ranges must be trusted too, or every client of one edge shares a key. A relay that serves TLS itself (`--tls-cert`) needs nothing; one behind nginx-proxy-manager on a Docker network must trust that network (step 3 of "Deploying `mesh-relay` to a VPS").
 - A connection that passed the handshake counts against none of this (it counts against its host's stream cap instead, "Streams per host"). A source behind a shared address is held off together: a revoked device that keeps retrying can block its neighbours for a minute.
 
 ## Streams per host
 
-A host has at most `--max-streams-per-host` streams (default 256) through the relay at once, dial-backs still pending and spliced streams together, over both client listeners; one more gets `ERR busy` on TCP and `429` on the WebSocket endpoint. The older cap of 64 pending dial-backs per host stays. Each stream holds at most about 512 KiB each way in the relay ("Relay HTTP/WebSocket listener"), so one host's token holder can't fill the relay's memory, which every host on it shares.
+A host has at most `--max-streams-per-host` streams (default 256, or 64 on an open relay: "Open relay") through the relay at once, dial-backs still pending and spliced streams together, over both client listeners; one more gets `ERR busy` on TCP and `429` on the WebSocket endpoint. The older cap of 64 pending dial-backs per host stays. Each stream holds at most about 512 KiB each way in the relay ("Relay HTTP/WebSocket listener"), so one host's token holder can't fill the relay's memory, which every host on it shares.
 
 ## Binding a host id to its daemon
 
@@ -110,7 +110,31 @@ Every daemon of a relay holds the one shared secret, so the secret alone can't t
 
 ## The secret file and systemd credentials
 
-`mesh-relay` refuses a secret file readable by others (mode `0600` or `0400`). A file inside `$CREDENTIALS_DIRECTORY` (a unit's `LoadCredential=`) may also be group-readable (`0440`, `0640`), since the service manager sets it so for the unit's user; a group write bit, or any bit for others, is still refused. With no `--token-file` and no `$AGENT_MESH_RELAY_TOKEN`, it reads `$CREDENTIALS_DIRECTORY/relay.token` when that exists, so a unit with `LoadCredential=relay.token:/path/to/relay.token` needs no flag.
+An open relay (`--open`) needs no secret file at all. A secret relay refuses a secret file readable by others (mode `0600` or `0400`). A file inside `$CREDENTIALS_DIRECTORY` (a unit's `LoadCredential=`) may also be group-readable (`0440`, `0640`), since the service manager sets it so for the unit's user; a group write bit, or any bit for others, is still refused. With no `--token-file` and no `$AGENT_MESH_RELAY_TOKEN`, it reads `$CREDENTIALS_DIRECTORY/relay.token` when that exists, so a unit with `LoadCredential=relay.token:/path/to/relay.token` needs no flag.
+
+## Open relay
+
+`mesh-relay --open` runs a relay anyone may join: no invite, no shared secret, no account (this is the mode agent-mesh's own hosted relay runs in, "The hosted relay"). What differs from a relay with a secret:
+
+- **No shared secret.** The relay has none, so a registration is trusted only through its key proof ("Binding a host id to its daemon"), which open mode requires: a daemon that proves no key, or that declares no client tokens (`Register.device_tokens`), is refused (`4003`), since its clients would otherwise be checked against a host-wide token derived from the empty secret, which anyone could compute. Devices' tokens then come from a per-host key (`<state>/relay-client.key`) instead of the relay secret, so they are still unguessable and host-specific; a daemon upgraded from a secret relay keeps sending the old tokens too, until its devices re-pair or are revoked. The daemon connects without an `Authorization` header (`--relay-token-file` and `$AGENT_MESH_RELAY_TOKEN` are ignored for an open relay, and a daemon started with one still works).
+- **Caps instead of an invite gate**, so one host or one address can't cost the relay much:
+  - `--max-hosts` (default 1000): a new host id over it is refused (`1013` with "relay is full" on its control connection); it is also the pin cap, so the memory the bindings and bandwidth buckets hold is bounded.
+  - `--max-hosts-per-source` (default 30): new host ids one source (an IPv4 address or an IPv6 `/64`) may register in a minute; more gets `429`. The per-source handshake limits ("Per-source limits") apply unchanged, and a missing or already used ticket on `/v1/daemon/stream` counts as a failed handshake of its source.
+  - `--max-streams-per-host` defaults here to 64 instead of a secret relay's 256, to bound the memory one host's streams share.
+  - `--stream-idle-timeout` (default 30m): a spliced stream with no traffic either way for that long is closed and the client reconnects.
+  - `--host-bandwidth` (default 5, in MiB/s) and `--host-burst` (default 32, in MiB): one token bucket shared by all of a host's streams, so one host can't use the relay's whole uplink for its own.
+- **Pins never expire.** A proven host id stays bound to its key for the relay's life (`PinGrace` is not used), because there is no configured set of trusted hosts to fall back to; a relay restart drops every binding at once, which is safe since clients pin the host's own certificate.
+- **Memory only:** no database and no state on disk, exactly as a secret relay. Registrations, pins and device-token hashes live in memory and go with the process.
+- **Logs:** `--log-level` (default `warn` here, `info` otherwise) keeps open-relay logs to errors and refusals, and a refusal names the source and the host id or the reason, never a token.
+
+## The hosted relay
+
+An installed `meshd` reaches its apps and the web client through agent-mesh's hosted open relay with nothing to set up: `https://relay.agent-mesh.luisotee.com` for web and HTTP, `relay.agent-mesh.luisotee.com:8443` for paired apps. The address ships in the daemon and the apps; the user never types it.
+
+- **When it is used:** a daemon started with no `--relay-url`, `--relay-tcp` and no matching environment variables reads the host's settings. `relay.hosted` (default on) turns the hosted relay on; a non-empty `relay.url` or `relay.tcp` (`mesh set --key relay.url --value https://relay.example.com`) names a relay of your own instead and is used together, so set both for apps and the web client. All three restart the daemon. `meshd --relay-url none` keeps one host off every relay (direct and Tailscale routes only), whatever the settings say.
+- **What it sees:** the relay carries the tunnel and nothing more. Its clients and the daemon speak TLS inside it, pinned to the host's certificate, so the relay can't read the traffic, and it stores nothing (no database, no accounts). While a connection is open it sees connection metadata: the source address, the host id, the timing and the number of bytes.
+- **Turning it off** is `mesh set --key relay.hosted --value false` (or the apps' Remote access settings); the host then uses only the routes it is given, and the apps pair over direct or Tailscale.
+- **Self-hosting** the same setup is a `mesh-relay --open` of your own (above) and `relay.url`/`relay.tcp` pointing at it; a private relay with a shared secret works the same way ("Deploying `mesh-relay` to a VPS").
 
 ## Browser clients
 
