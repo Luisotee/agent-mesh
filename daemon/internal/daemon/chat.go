@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
@@ -223,11 +224,13 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 // before anything is typed: PromptAgent queues the prompt instead:
 //   - a CLI that is starting, or waits at a dialog, takes no prompt: its Enter would answer the dialog;
 //   - someone typing in the terminal, or a draft in its box, is never typed over;
+//   - OpenCode whose plugin has its control channel ready is given the text as a `steer` command: the server joins it
+//     to the running turn, and nothing is typed (so a draft in the box is untouched);
 //   - a CLI with a send-now key (Claude: Ctrl+X Ctrl+S, which sends the running tools and subagents to the
 //     background and cuts the reply in progress; agy: Alt+M, which joins the message to the turn it is in) is given
 //     the text and the key, and takes the text at once;
-//   - a CLI with an interrupt key (agy, OpenCode) has its turn interrupted and, once it is at its prompt again, the
-//     text typed;
+//   - a CLI with an interrupt key (agy, OpenCode without a ready channel) has its turn interrupted and, once it is at
+//     its prompt again, the text typed;
 //   - any other CLI (Copilot) has neither.
 func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(context.Context, *v1.Agent, string) error, error) {
 	precondition := func(format string, args ...any) error {
@@ -260,6 +263,11 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(
 		}
 		return nil, nil
 	}
+	if a.Kind == opencode.Kind {
+		if _, ok := opencode.ReadControlState(d.agentEnv(a, "")); ok {
+			return d.sendSteer, nil
+		}
+	}
 	chord := len(d.sendNowKeys(a.Kind)) > 0
 	if !chord && !d.canInterrupt(a.Kind) {
 		return nil, precondition("%s runs %s, which has no key to send a prompt now: queue it", a.Name, a.Kind)
@@ -277,6 +285,23 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(
 		return d.sendNowChord, nil
 	}
 	return d.interruptThenType, nil
+}
+
+// sendSteer hands the prompt to an OpenCode agent's plugin, which adds it to the running turn through the server
+// (`delivery: "steer"`): nothing is typed, so the box and any draft in it are untouched. A channel that vanished is the
+// interrupt-and-type way; one that took the command and didn't answer may have run it, so nothing is sent twice.
+func (d *Daemon) sendSteer(ctx context.Context, a *v1.Agent, text string) error {
+	_, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: text})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, opencode.ErrControlNotReady):
+		return d.interruptThenType(ctx, a, text)
+	case errors.Is(err, opencode.ErrControlUnanswered):
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("steering %s: %w", a.Name, err))
+	default:
+		return d.interruptThenType(ctx, a, text)
+	}
 }
 
 // sendNowKeys are a CLI's send-now keys, each written on its own after the text; none for a CLI without them.

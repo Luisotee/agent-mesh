@@ -112,10 +112,11 @@ export function keepThumb(path: string, url: string): void {
 
 /**
  * Why an agent's CLI can't take attachments in a prompt, or '' when it can. Claude Code reads an image or any file with its
- * Read tool and Gemini CLI (agy) with read_file; OpenCode's and Copilot's are not checked yet (TODO.md).
+ * Read tool, Gemini CLI (agy) with read_file, and OpenCode reads the `@path` mention a stored file is typed as (checked
+ * live on 1.19.6, an image mention reached the model); Copilot's is not checked yet (TODO.md).
  */
 export function imagesUnsupported(kind: string): string {
-  return kind === 'claude' || kind === 'agy' ? '' : `Attachments aren't available for ${kind} yet: its CLI reading a file isn't checked.`
+  return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Attachments aren't available for ${kind} yet: its CLI reading a file isn't checked.`
 }
 
 /**
@@ -128,7 +129,8 @@ export function terminalAttachText(kind: string, path: string): string {
   return (kind === 'claude' ? p : `@${p}`) + ' '
 }
 
-/** Why an agent's conversation can't be rewound from the app, or '' when it can (`RewindAgent`: Claude Code only). */
+/** Why an agent's conversation can't be rewound from the app, or '' when it can (`RewindAgent`: Claude Code, and OpenCode
+ * by typing `/undo` once per prompt). */
 export function rewindUnsupported(kind: string): string {
-  return kind === 'claude' ? '' : `Rewind isn't available for ${kind}: use its terminal.`
+  return kind === 'claude' || kind === 'opencode' ? '' : `Rewind isn't available for ${kind}: use its terminal.`
 }

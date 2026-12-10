@@ -26,6 +26,7 @@ export function RewindDialog({ host, agentId, blocks, messages }: { host: HostRu
   const of = useAppState((s) => s.rewindFor)
   const open = of?.hostId === host.info.id && of.agentId === agentId
   const name = useHostState(host, (s) => s.agents[agentId]?.name ?? agentId)
+  const kind = useHostState(host, (s) => s.agents[agentId]?.kind ?? '')
   const [picked, setPicked] = useState<Prompt>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -76,7 +77,9 @@ export function RewindDialog({ host, agentId, blocks, messages }: { host: HostRu
             <div className="flex flex-col gap-3 text-sm">
               <blockquote className="max-h-32 overflow-y-auto border-l-2 pl-3 whitespace-pre-wrap text-muted-foreground">{picked.entry.text}</blockquote>
               <p>
-                Its CLI restarts on the conversation up to before this prompt, which comes back into the box. Files and commits are not rolled back.
+                {kind === 'opencode'
+                  ? "Its own /undo runs once per prompt back to this one, and the prompt comes back into the box. Its undo reverts files too, so changes made since may be rolled back; commits stay."
+                  : 'Its CLI reopens on the conversation cut before this prompt, which comes back into the box. Files and commits are not rolled back.'}
               </p>
               {since.length > 0 && (
                 <div role="note" className="flex flex-col gap-1 rounded-md border border-state-needs/40 p-2 text-xs">

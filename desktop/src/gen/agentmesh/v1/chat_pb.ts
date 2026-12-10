@@ -689,7 +689,7 @@ export type RewindAgentResponse = Message<"agentmesh.v1.RewindAgentResponse"> & 
   text: string;
 
   /**
-   * The conversation the agent reopens on.
+   * The conversation the agent reopens on (OpenCode keeps the one it had).
    *
    * @generated from field: string session_id = 2;
    */

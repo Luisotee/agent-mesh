@@ -990,6 +990,12 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
 			out.Context = hookText(d.reminderText(ctx, cur, src))
 		}
+	} else if a.Kind == opencode.Kind && req.EventName == "compacted" {
+		// OpenCode's own compaction does not re-tell the agent who it is (Claude's SessionStart does): the plugin adds
+		// what the hook prints to the session's next system prompt.
+		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
+			out.Context = hookText(d.reminderText(ctx, cur, "compact"))
+		}
 	}
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {

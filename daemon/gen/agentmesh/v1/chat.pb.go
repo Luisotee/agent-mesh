@@ -1458,7 +1458,7 @@ type RewindAgentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The prompt's text, to edit and send again.
 	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	// The conversation the agent reopens on.
+	// The conversation the agent reopens on (OpenCode keeps the one it had).
 	SessionId     string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

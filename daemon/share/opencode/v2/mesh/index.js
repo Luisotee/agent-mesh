@@ -4,6 +4,8 @@
 //
 //  - A turn's start, its end and a failed one are reported to the daemon at once through `mesh hook opencode` (start,
 //    idle, error), from `session.execution.started|succeeded|interrupted|failed`. A child session's turn (a subagent) is never the agent's.
+//  - A compaction (`session.compaction.ended`) loses the session's context: the daemon's reminder is added once to the
+//    session's next system prompt.
 //  - A stream's sign of life: a part that streams writes nothing to the database until it ends, so the daemon's stall
 //    check reads the mtime of `<state>/agents/<agent>/stream-beat`, touched here at most every 2 s.
 //  - A permission prompt (`permission.asked`) is handed to `mesh hook opencode permission-request`, which the daemon holds
@@ -57,6 +59,46 @@ const beat = () => {
   try {
     writeFileSync(join(agentDir, "stream-beat"), String(now))
   } catch {}
+}
+
+// A compaction takes the session's context away without re-telling it who it is: the daemon's answer to
+// `mesh hook opencode compacted` is kept per session and added once to that session's next system prompt. The request
+// that follows the compaction is the one that needs it, so the answer is a promise the hook waits on.
+const reminders = new Map() // sessionID → Promise of the text to add to that session's next system prompt
+
+const remind = (sessionID) => {
+  if (!mine || !sessionID || reminders.has(sessionID)) return
+  reminders.set(
+    sessionID,
+    new Promise((done) => {
+      try {
+        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "compacted"], {
+          stdio: ["pipe", "pipe", "ignore"],
+        })
+        let out = ""
+        child.stdout.on("data", (d) => (out += d))
+        child.stdout.on("error", () => {})
+        child.stdin.on("error", () => {})
+        child.stdin.end(JSON.stringify({ event: "compacted", sessionID }))
+        const timer = setTimeout(() => {
+          try {
+            child.kill()
+          } catch {}
+        }, 8000)
+        if (timer.unref) timer.unref()
+        child.on("error", () => {
+          clearTimeout(timer)
+          done("")
+        })
+        child.on("close", () => {
+          clearTimeout(timer)
+          done(out.trim())
+        })
+      } catch {
+        done("")
+      }
+    }),
+  )
 }
 
 // Held for as long as the daemon holds a prompt (adapter/opencode `PermissionTimeout`, a little over its longest wait).
@@ -283,6 +325,7 @@ export default {
       "session.execution.succeeded",
       "session.execution.interrupted",
       "session.execution.failed",
+      "session.compaction.ended",
       "session.step.streamed",
       "session.text.delta",
       "session.reasoning.delta",
@@ -325,6 +368,8 @@ export default {
             ended(data.sessionID)
           } else if (type === "session.execution.failed") {
             ended(data.sessionID, data.error ?? {})
+          } else if (type === "session.compaction.ended") {
+            if (!(await childOf(data.sessionID))) remind(data.sessionID)
           } else if (type === "permission.asked") {
             askPermission(data)
           } else if (type === "permission.replied") {
@@ -335,6 +380,15 @@ export default {
         } catch {}
       }
     })().catch(() => {})
+
+    // A compaction's reminder goes in once, at the session's next request.
+    await ctx.session.hook("context", async (e) => {
+      const answer = reminders.get(e?.sessionID)
+      if (!answer) return
+      reminders.delete(e.sessionID)
+      const text = await answer
+      if (text && Array.isArray(e?.system)) e.system.push({ type: "text", text })
+    })
 
     // A worker can't ask its terminal a question: nobody is there to answer it.
     await ctx.tool.hook("execute.before", async (e) => {

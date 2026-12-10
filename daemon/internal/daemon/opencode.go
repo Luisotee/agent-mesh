@@ -41,6 +41,7 @@ type openCodePollState struct {
 	stallChecked  time.Time // the last time a quiet terminal's open reply was looked at for a stall
 	stalledFor    time.Time // the reply's UpdatedAt a stall was last told for: not looked at again until it moves
 	lastUserID    string    // the newest user message of the last good read
+	warnedModel   string    // the served model a mismatch with the asked one was last logged for
 	// awaiting: a limit read off the screen, which the DB may not show yet. limitedUser is the prompt of the limited
 	// turn once known; beforeUser the one of the turn before it, while it isn't.
 	awaiting    bool
@@ -436,6 +437,21 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		notBefore := sessionNotBefore(a, tmStarted)
 		dbPath := oc.DBPath(d.agentEnv(a, ""))
 		info, dbErr := opencode.InspectSession(dbPath, a.SessionId, a.Worktree, a.Repo, a.Model, since, notBefore)
+		if dbErr == nil && info.ServedModel != "" && a.Model != "" && info.ServedModel != a.Model {
+			// The TUI falls back to its own default model without saying so (a provider that refuses the one asked for):
+			// the log is the only sign the daemon asked for one model and got another.
+			d.rt.openCode.mu.Lock()
+			curPS := d.rt.openCode.polled[a.Id]
+			warn := curPS != nil && curPS.terminalID == a.TerminalId && curPS.warnedModel != info.ServedModel
+			if warn {
+				curPS.warnedModel = info.ServedModel
+			}
+			d.rt.openCode.mu.Unlock()
+			if warn {
+				d.log.Warn("OpenCode answered on another model than the one asked for", "agent", a.Name,
+					"asked", a.Model, "served", info.ServedModel)
+			}
+		}
 
 		now := d.now()
 		var events []*adapterv1.AgentEvent

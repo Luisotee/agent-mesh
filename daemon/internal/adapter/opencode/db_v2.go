@@ -146,6 +146,9 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 		}
 		if typ == "assistant" {
 			lastAssistantID = id
+			if mm := m.model(); mm != "" {
+				out.ServedModel = mm
+			}
 			if mm := m.model(); model == "" || mm == "" || mm == model {
 				out.HasModelReply = true
 			}

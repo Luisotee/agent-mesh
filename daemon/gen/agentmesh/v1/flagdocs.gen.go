@@ -767,7 +767,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ReviewOutcomeSummary.declined_blocking":   "Of `needs_you`: a blocking finding the author declined, or a PR with no round of the worker's own. A line may count in both.",
 	"agentmesh.v1.RewindAgentRequest.agent":                 "Agent id or name.",
 	"agentmesh.v1.RewindAgentRequest.entry_id":              "The transcript entry of the prompt to go back to before (`ReadTranscript`'s `id` of a USER entry).",
-	"agentmesh.v1.RewindAgentResponse.session_id":           "The conversation the agent reopens on.",
+	"agentmesh.v1.RewindAgentResponse.session_id":           "The conversation the agent reopens on (OpenCode keeps the one it had).",
 	"agentmesh.v1.RewindAgentResponse.text":                 "The prompt's text, to edit and send again.",
 	"agentmesh.v1.RingAgentRequest.agent":                   "Agent id or name to re-ring.",
 	"agentmesh.v1.RingAgentResponse.error":                  "Why the doorbell was not rung (e.g. \"reopen pending\", \"no terminal\", \"agent is <state>\", \"human_draft\", \"user_typing\", \"no_input_box\").",

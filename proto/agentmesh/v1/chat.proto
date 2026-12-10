@@ -220,7 +220,7 @@ message RewindAgentRequest {
 message RewindAgentResponse {
   // The prompt's text, to edit and send again.
   string text = 1;
-  // The conversation the agent reopens on.
+  // The conversation the agent reopens on (OpenCode keeps the one it had).
   string session_id = 2;
 }
 

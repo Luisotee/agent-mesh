@@ -17,6 +17,9 @@ import (
 // /clear, a resume) may have lost its context, and Claude adds what a SessionStart hook prints to it. The hook
 // prints ReportHookResponse.context, which is this text. Its wording must not look like a doorbell. It carries no
 // wall-clock time, so two renders of the same state match, and stays within a hook's output cap.
+//
+// An OpenCode session is told the same on its own compaction (`session.compacted`): its plugin adds the text to the
+// session's next system prompt, because OpenCode does not carry a system prompt across the compaction itself.
 
 // reminderSources are the SessionStart sources that get a reminder.
 var reminderSources = map[string]bool{"compact": true, "clear": true, "resume": true}
@@ -93,8 +96,9 @@ func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	return "working on it: report `done` or `failed` with `mesh send parent` when it's finished (stuck: send a `question`)"
 }
 
-// reminderText is what a Claude session that started again (source: compact, clear or resume) is told. A root's
-// is silent while its reset is typing: the prompt typed next says `mesh brief`.
+// reminderText is what a session that lost its context is told: a Claude session that started again (source: compact,
+// clear or resume), or an OpenCode one after its own compaction (source: compact). A root's is silent while its reset
+// is typing: the prompt typed next says `mesh brief`.
 func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) string {
 	r := d.store.Read(ctx)
 	dir := d.paths.RunDir(a.RunId)

@@ -107,6 +107,14 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 	}
 	// limit is where a read stops: past the last message, or before it while it is being written.
 	limit := maxRow.Int64 + 1
+	// A staged undo hides the boundary message and everything after it in the TUI though their rows still exist: the
+	// conversation the user sees ends before it until a new prompt commits the undo.
+	if id := revertMessage(db, t, session); id != "" {
+		var row int64
+		if err := db.QueryRow(`SELECT rowid FROM `+t.msg+` WHERE id = ? AND session_id = ?`, id, session).Scan(&row); err == nil && row < limit {
+			limit = row
+		}
+	}
 	var lastData string
 	var touched int64
 	// The message row is updated when it finishes; while it is written, its parts are.
