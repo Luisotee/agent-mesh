@@ -72,4 +72,26 @@ public interface CreateGuestRunRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @return The localRunId.
+   */
+  java.lang.String getLocalRunId();
+  /**
+   * <pre>
+   * The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a
+   * second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).
+   * </pre>
+   *
+   * <code>string local_run_id = 5 [json_name = "localRunId"];</code>
+   * @return The bytes for localRunId.
+   */
+  com.google.protobuf.ByteString
+      getLocalRunIdBytes();
 }

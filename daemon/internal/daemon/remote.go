@@ -97,7 +97,8 @@ func (d *Daemon) remoteRun(ctx context.Context, h *v1.Host, run *v1.Run) (remote
 	if r := []rune(title); len(r) > maxRunTitle {
 		title = string(r[:maxRunTitle])
 	}
-	res, err := c.Mesh.CreateGuestRun(ctx, connect.NewRequest(&v1.CreateGuestRunRequest{Title: title, Name: "bridge"}))
+	res, err := c.Mesh.CreateGuestRun(ctx, connect.NewRequest(&v1.CreateGuestRunRequest{Title: title, Name: "bridge",
+		LocalRunId: run.Id}))
 	if err != nil {
 		c.HTTP.CloseIdleConnections()
 		return remoteRunLink{}, nil, err

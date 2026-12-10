@@ -231,6 +231,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ContextUsage.ttl_seconds":                 "How long the cache lives (300 or 3600 s).",
 	"agentmesh.v1.ContextUsage.written_at":                  "When that file was last written: the prompt cache's age goes by it.",
 	"agentmesh.v1.CreateGuestRunRequest.about":              "One line on what the run is for, shown beside the bridge root.",
+	"agentmesh.v1.CreateGuestRunRequest.local_run_id":       "The caller's own run id. A create whose answer was lost finds the run it already made instead of starting a second one; empty means an older caller (no retry lookup, the bridge-only age rule in the reaper covers it).",
 	"agentmesh.v1.CreateGuestRunRequest.name":               "A label for the bridge root (default \"bridge\"), kept unique within the run.",
 	"agentmesh.v1.CreateGuestRunResponse.agent":             "The bridge root: a ROOT agent row with no process, terminal or worktree.",
 	"agentmesh.v1.CreateGuestRunResponse.token":             "The bridge root's token (`amt_...`), returned once.",
