@@ -1,0 +1,13 @@
+# gitleaks config: the default rules, plus the test fixtures that are fake keys on purpose.
+title = "agent-mesh"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake keys, tokens and private keys that test the daemon's own secret scanner and the server-audit rules (never real)"
+paths = [
+  '''daemon/internal/daemon/scan_test\.go''',
+  '''daemon/internal/daemon/secrets_test\.go''',
+  '''tests/test_server_audit\.py''',
+]

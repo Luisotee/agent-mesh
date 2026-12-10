@@ -266,7 +266,7 @@ func skillHooks(dir string) []string {
 		if de.IsDir() || !strings.EqualFold(filepath.Ext(de.Name()), ".md") {
 			return nil
 		}
-		data, err := os.ReadFile(p)
+		data, err := os.ReadFile(p) //nolint:gosec // G122: reads a file of a plugin folder the user installed; the text is only parsed
 		if err != nil {
 			return nil
 		}

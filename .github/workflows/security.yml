@@ -1,0 +1,65 @@
+# What a part's check does not see: a secret in any commit of the change, and a vulnerable or unwanted new dependency. Both
+# are quick (seconds), run on every PR and push to main, and are not scoped by part: a leak counts wherever it is.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly: new advisories land against dependencies that did not change.
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: gitleaks
+      # A PR: the commits it adds. main and the weekly run: the whole history.
+      - run: scripts/scan-secrets.sh ${{ github.event_name != 'pull_request' && '--all' || '' }}
+
+  vulnerabilities:
+    # A pull request that changes the daemon runs this in daemon/scripts/check.sh already, and no other can change Go's dependencies.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: govulncheck
+      # New advisories land against dependencies that did not change: main and the weekly run catch them.
+      - run: cd daemon && govulncheck ./...
+
+  dependency-review:
+    # The dependencies a PR adds or bumps: a known vulnerability of high severity or worse fails it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

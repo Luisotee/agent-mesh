@@ -67,7 +67,7 @@ func (d *Daemon) writeInstalled(m map[string]*breakGlassLines) {
 		}
 		return
 	}
-	b, err := json.MarshalIndent(m, "", "  ")
+	b, err := json.MarshalIndent(m, "", "  ") //nolint:gosec // G117: the record is written to its own file on purpose (mode 0600)
 	if err == nil {
 		err = fsutil.WriteAtomic(d.paths.BreakGlassInstalled(), b, 0o600)
 	}

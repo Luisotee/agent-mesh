@@ -206,7 +206,7 @@ func messagesFrom(db *sql.DB, t tables, session, where string, args ...any) ([]r
 	if t.v2 {
 		typeCol = `type`
 	}
-	rows, err := db.Query(`SELECT rowid, id, data, `+typeCol+` FROM `+t.msg+` WHERE session_id = ? AND `+where, append([]any{session}, args...)...)
+	rows, err := db.Query(`SELECT rowid, id, data, `+typeCol+` FROM `+t.msg+` WHERE session_id = ? AND `+where, append([]any{session}, args...)...) //nolint:gosec // G202: where and the table name are fixed fragments of this package; every value goes through args
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,27 @@
+# Dependabot: the actions the workflows pin by SHA get a weekly, grouped version update. Go, npm (pnpm) and Gradle get
+# security updates only (open-pull-requests-limit: 0 turns their version updates off; the repo's "Dependabot security
+# updates" setting turns the security ones on). Version bumps of the apps' dependencies stay by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /daemon
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

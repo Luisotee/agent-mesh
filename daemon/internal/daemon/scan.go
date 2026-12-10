@@ -129,7 +129,7 @@ func findSecrets(text string) []scanFound {
 			if kind == "long random string" || kind == "long hex string" {
 				// A long word with no digit is a name; a path or a URL's body is not random.
 				v := text[s:e]
-				if strings.IndexAny(v, "0123456789") < 0 || strings.Count(v, "-") > 3 && !strings.ContainsAny(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+				if !strings.ContainsAny(v, "0123456789") || strings.Count(v, "-") > 3 && !strings.ContainsAny(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
 					continue
 				}
 				if s > 0 && (text[s-1] == '/' || text[s-1] == '.') {

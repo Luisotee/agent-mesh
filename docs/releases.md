@@ -1,6 +1,6 @@
 # Releases
 
-agent-mesh publishes GitHub Releases built locally: the repo runs no hosted CI (see `CONTRIBUTING.md`). This file is the runbook. **Publishing is the maintainer's**: `scripts/release.sh` builds, checksums and signs; it never tags, uploads or creates a release. `v0.1.0` and `v0.1.1` are pre-releases; `v0.1.2` is a full release (see "Publish").
+agent-mesh publishes GitHub Releases built locally: CI runs the checks, not the release (see `CONTRIBUTING.md`). This file is the runbook. **Publishing is the maintainer's**: `scripts/release.sh` builds, checksums and signs; it never tags, uploads or creates a release. `v0.1.0` and `v0.1.1` are pre-releases; `v0.1.2` is a full release (see "Publish").
 
 ## Versioning
 

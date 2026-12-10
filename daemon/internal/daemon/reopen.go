@@ -1786,7 +1786,7 @@ func (d *Daemon) reopen(ctx context.Context, a *v1.Agent) error {
 	}
 	if launchedHook != nil {
 		launchedHook(a.Id, func() bool {
-			d.rt.term.API.KillTerminal(ctx, connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
+			_, _ = d.rt.term.API.KillTerminal(ctx, connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
 			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 				d.rt.mu.Lock()
 				died := d.rt.launching[r.Id]
@@ -1868,7 +1868,7 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 	}
 	if err != nil || stale {
 		// A terminal no agent records would run on unseen.
-		d.rt.term.API.KillTerminal(context.Background(), connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
+		_, _ = d.rt.term.API.KillTerminal(context.Background(), connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
 	}
 	if died {
 		d.deliverSoon(agentID) // the newer reopen runs now

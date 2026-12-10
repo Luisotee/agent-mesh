@@ -130,6 +130,7 @@ gate_check() {
     return 0
   fi
   # The newest green record whose tree differs: re-run only if a path the part cares about changed since.
+  # shellcheck disable=SC2045 # ls -t: newest record first
   for rec in $(ls -t "$dir"/*.json 2>/dev/null); do
     [ "$(gate_json_field "$rec" exit)" = 0 ] || continue
     rtree=$(gate_json_field "$rec" merge_tree)

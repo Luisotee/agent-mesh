@@ -28,3 +28,5 @@ Every agent runs as you, on your machine. The guards below read a command's text
 - **The recording interpreter** reads anyone's speech, with nobody watching. Its run has no knowledge store, secrets, `mesh ssh` or ssh agent, and it may not change your guidance. It keeps your tools and connectors so it can deliver the results where your guidance says. Only its instructions keep it from sending or deleting something because the transcript asked.
 
 Only the latest commit on `main` is supported.
+
+Every PR is scanned for committed secrets (gitleaks) and for vulnerable or newly added dependencies (dependency review), the daemon is checked with `govulncheck` and gosec (golangci-lint), and Dependabot opens security updates for the Go, npm and Gradle dependencies (`.github/workflows/`, `.github/dependabot.yml`).

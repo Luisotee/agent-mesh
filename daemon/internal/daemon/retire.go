@@ -851,7 +851,7 @@ func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree
 		return o
 	case gone:
 		// Git still lists it, and would not delete the branch of a worktree it lists.
-		git(ctx, repo, "worktree", "prune")
+		_, _ = git(ctx, repo, "worktree", "prune")
 		o.WorktreeRemoved = true
 		o.Reason = "its worktree was already gone"
 	case status != "":

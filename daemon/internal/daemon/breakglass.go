@@ -96,7 +96,7 @@ func (d *Daemon) writeBreakGlass(f *breakGlassFile) error {
 	if err := os.MkdirAll(d.paths.BreakGlass(), 0o700); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(f, "", "  ")
+	b, err := json.MarshalIndent(f, "", "  ") //nolint:gosec // G117: the key is written to the key file on purpose (mode 0600)
 	if err != nil {
 		return err
 	}

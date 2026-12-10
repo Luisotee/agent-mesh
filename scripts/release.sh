@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds agent-mesh's release archives locally (the repo runs no hosted CI): the daemon, the `mesh` CLI, the
+# Builds agent-mesh's release archives locally (by hand: CI runs the checks, not the release): the daemon, the `mesh` CLI, the
 # terminal host and the relay for linux and darwin (macOS), each on amd64 and arm64 (and all but the relay for windows/amd64, a
 # zip), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
 # With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's deb and AppImage,
@@ -65,7 +65,7 @@ host_arch() {
 }
 
 verify() {
-  local dir="$1" arch found=0
+  local dir="$1" arch
   [[ -f "$dir/SHA256SUMS" ]] || { echo "release.sh: $dir/SHA256SUMS is missing" >&2; exit 1; }
   check_sums "$dir" || { echo "release.sh: a checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
   local n os

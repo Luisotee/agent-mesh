@@ -114,15 +114,6 @@ var claudeWindowOrder = []claudeWindowMeta{
 	{key: "seven_day_sonnet", label: "seven-day Sonnet"},
 }
 
-func claudeWindowLabel(key string) string {
-	for _, w := range claudeWindowOrder {
-		if w.key == key {
-			return w.label
-		}
-	}
-	return key
-}
-
 // percentSetting reads a Percent setting, or def when it is unreadable.
 func (d *Daemon) percentSetting(r store.Reader, key string, def float64) float64 {
 	v, err := d.Setting(r, key)

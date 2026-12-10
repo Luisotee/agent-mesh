@@ -22,7 +22,7 @@ cleanup() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done   # only PIDs this script started
   # OpenCode 2's shared background service (fixed port 49374) that a lab command started, found by its HOME
   for p in $(ss -ltnp 2>/dev/null | grep ':49374 ' | grep -o 'pid=[0-9]*' | cut -d= -f2); do
-    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "HOME=$lab/home" && kill "$p" 2>/dev/null || true
+    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -x "HOME=$lab/home" >/dev/null && kill "$p" 2>/dev/null || true
   done
   sleep 1
   if [[ "${KEEP:-0}" == 1 ]]; then
@@ -48,7 +48,7 @@ for dir in data config cache state; do
 done
 echo "ok: OpenCode $(opencode --version) runs only under $lab"
 # the default shared service of OpenCode 2 listens on a fixed port: a lab one must never be left behind
-ss -ltnp 2>/dev/null | grep -q ':49374 ' && echo "note: something already listens on 49374 (not started by this script, left alone)"
+ss -ltnp 2>/dev/null | grep ':49374 ' >/dev/null && echo "note: something already listens on 49374 (not started by this script, left alone)"
 
 # a fake model: replies "ok from fake"; `SLOW` streams for 40 s, `LIMIT` answers with Go's usage-limit error,
 # `TOOL <name> <json>` calls a tool

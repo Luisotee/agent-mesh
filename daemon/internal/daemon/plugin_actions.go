@@ -220,7 +220,7 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 	}
 	out := &v1.RemovePluginResponse{Name: name}
 	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
-		os.Rename(tomb, dir) // put it back: nothing was removed
+		_ = os.Rename(tomb, dir) // put it back: nothing was removed
 		return nil, err
 	}
 	if err := os.RemoveAll(tomb); err != nil {

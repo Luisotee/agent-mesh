@@ -1,0 +1,120 @@
+# The checks of every part, by the same scripts a developer runs (scripts/check.sh runs them for the parts a branch
+# touches): lint, format, generated code current and compile, no test suite (root CLAUDE.md, "The bar"). A part's job runs
+# only when the change can break it (scripts/gate-scope.sh, the same rule as locally), and everything runs on main or when
+# this file changes. The lint tools come from scripts/install-lint-tools.sh, pinned.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a PR stops the run it supersedes; a push to main always finishes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      daemon: ${{ steps.parts.outputs.daemon }}
+      desktop: ${{ steps.parts.outputs.desktop }}
+      android: ${{ steps.parts.outputs.android }}
+    steps:
+      # The whole history: gate-scope.sh diffs against the merge base with origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: parts
+        run: |
+          # A change to this workflow can break any part: run them all.
+          if scripts/gate-scope.sh files | grep -x '.github/workflows/ci.yml' >/dev/null; then export GATES_SCOPE=full; fi
+          parts=$(scripts/gate-scope.sh parts)
+          echo "parts to check: ${parts//$'\n'/ }"
+          for p in daemon desktop android; do
+            if grep -x "$p" <<<"$parts" >/dev/null; then echo "$p=true" >> "$GITHUB_OUTPUT"; else echo "$p=false" >> "$GITHUB_OUTPUT"; fi
+          done
+
+  daemon:
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The whole history: `buf breaking` compares against origin/main, and gitleaks scans the branch's commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+        with:
+          version: 1.75.0
+          github_token: ${{ github.token }}
+      - run: scripts/install-lint-tools.sh
+      - run: daemon/scripts/check.sh
+
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # `pnpm gen` runs buf; desktop/package.json has no packageManager field, so the pnpm version is named here (pnpm 11,
+      # CONTRIBUTING.md).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+        with:
+          version: 1.75.0
+          github_token: ${{ github.token }}
+      - run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: shellcheck
+      - run: desktop/scripts/check.sh
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The check wants the toolchain android/scripts/setup.sh puts under ~/.local/opt (the SDK, JDK 21, Gradle and its
+      # home): the runner runs that script and keeps its result between runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/opt
+          key: android-opt-${{ hashFiles('android/scripts/setup.sh', 'android/gradle/**', 'android/**/*.gradle.kts') }}
+          restore-keys: android-opt-
+      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+        with:
+          version: 1.75.0
+          github_token: ${{ github.token }}
+      - run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: shellcheck
+      - run: android/scripts/setup.sh
+      - run: android/scripts/check.sh

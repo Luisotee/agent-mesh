@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The check for android/ (the repo runs no hosted CI): generated code up to date and the Kotlin of the app compiles
+# The check for android/ (CI runs this same script, .github/workflows/ci.yml): generated code up to date and the Kotlin of the app compiles
 # (debug). It runs no test, no Android lint and builds no APK: the JVM suites are deprecated (android/CLAUDE.md, "The old
 # suites"), and the test sources are not compiled. No emulator is needed.
 #
@@ -32,6 +32,9 @@ fi
 
 step "compile (debug Kotlin, no test sources)"
 ./gradlew --no-daemon compileDebugKotlin
+
+step "shellcheck"
+"$repo/scripts/lint-shell.sh" android
 
 gate_record_complete # every check passed: only now may the done marker and the record say so
 echo

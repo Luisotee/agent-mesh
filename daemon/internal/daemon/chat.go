@@ -508,7 +508,7 @@ func sameLine(box, want string) bool {
 // clearInputTries times (20 lines). false: it still holds text, or has none to read.
 func (d *Daemon) clearInputBox(ctx context.Context, a *v1.Agent) bool {
 	for try := 0; try < clearInputTries; try++ {
-		d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
+		_, _ = d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
 			Data: []byte("\x15")}))
 		time.Sleep(d.rt.cfg.DeliveryDelay)
 		switch d.readInputBox(context.WithoutCancel(ctx), a, "").GetBox() {

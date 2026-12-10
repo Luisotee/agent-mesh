@@ -286,7 +286,7 @@ func (d *Daemon) gradlePinned(ctx context.Context, home string, agents []*v1.Age
 				return nil
 			}
 			if e.Name() == "gradle-wrapper.properties" {
-				if b, err := os.ReadFile(p); err == nil {
+				if b, err := os.ReadFile(p); err == nil { //nolint:gosec // G122: only the file's text is read and matched against a regexp; nothing is written or followed
 					if m := gradleDistURL.FindSubmatch(b); m != nil {
 						pinned[string(m[1])] = true
 					}

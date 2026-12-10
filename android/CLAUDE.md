@@ -12,7 +12,7 @@ Run from `android/`.
 
 ```bash
 scripts/setup.sh                             # once: the SDK, the JDK, Gradle
-scripts/check.sh                             # the check: gen current, then compileDebugKotlin (no test, no test source, no lint, no APK)
+scripts/check.sh                             # the check (CI runs it too): gen current, then compileDebugKotlin, shellcheck of android/scripts (no test, no test source, no Android lint, no APK)
 GATES_SCOPE=full scripts/check.sh            # even when the change cannot break the Android part (the root `scripts/gate-scope.sh` skips it otherwise)
 SHOTS=1 ./gradlew testDebugUnitTest --tests '*.ShotsTest'   # the screenshots (off in every Gradle test run)
 scripts/gen.sh                               # after a .proto change: regenerate app/src/gen

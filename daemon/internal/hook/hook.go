@@ -424,7 +424,7 @@ func drain(p statedir.Paths, agent string, send func(*v1.ReportHookRequest) erro
 		}
 		req := &v1.ReportHookRequest{}
 		if err := protojson.Unmarshal(b, req); err != nil {
-			os.Rename(path, path+".bad")
+			_ = os.Rename(path, path+".bad")
 			continue
 		}
 		if err := send(req); err != nil && Retryable(err) {
@@ -438,10 +438,10 @@ func drain(p statedir.Paths, agent string, send func(*v1.ReportHookRequest) erro
 			}
 			tries++
 			if tries < MaxAttempts || now().Sub(first) < MaxAge {
-				fsutil.WriteAtomic(path+".tries", []byte(fmt.Sprintf("%d %d", tries, first.Unix())), 0o600)
+				_ = fsutil.WriteAtomic(path+".tries", []byte(fmt.Sprintf("%d %d", tries, first.Unix())), 0o600)
 				return err
 			}
-			os.Rename(path, path+".bad")
+			_ = os.Rename(path, path+".bad")
 			os.Remove(path + ".tries")
 			if dropped != nil {
 				dropped(req, err)

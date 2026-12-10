@@ -97,7 +97,7 @@ func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
 		}
 		emptied = fi.Mode().Perm() | 0o700
 	}
-	git(ctx, p.Repo, "worktree", "prune")
+	_, _ = git(ctx, p.Repo, "worktree", "prune")
 	d.dropPeerFences(ctx, p.Worktree, false) // a record of a checkout that is gone: its quarantine is of no use
 	at := p.Seen
 	if at == "" {
@@ -105,7 +105,7 @@ func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
 	}
 	if _, err := addWorktree(ctx, p.Repo, "--detach", "--force", p.Worktree, at); err != nil {
 		if emptied != 0 {
-			os.Mkdir(p.Worktree, emptied)
+			_ = os.Mkdir(p.Worktree, emptied)
 		}
 		return fmt.Errorf("making %s's worktree: %w", p.Name, err)
 	}
@@ -317,7 +317,7 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 	})
 	if err != nil {
 		if madeWorktree {
-			git(ctx, clone, "worktree", "remove", "--force", p.Worktree)
+			_, _ = git(ctx, clone, "worktree", "remove", "--force", p.Worktree)
 		}
 		if cloned {
 			os.RemoveAll(clone)
@@ -430,7 +430,7 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 		defer d.dropPeerFences(ctx, p.Worktree, false)
 		if _, err := git(ctx, p.Repo, "worktree", "remove", "--force", p.Worktree); err != nil {
 			os.RemoveAll(p.Worktree)
-			git(ctx, p.Repo, "worktree", "prune")
+			_, _ = git(ctx, p.Repo, "worktree", "prune")
 			if _, serr := os.Stat(p.Worktree); serr == nil {
 				return nil, fmt.Errorf("%s is removed from the registry, but its worktree %s could not be: %w", p.Name, p.Worktree, err)
 			}
@@ -587,7 +587,7 @@ func (d *Daemon) ImportPeers(ctx context.Context, req *connect.Request[v1.Import
 	})
 	if err != nil {
 		for _, p := range created {
-			git(ctx, p.Repo, "worktree", "remove", "--force", p.Worktree)
+			_, _ = git(ctx, p.Repo, "worktree", "remove", "--force", p.Worktree)
 		}
 		return nil, err
 	}
@@ -1121,7 +1121,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		agent = a
 	}
 	// What it was asked at, by whom and by which asker is the registry's from now on.
-	d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+	_ = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetPeer(p.Name)
 		if err != nil {
 			return err
@@ -1140,7 +1140,7 @@ func (d *Daemon) dropStoredTask(ctx context.Context, actor *v1.Actor, agentID, m
 	if msgID == "" {
 		return
 	}
-	d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+	_ = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		in, err := tx.Reader.Inbox(agentID, true)
 		if err != nil {
 			return err
