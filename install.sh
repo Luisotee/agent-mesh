@@ -70,18 +70,17 @@ link() { # link <target> <link-path>: replace an old symlink, refuse to clobber 
 }
 
 has() { command -v "$1" >/dev/null; }
-# use_systemctl: whether to drive the user's systemd units. Not with the system's own systemctl while HOME is not the
-# user's home: `systemctl --user` reaches the real user session whatever HOME says, so an install or `--uninstall` in a
-# temp HOME would stop the live daemon every agent runs under (it did, 2026-12-09). A systemctl elsewhere on PATH (a
-# test's stub) is used as before.
+# use_systemctl: whether to drive the user's systemd units. Not with a real systemctl while HOME is not the user's
+# home: `systemctl --user` reaches the real user session whatever HOME says, so an install or `--uninstall` in a temp
+# HOME would stop the live daemon every agent runs under (it did, 2026-12-09). A test's stub, a script, is still driven.
 use_systemctl() {
   has systemctl || return 1
   local real_home sc
   real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
-  sc=$(command -v systemctl)
-  if [[ -n "$real_home" && "$HOME" != "$real_home" && ( "$sc" == /usr/bin/* || "$sc" == /bin/* ) ]]; then
-    return 1
-  fi
+  [[ -n "$real_home" ]] || return 0
+  [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]] && return 0
+  sc=$(realpath "$(command -v systemctl)" 2>/dev/null || command -v systemctl)
+  [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
 }
 
 # Rewrite a rule file without the marked block, optionally appending a fresh one.

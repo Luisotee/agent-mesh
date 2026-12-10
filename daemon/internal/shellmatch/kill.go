@@ -96,8 +96,8 @@ func MatchLiveDaemonStop(cmdline string) string {
 
 // DaemonStopAdvice is what a refused stop of the live daemon tells the agent.
 func DaemonStopAdvice(what string) string {
-	return "refused (" + what + "): that is the live agent-mesh daemon every agent on this host runs under, and " +
-		"stopping it ends them all. A temp HOME does not isolate `systemctl --user`. For a live check start a dev meshd " +
+	return "refused: it " + what + ". Every agent on this host runs under the host's agent-mesh daemon, so stopping it " +
+		"(or the host) ends them all; a temp HOME does not isolate `systemctl --user`. For a live check start a dev meshd " +
 		"with a temp state dir of its own (daemon/README.md, \"Live checks\"); installing or upgrading the live daemon " +
 		"(./install.sh) is the user's or the root's."
 }

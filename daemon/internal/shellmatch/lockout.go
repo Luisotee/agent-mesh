@@ -27,22 +27,27 @@ func MatchHomeLockout(words []string) string {
 }
 
 func matchLockoutCommand(toks []string) string {
-	// The command word: past sudo, env and the like, variable assignments, and a shell's -c.
-	i := 0
+	// The command word: past sudo, env and the like with their options (`sudo -u root`, `timeout -s TERM 10`),
+	// variable assignments, and a shell with its options (`bash -lc`).
+	i, wrapper := 0, ""
+words:
 	for i < len(toks) {
 		t := filepath.Base(toks[i])
 		switch {
-		case lockoutPrefixes[t], strings.Contains(toks[i], "="), t == "-c", strings.HasPrefix(t, "-") && i > 0 && lockoutPrefixes[filepath.Base(toks[i-1])]:
-			i++
-			continue
-		case i > 0 && filepath.Base(toks[i-1]) == "timeout" && isDuration(t):
-			i++
-			continue
+		case lockoutPrefixes[t]:
+			wrapper = t
 		case t == "sh" || t == "bash" || t == "dash" || t == "zsh":
-			i++
-			continue
+			wrapper = "shell"
+		case strings.Contains(toks[i], "="):
+		case strings.HasPrefix(t, "-") && wrapper != "":
+			if valueFlags[wrapper][t] {
+				i++ // the option's value
+			}
+		case wrapper == "timeout" && isDuration(t):
+		default:
+			break words
 		}
-		break
+		i++
 	}
 	if i >= len(toks) {
 		return ""
@@ -91,6 +96,17 @@ func matchLockoutCommand(toks []string) string {
 var lockoutPrefixes = map[string]bool{
 	"sudo": true, "doas": true, "env": true, "nohup": true, "exec": true, "command": true, "nice": true, "time": true,
 	"timeout": true, "setsid": true, "stdbuf": true,
+}
+
+// valueFlags are a wrapper's options that take the next word as their value (`sudo -u root`, `timeout -s TERM`,
+// `timeout -k 5`, `nice -n 10`, `env -u VAR`). Words are lower-cased by then.
+var valueFlags = map[string]map[string]bool{
+	"sudo":    {"-u": true, "-g": true, "-p": true, "-r": true, "-t": true, "-d": true},
+	"doas":    {"-u": true},
+	"env":     {"-u": true},
+	"timeout": {"-s": true, "-k": true},
+	"nice":    {"-n": true},
+	"stdbuf":  {"-i": true, "-o": true, "-e": true},
 }
 
 // lockoutVerbs stop a unit or a container, or keep it from starting again.
