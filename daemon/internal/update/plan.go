@@ -25,6 +25,9 @@ type Plan struct {
 	Exe   string `json:"exe"`
 	Lib   string `json:"lib"`
 	State string `json:"state"`
+	// Schema is the running build's database schema: a rollback restores the pre-upgrade database only when the new
+	// build migrated it past this.
+	Schema int `json:"schema"`
 	// ServiceDir is "systemd" or "launchd" on Unix, empty on Windows.
 	ServiceDir string `json:"service_dir,omitempty"`
 	// PriorInstance is the running daemon's instance id, so readiness can tell the new daemon from the old one.

@@ -149,6 +149,8 @@ func (d *Daemon) updateCheck(ctx context.Context, out *v1.UpdateDaemonResponse) 
 
 // recordCheck is the file half of a check, shared by the handler and the loop.
 func (d *Daemon) recordCheck(out *v1.UpdateDaemonResponse, rel *update.Release, err error) {
+	d.statusMu.Lock()
+	defer d.statusMu.Unlock()
 	st := update.LoadStatus(d.stateDir())
 	st.CheckedAt = d.now().UTC()
 	switch {
@@ -185,7 +187,13 @@ func (d *Daemon) releaseFor(ctx context.Context, tag string) (*update.Release, e
 		return rel, nil
 	}
 	includePre := d.settingBool(d.store.Read(ctx), "update.prereleases")
-	return update.FindRelease(ctx, update.HTTPClient(), tag, includePre)
+	found, err := update.FindRelease(ctx, update.HTTPClient(), tag, includePre)
+	if err == nil && found != nil {
+		d.updateCheckMu.Lock()
+		d.updateRel = found
+		d.updateCheckMu.Unlock()
+	}
+	return found, err
 }
 
 // updateAt is the local time an automatic install may start (`update.at`, HH:MM).
@@ -251,7 +259,7 @@ func (d *Daemon) startUpdate(rel *update.Release) error {
 	} else if goruntime.GOOS == "windows" {
 		serviceDir = ""
 	}
-	plan, err := update.NewPlan(rel, Version, self, lib, state, serviceDir, d.instanceID)
+	plan, err := update.NewPlan(rel, Version, self, lib, state, serviceDir, d.instanceID, store.SchemaVersion())
 	if err != nil {
 		return err
 	}
@@ -263,9 +271,7 @@ func (d *Daemon) startUpdate(rel *update.Release) error {
 		_ = os.Remove(planPath)
 		return err
 	}
-	st := update.LoadStatus(state)
-	st.AttemptedDay = d.now().Format("2006-01-02")
-	_ = update.SaveStatus(state, st)
+	d.markAttempted()
 	d.log.Info("update started", "version", rel.Tag, "helper", helper)
 	return nil
 }
@@ -302,6 +308,7 @@ func (d *Daemon) reconcileUpdate() {
 	resPath := filepath.Join(update.Dir(state), "result.json")
 	var res update.Result
 	if err := update.ReadJSON(resPath, &res); err == nil {
+		d.statusMu.Lock()
 		st := update.LoadStatus(state)
 		switch {
 		case res.OK:
@@ -312,6 +319,7 @@ func (d *Daemon) reconcileUpdate() {
 			st.LastError = res.Error
 		}
 		_ = update.SaveStatus(state, st)
+		d.statusMu.Unlock()
 		_ = os.Remove(resPath)
 		d.log.Info("update result", "version", res.Version, "ok", res.OK, "rolled_back", res.RolledBack, "error", res.Error)
 	}
@@ -389,7 +397,7 @@ func (d *Daemon) automaticUpdate(ctx context.Context, st update.Status, now time
 	if d.now().Sub(d.startedAt) < 10*time.Minute {
 		return // let the agents a machine restart lost resume first
 	}
-	if !atOrAfter(now, d.updateAt(ctx)) {
+	if !inUpdateWindow(now, d.updateAt(ctx)) {
 		return
 	}
 	if d.agentsWorking(ctx) {
@@ -398,18 +406,46 @@ func (d *Daemon) automaticUpdate(ctx context.Context, st update.Status, now time
 	rel, err := d.releaseFor(ctx, st.Latest)
 	if err != nil {
 		d.log.Warn("update: release lookup", "version", st.Latest, "error", err)
+		d.markAttemptFailed(err)
 		return
 	}
 	if err := d.startUpdate(rel); err != nil {
 		d.log.Warn("update: start", "version", rel.Tag, "error", err)
+		d.markAttemptFailed(err)
 	}
 }
 
-// atOrAfter says whether the local clock is past "HH:MM".
-func atOrAfter(now time.Time, hhmm string) bool {
+// markAttempted records today's automatic attempt. startUpdate calls it on success; a failed lookup or start calls
+// markAttemptFailed, so a day with a failed attempt is not retried every 30 seconds.
+func (d *Daemon) markAttempted() {
+	d.statusMu.Lock()
+	defer d.statusMu.Unlock()
+	st := update.LoadStatus(d.stateDir())
+	st.AttemptedDay = d.now().Format("2006-01-02")
+	_ = update.SaveStatus(d.stateDir(), st)
+}
+
+func (d *Daemon) markAttemptFailed(err error) {
+	d.statusMu.Lock()
+	defer d.statusMu.Unlock()
+	st := update.LoadStatus(d.stateDir())
+	st.AttemptedDay = d.now().Format("2006-01-02")
+	st.LastError = err.Error()
+	_ = update.SaveStatus(d.stateDir(), st)
+}
+
+// inUpdateWindow says whether the local clock is inside the two hours after "HH:MM". The window alone decides: a
+// daemon restarted at 15:00 does not install then just because 03:00 has passed.
+func inUpdateWindow(now time.Time, hhmm string) bool {
 	var hh, mm int
 	if _, err := fmt.Sscanf(hhmm, "%d:%d", &hh, &mm); err != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 {
 		hh, mm = 3, 0
 	}
-	return now.Hour() > hh || (now.Hour() == hh && now.Minute() >= mm)
+	start := hh*60 + mm
+	end := start + 120
+	cur := now.Hour()*60 + now.Minute()
+	if end < 1440 {
+		return cur >= start && cur < end
+	}
+	return cur >= start || cur < end-1440
 }

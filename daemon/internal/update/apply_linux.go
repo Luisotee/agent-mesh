@@ -86,7 +86,11 @@ func restoreService(p Plan, prev string, logf func(string, ...any)) error {
 	return nil
 }
 
-func stopServiceForRestore(p Plan, logf func(string, ...any)) {}
+func stopServiceForRestore(p Plan, logf func(string, ...any)) {
+	if out, err := exec.Command("systemctl", "--user", "stop", "agent-mesh.service").CombinedOutput(); err != nil {
+		logf("systemctl --user stop agent-mesh.service: %v: %s", err, out)
+	}
+}
 
 func restartService(p Plan, logf func(string, ...any)) error {
 	if err := exec.Command("systemctl", "--user", "daemon-reload").Run(); err != nil {

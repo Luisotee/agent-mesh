@@ -37,7 +37,7 @@ func SaveStatus(state string, st Status) error {
 }
 
 // NewPlan is what the daemon hands the applier for one release.
-func NewPlan(rel *Release, current, exe, lib, state, serviceDir, priorInstance string) (Plan, error) {
+func NewPlan(rel *Release, current, exe, lib, state, serviceDir, priorInstance string, schema int) (Plan, error) {
 	archive, err := rel.AssetFor(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return Plan{}, err
@@ -64,6 +64,7 @@ func NewPlan(rel *Release, current, exe, lib, state, serviceDir, priorInstance s
 		Exe:           exe,
 		Lib:           lib,
 		State:         state,
+		Schema:        schema,
 		ServiceDir:    serviceDir,
 		PriorInstance: priorInstance,
 	}, nil

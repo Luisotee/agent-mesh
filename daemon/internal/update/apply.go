@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
@@ -26,6 +27,10 @@ func Apply(planPath string) error {
 	if err := ReadJSON(planPath, &p); err != nil {
 		_ = os.Remove(planPath)
 		return err
+	}
+	started := time.Now()
+	if info, statErr := os.Stat(planPath); statErr == nil {
+		started = info.ModTime()
 	}
 	dir := Dir(p.State)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -80,14 +85,30 @@ func Apply(planPath string) error {
 		installErr = waitVersion(p.State, p.Version, p.PriorInstance, 90*time.Second)
 	}
 	if installErr != nil {
+		stopServiceForRestore(p, logf)
+		moved, dbBackup := databaseMoved(p, started)
+		if moved && dbBackup == "" {
+			// The new build migrated the database past what the old one knows and left no pre-upgrade copy: keeping
+			// the new files is the only state an old build could not open, so keep them rather than leave no daemon.
+			logf("database moved to a newer schema and no pre-upgrade backup was found; keeping %s", p.Version)
+			if rerr := restartService(p, logf); rerr != nil {
+				logf("restart %s: %v", p.Version, rerr)
+			}
+			res.Message = fmt.Sprintf("kept %s: %v; its database schema is newer than %s and no pre-upgrade backup was found", p.Version, installErr, p.Current)
+			return fail(fmt.Errorf("%v; kept the new release because its database schema is newer and no backup exists", installErr), false)
+		}
 		logf("install failed: %v; rolling back to %s", installErr, p.Current)
-		if err := rollback(p, prev, logf); err != nil {
+		if err := rollback(p, prev, dbBackup, logf); err != nil {
 			return fail(fmt.Errorf("%v; rollback failed: %w", installErr, err), false)
 		}
 		if err := waitVersion(p.State, p.Current, "", 90*time.Second); err != nil {
 			return fail(fmt.Errorf("%v; rolled back but the old daemon did not answer: %w", installErr, err), true)
 		}
 		res.Message = fmt.Sprintf("rolled back to %s: %v", p.Current, installErr)
+		if moved {
+			res.Message += "; restored the pre-upgrade database"
+		}
+		res.Message += "; the terminal host was left running its current program"
 		return fail(installErr, true)
 	}
 	_ = os.RemoveAll(staging)
@@ -182,7 +203,7 @@ func waitVersion(state, want, notInstance string, timeout time.Duration) error {
 	}
 }
 
-func rollback(p Plan, prev string, logf func(string, ...any)) error {
+func rollback(p Plan, prev, dbBackup string, logf func(string, ...any)) error {
 	if err := restoreService(p, prev, logf); err != nil {
 		logf("restore service files: %v", err)
 	}
@@ -196,9 +217,73 @@ func rollback(p Plan, prev string, logf func(string, ...any)) error {
 			return fmt.Errorf("restore %s: %w", part, err)
 		}
 	}
+	if dbBackup != "" {
+		if err := restoreDatabase(p, dbBackup, logf); err != nil {
+			return fmt.Errorf("restore the database: %w", err)
+		}
+	}
 	if err := restartService(p, logf); err != nil {
 		return err
 	}
+	logf("terminal host: not restarted (the installers leave it running its current program)")
+	return nil
+}
+
+// databaseMoved says whether the new build migrated the database past p.Schema, and the newest pre-upgrade backup if
+// one exists. The daemon is stopped before the backup is used.
+func databaseMoved(p Plan, since time.Time) (bool, string) {
+	if p.Schema <= 0 {
+		return false, ""
+	}
+	dbPath := filepath.Join(p.State, "meshd.db")
+	have, err := store.FileSchemaVersion(dbPath)
+	if err != nil {
+		// Unreadable is not proof the schema did not move: restore a pre-upgrade copy when one exists, so the old
+		// build can open the database.
+		return true, newestBackup(dbPath, since)
+	}
+	if have <= p.Schema {
+		return false, ""
+	}
+	return true, newestBackup(dbPath, since)
+}
+
+// newestBackup is the newest meshd.db.bak-v* copy in the state dir, or "".
+func newestBackup(dbPath string, since time.Time) string {
+	matches, _ := filepath.Glob(dbPath + ".bak-v*")
+	var newest string
+	var at time.Time
+	for _, m := range matches {
+		info, err := os.Stat(m)
+		if err != nil || info.ModTime().Before(since) {
+			continue
+		}
+		if newest == "" || info.ModTime().After(at) {
+			newest, at = m, info.ModTime()
+		}
+	}
+	return newest
+}
+
+// restoreDatabase puts a pre-upgrade copy back over the database with the daemon stopped, dropping the WAL files the
+// new build wrote beside it. The backup is kept.
+func restoreDatabase(p Plan, backup string, logf func(string, ...any)) error {
+	dbPath := filepath.Join(p.State, "meshd.db")
+	tmp := dbPath + ".restore-tmp"
+	if err := copyFile(backup, tmp, 0o600); err != nil {
+		return err
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		_ = os.Remove(dbPath + suffix)
+	}
+	if err := os.Rename(tmp, dbPath); err != nil {
+		_ = os.Remove(dbPath)
+		if err2 := os.Rename(tmp, dbPath); err2 != nil {
+			_ = os.Remove(tmp)
+			return err2
+		}
+	}
+	logf("restored the database from %s", backup)
 	return nil
 }
 

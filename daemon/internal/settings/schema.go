@@ -913,11 +913,11 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "push.allow_private_endpoints", Label: "Allow private push endpoints", Group: GroupNotifications, Advanced: true, Type: Bool, Default: false,
 			Summary: "let a device's push endpoint be on a loopback, private or link-local address (a ntfy on this host or the LAN); off, meshd pushes only to public addresses, so a paired device can't make it POST into this network; only the host's own device may change it"},
 		Leaf{Key: "update.auto", Label: "Update automatically", Group: GroupUpdates, Type: Bool, Default: true,
-			Summary: "install a newer signed release on this host by itself, once a day at the quiet hour and only while no agent works (`mesh update` installs on demand whatever this says; a dev or unmanaged build never updates)"},
+			Summary: "install a newer signed release on this host by itself, once a day in the two hours after the quiet hour and only while no agent works (`mesh update` installs on demand whatever this says; a dev or unmanaged build never updates)"},
 		Leaf{Key: "update.check_every", Label: "Check for a new release every", Group: GroupUpdates, Advanced: true, Type: Seconds, Default: 21600.0,
 			Summary: "seconds between checks of GitHub for a newer signed release (at least 300); 0 stops the automatic check"},
 		Leaf{Key: "update.at", Label: "Quiet hour for updates", Group: GroupUpdates, Type: String, Default: "03:00",
-			Validate: checkClock, Summary: "local time of day an automatic update may start, as HH:MM, once and only while no agent works"},
+			Validate: checkClock, Summary: "local time of day the automatic update window opens, as HH:MM; it lasts two hours, once a day and only while no agent works"},
 		Leaf{Key: "update.prereleases", Label: "Include prereleases", Group: GroupUpdates, Advanced: true, Type: Bool, Default: true,
 			Summary: "count a signed release marked prerelease as the newest version"},
 	)

@@ -173,6 +173,7 @@ type Daemon struct {
 	updateCheckMu  sync.Mutex // one GitHub check at a time; guards updateRel and updateChecking
 	updateChecking bool
 	updateRel      *update.Release
+	statusMu       sync.Mutex // every load-modify-save of update/status.json
 
 	setupMu      sync.Mutex // StartSetup, so two callers make one setup run
 	streamsMu    sync.Mutex
