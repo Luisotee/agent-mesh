@@ -79,9 +79,13 @@ export function HelperIcon({ hostId, agent: a, now, skew, side = 'right' }: { ho
 
 /** A row's helpers: one icon each, at the row's end. */
 export function HelperIcons({ hostId, helpers }: { hostId: string; helpers: Agent[] }) {
+  // Most rows have none: they keep no timer.
+  return helpers.length === 0 ? null : <HelperRow hostId={hostId} helpers={helpers} />
+}
+
+function HelperRow({ hostId, helpers }: { hostId: string; helpers: Agent[] }) {
   const now = useNow(15_000)
   const skew = useAppState((s) => s.hosts.find((h) => h.info.id === hostId)?.store.getState().clockSkewMs ?? 0)
-  if (helpers.length === 0) return null
   const shown = helpers.slice(0, MAX_ROW)
   return (
     <span role="group" aria-label="Reviewers and askers" className="mt-1 flex shrink-0 items-center">
