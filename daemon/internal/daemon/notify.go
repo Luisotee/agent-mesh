@@ -69,7 +69,8 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		switch ch.To {
 		case v1.AgentState_AGENT_STATE_NEEDS_INPUT:
 			n := at(notice.Input, a.Name+" needs you", "It is stopped at a prompt in its terminal.")
-			if asks := d.perms.asks(a.Id); asks != "" {
+			asks := d.perms.asks(a.Id)
+			if asks != "" {
 				n.Body = asks
 			}
 			if !mine {
@@ -96,16 +97,41 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 					if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
 						n.Body = asks
 					}
+					p.noteTypedPrompt(id)
 					p.announce(ctx, e, n)
 				})
 				return nil
 			}
-			return []*notice.Notice{n}
+			// The user's own agent: the quote is the state's detail, and nothing reads the screen in decide (it runs in
+			// the pusher, and a screen read waits for the terminal host). Without a detail it is read in the background.
+			if body != "" || asks != "" {
+				p.noteTypedPrompt(a.Id)
+				return []*notice.Notice{n}
+			}
+			id := a.Id
+			d.goBG(func() {
+				ctx, cancel := d.stopCtx()
+				defer cancel()
+				cur := d.getAgentOrNil(id)
+				if cur == nil || cur.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+					return
+				}
+				if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
+					n.Body = asks
+				} else if printed := d.screenPrinted(ctx, cur.TerminalId); printed != "" {
+					n.Body = printed
+				}
+				p.noteTypedPrompt(id)
+				p.announce(ctx, e, n)
+			})
+			return nil
 		case v1.AgentState_AGENT_STATE_LIMITED:
 			p.takeAnswerDue(a.Id) // the typed prompt's turn ended here, not in an answer
+			p.takeTypedPrompt(a.Id)
 			return []*notice.Notice{at(notice.Limited, a.Name+" hit its usage limit", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_ERROR:
 			p.takeAnswerDue(a.Id)
+			p.takeTypedPrompt(a.Id)
 			return []*notice.Notice{at(notice.Error, a.Name+" is in error", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_WORKING:
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
@@ -114,13 +140,21 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case v1.AgentState_AGENT_STATE_IDLE:
 			// Only a turn that ended: an agent coming up to its first prompt (STARTING) or back from unknown is no finish.
 			if ch.From != v1.AgentState_AGENT_STATE_WORKING {
+				p.takeTypedPrompt(a.Id) // a prompt taken without a turn that went on: no answer to tell
 				return nil
 			}
 			// The user's own prompt from an app ended its turn: this is the answer, whoever the agent is (a worker's turn
-			// after the user typed to it too). Said once, then forgotten.
+			// after the user typed to it too). Said once, then forgotten. A prompt the user was told of in the agent's
+			// own terminal is the other answer: the turn that took it went on, so say so (a device prompt is marked in
+			// the other map and wins here).
 			var out []*notice.Notice
-			if p.takeAnswerDue(a.Id) {
+			answered, typed := p.takeAnswerDue(a.Id), p.takeTypedPrompt(a.Id)
+			switch {
+			case answered:
 				out = append(out, &notice.Notice{Kind: notice.Answered, Title: a.Name + " answered you", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
+			case typed:
+				out = append(out, &notice.Notice{Kind: notice.Answered, Title: a.Name + " is going on",
+					Body: "The prompt it was at was answered; it went on with the work.", AgentID: a.Id, Tab: notice.TabTerminal, ForUser: true, Tag: a.Id})
 			}
 			switch {
 			case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
@@ -201,6 +235,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		x := pl.AgentExited
 		if a != nil {
 			p.takeAnswerDue(a.Id) // a turn that ends in an exit is no answer, and a later turn must not tell one
+			p.takeTypedPrompt(a.Id)
 		}
 		// The user stopping an agent isn't news.
 		if a == nil || x.Reason == "killed" {
@@ -269,6 +304,26 @@ func (p *pusher) takeAnswerDue(agentID string) bool {
 	defer p.answerMu.Unlock()
 	due := p.answerDue[agentID]
 	delete(p.answerDue, agentID)
+	return due
+}
+
+// noteTypedPrompt remembers that the user was told the agent stopped at a prompt in its own terminal: the turn that
+// takes it is the answer, and its end of turn tells the user so (`takeTypedPrompt`).
+func (p *pusher) noteTypedPrompt(agentID string) {
+	p.answerMu.Lock()
+	defer p.answerMu.Unlock()
+	if p.typedDue == nil {
+		p.typedDue = map[string]bool{}
+	}
+	p.typedDue[agentID] = true
+}
+
+// takeTypedPrompt says whether a prompt told from the agent's own terminal was taken since, and forgets it.
+func (p *pusher) takeTypedPrompt(agentID string) bool {
+	p.answerMu.Lock()
+	defer p.answerMu.Unlock()
+	due := p.typedDue[agentID]
+	delete(p.typedDue, agentID)
 	return due
 }
 

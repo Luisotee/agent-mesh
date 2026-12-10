@@ -193,8 +193,9 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 		holdEnd = waitUntil
 	}
 	// No deadline of its own: the hold is the full wait_max only if something the daemon can see would wake the
-	// agent (a background command of a Claude or OpenCode agent: its notification). A job started with `nohup … &` sends none,
-	// so a wait on one would sleep for wait_max after the job ended (a root slept 2 h 51 min on its finished gates).
+	// agent (a background command, a running subagent, a helper that has not reported: its notification). A job
+	// started with `nohup … &` sends none, so a wait on one would sleep for wait_max after the job ended (a root
+	// slept 2 h 51 min on its finished gates).
 	unseenHold := false
 	if !wait.IsZero() && waitUntil.IsZero() && w.after > 0 && w.after < waitMax && !now.Before(wait.Add(w.after)) && now.Before(holdEnd) && (w.visible == nil || !w.visible()) {
 		holdEnd, unseenHold = wait.Add(w.after), true
@@ -228,20 +229,64 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 
 // waitHold is what reportOwed asks about a declared wait that has no deadline: how long it holds when nothing
 // visible would wake the agent (`accountability.wait_unseen`; 0 is off), and whether something visible would
-// (visible reads the agent's terminal, so it is made once per check, before the write that acts on it).
+// (visible reads the agent's terminal, process table and conversation, so it is made once per check, before the
+// write that acts on it).
 type waitHold struct {
 	after   time.Duration
 	visible func() bool
 }
 
-// waitHoldFor is the question for one agent: a background command is visible only for a Claude or OpenCode agent's terminal.
+// waitHoldFor is the question for one agent: something the daemon can see would wake it (a background command, a
+// running subagent, a helper it started that has not reported yet), the terminal or conversation being read once.
 func (d *Daemon) waitHoldFor(ctx context.Context, a *v1.Agent, after time.Duration) waitHold {
 	var once sync.Once
 	var seen bool
 	return waitHold{after: after, visible: func() bool {
-		once.Do(func() { seen = d.backgroundWork(ctx, a) })
+		once.Do(func() { seen = d.visibleWork(ctx, a) })
 		return seen
 	}}
+}
+
+// helperRunning reports whether an agent has a helper it started that has not spoken yet: a live child of the
+// asker or reviewer role (`mesh spawn --role asker`) with no message from it since it started. A peer asker is not
+// one: the ask it answers is matched by openOwnAsk. A helper that reported and was given another job is not read
+// again (it spoke after its start); its parent's wait then rests on the helper's own word.
+func (d *Daemon) helperRunning(ctx context.Context, a *v1.Agent) bool {
+	r := d.store.Read(ctx)
+	agents, err := r.ListAgents(a.RunId)
+	if err != nil {
+		return false
+	}
+	var helpers []*v1.Agent
+	for _, c := range agents {
+		if c.ParentId == a.Id && !stopped(c) &&
+			(c.Role == v1.AgentRole_AGENT_ROLE_ASKER || c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER) {
+			helpers = append(helpers, c)
+		}
+	}
+	if len(helpers) == 0 {
+		return false
+	}
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return false
+	}
+	for _, c := range helpers {
+		spoke := false
+		for _, m := range msgs {
+			if foreignMsg(m) || m.From.GetId() != c.Id {
+				continue
+			}
+			if c.CreatedAt == nil || !m.CreatedAt.AsTime().Before(c.CreatedAt.AsTime()) {
+				spoke = true
+				break
+			}
+		}
+		if !spoke {
+			return true
+		}
+	}
+	return false
 }
 
 // waitTracker tells a wait that is over because its agent woke. An agent that declares a wait ends its turn, and
@@ -643,7 +688,7 @@ func unreadInstructions(r store.Reader, a *v1.Agent) error {
 // could have woken it: a job it started with `nohup … &` or `setsid` sends no notification when it ends.
 func waitNudge(name string) string {
 	return nudgeTag + " Your declared wait has run its course with no deadline of its own, and the daemon sees nothing under this terminal that would have woken you " +
-		"(a job ending wakes you only when the CLI notifies you of it: Claude Code's Bash `run_in_background` and Monitor do, a job started with `nohup … &` or `setsid` does not, and the other CLIs have no such notification). " +
+		"(a job ending wakes you only when the CLI notifies you of it: Claude Code's Bash `run_in_background`, Monitor and a finished subagent do, a job started with `nohup … &` or `setsid` does not, and the other CLIs have no such notification; a helper you started that has not reported yet is seen). " +
 		"If your job ended, run `mesh inbox`, then report: `mesh send parent --type done --body @$(mesh dir)/reports/" + name + ".md` (or `plan`, `question`, `failed`). " +
 		"If it still runs, check its log, then declare a fresh wait with a deadline: `mesh send parent --type wait --until <duration> --body \"<what>\"`."
 }
