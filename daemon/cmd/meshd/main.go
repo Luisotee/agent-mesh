@@ -157,6 +157,13 @@ func main() {
 			_ = os.Setenv("PATH", resolved)
 		}
 	}
+	// A relay address given by flag or environment wins; without one, meshd reads the relay settings, which may name
+	// the hosted relay. `--relay-url none` (or $AGENT_MESH_RELAY_URL=none) keeps this host off every relay. An open
+	// relay needs no token: the daemon proves its key and the relay asks for no bearer.
+	resolveHosted := true
+	if strings.EqualFold(strings.TrimSpace(*relayURL), "none") {
+		*relayURL, resolveHosted = "", false
+	}
 	var relaySecret string
 	if *relayURL != "" {
 		if *relayTokenFile != "" {
@@ -168,10 +175,6 @@ func main() {
 			}
 		} else {
 			relaySecret = relayTokenEnv
-		}
-		if relaySecret == "" {
-			fmt.Fprintln(os.Stderr, "meshd: --relay-url needs --relay-token-file, $AGENT_MESH_RELAY_TOKEN_FILE, or $AGENT_MESH_RELAY_TOKEN")
-			os.Exit(2)
 		}
 	}
 	var tn daemon.Tailnet
@@ -217,11 +220,12 @@ func main() {
 		WebDir:     *webDir,
 		Listen:     *listen,
 		Relay: daemon.RelayConfig{
-			URL:      *relayURL,
-			OldURL:   *relayOldURL,
-			TCP:      *relayTCP,
-			Token:    relaySecret,
-			HostName: *hostName,
+			URL:           *relayURL,
+			OldURL:        *relayOldURL,
+			TCP:           *relayTCP,
+			Token:         relaySecret,
+			HostName:      *hostName,
+			ResolveHosted: resolveHosted,
 		},
 		Tailnet:         tn,
 		TailnetFromFlag: fromFlag,

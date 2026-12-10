@@ -65,6 +65,7 @@ Each line links to its doc.
 **Servers and machines**
 - **Servers managed for you.** A knowledge store of hosts, notes and sealed secrets; `mesh ssh` signs without agents seeing a key; `/server-audit` scans, ranks and proposes fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
 - **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run on one host starts workers on another; a break-glass key against lockout: [machines](docs/guide.md#more-than-one-machine).
+- **Works the moment you install.** A hosted relay carries your phones, desktop and the web client with no server of yours: encrypted, nothing stored, short logs ([privacy](docs/relay-privacy.md); turn it off or [self-host](docs/self-hosting.md) it).
 - **Disk housekeeping.** Idle worktrees, dependency folders and temp folders are removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
 - **A daemon that updates itself.** A released host checks for a signed release and installs it at a quiet hour, only when no agent is working, rolling back if it doesn't come back; `mesh update` or a button in the apps does it now: [updates](daemon/README.md#updates).
 - **Learn from peers.** `/find-peers` finds projects like yours, `/harvest-peers` asks them all for ideas and bugs: [peers](docs/guide.md#learn-from-projects-like-yours).
@@ -149,6 +150,7 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 - **Linux, WSL, macOS (not yet run on a Mac) and native Windows (after v0.1.2), and early.** v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
+- **Remote access is on by default:** a fresh daemon joins agent-mesh's hosted relay, so a phone or a browser pairs with no server of yours; it carries encrypted traffic it can't read, keeps nothing, and sees IPs, timing and volume ([privacy](docs/relay-privacy.md), or turn it off in Remote access settings).
 - **Bug reports are opt-in:** the setup agent asks. If you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh itself is filed here, redacted, under your `gh` login, at most 15 a day; off by default ([what is sent](docs/configuration.md#bug-reports)).
 
 ## Docs and contributing

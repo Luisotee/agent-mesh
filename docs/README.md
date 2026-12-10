@@ -6,7 +6,9 @@
 - [User guide](guide.md): what to ask for (change or ask about another repo, a backlog, reviews, peer projects, super projects, skills), autonomy, modes and quota, voice and recordings, schedules, remote machines, notifications, the desktop and Android apps, plugins.
 - [Configuration, costs and privacy](configuration.md): the mode and settings, your guidance and knowledge store, what it costs, what bug reports send.
 - [OpenCode 2](opencode-2.md): running 2.x beside 1.x, how to upgrade without breaking your 1.x sessions, and the risks.
-- [Relay](relay.md): reaching a host that has no open port.
+- [Relay](relay.md): reaching a host that has no open port, the hosted relay that works out of the box, and the public open-relay mode.
+- [Privacy and the hosted relay](relay-privacy.md): what the hosted relay carries and cannot read, what it keeps, and what it sees.
+- [Self-hosting](self-hosting.md): running your own relay and web client, and the HTTPS a browser needs.
 - [Releases](releases.md): building, signing and verifying a release.
 - [Google Play](play.md): the Android listing, Play App Signing, data safety, and the console steps.
 - [Privacy policy](privacy.md): the draft the Play listing links to, served on a luisotee.com subdomain.

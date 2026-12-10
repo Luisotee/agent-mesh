@@ -62,6 +62,7 @@ export function PairPanel({ host }: { host: HostRuntime }) {
 }
 
 function LocalPairPanel({ host }: { host: HostRuntime }) {
+  const app = useApp()
   const devices = useHostState(host, (s) => s.devices)
   const caps = useHostState(host, (s) => s.daemon?.capabilities ?? NONE)
   // A direct route is the --listen address, or the built-in Tailscale node (--tailscale) while it runs: a node that
@@ -139,6 +140,12 @@ function LocalPairPanel({ host }: { host: HostRuntime }) {
         <h1 className="text-base font-semibold">Pair a device with {host.info.name}</h1>
         <p className="text-xs text-muted-foreground">
           Make a one-time link for another app (a phone, another desktop). It works once and expires; whoever has it can pair until then, so treat it like a password.
+        </p>
+        <p className="text-xs text-muted-foreground" data-testid="relay-notice">
+          By default devices reach this host through agent-mesh's hosted relay: end-to-end encrypted, nothing stored, short logs; it can see IPs, timing and volume.{' '}
+          <button type="button" onClick={() => app.api.openExternal('https://github.com/Luisotee/agent-mesh/blob/main/docs/relay-privacy.md')} className="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">Privacy</button>
+          {' · '}
+          <button type="button" onClick={() => app.api.openExternal('https://github.com/Luisotee/agent-mesh/blob/main/docs/self-hosting.md')} className="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">Self-host it</button>
         </p>
       </header>
 

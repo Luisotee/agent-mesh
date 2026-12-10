@@ -93,6 +93,10 @@ func (p Paths) RedeemKey() string { return filepath.Join(p.Dir, "redeem.key") }
 // VAPIDKey is this host's application-server key for web push (RFC 8292): the private scalar, mode 0600.
 func (p Paths) VAPIDKey() string { return filepath.Join(p.Dir, "vapid.key") }
 
+// RelayClientKey is this host's key for its devices' relay tokens (an HMAC under it): a per-host secret, so a token
+// is unguessable even on an open relay that has no shared secret.
+func (p Paths) RelayClientKey() string { return filepath.Join(p.Dir, "relay-client.key") }
+
 // BreakGlass holds this host's break-glass ssh keys, one file per knowledge host (`mesh break-glass add`).
 func (p Paths) BreakGlass() string { return filepath.Join(p.Dir, "break-glass") }
 

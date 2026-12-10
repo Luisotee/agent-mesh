@@ -1,0 +1,29 @@
+# Privacy and the hosted relay
+
+An installed agent-mesh needs no server of your own: the daemon joins agent-mesh's hosted relay (`relay.agent-mesh.luisotee.com`), and the apps and the web client reach it through it ([relay.md](relay.md#the-hosted-relay)). This page is what that means for your data.
+
+## What the relay carries, and what it cannot read
+
+The relay moves encrypted bytes; the endpoints do the talking. An app and its daemon speak TLS inside the relay's tunnel, pinned to the host's own certificate, and the browser channel is encrypted the same way before it reaches the relay ([relay.md](relay.md)). So the relay forwards a stream it cannot open: not your agents, terminals, files, prompts, answers, settings or secrets.
+
+What it can read is the outside of the connection: the source address, the host id of the daemon, when a connection opened and closed, how many bytes crossed, and whether a registration or a token was refused.
+
+## What it keeps
+
+- **In memory, while it runs:** which host id belongs to which daemon key, and the connections open right now. There is no database, no account and no message store; a restart forgets all of it.
+- **Logs, for debugging only and for a short time:** the refusals and failures above, with the source address, the host id, the request path and a status code. No request or response body, no terminal output, no file, no prompt.
+
+The hosted site serves the web client's static files; it has no account and stores nothing about you. Serving a page, like any site, shows it the browser's address and the time.
+
+## What is not the relay's
+
+- **Push notifications** go from your daemon straight to the browser's push service with VAPID keys the daemon holds, never through the relay; the push service is the same one every web app on that browser uses. On Android they go through UnifiedPush and your own notification app (or ntfy.sh), not through agent-mesh.
+- **Bug reports** are separate, opt-in and redacted: they go to GitHub through your own `gh` login only if you turn them on ([configuration.md](configuration.md#bug-reports)).
+
+## Your own routes
+
+A direct `--listen` address and the built-in Tailscale node bypass the relay completely. To carry remote access yourself, run your own relay: it is the same `mesh-relay` binary, with the same encryption, and one setting points the daemon at it ([self-hosting.md](self-hosting.md)). `mesh set --key relay.hosted --value false` turns the hosted relay off for a host while direct and tailnet routes keep working.
+
+## What the relay does not protect against
+
+Encryption hides the traffic, not the endpoints: a device token or a pairing link is enough to act as that device or to pair a new one, so treat both like passwords and revoke what you no longer use (`mesh devices`, `mesh revoke-device`). Metadata is still metadata: someone watching the relay sees that a host and a device talk, and how much, even without knowing what they say.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -116,11 +117,12 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 	return connect.NewResponse(out), err
 }
 
-// changeSetting stores or drops a setting's override and records the event. value nil means reset.
-func (d *Daemon) changeSetting(t *store.Tx, l settings.Leaf, value any, reset bool) (*v1.Setting, error) {
+// changeSetting stores or drops a setting's override and records the event. value nil means reset. It reports
+// whether the effective value changed, so a caller restarts the daemon only for a real change.
+func (d *Daemon) changeSetting(t *store.Tx, l settings.Leaf, value any, reset bool) (*v1.Setting, bool, error) {
 	before, err := d.readSetting(t.Reader, l)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if reset {
 		err = t.DeleteSetting(l.Key)
@@ -131,21 +133,38 @@ func (d *Daemon) changeSetting(t *store.Tx, l settings.Leaf, value any, reset bo
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	after, err := d.readSetting(t.Reader, l)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if before.IsSet == after.IsSet && proto.Equal(before.Value, after.Value) {
-		return after, nil // nothing changed (the same value again, or a reset of a setting nobody set): no event
+		return after, false, nil // nothing changed (the same value again, or a reset of a setting nobody set): no event
 	}
 	// Global: no run, so every subscriber gets it.
 	if _, err := t.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{
 		Key: l.Key, Value: after.Value, Previous: before.Value, ToDefault: reset}}}); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return after, nil
+	return after, true, nil
+}
+
+// restartForSetting restarts meshd after a setting marked Restart changed, so a relay or tailnet change takes
+// effect. Without a service manager behind it (d.cfg.Restart nil) the value is saved and the leaf's schema says
+// Restart: the screens show the change as needing a restart.
+func (d *Daemon) restartForSetting(l settings.Leaf, changed, replayed bool) {
+	if !changed || !l.Restart {
+		return
+	}
+	if d.cfg.Restart == nil {
+		d.log.Info("setting saved; meshd restarts to apply it", "key", l.Key)
+		return
+	}
+	// Only once the write has committed, and never for a replay of an applied request.
+	if !replayed {
+		time.AfterFunc(restartDelay, d.cfg.Restart)
+	}
 }
 
 // SetSetting sets a setting to a value that fits its schema.
@@ -165,11 +184,16 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return nil, invalid("%v", err)
 	}
 	out := &v1.SetSettingResponse{}
-	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
+	var changed bool
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
-		out.Setting, err = d.changeSetting(t, l, v, false)
+		out.Setting, changed, err = d.changeSetting(t, l, v, false)
 		return err
 	})
+	if err == nil {
+		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
+		d.restartForSetting(l, changed, replayed)
+	}
 	if err == nil && l.Key == "knowledge.home" {
 		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
 		d.removeKnowledgeCache()
@@ -188,11 +212,15 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		return nil, err
 	}
 	out := &v1.ResetSettingResponse{}
-	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceResetSettingProcedure, out, func(t *store.Tx) error {
+	var changed bool
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceResetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
-		out.Setting, err = d.changeSetting(t, l, nil, true)
+		out.Setting, changed, err = d.changeSetting(t, l, nil, true)
 		return err
 	})
+	if err == nil {
+		d.restartForSetting(l, changed, replayed)
+	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
@@ -205,6 +233,12 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 var hostOnlySettings = map[string]bool{
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
 	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go): an agent that could set it could pick what runs on the user's click
+	// Where this host's apps connect from, and over which relay: a paired device that could point it elsewhere would
+	// steer the user's traffic (and the relay tokens with it) to a relay of its own, and one could take the host off
+	// the relay the user chose.
+	"relay.hosted": true,
+	"relay.url":    true,
+	"relay.tcp":    true,
 }
 
 // agentBarredSettings may be changed by a device (the user) but never by an agent: each decides what an agent may do to the

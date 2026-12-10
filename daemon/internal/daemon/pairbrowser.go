@@ -40,8 +40,13 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 		return nil, denied("only the host's own device or a paired device may sign a browser in")
 	}
 	relayURL := strings.TrimSpace(d.cfg.Relay.URL)
-	if relayURL == "" || d.cfg.Relay.Token == "" || d.relay == nil {
+	if relayURL == "" || d.relay == nil {
 		return nil, failedPrecondition("signing a browser in needs a relay: start meshd with --relay-url (the browser reaches this host only through it)")
+	}
+	// The browser's relay token comes from the host's own key, so it works on a relay that has no shared secret.
+	relayHostKey, err := d.relayClientKey()
+	if err != nil {
+		return nil, failedPrecondition("couldn't read this host's relay client key: %v", err)
 	}
 	if !d.relay.Online() {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this host is not connected to its relay right now: retry once it is"))
@@ -95,7 +100,7 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			Token:            tok,
 			RelayURL:         relayURL,
 			RelayTCP:         d.cfg.Relay.TCP,
-			RelayClientToken: relay.DeviceToken(d.cfg.Relay.Token, d.daemonID, devID),
+			RelayClientToken: d.relayDeviceToken(relayHostKey, relayURL, devID),
 			DeviceName:       name,
 		})
 		if err != nil {
@@ -124,10 +129,16 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 		out.HostId = d.daemonID
 		out.HostName = d.hostName
 		out.ExpiresAt = tsOf(exp)
+		page := ""
 		if pub, _ := d.Setting(tx.Reader, "web.public_url"); pub != nil {
-			if s, _ := pub.(string); s != "" {
-				out.Url = pairing.WebSignInURL(s, code, relayURL)
-			}
+			page, _ = pub.(string)
+		}
+		// With no page of the user's own, the hosted relay's page signs the browser in: the same no-setup default.
+		if page == "" && strings.TrimRight(relayURL, "/") == relay.HostedRelayURL {
+			page = relay.HostedWebURL
+		}
+		if page != "" {
+			out.Url = pairing.WebSignInURL(page, code, relayURL)
 		}
 		return nil
 	}, redact)

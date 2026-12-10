@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -306,10 +307,34 @@ func (c *wsStreamConn) SetWriteDeadline(t time.Time) error {
 // Splice copies bytes bidirectionally between a and b until either side closes or ctx is canceled, then
 // closes both connections and waits for both copy goroutines to finish.
 func Splice(ctx context.Context, a, b net.Conn) {
+	SpliceWithOptions(ctx, a, b, SpliceOptions{})
+}
+
+// SpliceOptions tunes a splice. The zero value is Splice's behaviour.
+type SpliceOptions struct {
+	// IdleTimeout closes both connections when no bytes moved in either direction for this long (0: never). Open
+	// mode sets it so an idle tunnel cannot hold a stream open for free.
+	IdleTimeout time.Duration
+	// Bucket, shared by one host's streams, throttles the bytes written (nil: no cap).
+	Bucket *tokenBucket
+}
+
+// SpliceWithOptions is Splice with opt's idle cut and bandwidth budget.
+func SpliceWithOptions(ctx context.Context, a, b net.Conn, opt SpliceOptions) {
+	var last atomic.Int64
+	last.Store(time.Now().UnixNano())
 	done := make(chan struct{}, 2)
 	copyOne := func(dst, src net.Conn) {
 		buf := make([]byte, 32*1024)
-		_, _ = io.CopyBuffer(dst, src, buf)
+		var r io.Reader = src
+		if opt.IdleTimeout > 0 {
+			r = idleReader{r: src, last: &last}
+		}
+		var w io.Writer = dst
+		if opt.Bucket != nil {
+			w = &throttledWriter{dst: dst, bucket: opt.Bucket}
+		}
+		_, _ = io.CopyBuffer(w, r, buf)
 		// Close both sides when one direction ends so the reverse io.Copy unblocks cleanly over WS/TLS.
 		_ = dst.Close()
 		_ = src.Close()
@@ -324,8 +349,79 @@ func Splice(ctx context.Context, a, b net.Conn) {
 	})
 	defer stop()
 
+	if opt.IdleTimeout > 0 {
+		idle := make(chan struct{})
+		defer close(idle)
+		go func() {
+			tick := opt.IdleTimeout / 4
+			if tick < time.Second {
+				tick = time.Second
+			}
+			if tick > time.Minute {
+				tick = time.Minute
+			}
+			t := time.NewTicker(tick)
+			defer t.Stop()
+			for {
+				select {
+				case <-idle:
+					return
+				case <-t.C:
+					if time.Since(time.Unix(0, last.Load())) >= opt.IdleTimeout {
+						_ = a.Close()
+						_ = b.Close()
+						return
+					}
+				}
+			}
+		}()
+	}
+
 	<-done
 	<-done
+}
+
+// idleReader records the time of the last bytes read, for SpliceWithOptions' idle cut.
+type idleReader struct {
+	r    io.Reader
+	last *atomic.Int64
+}
+
+func (r idleReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if n > 0 {
+		r.last.Store(time.Now().UnixNano())
+	}
+	return n, err
+}
+
+// throttledWriter writes through bucket, waiting for budget first. It hands the bucket chunks, not one large buffer,
+// so a single big write does not reserve a minute of budget at once.
+type throttledWriter struct {
+	dst    net.Conn
+	bucket *tokenBucket
+}
+
+func (w *throttledWriter) Write(p []byte) (int, error) {
+	written := 0
+	for written < len(p) {
+		n := len(p) - written
+		if n > 32*1024 {
+			n = 32 * 1024
+		}
+		if wait := w.bucket.reserve(n); wait > 0 {
+			time.Sleep(wait)
+		}
+		m, err := w.dst.Write(p[written : written+n])
+		written += m
+		if err != nil {
+			return written, err
+		}
+		if m == 0 {
+			break
+		}
+	}
+	return written, nil
 }
 
 // prefixConn replays bytes read alongside the handshake preamble before delegating to the underlying Conn.

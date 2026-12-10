@@ -318,7 +318,7 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 		if knowledgeHome {
 			// By the record id, never the name: a ref is looked up as an id first (hostByRef), so a name that is
 			// another host's id would point the home at that host instead of the one the user approved.
-			if _, err := d.changeSetting(t, homeLeaf, h.Id, false); err != nil {
+			if _, _, err := d.changeSetting(t, homeLeaf, h.Id, false); err != nil {
 				return err
 			}
 		}

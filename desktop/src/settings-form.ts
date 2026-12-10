@@ -102,7 +102,7 @@ function autoOrNumber(type: string): boolean {
 }
 
 /** The groups of the settings screen, in its order (the daemon's `settings.Groups`); a setting of a group not listed here goes last, under "Other". */
-export const GROUPS = ['Appearance', 'Notifications', 'Shortcuts', 'Agents and models', 'Reviews', 'Projects and autonomy', 'Voice and recordings', 'Limits and quota', 'Delivery', 'Updates'] as const
+export const GROUPS = ['Appearance', 'Notifications', 'Shortcuts', 'Agents and models', 'Reviews', 'Projects and autonomy', 'Voice and recordings', 'Limits and quota', 'Delivery', 'Remote access', 'Updates'] as const
 export const OTHER_GROUP = 'Other'
 
 /** What the screen needs of a setting: its key and where it was set, and what the host's schema says of it. */

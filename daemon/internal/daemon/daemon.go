@@ -23,6 +23,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	relayv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/relay/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
@@ -62,10 +63,14 @@ type RelayConfig struct {
 	// still holding the old relay's address reach the host there, hear the new one in `Hello` and switch. It uses
 	// the same secret, so every device token stays valid. Drop it once they have (docs/relay.md, "Moving the relay").
 	OldURL string
-	// Token is the relay shared secret.
+	// Token is the relay shared secret. Empty with an open relay (the hosted one): the daemon then connects open.
 	Token string
 	// HostName is the readable host name advertised to the relay and paired devices (defaults to hostname).
 	HostName string
+	// ResolveHosted reads the relay from the settings when URL and TCP are both empty, and falls back to the hosted
+	// pair (settings relay.hosted, default true). meshd sets it unless it was given --relay-url none: a dev daemon
+	// that passed no relay flag stays offline.
+	ResolveHosted bool
 }
 
 // Config is how meshd is started.
@@ -209,6 +214,7 @@ type Daemon struct {
 	kstate          knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
 	secretKeyMu     sync.Mutex     // creating and reading the secrets key (secrets.go)
 	redeemKeyMu     sync.Mutex     // creating and reading the redeem key (pairing.go)
+	relayKeyMu      sync.Mutex     // creating and reading the per-host relay client key (pairing.go)
 	breakGlassMu    sync.Mutex     // this host's break-glass key files (breakglass.go)
 	breakGlassOpMu  sync.Mutex     // one break-glass add or remove at a time (breakglass.go)
 	breakGlassSetMu sync.Mutex     // on the home: one authorized_keys edit at a time (breakglass.go)
@@ -298,6 +304,9 @@ func New(cfg Config) (*Daemon, error) {
 	if d.daemonID, err = d.loadDaemonID(); err != nil {
 		return nil, err
 	}
+	if err := d.resolveRelay(context.Background()); err != nil {
+		return nil, fmt.Errorf("relay settings: %w", err)
+	}
 	d.hostName = strings.TrimSpace(cfg.Relay.HostName)
 	if d.hostName == "" {
 		if hn, err := os.Hostname(); err == nil && hn != "" {
@@ -312,7 +321,7 @@ func New(cfg Config) (*Daemon, error) {
 	if cfg.Listen != "" {
 		d.capabilities = append(d.capabilities, "tls")
 	}
-	if cfg.Relay.URL != "" {
+	if d.cfg.Relay.URL != "" {
 		// The TLS key proves to the relay that this daemon owns its host id (docs/relay.md, "Binding a host id to
 		// its daemon").
 		var signer crypto.Signer
@@ -320,28 +329,30 @@ func New(cfg Config) (*Daemon, error) {
 			signer, _ = d.tlsCfg.Certificates[0].PrivateKey.(crypto.Signer)
 		}
 		d.relay, err = relay.NewConnector(relay.ConnectorConfig{
-			RelayURL:      cfg.Relay.URL,
-			Secret:        cfg.Relay.Token,
+			RelayURL:      d.cfg.Relay.URL,
+			Secret:        d.cfg.Relay.Token,
+			Open:          d.cfg.Relay.Token == "",
 			HostID:        d.daemonID,
 			HostName:      d.hostName,
 			DaemonVersion: Version,
 			Logger:        d.log,
-			ClientTokens:  d.relayClientTokens,
+			ClientTokens:  func() ([]*relayv1.ClientToken, error) { return d.relayClientTokens(d.cfg.Relay.URL) },
 			Signer:        signer,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("relay: %w", err)
 		}
 		d.capabilities = append(d.capabilities, "relay")
-		if cfg.Relay.OldURL != "" && cfg.Relay.OldURL != cfg.Relay.URL {
+		if d.cfg.Relay.OldURL != "" && d.cfg.Relay.OldURL != d.cfg.Relay.URL {
 			d.relayOld, err = relay.NewConnector(relay.ConnectorConfig{
-				RelayURL:      cfg.Relay.OldURL,
-				Secret:        cfg.Relay.Token,
+				RelayURL:      d.cfg.Relay.OldURL,
+				Secret:        d.cfg.Relay.Token,
+				Open:          d.cfg.Relay.Token == "",
 				HostID:        d.daemonID,
 				HostName:      d.hostName,
 				DaemonVersion: Version,
 				Logger:        d.log,
-				ClientTokens:  d.relayClientTokens,
+				ClientTokens:  func() ([]*relayv1.ClientToken, error) { return d.relayClientTokens(d.cfg.Relay.OldURL) },
 				Signer:        signer,
 			})
 			if err != nil {
@@ -359,6 +370,39 @@ func New(cfg Config) (*Daemon, error) {
 	d.syncRulesBlocks(context.Background()) // removes an older install's private-files block from the user's rules files
 	ok = true
 	return d, nil
+}
+
+// resolveRelay fills the relay from the settings when meshd was given no relay address: relay.url and relay.tcp,
+// or the hosted pair when both are empty and relay.hosted is on. A flag or environment address wins over both.
+func (d *Daemon) resolveRelay(ctx context.Context) error {
+	if !d.cfg.Relay.ResolveHosted {
+		return nil
+	}
+	if d.cfg.Relay.URL != "" || d.cfg.Relay.TCP != "" {
+		return nil
+	}
+	r := d.store.Read(ctx)
+	urlVal, err := d.Setting(r, "relay.url")
+	if err != nil {
+		return err
+	}
+	tcpVal, err := d.Setting(r, "relay.tcp")
+	if err != nil {
+		return err
+	}
+	url, _ := urlVal.(string)
+	tcp, _ := tcpVal.(string)
+	if url == "" && tcp == "" {
+		hostedVal, err := d.Setting(r, "relay.hosted")
+		if err != nil {
+			return err
+		}
+		if on, _ := hostedVal.(bool); on {
+			url, tcp = relay.HostedRelayURL, relay.HostedRelayTCP
+		}
+	}
+	d.cfg.Relay.URL, d.cfg.Relay.TCP = url, tcp
+	return nil
 }
 
 func (d *Daemon) loadDaemonID() (string, error) {
