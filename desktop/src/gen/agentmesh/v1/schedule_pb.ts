@@ -306,7 +306,7 @@ export type ScheduleTarget = Message<"agentmesh.v1.ScheduleTarget"> & {
   mcp: string[];
 
   /**
-   * Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+   * Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
    *
    * @generated from field: string reviews = 15;
    */
