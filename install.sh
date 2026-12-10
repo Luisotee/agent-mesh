@@ -311,11 +311,55 @@ release_name() { # release_name <mesh binary>: the version and stamped commit, a
   if [[ -n "$commit" ]]; then printf '%s-%s\n' "$version" "$commit"; else printf '%s\n' "$version"; fi
 }
 
-flip_current() { # flip_current <release name>: point current at releases/<name> (one rename where mv -T exists)
-  ln -s "releases/$1" "$CURRENT.new" || return 1
-  if mv -Tf "$CURRENT.new" "$CURRENT" 2>/dev/null; then return 0; fi
+flip_current() { # flip_current <release name>: point current at releases/<name> (one rename where the mv has -T or -h)
+  # A current.new left by an interrupted run is a link into the old release: ln would follow it and the flip would
+  # land inside that folder instead of replacing current.
+  rm -f "$CURRENT.new"
+  # With the stale link gone -s is enough; -n (GNU) / -h (BSD) keep ln from following one created in between.
+  if [[ "$MACOS" == 1 ]]; then ln -sh "releases/$1" "$CURRENT.new" || return 1
+  else ln -sn "releases/$1" "$CURRENT.new" || return 1; fi
+  if [[ "$MACOS" == 1 ]]; then
+    # BSD mv has -h (rename the link itself, don't follow it): still one rename, launchd never sees a gap.
+    mv -fh "$CURRENT.new" "$CURRENT" 2>/dev/null && return 0
+  elif mv -Tf "$CURRENT.new" "$CURRENT" 2>/dev/null; then
+    return 0
+  fi
   rm -f "$CURRENT"
   mv -f "$CURRENT.new" "$CURRENT"
+}
+
+release_in_use() { # release_in_use <release folder>: a process still runs from it or names its share (the terminals outlive updates)
+  local dir="$1" exe env
+  if [[ "$MACOS" == 1 ]]; then
+    # lsof lists the running binaries as open; -E adds each process's environment, where AGENT_MESH_SHARE sits.
+    if has lsof && lsof -n -w +D "$dir" >/dev/null 2>&1; then return 0; fi
+    has ps || return 0  # cannot tell: keep it
+    ps -A -E -ww -o args= 2>/dev/null | grep -F "$dir/" >/dev/null && return 0
+    return 1
+  fi
+  for exe in /proc/[0-9]*/exe; do
+    [[ "$(readlink "$exe" 2>/dev/null)" == "$dir"/* ]] && return 0
+  done
+  for env in /proc/[0-9]*/environ; do
+    # grep reads all of it (no -q): under pipefail an early exit would make tr's SIGPIPE the pipeline's status.
+    tr '\0' '\n' <"$env" 2>/dev/null | grep -F "$dir/" >/dev/null && return 0
+  done
+  return 1
+}
+
+prune_releases() { # prune_releases <keep>...: after a flip, drop the releases nothing runs from, besides the ones named
+  local keep=("$@") rel name k
+  [[ -d "$RELEASES" ]] || return 0
+  for rel in "$RELEASES"/*; do
+    [[ -d "$rel" ]] || continue
+    name="${rel##*/}"
+    for k in "${keep[@]}"; do [[ "$name" == "$k" ]] && continue 2; done
+    release_in_use "$rel" && continue
+    # Only what the install shipped goes: a user file kept in that release's share survives, and so does its folder.
+    rm -rf "${rel:?}/bin" "${rel:?}/web" "${rel:?}/rules"
+    remove_shipped "$rel/share"
+    rmdir "$rel" 2>/dev/null || true
+  done
 }
 
 unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own is too short to find claude or agy)
@@ -439,6 +483,9 @@ legacy_install() { # legacy_install <stage> <unit source folder>
   else
     systemd_install "$unit_src"
   fi
+  # Unbounded per-version copies (tokens included, in the share's user files) are what the applier refuses: keep the
+  # release now live and the one it replaced, and drop the older ones nothing still runs from.
+  prune_releases "$name" "$prev"
   if [[ "$TERM_CHANGED" == 1 && "$had_term" == 1 ]]; then
     if [[ "$MACOS" == 1 ]]; then
       echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
@@ -561,6 +608,8 @@ daemon_install() {
     mv "$stage" "$RELEASES/$name"
     echo "installed release $name in $RELEASES"
   fi
+  local prev=""
+  if [[ -L "$CURRENT" ]]; then prev="$(readlink "$CURRENT" 2>/dev/null)"; prev="${prev##*/}"; fi
   flip_current "$name" \
     || { echo "install.sh: could not point $CURRENT at releases/$name; the release is installed but not live" >&2; return 1; }
   echo "current -> releases/$name"
@@ -569,6 +618,9 @@ daemon_install() {
   else
     systemd_install "$unit_src"
   fi
+  # Unbounded per-version copies (tokens included, in the share's user files) are what the applier refuses: keep the
+  # release now live and the one it replaced, and drop the older ones nothing still runs from.
+  prune_releases "$name" "$prev"
   if [[ "$TERM_CHANGED" == 1 && "$had_term" == 1 ]]; then
     if [[ "$MACOS" == 1 ]]; then
       echo "note: the terminal host keeps running with its old binary and PATH, so the agents' terminals survive this upgrade;" \
