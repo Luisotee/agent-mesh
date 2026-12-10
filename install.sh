@@ -363,7 +363,14 @@ prune_releases() { # prune_releases <keep>...: after a flip, drop the releases n
 }
 
 unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own is too short to find claude or agy)
-  local path_value="$PATH"
+  # minus the legacy in-place bin/ once the install is versioned: an agent started from it would put that stale mesh first on PATH, and so would every unit written from its shell after
+  local path_value="" d parts
+  IFS=: read -ra parts <<<"$PATH"
+  for d in "${parts[@]}"; do
+    [[ -L "$CURRENT" && "$d" == "$DAEMON_LIB/bin" ]] && continue
+    [[ ":$path_value:" == *":$d:"* ]] && continue
+    path_value="${path_value:+$path_value:}$d"
+  done
   path_value="${path_value//\\/\\\\}"  # backslash, % and " are escapes inside a unit's quoted Environment=
   path_value="${path_value//%/%%}"
   path_value="${path_value//\"/\\\"}"
