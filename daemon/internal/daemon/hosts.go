@@ -725,6 +725,7 @@ func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostR
 		out.ServerTime = hello.GetServerTime()
 		out.ProtocolVersion = hello.GetProtocolVersion()
 		out.Version = hello.GetVersion()
+		d.outboxKick() // what waited for the host may go now
 		if id := hello.GetDaemonId(); id != "" && id != h.HostId {
 			return nil, failedPrecondition("host %s now answers with daemon id %s: remove it and pair again", h.Name, id)
 		}

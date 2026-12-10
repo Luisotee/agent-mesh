@@ -512,6 +512,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ListToolsResponse.mcp_mode":               "\"repo\", \"none\", or \"inherit\".",
 	"agentmesh.v1.ListWaitingRequest.run_id":                "Only this run's; empty means every open run (an agent's own run, whatever it asks).",
 	"agentmesh.v1.Message.delivered_at":                     "When its doorbell reached the recipient's terminal; unset until then.",
+	"agentmesh.v1.Message.queued":                           "The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.",
+	"agentmesh.v1.Message.queued_reason":                    "Why it waits, or why it was dropped: \"waiting for <host>\", or the error that made it undeliverable.",
 	"agentmesh.v1.Message.re":                               "A report (plan, question, done, failed) to the sender's parent: the id of the task it answers, the sender's current task when it was sent. Empty for any other message.",
 	"agentmesh.v1.Message.read_at":                          "When the recipient read it with ReadInbox; unset until then.",
 	"agentmesh.v1.Message.remote_id":                        "The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here and there is the same message. Empty for a local one.",
