@@ -5,8 +5,9 @@ import type { Hosts, StoredHost } from './hosts.js'
  * A paired host that moved its relay says so in `Hello` (docs/relay.md, "Moving the relay"): this follows it, so the
  * app keeps its pairing instead of asking for a new link. It asks each host that has a relay route, now and every ten
  * minutes, over the route the app already has (the old relay stays registered with the host during a move), and keeps
- * the address the host names. The pin and the device token are unchanged, and the relay never sees the token (MESH2),
- * so a wrong address costs reach, not secrecy.
+ * the address the host names together with the caller's own relay client token for the new relay, in one stored write.
+ * An empty token (a host older than per-move tokens) keeps the stored one and never clears it. The pin and the device
+ * token are unchanged, and the relay never sees the token (MESH2), so a wrong address costs reach, not secrecy.
  */
 export type Send = (host: StoredHost | undefined, req: BridgeRequest, emit: (e: BridgeEvent) => void) => () => void
 
@@ -19,11 +20,14 @@ const HELLO: BridgeRequest = {
 
 const HOST_PORT = /^(\[[0-9a-f:.]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/i
 
-/** The relay `host:port` a `Hello` answer names, or undefined when it names none or something unusable. */
-export function relayOf(body: string): { host: string; port: number } | undefined {
+/** The relay `host:port` a `Hello` answer names, with the caller's own relay client token for it (empty when the host names none). Undefined when it names none or something unusable. */
+export function relayOf(body: string): { host: string; port: number; token: string } | undefined {
   let tcp: unknown
+  let token: unknown
   try {
-    tcp = (JSON.parse(body) as { relayTcp?: unknown }).relayTcp
+    const parsed = JSON.parse(body) as { relayTcp?: unknown; relayClientToken?: unknown }
+    tcp = parsed.relayTcp
+    token = parsed.relayClientToken
   } catch {
     return undefined
   }
@@ -31,7 +35,8 @@ export function relayOf(body: string): { host: string; port: number } | undefine
   const m = HOST_PORT.exec(tcp.trim())
   const port = m ? Number(m[2]) : 0
   if (!m || port < 1 || port > 65535) return undefined
-  return { host: m[1]!.replace(/^\[(.*)\]$/, '$1'), port }
+  const t = typeof token === 'string' && token !== '' && !/\s/.test(token) ? token : ''
+  return { host: m[1]!.replace(/^\[(.*)\]$/, '$1'), port, token: t }
 }
 
 function hello(send: Send, host: StoredHost, timeoutMs = 20_000): Promise<string | undefined> {
@@ -64,7 +69,8 @@ export async function followRelays(hosts: Hosts, send: Send): Promise<void> {
     const body = await hello(send, h)
     const now = body === undefined ? undefined : relayOf(body)
     const have = h.route.relay
-    if (!now || (now.host === have.host && now.port === have.port)) continue
+    if (!now) continue
+    if (now.host === have.host && now.port === have.port && (now.token === '' || now.token === have.token)) continue
     // The host may have been removed or changed while it was asked.
     if (hosts.get(h.id) !== h) continue
     await hosts.setRelay(h.id, now)

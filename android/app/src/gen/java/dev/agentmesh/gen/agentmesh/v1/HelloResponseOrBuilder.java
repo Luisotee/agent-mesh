@@ -327,4 +327,28 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getVapidPublicKeyBytes();
+
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @return The relayClientToken.
+   */
+  java.lang.String getRelayClientToken();
+  /**
+   * <pre>
+   * This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+   * re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+   * host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+   * </pre>
+   *
+   * <code>string relay_client_token = 16 [json_name = "relayClientToken"];</code>
+   * @return The bytes for relayClientToken.
+   */
+  com.google.protobuf.ByteString
+      getRelayClientTokenBytes();
 }

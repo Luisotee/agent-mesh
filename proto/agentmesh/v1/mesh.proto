@@ -2381,6 +2381,10 @@ message HelloResponse {
   // The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
   // (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
   string vapid_public_key = 15;
+  // This caller's own relay client token for the relay above: a paired device or host link that follows a relay move
+  // re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
+  // host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
+  string relay_client_token = 16;
 }
 
 message UpdateDaemonRequest {

@@ -1,6 +1,7 @@
 package dev.agentmesh.android.hosts
 
 import dev.agentmesh.android.net.Route
+import dev.agentmesh.android.net.isPreambleWord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -131,13 +132,19 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
     }
 
-    /** The host moved its relay and said so (`Hello`): keep the new address; the pin and tokens stay. Used at the next connection. */
-    fun setRelayTcp(id: String, relayTcp: String) = synchronized(lock) {
+    /** The host moved its relay and said so (`Hello`): keep the new address with this device's token for it in one write; the pin stays. An empty token (an older host) keeps the stored one. Used at the next connection. */
+    fun setRelay(id: String, relayTcp: String, relayClientToken: String = "") = synchronized(lock) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
-        if (cur.host.routes.none { it is Route.Relay && it.relayTcp != relayTcp }) return@synchronized
-        val routes = cur.host.routes.map { if (it is Route.Relay) it.copy(relayTcp = relayTcp) else it }
+        val token = relayClientToken.trim().takeIf { isPreambleWord(it) } ?: ""
+        if (cur.host.routes.none { it is Route.Relay && (it.relayTcp != relayTcp || (token.isNotEmpty() && it.relayClientToken != token)) }) return@synchronized
+        val routes = cur.host.routes.map {
+            if (it is Route.Relay) it.copy(relayTcp = relayTcp, relayClientToken = if (token.isNotEmpty()) token else it.relayClientToken) else it
+        }
         commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
     }
+
+    /** Old entry point kept for callers that name only the address: keeps the stored token. */
+    fun setRelayTcp(id: String, relayTcp: String) = setRelay(id, relayTcp)
 
     fun remove(id: String) = synchronized(lock) {
         commit(stash.copy(hosts = stash.hosts.filterNot { it.host.id == id }))

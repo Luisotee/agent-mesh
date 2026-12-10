@@ -612,9 +612,11 @@ class HostRuntime(
         if (known != hello.daemonId) repo.setDaemonId(hostId, hello.daemonId)
         // Each heartbeat is the host's latest word on its version and a newer release (it may have restarted for one).
         _state.update { it.copy(daemon = hello) }
-        // A host that moved its relay says where it is now: keep it, so the pairing survives (docs/relay.md). Unchecked on a phone.
+        // A host that moved its relay says where it is now, with this device's token for it: keep both in one
+        // stored write, so the pairing survives (docs/relay.md). An empty token (an older host) keeps the stored one.
+        // Unchecked on a phone.
         val relayTcp = hello.relayTcp
-        if (relayTcp.isNotEmpty() && isPreambleWord(relayTcp) && splitHostPort(relayTcp) != null) repo.setRelayTcp(hostId, relayTcp)
+        if (relayTcp.isNotEmpty() && isPreambleWord(relayTcp) && splitHostPort(relayTcp) != null) repo.setRelay(hostId, relayTcp, hello.relayClientToken)
         if (skew != null) _state.update { it.copy(clockSkewMs = skew) }
     }
 
