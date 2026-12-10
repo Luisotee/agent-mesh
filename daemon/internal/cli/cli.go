@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,6 +65,25 @@ func DefaultState(env Env) string {
 	if s := env.Getenv(client.StateEnv); s != "" {
 		return s
 	}
+	dir := InstalledState(env)
+	if dir == "" {
+		return ""
+	}
+	if _, err := os.Stat(statedir.Paths{Dir: dir}.Socket()); err != nil {
+		return ""
+	}
+	return dir
+}
+
+// InstalledState is where the installed daemon keeps its state: <$XDG_STATE_HOME or ~/.local/state>/agent-mesh-daemon,
+// and on Windows %LOCALAPPDATA%\agent-mesh\state (the logon task's, `mesh service install`).
+func InstalledState(env Env) string {
+	if runtime.GOOS == "windows" && env.Getenv("XDG_STATE_HOME") == "" {
+		if base := env.Getenv("LOCALAPPDATA"); base != "" {
+			return filepath.Join(base, "agent-mesh", "state")
+		}
+		return ""
+	}
 	base := env.Getenv("XDG_STATE_HOME")
 	if base == "" {
 		home := env.Getenv("HOME")
@@ -72,11 +92,7 @@ func DefaultState(env Env) string {
 		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	dir := filepath.Join(base, DefaultStateDir)
-	if _, err := os.Stat(statedir.Paths{Dir: dir}.Socket()); err != nil {
-		return ""
-	}
-	return dir
+	return filepath.Join(base, DefaultStateDir)
 }
 
 // HintHeader is the response header that carries a root command's hint about the root's own context.

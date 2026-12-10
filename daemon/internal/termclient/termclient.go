@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,6 +20,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1/termv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termhost"
 )
 
@@ -160,8 +160,8 @@ func startDetached(dir string, opts Options) error {
 	defer logf.Close()
 	cmd := exec.Command(opts.Binary, append([]string{"--dir", dir}, opts.Args...)...)
 	cmd.Stdout, cmd.Stderr = logf, logf
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
+	cmd, err = proc.StartDetached(cmd)
+	if err != nil {
 		return err
 	}
 	// Not our child to wait for in the long run: reap it if it exits while we live, and let it outlive us.

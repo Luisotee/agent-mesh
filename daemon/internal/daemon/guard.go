@@ -151,10 +151,14 @@ func (d *Daemon) mayLaunch(r store.Reader, what, agentID string, shared ...strin
 	return d.memoryGuard(r, what, agentID)
 }
 
-// memInfo reads /proc/meminfo (or the configured file) in kB by field; nil where it can't be read.
+// memInfo reads /proc/meminfo (or the configured file; on Windows, the system's counters in the same fields) in kB
+// by field; nil where it can't be read.
 func (d *Daemon) memInfo() map[string]int64 {
 	path := d.rt.cfg.MeminfoPath
 	if path == "" {
+		if info := hostMemInfo(); info != nil {
+			return info
+		}
 		path = "/proc/meminfo"
 	}
 	b, err := os.ReadFile(path)

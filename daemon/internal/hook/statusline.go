@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
@@ -77,7 +77,7 @@ func RunStatusLine(o StatusLineOptions) error {
 	if cmdLine := userStatusLineCommand(o.Env); cmdLine != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), o.Timeout)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "sh", "-c", cmdLine)
+		cmd := proc.ShellCommand(ctx, cmdLine)
 		cmd.Stdin = bytes.NewReader(raw)
 		cmd.Env = append(os.Environ(), "AGENT_MESH_STATUSLINE=1")
 		if out, err := cmd.Output(); err == nil && o.Stdout != nil {

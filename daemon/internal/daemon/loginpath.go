@@ -8,8 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 )
 
 const loginPathTimeout = 3 * time.Second
@@ -23,6 +24,10 @@ func ResolveLoginPath(ctx context.Context, shell, home, currentPath string) (str
 
 func resolveLoginPathWithTimeout(ctx context.Context, shell, home, currentPath string, timeout time.Duration) (string, error) {
 	fallback := mergePaths(home, "", currentPath)
+	if isWindows {
+		// No login shell to ask: a logon task already starts with the user's environment, PATH included.
+		return fallback, nil
+	}
 	if shell == "" {
 		shell = "/bin/sh"
 	}
@@ -35,23 +40,21 @@ func resolveLoginPathWithTimeout(ctx context.Context, shell, home, currentPath s
 	cmd.Stdin = nil
 	env := filteredLoginEnv(os.Environ(), home, shell, currentPath)
 	cmd.Env = env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error {
-		if cmd.Process != nil {
-			return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		}
-		return nil
-	}
+	group := proc.Isolate(cmd, false)
+	defer group.Close()
+	cmd.Cancel = group.Kill
 	cmd.WaitDelay = 300 * time.Millisecond
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if cmd.Process != nil {
-		// Kill any background subshells spawned by shell profiles that might linger in the process group.
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	err := cmd.Start()
+	if err == nil {
+		group.Started()
+		err = cmd.Wait()
 	}
+	// Kill any background subshells spawned by shell profiles that might linger in the process group.
+	_ = group.Kill()
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg != "" {

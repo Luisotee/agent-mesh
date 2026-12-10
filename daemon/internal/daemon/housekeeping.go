@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -168,8 +167,7 @@ func dirSize(ctx context.Context, root string) int64 {
 		if err != nil {
 			return nil
 		}
-		if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Nlink > 1 {
-			key := [2]uint64{uint64(st.Dev), st.Ino}
+		if key, ok := hardlinkKey(fi); ok {
 			if seen[key] {
 				return nil
 			}

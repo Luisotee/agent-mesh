@@ -18,6 +18,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termclient"
 )
@@ -114,7 +115,7 @@ func (d *Daemon) opencodeBinary() (string, bool) {
 func (d *Daemon) cliBinary(kind string) (string, bool) {
 	if bin := d.rt.cfg.Binaries[kind]; bin != "" {
 		st, err := os.Stat(bin)
-		return bin, err == nil && !st.IsDir() && st.Mode()&0o111 != 0
+		return bin, err == nil && fsutil.IsExecutable(bin, st)
 	}
 	if d.rt.cfg.LookPath != nil {
 		return d.rt.cfg.LookPath(kind)

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -102,7 +101,7 @@ func oursAndOld(dir string, cutoff time.Time, uid int) bool {
 	if err != nil || !st.IsDir() || st.ModTime().After(cutoff) {
 		return false
 	}
-	if s, ok := st.Sys().(*syscall.Stat_t); !ok || int(s.Uid) != uid {
+	if !ownedBy(st, uid) {
 		return false
 	}
 	entries, err := os.ReadDir(dir)

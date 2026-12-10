@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds agent-mesh's release archives locally (the repo runs no hosted CI): the daemon, the `mesh` CLI, the
-# terminal host and the relay for linux/amd64 and linux/arm64, with the share folder and the installer, checksums
+# terminal host and the relay for linux/amd64 and linux/arm64 (and all but the relay for windows/amd64, a zip), with
+# the share folder and the installer, checksums
 # and (when asked) a detached minisign signature over SHA256SUMS. With --apps it also builds the apps into the same
 # folder, all under the signed SHA256SUMS: the desktop's deb and AppImage, its Windows installer and zip (from WSL),
 # and the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
@@ -167,6 +168,23 @@ for arch in amd64 arm64; do
   tar -czf "$out/$name.tar.gz" -C "$out" "$name"
   rm -rf "$stage"
 done
+# Windows: meshd and mesh-term are GUI-subsystem programs (no console window at logon: the logon task starts them),
+# mesh is a console one. The installer (`mesh service install`, the desktop's NSIS) sets it up; no relay here.
+name="agent-mesh_${version}_windows_amd64"
+stage="$out/$name"
+rm -rf "$stage" "$out/$name.zip"
+mkdir -p "$stage/bin"
+echo "building $name..."
+(cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
+  -ldflags "$ldflags -H windowsgui" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh-term \
+  && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
+  -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
+cp -R "$repo/daemon/share" "$stage/share"
+cp -R "$repo/rules" "$stage/rules"
+[[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
+cp "$repo/README.md" "$repo/LICENSE" "$stage/"
+(cd "$out" && python3 -m zipfile -c "$name.zip" "$name")
+rm -rf "$stage"
 # Every file a release ships goes under SHA256SUMS, apps included: one signature vouches for all of them.
 app_assets=()
 take() { # take <file>: copy a built app file into $out (spaces become dashes: the name the updater's yml names)
@@ -206,7 +224,7 @@ if [[ "$apps" == 1 ]]; then
   cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
   app_assets+=("agent-mesh_${version}_android.apk")
 fi
-(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
+(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz agent-mesh_*_windows_*.zip ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 0 ]]; then
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"

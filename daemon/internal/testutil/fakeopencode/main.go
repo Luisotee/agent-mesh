@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeopencode stands in for OpenCode (`opencode`) in tests. It supports `opencode models --verbose`,
 // logs launches to $FAKEOPENCODE_ARGV_LOG, reads OPENCODE_CONFIG_CONTENT / OPENCODE_PERMISSION, draws
 // OpenCode's `┃` gutter input box (with optional placeholder and wrapped status rows), writes OpenCode-compatible
