@@ -94,4 +94,30 @@ public interface RunWithSecretRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * Files to write into the program's scratch directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretInput> 
+      getInputsList();
+  /**
+   * <pre>
+   * Files to write into the program's scratch directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.SecretInput getInputs(int index);
+  /**
+   * <pre>
+   * Files to write into the program's scratch directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  int getInputsCount();
 }

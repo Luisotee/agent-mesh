@@ -415,6 +415,10 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 	if err != nil {
 		return nil, err
 	}
+	local, h, err := d.knowledgeHome(r)
+	if err != nil {
+		return nil, err
+	}
 	kind := strings.TrimSpace(req.Msg.Kind)
 	if who.kind != "" {
 		kind = who.kind // an agent is shown what its own CLI may be told, whatever it asks
@@ -430,9 +434,19 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 		return nil
 	})
 	if err != nil {
+		// The home did not answer: a read is answered from the last copy saved for it, when there is one.
+		if !local && isHomeUnreachable(err) {
+			if resp, ok := d.cachedKnowledgeResponse(h, name, kind, err); ok {
+				return connect.NewResponse(resp), nil
+			}
+		}
 		return nil, err
 	}
 	if forwarded {
+		// A full read (no name, no CLI kind) is the copy to keep for when the home is next down.
+		if h != nil && name == "" && kind == "" {
+			d.saveKnowledgeCache(h, out)
+		}
 		out.Status = d.knowledgeStatusInfo(r)
 		return connect.NewResponse(out), nil
 	}

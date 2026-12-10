@@ -149,7 +149,7 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 		return nil, err
 	}
 	if !m.DryRun {
-		d.syncRulesBlocks(ctx) // the import may have set or cleared private.files
+		d.syncRulesBlocks(ctx) // an older install's private block may still need removing
 	}
 	return connect.NewResponse(out), nil
 }

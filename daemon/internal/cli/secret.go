@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -20,7 +22,11 @@ import (
 // which would sit in the process list), and a program's output and exit code are streamed. The rest of `mesh secret`
 // (list, policy, rm) and `mesh ssh-key` are the registry's.
 
-const secretMaxRead = 64 << 10
+const (
+	secretMaxRead   = 64 << 10
+	secretInputMax  = 1 << 20 // one file given to the program with --input
+	secretInputsMax = 8 << 20 // all of a run's input files
+)
 
 // secretHand reports whether the command is one of the two hand-written secret commands, and runs it.
 func secretHand(env Env, state string, args []string) (int, bool) {
@@ -155,6 +161,33 @@ func SecretSet(env Env, state string, args []string) int {
 	return ExitOK
 }
 
+// inputsFlag collects `mesh secret run --input <path>`, given more than once.
+type inputsFlag []string
+
+func (f *inputsFlag) String() string { return strings.Join(*f, ",") }
+func (f *inputsFlag) Set(s string) error {
+	*f = append(*f, s)
+	return nil
+}
+
+// readInputFile reads one --input file, bounded: the daemon refuses a larger one anyway, but this keeps a slip from
+// pulling a huge file into memory.
+func readInputFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, secretInputMax+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > secretInputMax {
+		return nil, fmt.Errorf("the input file %s is over %d bytes", path, secretInputMax)
+	}
+	return b, nil
+}
+
 // SecretRun runs a program the secret allows, on the home host, and relays its redacted output and exit code:
 // `mesh secret run --name oci -- /usr/bin/oci iam region list`, or the short form `mesh secret run oci -- /usr/bin/oci ...`
 // (one bare word before -- is the name; the same word given with --name is accepted too).
@@ -170,8 +203,10 @@ func SecretRun(env Env, state string, args []string) int {
 	fs := flag.NewFlagSet("mesh secret run", flag.ContinueOnError)
 	st := fs.String("state", state, "the daemon's state dir")
 	name := fs.String("name", "", "the secret to run the program with")
+	var inputs inputsFlag
+	fs.Var(&inputs, "input", "a file to write into the program's scratch directory, by its base name (repeatable)")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment; its output comes back with the value hidden.")
+		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment, in a scratch directory that holds any --input files; its output comes back with the value hidden.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, own, env); done {
@@ -197,7 +232,22 @@ func SecretRun(env Env, state string, args []string) int {
 		fmt.Fprintln(env.Stderr, "mesh:", err)
 		return ExitError
 	}
-	stream, err := conn.Mesh.RunWithSecret(context.Background(), connect.NewRequest(&v1.RunWithSecretRequest{Name: *name, Argv: prog}))
+	req := &v1.RunWithSecretRequest{Name: *name, Argv: prog}
+	var total int
+	for _, p := range inputs {
+		b, err := readInputFile(p)
+		if err != nil {
+			fmt.Fprintf(env.Stderr, "mesh secret run: %v\n", err)
+			return ExitError
+		}
+		total += len(b)
+		if total > secretInputsMax {
+			fmt.Fprintf(env.Stderr, "mesh secret run: the input files are over %d bytes together\n", secretInputsMax)
+			return ExitError
+		}
+		req.Inputs = append(req.Inputs, &v1.SecretInput{Name: filepath.Base(p), Content: b})
+	}
+	stream, err := conn.Mesh.RunWithSecret(context.Background(), connect.NewRequest(req))
 	if err != nil {
 		fmt.Fprintf(termSafe{env.Stderr}, "mesh secret run: %v\n", err)
 		return ExitError

@@ -7,7 +7,9 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * One piece of the output, or the end: exactly one of the three is set.
+ * One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
+ * waits that long plus a margin, not its own), sent before the program starts. Otherwise exactly one of stdout,
+ * stderr, done and error is set.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.RunWithSecretResponse}
@@ -196,6 +198,44 @@ public  final class RunWithSecretResponse extends
 
   }
 
+  public static final int TIMEOUT_SECONDS_FIELD_NUMBER = 6;
+  private int timeoutSeconds_;
+  /**
+   * <pre>
+   * The home's `secrets.run_timeout` in seconds, in the first message only.
+   * </pre>
+   *
+   * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+   * @return The timeoutSeconds.
+   */
+  @java.lang.Override
+  public int getTimeoutSeconds() {
+    return timeoutSeconds_;
+  }
+  /**
+   * <pre>
+   * The home's `secrets.run_timeout` in seconds, in the first message only.
+   * </pre>
+   *
+   * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+   * @param value The timeoutSeconds to set.
+   */
+  private void setTimeoutSeconds(int value) {
+    
+    timeoutSeconds_ = value;
+  }
+  /**
+   * <pre>
+   * The home's `secrets.run_timeout` in seconds, in the first message only.
+   * </pre>
+   *
+   * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+   */
+  private void clearTimeoutSeconds() {
+
+    timeoutSeconds_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RunWithSecretResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -281,7 +321,9 @@ public  final class RunWithSecretResponse extends
 
   /**
    * <pre>
-   * One piece of the output, or the end: exactly one of the three is set.
+   * One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
+   * waits that long plus a margin, not its own), sent before the program starts. Otherwise exactly one of stdout,
+   * stderr, done and error is set.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.RunWithSecretResponse}
@@ -478,6 +520,46 @@ public  final class RunWithSecretResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The home's `secrets.run_timeout` in seconds, in the first message only.
+     * </pre>
+     *
+     * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+     * @return The timeoutSeconds.
+     */
+    @java.lang.Override
+    public int getTimeoutSeconds() {
+      return instance.getTimeoutSeconds();
+    }
+    /**
+     * <pre>
+     * The home's `secrets.run_timeout` in seconds, in the first message only.
+     * </pre>
+     *
+     * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+     * @param value The timeoutSeconds to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTimeoutSeconds(int value) {
+      copyOnWrite();
+      instance.setTimeoutSeconds(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The home's `secrets.run_timeout` in seconds, in the first message only.
+     * </pre>
+     *
+     * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTimeoutSeconds() {
+      copyOnWrite();
+      instance.clearTimeoutSeconds();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RunWithSecretResponse)
   }
   @java.lang.Override
@@ -499,10 +581,11 @@ public  final class RunWithSecretResponse extends
             "done_",
             "exitCode_",
             "error_",
+            "timeoutSeconds_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\n\u0002\n\u0003" +
-              "\u0007\u0004\u0004\u0005\u0208";
+              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\n\u0002\n\u0003" +
+              "\u0007\u0004\u0004\u0005\u0208\u0006\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -2,14 +2,12 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
@@ -28,14 +26,15 @@ import (
 //     contents into a prompt, an env var or a setting. A model that logs or trains on prompts (OpenCode's free
 //     models) must not learn where the user's servers are, and what a paid model read must not reach a free one in
 //     the same conversation (freeOffAgent keeps such an agent off free models).
-//   - `private.files` and `preferences.file` are the older ways (paths to the user's own files) and stay only as import
-//     sources for the setup agent: they no longer tell any agent anything.
+//   - `private.files` is gone: the setup agent imports the files the user names into the store. A `private.files`
+//     value an older install still stores is not told to any agent, and its paths still keep lines out of an
+//     OpenCode agent's copy of the user's rules.
+//   - `preferences.file` is the older way (a path to the user's own file) and stays only as an import source for the
+//     `all` scope of their guidance: it no longer tells any agent anything.
 
-// privateFile is one entry of `private.files`.
+// privateFile is one entry of an older install's `private.files` value: only its path still matters.
 type privateFile struct {
-	Path  string // as the setting names it (a leading ~ kept)
-	About string
-	Kinds []string // empty: privateDefaultKinds
+	Path string // as the setting named it (a leading ~ kept)
 }
 
 // userHome is the home the user's own files are under: the agents' HOME when the daemon was given one (a test's
@@ -61,37 +60,22 @@ func (d *Daemon) path(p string) string {
 	return p
 }
 
-func (p privateFile) allows(kind string) bool {
-	if len(p.Kinds) == 0 {
-		return slices.Contains(knowledgeDefaultKinds, kind)
-	}
-	return slices.Contains(p.Kinds, kind)
-}
-
-// privateFiles reads `private.files`: empty when unset or unreadable (nothing is shown rather than a guess).
+// privateFiles reads an older install's stored `private.files` value (the setting itself is gone): empty when unset
+// or unreadable, so nothing is left out on a guess.
 func (d *Daemon) privateFiles(r store.Reader) []privateFile {
-	v, err := d.Setting(r, "private.files")
-	if err != nil {
+	rec, err := r.Setting("private.files")
+	if err != nil || rec.Value == "" {
 		return nil
 	}
-	list, _ := v.([]any)
+	var list []map[string]any
+	if json.Unmarshal([]byte(rec.Value), &list) != nil {
+		return nil
+	}
 	var out []privateFile
-	for _, e := range list {
-		m, _ := e.(map[string]any)
-		p, _ := m["path"].(string)
-		if p == "" {
-			continue
+	for _, m := range list {
+		if p, _ := m["path"].(string); p != "" {
+			out = append(out, privateFile{Path: p})
 		}
-		f := privateFile{Path: p}
-		f.About, _ = m["about"].(string)
-		if ks, ok := m["kinds"].([]any); ok {
-			for _, k := range ks {
-				if s, ok := k.(string); ok {
-					f.Kinds = append(f.Kinds, s)
-				}
-			}
-		}
-		out = append(out, f)
 	}
 	return out
 }
@@ -196,7 +180,7 @@ func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
 	}
 }
 
-// markSetupTold marks the setup agent when it sets `private.files` itself: it then holds what the paths lead to.
+// markSetupTold marks the setup agent when it reads the user's private files itself: it then holds what they say.
 func (d *Daemon) markSetupTold(ctx context.Context) {
 	a := auth.ActorFrom(ctx)
 	if a == nil || !IsAgent(a.Class) {
@@ -364,7 +348,7 @@ func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 // The marked blocks the daemon keeps in the user's own rules files. install.sh's block (rules/global-snippet.md) has
 // its own markers. The knowledge block names the commands for the CLIs that have a rules file, and is written when
 // the host has a store and removed when it has none (and by install.sh --uninstall). The private block is the older
-// one (the private.files setting): it is only ever removed.
+// one (the removed `private.files` setting): it is only ever removed.
 const (
 	privateBegin   = "<!-- agent-mesh:private:begin (managed by meshd from the private.files setting) -->"
 	privateEnd     = "<!-- agent-mesh:private:end -->"
@@ -497,21 +481,6 @@ func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool
 	return strings.Join(out, "\n")
 }
 
-// seesPrivateFiles reports whether a caller may read the `private.files` setting itself: the user (a device) and the
-// setup agent, which sets it. Every other agent (a free OpenCode one, an asker, a reviewer, and a worker told of the
-// files by its doorbell, which is how it learns them) gets the default, so `mesh settings` and the event stream can't
-// show a model the paths it was never told.
-func (d *Daemon) seesPrivateFiles(ctx context.Context) bool {
-	a := auth.ActorFrom(ctx)
-	if a == nil {
-		return false
-	}
-	if !IsAgent(a.Class) {
-		return true
-	}
-	return d.setupMaySeePrivate(ctx, a)
-}
-
 // setupMaySeePrivate reports whether the actor is the setup run's root on a model that may see the user's private
 // files: on OpenCode (or Claude on a Go model) only a model listed with a price, as for any agent told of them.
 func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
@@ -524,17 +493,4 @@ func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 		return false
 	}
 	return !((me.Kind == opencode.Kind || goModel(me.Kind, me.Model)) && !d.modelIsPaid(me.Model))
-}
-
-// redactPrivateEvent is ev without the values of a `private.files` change when the subscriber may not read them; any
-// other event is returned as it is.
-func redactPrivateEvent(ev *v1.Event) *v1.Event {
-	sc := ev.GetSettingChanged()
-	if sc == nil || sc.Key != "private.files" {
-		return ev
-	}
-	out := proto.Clone(ev).(*v1.Event)
-	out.GetSettingChanged().Value = nil
-	out.GetSettingChanged().Previous = nil
-	return out
 }

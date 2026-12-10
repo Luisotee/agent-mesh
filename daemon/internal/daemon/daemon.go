@@ -318,7 +318,7 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d.importPolicyAtStart(context.Background())
-	d.syncRulesBlocks(context.Background()) // the private-files block in the user's rules files follows the setting
+	d.syncRulesBlocks(context.Background()) // removes an older install's private-files block from the user's rules files
 	ok = true
 	return d, nil
 }
