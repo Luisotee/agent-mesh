@@ -129,4 +129,16 @@ public interface RegisterPushRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEventsBytes(int index);
+
+  /**
+   * <pre>
+   * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+   * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+   * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+   * </pre>
+   *
+   * <code>bool vapid = 6 [json_name = "vapid"];</code>
+   * @return The vapid.
+   */
+  boolean getVapid();
 }

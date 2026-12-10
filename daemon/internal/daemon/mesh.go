@@ -166,6 +166,9 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
 		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(),
 	}
+	if d.vapid != nil {
+		out.VapidPublicKey = d.vapid.PublicKey()
+	}
 	if d.webSkipped != "" {
 		out.Warnings = append(out.Warnings, d.webSkipped)
 	}

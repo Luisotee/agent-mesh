@@ -480,9 +480,15 @@ export function createAppModel(api: DesktopApi): AppModel {
         if (s.settings !== prev.settings && store.getState().hosts[0] === rt) configure()
       }),
     )
-  api.shell.onNotificationClick((c) => {
+  /** A click that started the app (the web client opened from a pushed notification) waits for the host list. */
+  let coldClick: { hostId: string; agentId: string; tab: AgentTab } | undefined
+  function goTo(c: { hostId: string; agentId: string; tab: AgentTab }) {
     // A click on a notification of a host that has since been removed goes nowhere.
     if (store.getState().hosts.some((h) => h.info.id === c.hostId)) set((s) => ({ ...activate(s, c.hostId, c.agentId, c.tab), settingsOpen: false, pairOpen: false, watchOpen: false }))
+  }
+  api.shell.onNotificationClick((c) => {
+    if (store.getState().loaded) goTo(c)
+    else coldClick = c
   })
   /** Takes a host the main process saved and connects to it; `openSetup`: opens the setup chat. */
   async function adopt(info: HostInfo, openSetup = false) {
@@ -517,6 +523,9 @@ export function createAppModel(api: DesktopApi): AppModel {
     } catch (e) {
       set({ loaded: true, error: String(e) })
     }
+    const click = coldClick
+    coldClick = undefined
+    if (click) goTo(click)
   }
   const model: AppModel = {
     store,

@@ -90,6 +90,9 @@ func (p Paths) KnowledgeCache() string { return filepath.Join(p.Dir, "knowledge-
 // so a retry whose reply was lost is known by the host as the same client's.
 func (p Paths) RedeemKey() string { return filepath.Join(p.Dir, "redeem.key") }
 
+// VAPIDKey is this host's application-server key for web push (RFC 8292): the private scalar, mode 0600.
+func (p Paths) VAPIDKey() string { return filepath.Join(p.Dir, "vapid.key") }
+
 // BreakGlass holds this host's break-glass ssh keys, one file per knowledge host (`mesh break-glass add`).
 func (p Paths) BreakGlass() string { return filepath.Join(p.Dir, "break-glass") }
 

@@ -40,6 +40,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
+	"github.com/Luisotee/agent-mesh/daemon/internal/webpush"
 )
 
 // Version is the daemon's version (the release tag in a released binary).
@@ -166,6 +167,8 @@ type Daemon struct {
 	// webSkipped says why the web listener is not up although it was asked for and a build exists (the address is taken by
 	// another process, which could then serve the page's own origin): Hello's warning and a notice. Set before serving.
 	webSkipped string
+	// vapid is the host's key for web push to a browser (nil when it could not be made or read: browsers are then refused).
+	vapid *webpush.VAPID
 	// notify, when set, is told that an agent has a message to deliver.
 	notify func(agentID string)
 	rt     *runtime
@@ -268,6 +271,12 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	d.bus = events.New(d.store)
 	d.push = newPusher(d, cfg.Push)
+	// The key a browser's push service checks pushes against; without it browsers are refused and nothing else changes.
+	if v, err := webpush.LoadVAPID(d.paths.VAPIDKey()); err != nil {
+		d.log.Warn("web push: no VAPID key", "err", err)
+	} else {
+		d.vapid = v
+	}
 	d.store.OnCommit = func(evs []*v1.Event) {
 		d.bus.Publish(evs)
 		d.push.enqueue(evs)

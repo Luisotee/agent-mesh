@@ -40,4 +40,56 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
-// Web push (PR 3) adds its handlers here.
+// Web push: meshd pushes what its user marked to notify, encrypted for this browser (the payload is the notice as JSON:
+// {v, daemon, seq, kind, title, body, agent, tab, at}). One notification per agent: the tag replaces the one before it.
+self.addEventListener('push', (event) => {
+  let n = {}
+  try {
+    n = event.data ? event.data.json() : {}
+  } catch {
+    n = { title: 'agent-mesh', body: event.data ? event.data.text() : '' }
+  }
+  // Every push shows a notification (Safari drops a subscription whose pushes show none). The page raises none of its own
+  // while this browser is subscribed (`src/web/push.ts`), so there are never two; the tag keeps one per agent.
+  event.waitUntil(
+    self.registration.showNotification(n.title || 'agent-mesh', {
+      body: n.body || '',
+      tag: n.agent || n.kind || 'agent-mesh',
+      icon: '/icon-192.png',
+      data: { agent: n.agent || '', tab: n.tab || '' },
+    }),
+  )
+})
+
+// The browser rotated the subscription (Firefox does, Chrome sometimes): subscribe again with the same key. The worker holds
+// no token, so the host learns the new endpoint when the page next loads (`src/web/push.ts` `syncPush`).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const old = event.oldSubscription
+  if (!old || !old.options || !old.options.applicationServerKey) return
+  event.waitUntil(
+    self.registration.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: old.options.applicationServerKey })
+      .catch(() => {}),
+  )
+})
+
+// A click opens the agent the notice is about: the open page is told, and none open starts one at /?agent=…&tab=…
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const { agent, tab } = event.notification.data || {}
+  event.waitUntil(
+    (async () => {
+      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const page = pages.find((c) => c.visibilityState === 'visible') || pages[0]
+      if (page) {
+        await page.focus()
+        page.postMessage({ type: 'notice-click', agent, tab })
+        return
+      }
+      const q = new URLSearchParams()
+      if (agent) q.set('agent', agent)
+      if (tab) q.set('tab', tab)
+      await self.clients.openWindow(q.toString() ? '/?' + q : '/')
+    })(),
+  )
+})

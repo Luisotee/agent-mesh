@@ -11,6 +11,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import type { Setting } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { KnowledgePanel } from './knowledge-panel'
+import { BrowserNotify } from './browser-notify'
 import { PluginsPanel } from './plugins-panel'
 import { ShortcutField } from './shortcut-field'
 import { cleanPath, knownRepos, repoName, sameRepo } from '@/derive'
@@ -117,6 +118,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
 const groupId = (group: string) => `settings-group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
 function GroupSection({ host, section, repos, settings }: { host: HostRuntime; section: Section<Setting>; repos: string[]; settings: Record<string, Setting> }) {
+  const web = useApp().api.platform === 'web'
   const rows = (list: Setting[]) => list.filter((s) => !PER_PROJECT.has(s.key))
   const perProject = [...section.shown, ...section.advanced].some((s) => PER_PROJECT.has(s.key))
   const table = section.group === 'Shortcuts'
@@ -133,6 +135,7 @@ function GroupSection({ host, section, repos, settings }: { host: HostRuntime; s
         {section.group} <span className="font-normal text-muted-foreground">({section.count})</span>
       </h2>
       {perProject && <ProjectLinks host={host} repos={repos} settings={settings} />}
+      {section.group === 'Notifications' && web && <BrowserNotify host={host} />}
       {list(section.shown)}
       {section.advanced.length > 0 && (
         <Fold title="Advanced" summary={section.advanced.length} className="border-b-0 px-4 py-2.5">
