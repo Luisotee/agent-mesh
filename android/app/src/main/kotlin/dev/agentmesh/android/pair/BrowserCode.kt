@@ -15,12 +15,18 @@ data class BrowserCode(val code: String, val relay: String?, val send: String) {
             val i = t.indexOf(PREFIX, ignoreCase = true)
             if (i >= 0) {
                 val link = t.substring(i).takeWhile { !it.isWhitespace() }
-                val q = link.substringAfter('?', "").split('&').mapNotNull { kv ->
+                val pairs = link.substringAfter('?', "").split('&').mapNotNull { kv ->
                     val k = kv.substringBefore('=', "")
                     if (k.isEmpty()) null else k to android.net.Uri.decode(kv.substringAfter('='))
-                }.toMap()
+                }
+                // A repeated code or relay is refused: what the dialog shows must be what the host approves.
+                if (pairs.count { it.first == "c" } > 1 || pairs.count { it.first == "r" } > 1) return null
+                val q = pairs.toMap()
                 val code = q["c"]?.let(::normalize) ?: return null
-                return BrowserCode(format(code), q["r"]?.takeIf { it.isNotBlank() }, link)
+                val relay = q["r"]?.takeIf { it.isNotBlank() }
+                // Sent rebuilt in the host's own form (its parser's prefix is case-sensitive), never as typed.
+                val send = if (relay == null) code else PREFIX + "?c=" + code + "&r=" + android.net.Uri.encode(relay)
+                return BrowserCode(format(code), relay, send)
             }
             val code = normalize(t) ?: return null
             return BrowserCode(format(code), null, code)

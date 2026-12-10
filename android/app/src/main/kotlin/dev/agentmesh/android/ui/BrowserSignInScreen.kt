@@ -133,6 +133,8 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
                 for (h in hosts) Text(h.name, Modifier.fillMaxWidth().clickable { picked = h.id }.padding(vertical = 12.dp))
                 return@Column
             }
+            // Opened by a link with no host named: the user may pick again (a host that doesn't connect isn't a dead end).
+            if (hostId == null) TextButton(onClick = { picked = null; shown = null; error = null }) { Text("Pick another host") }
             if (!canSignInBrowser(state.conn)) {
                 Text(
                     if (state.conn is ConnState.Ready) "$hostName has no relay, or this phone is paired read-only: it can't sign a browser in." else "Waiting for $hostName to connect…",

@@ -46,7 +46,9 @@ const when = (d: Device) => (d.createdAt ? new Date(Number(d.createdAt.seconds) 
  * so the screen is offered only there; the host refuses anyone else.
  */
 export function PairPanel({ host }: { host: HostRuntime }) {
-  const local = useHostState(host, (s) => s.conn.kind === 'ready' && s.conn.hello.actor?.id === LOCAL_DEVICE)
+  // By the last hello, as the sidebar's menu does: a connection that drops for a moment must not unmount the panel
+  // and lose a link or code just made.
+  const local = useHostState(host, (s) => (s.conn.kind === 'ready' ? s.conn.hello.actor?.id : s.daemon?.actor?.id) === LOCAL_DEVICE)
   if (local) return <LocalPairPanel host={host} />
   // A paired device may not pair devices or list them, but it may sign a browser in by a code.
   return (
