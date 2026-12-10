@@ -30,11 +30,12 @@ import (
 // transformed value), is in README.md ("Knowledge and secrets").
 
 const (
-	brokerMaxOutput = 8 << 20 // bytes of output streamed before the program is stopped
-	brokerChunk     = 32 << 10
-	brokerMaxArgv   = 256
-	brokerInputMax  = 1 << 20 // bytes of one input file written into the scratch dir
-	brokerInputsMax = 8 << 20 // bytes of all of a run's input files
+	brokerMaxOutput   = 8 << 20 // bytes of output streamed before the program is stopped
+	brokerChunk       = 32 << 10
+	brokerMaxArgv     = 256
+	brokerInputMax    = 1 << 20 // bytes of one input file written into the scratch dir
+	brokerInputsMax   = 8 << 20 // bytes of all of a run's input files
+	brokerInputsCount = 8       // input files in all
 )
 
 // redactor replaces a secret and its common encodings in a byte stream, across chunk boundaries.
@@ -309,6 +310,9 @@ func redactText(s string, value []byte, name string) string {
 // writeInputs writes a run's input files into its scratch dir, each 0600, so the program can read them by that base
 // name from its working directory. They are bounded in size and count; an empty or unsafe name is refused.
 func writeInputs(scratch string, inputs []*v1.SecretInput) error {
+	if len(inputs) > brokerInputsCount {
+		return invalid("a run takes at most %d input files", brokerInputsCount)
+	}
 	seen := map[string]bool{}
 	var total int
 	for _, in := range inputs {

@@ -23,9 +23,10 @@ import (
 // (list, policy, rm) and `mesh ssh-key` are the registry's.
 
 const (
-	secretMaxRead   = 64 << 10
-	secretInputMax  = 1 << 20 // one file given to the program with --input
-	secretInputsMax = 8 << 20 // all of a run's input files
+	secretMaxRead     = 64 << 10
+	secretInputMax    = 1 << 20 // one file given to the program with --input
+	secretInputsMax   = 8 << 20 // all of a run's input files
+	secretInputsCount = 8       // input files in all
 )
 
 // secretHand reports whether the command is one of the two hand-written secret commands, and runs it.
@@ -233,6 +234,10 @@ func SecretRun(env Env, state string, args []string) int {
 		return ExitError
 	}
 	req := &v1.RunWithSecretRequest{Name: *name, Argv: prog}
+	if len(inputs) > secretInputsCount {
+		fmt.Fprintf(env.Stderr, "mesh secret run: at most %d --input files, not %d\n", secretInputsCount, len(inputs))
+		return ExitUsage
+	}
 	var total int
 	for _, p := range inputs {
 		b, err := readInputFile(p)
