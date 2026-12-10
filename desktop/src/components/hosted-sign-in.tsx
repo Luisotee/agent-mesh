@@ -43,8 +43,19 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
   function submit(text: string) {
     const t = text.trim()
     if (!t) return
-    // A raw pairing link signs in as is (redeem reads the drop itself).
+    // A raw pairing link signs in as is (redeem reads it directly) — but a link someone sent would sign this
+    // browser in to their host, so it gets the same warning and second confirm as a pasted code link.
     if (t.startsWith('agentmesh://pair')) {
+      if (pastedForeign?.link !== t) {
+        let linkRelay = ''
+        try {
+          linkRelay = new URL(t).searchParams.get('r') ?? ''
+        } catch {
+          linkRelay = ''
+        }
+        setPastedForeign({ link: t, relay: linkRelay })
+        return
+      }
       setPastedForeign(undefined)
       void add(t)
       return
@@ -86,7 +97,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
       )}
       {pastedForeign && !fromLink && (
         <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
-          You pasted a sign-in code for the relay {pastedForeign.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host. Press Sign in again to confirm.
+          You pasted a sign-in{pastedForeign.relay ? ` for the relay ${pastedForeign.relay}` : ' link'}. Sign in only if it came from your own phone or computer just now: a code or link someone sent you would sign this browser in to their host. Press Sign in again to confirm.
         </p>
       )}
       <div role="tablist" className="flex flex-wrap gap-1">
