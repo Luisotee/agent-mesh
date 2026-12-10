@@ -362,8 +362,23 @@ prune_releases() { # prune_releases <keep>...: after a flip, drop the releases n
   done
 }
 
-unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own is too short to find claude or agy)
-  local path_value="$PATH"
+service_path() { # the PATH the services get: this shell's (systemd's and launchd's own are too short to find claude or agy)
+  # minus the legacy in-place bin/ once current names a release: an agent started from it would put that stale mesh
+  # first on PATH, and so would every service written from its shell after. A legacy install's current is "." and keeps it.
+  local out="" d parts versioned=0
+  [[ "$(readlink "$CURRENT" 2>/dev/null)" == releases/* ]] && versioned=1
+  IFS=: read -ra parts <<<"$PATH"
+  for d in "${parts[@]}"; do
+    [[ $versioned == 1 && "${d%/}" == "$DAEMON_LIB/bin" ]] && continue
+    [[ ":$out:" == *":$d:"* ]] && continue
+    out="${out:+$out:}$d"
+  done
+  printf '%s' "$out"
+}
+
+unit_path_dropin() { # a unit's drop-in: service_path, escaped for a unit's quoted Environment=
+  local path_value
+  path_value="$(service_path)"
   path_value="${path_value//\\/\\\\}"  # backslash, % and " are escapes inside a unit's quoted Environment=
   path_value="${path_value//%/%%}"
   path_value="${path_value//\"/\\\"}"
@@ -405,8 +420,8 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
   fi
 }
 
-launchd_render() { # launchd_render <template> <output>: the plist with this user's HOME and this shell's PATH in it
-  python3 - "$1" "$2" "$HOME" "$PATH" <<'PY'
+launchd_render() { # launchd_render <template> <output>: the plist with this user's HOME and service_path in it
+  python3 - "$1" "$2" "$HOME" "$(service_path)" <<'PY'
 import sys
 from xml.sax.saxutils import escape
 src, dst, home, path = sys.argv[1:5]
