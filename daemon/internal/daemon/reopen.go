@@ -1545,8 +1545,12 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 		return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
 	}
 	if isAdopted(a) {
-		return nil, failedPrecondition("%s was your own Claude Code session (process %d): it is not the daemon's to resume; resume it yourself "+
-			"(`claude --resume %s`) and adopt it again", a.Name, a.AdoptedPid, a.SessionId)
+		what, how := "your own Claude Code session", fmt.Sprintf("`claude --resume %s`", a.SessionId)
+		if a.Kind == opencode.Kind {
+			what, how = "your own OpenCode session", fmt.Sprintf("`opencode --session %s`", a.SessionId)
+		}
+		return nil, failedPrecondition("%s was %s (process %d): it is not the daemon's to resume; resume it yourself "+
+			"(%s) and adopt it again", a.Name, what, a.AdoptedPid, how)
 	}
 	if a.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a.Name)

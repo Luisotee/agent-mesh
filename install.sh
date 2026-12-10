@@ -215,6 +215,9 @@ OPENCODE_GUIDANCE="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh
 # OpenCode 2 loads a plugin folder from the same place (it skips a lone .js file, as 1.x skips a folder), so both lines
 # get their own plugin and the user's own sessions work on whichever they run.
 OPENCODE_GUIDANCE_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance-v2"
+# `mesh adopt` of a session the user started: the plugin that serves the adopted session is linked the same way.
+OPENCODE_ADOPT="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-adopt.js"
+OPENCODE_ADOPT_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-adopt-v2"
 
 # ── the daemon ──
 # What a daemon install ships is installer-owned; a file under the installed share/ that it did not ship is the user's
@@ -600,6 +603,8 @@ if [[ "$UNINSTALL" == 1 ]]; then
   claude_guidance_hook 0
   unlink_if_into "$OPENCODE_GUIDANCE" "$DAEMON_LIB"
   unlink_if_into "$OPENCODE_GUIDANCE_V2" "$DAEMON_LIB"
+  unlink_if_into "$OPENCODE_ADOPT" "$DAEMON_LIB"
+  unlink_if_into "$OPENCODE_ADOPT_V2" "$DAEMON_LIB"
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
@@ -642,6 +647,8 @@ if has opencode; then
   mkdir -p "$(dirname "$OPENCODE_GUIDANCE")" "$OPENCODE_SKILLS" "$OPENCODE_COMMANDS"
   link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
   link "$DAEMON_LIB/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
+  link "$DAEMON_LIB/share/opencode/adopt-plugin.js" "$OPENCODE_ADOPT"
+  link "$DAEMON_LIB/share/opencode/v2/adopt" "$OPENCODE_ADOPT_V2"
   for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
     link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
     link "$DAEMON_LIB/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"

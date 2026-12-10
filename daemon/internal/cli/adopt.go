@@ -1,17 +1,19 @@
 package cli
 
-// `mesh adopt` and the identity of an adopted session: a user's own Claude Code session the daemon made a run's
-// root has no AGENT_MESH_TOKEN in its environment (the daemon didn't start it). Its `mesh` finds the identity
-// the daemon kept for it by walking up its own process tree to that session (daemon/internal/daemon/adopt.go).
+// `mesh adopt` and the identity of an adopted session: a user's own Claude Code or OpenCode session the daemon
+// made a run's root has no AGENT_MESH_TOKEN in its environment (the daemon didn't start it). Its `mesh` finds the
+// identity the daemon kept for it by walking up its own process tree to that session (daemon/internal/daemon/adopt.go).
 
 import (
 	"os"
 	"strings"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
@@ -34,20 +36,27 @@ func ancestors() []int {
 	return out
 }
 
-// claudeSessionAbove is the nearest process above this one that is a Claude Code session: one with a record
-// under the Claude config folder (`sessions/<pid>.json`) whose `procStart` is that process's own.
-func claudeSessionAbove(env Env) (pid int, start uint64, ok bool) {
+// adoptableAbove is the nearest process above this one that is a Claude Code session (a record under the Claude
+// config folder, `sessions/<pid>.json`, whose `procStart` is that process's own) or an OpenCode process, and which
+// CLI it is.
+func adoptableAbove(env Env) (pid int, start uint64, kind string, ok bool) {
 	cfg := map[string]string{"CLAUDE_CONFIG_DIR": env.Getenv("CLAUDE_CONFIG_DIR"), "HOME": env.Getenv("HOME")}
+	table, _ := proc.Table()
 	for _, p := range ancestorsOf() {
 		t, err := proc.StartTicks(p)
 		if err != nil {
 			continue
 		}
 		if _, ok := claude.ReadSession(cfg, p, t); ok {
-			return p, t, true
+			return p, t, claude.Kind, true
+		}
+		for _, in := range table {
+			if in.PID == p && opencode.IsProcess(in.Argv) {
+				return p, t, opencode.Kind, true
+			}
 		}
 	}
-	return 0, 0, false
+	return 0, 0, "", false
 }
 
 // withAdoptedIdentity makes a `mesh` run from an adopted session act as that session's root: when no
@@ -63,6 +72,14 @@ func withAdoptedIdentity(env Env, state string) Env {
 		f, err := paths.ReadAdopted(p)
 		if err != nil || f.Pid != p || !proc.Same(p, f.Start) || f.Env[client.TokenEnv] == "" {
 			continue
+		}
+		// A shared OpenCode 2 service is one pid for every session, so a shell in another of its sessions must not act
+		// as the adopted root: the file names its session, and the session's own shell has it in OPENCODE_SESSION_ID
+		// (OpenCode 2 natively, 1.x through the adopt plugin).
+		if f.Session != "" {
+			if s := env.Getenv("OPENCODE_SESSION_ID"); s != "" && s != f.Session {
+				continue
+			}
 		}
 		inner := env.Getenv
 		env.Getenv = func(k string) string {
@@ -89,16 +106,35 @@ func identityFor(args []string, env Env, state string) Env {
 	return withAdoptedIdentity(env, state)
 }
 
-// fillAdoptRequest gives `mesh adopt` the session it runs in, unless --pid was given.
-func fillAdoptRequest(env Env, req proto.Message) {
+// fillAdoptRequest gives `mesh adopt` the session it runs in, unless --pid was given. For an OpenCode session it also
+// leaves the daemon a hint naming the session and folder: OpenCode puts its current session in OPENCODE_SESSION_ID in
+// every shell command's environment, and a shared OpenCode 2 service's process and folder name none of its sessions.
+// It returns the hint's path for the caller to remove after the call.
+func fillAdoptRequest(env Env, req proto.Message) (hint string) {
 	m := req.ProtoReflect()
 	pidF := m.Descriptor().Fields().ByName("pid")
 	startF := m.Descriptor().Fields().ByName("pid_start_ticks")
 	if pidF == nil || startF == nil || m.Has(pidF) {
-		return
+		return ""
 	}
-	if pid, start, ok := claudeSessionAbove(env); ok {
-		m.Set(pidF, protoreflect.ValueOfInt32(int32(pid)))
-		m.Set(startF, protoreflect.ValueOfUint64(start))
+	pid, start, kind, ok := adoptableAbove(env)
+	if !ok {
+		return ""
 	}
+	m.Set(pidF, protoreflect.ValueOfInt32(int32(pid)))
+	m.Set(startF, protoreflect.ValueOfUint64(start))
+	if kind != opencode.Kind {
+		return ""
+	}
+	session := env.Getenv("OPENCODE_SESSION_ID")
+	cwd, err := os.Getwd()
+	if session == "" || err != nil || cwd == "" {
+		return ""
+	}
+	cfg := map[string]string{"XDG_CONFIG_HOME": env.Getenv("XDG_CONFIG_HOME"), "HOME": env.Getenv("HOME")}
+	path := opencode.AdoptHintPath(cfg, pid, start)
+	if err := opencode.WriteAdoptHint(path, opencode.AdoptHint{Session: session, Cwd: cwd, At: time.Now()}); err != nil {
+		return ""
+	}
+	return path
 }

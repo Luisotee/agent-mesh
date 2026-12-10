@@ -249,7 +249,7 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 			return failedPrecondition("run %s is closed", runID)
 		}
 		if isAdopted(root) {
-			return failedPrecondition("the run's root is your own Claude Code session: it resets itself (/clear, then `mesh brief`)")
+			return failedPrecondition("the run's root is your own %s session: it resets itself (/clear, then `mesh brief`)", cliLabel(root.Kind))
 		}
 		rootID = root.Id
 		if m.Why != "" && m.Model == "" {

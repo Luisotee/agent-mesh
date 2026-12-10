@@ -1829,7 +1829,7 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 		return nil, denied("an agent stops only its own children")
 	}
 	if isAdopted(a) {
-		return nil, failedPrecondition("%s is your own Claude Code session (process %d): mesh never stops it; `mesh retire` takes it out of the run", a.Name, a.AdoptedPid)
+		return nil, failedPrecondition("%s is your own %s session (process %d): mesh never stops it; `mesh retire` takes it out of the run", a.Name, cliLabel(a.Kind), a.AdoptedPid)
 	}
 	if a.RemoteId != "" {
 		if err := d.remoteStop(ctx, a, false); err != nil {
