@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -107,15 +108,24 @@ var (
 	bugPartialOrgRE  = regexp.MustCompile(`(<org>|\[org\]|&lt;org(?:&gt;|>))/([A-Za-z0-9_][A-Za-z0-9_.-]*)`)
 	bugIssuesSlashRE = regexp.MustCompile(`(?i)(Luisotee/agent-mesh/)?\b(issues?)/(\d+)\b`)
 	bugWSLRE         = regexp.MustCompile(`(?i)/mnt/[a-z]/Users/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*`)
-	bugWinUserRE     = regexp.MustCompile(`(?i)\b[A-Za-z]:\\Users\\[^\\s"'` + "`" + `]+(?:\\[^\\s"'` + "`" + `]+)*`)
+	bugWinUserRE     = regexp.MustCompile(`(?i)\b[A-Za-z]:\\Users\\[^\\\s"'` + "`" + `]+(?:\\[^\\\s"'` + "`" + `]+)*`)
 	bugHomeUserRE    = regexp.MustCompile(`/home/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*|/Users/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*`)
 
 	// bugTLDs are the endings a bare hostname may have. `sh` and `so` are real TLDs but read as code
-	// files (`main.sh`, `lib.so`), so they stay out: a host under one is still hidden in a URL or an address.
-	bugTLDs   = `com|org|net|io|dev|ai|app|co|br|me|info|xyz|site|online|store|tech|cloud|gg|page|blog|shop|pro|biz|us|uk|de|fr|jp|cn|ru|in|au|ca|nl|se|ch|es|it|eu|edu|gov|tv|cc|example|test|local|internal|lan|home`
-	bugFQDNRE = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:` + bugTLDs + `)\b`)
-	// The allowlisted repo URL, however long (`.../issues/3` stays readable).
-	bugAllowRepoURLRE = regexp.MustCompile(`(?i)https://github\.com/Luisotee/agent-mesh[^\s]*`)
+	// files (`main.sh`, `lib.so`), so they stay out, as do the generic words that read as code
+	// (`slog.Info`, `cfg.Home`, `t.Test`): a host under one is still hidden in a URL or an address.
+	// Matching is lowercase-only: real hostnames are lowercase, while `Info`, `Home` and `Test` are code.
+	bugTLDs   = `com|org|net|io|dev|ai|co|br|xyz|site|online|tech|cloud|gg|blog|shop|pro|biz|us|uk|de|fr|jp|cn|ru|au|ca|nl|se|ch|es|eu|edu|gov|tv|cc|example|internal|lan`
+	bugFQDNRE = regexp.MustCompile(`\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:` + bugTLDs + `)\b`)
+	// The allowlisted repo URL, however long (`.../issues/3` stays readable). The tail stops at
+	// closers and quotes; a glued suffix (`-private`, `.evil.example`) is not allowlisted (checked
+	// where it is hidden, since RE2 has no lookahead).
+	bugAllowRepoURLRE = regexp.MustCompile(`(?i)https://github\.com/Luisotee/agent-mesh(?:\.git)?(?:[/?#][^\s)\]"'` + "`" + `]*)?`)
+	// A rendered placeholder (`&lt;repo>`): blanked before the final blocked check, so a known
+	// name equal to a placeholder word (`repo`, `host`) does not block every report.
+	bugPlaceholderRE = regexp.MustCompile(`&lt;[a-z]+>`)
+	// Either placeholder style, for a signature that is stable across them.
+	bugSigPlaceRE = regexp.MustCompile(`(?i)&lt;[a-z]+>|<[a-z]+>|\[[a-z]+\]`)
 )
 
 // bugKeepPaths are the places of agent-mesh's own install that may stay in a report: they say nothing of the user.
@@ -221,6 +231,22 @@ func bugReplacePath(text, from, to string) string {
 	return b.String()
 }
 
+// bugPathHit reports whether from occurs in text ending at a path boundary (the same rule
+// bugReplacePath replaces by), case already folded by the caller.
+func bugPathHit(text, from string) bool {
+	for {
+		i := strings.Index(text, from)
+		if i < 0 {
+			return false
+		}
+		rest := []rune(text[i+len(from):])
+		if len(rest) == 0 || !bugPathChar(rest[0]) && (rest[0] != '.' || len(rest) == 1 || !bugPathChar(rest[1])) {
+			return true
+		}
+		text = text[i+len(from):]
+	}
+}
+
 // bugLogin is the user's GitHub login, asked of gh once and kept; with fetch false (a dry run, which makes no call)
 // only a kept one.
 func (d *Daemon) bugLogin(ctx context.Context, fetch bool) string {
@@ -244,9 +270,30 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 	s := &bugScrub{}
 	path := func(p, to, kind string) {
 		p = filepath.Clean(strings.TrimSpace(p))
-		if len(p) > 1 && p != "." {
-			s.pairs = append(s.pairs, bugReplace{from: p, to: to, kind: kind})
+		if len(p) <= 1 || p == "." {
+			return
 		}
+		if !filepath.IsAbs(p) && !strings.HasPrefix(p, "~") && len(p) < 4 {
+			return // a short name is not a distinctive path; blocked() would match it everywhere
+		}
+		s.pairs = append(s.pairs, bugReplace{from: p, to: to, kind: kind})
+	}
+	// bugDefaultBranch reports the branch names shared by every repo: redacting the word `main`
+	// would turn `func main` into `func <branch>`.
+	bugDefaultBranch := func(b string) bool {
+		switch strings.ToLower(strings.TrimSpace(b)) {
+		case "main", "master", "develop", "trunk", "head":
+			return true
+		}
+		return false
+	}
+	// bugDefaultRemote reports the remote names shared by every clone: generic words, not identifiers.
+	bugDefaultRemote := func(remote string) bool {
+		switch strings.ToLower(strings.TrimSpace(remote)) {
+		case "origin", "upstream":
+			return true
+		}
+		return false
 	}
 	name := func(n, to, kind string) {
 		n = strings.TrimSpace(n)
@@ -320,7 +367,7 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 			path(a.Repo, "<repo>", "repo path")
 			path(a.Worktree, "<repo>", "repo path")
 			name(filepath.Base(a.Repo), "<repo>", "repo name")
-			if a.Branch != "" {
+			if a.Branch != "" && !bugDefaultBranch(a.Branch) {
 				name(a.Branch, "<branch>", "branch name")
 			}
 			name(a.Name, "<agent>", "agent name")
@@ -393,28 +440,26 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 				name(p.Repo, "<repo>", "repo name")
 			}
 			if p.Upstream != nil {
-				name(strings.TrimSpace(p.Upstream.Remote), "<repo>", "repo name")
-				name(strings.TrimSpace(p.Upstream.Branch), "<branch>", "branch name")
+				if remote := strings.TrimSpace(p.Upstream.Remote); remote != "" && !bugDefaultRemote(remote) {
+					name(remote, "<repo>", "repo name")
+				}
+				if branch := strings.TrimSpace(p.Upstream.Branch); branch != "" && !bugDefaultBranch(branch) {
+					name(branch, "<branch>", "branch name")
+				}
 			}
 		}
 	}
 	// The orgs and repos of the clones this host works in, from their own remotes.
+	// The lookups run in parallel: serially a broken remote could hold an error path for 40 s.
 	seenRemotes := map[string]bool{}
-	addRemote := func(dir string) {
+	var remoteDirs []string
+	addRemoteDir := func(dir string) {
 		dir = filepath.Clean(strings.TrimSpace(dir))
 		if dir == "" || dir == "." || seenRemotes[dir] || len(seenRemotes) >= 20 {
 			return
 		}
 		seenRemotes[dir] = true
-		rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		out, err := git(rctx, dir, "remote", "get-url", "origin")
-		if err != nil {
-			return
-		}
-		if org, repo := bugOrgRepoFromURL(out); org != "" || repo != "" {
-			orgRepo(org, repo)
-		}
+		remoteDirs = append(remoteDirs, dir)
 	}
 	for _, dir := range repoDirs {
 		if ents, err := os.ReadDir(dir); err == nil {
@@ -423,7 +468,7 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 					break
 				}
 				if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-					addRemote(filepath.Join(dir, e.Name()))
+					addRemoteDir(filepath.Join(dir, e.Name()))
 				}
 			}
 		}
@@ -433,10 +478,30 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 		for _, a := range agents {
 			if a.Repo != "" && !seen[a.Repo] && len(seen) < 20 {
 				seen[a.Repo] = true
-				addRemote(a.Repo)
+				addRemoteDir(a.Repo)
 			}
 		}
 	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, dir := range remoteDirs {
+		wg.Add(1)
+		go func(dir string) {
+			defer wg.Done()
+			rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			out, err := git(rctx, dir, "remote", "get-url", "origin")
+			if err != nil {
+				return
+			}
+			if org, repo := bugOrgRepoFromURL(out); org != "" || repo != "" {
+				mu.Lock()
+				orgRepo(org, repo)
+				mu.Unlock()
+			}
+		}(dir)
+	}
+	wg.Wait()
 	if home != "" {
 		path(home, "~", "home path")
 	}
@@ -449,8 +514,8 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 	if home != "" {
 		ident(filepath.Base(home), "<user>", "user name")
 	}
-	if login := d.bugLogin(ctx, fetchLogin); login != "" {
-		ident(login, "<user>", "user name")
+	if login := d.bugLogin(ctx, fetchLogin); login != "" && !strings.EqualFold(login, "Luisotee") {
+		ident(login, "<user>", "user name") // the project's own org is no identifier (it stays readable below)
 	}
 	// Longest first, so a folder wins over the home that holds it.
 	sort.SliceStable(s.pairs, func(i, j int) bool { return len(s.pairs[i].from) > len(s.pairs[j].from) })
@@ -489,12 +554,42 @@ func (s *bugScrub) clean(text string, max int) string {
 		}
 	}
 	// The allowlisted repo URL stays readable however long (`.../issues/3` included): hide it while the
-	// patterns run, then put it back.
+	// patterns run, then put it back. A match glued to a longer name (`.../agent-mesh-private`,
+	// `.../agent-mesh.evil.example`) is not the project's URL: it stays for the patterns.
 	var allowed []string
-	text = bugAllowRepoURLRE.ReplaceAllStringFunc(text, func(u string) string {
-		allowed = append(allowed, u)
-		return "\x00allow" + strconv.Itoa(len(allowed)-1) + "\x00"
-	})
+	hideAllowed := func(text string) string {
+		idx := bugAllowRepoURLRE.FindAllStringIndex(text, -1)
+		if len(idx) == 0 {
+			return text
+		}
+		var b strings.Builder
+		prev := 0
+		for _, loc := range idx {
+			end := loc[1]
+			glued := false
+			if end < len(text) {
+				if c := text[end]; c == '.' {
+					// A sentence period (`...agent-mesh.`) is fine; a dotted suffix is not.
+					if after := text[end+1:]; len(after) > 0 && after[0] != ' ' && after[0] != '\n' && after[0] != '\t' &&
+						!strings.ContainsAny(string(after[0]), `)]}"'`+"`,:;!?") {
+						glued = true
+					}
+				} else if c == '-' || c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+					glued = true
+				}
+			}
+			if glued {
+				continue
+			}
+			allowed = append(allowed, text[loc[0]:end])
+			b.WriteString(text[prev:loc[0]])
+			b.WriteString("\x00allow" + strconv.Itoa(len(allowed)-1) + "\x00")
+			prev = end
+		}
+		b.WriteString(text[prev:])
+		return b.String()
+	}
+	text = hideAllowed(text)
 	restoreAllowed := func(t string) string {
 		for i, u := range allowed {
 			t = strings.ReplaceAll(t, "\x00allow"+strconv.Itoa(i)+"\x00", u)
@@ -519,9 +614,10 @@ func (s *bugScrub) clean(text string, max int) string {
 	text = bugMeshBranchRE.ReplaceAllString(text, "<branch>")
 	text = bugBranchArgRE.ReplaceAllString(text, `branch "<branch>"`)
 	text = bugHeadBranchRE.ReplaceAllString(text, "${1}<branch>")
-	// SHAs (seven to forty hex characters with at least one digit): commit ids, not words.
+	// SHAs (seven to forty hex characters with both a digit and a letter): commit ids, not words
+	// (`decade` has no digit) and not counts or timestamps (pure digits stay readable).
 	text = bugSHARE.ReplaceAllStringFunc(text, func(m string) string {
-		if !strings.ContainsAny(m, "0123456789") {
+		if !strings.ContainsAny(m, "0123456789") || !strings.ContainsAny(strings.ToLower(m), "abcdef") {
 			return m
 		}
 		return "<sha>"
@@ -587,7 +683,9 @@ func (s *bugScrub) clean(text string, max int) string {
 }
 
 // blocked reports the kind of a known identifier that survived clean (never the value: the reason is posted).
-// Allowlisted spans (this repo's slug and URLs, its relay hosts) do not count.
+// Allowlisted spans (this repo's slug and URLs, its relay hosts), rendered placeholders and the daemon's own
+// template lines do not count: the check is over the redacted text with those blanked, and paths use the same
+// boundary rule clean replaces by, so a project `app` does not match `happened`.
 func (s *bugScrub) blocked(text string) string {
 	lower := strings.ToLower(text)
 	strip := func(t string) string {
@@ -599,6 +697,45 @@ func (s *bugScrub) blocked(text string) string {
 		return t
 	}
 	cleaned := strip(lower)
+	cleaned = bugPlaceholderRE.ReplaceAllString(cleaned, " ")
+	// The daemon's own template lines (bugBuild's headers around the redacted fields) never hold user
+	// data: drop them whole, so a repo named like a Part value (`daemon`) or a template word (`report`,
+	// `steps`) does not block every report. The field contents stay for the check.
+	var kept []string
+	for _, line := range strings.Split(cleaned, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "[auto]") {
+			// The title's `[auto] <part>:` prefix is the daemon's; only what follows is user data.
+			if i := strings.Index(t, ":"); i >= 0 {
+				t = t[i+1:]
+				line = t
+			} else {
+				continue
+			}
+			kept = append(kept, line)
+			continue
+		}
+		if strings.HasPrefix(t, "**command:**") {
+			// The label is the daemon's; the command itself is redacted user data and stays.
+			kept = append(kept, strings.Replace(line, "**command:**", " ", 1))
+			continue
+		}
+		skip := false
+		for _, pre := range []string{
+			"reported automatically by an agent-mesh agent", "seen again by an agent-mesh agent",
+			"**part:**", "**what happened", "**error**", "**steps**", "**where**",
+			"- agent-mesh:", "- os:", "- reporting agent:", "mesh-bug-signature:",
+		} {
+			if strings.HasPrefix(t, pre) {
+				skip = true
+				break
+			}
+		}
+		if !skip {
+			kept = append(kept, line)
+		}
+	}
+	cleaned = strings.Join(kept, "\n")
 	for _, p := range s.pairs {
 		if p.from == "" || p.kind == "" {
 			continue
@@ -607,15 +744,23 @@ func (s *bugScrub) blocked(text string) string {
 		if len(from) < 2 {
 			continue
 		}
-		// Paths and phrases: a plain substring says enough. Names: whole words only.
 		hit := false
-		if p.word != nil {
+		switch {
+		case p.word != nil:
 			if loc := p.word.FindStringIndex(cleaned); loc != nil {
-				// The placeholder itself (`&lt;repo>`) holds no name: skip what is inside one.
 				hit = true
 			}
-		} else if strings.Contains(cleaned, from) {
-			hit = true
+		case strings.ContainsAny(from, " \t\n"):
+			// An exact phrase (a run title): a plain substring says enough.
+			if strings.Contains(cleaned, from) {
+				hit = true
+			}
+		default:
+			// A path: the same boundary rule clean replaces by. Short relative names are
+			// not distinctive (`app` would match `happened`); clean leaves them too.
+			if len(from) >= 4 || strings.ContainsAny(from, `/\`) || strings.HasPrefix(from, "~") {
+				hit = bugPathHit(cleaned, from)
+			}
 		}
 		if hit {
 			return p.kind
@@ -633,12 +778,14 @@ func (s *bugScrub) oneLine(text string, max int) string {
 
 // bugSignature identifies a bug across hosts and agents: the part, the command and the first line of the redacted
 // error, lower-cased with numbers, long hex strings and quoted text folded. Twelve hex characters.
+// Placeholders fold to one form, so the `[...]` reports filed before the `<...>` redaction still dedupe.
 func bugSignature(part, command, errLine string) string {
 	norm := func(s string) string {
 		s = strings.ToLower(s)
 		s = bugQuotedRE.ReplaceAllString(s, "Q")
 		s = bugHexRE.ReplaceAllString(s, "N")
 		s = bugNumRE.ReplaceAllString(s, "N")
+		s = bugSigPlaceRE.ReplaceAllString(s, "P")
 		return strings.TrimSpace(bugSpaceRE.ReplaceAllString(s, " "))
 	}
 	sum := sha256.Sum256([]byte(norm(part) + "|" + norm(command) + "|" + norm(errLine)))
@@ -738,8 +885,9 @@ func (g ghIssue) bug() *v1.BugIssue {
 }
 
 // bugGH runs `gh api` against github.com, with the user's login, and says why it could not: a message for the
-// agent, never an error that stops its work.
-func (d *Daemon) bugGH(ctx context.Context, args ...string) ([]byte, string) {
+// agent, never an error that stops its work. The report's scrub redacts the refusal line, so a second scrub
+// is not built on this error path.
+func (d *Daemon) bugGH(ctx context.Context, scrub *bugScrub, args ...string) ([]byte, string) {
 	rctx, cancel := context.WithTimeout(ctx, bugGHTimeout)
 	defer cancel()
 	out, err := d.runGH(rctx, "", append([]string{"api", "--hostname", "github.com"}, args...)...)
@@ -747,7 +895,10 @@ func (d *Daemon) bugGH(ctx context.Context, args ...string) ([]byte, string) {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
 			line, _, _ := strings.Cut(strings.TrimSpace(string(ee.Stderr)), "\n")
-			return nil, "GitHub refused: " + d.newBugScrub(ctx, true).oneLine(line, 200)
+			if scrub != nil {
+				return nil, "GitHub refused: " + scrub.oneLine(line, 200)
+			}
+			return nil, "GitHub refused"
 		}
 		return nil, "GitHub could not be reached"
 	}
@@ -780,7 +931,7 @@ func (d *Daemon) SearchBugs(ctx context.Context, req *connect.Request[v1.SearchB
 	q := d.newBugScrub(ctx, true).oneLine(req.Msg.Query, bugQueryMax)
 	// Quotes and qualifiers in the words would change what is searched: they are plain words here.
 	q = strings.NewReplacer(`"`, " ", ":", " ").Replace(q)
-	out, why := d.bugGH(ctx, "-X", "GET", "search/issues", "-f", "q="+q+" repo:"+bugRepo+" is:issue", "-f", "per_page="+strconv.Itoa(bugSearchLimit))
+	out, why := d.bugGH(ctx, nil, "-X", "GET", "search/issues", "-f", "q="+q+" repo:"+bugRepo+" is:issue", "-f", "per_page="+strconv.Itoa(bugSearchLimit))
 	if why != "" {
 		return connect.NewResponse(&v1.SearchBugsResponse{Skipped: why}), nil
 	}
@@ -867,7 +1018,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	// Which issue it goes to: the one named, else the signature's match in the tracker, else a new one.
 	target := ghIssue{Number: int(m.Issue)}
 	if target.Number != 0 {
-		out, why := d.bugGH(ctx, "-X", "GET", fmt.Sprintf("repos/%s/issues/%d", bugRepo, target.Number))
+		out, why := d.bugGH(ctx, scrub, "-X", "GET", fmt.Sprintf("repos/%s/issues/%d", bugRepo, target.Number))
 		if why != "" {
 			return skip(why)
 		}
@@ -887,7 +1038,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 		}
 		target = it.ghIssue
 	} else {
-		out, why := d.bugGH(ctx, "-X", "GET", "search/issues", "-f",
+		out, why := d.bugGH(ctx, scrub, "-X", "GET", "search/issues", "-f",
 			fmt.Sprintf(`q="mesh-bug-signature: %s" in:body repo:%s is:issue`, sig, bugRepo), "-f", "per_page=10")
 		if why != "" {
 			return skip(why)
@@ -923,13 +1074,13 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	t := d.bugBuild(ctx, scrub, m, caller, sig, comment)
 	resp.Text = bugJoin(t)
 	if kind := scrub.blocked(t.title + "\n" + t.body); kind != "" {
-		return skip(fmt.Sprintf("not posted: a %s survived redaction (not posted)", kind))
+		return skip(fmt.Sprintf("a %s survived redaction (not posted)", kind))
 	}
 
 	var action, url string
 	var number int
 	if comment {
-		out, why := d.bugGH(ctx, "-X", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", bugRepo, target.Number), "-f", "body="+t.body)
+		out, why := d.bugGH(ctx, scrub, "-X", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", bugRepo, target.Number), "-f", "body="+t.body)
 		if why != "" {
 			return skip(why)
 		}
@@ -942,7 +1093,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 			url = target.HTMLURL
 		}
 	} else {
-		out, why := d.bugGH(ctx, "-X", "POST", "repos/"+bugRepo+"/issues", "-f", "title="+t.title, "-f", "body="+t.body)
+		out, why := d.bugGH(ctx, scrub, "-X", "POST", "repos/"+bugRepo+"/issues", "-f", "title="+t.title, "-f", "body="+t.body)
 		if why != "" {
 			return skip(why)
 		}
