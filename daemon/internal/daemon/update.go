@@ -55,13 +55,18 @@ func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.Updat
 	if out.Available && out.AgentsWorking && !req.Msg.Force {
 		out.Message = fmt.Sprintf("%s is available; it installs when no agent is working, or at %s", out.Latest, out.At)
 	}
+	var rel *update.Release
+	if install && out.Latest != "" {
+		var rerr error
+		rel, rerr = d.releaseFor(ctx, out.Latest)
+		if rerr != nil {
+			out.LastError, out.Message = rerr.Error(), rerr.Error()
+			install = false
+		}
+	}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateDaemonProcedure, out, func(t *store.Tx) error {
-		if install && out.Latest != "" {
-			rel, rerr := d.releaseFor(out.Latest)
-			if rerr == nil {
-				rerr = d.startUpdate(rel)
-			}
-			if rerr != nil {
+		if install && rel != nil {
+			if rerr := d.startUpdate(rel); rerr != nil {
 				out.LastError, out.Message = rerr.Error(), rerr.Error()
 				out.Installing = false
 				return nil
@@ -163,29 +168,23 @@ func (d *Daemon) recordCheck(out *v1.UpdateDaemonResponse, rel *update.Release, 
 			out.Message = Version + " is the newest release"
 		}
 	default:
-		st.LastError = ""
-		out.LastError = ""
+		st.Latest, st.LastError = "", ""
+		out.Latest, out.LastError, out.Available = "", "", false
 		out.Message = Version + " is the newest release"
 	}
 	_ = update.SaveStatus(d.stateDir(), st)
 }
 
 // releaseFor returns the release a check just saw, or looks it up again (the tag alone is persisted).
-func (d *Daemon) releaseFor(tag string) (*update.Release, error) {
+func (d *Daemon) releaseFor(ctx context.Context, tag string) (*update.Release, error) {
 	d.updateCheckMu.Lock()
 	rel := d.updateRel
 	d.updateCheckMu.Unlock()
 	if rel != nil && rel.Tag == tag {
 		return rel, nil
 	}
-	found, err := update.Check(context.Background(), update.HTTPClient(), Version, true)
-	if err != nil {
-		return nil, err
-	}
-	if found == nil || found.Tag != tag {
-		return nil, fmt.Errorf("release %s went away", tag)
-	}
-	return found, nil
+	includePre := d.settingBool(d.store.Read(ctx), "update.prereleases")
+	return update.FindRelease(ctx, update.HTTPClient(), tag, includePre)
 }
 
 // updateAt is the local time an automatic install may start (`update.at`, HH:MM).
@@ -395,7 +394,7 @@ func (d *Daemon) automaticUpdate(ctx context.Context, st update.Status, now time
 	if d.agentsWorking(ctx) {
 		return
 	}
-	rel, err := d.releaseFor(st.Latest)
+	rel, err := d.releaseFor(ctx, st.Latest)
 	if err != nil {
 		d.log.Warn("update: release lookup", "version", st.Latest, "error", err)
 		return

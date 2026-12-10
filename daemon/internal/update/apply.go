@@ -31,6 +31,9 @@ func Apply(planPath string) error {
 	}
 	logFile, err := os.OpenFile(filepath.Join(dir, "apply.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
+		res := Result{Version: p.Version, At: time.Now(), Error: err.Error()}
+		_ = WriteJSON(filepath.Join(dir, "result.json"), res)
+		_ = os.Remove(planPath)
 		return err
 	}
 	defer logFile.Close()
@@ -85,13 +88,31 @@ func Apply(planPath string) error {
 		return fail(installErr, true)
 	}
 	_ = os.RemoveAll(staging)
+	_ = pruneSnapshots(filepath.Join(dir, "prev"), safeName(p.Current))
 	res.OK = true
 	res.Message = "updated to " + p.Version
-	if err := WriteJSON(filepath.Join(dir, "result.json"), res); err != nil {
+	werr := WriteJSON(filepath.Join(dir, "result.json"), res)
+	_ = os.Remove(planPath)
+	if werr != nil {
+		return werr
+	}
+	logf("done: now %s", p.Version)
+	return nil
+}
+
+// pruneSnapshots keeps the snapshot just taken and removes earlier ones: after a successful install none is needed, and
+// a full copy per version would grow the update directory without bound.
+func pruneSnapshots(dir, keep string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
 		return err
 	}
-	_ = os.Remove(planPath)
-	logf("done: now %s", p.Version)
+	for _, e := range entries {
+		if e.Name() == keep {
+			continue
+		}
+		_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+	}
 	return nil
 }
 

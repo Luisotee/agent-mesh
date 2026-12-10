@@ -91,16 +91,13 @@ func apiGet(ctx context.Context, c *http.Client, url string, out any) error {
 // Check looks for the newest release and says whether it is newer than current. It returns the release only when it
 // is. No error is a real failure to look; "" as latest means there is no release yet.
 func Check(ctx context.Context, c *http.Client, current string, includePrereleases bool) (*Release, error) {
-	var list []Release
-	if err := apiGet(ctx, c, APIBase+"/repos/"+Repo+"/releases?per_page=30", &list); err != nil {
+	list, err := releases(ctx, c, includePrereleases)
+	if err != nil {
 		return nil, err
 	}
 	var newest *Release
 	for i := range list {
 		r := &list[i]
-		if r.Draft || (!includePrereleases && r.Prerelease) {
-			continue
-		}
 		if newest == nil || CompareVersions(r.Tag, newest.Tag) > 0 {
 			newest = r
 		}
@@ -112,6 +109,37 @@ func Check(ctx context.Context, c *http.Client, current string, includePrereleas
 		return nil, nil
 	}
 	return newest, nil
+}
+
+// FindRelease looks a release up by tag, under the same prerelease rule a check used, so the tag a status file holds
+// is still installable after a newer prerelease appears.
+func FindRelease(ctx context.Context, c *http.Client, tag string, includePrereleases bool) (*Release, error) {
+	list, err := releases(ctx, c, includePrereleases)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if list[i].Tag == tag {
+			return &list[i], nil
+		}
+	}
+	return nil, fmt.Errorf("release %s is no longer on GitHub", tag)
+}
+
+// releases lists GitHub's releases, dropping drafts and (unless asked) prereleases.
+func releases(ctx context.Context, c *http.Client, includePrereleases bool) ([]Release, error) {
+	var all []Release
+	if err := apiGet(ctx, c, APIBase+"/repos/"+Repo+"/releases?per_page=30", &all); err != nil {
+		return nil, err
+	}
+	out := all[:0]
+	for _, r := range all {
+		if r.Draft || (!includePrereleases && r.Prerelease) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 // (r *Release) ArchiveName is the archive this host installs from a release: the tag keeps its "v".
@@ -208,8 +236,11 @@ func comparePrerelease(a, b string) int {
 func splitVersion(v string) ([3]int, string) {
 	var core [3]int
 	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if i := strings.IndexByte(v, '+'); i >= 0 {
+		v = v[:i]
+	}
 	pre := ""
-	if i := strings.IndexAny(v, "-+"); i >= 0 {
+	if i := strings.IndexByte(v, '-'); i >= 0 {
 		pre = v[i+1:]
 		v = v[:i]
 	}
