@@ -315,6 +315,8 @@ func installUserFiles(env Env, o serviceOpts) {
 		oc := filepath.Join(xdgConfig, "opencode")
 		copyOwned(filepath.Join(share, "opencode", "guidance-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-guidance.js"))
 		copySkill(filepath.Join(share, "opencode", "v2", "guidance"), filepath.Join(oc, "plugins", "agent-mesh-guidance-v2"))
+		copyOwned(filepath.Join(share, "opencode", "adopt-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-adopt.js"))
+		copySkill(filepath.Join(share, "opencode", "v2", "adopt"), filepath.Join(oc, "plugins", "agent-mesh-adopt-v2"))
 		for _, name := range openCodeCommands {
 			copySkill(skillSource(share, name), filepath.Join(oc, "skills", name))
 			copyOwned(filepath.Join(share, "opencode", "commands", name+".md"), filepath.Join(oc, "commands", name+".md"))

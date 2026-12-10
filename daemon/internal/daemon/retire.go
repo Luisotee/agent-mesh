@@ -157,6 +157,7 @@ func (d *Daemon) stopRetiredProcess(ctx context.Context, agentID string) error {
 	ctx = context.WithoutCancel(ctx)
 	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil && isAdopted(a) {
 		_ = os.Remove(d.paths.Adopted(int(a.AdoptedPid))) // its token is revoked: the file names nothing
+		d.removeAdoptMarker(int(a.AdoptedPid), a.AdoptedPidStart)
 	}
 	if d.rt.term == nil {
 		return nil // no host: nothing to stop; the terminal id stays, for a boot with one
@@ -486,7 +487,7 @@ func (d *Daemon) mayWake(tx *store.Tx, a *v1.Agent, why string) error {
 		return failedPrecondition("%s's parent %s was retired: it is not woken", a.Name, name)
 	}
 	if isAdopted(a) {
-		return failedPrecondition("%s was your own Claude Code session: it is not the daemon's to resume", a.Name)
+		return failedPrecondition("%s was your own %s session: it is not the daemon's to resume", a.Name, cliLabel(a.Kind))
 	}
 	if a.SessionId == "" {
 		return failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a.Name)

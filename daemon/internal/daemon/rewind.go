@@ -82,7 +82,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		return nil, err
 	}
 	if isAdopted(a) {
-		return nil, failedPrecondition("%s is your own Claude Code session: rewind it in its terminal", a.Name)
+		return nil, failedPrecondition("%s is your own %s session: rewind it in its terminal", a.Name, cliLabel(a.Kind))
 	}
 	if a.SessionId == "" {
 		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)

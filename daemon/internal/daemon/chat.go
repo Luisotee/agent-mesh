@@ -139,7 +139,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	}
 	if stopped(a) {
 		if isAdopted(a) {
-			return nil, precondition("%s has ended: its Claude Code session is gone, and the daemon never restarts one", a.Name)
+			return nil, precondition("%s has ended: its %s session is gone, and the daemon never restarts one", a.Name, cliLabel(a.Kind))
 		}
 		return nil, precondition("%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
 	}

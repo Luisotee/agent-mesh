@@ -38,7 +38,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	}
 
 	if isAdopted(a) {
-		return nil, failedPrecondition("%s is your own Claude Code session (process %d): it is already in your terminal", a.Name, a.AdoptedPid)
+		return nil, failedPrecondition("%s is your own %s session (process %d): it is already in your terminal", a.Name, cliLabel(a.Kind), a.AdoptedPid)
 	}
 	if !stopped(a) {
 		if m.Model != "" || m.Effort != "" || len(m.ExtraArgs) > 0 {

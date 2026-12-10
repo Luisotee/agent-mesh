@@ -1,11 +1,13 @@
 package daemon
 
-// `mesh adopt`: a user's own Claude Code session becomes a run's root, in place (docs/apps.md, "Entry point"). The
-// session has no terminal of the daemon's, no worktree and no hooks, so the daemon knows less of it than of a root
-// it started: it rings it through its inbox socket (one frame per message, no retries: it can't read the box),
-// follows it by the process and the session record Claude Code keeps (`sessions/<pid>.json`), and never signals
-// it. Its `mesh` calls act as the root through a token kept in `<state>/adopted/<pid>.json`, which the CLI finds
-// by walking up its own process tree (cli/adopt.go).
+// `mesh adopt`: a user's own Claude Code or OpenCode session becomes a run's root, in place (docs/apps.md, "Entry
+// point"). The session has no terminal of the daemon's, no worktree and no hooks, so the daemon knows less of it
+// than of a root it started: Claude Code is rung through its inbox socket (one frame per message, no retries: the
+// daemon can't read the box) and followed by its session record (`sessions/<pid>.json`); OpenCode is rung through
+// its session by the plugin `install.sh` links into the user's own `~/.config/opencode/plugins` (this file leaves a
+// marker naming the session, and the plugin drives it through the server's own client) and followed by its SQLite
+// DB. Neither is ever signalled. Its `mesh` calls act as the root through a token kept in
+// `<state>/adopted/<pid>.json`, which the CLI finds by walking up its own process tree (cli/adopt.go).
 
 import (
 	"context"
@@ -16,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -25,9 +28,11 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -49,6 +54,90 @@ func (d *Daemon) agentCwd(a *v1.Agent) string {
 		return sess.Cwd
 	}
 	return a.Repo
+}
+
+// adoptTarget is the user's own session `mesh adopt` turns into a root: its CLI, session and folder.
+type adoptTarget struct {
+	kind    string // claude.Kind or opencode.Kind
+	session string
+	cwd     string
+}
+
+// adoptTarget finds the session a process is running: a Claude Code session record first (its own socket and
+// inbound policy included), else an OpenCode process, on the session its command line names or, failing that, the
+// newest in its folder.
+func (d *Daemon) adoptTarget(ctx context.Context, pid int, start uint64) (adoptTarget, error) {
+	env := d.claudeEnv()
+	if sess, ok := claude.ReadSession(env, pid, start); ok {
+		if sess.SocketPath == "" {
+			return adoptTarget{}, failedPrecondition("the session has no inbox socket: it can't be rung")
+		}
+		if value, source := claude.InboundPolicy(env, sess.Cwd, pid); value != claude.InboundAccept {
+			return adoptTarget{}, failedPrecondition("the session takes cross-session messages under %q (%s settings), so the daemon's doorbells can't reach it: "+
+				"add `\"crossSessionInbound\": \"accept\"` to your own Claude settings (~/.claude/settings.json), restart the session and adopt again. "+
+				"mesh never edits your settings", value, source)
+		}
+		return adoptTarget{kind: claude.Kind, session: sess.ID, cwd: sess.Cwd}, nil
+	}
+	table, _ := d.rt.sys.ProcTable()
+	info, isOpenCode := procInfo(table, pid)
+	if isOpenCode {
+		baseEnv := d.opencodeBaseEnv()
+		// The CLI running inside the session knows its exact id (OpenCode's shell env carries it) and its folder; a
+		// shared OpenCode 2 service's process and folder name neither, so its hint wins over argv and the DB lookup.
+		hintPath := opencode.AdoptHintPath(baseEnv, pid, start)
+		if hint, ok := opencode.ReadAdoptHint(hintPath, 2*time.Minute); ok {
+			defer os.Remove(hintPath)
+			if exists, err := opencode.SessionExists(d.opencodeAdapter().DBPath(baseEnv), hint.Session); err == nil && exists {
+				return adoptTarget{kind: opencode.Kind, session: hint.Session, cwd: hint.Cwd}, nil
+			}
+		}
+		session := opencode.SessionFromArgv(info.Argv)
+		if session == "" {
+			res, err := d.opencodeAdapter().LookupSession(ctx, connect.NewRequest(&adapterv1.LookupSessionRequest{
+				Env: baseEnv, Cwd: info.Cwd, Repo: "",
+			}))
+			if err == nil {
+				session = res.Msg.SessionId
+			}
+		}
+		if session == "" {
+			return adoptTarget{}, failedPrecondition("process %d is OpenCode but names no session: start it on one (`opencode --session <id>`) or send it a prompt, then adopt again", pid)
+		}
+		return adoptTarget{kind: opencode.Kind, session: session, cwd: info.Cwd}, nil
+	}
+	return adoptTarget{}, failedPrecondition("process %d has no Claude Code session record under %s (the folder meshd reads: CLAUDE_CONFIG_DIR of its own "+
+		"environment, else ~/.claude) and is not an OpenCode process: `mesh adopt` is for a Claude Code or OpenCode session (an agy or Copilot session can't be adopted), "+
+		"and one that keeps its config elsewhere needs meshd started with the same CLAUDE_CONFIG_DIR", pid, filepath.Join(claude.ConfigHome(env), "sessions"))
+}
+
+// procInfo is the process row for pid, and whether it is an OpenCode process.
+func procInfo(table []proc.Info, pid int) (proc.Info, bool) {
+	for _, p := range table {
+		if p.PID == pid {
+			return p, opencode.IsProcess(p.Argv)
+		}
+	}
+	return proc.Info{}, false
+}
+
+// cliLabel names an agent CLI for people.
+func cliLabel(kind string) string {
+	if kind == opencode.Kind {
+		return "OpenCode"
+	}
+	return "Claude Code"
+}
+
+// adoptedDeliveryOff is the refusal when `delivery.socket` is off: an adopted session has no terminal of the
+// daemon's, so it can only be rung through its own channel.
+func adoptedDeliveryOff(kind string) string {
+	if kind == opencode.Kind {
+		return "`delivery.socket` is off, and an adopted session can only be rung through OpenCode's plugin " +
+			"(it has no terminal of the daemon's to type to): turn it on (`mesh set --key delivery.socket --value true`) and adopt again"
+	}
+	return "`delivery.socket` is off, and an adopted session can only be rung through its inbox socket " +
+		"(it has no terminal of the daemon's to type to): turn it on (`mesh set --key delivery.socket --value true`) and adopt again"
 }
 
 // claudeEnv is the environment the daemon reads Claude Code's own files by (its config folder).
@@ -76,34 +165,22 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 		return nil, invalid("name the run (--run-id)")
 	}
 	if m.Pid <= 1 || m.PidStartTicks == 0 {
-		return nil, invalid("no session to adopt: run `mesh adopt` from inside the Claude Code session (its Bash tool)")
+		return nil, invalid("no session to adopt: run `mesh adopt` from inside the Claude Code or OpenCode session (its shell tool)")
 	}
 	pid := int(m.Pid)
 	if !d.rt.sys.ProcAlive(pid, m.PidStartTicks) {
 		return nil, failedPrecondition("process %d is not running (or has become another process)", pid)
 	}
-	env := d.claudeEnv()
-	sess, ok := claude.ReadSession(env, pid, m.PidStartTicks)
-	if !ok {
-		return nil, failedPrecondition("process %d has no Claude Code session record under %s (the folder meshd reads: CLAUDE_CONFIG_DIR of its own "+
-			"environment, else ~/.claude): `mesh adopt` is for a Claude Code session (an agy, Copilot or OpenCode session can't be adopted), "+
-			"and one that keeps its config elsewhere needs meshd started with the same CLAUDE_CONFIG_DIR", pid, filepath.Join(claude.ConfigHome(env), "sessions"))
-	}
-	if sess.SocketPath == "" {
-		return nil, failedPrecondition("the session has no inbox socket: it can't be rung")
-	}
-	if value, source := claude.InboundPolicy(env, sess.Cwd, pid); value != claude.InboundAccept {
-		return nil, failedPrecondition("the session takes cross-session messages under %q (%s settings), so the daemon's doorbells can't reach it: "+
-			"add `\"crossSessionInbound\": \"accept\"` to your own Claude settings (~/.claude/settings.json), restart the session and adopt again. "+
-			"mesh never edits your settings", value, source)
+	target, err := d.adoptTarget(ctx, pid, m.PidStartTicks)
+	if err != nil {
+		return nil, err
 	}
 	r := d.store.Read(ctx)
-	// An adopted session has no typed lane: only the inbox socket rings it.
+	// An adopted session has no typed lane: only its own channel rings it (Claude's inbox socket, OpenCode's plugin).
 	if on, err := d.Setting(r, "delivery.socket"); err != nil {
 		return nil, err
 	} else if on != true {
-		return nil, failedPrecondition("`delivery.socket` is off, and an adopted session can only be rung through its inbox socket " +
-			"(it has no terminal of the daemon's to type to): turn it on (`mesh set --key delivery.socket --value true`) and adopt again")
+		return nil, failedPrecondition("%s", adoptedDeliveryOff(target.kind))
 	}
 	run, err := r.GetRun(m.RunId)
 	if err != nil {
@@ -112,9 +189,14 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 	if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 		return nil, failedPrecondition("run %s is closed", run.Id)
 	}
-	top := sess.Cwd // (a git subprocess: before the locks, so a slow one holds no other adoption up)
-	if t, err := topOf(ctx, sess.Cwd); err == nil && t != "" {
-		top = t
+	top := target.cwd // (a git subprocess: before the locks, so a slow one holds no other adoption up)
+	if target.cwd != "" {
+		if t, err := topOf(ctx, target.cwd); err == nil && t != "" {
+			top = t
+		}
+	}
+	if top == "" {
+		return nil, failedPrecondition("process %d runs in no folder the daemon can read: start it in a folder and adopt again", pid)
 	}
 	// One adoption of a run at a time, from the scan of its agents to the identity file: two sessions adopting at once
 	// then see each other (one root, the second refused), a retry with the same mutation id finds the file the first
@@ -134,7 +216,7 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 	}
 	var root *v1.Agent
 	for _, a := range all {
-		if a.SessionId == sess.ID && a.TerminalId != "" && hasProcess(a) {
+		if a.SessionId == target.session && a.TerminalId != "" && hasProcess(a) {
 			return nil, failedPrecondition("that session is the daemon's own agent %s: adopt a session you started yourself", a.Name)
 		}
 		if isAdopted(a) && !stopped(a) && a.AdoptedPid == m.Pid && a.AdoptedPidStart == m.PidStartTicks && a.RunId != run.Id {
@@ -186,7 +268,7 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 				return err
 			}
 			cur.State, cur.StateDetail, cur.NeedsInput = v1.AgentState_AGENT_STATE_IDLE, "", 0
-			cur.TerminalId, cur.SessionId, cur.Kind = "", sess.ID, claude.Kind
+			cur.TerminalId, cur.SessionId, cur.Kind = "", target.session, target.kind
 			cur.Repo, cur.Worktree, cur.Branch, cur.BaseCommit = top, "", "", ""
 			cur.AdoptedPid, cur.AdoptedPidStart = m.Pid, m.PidStartTicks
 			cur.PendingReopen, cur.PendingReset, cur.PendingCompaction = nil, nil, nil
@@ -199,7 +281,7 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 				return err
 			}
 			if _, err := tx.AppendEvent(&v1.Event{RunId: run.Id, AgentId: cur.Id, Payload: &v1.Event_AgentStateChanged{
-				AgentStateChanged: &v1.AgentStateChanged{From: from, To: cur.State, Detail: fmt.Sprintf("adopted the Claude Code session of process %d", pid)}}}); err != nil {
+				AgentStateChanged: &v1.AgentStateChanged{From: from, To: cur.State, Detail: fmt.Sprintf("adopted the %s session of process %d", cliLabel(target.kind), pid)}}}); err != nil {
 				return err
 			}
 			agent = cur
@@ -213,8 +295,8 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 		} else if len(same) > 0 {
 			name += "-here"
 		}
-		agent = &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: claude.Kind,
-			Repo: top, SessionId: sess.ID, State: v1.AgentState_AGENT_STATE_IDLE, AdoptedPid: m.Pid, AdoptedPidStart: m.PidStartTicks,
+		agent = &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: target.kind,
+			Repo: top, SessionId: target.session, State: v1.AgentState_AGENT_STATE_IDLE, AdoptedPid: m.Pid, AdoptedPidStart: m.PidStartTicks,
 			LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now)}
 		if err := tx.PutAgent(agent); err != nil {
 			return err
@@ -294,6 +376,7 @@ func (d *Daemon) endTakenOverRoot(ctx context.Context, old, now *v1.Agent, out *
 	d.setRing(old.Id, nil)
 	if isAdopted(old) && old.AdoptedPid != now.AdoptedPid {
 		_ = os.Remove(d.paths.Adopted(int(old.AdoptedPid)))
+		d.removeAdoptMarker(int(old.AdoptedPid), old.AdoptedPidStart)
 	}
 	if old.TerminalId == "" || d.rt.term == nil {
 		return
@@ -320,7 +403,57 @@ func (d *Daemon) writeAdoptedFile(a *v1.Agent, token string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return fsutil.WriteAtomic(path, b, 0o600) // a failed write leaves no half file, which a repair would take for a good one
+	if err := fsutil.WriteAtomic(path, b, 0o600); err != nil { // a failed write leaves no half file, which a repair would take for a good one
+		return err
+	}
+	if a.Kind == opencode.Kind && a.SessionId != "" {
+		return d.writeAdoptMarker(a)
+	}
+	return nil
+}
+
+// adoptMarker is what the OpenCode plugin reads to find the session the daemon adopted. It lives in the user's
+// own OpenCode config, apart from the daemon's state, so the plugin can find it without being told the state dir.
+type adoptMarker struct {
+	State   string `json:"state"`
+	Agent   string `json:"agent"`
+	Session string `json:"session"`
+	Cwd     string `json:"cwd"`
+	Pid     int    `json:"pid"`
+	Start   uint64 `json:"start"`
+}
+
+// adoptMarkerPath is the marker file of an adopted OpenCode session: `<opencode config>/agent-mesh/adopt/<pid>-<start>.json`.
+func (d *Daemon) adoptMarkerPath(pid int, start uint64) string {
+	home := opencode.ConfigHome(d.opencodeBaseEnv())
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "agent-mesh", "adopt", fmt.Sprintf("%d-%d.json", pid, start))
+}
+
+// writeAdoptMarker tells the user's OpenCode plugin which session was adopted: it polls this folder (the plugin
+// loads before an adoption happens, so it cannot be told at load time).
+func (d *Daemon) writeAdoptMarker(a *v1.Agent) error {
+	path := d.adoptMarkerPath(int(a.AdoptedPid), a.AdoptedPidStart)
+	if path == "" {
+		return nil
+	}
+	b, err := json.Marshal(adoptMarker{State: d.paths.Dir, Agent: a.Id, Session: a.SessionId, Cwd: a.Repo, Pid: int(a.AdoptedPid), Start: a.AdoptedPidStart})
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(path, b, 0o600)
+}
+
+// removeAdoptMarker stops the plugin from serving a session that is no longer adopted or no longer running.
+func (d *Daemon) removeAdoptMarker(pid int, start uint64) {
+	if path := d.adoptMarkerPath(pid, start); path != "" {
+		_ = os.Remove(path)
+	}
 }
 
 // adoptedPass follows the adopted sessions: one whose process is gone is exited (its token revoked, its file
@@ -330,7 +463,6 @@ func (d *Daemon) adoptedPass(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	env := d.claudeEnv()
 	for _, a := range agents {
 		if !isAdopted(a) || stopped(a) {
 			continue
@@ -339,18 +471,11 @@ func (d *Daemon) adoptedPass(ctx context.Context) {
 			d.adoptedGone(ctx, a)
 			continue
 		}
-		sess, ok := claude.ReadSession(env, int(a.AdoptedPid), a.AdoptedPidStart)
-		if !ok {
-			continue
-		}
 		to := a.State
-		switch sess.Status {
-		case "idle":
-			to = v1.AgentState_AGENT_STATE_IDLE
-		case "busy", "shell":
-			to = v1.AgentState_AGENT_STATE_WORKING
-		case "waiting":
-			to = v1.AgentState_AGENT_STATE_NEEDS_INPUT
+		if a.Kind == opencode.Kind {
+			to = d.adoptedOpenCodeState(a)
+		} else {
+			to = adoptedClaudeState(d.claudeEnv(), a)
 		}
 		if to == a.State {
 			continue
@@ -372,6 +497,47 @@ func (d *Daemon) adoptedPass(ctx context.Context) {
 			d.log.Warn("following an adopted session", "agent", a.Name, "err", err)
 		}
 	}
+}
+
+// adoptedClaudeState is the state an adopted Claude Code session's record shows; a.State when it has no record.
+func adoptedClaudeState(env map[string]string, a *v1.Agent) v1.AgentState {
+	sess, ok := claude.ReadSession(env, int(a.AdoptedPid), a.AdoptedPidStart)
+	if !ok {
+		return a.State
+	}
+	switch sess.Status {
+	case "idle":
+		return v1.AgentState_AGENT_STATE_IDLE
+	case "busy", "shell":
+		return v1.AgentState_AGENT_STATE_WORKING
+	case "waiting":
+		return v1.AgentState_AGENT_STATE_NEEDS_INPUT
+	}
+	return a.State
+}
+
+// adoptedOpenCodeState is the state an adopted OpenCode session's DB shows since the adoption; a.State when the DB
+// is unreadable or shows nothing newer (the two places an eyeball would have to look are both read only).
+func (d *Daemon) adoptedOpenCodeState(a *v1.Agent) v1.AgentState {
+	since := time.Time{}
+	if a.CreatedAt != nil {
+		since = a.CreatedAt.AsTime()
+	}
+	info, err := opencode.InspectSession(d.opencodeAdapter().DBPath(d.opencodeBaseEnv()), a.SessionId, d.agentCwd(a), a.Repo, a.Model, since, since)
+	if err != nil {
+		return a.State
+	}
+	switch info.Status {
+	case "working":
+		return v1.AgentState_AGENT_STATE_WORKING
+	case "idle":
+		return v1.AgentState_AGENT_STATE_IDLE
+	case "limited":
+		return v1.AgentState_AGENT_STATE_LIMITED
+	case "error":
+		return v1.AgentState_AGENT_STATE_ERROR
+	}
+	return a.State
 }
 
 // adoptedGone records that an adopted session's process ended: the agent exited, its token is revoked and its
@@ -403,13 +569,14 @@ func (d *Daemon) adoptedGone(ctx context.Context, a *v1.Agent) {
 		return
 	}
 	_ = os.Remove(d.paths.Adopted(int(a.AdoptedPid)))
+	d.removeAdoptMarker(int(a.AdoptedPid), a.AdoptedPidStart)
 }
 
 // promptAdopted writes the user's own words into an adopted session's inbox socket as one user frame: the chat's
 // composer has no terminal of the daemon's to type into. Unlike a doorbell it is not retried and nothing is queued
 // (there is no box to queue for): a frame the socket refuses is an error, while one it takes is the prompt.
 func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, meta *v1.RequestMeta) (*connect.Response[v1.PromptAgentResponse], error) {
-	env := d.claudeEnv()
+	env := d.agentEnv(a, "")
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
 		return nil, failedPrecondition("%s has no session that takes a prompt", a.Name)
@@ -420,7 +587,11 @@ func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, me
 		return nil, err
 	}
 	if !res.Msg.Delivered {
-		return nil, failedPrecondition("%s did not take the prompt: %s", a.Name, res.Msg.Reason)
+		reason := res.Msg.Reason
+		if reason == "" {
+			reason = adoptedReason(a)
+		}
+		return nil, failedPrecondition("%s did not take the prompt: %s", a.Name, reason)
 	}
 	d.notePromptTyped(a.Id, d.now())
 	// Recorded even if the caller left meanwhile: the session has the prompt, and a retry must find that.
@@ -468,7 +639,7 @@ func (d *Daemon) deliverAdopted(ctx context.Context, a *v1.Agent) error {
 	if err != nil {
 		return nil
 	}
-	env := d.claudeEnv()
+	env := d.agentEnv(a, "")
 	// The policy is read where the session runs (repo settings may only tighten it), as AdoptSession read it:
 	// the row's repo is the git top, which a session started in a subfolder doesn't share.
 	cwd := a.Repo
@@ -503,12 +674,23 @@ func (d *Daemon) deliverAdopted(ctx context.Context, a *v1.Agent) error {
 // adoptedRefused tells that an adopted session's doorbell was not written: once per reason (the retry pass
 // comes back every few seconds), at Warn and in the agent's detail, where the apps show it.
 func (d *Daemon) adoptedRefused(ctx context.Context, a *v1.Agent, reason string) {
+	if reason == "" {
+		reason = adoptedReason(a)
+	}
 	detail := refusedPrefix + reason
 	if a.StateDetail == detail {
 		return
 	}
 	d.log.Warn("doorbell not written to an adopted session", "agent", a.Name, "reason", reason)
 	d.setDetail(ctx, a.Id, "", detail)
+}
+
+// adoptedReason is what to tell a person when a session's own channel gave no reason a doorbell couldn't be written.
+func adoptedReason(a *v1.Agent) string {
+	if a.Kind == opencode.Kind {
+		return "OpenCode's plugin is not loaded in that session: run ./install.sh and restart OpenCode (or adopt again)"
+	}
+	return "the session did not take it"
 }
 
 // setDetail sets an agent's StateDetail when it now starts with only (any detail when only is empty).

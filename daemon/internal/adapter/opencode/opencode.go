@@ -90,6 +90,132 @@ func (a *Adapter) userHome() string {
 	return home
 }
 
+// ConfigHome is OpenCode's global config folder from env: `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`.
+// It is where the user's own plugins live and where `mesh adopt` leaves its marker file.
+func ConfigHome(env map[string]string) string {
+	return (*Adapter)(nil).ConfigHome(env)
+}
+
+// ConfigHome is ConfigHome on a possibly nil adapter (its UserHome override is used for the fallback home).
+func (a *Adapter) ConfigHome(env map[string]string) string {
+	base := env["XDG_CONFIG_HOME"]
+	if base == "" {
+		home := env["HOME"]
+		if home == "" {
+			home = a.userHome()
+		}
+		if home == "" {
+			return ""
+		}
+		base = filepath.Join(home, ".config")
+	}
+	return filepath.Join(base, "opencode")
+}
+
+// AdoptHint is what `mesh adopt` leaves the daemon when the session id is in its environment. OpenCode 2 puts the
+// current session in OPENCODE_SESSION_ID for every shell tool command (its V1 plugin does the same through V1's
+// `shell.env` hook), and a shared OpenCode 2 background service runs every session's shell from one process, so the
+// caller's process and folder name none of them; the daemon cannot read the caller's environment, so the CLI leaves
+// the session beside the adopt markers instead.
+type AdoptHint struct {
+	Session string    `json:"session"`
+	Cwd     string    `json:"cwd"`
+	At      time.Time `json:"at"`
+}
+
+// AdoptHintPath is where `mesh adopt` leaves an AdoptHint: `<opencode config>/agent-mesh/adopt/<pid>-<start>.hint.json`.
+func AdoptHintPath(env map[string]string, pid int, start uint64) string {
+	return filepath.Join(ConfigHome(env), "agent-mesh", "adopt", fmt.Sprintf("%d-%d.hint.json", pid, start))
+}
+
+// WriteAdoptHint writes h to path atomically (0600), creating the folder.
+func WriteAdoptHint(path string, h AdoptHint) error {
+	b, err := json.Marshal(h)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(path, b, 0o600)
+}
+
+// ReadAdoptHint reads a hint that is no older than maxAge; ok is false for a missing, stale or empty one. The daemon
+// ignores a stale file because a hint only helps the adopt call it was written for.
+func ReadAdoptHint(path string, maxAge time.Duration) (h AdoptHint, ok bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return AdoptHint{}, false
+	}
+	if json.Unmarshal(b, &h) != nil || h.Session == "" || h.Cwd == "" {
+		return AdoptHint{}, false
+	}
+	if h.At.IsZero() || time.Since(h.At) > maxAge {
+		return AdoptHint{}, false
+	}
+	return h, true
+}
+
+// SessionExists reports whether the OpenCode database at dbPath has a session row for sessionID, in either line's
+// tables. An unreadable database is an error, not a false answer.
+func SessionExists(dbPath, sessionID string) (bool, error) {
+	if sessionID == "" {
+		return false, nil
+	}
+	db, err := openDB(dbPath)
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	if sessionInV2(db, sessionID) {
+		return true, nil
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM session WHERE id = ?`, sessionID).Scan(&n); err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// IsProcess reports whether argv is an OpenCode CLI process: `opencode` itself, or a JS runtime (`node`, `bun`,
+// `deno`) running it (a shebang script's argv is `[node, <script>, ...]`).
+func IsProcess(argv []string) bool {
+	return processName(argv) == "opencode"
+}
+
+func processName(argv []string) string {
+	if len(argv) == 0 {
+		return ""
+	}
+	first := strings.TrimSuffix(filepath.Base(argv[0]), ".exe")
+	switch first {
+	case "node", "bun", "deno":
+		if len(argv) > 1 {
+			return strings.TrimSuffix(filepath.Base(argv[1]), ".exe")
+		}
+	}
+	return first
+}
+
+// SessionFromArgv is the session an OpenCode process was started on (`-s`, `--session` or `--session=<id>`), or ""
+// when its command line names none (a plain TUI started without one).
+func SessionFromArgv(argv []string) string {
+	for i := 0; i < len(argv); i++ {
+		switch a := argv[i]; {
+		case a == "-s" || a == "--session":
+			if i+1 < len(argv) {
+				return argv[i+1]
+			}
+			return ""
+		case strings.HasPrefix(a, "--session="):
+			return strings.TrimPrefix(a, "--session=")
+		case strings.HasPrefix(a, "-s="):
+			return strings.TrimPrefix(a, "-s=")
+		}
+	}
+	return ""
+}
+
 // New returns the OpenCode adapter.
 func New() *Adapter { return &Adapter{} }
 

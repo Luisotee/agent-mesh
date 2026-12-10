@@ -246,7 +246,9 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 		return ExitUsage
 	}
 	if a.CLI == "adopt" {
-		fillAdoptRequest(env, req)
+		if hint := fillAdoptRequest(env, req); hint != "" {
+			defer os.Remove(hint)
+		}
 	}
 	// A command with a text form has --format, "text" unless given: only text and json are valid, an empty one too.
 	if hasText(a.CLI) && cmd.format != "text" && cmd.format != "json" {
