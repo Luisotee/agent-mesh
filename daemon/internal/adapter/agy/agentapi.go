@@ -194,6 +194,10 @@ func ProbeAgentAPI(ctx context.Context, bin string, baseEnv map[string]string, l
 	return parseWorkspaceDir(stdout.Bytes()), nil
 }
 
+// ErrRejected is a send-message that ran and failed: the language server refused the call (a rotated CSRF token, a
+// restarted server, a closed conversation), so the credentials it was given are no use any more.
+var ErrRejected = errors.New("agy agentapi send-message failed")
+
 // SendDoorbell delivers a single-line mesh doorbell into an adopted agy session via
 // `<bin> agentapi send-message --title=agent-mesh <convID> <text>`. Credentials pass only through child env;
 // ValidateDoorbell blocks non-doorbell text from entering `<SYSTEM_MESSAGE>`.
@@ -224,7 +228,7 @@ func SendDoorbell(ctx context.Context, bin string, baseEnv map[string]string, ls
 		}
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return fmt.Errorf("agy agentapi send-message failed (exit %d)", ee.ExitCode())
+			return fmt.Errorf("%w (exit %d)", ErrRejected, ee.ExitCode())
 		}
 		return errors.New("could not launch agy agentapi")
 	}

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -334,6 +335,11 @@ func (d *Daemon) deliverAdoptedAgy(ctx context.Context, a *v1.Agent, msgs []*v1.
 		line = shortLine
 	}
 	if err := agy.SendDoorbell(ctx, d.agyBin(), d.agyBaseEnv(), cred.lsAddr, cred.csrf, cred.convID, line); err != nil {
+		if errors.Is(err, agy.ErrRejected) {
+			// The credentials are stale (agy rotated its token or restarted its server): forget them, so the session's
+			// next mesh command captures fresh ones (still bound to its pid and start), as after a daemon restart.
+			d.agyCreds.Delete(a.Id)
+		}
 		d.adoptedRefused(ctx, a, err.Error())
 		return nil
 	}
