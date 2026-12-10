@@ -26,13 +26,23 @@ OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
 OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
 SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording)
 OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise)
-# Which Claude Code plugin ships a skill: the seven mesh skills travel in the share folder's plugin, make-concise
-# in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
-# links), so an install of one does not stand in for the other.
-skill_plugin() { case "$1" in make-concise) echo make-concise;; *) echo agent-mesh;; esac; }
+# Which Claude Code plugin ships a skill: the share folder's plugin carries the worker's skills (check-plan,
+# self-review, server-audit, interpret-recording), `agent-mesh-root` the four only a root uses (delegate,
+# delegate-review, find-peers, harvest-peers: meshd loads it for a root's launch alone) and make-concise its own.
+# They are separate marketplace plugins (and separate skill links), so an install of one does not stand in for
+# another.
+skill_plugin() {
+  case "$1" in
+    make-concise) echo make-concise;;
+    delegate|delegate-review|find-peers|harvest-peers) echo agent-mesh-root;;
+    *) echo agent-mesh;;
+  esac
+}
 skill_source() { # the installed copy's folder for a skill
-  if [[ "$1" == make-concise ]]; then echo "$DAEMON_LIB/share/plugins/make-concise/skills/$1"
-  else echo "$DAEMON_LIB/share/skills/$1"; fi
+  case "$(skill_plugin "$1")" in
+    agent-mesh) echo "$DAEMON_LIB/share/skills/$1";;
+    *) echo "$DAEMON_LIB/share/plugins/$(skill_plugin "$1")/skills/$1";;
+  esac
 }
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
@@ -427,14 +437,16 @@ if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
 fi
 if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
   found=()
-  for p in agent-mesh make-concise; do
+  for p in agent-mesh agent-mesh-root make-concise; do
     claude_plugin_user_scope "$p" && found+=("$p")
   done
   if [[ ${#found[@]} -eq 1 ]]; then
     echo "the ${found[0]} Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
   elif [[ ${#found[@]} -gt 1 ]]; then
     joined="${found[0]}"
-    for p in "${found[@]:1}"; do joined+=" and $p"; done
+    for ((i = 1; i < ${#found[@]}; i++)); do
+      if (( i == ${#found[@]} - 1 )); then joined+=" and ${found[i]}"; else joined+=", ${found[i]}"; fi
+    done
     echo "the $joined Claude Code plugins are installed: their skills stay out of ~/.claude/skills"
   fi
 fi
@@ -470,7 +482,7 @@ link "$DAEMON_LIB/bin/mesh" "$BIN_DIR/mesh"
 link "$DAEMON_LIB/share/protocol" "$CONFIG_LINK"
 # Each CLI's skills and rules go in only when it is installed. A missing CLI only means no new links: what an earlier
 # install put in place stays (the CLI may be on another shell's PATH); only --uninstall removes it. Re-run this after
-# installing the other CLI. The skills are the installed copy's (daemon/share/skills), not the checkout's, so
+# installing the other CLI. The skills are the installed copy's (daemon/share/skills and plugins/*/skills), not the checkout's, so
 # switching a branch here changes no agent.
 for i in "${!SKILL_ROOTS[@]}"; do
   root="${SKILL_ROOTS[$i]}"

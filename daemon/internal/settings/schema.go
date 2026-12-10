@@ -536,7 +536,8 @@ var (
 		"schedule", "loop", "ship-local", "steward", "plugin-authoring", "workflow-authoring", "keybindings-help",
 		"fewer-permission-prompts", "claude-approvals", "update-config"}
 	// Bare names only: Claude Code applies skillOverrides to the user's and project's skills, not to a plugin's, so
-	// `agent-mesh:<name>` keys hide nothing (live check 2026-12-03, Claude Code 2.1.335).
+	// `agent-mesh:<name>` keys hide nothing (live check 2026-12-03, Claude Code 2.1.335). The mesh's own copies
+	// are in the root-only plugin, which a worker's launch doesn't load; these hide the user's installed links.
 	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers"}
 	leanPlugins      = []string{"pr-review-toolkit", "feature-dev", "claude-code-setup"}
 )
@@ -910,7 +911,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "claude.skills_hidden", Label: "Skills hidden from Claude agents", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanSkills...),
 			Summary: "bundled skills hidden from a lean Claude agent's listing (the user can still type them)"},
 		Leaf{Key: "claude.worker_skills_hidden", Label: "Skills hidden from Claude workers", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(workerLeanSkills...),
-			Summary: "skills also hidden from a lean Claude agent that isn't a root: only a root starts a mesh. Bare names of the user's own skills only: Claude Code does not apply this to a plugin's skills (`agent-mesh:delegate`), which stay listed"},
+			Summary: "skills also hidden from a lean Claude agent that isn't a root: only a root starts a mesh. Bare names of the user's own skills only: Claude Code does not apply this to a plugin's skills, so the mesh's own four live in the root-only plugin (`agent-mesh-root`) that only a root's launch loads"},
 		Leaf{Key: "claude.claudeai_skills", Label: "Keep claude.ai skills", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "keep the skills synced from claude.ai (`anthropic-skills:*`) in a lean Claude agent"},
 		Leaf{Key: "claude.plugins_off", Label: "Plugins turned off", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanPlugins...),

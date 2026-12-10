@@ -64,7 +64,7 @@ def test_a_release_builds_two_archives_with_the_installer_tree(tmp_path):
             names = set(tf.getnames())
             top = f"agent-mesh_v0.0.0-test_linux_{arch}"
             for path in ("bin/meshd", "bin/mesh", "bin/mesh-term", "bin/mesh-relay", "share/plugin.json",
-                         "share/skills/delegate/SKILL.md", "packaging/systemd/agent-mesh.service",
+                         "share/plugins/agent-mesh-root/skills/delegate/SKILL.md", "packaging/systemd/agent-mesh.service",
                          "packaging/systemd/agent-mesh-term.service", "rules/global-snippet.md", "install.sh",
                          "install-release.sh", "README.md", "LICENSE"):
                 assert f"{top}/{path}" in names, path

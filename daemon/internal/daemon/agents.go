@@ -1123,7 +1123,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	if s := d.rt.cfg.Share; filepath.IsAbs(s) {
 		env[client.ShareEnv] = s
 	}
-	if dirs := d.pluginDirs(); len(dirs) > 0 {
+	if dirs := d.pluginDirs(a.Role == v1.AgentRole_AGENT_ROLE_ROOT); len(dirs) > 0 {
 		env[client.PluginDirsEnv] = strings.Join(dirs, "\n")
 	}
 	for k, v := range d.rt.cfg.Env {
