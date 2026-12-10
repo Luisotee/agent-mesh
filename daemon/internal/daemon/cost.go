@@ -1148,7 +1148,7 @@ func (ct *costTally) learnGo(segments map[string][]*costSegment) {
 	for _, segs := range segments {
 		for _, seg := range segs {
 			for _, m := range seg.models {
-				if goModel(seg.kind, m.model) {
+				if goModel(seg.cli, m.model) { // the CLI, not seg.kind (a label such as "worker")
 					ct.goBare[bareGoModel(m.model)] = true
 				}
 			}
@@ -1161,7 +1161,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	if modelName == "" {
 		modelName = call.model
 	}
-	if kind == claude.Kind && goModel(kind, modelName) {
+	if call.cli == "" && goModel(claude.Kind, modelName) { // kind is a label ("worker"), not the CLI
 		modelName = bareGoModel(modelName) // a Claude worker on Go reports the bare id
 	}
 	usd := call.usd
@@ -1583,6 +1583,9 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	tally.work, tokenTally.work = work, work
 	tally.learnGo(segments)
 	tokenTally.learnGo(segments)
+	if len(tally.goBare) > 0 {
+		d.warmOpenCodePrices(ctx)
+	}
 	reviewed := map[string]map[string]bool{}
 	seenClaudeIDs := map[string]bool{}
 

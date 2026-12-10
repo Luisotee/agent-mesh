@@ -31,10 +31,11 @@ var meshActor = &v1.Actor{Id: "meshd", Name: "mesh"}
 
 // The first words of the daemon's messages, which the pass finds its own by (a nudge, and one alert per kind).
 const (
-	nudgeTag   = "[mesh nudge]"
-	answersTag = "[mesh answers "
-	alertTag   = "[mesh alert "
-	alertEnds  = "]"
+	nudgeTag      = "[mesh nudge]"
+	prFeedbackTag = "[mesh pr-feedback"
+	answersTag    = "[mesh answers "
+	alertTag      = "[mesh alert "
+	alertEnds     = "]"
 )
 
 func alertHead(kind, agentID string) string { return alertTag + kind + " " + agentID + alertEnds }
@@ -146,7 +147,10 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 			continue // another run's message is data: it ends no task, wait or report of this run
 		}
 		switch {
-		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
+		// PR feedback told to a live worker is work like a task (it asks for a fix and a report), and the worker's earlier
+		// `done` no longer covers it: it is nudged, then its parent told, when it never reports on it.
+		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER ||
+			m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, prFeedbackTag)):
 			task, reported, nudged, wait, waitUntil, nudgedAt = m.CreatedAt.AsTime(), false, false, time.Time{}, time.Time{}, time.Time{}
 		case m.From.GetId() == a.Id && m.ToId == a.ParentId && isReport(m.Type):
 			reported = true

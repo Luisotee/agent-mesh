@@ -2086,7 +2086,7 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 		switch {
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
 			clear(sent)
-		case m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, "[mesh pr-feedback"):
+		case m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, prFeedbackTag):
 			clear(sent) // feedback on its PR asks for a new report on the same task (prfeedback.go)
 		case m.From.GetId() == a.Id && m.ToId == a.ParentId && isReport(m.Type):
 			sent[m.Type] = true
