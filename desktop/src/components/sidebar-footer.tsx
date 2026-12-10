@@ -15,6 +15,7 @@ import { COLUMNS, quotaBars, quotaSections, resetText, type FooterBar, type Quot
 import { VendorIcon } from './vendor-icon'
 import { AddHostDialog, RemoveHostDialog } from './host-dialogs'
 import { ActivityBell } from './activity-list'
+import { canSignInBrowser } from './browser-code'
 import { canPair, LOCAL_DEVICE } from './pair-panel'
 import { RecordControl } from './record-control'
 
@@ -28,6 +29,8 @@ export function SidebarFooter() {
   const ready = useHostState(host ?? hosts[0]!, (s) => !!host && s.conn.kind === 'ready')
   // The host's own device, by its last hello: the label does not flip while the connection drops and comes back.
   const mayPair = useHostState(host ?? hosts[0]!, (s) => !!host && (canPair(host.store) || (s.conn.kind !== 'ready' && s.daemon?.actor?.id === LOCAL_DEVICE)))
+  // A paired device (not read-only) of a host with a relay may sign a browser in by a code, on the same screen.
+  const maySignIn = useHostState(host ?? hosts[0]!, (s) => !!host && canSignInBrowser(s))
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<HostRuntime>()
   const fixed = app.api.hosts.fixed
@@ -44,6 +47,7 @@ export function SidebarFooter() {
     mayPair
       ? { label: 'Pair a device', onSelect: () => app.openPairing(true), disabled: !ready }
       : { label: 'Pair a device with the assistant', onSelect: () => void app.openSetup((host ?? hosts[0]!).info.id), disabled: !ready },
+    ...(!mayPair && maySignIn ? [{ label: 'Sign in a browser', onSelect: () => app.openPairing(true) }] : []),
     ...(fixed ? [] : (['separator', ...hosts.map((h) => ({ label: `Remove ${h.info.name}…`, onSelect: () => setRemoving(h), destructive: true }))] as MenuEntry[])),
   ]
   return (

@@ -23,16 +23,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The camera, looking for a pairing QR code: a preview, and each frame's luminance through [QrDecoder]. It gives the
- * first text that holds a pairing link to [onCode] (once), and says through [onError] when there is no camera to use.
+ * first text that [accept] takes (by default one that holds a pairing link) to [onCode] (once), and says through [onError] when there is no camera to use.
  * Needs the CAMERA permission already granted. This wiring runs only on a device: the decoding it calls is tested.
  */
 @Composable
-fun QrScanner(onCode: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+fun QrScanner(onCode: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier, accept: (String) -> Boolean = { PairingLink.find(it) != null }) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = remember { PreviewView(context) }
     val code by rememberUpdatedState(onCode)
     val error by rememberUpdatedState(onError)
+    val wanted by rememberUpdatedState(accept)
     DisposableEffect(owner) {
         val finished = AtomicBoolean(false)
         val executor = Executors.newSingleThreadExecutor()
@@ -51,7 +52,7 @@ fun QrScanner(onCode: (String) -> Unit, onError: (String) -> Unit, modifier: Mod
                             val plane = image.planes[0]
                             val y = QrDecoder.tight(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride)
                             val text = QrDecoder.decode(y, image.width, image.height)
-                            if (text != null && PairingLink.find(text) != null && finished.compareAndSet(false, true)) main.post { code(text) }
+                            if (text != null && wanted(text) && finished.compareAndSet(false, true)) main.post { code(text) }
                         } catch (_: RuntimeException) {
                             // A frame this decoder can't read (an odd plane layout): the next one may be fine.
                         }

@@ -67,6 +67,9 @@ class AppContainer(
     /** A pairing link opened from outside (an `agentmesh://pair` link): the pairing screen takes it, and asks before using it. */
     val pairLink = MutableStateFlow<String?>(null)
 
+    /** A browser's sign-in code opened from outside (an `agentmesh://browser` link): its screen asks before approving it. */
+    val browserLink = MutableStateFlow<String?>(null)
+
     /** The (host, agent) whose screen is on top while the app is resumed: its notifications aren't posted, the user is looking. */
     val viewing = MutableStateFlow<Pair<String, String>?>(null)
 

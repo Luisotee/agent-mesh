@@ -163,7 +163,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
  */
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
-    "registerPush", "unregisterPush", "testPush", "revokeSelf",
+    "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
@@ -237,6 +237,13 @@ interface MeshApi {
 
     /** Revokes this device's own pairing on the host: its token stops working there, and its streams are closed. */
     suspend fun revokeSelf()
+
+    /**
+     * Signs a browser in to the host through its relay ([PairBrowserRequest], docs/relay.md "Pairing drops"): an empty
+     * [code] makes one for the browser to enter, a browser's code approves that browser.
+     */
+    suspend fun pairBrowser(code: String, readOnly: Boolean): dev.agentmesh.gen.agentmesh.v1.PairBrowserResponse =
+        throw UnsupportedOperationException("pairBrowser")
 
     suspend fun listSettings(prefix: String = ""): List<Setting>
 
@@ -569,6 +576,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun revokeSelf() {
         service.revokeSelf(RevokeSelfRequest.newBuilder().setMeta(newMeta()).build()).ok()
     }
+
+    override suspend fun pairBrowser(code: String, readOnly: Boolean): dev.agentmesh.gen.agentmesh.v1.PairBrowserResponse =
+        service.pairBrowser(dev.agentmesh.gen.agentmesh.v1.PairBrowserRequest.newBuilder().setMeta(newMeta()).setCode(code).setReadOnly(readOnly).build()).ok()
 
     override suspend fun listSettings(prefix: String): List<Setting> =
         service.listSettings(ListSettingsRequest.newBuilder().setPrefix(prefix).build()).ok().settingsList

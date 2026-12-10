@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HostsScreen(
     onBack: () -> Unit, onAdd: () -> Unit, onPair: () -> Unit, onEdit: (String) -> Unit, onHostSettings: (String) -> Unit,
-    onLog: (String) -> Unit = {},
+    onLog: (String) -> Unit = {}, onBrowser: (String) -> Unit = {},
 ) {
     val container = LocalContainer.current
     val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
@@ -77,7 +77,7 @@ fun HostsScreen(
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
                 items(hosts, key = { it.id }) { h ->
-                    HostRow(h, runtimes[h.id], onOpen = { onHostSettings(h.id) }, onEdit = { onEdit(h.id) }, onLog = { onLog(h.id) }, onRemove = { removing = h })
+                    HostRow(h, runtimes[h.id], onOpen = { onHostSettings(h.id) }, onEdit = { onEdit(h.id) }, onLog = { onLog(h.id) }, onRemove = { removing = h }, onBrowser = { onBrowser(h.id) })
                     HorizontalDivider()
                 }
             }
@@ -172,7 +172,7 @@ internal fun EmptyHosts(modifier: Modifier, recovered: Boolean, onAdd: () -> Uni
 }
 
 @Composable
-private fun HostRow(host: Host, runtime: HostRuntime?, onOpen: () -> Unit, onEdit: () -> Unit, onLog: () -> Unit, onRemove: () -> Unit) {
+private fun HostRow(host: Host, runtime: HostRuntime?, onOpen: () -> Unit, onEdit: () -> Unit, onLog: () -> Unit, onRemove: () -> Unit, onBrowser: () -> Unit) {
     val state by (runtime?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.agentmesh.android.store.HostState()) }).collectAsStateWithLifecycleCompat()
     val waiting = remember(state.waiting, state.runs, state.agents, state.messages) { waitingFor(state).size }
     val open = state.runs.values.count { it.status == RunStatus.RUN_STATUS_OPEN }
@@ -193,6 +193,7 @@ private fun HostRow(host: Host, runtime: HostRuntime?, onOpen: () -> Unit, onEdi
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Host menu") }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("Host settings") }, onClick = { menu = false; onOpen() })
+                if (canSignInBrowser(state.conn)) DropdownMenuItem(text = { Text("Sign in a browser") }, onClick = { menu = false; onBrowser() })
                 DropdownMenuItem(text = { Text("Connection log") }, onClick = { menu = false; onLog() })
                 DropdownMenuItem(text = { Text("Edit address") }, onClick = { menu = false; onEdit() })
                 DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; onRemove() })
