@@ -118,6 +118,7 @@ func (p Paths) SpoolRoot() string      { return filepath.Join(p.Dir, "spool") }
 type Info struct {
 	Socket          string    `json:"socket"`
 	TCP             string    `json:"tcp,omitempty"`
+	Web             string    `json:"web,omitempty"`
 	Listen          string    `json:"listen,omitempty"`
 	CertFingerprint string    `json:"cert_fingerprint,omitempty"`
 	PID             int       `json:"pid"`

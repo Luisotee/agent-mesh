@@ -31,12 +31,14 @@ export function SidebarFooter() {
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<HostRuntime>()
   const fixed = app.api.hosts.fixed
+  // A browser has the one host that served the page: nothing to connect, only to sign out of (Remove).
+  const noAdd = fixed || app.api.platform === 'web'
   const many = hosts.length > 1
   // One way to each thing: the gear opens the settings; a new lead starts from a tab's
   // + or a project's menu. The Hosts menu is for the hosts themselves (and each one's settings when there are several).
   const hostEntries: MenuEntry[] = [
     ...(many ? hosts.map((h) => ({ label: `${h.info.name}: settings`, onSelect: () => { pickHost(app, h.info.id); app.openSettings(true) } })) : []),
-    ...(fixed ? [] : ([...(many ? ['separator' as const] : []), { label: 'Connect a host…', onSelect: () => setAdding(true) }] as MenuEntry[])),
+    ...(noAdd ? [] : ([...(many ? ['separator' as const] : []), { label: 'Connect a host…', onSelect: () => setAdding(true) }] as MenuEntry[])),
     // Only the host's own device makes pairing links; a paired machine asks the setup assistant, which has the right to.
     mayPair
       ? { label: 'Pair a device', onSelect: () => app.openPairing(true), disabled: !ready }
@@ -57,7 +59,7 @@ export function SidebarFooter() {
         <ActionMenu side="top" entries={hostEntries} trigger={<Button size="icon" variant="ghost" aria-label="Hosts"><Server /></Button>} />
         <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{host && <HostLine host={host} />}</span>
       </div>
-      {!fixed && <AddHostDialog open={adding} onOpenChange={setAdding} />}
+      {!noAdd && <AddHostDialog open={adding} onOpenChange={setAdding} />}
       {removing && <RemoveHostDialog host={removing} open onOpenChange={(o) => !o && setRemoving(undefined)} />}
     </footer>
   )

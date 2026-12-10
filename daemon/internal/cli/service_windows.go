@@ -37,7 +37,7 @@ type serviceOpts struct {
 const serviceUsage = `usage: mesh service install [--from <dir>] | uninstall | start | stop | status
 
 Sets up the agent-mesh daemon on Windows, as install.sh does on Linux (the desktop's installer runs it):
-  install    copy bin, share and rules from --from (default: the folder above this mesh.exe's) into
+  install    copy bin, share, web and rules from --from (default: the folder above this mesh.exe's) into
              %LOCALAPPDATA%\agent-mesh\lib, register the logon task "agent-mesh" (meshd --supervise), put lib\bin
              on the user's PATH, the skills, the rules block and the guidance hooks into the installed CLIs, and
              (re)start the daemon; safe to re-run, it upgrades
@@ -193,7 +193,13 @@ func installTree(env Env, o serviceOpts) error {
 			return err
 		}
 	}
-	for _, part := range []string{"share", "rules"} {
+	for _, part := range []string{"share", "web", "rules"} {
+		if part == "web" {
+			// The web client is optional: a folder with no web/ (an older release) installs without it.
+			if _, err := os.Stat(filepath.Join(o.from, "web")); errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+		}
 		dst := filepath.Join(o.lib, part)
 		shippedPath := filepath.Join(dst, ".shipped")
 		var before []string
@@ -214,7 +220,7 @@ func installTree(env Env, o serviceOpts) error {
 			return err
 		}
 	}
-	fmt.Fprintf(env.Stdout, "installed bin, share and rules into %s\n", o.lib)
+	fmt.Fprintf(env.Stdout, "installed bin, share, web and rules into %s\n", o.lib)
 	return nil
 }
 

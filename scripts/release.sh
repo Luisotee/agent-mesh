@@ -153,6 +153,8 @@ out="$(cd "$out" && pwd)"
 commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
 ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
 ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
+# The web client (desktop/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
+web="$("$repo/desktop/scripts/build-web.sh")"
 for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   goos="${target%_*}" arch="${target#*_}"
   name="agent-mesh_${version}_${target}"
@@ -163,6 +165,7 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
     -ldflags "$ldflags" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay)
   cp -R "$repo/daemon/share" "$stage/share"
+  cp -R "$web" "$stage/web"
   cp -R "$repo/daemon/packaging" "$stage/packaging"
   cp -R "$repo/rules" "$stage/rules"
   cp "$repo/install.sh" "$stage/install.sh"
@@ -185,6 +188,7 @@ for arch in amd64 arm64; do
     && env CGO_ENABLED=0 GOOS=windows GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
     -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
   cp -R "$repo/daemon/share" "$stage/share"
+  cp -R "$web" "$stage/web"
   cp -R "$repo/rules" "$stage/rules"
   [[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
   cp "$repo/README.md" "$repo/LICENSE" "$stage/"

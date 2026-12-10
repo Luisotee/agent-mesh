@@ -156,6 +156,8 @@ export interface OpenedLink {
 }
 
 export interface DesktopApi {
+  /** Who implements this: Electron's main process, or the browser (`src/web/api.ts`, the page meshd serves). The UI hides what the platform can't do. */
+  platform: 'electron' | 'web'
   hosts: {
     list(): Promise<HostInfo[]>
     add(host: NewHost): Promise<HostInfo>

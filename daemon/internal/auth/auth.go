@@ -122,16 +122,54 @@ func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 	}
 }
 
-// RefuseBrowsers answers 403 to any request a browser made (it carries an Origin or Sec-Fetch-Site header),
-// so a web page can't drive the local API even when it can reach the port.
-func RefuseBrowsers(next http.Handler) http.Handler {
+// BrowserPolicy decides which requests a browser made reach the API. A request carrying an Origin or Sec-Fetch-Site
+// header was made by a browser, and a web page must not drive the local API just because it can reach the port, so
+// the policy refuses it with a 403 unless it is the daemon's own web client: made from the page meshd served
+// (Sec-Fetch-Site same-origin or none, and an Origin that is exactly this request's scheme and Host) to a Host that
+// AllowHost names. A cross-site page, a page on another port, and a DNS-rebound name (its Host is not one AllowHost
+// names) all stay refused. A request with neither header is no browser's (the CLI, the apps, Electron's main
+// process) and passes: the bearer token is still required by the interceptor, and it, kept in storage tied to the
+// page's origin, is what keeps another origin out.
+type BrowserPolicy struct {
+	// AllowHost says whether a Host header (`127.0.0.1:47600`) names an address of this daemon's web client. Nil
+	// allows none: every browser is refused.
+	AllowHost func(host string) bool
+}
+
+// Wrap returns next behind the policy.
+func (p BrowserPolicy) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
+		if !p.allowed(r) {
 			http.Error(w, "browser requests are refused", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (p BrowserPolicy) allowed(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	site := r.Header.Get("Sec-Fetch-Site")
+	if origin == "" && site == "" {
+		return true
+	}
+	if p.AllowHost == nil || !p.AllowHost(r.Host) {
+		return false
+	}
+	switch site {
+	case "", "same-origin", "none":
+	default:
+		return false
+	}
+	if origin == "" {
+		// A browser's own navigation (Sec-Fetch-Site: none) or a same-origin GET: no Origin to compare.
+		return true
+	}
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	return origin == scheme+"://"+r.Host
 }
 
 // ClientToken is a client interceptor that sends a bearer token with every call.

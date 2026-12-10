@@ -901,6 +901,13 @@ func renderPermission(m proto.Message, w io.Writer) {
 // link itself, for a phone's camera or for copying. `--format json` prints the whole response.
 func renderPair(m proto.Message, w io.Writer) {
 	p := m.(*v1.CreatePairingResponse)
+	if p.WebUrl != "" {
+		fmt.Fprintf(w, "Open this link in the browser to sign it in (once, until it expires):\n%s\n", p.WebUrl)
+		if p.ExpiresAt != nil {
+			fmt.Fprintf(w, "expires: %s\n", p.ExpiresAt.AsTime().UTC().Format("2006-01-02T15:04:05Z"))
+		}
+		return
+	}
 	if code, err := qrcode.New(p.Uri, qrcode.Medium); err == nil {
 		fmt.Fprint(w, code.ToSmallString(false))
 	} else {

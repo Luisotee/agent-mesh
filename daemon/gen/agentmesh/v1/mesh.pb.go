@@ -8527,7 +8527,11 @@ type CreatePairingRequest struct {
 	ForHost bool `protobuf:"varint,7,opt,name=for_host,json=forHost,proto3" json:"for_host,omitempty"`
 	// With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
 	// (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
-	Owned         bool `protobuf:"varint,8,opt,name=owned,proto3" json:"owned,omitempty"`
+	Owned bool `protobuf:"varint,8,opt,name=owned,proto3" json:"owned,omitempty"`
+	// A link for this host's own web client (`mesh pair --web`): it needs no relay or direct address, since the browser
+	// reaches meshd on the address it opened the page from. The response carries `web_url` (and no `uri`); fails when
+	// the host serves no web client. Cannot be combined with `for_host`.
+	Web           bool `protobuf:"varint,9,opt,name=web,proto3" json:"web,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8618,6 +8622,13 @@ func (x *CreatePairingRequest) GetOwned() bool {
 	return false
 }
 
+func (x *CreatePairingRequest) GetWeb() bool {
+	if x != nil {
+		return x.Web
+	}
+	return false
+}
+
 type CreatePairingResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	PairingId string                 `protobuf:"bytes,1,opt,name=pairing_id,json=pairingId,proto3" json:"pairing_id,omitempty"`
@@ -8635,8 +8646,11 @@ type CreatePairingResponse struct {
 	RelayClientToken string `protobuf:"bytes,8,opt,name=relay_client_token,json=relayClientToken,proto3" json:"relay_client_token,omitempty"`
 	DirectUrl        string `protobuf:"bytes,9,opt,name=direct_url,json=directUrl,proto3" json:"direct_url,omitempty"`
 	// Canonical `agentmesh://pair?...` URI for QR codes and pairing links.
-	Uri           string                 `protobuf:"bytes,10,opt,name=uri,proto3" json:"uri,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Uri       string                 `protobuf:"bytes,10,opt,name=uri,proto3" json:"uri,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// With `web`: the address that opens the web client and signs it in (`http://127.0.0.1:47600/#pair=amp_...`). The
+	// token is in the fragment, which a browser never sends to a server.
+	WebUrl        string `protobuf:"bytes,12,opt,name=web_url,json=webUrl,proto3" json:"web_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8746,6 +8760,13 @@ func (x *CreatePairingResponse) GetExpiresAt() *timestamppb.Timestamp {
 		return x.ExpiresAt
 	}
 	return nil
+}
+
+func (x *CreatePairingResponse) GetWebUrl() string {
+	if x != nil {
+		return x.WebUrl
+	}
+	return ""
 }
 
 type ListDevicesRequest struct {
@@ -14470,7 +14491,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05notes\x18\x04 \x03(\tR\x05notes\x12\x17\n" +
 	"\aleft_pr\x18\x05 \x01(\tR\x06leftPr\x12\x1d\n" +
 	"\n" +
-	"about_note\x18\x06 \x01(\tR\taboutNote\"\x84\x02\n" +
+	"about_note\x18\x06 \x01(\tR\taboutNote\"\x96\x02\n" +
 	"\x14CreatePairingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -14481,7 +14502,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"direct_url\x18\x05 \x01(\tR\tdirectUrl\x12\x1b\n" +
 	"\trelay_url\x18\x06 \x01(\tR\brelayUrl\x12\x19\n" +
 	"\bfor_host\x18\a \x01(\bR\aforHost\x12\x14\n" +
-	"\x05owned\x18\b \x01(\bR\x05owned\"\x81\x03\n" +
+	"\x05owned\x18\b \x01(\bR\x05owned\x12\x10\n" +
+	"\x03web\x18\t \x01(\bR\x03web\"\x9a\x03\n" +
 	"\x15CreatePairingResponse\x12\x1d\n" +
 	"\n" +
 	"pairing_id\x18\x01 \x01(\tR\tpairingId\x12\x14\n" +
@@ -14497,7 +14519,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03uri\x18\n" +
 	" \x01(\tR\x03uri\x129\n" +
 	"\n" +
-	"expires_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"=\n" +
+	"expires_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x17\n" +
+	"\aweb_url\x18\f \x01(\tR\x06webUrl\"=\n" +
 	"\x12ListDevicesRequest\x12'\n" +
 	"\x0finclude_revoked\x18\x01 \x01(\bR\x0eincludeRevoked\"E\n" +
 	"\x13ListDevicesResponse\x12.\n" +

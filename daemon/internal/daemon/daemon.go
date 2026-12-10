@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -72,6 +73,13 @@ type Config struct {
 	StateDir string
 	// TCP, when set, also listens (plain HTTP) on this loopback address ("127.0.0.1:0" picks a port).
 	TCP string
+	// Web, when set, also listens (plain HTTP) on this loopback address and serves the web client there (WebDir) and
+	// the API to its page (auth.BrowserPolicy). "127.0.0.1:0" picks a port. A busy address is logged and skipped, never
+	// fatal: a second meshd (a dev one) must start beside the first.
+	Web string
+	// WebDir is the web client's build (an index.html and its assets). Empty, or with no index.html, the daemon serves
+	// no page.
+	WebDir string
 	// Listen, when set, also listens with the daemon's TLS certificate on this address (e.g. ":9443") for
 	// direct LAN / Tailscale clients. Off by default.
 	Listen string
@@ -146,6 +154,9 @@ type Daemon struct {
 	stopOnce    sync.Once
 	handlerOnce sync.Once
 	info        Info
+	// web is the web client's files (nil: none); webPort the port its listener has, 0 until it listens.
+	web     fs.FS
+	webPort atomic.Int32
 	// capabilities the host advertises in Hello.
 	capabilities []string
 	// notify, when set, is told that an agent has a message to deliver.
@@ -255,6 +266,10 @@ func New(cfg Config) (*Daemon, error) {
 	d.wireProbes()
 	d.notify = d.deliverSoon
 	d.bus.AgentView = d.view
+	if d.web = webRoot(cfg.WebDir); d.web != nil {
+		// "/" is the least specific pattern, so the API, the terminal paths and anything else beside them win.
+		d.mux.Handle("/", webHandler(d.web))
+	}
 	d.mux.HandleFunc("/v1/term/{agent}", d.serveTerminal)
 	d.mux.HandleFunc("/v1/shell/{id}", d.serveShell)
 	if d.daemonID, err = d.loadDaemonID(); err != nil {
@@ -426,7 +441,7 @@ func (d *Daemon) RelayOnline() bool { return d.relay != nil && d.relay.Online() 
 // sends (a 10 MiB attachment or audio segment, maxAttachment and maxVoiceAudio).
 const apiReadMax = 32 << 20
 
-// Handler is the daemon's HTTP handler: the API, browsers refused.
+// Handler is the daemon's HTTP handler: the API and the web client, a browser let in only as its own page (auth.BrowserPolicy).
 func (d *Daemon) Handler() http.Handler {
 	d.handlerOnce.Do(func() {
 		// A message is read (and gunzipped) whole before the interceptor checks its token: the read stops at
@@ -437,7 +452,7 @@ func (d *Daemon) Handler() http.Handler {
 		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d, connect.WithReadMaxBytes(apiReadMax))
 		d.mux.Handle(ppath, ph)
 	})
-	return auth.RefuseBrowsers(d.mux)
+	return auth.BrowserPolicy{AllowHost: d.allowBrowserHost}.Wrap(d.mux)
 }
 
 // Serve listens on the state dir's socket (and TCP/TLS/relay when configured), writes meshd.json, and serves
@@ -488,6 +503,20 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		plainListeners = append(plainListeners, tl)
 		d.info.TCP = tl.Addr().String()
 	}
+	if d.cfg.Web != "" && d.web != nil {
+		if wl, err := listenLoopback(d.cfg.Web); err != nil {
+			d.log.Warn("web listener skipped", "addr", d.cfg.Web, "err", err)
+		} else {
+			plainListeners = append(plainListeners, wl)
+			d.info.Web = wl.Addr().String()
+			if a, ok := wl.Addr().(*net.TCPAddr); ok {
+				d.webPort.Store(int32(a.Port)) //nolint:gosec // G115: a port is under 65536
+				d.AddCapabilities("web")
+			}
+		}
+	} else if d.cfg.Web != "" {
+		d.log.Info("no web client to serve: the web build is missing", "dir", d.cfg.WebDir)
+	}
 	if d.cfg.Listen != "" {
 		ll, err := net.Listen("tcp", d.cfg.Listen)
 		if err != nil {
@@ -521,7 +550,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	for _, l := range tlsListeners {
 		go func(l net.Listener) { errc <- tlsSrv.ServeTLS(l, "", "") }(l)
 	}
-	d.log.Info("meshd serving", "socket", sock, "tcp", d.info.TCP, "listen", d.info.Listen,
+	d.log.Info("meshd serving", "socket", sock, "tcp", d.info.TCP, "web", d.info.Web, "listen", d.info.Listen,
 		"relay", d.cfg.Relay.URL, "daemon", d.daemonID, "instance", d.instanceID)
 	bg, stopBG := context.WithCancel(ctx)
 	defer stopBG()

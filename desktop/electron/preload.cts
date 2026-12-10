@@ -57,6 +57,7 @@ ipcRenderer.on('socket:event', (_e, id: string, ev: SocketEvent) => {
 
 let next = 0
 const api: DesktopApi = {
+  platform: 'electron',
   hosts: {
     list: () => ipcRenderer.invoke('hosts:list'),
     add: (h) => ipcRenderer.invoke('hosts:add', h),

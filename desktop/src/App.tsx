@@ -18,6 +18,7 @@ import { ViewToasts } from '@/components/view-toasts'
 import { Notices } from '@/components/notices'
 import { AddHostDialog, AddHostForm } from '@/components/host-dialogs'
 import { LocalSetup } from '@/components/local-setup'
+import { WebSignIn } from '@/components/web-sign-in'
 import { EmptyPane } from '@/components/empty-pane'
 import { ProjectSidebar } from '@/components/project-sidebar'
 import { FindBar } from '@/components/find-bar'
@@ -160,6 +161,7 @@ function ThemeSync({ host }: { host: HostRuntime }) {
 
 function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChecked: boolean; onDone: () => void }) {
   const app = useApp()
+  const web = app.api.platform === 'web'
   // A pairing link that opened the app is what the user came to do: its form first. Otherwise the app looks for a daemon here.
   const [manual, setManual] = useState(!!opened)
   // A link that arrives while this screen shows (the app was already running) opens the form too.
@@ -172,10 +174,12 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
         <div>
           <h1 className="text-lg font-semibold">Connect to agent-mesh</h1>
           <p className="text-[13px] text-muted-foreground">
-            agent-mesh runs as a daemon on your computer (on Windows, inside WSL) or on a server. The app looks for one on this computer first.
+            {web ? 'agent-mesh runs as a daemon on a computer or a server; this page is served by it.' : 'agent-mesh runs as a daemon on your computer (on Windows, inside WSL) or on a server. The app looks for one on this computer first.'}
           </p>
         </div>
-        {app.api.hosts.fixed ? (
+        {web ? (
+          <WebSignIn />
+        ) : app.api.hosts.fixed ? (
           <p role="alert" className="text-xs text-destructive">The host is set by the environment but isn't available.</p>
         ) : (
           <>

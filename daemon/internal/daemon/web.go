@@ -1,0 +1,164 @@
+package daemon
+
+import (
+	"errors"
+	"io/fs"
+	"mime"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"strconv"
+	"strings"
+)
+
+// The web client: the desktop app's page built for a browser (`desktop/dist-web`), served from a directory beside the
+// daemon's binaries (`<lib>/web`, `meshd --web-dir`) on the loopback address `meshd --web` listens on. Nothing is
+// embedded: the build needs Node, which `go build` must not (README, "Web client").
+
+// webCSP is the page's Content-Security-Policy, sent as a header. A script comes only from the page's own files (no
+// inline script, no eval): the page keeps its token in storage, so a script injected into it would read the token.
+// Styles allow inline because the UI sets style attributes; a connection only goes back to the origin the page came
+// from, which is the user's own daemon.
+const webCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+	"font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; " +
+	"object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// webTypes are the content types of the files a web build holds, so a platform whose registry maps `.js` to
+// `text/plain` (Windows can) still serves a script a browser will run.
+var webTypes = map[string]string{
+	".html":        "text/html; charset=utf-8",
+	".js":          "text/javascript; charset=utf-8",
+	".mjs":         "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".json":        "application/json",
+	".webmanifest": "application/manifest+json",
+	".svg":         "image/svg+xml",
+	".png":         "image/png",
+	".ico":         "image/x-icon",
+	".woff2":       "font/woff2",
+	".woff":        "font/woff",
+	".map":         "application/json",
+}
+
+// webHandler serves the web client's files from root: a file by its path, and the page itself (index.html) for any
+// other path with no extension, so a link into the app opens it. Only GET and HEAD; the API's paths never reach it.
+func webHandler(root fs.FS) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		p := path.Clean("/" + r.URL.Path)
+		if p == "/v1" || strings.HasPrefix(p, "/v1/") || strings.HasPrefix(p, "/agentmesh.") {
+			http.NotFound(w, r)
+			return
+		}
+		name := strings.TrimPrefix(p, "/")
+		if name == "" {
+			name = "index.html"
+		}
+		f, st, err := openWebFile(root, name)
+		if errors.Is(err, fs.ErrNotExist) && path.Ext(name) == "" {
+			name = "index.html"
+			f, st, err = openWebFile(root, name)
+		}
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		rs, ok := f.(readSeeker)
+		if !ok {
+			http.Error(w, "not servable", http.StatusInternalServerError)
+			return
+		}
+		h := w.Header()
+		ct := webTypes[path.Ext(name)]
+		if ct == "" {
+			ct = mime.TypeByExtension(path.Ext(name))
+		}
+		if ct != "" {
+			h.Set("Content-Type", ct)
+		}
+		h.Set("Content-Security-Policy", webCSP)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		if strings.HasPrefix(name, "assets/") {
+			// Content-hashed by the build: a new build has new names.
+			h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			// The page, the service worker and the manifest are always asked for again, so the page is never older
+			// than the daemon that serves it.
+			h.Set("Cache-Control", "no-cache")
+		}
+		http.ServeContent(w, r, name, st.ModTime(), rs)
+	})
+}
+
+type readSeeker interface {
+	Read([]byte) (int, error)
+	Seek(int64, int) (int64, error)
+}
+
+func openWebFile(root fs.FS, name string) (fs.File, fs.FileInfo, error) {
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	if st.IsDir() {
+		f.Close()
+		return nil, nil, fs.ErrNotExist
+	}
+	return f, st, nil
+}
+
+// webRoot is the directory the web client is served from, or nil when there is none (the daemon then serves no page and
+// the API only). A directory without an index.html is none.
+func webRoot(dir string) fs.FS {
+	if dir == "" {
+		return nil
+	}
+	if st, err := os.Stat(dir + string(os.PathSeparator) + "index.html"); err != nil || st.IsDir() {
+		return nil
+	}
+	return os.DirFS(dir)
+}
+
+// loopbackHost reports whether host (`127.0.0.1:47600`, `localhost:47600`, `[::1]:47600`) is a loopback name with
+// the given port.
+func loopbackHost(host string, port int) bool {
+	h, p, err := net.SplitHostPort(host)
+	if err != nil || p != strconv.Itoa(port) {
+		return false
+	}
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
+// allowBrowserHost is auth.BrowserPolicy's AllowHost: a Host header that names the web listener's own loopback
+// address. Another name, such as a rebound DNS name that points at this machine, is not one.
+func (d *Daemon) allowBrowserHost(host string) bool {
+	port := int(d.webPort.Load())
+	return port != 0 && loopbackHost(host, port)
+}
+
+// webURL is the address that opens the web client, or "" when this daemon serves none.
+func (d *Daemon) webURL() string {
+	port := int(d.webPort.Load())
+	if port == 0 || d.web == nil {
+		return ""
+	}
+	return "http://127.0.0.1:" + strconv.Itoa(port) + "/"
+}

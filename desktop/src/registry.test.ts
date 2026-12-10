@@ -35,9 +35,9 @@ describe('the UI and the registry', () => {
     expect(used.size).toBeGreaterThan(0)
   })
 
-  it('only the transport reaches the network', () => {
+  it('only the transport (and the browser platform) reaches the network', () => {
     const offenders = sources(path.resolve(import.meta.dirname))
-      .filter((f) => path.basename(f) !== 'transport.ts')
+      .filter((f) => path.basename(f) !== 'transport.ts' && !f.endsWith(path.join('web', 'api.ts')))
       .filter((f) => /\bfetch\(|XMLHttpRequest|new WebSocket|EventSource|sendBeacon|window\.desktop\.request/.test(readFileSync(f, 'utf8')))
     expect(offenders).toEqual([])
   })

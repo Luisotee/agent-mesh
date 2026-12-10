@@ -2013,6 +2013,12 @@ func (d *Daemon) spliceTerminal(w http.ResponseWriter, r *http.Request, mine fun
 			pr.Out.URL = &url.URL{Scheme: "http", Host: "mesh-term", Path: "/term/" + t.terminalID, RawQuery: "input=" + in}
 			pr.Out.Host = "mesh-term"
 			pr.Out.Header.Set("Authorization", "Bearer "+host.Token)
+			// A browser's page (the web client) made this request: its Origin is the page's, which the terminal host's
+			// WebSocket check would compare with the host name "mesh-term" and refuse. BrowserPolicy already vetted it.
+			pr.Out.Header.Del("Origin")
+			pr.Out.Header.Del("Sec-Fetch-Site")
+			pr.Out.Header.Del("Sec-Fetch-Mode")
+			pr.Out.Header.Del("Sec-Fetch-Dest")
 		},
 		Transport: host.HTTP.Transport,
 	}

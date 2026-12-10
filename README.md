@@ -58,7 +58,7 @@ Each line links to its doc.
 - **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost per agent, phase and model (`mesh usage`, `mesh cost`): [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
-- **Desktop, Android and CLI** on the same daemon: pipeline per worker, live dock, Watch all, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
+- **Desktop, browser, Android and CLI** on the same daemon (the daemon serves the app to a browser too: [in a browser](docs/guide.md#in-a-browser)): pipeline per worker, live dock, Watch all, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
 - **Meeting and voice recording.** Record a meeting or a call, it is transcribed as it goes, and an agent summarises it, lists decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).
 
