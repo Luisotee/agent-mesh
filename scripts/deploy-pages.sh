@@ -13,7 +13,7 @@
 # release signing key, never in a repo. The token is never an argument and this script keeps it nowhere else. Optional:
 # PAGES_PROJECT (default agent-mesh), PAGES_BRANCH (the production branch, default main), VITE_DEFAULT_RELAY (the relay
 # the sign-in offers first, default https://relay.agent-mesh.luisotee.com) and WRANGLER_VERSION (pinned, run through
-# npx). The project is made once: `npx wrangler@<WRANGLER_VERSION> pages project create agent-mesh --production-branch main`. Needs a clean tree
+# npx). The project is made once (docs/releases.md, "Publish the page"). Needs a clean tree
 # (the deployment is labelled with HEAD) and Node 22.12 or newer (wrangler 4).
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,6 +43,9 @@ export WRANGLER_SEND_METRICS=false
 page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/desktop/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
 commit="$(git -C "$repo" rev-parse HEAD)"
-cd "$repo"
+# wrangler writes a cache and logs into its working directory: a scratch one, never the checkout.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cd "$work"
 CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" npx --yes "wrangler@$wrangler_version" pages deploy "$page" --project-name "$project" --branch "$branch" \
   --commit-hash "$commit" --commit-message "agent-mesh ${commit:0:12}"
