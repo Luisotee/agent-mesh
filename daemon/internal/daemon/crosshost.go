@@ -366,12 +366,17 @@ func crossReplied(r store.Reader, to *v1.Agent, v *v1.Vouch) error {
 	return nil
 }
 
-// crossNames reports whether a message's addressee (an id, a name, or `<run or host>/<name>`) is the agent.
+// crossNames reports whether a message's addressee (an id, a name, or `<run or host>/<id or name>`) is the agent.
 func crossNames(addressed, id, name string) bool {
 	if addressed == id || addressed == name {
 		return true
 	}
-	return name != "" && strings.HasSuffix(addressed, "/"+name)
+	if name != "" && strings.HasSuffix(addressed, "/"+name) {
+		return true
+	}
+	// A cross-host message is shown by the ref that was typed, and that may be the agent's id; the sender side keeps
+	// that ref, so the answer it later gets must match its tail too.
+	return id != "" && strings.HasSuffix(addressed, "/"+id)
 }
 
 // crossActorClass is the actor class of an agent role a vouch carries.
