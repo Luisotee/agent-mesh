@@ -30,7 +30,9 @@ const maxBrowserNameRunes = 64
 // ordinary one-time pairing (its link names this host's relay, its certificate's fingerprint and the new device's
 // relay token), seals the link with a key derived from the code and leaves it on the relay, which can't open it. The
 // browser reads the drop, opens it with the code and redeems the pairing through the relay over TLS pinned to the
-// fingerprint, so the relay can neither read the link nor stand in for this host.
+// fingerprint, so the relay can neither read the link nor stand in for this host. The sealed drop is 80-bit: enough
+// because the relay (which holds the drop) must find the code within the pairing's 5 minutes, after which its token
+// is spent or expired (docs/relay.md, "Why 80 bits are enough").
 //
 // The host's own device or a paired device may call it (the registry admits ACTOR_CLASS_DEVICE only): a phone already
 // holds a device token that can do everything the browser will, so it may sign one in, never above itself.
@@ -58,7 +60,7 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 			return nil, invalid("%v", err)
 		}
 		if codeRelay != "" && !sameRelayURL(codeRelay, relayURL) {
-			return nil, failedPrecondition("this browser waits on the relay %s, and this host uses %s: set the browser's relay to this host's and show a new code", codeRelay, relayURL)
+			return nil, failedPrecondition("this browser waits on the relay %s, but this host uses %s: open the sign-in page this host's relay serves (its web.public_url page, whose link carries r=%s) and show a new code there; or point this host at the hosted relay %s", codeRelay, relayURL, relayURL, relay.HostedRelayURL)
 		}
 		code = c
 	}

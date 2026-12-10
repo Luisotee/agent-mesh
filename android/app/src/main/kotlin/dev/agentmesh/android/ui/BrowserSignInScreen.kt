@@ -56,6 +56,11 @@ import kotlinx.coroutines.launch
 fun canSignInBrowser(conn: ConnState): Boolean =
     conn is ConnState.Ready && conn.hello.actor.class_ == ActorClass.ACTOR_CLASS_DEVICE && "relay" in conn.hello.capabilitiesList
 
+/** The hosted relay's HTTP/WebSocket address (daemon/internal/relay/hosted.go): a host on another relay needs its own page. */
+private const val HOSTED_RELAY_URL = "https://relay.agent-mesh.luisotee.com"
+
+private fun normRelay(r: String) = r.trim().trimEnd('/').lowercase()
+
 /**
  * Sign in a browser (the hosted web client, docs/relay.md "Pairing drops"): show a code the browser enters or scans,
  * or approve the code a browser shows (scanned, typed, or opened as an `agentmesh://browser` link). Approving gives
@@ -146,6 +151,15 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
                 "For the agent-mesh web page in a browser anywhere: it reaches $hostName through its relay, encrypted end to end. A browser signed in this way has the same control of $hostName as this phone (its agents, terminals and settings) unless it is read-only, and stays signed in until you revoke it.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val hostRelay = state.daemon?.relayUrl.orEmpty()
+            val shownRelay = shown?.relayUrl.orEmpty().ifEmpty { hostRelay }
+            if (shownRelay.isNotEmpty() && normRelay(shownRelay) != normRelay(HOSTED_RELAY_URL)) {
+                Text(
+                    "This host uses its own relay ($shownRelay). On the hosted page, set Relay to $shownRelay before entering the code — the QR code and link already carry it. Or point this host at the hosted relay.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(readOnly, { readOnly = it }, Modifier.testTag("browser-read-only"))
                 Text("Read-only (the browser can look but not act)", Modifier.padding(start = 12.dp))
@@ -202,7 +216,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
                 TextButton(onClick = {
                     confirm = null
                     call(c.send) { approved = c.code; text = "" }
-                }, modifier = Modifier.testTag("browser-confirm")) { Text("Sign it in", color = MaterialTheme.colorScheme.error) }
+                }, modifier = Modifier.testTag("browser-confirm")) { Text("Yes, sign this browser in") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
         )

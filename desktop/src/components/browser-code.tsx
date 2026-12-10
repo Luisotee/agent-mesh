@@ -11,6 +11,11 @@ import { QrCode } from './qr-code'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
+/** The hosted relay's HTTP/WebSocket address (daemon/internal/relay/hosted.go): a host on another relay needs its own page. */
+const HOSTED_RELAY_URL = 'https://relay.agent-mesh.luisotee.com'
+
+const normRelay = (r: string) => r.trim().replace(/\/+$/, '').toLowerCase()
+
 /** Whether this app may sign a browser in to the host by a code: a full device (not read-only) of a host with a relay. */
 export function canSignInBrowser(s: ReturnType<HostRuntime['store']['getState']>): boolean {
   return s.conn.kind === 'ready' && s.conn.hello.actor?.class === ActorClass.DEVICE && (s.daemon?.capabilities ?? []).includes('relay')
@@ -18,7 +23,7 @@ export function canSignInBrowser(s: ReturnType<HostRuntime['store']['getState']>
 
 /**
  * Sign a browser in to the host through its relay (the hosted web client, docs/relay.md "Pairing drops"): show a code
- * the browser enters or scans, or approve the code a browser shows. Approving gives that browser this device's access,
+ * the browser types, or approve the code a browser shows. Approving gives that browser this device's access,
  * which is what device-code phishing abuses, so the screen says so before the button and again on it.
  */
 export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
@@ -30,7 +35,10 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const skew = useHostState(host, (s) => s.clockSkewMs)
+  const hostRelay = useHostState(host, (s) => s.daemon?.relayUrl ?? '')
   const left = useSecondsLeft(shown?.expiresAt, skew)
+  const relay = shown?.relayUrl || hostRelay
+  const customRelay = relay !== '' && normRelay(relay) !== normRelay(HOSTED_RELAY_URL)
 
   async function run(input: { code: string }, done: (r: PairBrowserResponse) => void) {
     setBusy(true)
@@ -50,6 +58,11 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
       <p className="text-xs text-muted-foreground">
         For the hosted web client, in a browser anywhere: it reaches {host.info.name} through its relay, encrypted end to end. A browser signed in this way has the same control of {host.info.name} as this app (its agents, terminals and settings) unless it is read-only, and stays signed in until you revoke it.
       </p>
+      {customRelay && (
+        <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
+          This host uses its own relay ({relay}). On the hosted page, set Relay to {relay} before entering the code — the QR code and link already carry it. Or point this host at the hosted relay.
+        </p>
+      )}
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
         Read-only (the browser can look but not act)
@@ -62,7 +75,7 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
             {shown.url && <QrCode text={shown.url} label="Sign-in link for the browser" />}
             <p className="font-mono text-lg tracking-wider">{shown.code}</p>
             <p className="text-xs text-muted-foreground">
-              Enter it on the hosted page, {shown.url ? 'or scan the QR code with the device the browser is on, ' : ''}within {Math.ceil(left / 60)} min. Whoever enters it first signs in: don't share it.
+              Type it on the hosted page, {shown.url ? 'or open the link (its QR code holds the relay it needs), ' : ''}within {Math.ceil(left / 60)} min. Whoever enters it first signs in: don't share it.
             </p>
             <Button variant="secondary" size="sm" onClick={() => setShown(undefined)}>Done</Button>
           </div>
@@ -86,7 +99,7 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
         }}
       >
         <h3 className="text-xs font-semibold">Approve the code a browser shows</h3>
-        <Field label="The browser's code" hint="As the hosted page shows it under Show a code instead (XXXX-XXXX-XXXX-XXXX), or its agentmesh://browser link.">
+        <Field label="The browser's code" hint="As the hosted page shows it under Show a code (XXXX-XXXX-XXXX-XXXX), or paste its full link.">
           <Input
             value={code}
             onChange={(e) => {
@@ -106,8 +119,8 @@ export function RelayBrowserSignIn({ host }: { host: HostRuntime }) {
           </p>
         )}
         <div>
-          <Button type="submit" variant={confirming ? 'destructive' : 'outline'} disabled={busy || !code.trim()}>
-            {confirming ? `Yes, sign that browser in to ${host.info.name}` : 'Approve…'}
+          <Button type="submit" variant={confirming ? 'default' : 'outline'} disabled={busy || !code.trim()}>
+            {confirming ? `Yes, sign this browser in to ${host.info.name}` : 'Approve…'}
           </Button>
         </div>
         {approved && <p role="status" className="text-xs text-muted-foreground">Sent: the browser showing {approved} signs in within a few seconds. It appears in the paired devices.</p>}
