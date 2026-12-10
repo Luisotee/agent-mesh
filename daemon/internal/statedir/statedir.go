@@ -36,6 +36,11 @@ func (p Paths) AgyUsageFailed() string { return filepath.Join(p.Dir, "agy-usage.
 func (p Paths) GoUsage() string        { return filepath.Join(p.Dir, "go-usage.json") }
 func (p Paths) GoUsageFailed() string  { return filepath.Join(p.Dir, "go-usage.failed") }
 
+// GoModels is the OpenCode Go model watch snapshot (`go-models.json`): the last
+// good `GET .../go/v1/models` reading plus the free `opencode/` models, so the
+// daily watch can tell what changed.
+func (p Paths) GoModels() string { return filepath.Join(p.Dir, "go-models.json") }
+
 // AgyLoginNeeded records that a probe of agy tried to open a login (its time, and a signature of the token file).
 func (p Paths) AgyLoginNeeded() string { return filepath.Join(p.Dir, "agy-login-needed") }
 

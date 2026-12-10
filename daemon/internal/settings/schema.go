@@ -706,6 +706,8 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoFirst...),
 			Summary: "the OpenCode Go models the host treats as the cheap line (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below the cheap line's): today's shipped reading of the user's cheap-or-cheaper rule, with `opencode.go_models`"},
+		Leaf{Key: "opencode.go_watch_every", Label: "Check OpenCode Go models every", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 86400.0,
+			Summary: "seconds between the daemon's checks of OpenCode's Go model catalog (`GET .../go/v1/models`) and the free `opencode/` models: added or removed models, price, cap (context, output, monthly usage) or peak-multiplier changes, a free promo that ended, and training or retention changes are told to the user and the roots once; 0 never checks (the at-start check still runs once per start)"},
 		Leaf{Key: "quota_stop.claude", Label: "Stop starting Claude agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "Claude's five-hour reserve (the bare `quota_stop` moves it, as they share a default); set this key to change only Claude"},
 		Leaf{Key: "quota_stop_weekly.claude", Label: "Stop starting Claude agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,

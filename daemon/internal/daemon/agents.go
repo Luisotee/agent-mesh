@@ -578,6 +578,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.sweepSecretsRun()                      // the scratch dirs of programs a stopped daemon left (broker.go)
 	d.goBG(func() { d.watchKnowledge(ctx) }) // whether the home host lets this host use its knowledge store (knowledge_store.go)
 	d.goBG(func() { d.leaseLoop(ctx) })      // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
+	d.goBG(func() { d.goWatchLoop(ctx) })    // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}

@@ -518,6 +518,15 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					missing = append(missing, k)
 					continue
 				}
+				// A named model of the author's own family is skipped when the slot has another
+				// entry: the reviewer must be an independent opinion. A one-entry slot keeps it
+				// (a fresh session with its own context), as does an unknown author.
+				if model != "" && !prof && len(chain) > 1 {
+					if af := author.family(); af != "" && modelFamily(k, model) == af {
+						held = append(held, e+" is the author's own model family")
+						continue
+					}
+				}
 				if model == "" && !prof {
 					if ok, why := available(k); !ok {
 						if why != "" {
