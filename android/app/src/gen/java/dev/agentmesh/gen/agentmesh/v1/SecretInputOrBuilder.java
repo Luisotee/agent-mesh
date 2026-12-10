@@ -12,7 +12,7 @@ public interface SecretInputOrBuilder extends
 
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -21,7 +21,7 @@ public interface SecretInputOrBuilder extends
   java.lang.String getName();
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>

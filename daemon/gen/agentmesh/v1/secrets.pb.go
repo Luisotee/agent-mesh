@@ -1055,14 +1055,12 @@ func (x *SSHSignResponse) GetRest() []byte {
 	return nil
 }
 
-// Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
-// (and its base64, hex and PEM forms) replaced by `[secret:<name>]`. The program gets a clean environment, no stdin and a
-// scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
-// A file the program is given, written into its scratch directory (its working directory) under this name. It is
-// not secret: only the value of the secret itself is redacted from the output.
+// A file the program is given, written into the input directory under the scratch directory (neither the program's
+// HOME nor its working directory) under this name, so it cannot configure the program by being read from either. It
+// is not secret: only the value of the secret itself is redacted from the output.
 type SecretInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A base name, with no slash: the file is written into the scratch directory.
+	// A base name, with no slash: the file is written into the input directory.
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Content       []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1113,6 +1111,9 @@ func (x *SecretInput) GetContent() []byte {
 	return nil
 }
 
+// Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
+// (and its base64, hex and PEM forms) replaced by `[secret:<name>]`. The program gets a clean environment, no stdin and a
+// scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
 type RunWithSecretRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1121,7 +1122,7 @@ type RunWithSecretRequest struct {
 	OnBehalfOf string   `protobuf:"bytes,3,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	// The CLI kind of that agent (counts only from a paired host).
 	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Files to write into the program's scratch directory before it runs.
+	// Files to write into the program's input directory before it runs.
 	Inputs        []*SecretInput `protobuf:"bytes,5,rep,name=inputs,proto3" json:"inputs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

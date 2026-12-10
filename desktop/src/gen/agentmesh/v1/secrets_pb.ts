@@ -589,17 +589,15 @@ export const SSHSignResponseSchema: GenMessage<SSHSignResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_secrets, 12);
 
 /**
- * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
- * (and its base64, hex and PEM forms) replaced by `[secret:<name>]`. The program gets a clean environment, no stdin and a
- * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
- * A file the program is given, written into its scratch directory (its working directory) under this name. It is
- * not secret: only the value of the secret itself is redacted from the output.
+ * A file the program is given, written into the input directory under the scratch directory (neither the program's
+ * HOME nor its working directory) under this name, so it cannot configure the program by being read from either. It
+ * is not secret: only the value of the secret itself is redacted from the output.
  *
  * @generated from message agentmesh.v1.SecretInput
  */
 export type SecretInput = Message<"agentmesh.v1.SecretInput"> & {
   /**
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    *
    * @generated from field: string name = 1;
    */
@@ -619,6 +617,10 @@ export const SecretInputSchema: GenMessage<SecretInput> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_secrets, 13);
 
 /**
+ * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
+ * (and its base64, hex and PEM forms) replaced by `[secret:<name>]`. The program gets a clean environment, no stdin and a
+ * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
+ *
  * @generated from message agentmesh.v1.RunWithSecretRequest
  */
 export type RunWithSecretRequest = Message<"agentmesh.v1.RunWithSecretRequest"> & {
@@ -647,7 +649,7 @@ export type RunWithSecretRequest = Message<"agentmesh.v1.RunWithSecretRequest"> 
   kind: string;
 
   /**
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    *
    * @generated from field: repeated agentmesh.v1.SecretInput inputs = 5;
    */

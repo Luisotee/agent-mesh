@@ -7,11 +7,9 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
- * (and its base64, hex and PEM forms) replaced by `[secret:&lt;name&gt;]`. The program gets a clean environment, no stdin and a
- * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
- * A file the program is given, written into its scratch directory (its working directory) under this name. It is
- * not secret: only the value of the secret itself is redacted from the output.
+ * A file the program is given, written into the input directory under the scratch directory (neither the program's
+ * HOME nor its working directory) under this name, so it cannot configure the program by being read from either. It
+ * is not secret: only the value of the secret itself is redacted from the output.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.SecretInput}
@@ -30,7 +28,7 @@ public  final class SecretInput extends
   private java.lang.String name_;
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -42,7 +40,7 @@ public  final class SecretInput extends
   }
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -55,7 +53,7 @@ public  final class SecretInput extends
   }
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -69,7 +67,7 @@ public  final class SecretInput extends
   }
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -80,7 +78,7 @@ public  final class SecretInput extends
   }
   /**
    * <pre>
-   * A base name, with no slash: the file is written into the scratch directory.
+   * A base name, with no slash: the file is written into the input directory.
    * </pre>
    *
    * <code>string name = 1 [json_name = "name"];</code>
@@ -205,11 +203,9 @@ public  final class SecretInput extends
 
   /**
    * <pre>
-   * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
-   * (and its base64, hex and PEM forms) replaced by `[secret:&lt;name&gt;]`. The program gets a clean environment, no stdin and a
-   * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
-   * A file the program is given, written into its scratch directory (its working directory) under this name. It is
-   * not secret: only the value of the secret itself is redacted from the output.
+   * A file the program is given, written into the input directory under the scratch directory (neither the program's
+   * HOME nor its working directory) under this name, so it cannot configure the program by being read from either. It
+   * is not secret: only the value of the secret itself is redacted from the output.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.SecretInput}
@@ -227,7 +223,7 @@ public  final class SecretInput extends
 
     /**
      * <pre>
-     * A base name, with no slash: the file is written into the scratch directory.
+     * A base name, with no slash: the file is written into the input directory.
      * </pre>
      *
      * <code>string name = 1 [json_name = "name"];</code>
@@ -239,7 +235,7 @@ public  final class SecretInput extends
     }
     /**
      * <pre>
-     * A base name, with no slash: the file is written into the scratch directory.
+     * A base name, with no slash: the file is written into the input directory.
      * </pre>
      *
      * <code>string name = 1 [json_name = "name"];</code>
@@ -252,7 +248,7 @@ public  final class SecretInput extends
     }
     /**
      * <pre>
-     * A base name, with no slash: the file is written into the scratch directory.
+     * A base name, with no slash: the file is written into the input directory.
      * </pre>
      *
      * <code>string name = 1 [json_name = "name"];</code>
@@ -267,7 +263,7 @@ public  final class SecretInput extends
     }
     /**
      * <pre>
-     * A base name, with no slash: the file is written into the scratch directory.
+     * A base name, with no slash: the file is written into the input directory.
      * </pre>
      *
      * <code>string name = 1 [json_name = "name"];</code>
@@ -280,7 +276,7 @@ public  final class SecretInput extends
     }
     /**
      * <pre>
-     * A base name, with no slash: the file is written into the scratch directory.
+     * A base name, with no slash: the file is written into the input directory.
      * </pre>
      *
      * <code>string name = 1 [json_name = "name"];</code>

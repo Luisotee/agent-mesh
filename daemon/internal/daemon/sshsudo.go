@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -334,6 +335,7 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 	defer cancel()
 	// A context deadline cannot be extended: use a cancel and re-arm the timer when the home's timeout arrives.
 	var homeWait *time.Timer
+	var timedOut atomic.Bool
 	defer func() {
 		if homeWait != nil {
 			homeWait.Stop()
@@ -343,7 +345,10 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 		if homeWait != nil {
 			homeWait.Stop()
 		}
-		homeWait = time.AfterFunc(wait, cancel)
+		homeWait = time.AfterFunc(wait, func() {
+			timedOut.Store(true)
+			cancel()
+		})
 	}
 	arm(d.runTimeout(d.store.Read(ctx)) + forwardWaitMargin)
 	st, err := c.Mesh.SSHSudo(cctx, connect.NewRequest(req))
@@ -362,6 +367,9 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 		}
 	}
 	if err := st.Err(); err != nil && !errors.Is(err, io.EOF) {
+		if timedOut.Load() {
+			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the home did not finish within its secrets.run_timeout plus a minute"))
+		}
 		return d.homeErr(h, err)
 	}
 	d.kstate.seen(d.now())

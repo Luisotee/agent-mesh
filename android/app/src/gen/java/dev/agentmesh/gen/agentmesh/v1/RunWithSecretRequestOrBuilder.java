@@ -97,7 +97,7 @@ public interface RunWithSecretRequestOrBuilder extends
 
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -106,7 +106,7 @@ public interface RunWithSecretRequestOrBuilder extends
       getInputsList();
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -114,7 +114,7 @@ public interface RunWithSecretRequestOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.SecretInput getInputs(int index);
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>

@@ -6,6 +6,12 @@
 package dev.agentmesh.gen.agentmesh.v1;
 
 /**
+ * <pre>
+ * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
+ * (and its base64, hex and PEM forms) replaced by `[secret:&lt;name&gt;]`. The program gets a clean environment, no stdin and a
+ * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
+ * </pre>
+ *
  * Protobuf type {@code agentmesh.v1.RunWithSecretRequest}
  */
 @com.google.protobuf.Generated
@@ -315,7 +321,7 @@ public  final class RunWithSecretRequest extends
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretInput> inputs_;
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -326,7 +332,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -337,7 +343,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -348,7 +354,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -359,7 +365,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -378,7 +384,7 @@ public  final class RunWithSecretRequest extends
 
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -391,7 +397,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -403,7 +409,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -416,7 +422,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -429,7 +435,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -439,7 +445,7 @@ public  final class RunWithSecretRequest extends
   }
   /**
    * <pre>
-   * Files to write into the program's scratch directory before it runs.
+   * Files to write into the program's input directory before it runs.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -533,6 +539,12 @@ public  final class RunWithSecretRequest extends
   }
 
   /**
+   * <pre>
+   * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
+   * (and its base64, hex and PEM forms) replaced by `[secret:&lt;name&gt;]`. The program gets a clean environment, no stdin and a
+   * scratch directory; it is stopped at `secrets.run_timeout` or when the call ends.
+   * </pre>
+   *
    * Protobuf type {@code agentmesh.v1.RunWithSecretRequest}
    */
   public static final class Builder extends
@@ -843,7 +855,7 @@ public  final class RunWithSecretRequest extends
 
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -855,7 +867,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -865,7 +877,7 @@ public  final class RunWithSecretRequest extends
       return instance.getInputsCount();
     }/**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -876,7 +888,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -889,7 +901,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -903,7 +915,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -915,7 +927,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -928,7 +940,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -941,7 +953,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -955,7 +967,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -968,7 +980,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
@@ -980,7 +992,7 @@ public  final class RunWithSecretRequest extends
     }
     /**
      * <pre>
-     * Files to write into the program's scratch directory before it runs.
+     * Files to write into the program's input directory before it runs.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
