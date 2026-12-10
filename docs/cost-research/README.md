@@ -207,7 +207,7 @@ Same mesh text (protocol excerpt plus a report finding, 2,855 chars, identifiers
 | German | 1,669 | +56% | 946 | +18% |
 | Korean | 1,742 | +62% | 997 | +24% |
 
-- "Chinese is cheaper" is about characters (half as many), not tokens: Claude packs ~2.7 English chars per token and ~1.2 Chinese. It may hold on Chinese-built tokenizers (Qwen, DeepSeek), which we don't run.
+- "Chinese is cheaper" is about characters (half as many), not tokens: Claude packs ~2.7 English chars per token and ~1.2 Chinese. On Gemini/agy models (Gemma 3 proxy above), English (805 tokens) also beats Chinese (878, +9%) through Korean (997, +24%), and terse English cuts −29% (573), so concise English stays the choice for agy too. It may hold on Chinese-built tokenizers (Qwen, DeepSeek), which are measured below.
 - Anthropic's MMLU figures put every language 2–3 points below English. Claude Code's `language` setting makes agents write that language, code comments included.
 - **End-to-end** (add `parse_size` to `python-humanize/humanize` with tests; Opus at medium; 3 runs each; 23-case checker):
 

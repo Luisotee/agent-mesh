@@ -1148,8 +1148,13 @@ func checkReplanArgs(m *v1.SendMessageRequest) error {
 func (d *Daemon) replanNote(r store.Reader, a *v1.Agent) string {
 	s := "This task is a re-plan: you are back in your plan phase (your worktree is read-only until your parent approves). " +
 		"Research it, write the plan (PLAN_TEMPLATE.md), run `check-plan`, and send it with `mesh send parent --type plan`; change nothing before the answer is `approved`."
-	if a.Kind == "claude" && d.planModeFor(r, a.Kind) {
-		s += " In Claude Code's plan mode, calling ExitPlanMode with the plan sends it to your parent for you: end your turn after it."
+	if d.planModeFor(r, a.Kind) {
+		switch a.Kind {
+		case "claude":
+			s += " In Claude Code's plan mode, calling ExitPlanMode with the plan sends it to your parent for you: end your turn after it."
+		case "agy":
+			s += " In agy's plan mode, calling `write_file` on the plan artifact with `ArtifactMetadata.RequestFeedback: true` sends it to your parent for you: end your turn after it."
+		}
 	}
 	return s
 }

@@ -11,13 +11,13 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 )
 
-// CommandsVersion is the agy version the built-in table below was read from (the `/` popup of 1.5.20). agy
-// lists no commands without a terminal, so they are a table, plus the skills it reads from disk; a command a newer
-// agy has and this lacks is simply not offered (typing it still works). Which commands open a dialog was run live on
-// 1.5.20 (one Enter with the `/` popup open runs a command): `/add-dir <path>` and `/open <path>` open the popup's
-// path completion, where Enter completes the first match instead of submitting, so they are listed as taking an
-// argument; the ones not run live are `Bare`, whose only cost is the terminal tab opening.
-const CommandsVersion = "1.5.20"
+// CommandsVersion is the agy version the built-in table below was read from (1.5.20 live popup, updated against 1.5.27
+// docs and live `/add-dir` check). agy lists no commands without a terminal, so they are a table, plus the skills it
+// reads from disk; a command a newer agy has and this lacks is simply not offered (typing it still works). Which
+// commands open a dialog was run live on 1.5.20 (one Enter with the `/` popup open runs a command): `/add-dir <path>`
+// and `/open <path>` open the popup's path completion, where `typePrompt` sends Esc to dismiss the popup before Enter;
+// the ones not run live are `Bare`, whose only cost is the terminal tab opening.
+const CommandsVersion = "1.5.27"
 
 var builtinCommands = []adapter.Cmd{
 	{Name: "add-dir", Desc: "Add a directory to the workspace", Hint: "<path>"},
@@ -56,12 +56,14 @@ var builtinCommands = []adapter.Cmd{
 	{Name: "rewind", Aliases: []string{"undo"}, Desc: "Rewind conversation to a previous message", Dialog: adapter.DialogAlways},
 	{Name: "schedule", Desc: "Run an instruction on a recurring schedule or as a one-time timer"},
 	{Name: "skills", Desc: "List available skills", Dialog: adapter.DialogAlways},
-	{Name: "statusline", Desc: "Toggle the statusline"},
+	{Name: "statusline", Desc: "Customize the status bar", Dialog: adapter.DialogAlways},
 	{Name: "tasks", Desc: "View background tasks", Dialog: adapter.DialogAlways},
 	{Name: "thinking", Desc: "Toggle streaming the model's full thinking in the transcript"},
 	{Name: "title", Desc: "Toggle custom terminal window title"},
 	{Name: "usage", Aliases: []string{"quota"}, Desc: "View model quota usage", Dialog: adapter.DialogAlways},
 	{Name: "voice", Desc: "Dictate a prompt or talk with the agent by voice", Dialog: adapter.DialogAlways},
+	{Name: "agy-customizations", Desc: "Guide and reference for the Antigravity customization system"},
+	{Name: "antigravity-guide", Desc: "Guide and reference for Google Antigravity (agy)"},
 	{Name: "boost", Desc: "Invoke the Boost multi-agent orchestrator for complex tasks"},
 	{Name: "browser", Desc: "Invoke a browser agent for web tasks"},
 	{Name: "grill-me", Desc: "Interview me to align on a plan"},
@@ -89,7 +91,14 @@ func (a *Adapter) ListCommands(_ context.Context, req *connect.Request[adapterv1
 	}
 	if home := req.Msg.Env["HOME"]; home != "" {
 		cfg := filepath.Join(home, ".gemini", "config")
-		user := adapter.SkillCmds(filepath.Join(cfg, "skills"), "", "skill")
+		var user []adapter.Cmd
+		for _, dir := range []string{
+			filepath.Join(cfg, "skills"),
+			filepath.Join(home, ".gemini", "antigravity-cli", "skills"),
+			filepath.Join(home, ".gemini", "skills"),
+		} {
+			user = append(user, adapter.SkillCmds(dir, "", "skill")...)
+		}
 		var plugin []adapter.Cmd
 		if dirs, err := filepath.Glob(filepath.Join(cfg, "plugins", "*", "skills")); err == nil {
 			for _, d := range dirs {

@@ -16,6 +16,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -386,11 +387,38 @@ func (d *Daemon) interruptThenType(ctx context.Context, a *v1.Agent, text string
 	return d.typePrompt(ctx, a, text)
 }
 
+// agyPathCommand reports whether text is a single-line agy slash command (`/add-dir <path>` or `/open <path>`) whose
+// argument opens agy's path-completion popup: pressing Enter directly picks the first match instead of submitting, so
+// Esc must dismiss the popup before Enter (checked live on agy 1.5.27).
+func agyPathCommand(text string) bool {
+	s := strings.TrimSpace(text)
+	for _, prefix := range []string{"/add-dir ", "/open "} {
+		if rest, ok := strings.CutPrefix(s, prefix); ok && strings.TrimSpace(rest) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // typePrompt types a prompt and submits it. A prompt of several lines, or with a tab (a typed Tab is a keypress:
 // completion or a mode toggle, not text), is one bracketed paste where the CLI takes one; otherwise newlines and
 // tabs become spaces (a typed newline would submit the first line alone).
 func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error {
 	if !strings.ContainsAny(text, "\n\t") {
+		if a.Kind == agy.Kind && agyPathCommand(text) {
+			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte(text)})); err != nil {
+				return err
+			}
+			time.Sleep(d.rt.cfg.DeliveryDelay)
+			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte{'\x1b'}})); err != nil {
+				return err
+			}
+			time.Sleep(escPairGap)
+			if err := d.pressEnter(ctx, a.TerminalId); err != nil {
+				return err
+			}
+			return d.confirmSubmitted(ctx, a, text)
+		}
 		if err := d.typeLine(ctx, a.TerminalId, text); err != nil {
 			return err
 		}

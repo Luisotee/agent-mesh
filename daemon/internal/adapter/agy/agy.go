@@ -495,6 +495,10 @@ type hooksSpec struct {
 // agents with deny rules, PreToolUse matches `*` and fails closed with `HookTimeout`; for agents without deny
 // rules, PreToolUse wraps the command to exit 0 silently so hook failures never block tool calls.
 func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string) ([]byte, error) {
+	return hooksJSON(agentID, hookArgv, deny, false, denyPaths...)
+}
+
+func hooksJSON(agentID string, hookArgv []string, deny, planMode bool, denyPaths ...string) ([]byte, error) {
 	// The checks are `mesh hook` flags, not shell around it, so the one command line runs in agy's shell on any OS
 	// (sh, or cmd on Windows): --own makes another session's hook exit 0 silently, or check the deny rules only
 	// (--check-only) when it has them; --deny-only lets nothing but a refusal through.
@@ -532,12 +536,24 @@ func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string
 			Hooks:   []hookCommand{{Type: "command", Command: guarded("PreToolUse", "--deny-only"), Timeout: HookTimeout}},
 		}
 	}
+	preGroups := []hookGroup{preGroup}
+	if planMode {
+		// Checked live on agy 1.5.27: agy runs matching PreToolUse groups in order, supports regex alternation in
+		// matcher, and short-circuits on the first deny. So preGroup (`*`) blocks cwd/repo edits first, and this group
+		// only sees plan artifact writes outside cwd/repo, using PermissionTimeout so PermissionRedial completes across
+		// a daemon restart.
+		preGroups = append(preGroups, hookGroup{
+			Matcher: "write_file|edit_file",
+			Hooks:   []hookCommand{{Type: "command", Timeout: PermissionTimeout, Command: guarded("PlanExit", "--deny-only")}},
+		})
+	}
+	preGroups = append(preGroups, askGroup)
 	spec := map[string]hooksSpec{
 		"agent-mesh": {
 			SessionStart:   []hookCommand{{Type: "command", Command: guarded("SessionStart"), Timeout: HookTimeout}},
 			PreInvocation:  []hookCommand{{Type: "command", Command: guarded("PreInvocation"), Timeout: HookTimeout}},
 			PostInvocation: []hookCommand{{Type: "command", Command: guarded("PostInvocation"), Timeout: HookTimeout}},
-			PreToolUse:     []hookGroup{preGroup, askGroup},
+			PreToolUse:     preGroups,
 			PostToolUse:    []hookGroup{{Matcher: "*", Hooks: []hookCommand{{Type: "command", Command: guarded("PostToolUse"), Timeout: HookTimeout}}}},
 			Stop:           []hookCommand{{Type: "command", Command: guarded("Stop"), Timeout: HookTimeout}},
 		},
@@ -622,9 +638,12 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.SkipPermissions {
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
+	if m.PlanMode {
+		argv = append(argv, "--mode", "plan")
+	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits
-	hooksContent, err := HooksJSON(m.AgentId, m.HookArgv, deny, m.Cwd, m.Repo)
+	hooksContent, err := hooksJSON(m.AgentId, m.HookArgv, deny, m.PlanMode, m.Cwd, m.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -638,6 +657,30 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		GitExclude:   true,
 		MergeTracked: !adapter.ReadOnly(m.Role),
 	}}
+	// Per-launch MCP servers (`claude.mcp`, `claude.mcp_keep`, `--mcp`): written as `.agents/mcp_config.json`. A
+	// worker preserves and merges a repo's committed `.agents/mcp_config.json` and skips writing an empty file when
+	// no servers are configured; a read-only agent always writes (empty servers if none were chosen) so
+	// applyReadOnlyFences quarantines an untrusted PR head's servers.
+	var mcpContent []byte
+	var mcpCount int
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		mcpContent, mcpCount, err = mcpConfigJSON(m.Lean.McpConfigPath, env)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if mcpCount > 0 || adapter.ReadOnly(m.Role) {
+		if len(mcpContent) == 0 {
+			mcpContent = emptyMCPConfig
+		}
+		files = append(files, &adapterv1.WorktreeFile{
+			Path:         ".agents/mcp_config.json",
+			Content:      mcpContent,
+			Mode:         0o600,
+			GitExclude:   true,
+			MergeTracked: !adapter.ReadOnly(m.Role),
+		})
+	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
 		Argv:          argv,
 		Env:           env,

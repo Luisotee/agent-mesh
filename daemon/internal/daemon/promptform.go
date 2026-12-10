@@ -34,7 +34,8 @@ func promptKind(agentKind, tool string) v1.PermissionKind {
 		agentKind == opencode.Kind && tool == opencode.ToolQuestion,
 		agentKind == agy.Kind && tool == agy.ToolAskQuestion:
 		return v1.PermissionKind_PERMISSION_KIND_QUESTION
-	case agentKind == claude.Kind && tool == claude.ToolExitPlanMode:
+	case agentKind == claude.Kind && tool == claude.ToolExitPlanMode,
+		agentKind == agy.Kind && tool == agy.ToolPlanExit:
 		return v1.PermissionKind_PERMISSION_KIND_PLAN
 	case agentKind == claude.Kind && tool == claude.ToolElicitation:
 		return v1.PermissionKind_PERMISSION_KIND_ELICITATION

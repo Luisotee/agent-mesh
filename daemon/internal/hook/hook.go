@@ -162,6 +162,10 @@ func Run(o Options) error {
 		// agy's ask_question, held for the agent's user: answered by denying the tool with the answer as the reason.
 		return errors.Join(captureErr, requestAgyQuestion(o, p, payload))
 	}
+	if o.Kind == agy.Kind && o.Event == "PlanExit" {
+		// agy's plan mode submits a plan via write_file (or edit_file) with ArtifactMetadata.RequestFeedback: true.
+		return errors.Join(captureErr, requestAgyPlanExit(o, p, payload))
+	}
 	if o.Kind == opencode.Kind && (o.Event == "permission-request" || o.Event == "question-request") {
 		return errors.Join(captureErr, requestOpenCode(o, p, payload))
 	}
@@ -636,6 +640,51 @@ func requestAgyQuestion(o Options, p statedir.Paths, payload []byte) error {
 		}{"deny", reason})
 		o.Stdout.Write(append(b, '\n'))
 	}
+	return nil
+}
+
+// requestAgyPlanExit intercepts an agy planner's write_file/edit_file call whose ArtifactMetadata.RequestFeedback is
+// true, routes its plan text through RequestPermission (which calls planFromExit for a planning worker), and denies
+// the tool call with the daemon's reason so the worker ends its turn and waits for approval. Non-plan writes exit
+// silently without calling the daemon.
+func requestAgyPlanExit(o Options, p statedir.Paths, payload []byte) error {
+	var in struct {
+		ToolCall struct {
+			Name string          `json:"name"`
+			ID   string          `json:"id"`
+			Args json.RawMessage `json:"args"`
+		} `json:"toolCall"`
+	}
+	if err := json.Unmarshal(payload, &in); err != nil {
+		return nil
+	}
+	plan, planFile, ok := agy.ParsePlanExit(in.ToolCall.Args)
+	if !ok {
+		return nil
+	}
+	writeDeny := func(reason string) {
+		if o.Stdout != nil {
+			b, _ := json.Marshal(struct {
+				Decision string `json:"decision"`
+				Reason   string `json:"reason"`
+			}{"deny", reason})
+			o.Stdout.Write(append(b, '\n'))
+		}
+	}
+	if plan == "" {
+		// An edit_file call with RequestFeedback: true has no full Content field; tell the worker how to submit.
+		writeDeny("To submit your plan to your parent, call `write_file` with the full plan content and `ArtifactMetadata.RequestFeedback: true` (or run `mesh send parent --type plan --body @<file>`).")
+		return nil
+	}
+	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{
+		Tool:      agy.ToolPlanExit,
+		ToolUseId: in.ToolCall.ID,
+		Input:     agy.PlanExitInput(plan, planFile),
+	}, agy.PermissionTimeout)
+	if err != nil || res == nil || res.Decision != "deny" || res.Reason == "" {
+		return err
+	}
+	writeDeny(res.Reason)
 	return nil
 }
 

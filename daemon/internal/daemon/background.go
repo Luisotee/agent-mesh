@@ -10,6 +10,7 @@ import (
 
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
@@ -123,9 +124,38 @@ func shellCommand(table []proc.Info, pid int) (string, bool) {
 	return "", false
 }
 
+// An agy agent's run_command allocates a child PTY of its own (p.TTY != 0 && p.TTY != root.TTY) directly under agy
+// (checked live on agy 1.5.27): compound commands run as `bash -c <cmd>` on that PTY, while single simple commands
+// (e.g. `sleep 10`) are exec-optimized by bash and appear directly on that child PTY without `bash -c`. Idle agy
+// processes have zero child-PTY descendants (stdio MCP servers run over pipes with TTY == 0). On Windows (TTY == 0),
+// agyCommand falls back to shellCommand.
+
+// agyCommand is the command line of a background command running under an agy agent: a shell -c command (Windows
+// fallback and compound commands) or any descendant holding a child PTY different from the agy process's own PTY.
+func agyCommand(table []proc.Info, pid int) (string, bool) {
+	if cmd, ok := shellCommand(table, pid); ok {
+		return cmd, true
+	}
+	byPID := map[int]proc.Info{}
+	for _, p := range table {
+		byPID[p.PID] = p
+	}
+	root := byPID[pid]
+	for _, id := range proc.Tree(pid, table) {
+		if id == pid {
+			continue
+		}
+		p := byPID[id]
+		if p.TTY != 0 && p.TTY != root.TTY && len(p.Argv) > 0 {
+			return strings.TrimSpace(strings.Join(p.Argv, " ")), true
+		}
+	}
+	return "", false
+}
+
 // hasBackgroundShape reports whether the daemon can read background commands off the process table of an agent of this kind.
 func hasBackgroundShape(kind string) bool {
-	return kind == claude.Kind || kind == opencode.Kind
+	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind
 }
 
 // evalLine is what a snapshot shell evaluates: the quoted text after its `eval`, with the quotes taken off.
@@ -225,10 +255,14 @@ func (s procSnapshot) backgroundCommand(a *v1.Agent) (string, bool) {
 	if pid <= 0 {
 		return "", false
 	}
-	if a.Kind == opencode.Kind {
+	switch a.Kind {
+	case opencode.Kind:
 		return shellCommand(s.table, pid)
+	case agy.Kind:
+		return agyCommand(s.table, pid)
+	default:
+		return backgroundCommand(s.table, pid)
 	}
-	return backgroundCommand(s.table, pid)
 }
 
 // readProcs reads the live terminals' pids and the process table now.

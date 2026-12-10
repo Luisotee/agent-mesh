@@ -1611,12 +1611,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 }
 
 // planModeFor reports whether the host starts a worker of this CLI in the CLI's own plan mode while it plans
-// (`plan_mode.<kind>`): Claude's own plan mode (`plan_mode.claude`), or the mesh's plan agent for OpenCode
+// (`plan_mode.<kind>`): Claude's own plan mode (`plan_mode.claude`), the mesh's plan agent for OpenCode
 // (`plan_mode.opencode`: the planner's own agent name, so a re-plan or a quota switch holds its model — the built-in
-// `plan` agent keeps a session's last model, so it is not used). agy's and Copilot's are unchecked (README, "Live
-// checks").
+// `plan` agent keeps a session's last model, so it is not used), or agy's `--mode plan` (`plan_mode.agy`, whose
+// `write_file` with `ArtifactMetadata.RequestFeedback: true` routes through `planFromExit`).
 func (d *Daemon) planModeFor(r store.Reader, kind string) bool {
-	if kind != "claude" && kind != "opencode" {
+	if kind != "claude" && kind != "opencode" && kind != "agy" {
 		return false
 	}
 	on, err := d.Setting(r, "plan_mode."+kind)
@@ -1716,8 +1716,10 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
 	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own. A peer's
 	// checkout is fenced the same way with a record of the checkout's, as its askers share it (peer_fences.go).
-	// An agy agent's guidance is a rules file of its worktree (agyGuidanceFiles): agy adds no hook's output to its context.
+	// An agy agent's guidance and daemon-plugin skills are written in its mesh worktree (agyGuidanceFiles,
+	// agySkillFiles), after plan.WorktreeFiles so applyReadOnlyFences never quarantines or serializes them.
 	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
+	files = append(files, d.agySkillFiles(ctx, a)...)
 	if peerFenced(a) {
 		if err := d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, files); err != nil {
 			return "", err // a read-only agent never starts unfenced
@@ -1734,6 +1736,18 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
 		} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
 			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
+		}
+	}
+	if a.Kind == agy.Kind && !adapter.ReadOnly(a.Role) && a.Worktree != "" {
+		hasMCP := false
+		for _, f := range plan.WorktreeFiles {
+			if filepath.ToSlash(filepath.Clean(f.Path)) == ".agents/mcp_config.json" {
+				hasMCP = true
+				break
+			}
+		}
+		if !hasMCP {
+			clearAgyMCPWorktree(ctx, a.Worktree)
 		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {

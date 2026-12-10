@@ -14,6 +14,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -593,6 +594,9 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 func notLeanKind(a *v1.Agent) error {
 	if a.Kind == opencode.Kind {
 		return failedPrecondition("%s is an OpenCode agent: it has no per-agent tool list (the `opencode.deny_tools` and `opencode.skills_hidden` settings cut them); its MCP servers come with `mesh resume %s --mcp <name>`", a.Name, a.Name)
+	}
+	if a.Kind == agy.Kind {
+		return failedPrecondition("%s is an agy agent: it has no per-agent tool list; its MCP servers come with `mesh resume %s --mcp <name>`", a.Name, a.Name)
 	}
 	return failedPrecondition("%s is a %s agent: only Claude sessions start lean", a.Name, a.Kind)
 }

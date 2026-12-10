@@ -795,6 +795,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "skills also hidden from a lean OpenCode agent that is not a root: only a root starts a mesh"},
 		Leaf{Key: "plan_mode.opencode", Label: "Plan as OpenCode's mesh plan agent", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "an OpenCode worker in its plan phase runs as the mesh's plan agent — its own agent name per model and effort, so a re-plan or a quota switch holds its model — with its edits denied outside the run's plans; the deny list stays the enforcement and the plan report is still `mesh send --type plan`. false: the plain worker agent. Read at each launch"},
+		Leaf{Key: "plan_mode.agy", Label: "Plan in agy's plan mode", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "an agy worker in its plan phase also runs in agy's own plan mode (`--mode plan`), and its `write_file` with `ArtifactMetadata.RequestFeedback: true` becomes its plan report; the `PreToolUse` deny hook stays the enforcement. false: the deny hook alone. Read at each launch, so a worker already planning keeps the mode it started in"},
 		Leaf{Key: "delivery.socket", Label: "Use the inbox socket for doorbells", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "write a Claude agent's doorbell into its inbox socket (never into its input box) where it takes cross-session messages; false types every doorbell"},
 		Leaf{Key: "delivery.confirm_after", Label: "Ring again after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 10.0,
