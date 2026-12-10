@@ -1085,7 +1085,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		ar := &v1.AgyUsageRow{
 			Group:       row.Group,
 			Label:       row.Label,
-			Left:        int32(row.Left),
+			Left:        int32Clamped(row.Left),
 			Resets:      row.Resets,
 			AtReserve:   atReserve,
 			Reserve:     int32(math.Round(line)),
@@ -1220,7 +1220,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		tp := &v1.AgyTierPick{Tier: tier, Model: picked}
 		id, disp := d.resolveAgyModelDisplay(ctx, picked, effort, false)
 		if q, ok := agy.ModelQuota(id, disp, rows); ok {
-			tp.Left = int32(q.Left)
+			tp.Left = int32Clamped(q.Left)
 			tp.HasLeft = true
 			tp.Group, tp.Label = q.Group, q.Label
 		}

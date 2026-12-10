@@ -1106,7 +1106,7 @@ func prAsksByKey(r store.Reader, pr string) ([]*v1.Ask, error) {
 	if convErr != nil {
 		return nil, nil
 	}
-	all, err := r.NumberAsks(int32(n))
+	all, err := r.NumberAsks(int32Clamped(n))
 	if err != nil {
 		return nil, err
 	}
@@ -1123,7 +1123,7 @@ func asksOf(r store.Reader, actor *v1.Actor, pr string) ([]*v1.Ask, error) {
 	var asks []*v1.Ask
 	var err error
 	if n, convErr := strconv.Atoi(strings.TrimPrefix(pr, "#")); convErr == nil {
-		asks, err = r.NumberAsks(int32(n))
+		asks, err = r.NumberAsks(int32Clamped(n))
 	} else {
 		// A URL as the host stored it, else as a person types it (bin/mesh's pr_key): any case, a trailing slash,
 		// a query or a fragment, found by the number at its end.

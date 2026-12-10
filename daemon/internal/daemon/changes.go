@@ -127,7 +127,7 @@ func countCommits(ctx context.Context, dir string, args ...string) (int32, error
 		return 0, err
 	}
 	n, err := strconv.Atoi(s)
-	return int32(n), err
+	return int32Clamped(n), err
 }
 
 // parseNumstat reads `git diff --numstat -z`: `<added>\t<deleted>\t<path>\0`, and for a rename `<a>\t<d>\t\0<old>\0<new>\0`.
@@ -151,7 +151,7 @@ func parseNumstat(raw string) []*v1.ChangedFile {
 		}
 		add, _ := strconv.Atoi(cols[0])
 		del, _ := strconv.Atoi(cols[1])
-		out = append(out, &v1.ChangedFile{Path: path, Additions: int32(add), Deletions: int32(del)})
+		out = append(out, &v1.ChangedFile{Path: path, Additions: int32Clamped(add), Deletions: int32Clamped(del)})
 	}
 	return out
 }

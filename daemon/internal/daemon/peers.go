@@ -703,7 +703,7 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 		default:
 			cnt, _ := git(ctx, p.Repo, "rev-list", "--count", p.Seen+".."+head)
 			n, _ := strconv.Atoi(cnt)
-			newCommits = int32(n)
+			newCommits = int32Clamped(n)
 			stat, _ := git(ctx, p.Repo, "diff", "--shortstat", p.Seen, head)
 			fmt.Fprintf(&b, "Upstream moved since you last looked: %d commit(s) on %s, %s..%s (%s). Re-check what your answer relies on against them (`git log --stat %s..%s`):\n```\n",
 				n, where, short(p.Seen), short(head), strings.TrimSpace(stat), short(p.Seen), short(head))

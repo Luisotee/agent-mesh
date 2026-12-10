@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -24,8 +23,6 @@ const (
 	// summaryRisksChars caps the plan section a summary prints whole ("Open questions / risks").
 	summaryRisksChars = 1500
 )
-
-var prLinkRE = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
 
 // summarizeInbox returns msgs with every plan and done report longer than over characters (0: none) replaced by its
 // summary, on a copy.
@@ -159,7 +156,7 @@ func doneSummary(body string) []string {
 	}
 	seen := map[string]bool{}
 	var prs []string
-	for _, u := range prLinkRE.FindAllString(body, -1) {
+	for _, u := range prURLs(body) {
 		if !seen[u] {
 			seen[u] = true
 			prs = append(prs, u)
