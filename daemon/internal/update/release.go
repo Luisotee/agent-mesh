@@ -129,7 +129,7 @@ func FindRelease(ctx context.Context, c *http.Client, tag string, includePrerele
 // releases lists GitHub's releases, dropping drafts and (unless asked) prereleases.
 func releases(ctx context.Context, c *http.Client, includePrereleases bool) ([]Release, error) {
 	var all []Release
-	if err := apiGet(ctx, c, APIBase+"/repos/"+Repo+"/releases?per_page=30", &all); err != nil {
+	if err := apiGet(ctx, c, APIBase+"/repos/"+Repo+"/releases?per_page=100", &all); err != nil {
 		return nil, err
 	}
 	out := all[:0]

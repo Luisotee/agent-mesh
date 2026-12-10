@@ -24,10 +24,12 @@ import (
 func Apply(planPath string) error {
 	var p Plan
 	if err := ReadJSON(planPath, &p); err != nil {
+		_ = os.Remove(planPath)
 		return err
 	}
 	dir := Dir(p.State)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
+		_ = os.Remove(planPath)
 		return err
 	}
 	logFile, err := os.OpenFile(filepath.Join(dir, "apply.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -288,14 +290,22 @@ func replaceTree(src, dst string) error {
 			if err := copyFile(path, tmp, info.Mode().Perm()); err != nil {
 				return err
 			}
-			if runtime.GOOS == "windows" {
-				// A running .exe cannot be overwritten in place; move it aside as the installer does.
+			if runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(target), ".exe") {
+				// A running .exe cannot be overwritten in place; move it aside as the installer does, restoring it if
+				// the new file cannot take its place.
+				aside := target + ".old"
+				_ = os.Remove(aside)
 				if _, statErr := os.Stat(target); statErr == nil {
-					aside := target + ".old-" + fmt.Sprint(time.Now().UnixNano())
 					if err := os.Rename(target, aside); err != nil {
 						_ = os.Remove(tmp)
 						return err
 					}
+					if err := os.Rename(tmp, target); err != nil {
+						_ = os.Rename(aside, target)
+						_ = os.Remove(tmp)
+						return err
+					}
+					return nil
 				}
 			}
 			if err := os.Rename(tmp, target); err != nil {

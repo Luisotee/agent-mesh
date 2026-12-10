@@ -65,16 +65,16 @@ func (d *Daemon) UpdateDaemon(ctx context.Context, req *connect.Request[v1.Updat
 			install = false
 		}
 	}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateDaemonProcedure, out, func(t *store.Tx) error {
-		if install && rel != nil {
-			if rerr := d.startUpdate(rel); rerr != nil {
-				out.LastError, out.Message = rerr.Error(), rerr.Error()
-				out.Installing = false
-				return nil
-			}
+	if install && rel != nil {
+		if rerr := d.startUpdate(rel); rerr != nil {
+			out.LastError, out.Message = rerr.Error(), rerr.Error()
+			out.Installing = false
+		} else {
 			out.Installing = true
 			out.Message = "installing " + out.Latest
 		}
+	}
+	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateDaemonProcedure, out, func(t *store.Tx) error {
 		return nil
 	})
 	if err != nil {
