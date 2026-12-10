@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -174,6 +175,10 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	defer wipeBytes(input)
 
 	timeout := d.runTimeout(r)
+	// The home's own timeout goes first: a host that forwards the command waits that long plus a margin, not its own.
+	if err := stream.Send(&v1.SSHSudoResponse{TimeoutSeconds: int32(timeout / time.Second)}); err != nil {
+		return err
+	}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var stopErr error
@@ -312,7 +317,8 @@ func newSudoRedactor(name string, pw []byte) *redactor {
 	return newRedactorForms(name, forms)
 }
 
-// forwardSudo runs the command through the home host and relays its stream, bounded as forwardRun is.
+// forwardSudo runs the command through the home host and relays its stream, bounded as forwardRun is: the home sends
+// its own secrets.run_timeout first, and this host waits that long plus forwardWaitMargin from then on.
 func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoRequest, out *connect.ServerStream[v1.SSHSudoResponse]) error {
 	route, token, err := d.hostRoute(h)
 	if err != nil {
@@ -325,19 +331,45 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 		return d.knowledgeUnreachable(h, err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	cctx, cancel := context.WithTimeout(ctx, d.runTimeout(d.store.Read(ctx))+forwardWaitMargin)
+	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// A context deadline cannot be extended: use a cancel and re-arm the timer when the home's timeout arrives.
+	var homeWait *time.Timer
+	var timedOut atomic.Bool
+	defer func() {
+		if homeWait != nil {
+			homeWait.Stop()
+		}
+	}()
+	arm := func(wait time.Duration) {
+		if homeWait != nil {
+			homeWait.Stop()
+		}
+		homeWait = time.AfterFunc(wait, func() {
+			timedOut.Store(true)
+			cancel()
+		})
+	}
+	arm(d.runTimeout(d.store.Read(ctx)) + forwardWaitMargin)
 	st, err := c.Mesh.SSHSudo(cctx, connect.NewRequest(req))
 	if err != nil {
 		return d.homeErr(h, err)
 	}
 	defer st.Close()
 	for st.Receive() {
-		if err := out.Send(st.Msg()); err != nil {
+		m := st.Msg()
+		if m.TimeoutSeconds > 0 && !m.Done && len(m.Stdout) == 0 && len(m.Stderr) == 0 && m.Error == "" {
+			arm(time.Duration(m.TimeoutSeconds)*time.Second + forwardWaitMargin)
+			continue
+		}
+		if err := out.Send(m); err != nil {
 			return err
 		}
 	}
 	if err := st.Err(); err != nil && !errors.Is(err, io.EOF) {
+		if timedOut.Load() {
+			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the home did not finish within its secrets.run_timeout plus a minute"))
+		}
 		return d.homeErr(h, err)
 	}
 	d.kstate.seen(d.now())

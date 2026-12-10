@@ -335,6 +335,7 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 	}
 	d.log.Info("paired a host", "host", h.HostId, "name", h.Name, "by", auth.ActorFrom(ctx).GetName(), "knowledge_home", knowledgeHome)
 	if knowledgeHome {
+		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
 	}
 	return h, nil

@@ -25,6 +25,7 @@ public  final class RunWithSecretRequest extends
     argv_ = emptyProtobufList();
     onBehalfOf_ = "";
     kind_ = "";
+    inputs_ = emptyProtobufList();
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -314,6 +315,144 @@ public  final class RunWithSecretRequest extends
     checkByteStringIsUtf8(value);
     kind_ = value.toStringUtf8();
 
+  }
+
+  public static final int INPUTS_FIELD_NUMBER = 5;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretInput> inputs_;
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretInput> getInputsList() {
+    return inputs_;
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.SecretInputOrBuilder> 
+      getInputsOrBuilderList() {
+    return inputs_;
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  @java.lang.Override
+  public int getInputsCount() {
+    return inputs_.size();
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.SecretInput getInputs(int index) {
+    return inputs_.get(index);
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.SecretInputOrBuilder getInputsOrBuilder(
+      int index) {
+    return inputs_.get(index);
+  }
+  private void ensureInputsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretInput> tmp = inputs_;
+    if (!tmp.isModifiable()) {
+      inputs_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void setInputs(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+    java.util.Objects.requireNonNull(value);
+    ensureInputsIsMutable();
+    inputs_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void addInputs(dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+    java.util.Objects.requireNonNull(value);
+    ensureInputsIsMutable();
+    inputs_.add(value);
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void addInputs(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+    java.util.Objects.requireNonNull(value);
+    ensureInputsIsMutable();
+    inputs_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void addAllInputs(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretInput> values) {
+    ensureInputsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, inputs_);
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void clearInputs() {
+    inputs_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Files to write into the program's input directory before it runs.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+   */
+  private void removeInputs(int index) {
+    ensureInputsIsMutable();
+    inputs_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RunWithSecretRequest parseFrom(
@@ -714,6 +853,156 @@ public  final class RunWithSecretRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretInput> getInputsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getInputsList());
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    @java.lang.Override
+    public int getInputsCount() {
+      return instance.getInputsCount();
+    }/**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.SecretInput getInputs(int index) {
+      return instance.getInputs(index);
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder setInputs(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+      copyOnWrite();
+      instance.setInputs(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder setInputs(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretInput.Builder builderForValue) {
+      copyOnWrite();
+      instance.setInputs(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder addInputs(dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+      copyOnWrite();
+      instance.addInputs(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder addInputs(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretInput value) {
+      copyOnWrite();
+      instance.addInputs(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder addInputs(
+        dev.agentmesh.gen.agentmesh.v1.SecretInput.Builder builderForValue) {
+      copyOnWrite();
+      instance.addInputs(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder addInputs(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretInput.Builder builderForValue) {
+      copyOnWrite();
+      instance.addInputs(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder addAllInputs(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretInput> values) {
+      copyOnWrite();
+      instance.addAllInputs(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder clearInputs() {
+      copyOnWrite();
+      instance.clearInputs();
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to write into the program's input directory before it runs.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretInput inputs = 5 [json_name = "inputs"];</code>
+     */
+    public Builder removeInputs(int index) {
+      copyOnWrite();
+      instance.removeInputs(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RunWithSecretRequest)
   }
   @java.lang.Override
@@ -734,10 +1023,12 @@ public  final class RunWithSecretRequest extends
             "argv_",
             "onBehalfOf_",
             "kind_",
+            "inputs_",
+            dev.agentmesh.gen.agentmesh.v1.SecretInput.class,
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u0208\u0002\u021a" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u0208\u0002\u021a" +
+              "\u0003\u0208\u0004\u0208\u0005\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

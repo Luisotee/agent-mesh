@@ -15,8 +15,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -30,9 +32,14 @@ import (
 // transformed value), is in README.md ("Knowledge and secrets").
 
 const (
-	brokerMaxOutput = 8 << 20 // bytes of output streamed before the program is stopped
-	brokerChunk     = 32 << 10
-	brokerMaxArgv   = 256
+	brokerMaxOutput   = 8 << 20 // bytes of output streamed before the program is stopped
+	brokerChunk       = 32 << 10
+	brokerMaxArgv     = 256
+	brokerInputMax    = 1 << 20             // bytes of one input file written into the input dir
+	brokerInputsMax   = 8 << 20             // bytes of all of a run's input files
+	brokerInputsCount = 8                   // input files in all
+	brokerInputsDir   = "in"                // the input directory under the scratch dir
+	brokerInputsEnv   = "AGENT_MESH_INPUTS" // the environment variable holding their absolute paths
 )
 
 // redactor replaces a secret and its common encodings in a byte stream, across chunk boundaries.
@@ -164,7 +171,7 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		return err
 	}
 	if !local {
-		return d.forwardRun(ctx, h, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind}, stream)
+		return d.forwardRun(ctx, h, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
 	}
 	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
 		return invalid("give the program and its arguments after --")
@@ -197,6 +204,11 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		}
 	}
 	timeout := d.runTimeout(r)
+	// The home's own timeout goes first: a host that forwards the run waits that long plus a margin, not its own
+	// (a home with a longer timeout must not be cut early by the caller).
+	if err := stream.Send(&v1.RunWithSecretResponse{TimeoutSeconds: int32(timeout / time.Second)}); err != nil {
+		return err
+	}
 
 	scratch, err := d.newScratch()
 	if err != nil {
@@ -204,6 +216,20 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	}
 	defer os.RemoveAll(scratch)
 	env := []string{"HOME=" + scratch, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
+	if len(m.Inputs) > 0 {
+		in := filepath.Join(scratch, brokerInputsDir)
+		if err := os.Mkdir(in, 0o700); err != nil {
+			return err
+		}
+		if err := writeInputs(in, m.Inputs); err != nil {
+			return err
+		}
+		paths := make([]string, 0, len(m.Inputs))
+		for _, f := range m.Inputs {
+			paths = append(paths, filepath.Join(in, strings.TrimSpace(f.GetName())))
+		}
+		env = append(env, brokerInputsEnv+"="+strings.Join(paths, "\n"))
+	}
 	env = append(env, info.Env...)
 	switch info.Kind {
 	case "file":
@@ -296,6 +322,38 @@ func redactText(s string, value []byte, name string) string {
 	return newRedactor(name, value).rep.Replace(s)
 }
 
+// writeInputs writes a run's input files into the input directory under its scratch dir, each 0600; AGENT_MESH_INPUTS
+// gives the program their absolute paths there (it is neither the program's HOME nor its working directory, so an input
+// cannot configure it by being read from either). They are bounded in size and count; an empty or unsafe name is refused.
+func writeInputs(dir string, inputs []*v1.SecretInput) error {
+	if len(inputs) > brokerInputsCount {
+		return invalid("a run takes at most %d input files", brokerInputsCount)
+	}
+	seen := map[string]bool{}
+	var total int
+	for _, in := range inputs {
+		name := strings.TrimSpace(in.GetName())
+		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") || strings.ContainsFunc(name, unicode.IsControl) {
+			return invalid("an input file needs a base name of its own, not %q", in.GetName())
+		}
+		if seen[name] {
+			return invalid("two input files are named %q", name)
+		}
+		seen[name] = true
+		if len(in.Content) > brokerInputMax {
+			return invalid("the input file %q is over %d bytes", name, brokerInputMax)
+		}
+		total += len(in.Content)
+		if total > brokerInputsMax {
+			return invalid("the input files are over %d bytes together", brokerInputsMax)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), in.Content, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // newScratch makes a private dir for one run, under the state dir.
 func (d *Daemon) newScratch() (string, error) {
 	base := d.paths.SecretsRun()
@@ -328,9 +386,9 @@ func (d *Daemon) runTimeout(r store.Reader) time.Duration {
 const forwardWaitMargin = time.Minute
 
 // forwardRun runs the program at the home host and relays its stream. The home stops the program at its own
-// secrets.run_timeout, and a cancelled caller cancels the relay and so the program. A link that dies mid-run is caught
-// by the transport's HTTP/2 health check; the whole call is also bounded by this host's run timeout plus
-// forwardWaitMargin, so it never waits forever.
+// secrets.run_timeout and sends that timeout first, so this host waits that long plus forwardWaitMargin; until that
+// first message arrives this host's own timeout is the bound. A cancelled caller cancels the relay and so the program.
+// A link that dies mid-run is caught by the transport's HTTP/2 health check.
 func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecretRequest, out *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	route, token, err := d.hostRoute(h)
 	if err != nil {
@@ -343,19 +401,45 @@ func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecr
 		return d.knowledgeUnreachable(h, err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	cctx, cancel := context.WithTimeout(ctx, d.runTimeout(d.store.Read(ctx))+forwardWaitMargin)
+	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// A context deadline cannot be extended: use a cancel and re-arm the timer when the home's timeout arrives.
+	var homeWait *time.Timer
+	var timedOut atomic.Bool
+	defer func() {
+		if homeWait != nil {
+			homeWait.Stop()
+		}
+	}()
+	arm := func(wait time.Duration) {
+		if homeWait != nil {
+			homeWait.Stop()
+		}
+		homeWait = time.AfterFunc(wait, func() {
+			timedOut.Store(true)
+			cancel()
+		})
+	}
+	arm(d.runTimeout(d.store.Read(ctx)) + forwardWaitMargin)
 	st, err := c.Mesh.RunWithSecret(cctx, connect.NewRequest(req))
 	if err != nil {
 		return d.homeErr(h, err)
 	}
 	defer st.Close()
 	for st.Receive() {
-		if err := out.Send(st.Msg()); err != nil {
+		m := st.Msg()
+		if m.TimeoutSeconds > 0 && !m.Done && len(m.Stdout) == 0 && len(m.Stderr) == 0 && m.Error == "" {
+			arm(time.Duration(m.TimeoutSeconds)*time.Second + forwardWaitMargin)
+			continue
+		}
+		if err := out.Send(m); err != nil {
 			return err
 		}
 	}
 	if err := st.Err(); err != nil && !errors.Is(err, io.EOF) {
+		if timedOut.Load() {
+			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("the home did not finish within its secrets.run_timeout plus a minute"))
+		}
 		return d.homeErr(h, err)
 	}
 	d.kstate.seen(d.now())

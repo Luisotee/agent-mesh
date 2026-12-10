@@ -53,4 +53,14 @@ public interface RunWithSecretResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getErrorBytes();
+
+  /**
+   * <pre>
+   * The home's `secrets.run_timeout` in seconds, in the first message only.
+   * </pre>
+   *
+   * <code>int32 timeout_seconds = 6 [json_name = "timeoutSeconds"];</code>
+   * @return The timeoutSeconds.
+   */
+  int getTimeoutSeconds();
 }

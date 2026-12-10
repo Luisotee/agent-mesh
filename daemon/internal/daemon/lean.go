@@ -666,8 +666,8 @@ func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string, seedDeps 
 		if err != nil || len(b) == 0 {
 			continue
 		}
-		// The user's private files (knowledge.go) reach only an agent allowed to see them, and through its doorbell:
-		// the daemon's block is cut from every copy, and an agent that may not see them loses each line naming one.
+		// An older install's `private.files` value is not told to any agent: the daemon's block is cut from every copy,
+		// and an agent not told of the store loses each line naming one of those paths.
 		r := d.store.Read(context.Background())
 		holder := d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r)
 		if holder {

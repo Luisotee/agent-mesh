@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeService
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -92,18 +94,23 @@ private fun secretBit(what: String, name: String, secrets: List<SecretInfo>): St
 
 private fun kindsOf(s: String): List<String> = s.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
 
-/** What is being edited: a host or a note of the store, or the value of a secret (null: a new one). */
+/** The lines of a multi-line field, trimmed, with blanks dropped. */
+private fun lines(s: String): List<String> = s.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+/** What is being edited: a host or a note of the store, the value of a secret (null: a new one), or what may use it. */
 private sealed interface Editing {
     data class Host(val host: KnowledgeHost?) : Editing
     data class Note(val note: KnowledgeNote?) : Editing
     data class Secret(val secret: SecretInfo?) : Editing
+    data class Policy(val secret: SecretInfo) : Editing
 }
 
 /**
  * The user's knowledge store (the same as `mesh knowledge` and `mesh secret`): their hosts and notes, which agents are told
  * of, and the secrets agents may use but never read. A secret's value is typed into a password field and never shown again:
- * the host returns only what a secret is and what may use it. What may use a secret is set on the desktop or with
- * `mesh secret policy`. On a host that is not the store's home the calls go through to the home, and the screen says so.
+ * the host returns only what a secret is and what may use it. What may use a secret is set on the home host, by the user
+ * (`mesh secret policy`, or here when this is the home). On a host that is not the store's home the calls go through to the
+ * home, and the screen says so.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -227,6 +234,8 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                         ),
                         // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
                         canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
+                        // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
+                        onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
                     )
                 }
             }
@@ -237,6 +246,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
         is Editing.Host -> HostDialog(runtime, e.host, onClose = { editing = null }, onSaved = done)
         is Editing.Note -> NoteDialog(runtime, e.note, onClose = { editing = null }, onSaved = done)
         is Editing.Secret -> SecretDialog(runtime, e.secret, onClose = { editing = null }, onSaved = done)
+        is Editing.Policy -> PolicyDialog(runtime, e.secret, onClose = { editing = null }, onSaved = done)
         null -> {}
     }
     guidanceScope?.let { sc -> GuidanceDialog(runtime, sc, canAct, onClose = { guidanceScope = null }, onChanged = { again++ }) }
@@ -255,7 +265,7 @@ private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Uni
 private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = "Edit", editAlways: Boolean = false) {
+private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = "Edit", editAlways: Boolean = false, onPolicy: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -263,6 +273,7 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
             if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (onEdit != null && (canAct || editAlways)) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
+        if (onPolicy != null) TextButton(onClick = onPolicy, Modifier.heightIn(min = 44.dp).testTag("$tag-policy")) { Text("Policy") }
         if (canAct && onDelete != null) TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
     }
 }
@@ -406,7 +417,73 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
                 OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 44.dp).testTag("knowledge-kind-$k")) { Text(k) }
             }
         }
-        Field("About", about, { about = it }, "knowledge-about")
-        Field(if (kind == "sudo") "Sudo password (one line; confirm it for its host with mesh secret policy --ssh-host on the home host)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
+        Field(if (initial != null) "About (empty keeps the current one)" else "About", about, { about = it }, "knowledge-about")
+        Field(if (kind == "sudo") "Sudo password (one line; after saving, name its host in What may use it)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
+    }
+}
+
+/**
+ * What may use a secret, on the home host. The host replaces the whole policy at once, so every field is sent, and an
+ * ssh key or sudo password keeps the host it is confirmed for only if it is left as it is.
+ */
+@Composable
+private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -> Unit, onSaved: () -> Unit) {
+    var about by remember { mutableStateOf(secret.about) }
+    var allow by remember { mutableStateOf(secret.allowList.joinToString("\n")) }
+    var env by remember { mutableStateOf(secret.envList.joinToString("\n")) }
+    var injectAs by remember { mutableStateOf(secret.injectAs) }
+    var kinds by remember { mutableStateOf(secret.kindsList.joinToString(", ")) }
+    var reconfirm by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf("") }
+    // An ssh key and a sudo password are confirmed for a host instead of programs.
+    val ssh = secret.kind == "ssh_key" || secret.kind == "sudo"
+    // A host already confirmed is sent again only on an explicit re-confirm; a first one is named here.
+    val hostToSend = when {
+        secret.sshHost.isNotEmpty() -> if (reconfirm) secret.sshHost else ""
+        else -> host.trim()
+    }
+    FormDialog(
+        "What may use ${secret.name}",
+        "Only the programs listed here, on the host that holds the secret, may be run with it.",
+        valid = true, onClose = onClose,
+        save = {
+            runtime.awaitApi().setSecretPolicy(
+                SetSecretPolicyRequest.newBuilder()
+                    .setName(secret.name)
+                    .setAbout(about.trim())
+                    .addAllAllow(lines(allow))
+                    .addAllEnv(lines(env))
+                    .setInjectAs(injectAs.trim())
+                    .setSshHost(hostToSend)
+                    .addAllKinds(kindsOf(kinds))
+                    .build(),
+            )
+            onSaved()
+        },
+    ) {
+        Field("About (empty keeps the current one)", about, { about = it }, "knowledge-policy-about")
+        if (ssh) {
+            Text(
+                if (secret.sshHost.isNotEmpty()) "Confirmed for ${secret.sshHost}" + (if (secret.boundTo.isNotEmpty()) " (${secret.boundTo})" else "") + "." else "Not confirmed for a host yet: name one below.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (secret.sshHost.isEmpty()) {
+                Field("Host in the store (user@address:port)", host, { host = it }, "knowledge-policy-host")
+            }
+            if (secret.sshHost.isNotEmpty() && !secret.sshConfirmed) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = reconfirm, onCheckedChange = { reconfirm = it }, modifier = Modifier.testTag("knowledge-policy-reconfirm"))
+                    Text(
+                        if (secret.kind == "sudo") "The host's entry or the password changed: confirm the password for the host as it is now" else "The host's entry changed: confirm the key for it as it is now",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        } else {
+            Field("Programs that may run with it (one absolute path per line)", allow, { allow = it }, "knowledge-policy-allow", singleLine = false)
+            Field("Environment variable of the value", injectAs, { injectAs = it }, "knowledge-policy-inject")
+            Field("Other environment (NAME=value, one per line; not secret)", env, { env = it }, "knowledge-policy-env", singleLine = false)
+        }
+        Field("Used by (CLIs, comma separated; empty is claude, agy and opencode)", kinds, { kinds = it }, "knowledge-policy-kinds")
     }
 }

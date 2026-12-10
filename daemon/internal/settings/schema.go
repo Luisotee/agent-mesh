@@ -364,52 +364,6 @@ func checkClaudeProjects(v any) error {
 // the user's preferences are the `all` scope of their guidance now.
 const DefaultPreferencesFile = "~/.config/agent-mesh-user/PREFERENCES.md"
 
-// checkPrivateFiles is the `private.files` leaf's extra check: a list of objects with a `path` (absolute, or with a
-// leading ~), an optional one-line `about` and an optional `kinds` (CLIs allowed to be told of the file). It holds
-// paths only, never what a file says.
-func checkPrivateFiles(v any) error {
-	list, ok := v.([]any)
-	if !ok {
-		return fmt.Errorf("private.files must be a JSON list of {path, about, kinds}")
-	}
-	for i, e := range list {
-		m, ok := e.(map[string]any)
-		if !ok {
-			return fmt.Errorf("private.files[%d] must be an object with a path", i)
-		}
-		for k := range m {
-			if k != "path" && k != "about" && k != "kinds" {
-				return fmt.Errorf("private.files[%d] has an unknown field %q (path, about, kinds)", i, k)
-			}
-		}
-		p, _ := m["path"].(string)
-		if p == "~" || p == "/" || (!strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, "/")) {
-			return fmt.Errorf("private.files[%d].path must be a file: an absolute path or one starting with ~/", i)
-		}
-		if strings.ContainsFunc(p, unicode.IsControl) {
-			return fmt.Errorf("private.files[%d].path must not hold a control character or a newline", i)
-		}
-		if a, present := m["about"]; present {
-			s, ok := a.(string)
-			if !ok || strings.ContainsAny(s, "\r\n") || utf8.RuneCountInString(s) > 200 {
-				return fmt.Errorf("private.files[%d].about must be one line of at most 200 characters", i)
-			}
-		}
-		if ks, present := m["kinds"]; present {
-			xs, ok := ks.([]any)
-			if !ok || len(xs) == 0 {
-				return fmt.Errorf("private.files[%d].kinds must be a non-empty list of %s", i, strings.Join(AgentKinds, ", "))
-			}
-			for _, x := range xs {
-				if s, ok := x.(string); !ok || !slices.Contains(AgentKinds, s) {
-					return fmt.Errorf("private.files[%d].kinds has %v: one of %s", i, x, strings.Join(AgentKinds, ", "))
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // checkProfiles is the `profiles` leaf's extra check: an object from name to a profile, each passing its static
 // checks. The daemon checks a profile's tier against the kind's tiers when it is picked (settings knows none).
 func checkProfiles(v any) error {
@@ -656,9 +610,6 @@ func DefaultLeaves() []Leaf {
 			Summary: "how long a program run with a secret (`mesh secret run`, on the home host) may take before it is stopped, in seconds"},
 		Leaf{Key: "secrets.agent_ssh_sock", Label: "Agents keep the ssh agent socket", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "whether agents that may not be told the user's secrets (askers, reviewers, free models) keep the user's own ssh agent (`SSH_AUTH_SOCK`) in their environment. Off by default: such an agent could otherwise sign in to every server the user's key reaches. Turn it on only when a free-model worker has to push over ssh; an agent that may use secrets always keeps it"},
-		Leaf{Key: "private.files", Label: "Private files (older)", Group: GroupProjects, Advanced: true, Type: JSON, Default: []any{},
-			Summary:  "the older way to point at the user's own files about their servers, by path: a JSON list of `{\"path\": \"~/projects/CLAUDE.md\", \"about\": \"how to reach my servers\", \"kinds\": [\"claude\", \"agy\", \"opencode\"]}`. It no longer tells any agent anything: the setup agent reads it as a list of files to import into the knowledge store (`mesh knowledge`), then it can be emptied. Set by the user or the setup agent, never by another agent",
-			Validate: checkPrivateFiles},
 		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "balanced", Choices: Modes,
 			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): budget keeps free and cheap models first (lookup askers on free OpenCode models only, understanding askers on agy first, reviews no higher than mid, Claude last in the reviewer slots) and tells the root to lean on the cheaper tier, balanced changes nothing, quality takes the stronger tier on a close call (reviews one tier up, Claude first in the reviewer slots). A named --kind, --model, --tier or reviewer list always wins"},
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
