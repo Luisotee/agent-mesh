@@ -1,5 +1,5 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -33,6 +33,10 @@ import { SettingsPanel } from '@/components/settings-panel'
 import { useShortcuts } from '@/shortcuts'
 import { appPrefs } from '@/prefs'
 import { applyTheme, themeByName } from '@/theme'
+import { Sheet } from '@/components/ui/sheet'
+import { useViewportLayout } from '@/viewport'
+import { useKeyboardInset } from '@/keyboard'
+import { useReloadOnNewDaemon } from '@/web/version'
 
 export function App({ api }: { api: DesktopApi }) {
   const model = useMemo(() => createAppModel(api), [api])
@@ -75,17 +79,21 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
   const hosts = useAppState((s) => s.hosts)
   const host = useSelectedHost()
   const fixed = useApp().api.hosts.fixed
+  const web = useApp().api.platform === 'web'
   useShortcuts()
+  useLayoutSync()
+  useKeyboardInset()
   if (!loaded) return <ShellSkeleton />
-  if (error) return <div role="alert" className="grid h-screen place-items-center text-destructive">{error}</div>
+  if (error) return <div role="alert" className="grid h-dvh place-items-center text-destructive">{error}</div>
   if (hosts.length === 0) return <Welcome opened={opened} linkChecked={linkChecked} onDone={onOpenedDone} />
   return (
-    <div className="flex h-screen">
-      <ProjectSidebar />
+    <div className="flex h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+      <SidebarSlot />
       {host && (
         <>
           <ThemeSync host={host} />
-          <main className="flex min-w-0 flex-1 flex-col">
+          {web && <VersionWatch host={host} />}
+          <main className="flex min-w-0 flex-1 flex-col pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
             <ConnectionBanner host={host} />
             <TabBar />
             <div className="relative flex min-h-0 flex-1 flex-col">
@@ -115,7 +123,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
 /** The window's outline while the saved hosts are read: a sidebar of rows and an empty main area. */
 function ShellSkeleton() {
   return (
-    <div role="status" aria-label="Loading" className="flex h-screen"><span className="sr-only">Loading</span>
+    <div role="status" aria-label="Loading" className="flex h-dvh"><span className="sr-only">Loading</span>
       <div className="flex w-72 flex-col gap-3 border-r bg-surface p-3">
         <Skeleton className="h-4 w-1/2" />
         {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-9" />)}
@@ -137,6 +145,17 @@ function PanelSlot({ host }: { host: HostRuntime }) {
   const open = useAppState((s) => s.panelOpen)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
   const still = !!useReducedMotion()
+  const layout = useAppState((s) => s.layout)
+  const sheet = useAppState((s) => s.sheetOpen)
+  const app = useApp()
+  // With less room than a desktop's, the panel is a sheet over the content (a bottom sheet on a phone, an edge one on a tablet).
+  if (layout !== 'desktop') {
+    return (
+      <Sheet open={sheet} onOpenChange={(o) => app.setSheetOpen(o)} side={layout === 'phone' ? 'bottom' : 'right'} label="Side panel" className={layout === 'phone' ? 'h-[70dvh]' : undefined}>
+        <SidePanel host={host} agentId={agentId} sheet />
+      </Sheet>
+    )
+  }
   // It slides open and shut; the panel inside keeps its own width, so its content never reflows while the strip moves.
   return (
     <AnimatePresence initial={false}>
@@ -204,6 +223,8 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
   )
 }
 
+const NO_SIDE: never[] = []
+
 /**
  * The open project shells stay mounted while another tab or screen is shown: a terminal that remounts is repainted by the host from
  * its visible screen only, so its scrollback would be gone on coming back (the host keeps one line of its own). With a split the
@@ -212,7 +233,8 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
 function MainPane({ host }: { host: HostRuntime }) {
   const tabs = useAppState((s) => s.tabs)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
-  const side = useAppState((s) => s.side)
+  // A phone shows one pane: the splits stay as they are, and show again on a wider window.
+  const side = useAppState((s) => (s.layout === 'phone' ? NO_SIDE : s.side))
   const covered = useAppState((s) => s.settingsOpen || s.pairOpen || s.watchOpen)
   const shells = side.length === 0 ? tabs.filter((t) => t.hostId === host.info.id && isShellTab(t.agentId)) : []
   const shellShown = !covered && shells.some((t) => t.agentId === agentId)
@@ -235,7 +257,7 @@ function MainPaneBody({ host }: { host: HostRuntime }) {
   const settingsOpen = useAppState((s) => s.settingsOpen)
   const pairOpen = useAppState((s) => s.pairOpen)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
-  const side = useAppState((s) => s.side)
+  const side = useAppState((s) => (s.layout === 'phone' ? NO_SIDE : s.side))
   const watchOpen = useAppState((s) => s.watchOpen)
   if (settingsOpen) return <SettingsPanel host={host} />
   if (pairOpen) return <PairPanel key={host.info.id} host={host} />
@@ -243,4 +265,45 @@ function MainPaneBody({ host }: { host: HostRuntime }) {
   if (side.length > 0) return <Panes host={host} agentId={agentId} />
   if (!agentId) return <EmptyPane host={host} />
   return <AgentPanel key={agentId} host={host} agentId={agentId} />
+}
+
+/** The web client's page reloads once when its daemon comes back as another version (`web/version.ts`). */
+function VersionWatch({ host }: { host: HostRuntime }) {
+  useReloadOnNewDaemon(host)
+  return null
+}
+
+/** What the window's width makes of the app (`viewport.ts`): the browser's layout is told to the model; Electron's window is a desktop's, always. */
+function useLayoutSync(): void {
+  const app = useApp()
+  const layout = useViewportLayout()
+  const web = app.api.platform === 'web'
+  useEffect(() => {
+    app.setLayout(web ? layout : 'desktop')
+  }, [app, web, layout])
+}
+
+/**
+ * The sidebar: whole beside the content on a desktop (or the strip of icons when folded). A tablet keeps the strip, and a
+ * tap on it or on a phone's menu button opens the whole sidebar as a drawer over the content; choosing an agent closes it.
+ */
+function SidebarSlot() {
+  const app = useApp()
+  const layout = useAppState((s) => s.layout)
+  const open = useAppState((s) => s.drawerOpen)
+  const picked = useAppState((s) => `${s.hostId}/${s.agentId}/${s.settingsOpen}/${s.pairOpen}/${s.watchOpen}`)
+  const was = useRef(picked)
+  useEffect(() => {
+    if (was.current !== picked) app.setDrawerOpen(false)
+    was.current = picked
+  }, [app, picked])
+  if (layout === 'desktop') return <ProjectSidebar />
+  return (
+    <>
+      {layout === 'tablet' && <ProjectSidebar mode="rail" />}
+      <Sheet open={open} onOpenChange={(o) => app.setDrawerOpen(o)} side="left" label="Sidebar" className="p-0">
+        <ProjectSidebar mode="drawer" />
+      </Sheet>
+    </>
+  )
 }

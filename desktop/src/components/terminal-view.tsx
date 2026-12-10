@@ -15,6 +15,8 @@ import type { HostRuntime } from '@/model'
 import { terminalKey } from '@/terminal/keys'
 import { TerminalSession, type TermState } from '@/terminal/session'
 import { activeTheme, monoStack, onThemeChange } from '@/theme'
+import { useCoarsePointer } from '@/viewport'
+import { cn } from '@/lib/utils'
 
 const encoder = new TextEncoder()
 
@@ -62,6 +64,11 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const app = useApp()
+  // The key bar's sticky Ctrl: the next letter typed (on the bar's keys or the on-screen keyboard) goes as its control code.
+  const [ctrl, setCtrl] = useState(false)
+  const ctrlRef = useRef(false)
+  ctrlRef.current = ctrl
+  const touch = useCoarsePointer()
   // An agent's terminal takes a pasted or dropped file: it is stored on the host and its path typed, as its CLI takes a file
   // (`terminalAttachText`). A project shell has no agent to store it for.
   const kind = useHostState(host, (s) => s.agents[agentId]?.kind ?? '')
@@ -172,7 +179,13 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
       // Looked at when the host says its size, not when this window changes: until the host answers a resize it still has the old size.
       onHostSize: (cols, rows) => setShared(sharedSize({ cols, rows }, sent)),
     })
-    t.onData((d) => session.input(encoder.encode(d)))
+    t.onData((d) => {
+      if (ctrlRef.current && /^[a-zA-Z]$/.test(d)) {
+        d = String.fromCharCode(d.toUpperCase().charCodeAt(0) & 0x1f)
+        setCtrl(false)
+      }
+      session.input(encoder.encode(d))
+    })
     t.onBinary((d) => session.input(Uint8Array.from(d, (ch) => ch.charCodeAt(0))))
     t.onResize(({ cols, rows }) => {
       session.resize(cols, rows)
@@ -271,6 +284,30 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
         )}
       </div>
       <div ref={box} data-testid="terminal" className="min-h-0 flex-1 overflow-hidden rounded-md border bg-surface p-2" />
+      {touch && state.kind === 'live' && <KeyBar ctrl={ctrl} setCtrl={setCtrl} send={(d) => term.current?.input(d, true)} />}
     </section>
+  )
+}
+
+/** The keys a phone's keyboard lacks and a terminal needs, shown where the main pointer is a finger. */
+const KEYS: ReadonlyArray<readonly [label: string, data: string, name: string]> = [
+  ['Esc', '\x1b', 'Escape'],
+  ['Tab', '\t', 'Tab'],
+  ['↑', '\x1b[A', 'Up'],
+  ['↓', '\x1b[B', 'Down'],
+  ['←', '\x1b[D', 'Left'],
+  ['→', '\x1b[C', 'Right'],
+]
+
+function KeyBar({ ctrl, setCtrl, send }: { ctrl: boolean; setCtrl: (on: boolean) => void; send: (data: string) => void }) {
+  const key = 'h-10 min-w-11 flex-1 px-2'
+  return (
+    <div role="toolbar" aria-label="Terminal keys" className="flex shrink-0 gap-1">
+      <Button variant={ctrl ? 'default' : 'secondary'} aria-pressed={ctrl} className={cn(key)} onMouseDown={(e) => e.preventDefault()} onClick={() => setCtrl(!ctrl)}>Ctrl</Button>
+      {KEYS.map(([label, data, name]) => (
+        // The keys never take the focus from the terminal, so the on-screen keyboard stays up.
+        <Button key={name} variant="secondary" aria-label={name} className={key} onMouseDown={(e) => e.preventDefault()} onClick={() => send(data)}>{label}</Button>
+      ))}
+    </div>
   )
 }

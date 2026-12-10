@@ -8,6 +8,7 @@ import { AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
 import { MAX_SIDE_PANES, cycleTab as nextTab } from './workspace'
+import { install, installOffer } from './web/install'
 
 /**
  * Everything the palette offers and the shortcuts run. A command that acts on a host calls a function of
@@ -110,10 +111,10 @@ export function keyedCommands(app: AppModel): Record<KeyedCommand, () => void> {
     tab_last: () => goToTab(app, shownTabs(st()).length - 1),
     waiting_next: () => goToNextWaiting(app),
     search: () => app.openPalette(true),
-    sidebar: () => app.setSidebarCollapsed(!st().sidebarCollapsed),
+    sidebar: () => app.toggleSidebar(),
     sidebar_next: () => stepSidebar(1),
     sidebar_prev: () => stepSidebar(-1),
-    panel: () => app.setPanel(!st().panelOpen),
+    panel: () => app.togglePanel(),
     find: () => {
       // In a terminal, its own search (the window's find doesn't see xterm's canvas).
       const el = typeof document === 'undefined' ? null : document.activeElement
@@ -175,8 +176,10 @@ export function buildCommands(app: AppModel): Command[] {
   view('tab_close', 'Close the open tab', !!s.agentId)
   view('tab_reopen', 'Open the last closed tab again', s.closedTabs.length > 0)
   view('tab_new', 'New lead in this project', !!selected)
-  view('sidebar', s.sidebarCollapsed ? 'Unfold the sidebar' : 'Fold the sidebar')
-  view('panel', s.panelOpen ? 'Hide the side panel' : 'Show the side panel')
+  const sidebarShut = s.layout === 'desktop' ? s.sidebarCollapsed : !s.drawerOpen
+  const panelShown = s.layout === 'desktop' ? s.panelOpen : s.sheetOpen
+  view('sidebar', sidebarShut ? 'Unfold the sidebar' : 'Fold the sidebar')
+  view('panel', panelShown ? 'Hide the side panel' : 'Show the side panel')
   view('find', 'Find in the window')
   view('rename', 'Rename the open run', !!s.agentId)
   view('composer', 'Focus the message box', !!s.agentId && s.tab === 'chat')
@@ -188,6 +191,10 @@ export function buildCommands(app: AppModel): Command[] {
     out.push({ id: 'split-close', title: 'Close the splits', group: 'View', detail: 'panes beside', run: () => s.side.forEach((p) => app.unsplit(p)) })
   }
   if (selected && canPair(selected.store)) out.push({ id: 'pair', title: 'Pair a device', group: 'View', run: () => app.openPairing(true) })
+  // The browser's own: the page installed as an app (nothing in Electron, which is one).
+  const offer = app.api.platform === 'web' ? installOffer() : undefined
+  if (offer === 'prompt') out.push({ id: 'install-app', title: 'Install as an app', group: 'View', detail: 'pwa home screen desktop', run: () => install() })
+  if (offer === 'ios') out.push({ id: 'install-app', title: 'Add to the Home Screen…', group: 'View', detail: 'pwa install app', run: () => app.notify('In Safari, tap Share, then Add to Home Screen. The app opens without the browser bars.') })
   out.push({ id: 'shortcuts', title: 'Keyboard shortcuts…', group: 'View', detail: 'rebind keys', run: () => app.openSettings(true, 'app.keys') })
   if (selected) {
     for (const [title, query, detail] of SETTINGS_SECTIONS) {

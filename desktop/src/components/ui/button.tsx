@@ -13,7 +13,7 @@ const buttonVariants = cva(
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
       },
-      size: { default: 'h-8 px-3', sm: 'h-7 px-2.5 text-xs', icon: 'size-8' },
+      size: { default: 'h-8 px-3 coarse:h-11', sm: 'h-7 px-2.5 text-xs coarse:h-10', icon: 'size-8 coarse:size-11' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

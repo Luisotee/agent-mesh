@@ -989,7 +989,7 @@ function BlockActions({ agentId, text, at, align }: { agentId: string; text: str
   return (
     <div className={cn('flex h-6 items-center gap-0.5 text-xs text-muted-foreground', align === 'end' && 'justify-end')}>
       {at > 0 && <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString()} className="px-1 tabular-nums">{messageTime(at, now)}</time>}
-      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+      <div className="flex items-center gap-0.5 opacity-0 transition-opacity coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
         <Tip label={copied ? 'Copied' : 'Copy'}>
           <button
             type="button"

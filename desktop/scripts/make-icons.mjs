@@ -1,6 +1,6 @@
 // Draws the tray icons (a rounded square with three linked nodes, and the same with a dot for "waiting on you") and
 // writes them as base64 PNGs into electron/icons.ts, so the app ships no binary asset. Run: node scripts/make-icons.mjs
-// `node scripts/make-icons.mjs --app <file.png>` draws the same icon at 512 px for the installers (electron-builder
+// `node scripts/make-icons.mjs --web <dir>` writes the web client's icons (the build does it). `node scripts/make-icons.mjs --app <file.png>` draws the same icon at 512 px for the installers (electron-builder
 // derives the .icns and .ico from it): `pnpm pack` writes it to the git-ignored build/icon.png.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -60,19 +60,27 @@ const nearSegment = (x, y, [ax, ay], [bx, by], w) => {
   return (x - (ax + t * dx)) ** 2 + (y - (ay + t * dy)) ** 2 <= w * w
 }
 
-function draw(dot, size = SIZE) {
+/**
+ * `opts.bg` fills the whole square behind the icon (an installed web app's icons are opaque), and `opts.inset` draws the
+ * icon smaller inside it (a maskable icon keeps its content within the middle 80%, as the platform may crop the rest).
+ */
+function draw(dot, size = SIZE, opts = {}) {
   const scale = SIZE / size
+  const inset = opts.inset ?? 1
   const out = Buffer.alloc(size * size * 4)
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       let r = 0, g = 0, b = 0, a = 0
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
-          const x = (px + (sx + 0.5) / SS) * scale
-          const y = (py + (sy + 0.5) / SS) * scale
+          const x = ((px + (sx + 0.5) / SS) * scale - SIZE / 2) / inset + SIZE / 2
+          const y = ((py + (sy + 0.5) / SS) * scale - SIZE / 2) / inset + SIZE / 2
           let col
           if (dot && (x - 50) ** 2 + (y - 14) ** 2 <= 11 * 11) col = (x - 50) ** 2 + (y - 14) ** 2 <= 8 * 8 ? ORANGE : DARK
-          else if (!inRoundRect(x, y)) continue
+          else if (!inRoundRect(x, y)) {
+            if (!opts.bg) continue
+            col = opts.bg
+          }
           else if (nodes.some(([nx, ny]) => (x - nx) ** 2 + (y - ny) ** 2 <= 6 * 6)) col = DARK
           else if (nearSegment(x, y, nodes[0], nodes[1], 2) || nearSegment(x, y, nodes[1], nodes[2], 2) || nearSegment(x, y, nodes[2], nodes[0], 2)) col = DARK
           else col = PURPLE
@@ -91,8 +99,19 @@ function draw(dot, size = SIZE) {
   return png(out, size)
 }
 
+const webIcons = process.argv.indexOf('--web')
 const appIcon = process.argv.indexOf('--app')
-if (appIcon > 0) {
+if (webIcons > 0) {
+  // The web client's icons (`pnpm build:web` writes them into dist-web: no binary asset is committed): the manifest's
+  // any and maskable icons, and the one iOS puts on the Home Screen (opaque: it fills transparency with black).
+  const dir = process.argv[webIcons + 1]
+  if (!dir) throw new Error('--web needs a folder')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(path.join(dir, 'icon-192.png'), draw(false, 192))
+  writeFileSync(path.join(dir, 'icon-512.png'), draw(false, 512))
+  writeFileSync(path.join(dir, 'icon-maskable-512.png'), draw(false, 512, { bg: PURPLE, inset: 0.8 }))
+  writeFileSync(path.join(dir, 'apple-touch-icon.png'), draw(false, 180, { bg: PURPLE, inset: 0.9 }))
+} else if (appIcon > 0) {
   const file = process.argv[appIcon + 1]
   if (!file) throw new Error('--app needs a file name')
   mkdirSync(path.dirname(file), { recursive: true })

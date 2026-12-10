@@ -41,12 +41,14 @@ const NO_HIDDEN: Record<string, string[]> = {}
  * workers under a lead (folded until opened). Reviewers and askers are a chip on the agent they work for. Right-click,
  * the hover ⋯ and Shift+F10 open a row's menu. The footer holds the quota, settings and what adds things.
  */
-export function ProjectSidebar() {
+export function ProjectSidebar({ mode }: { mode?: 'rail' | 'drawer' } = {}) {
   const app = useApp()
   const hosts = useAppState((s) => s.hosts)
   const pins = useAppState((s) => s.pins)
   const hidden = useAppState((s) => s.hidden) ?? NO_HIDDEN
-  const collapsed = useAppState((s) => s.sidebarCollapsed)
+  const folded = useAppState((s) => s.sidebarCollapsed)
+  // The window's layout can fix which sidebar this is: the strip of icons (a tablet) or the full one (the drawer).
+  const collapsed = mode ? mode === 'rail' : folded
   const side = useSidebarHosts(hosts)
   const built = useMemo(() => buildHosts(side, pins), [side, pins])
   // The filter box narrows the tree in place; it is not kept, and Esc clears it.
@@ -97,7 +99,7 @@ export function ProjectSidebar() {
     )
   }
   return (
-    <aside aria-label="Sidebar" className="flex w-72 shrink-0 flex-col border-r bg-surface">
+    <aside aria-label="Sidebar" className={cn('flex flex-col border-r bg-surface', mode === 'drawer' ? 'h-full w-full' : 'w-72 shrink-0')}>
       <div className="flex items-center gap-1 px-2 pt-2 pb-1.5">
         <div className="relative min-w-0 flex-1">
           <Filter className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />

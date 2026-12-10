@@ -1,6 +1,6 @@
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { Columns2, MessageSquarePlus, MoreHorizontal, PanelRight, Plus, Rows2, SquareTerminal, X } from 'lucide-react'
+import { Columns2, MessageSquarePlus, MoreHorizontal, PanelLeftOpen, PanelRight, Plus, Rows2, SquareTerminal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { displayChord } from '@/keys'
 import { useApp, useAppState, useHostState } from '@/context'
@@ -51,7 +51,8 @@ export function TabBar() {
   const agentId = useAppState((s) => s.agentId)
   const side = useAppState((s) => s.side)
   const dir = useAppState((s) => s.splitDir)
-  const panelOpen = useAppState((s) => s.panelOpen)
+  const layout = useAppState((s) => s.layout)
+  const panelOpen = useAppState((s) => (s.layout === 'desktop' ? s.panelOpen : s.sheetOpen))
   const dragging = useAppState((s) => s.dragTab)
   const closed = useAppState((s) => s.closedTabs.length)
   const views = useHostViews(hosts)
@@ -141,7 +142,10 @@ export function TabBar() {
   }
 
   return (
-    <div className="flex min-h-9 shrink-0 items-end border-b bg-surface px-1 pt-1">
+    <div className="flex min-h-9 shrink-0 items-end border-b bg-surface px-1 pt-1 coarse:min-h-12">
+      {layout === 'phone' && (
+        <Button size="icon" variant="ghost" className="mb-1 mr-1 size-7" aria-label="Show the sidebar" onClick={() => app.setSidebarCollapsed(false)}><PanelLeftOpen /></Button>
+      )}
       <div
         role="tablist"
         aria-label="Open agents"
@@ -229,7 +233,7 @@ export function TabBar() {
                   type="button"
                   aria-label={`Close ${label}`}
                   onClick={() => app.closeTab(t)}
-                  className="mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-muted"
+                  className="mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-muted coarse:size-9"
                 >
                   <X className="size-3" />
                 </button>
@@ -259,7 +263,7 @@ export function TabBar() {
         </Tip>
       )}
       <Tip label={`${panelOpen ? 'Hide' : 'Show'} the side panel (${displayChord(keys.panel)})`}>
-        <Button size="icon" variant={panelOpen ? 'secondary' : 'ghost'} className="mb-1 ml-1 size-7" aria-label="Side panel" aria-pressed={panelOpen} onClick={() => app.setPanel(!panelOpen)}>
+        <Button size="icon" variant={panelOpen ? 'secondary' : 'ghost'} className="mb-1 ml-1 size-7" aria-label="Side panel" aria-pressed={panelOpen} onClick={() => app.togglePanel()}>
           <PanelRight />
         </Button>
       </Tip>
