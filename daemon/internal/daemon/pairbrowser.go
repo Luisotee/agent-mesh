@@ -74,7 +74,7 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 	}
 
 	out := &v1.PairBrowserResponse{}
-	var dropID string
+	var dropID, tokHash string
 	var sealed []byte
 	// The code opens the drop, so the stored response (a retry's replay) never holds it.
 	redact := func(m proto.Message) proto.Message {
@@ -104,8 +104,9 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 		if dropID, sealed, err = pairing.Seal(code, uri); err != nil {
 			return err
 		}
+		tokHash = auth.Hash(tok)
 		if err := tx.PutPairing(store.PairingRecord{
-			Hash:      auth.Hash(tok),
+			Hash:      tokHash,
 			ID:        pid,
 			Name:      name,
 			Class:     class,
@@ -134,12 +135,20 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 		return nil, err
 	}
 	if replayed {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this sign-in code was already sent to the relay: make a new one"))
+		// The first try sent its code to the relay, or failed and cancelled its pairing: either way this request's code
+		// is not to be used again (the stored response holds no code to give back).
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this sign-in request already ran (its code went to the relay, or the relay didn't take it and it was cancelled): make a new code"))
 	}
 	// Drop sends the relay the client tokens first, the new device's among them, on the same connection: the relay
 	// accepts the browser's token before the browser can have read the drop.
 	d.relayTokensChanged()
 	if err := d.relay.Drop(ctx, dropID, sealed, browserPairingTTL); err != nil {
+		// No browser can read the link, so nothing may redeem it: cancel the pairing and take its device's token
+		// off the relay rather than leave both live for five minutes.
+		if cerr := d.store.Write(context.WithoutCancel(ctx), actor, "", func(tx *store.Tx) error { return tx.CancelPairing(tokHash) }); cerr != nil {
+			d.log.Warn("cancelling a browser sign-in the relay didn't take", "err", cerr)
+		}
+		d.relayTokensChanged()
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	d.log.Info("browser sign-in code sent to the relay", "by", actor.Id, "expires", out.ExpiresAt.AsTime())

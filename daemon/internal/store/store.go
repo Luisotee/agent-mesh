@@ -1053,6 +1053,13 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 	return rec, nil
 }
 
+// CancelPairing ends an unused pairing now: its token no longer redeems and its device's relay token leaves the
+// relay's list (OpenPairings). PairBrowser uses it when the relay never took the sealed link.
+func (t *Tx) CancelPairing(hash string) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET expires_at = ? WHERE hash = ? AND used_at IS NULL`, nanos(t.now.Add(-time.Nanosecond)), hash)
+	return err
+}
+
 // MarkPairingUsed marks a pairing token as redeemed by deviceID, keeping the hash of the redeem id it came with.
 func (t *Tx) MarkPairingUsed(hash, deviceID, redeemHash string) error {
 	res, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET used_at = ?, device_id = ?, redeem_hash = ? WHERE hash = ? AND used_at IS NULL`,
