@@ -65,6 +65,12 @@ class MainActivity : ComponentActivity() {
             intent.data = null
             return
         }
+        // A browser's sign-in code (agentmesh://browser?c=…): the sign-in screen shows it and asks; nothing is sent on its own.
+        if (intent?.action == Intent.ACTION_VIEW && data != null && data.scheme.equals("agentmesh", ignoreCase = true) && data.host.equals("browser", ignoreCase = true) && dev.agentmesh.android.pair.BrowserCode.parse(data.toString()) != null) {
+            container.browserLink.value = data.toString()
+            intent.data = null
+            return
+        }
         val host = intent?.getStringExtra(EXTRA_HOST) ?: return
         val agent = intent.getStringExtra(EXTRA_AGENT) ?: return
         val tab = runCatching { Tab.valueOf(intent.getStringExtra(EXTRA_TAB).orEmpty()) }.getOrDefault(Tab.Chat)

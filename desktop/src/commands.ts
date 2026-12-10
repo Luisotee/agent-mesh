@@ -1,5 +1,6 @@
 import { isShellTab, shellTabId } from './shells'
 import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
+import { canSignInBrowser } from './components/browser-code'
 import { canPair } from './components/pair-panel'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
@@ -191,6 +192,7 @@ export function buildCommands(app: AppModel): Command[] {
     out.push({ id: 'split-close', title: 'Close the splits', group: 'View', detail: 'panes beside', run: () => s.side.forEach((p) => app.unsplit(p)) })
   }
   if (selected && canPair(selected.store)) out.push({ id: 'pair', title: 'Pair a device', group: 'View', run: () => app.openPairing(true) })
+  else if (selected && canSignInBrowser(selected.store.getState())) out.push({ id: 'sign-in-browser', title: 'Sign in a browser', group: 'View', detail: 'hosted web client code', run: () => app.openPairing(true) })
   // The browser's own: the page installed as an app (nothing in Electron, which is one).
   const offer = app.api.platform === 'web' ? installOffer() : undefined
   if (offer === 'prompt') out.push({ id: 'install-app', title: 'Install as an app', group: 'View', detail: 'pwa home screen desktop', run: () => install() })

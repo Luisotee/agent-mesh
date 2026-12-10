@@ -53,6 +53,8 @@ object Routes {
     const val HOSTS = "hosts"
     const val ADD = "host/new"
     const val PAIR = "pair"
+    /** Sign in a browser (the hosted web client); with no host, a link from outside: the screen asks which one. */
+    const val BROWSER = "browser?host={host}"
     const val EDIT = "host/{id}/edit"
     const val LOG = "host/{id}/log"
     const val HOST_SETTINGS = "host/{id}/settings"
@@ -66,6 +68,7 @@ object Routes {
     /** A chat not started yet (`DraftScreen`): what it will start is in the route. */
     const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}"
 
+    fun browser(id: String?) = "browser?host=${android.net.Uri.encode(id.orEmpty())}"
     fun edit(id: String) = "host/$id/edit"
     fun log(id: String) = "host/$id/log"
     fun hostSettings(id: String) = "host/$id/settings"
@@ -111,6 +114,11 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val pairLink by container.pairLink.collectAsStateWithLifecycleCompat()
     LaunchedEffect(pairLink) {
         if (pairLink != null && nav.currentDestination?.route != Routes.PAIR) nav.navigate(Routes.PAIR) { launchSingleTop = true }
+    }
+    // An agentmesh://browser link opened from outside: the sign-in screen, with the code in its field (nothing is sent until the user confirms).
+    val browserLink by container.browserLink.collectAsStateWithLifecycleCompat()
+    LaunchedEffect(browserLink) {
+        if (browserLink != null && nav.currentDestination?.route != Routes.BROWSER) nav.navigate(Routes.browser(null)) { launchSingleTop = true }
     }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -230,7 +238,11 @@ private fun Routed(
             HostsScreen(
                 onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.ADD) }, onPair = { nav.navigate(Routes.PAIR) }, onEdit = { nav.navigate(Routes.edit(it)) },
                 onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onLog = { nav.navigate(Routes.log(it)) },
+                onBrowser = { nav.navigate(Routes.browser(it)) },
             )
+        }
+        composable(Routes.BROWSER, arguments = listOf(navArgument("host") { type = NavType.StringType; defaultValue = "" })) { e ->
+            BrowserSignInScreen(e.arguments?.getString("host")?.ifEmpty { null }, onBack = { nav.popBackStack() })
         }
         composable(Routes.PAIR) {
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.

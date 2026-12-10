@@ -34,6 +34,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="agentmesh" android:host="pair" />
             </intent-filter>
+            <!-- A browser's sign-in code (agentmesh://browser?c=…) opens the Sign in a browser screen, which asks before approving it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="agentmesh" android:host="browser" />
+            </intent-filter>
         </activity>
         <!-- Keeps the event streams open with the app in the background, so notifications arrive. A setting turns it off. -->
         <service android:name=".notify.ConnectionService" android:exported="false" android:foregroundServiceType="specialUse">

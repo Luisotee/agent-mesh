@@ -12,6 +12,7 @@ import type { CreatePairingResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { Device } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { setDevices } from '@/store'
+import { RelayBrowserSignIn } from './browser-code'
 import { QrCode } from './qr-code'
 import { TailnetPanel } from './tailnet-panel'
 
@@ -45,6 +46,22 @@ const when = (d: Device) => (d.createdAt ? new Date(Number(d.createdAt.seconds) 
  * so the screen is offered only there; the host refuses anyone else.
  */
 export function PairPanel({ host }: { host: HostRuntime }) {
+  // By the last hello, as the sidebar's menu does: a connection that drops for a moment must not unmount the panel
+  // and lose a link or code just made.
+  const local = useHostState(host, (s) => (s.conn.kind === 'ready' ? s.conn.hello.actor?.id : s.daemon?.actor?.id) === LOCAL_DEVICE)
+  if (local) return <LocalPairPanel host={host} />
+  // A paired device may not pair devices or list them, but it may sign a browser in by a code.
+  return (
+    <section aria-label="Sign in a browser" className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-base font-semibold">Sign in a browser to {host.info.name}</h1>
+      </header>
+      <RelayBrowserSignIn host={host} />
+    </section>
+  )
+}
+
+function LocalPairPanel({ host }: { host: HostRuntime }) {
   const devices = useHostState(host, (s) => s.devices)
   const caps = useHostState(host, (s) => s.daemon?.capabilities ?? NONE)
   // A direct route is the --listen address, or the built-in Tailscale node (--tailscale) while it runs: a node that
@@ -128,6 +145,7 @@ export function PairPanel({ host }: { host: HostRuntime }) {
       <TailnetPanel key={host.info.id} host={host} onUse={made ? undefined : setDirectUrl} onRunning={setTailnetUp} />
 
       {caps.includes('web') && onThisMachine(host.info) && <BrowserLink host={host} />}
+      {caps.includes('relay') && <RelayBrowserSignIn host={host} />}
 
       {!made && (
         <form onSubmit={create} className="flex max-w-md flex-col gap-3">
