@@ -23,7 +23,7 @@ import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
-import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
+import { buildHosts, filterSections, groupsOf, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { RecordControl } from './record-control'
@@ -33,12 +33,13 @@ import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { shownEffort, shownModel } from '../models'
 import { WaitingList } from './waiting-list'
+import { BackgroundStrip, HelperIcons } from './helper-icons'
 
 const NO_HIDDEN: Record<string, string[]> = {}
 
 /**
  * The one sidebar: the projects of every connected host in one list, each with its runs as their leads and the
- * workers under a lead (folded until opened). Reviewers and askers are a chip on the agent they work for. Right-click,
+ * workers under a lead (folded until opened). Reviewers and askers are small icons at the end of the row of the agent they work for (`helper-icons.tsx`), and the working ones are also in the Background strip above the footer. Right-click,
  * the hover ⋯ and Shift+F10 open a row's menu. The footer holds the quota, settings and what adds things.
  */
 export function ProjectSidebar({ mode }: { mode?: 'rail' | 'drawer' } = {}) {
@@ -135,6 +136,7 @@ export function ProjectSidebar({ mode }: { mode?: 'rail' | 'drawer' } = {}) {
           {hiddenRows.length > 0 && <HiddenProjects rows={hiddenRows} />}
         </div>
       </nav>
+      <BackgroundStrip />
       <SidebarFooter />
       {addHost && <AddProjectDialog host={addHost} onClose={() => setAdding(undefined)} />}
     </aside>
@@ -603,7 +605,10 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
           {renaming ? (
             <RunTitleEditor host={host} run={row.run} onDone={() => app.renameRun(undefined)} />
           ) : lead ? (
-            <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} helpers={row.helpers} onKeyDown={menuKey} />
+            <>
+              <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} onKeyDown={menuKey} />
+              <HelperIcons hostId={row.hostId} helpers={row.helpers} />
+            </>
           ) : (
             <span className="min-w-0 flex-1 truncate px-2 py-1.5 text-[13px] text-muted-foreground">{title}: no agents yet</span>
           )}
@@ -641,7 +646,7 @@ function EndedItemView({ hostId, agent: a }: { hostId: string; agent: Agent }) {
     <li>
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-start gap-0.5 pr-1">
-          <AgentButton hostId={hostId} agent={a} helpers={[]} onKeyDown={menuKey} />
+          <AgentButton hostId={hostId} agent={a} onKeyDown={menuKey} />
           <span data-row-more className="mt-1.5 flex"><MoreButton label={`Menu of ${a.name}`} entries={entries} /></span>
         </div>
       </RowContextMenu>
@@ -666,7 +671,8 @@ function WorkerItemView({ hostId, row }: { hostId: string; row: WorkerRow }) {
     <m.li initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.14 }} style={row.elsewhere ? hueStyle(a.repo) : undefined}>
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-start gap-0.5 pr-1">
-          <AgentButton hostId={hostId} agent={a} helpers={row.helpers} tag={row.elsewhere ? repoName(a.repo) : undefined} onKeyDown={menuKey} />
+          <AgentButton hostId={hostId} agent={a} tag={row.elsewhere ? repoName(a.repo) : undefined} onKeyDown={menuKey} />
+          <HelperIcons hostId={hostId} helpers={row.helpers} />
           <span data-row-more className="mt-1.5 flex"><MoreButton label={`Menu of ${a.name}`} entries={entries} /></span>
         </div>
       </RowContextMenu>
@@ -684,16 +690,15 @@ function WorkerItemView({ hostId, row }: { hostId: string; row: WorkerRow }) {
 
 /**
  * An agent's row: its state, what it is for (its about; the name is in the tooltip and the header), what it is doing
- * (a lead's headline, else its status), and chips for its helpers, repo and model.
+ * (a lead's headline, else its status), and chips for its repo and model.
  */
-const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.tag === b.tag && a.onKeyDown === b.onKeyDown && sameAgents(a.helpers, b.helpers))
+const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.tag === b.tag && a.onKeyDown === b.onKeyDown)
 
-function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
+function AgentButtonView({ hostId, agent: a, title, headline, tag, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; tag?: string; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
   const app = useApp()
   const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
   const workers = useWorkersBusy(hostId, a)
-  const help = helpersLabel(helpers)
   // What it is for is the row's text; with none, its name (a lead's is its run's title) so the row is never blank.
   const about = a.about.trim()
   return (
@@ -719,7 +724,6 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <span className="block truncate text-xs text-muted-foreground">{(workers === 0 && headline) || statusSentence(a, wait, workers)}</span>
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
-          {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
           <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} effortInTip iconClassName="size-3" />
         </Chips>
       </span>
