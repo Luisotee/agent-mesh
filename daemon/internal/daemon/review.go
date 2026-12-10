@@ -480,9 +480,14 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		}
 		return true, ""
 	}
-	// entry resolves a named entry of a slot or a list: `kind:model` as named, a kind to its pick.
+	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
+	// named, a kind to its pick.
 	entry := func(e string) (reviewerPick, bool, string) {
 		k, model := splitSlot(e)
+		if profileEntry(k, model) {
+			p, why := d.profilePick(r, k, orDefault(model, k), top, off)
+			return p, why == "", why
+		}
 		if model != "" {
 			p, why := d.pinnedPick(r, k, model, top, off)
 			return p, why == "", why
@@ -506,11 +511,14 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			var missing, held []string
 			for _, e := range chain {
 				k, model := splitSlot(e)
-				if !d.installed(k) {
+				prof := profileEntry(k, model)
+				if prof {
+					k = "" // the profile names its kind: entry resolves it
+				} else if !d.installed(k) {
 					missing = append(missing, k)
 					continue
 				}
-				if model == "" {
+				if model == "" && !prof {
 					if ok, why := available(k); !ok {
 						if why != "" {
 							held = append(held, why)
@@ -518,7 +526,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						continue
 					}
 				}
-				if has(left, k) {
+				if k != "" && has(left, k) {
 					continue
 				}
 				p, ok, why := entry(e)
@@ -566,11 +574,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		for _, e := range strings.Split(mode, ",") {
 			e = strings.TrimSpace(e)
 			k, model := splitSlot(e)
+			prof := profileEntry(k, model)
 			switch {
 			case e == "":
-			case !d.installed(k):
+			case !prof && !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
-			case model != "":
+			case prof || model != "":
 				if p, ok, why := entry(e); !ok {
 					notes = append(notes, why+": not asked")
 				} else {

@@ -75,6 +75,18 @@ export interface FreeLimit {
   estDailyTokens: number
 }
 
+/** A model the host is not starting now because it hit a limit (or a canary failed): a device may lift it early. */
+export interface HoldRow {
+  /** The agent kind that reported it: "claude", "agy", "opencode" or "copilot". */
+  kind: string
+  /** The stored key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind. */
+  model: string
+  /** When it is free again; undefined when the host sent none. */
+  until?: Date
+  /** The line `mesh usage` shows for it. */
+  about: string
+}
+
 export interface UsageView {
   /** The percent of a five-hour quota used at which the host starts nothing new (`quota_stop`). */
   reserve: number
@@ -104,9 +116,16 @@ export interface UsageView {
   pools: PoolView[]
   /** OpenCode models held at a limit now, with when each is free again, as the host words them. */
   held: string[]
+  /** Every model held at a limit now, of any kind: what the holds dialog lifts. */
+  holds: HoldRow[]
 }
 
 const date = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000) : undefined)
+
+/** The models a host holds at a limit now, each with when it is free again. */
+export function holdsOf(u: GetUsageResponse): HoldRow[] {
+  return u.holds.map((h) => ({ kind: h.kind, model: h.model, until: date(h.until), about: h.about }))
+}
 
 export function usageView(u: GetUsageResponse): UsageView {
   const reserve = u.quotaStop
@@ -166,6 +185,7 @@ export function usageView(u: GetUsageResponse): UsageView {
     unit: u.unit,
     pools,
     held: u.held,
+    holds: holdsOf(u),
   }
 }
 
@@ -339,6 +359,22 @@ export function resetText(at: Date | undefined, now = new Date()): string {
   if (min < 60) return `resets in ${min} min`
   if (min < 24 * 60) return `resets in ${Math.floor(min / 60)} h ${min % 60} min`
   return `resets ${at.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+}
+
+/** When a held model is free again ("free in 2 h 10 min"), or the host's own line when it sent no time. */
+export function holdText(h: HoldRow, now = new Date()): string {
+  if (!h.until) return h.about
+  const min = Math.round((h.until.getTime() - now.getTime()) / 60_000)
+  if (min <= 0) return 'free now'
+  if (min < 60) return `free in ${min} min`
+  if (min < 24 * 60) return `free in ${Math.floor(min / 60)} h ${min % 60} min`
+  return `free ${h.until.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+}
+
+/** A hold's model in words: the id, or "every model" for the kind's wildcard. */
+export function holdModel(h: HoldRow): string {
+  const model = h.model === 'opencode-go/*' ? 'every OpenCode Go model' : h.model === '*' ? 'every model' : h.model
+  return `${h.kind} ${model}`
 }
 
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */

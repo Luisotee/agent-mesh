@@ -29,6 +29,14 @@ func queuedRun(ctx context.Context) bool { v, _ := ctx.Value(queuedRunKey{}).(bo
 
 const queuedNote = "queued: no room for a reviewer now (caps.agents or the memory floor). It starts when room frees, and you are told; its answers come as usual. Do not ask it again."
 
+// queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
+func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
+	if a.RelayStep > 0 {
+		return fmt.Sprintf("queued: relay step %d of PR #%d waits for a reviewer that is held or at its limit; it starts when one frees, or you are told it did not, and its answers come as usual. Do not ask it again", a.RelayStep, a.PrNumber)
+	}
+	return queuedNote
+}
+
 // queuedRoundOf is the queued round of a PR other than the ask `except`.
 func queuedRoundOf(r store.Reader, pr, except string) (*v1.Ask, error) {
 	all, err := r.PRAsks(pr)
@@ -111,7 +119,7 @@ func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskReque
 	}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{queuedNote}}), nil
+	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{d.queuedNoteOf(ask)}}), nil
 }
 
 // reviewQueueLoop starts queued rounds, looking every roomPoll.
@@ -202,7 +210,17 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	}
 	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 	actx := context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)
-	res, err := d.reviewRoundOf(actx, actor, req, a.Body, nil)
+	var res *connect.Response[v1.AskResponse]
+	var err error
+	if req.Relay {
+		// A relay step queued for a hold: it is retried when the hold ends, not on every poll.
+		if a.Deadline != nil && d.now().Before(a.Deadline.AsTime()) {
+			return
+		}
+		res, err = d.relayStep(actx, actor, req, a.Body)
+	} else {
+		res, err = d.reviewRoundOf(actx, actor, req, a.Body, nil)
+	}
 	if ctx.Err() != nil {
 		return // the daemon is stopping: the next one takes it up
 	}
@@ -221,17 +239,25 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 			names = append(names, mem.Name)
 		}
 	}
-	text := fmt.Sprintf("[mesh asks %s] your queued review round of PR #%d started (%s): its answers come in one message.", a.Id, a.PrNumber, strings.Join(names, ", "))
+	text := fmt.Sprintf("[mesh asks %s] your queued %s started (%s): its answers come in one message.", a.Id, queuedWhat(a), strings.Join(names, ", "))
 	if len(res.Msg.Notes) > 0 {
 		text += "\n" + strings.Join(res.Msg.Notes, "\n")
 	}
 	d.tellQueued(ctx, caller, text, nil)
 }
 
+// queuedWhat names a queued ask for the caller's messages: a relay step, or a review round of the PR.
+func queuedWhat(a *v1.Ask) string {
+	if a.RelayStep > 0 {
+		return fmt.Sprintf("relay step %d of PR #%d", a.RelayStep, a.PrNumber)
+	}
+	return fmt.Sprintf("review round of PR #%d", a.PrNumber)
+}
+
 // dropQueued gives a queued round up: the ask is finished with nobody asked, and the caller (nil: nobody to tell) is
 // told why.
 func (d *Daemon) dropQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent, why string) {
-	text := fmt.Sprintf("[mesh asks %s] your queued review round of PR #%d did not start: %s.", a.Id, a.PrNumber, strings.TrimRight(why, "."))
+	text := fmt.Sprintf("[mesh asks %s] your queued %s did not start: %s.", a.Id, queuedWhat(a), strings.TrimRight(why, "."))
 	d.tellQueued(ctx, caller, text, func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(a.Id)
 		if err != nil || len(cur.QueuedRequest) == 0 {

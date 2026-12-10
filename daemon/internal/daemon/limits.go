@@ -656,7 +656,7 @@ func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time,
 		line += " until " + until.UTC().Format(time.RFC3339)
 	}
 	line += ", and " + reason
-	if ask.Kind == v1.AskKind_ASK_KIND_REVIEW && ask.Collected && !ask.Starting && replacedIn(ask) < stuckReplacements {
+	if (ask.Kind == v1.AskKind_ASK_KIND_REVIEW || ask.Kind == v1.AskKind_ASK_KIND_PEERS && len(ask.PeerRequest) > 0) && ask.Collected && !ask.Starting && replacedIn(ask) < stuckReplacements {
 		// Another CLI takes the place of a limited reviewer: marked here, done by replaceStuckReviewers (which settles it
 		// as limited when none can).
 		ask.Members[idx].Type, ask.Members[idx].Line = "limited", line

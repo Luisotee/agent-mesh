@@ -45,6 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.HoldRow
+import dev.agentmesh.android.derive.holdModel
+import dev.agentmesh.android.derive.holdText
+import dev.agentmesh.android.derive.holdsOf
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.PlanLine
 import dev.agentmesh.android.derive.modeOf
@@ -59,6 +63,9 @@ import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import kotlinx.coroutines.CancellationException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
@@ -230,16 +237,40 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
     val epoch = state.runEpoch[runId] ?: 0
     var cost by remember(runtime.hostId, runId) { mutableStateOf<GetCostResponse?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
-    LaunchedEffect(runtime.hostId, runId, epoch) {
-        // The daemon tallies calls to answer, so it is asked after the run goes quiet, not on every event.
-        if (cost != null) delay(2_000)
+    // The host's holds at a limit are not about this run, but this is the app's usage block: they are lifted here.
+    var holds by remember(runtime.hostId) { mutableStateOf<List<HoldRow>>(emptyList()) }
+    var liftError by remember(runtime.hostId) { mutableStateOf("") }
+    var liftGen by remember(runtime.hostId) { mutableIntStateOf(0) }
+    var lifting by remember(runtime.hostId) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(runtime.hostId, runId, epoch, liftGen) {
+        // The daemon tallies calls to answer, so it is asked after the run goes quiet, not on every event; a lift is asked now.
+        if (cost != null && liftGen == 0) delay(2_000)
         try {
-            cost = runtime.awaitApi().getCost(runId = runId)
+            val api = runtime.awaitApi()
+            cost = api.getCost(runId = runId)
+            holds = holdsOf(api.getUsage(refresh = liftGen > 0))
             error = ""
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             error = say(e)
+        }
+    }
+    fun lift(h: HoldRow) {
+        lifting = h.kind + " " + h.model
+        liftError = ""
+        scope.launch {
+            try {
+                runtime.awaitApi().clearModelHold(h.kind, h.model)
+                liftGen++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                liftError = say(e)
+            } finally {
+                lifting = ""
+            }
         }
     }
     BlockHeader("Usage")
@@ -254,8 +285,29 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
                 lines.forEach { PlanRow(it) }
             }
         }
+        if (holds.isNotEmpty()) HeldModels(holds, lifting) { lift(it) }
+        if (liftError.isNotEmpty()) Text(liftError, Modifier.testTag("lift-hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** The models this host is not starting now, one row each with when it is free again and a button that lifts the hold early. */
+@Composable
+private fun HeldModels(holds: List<HoldRow>, lifting: String, lift: (HoldRow) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Held at a limit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        holds.forEach { h ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(holdModel(h), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(holdText(h, System.currentTimeMillis()) { ms -> holdDayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { lift(h) }, enabled = lifting.isEmpty(), modifier = Modifier.testTag("lift-hold")) { Text("Lift") }
+            }
+        }
+    }
+}
+
+private val holdDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
 @Composable
 private fun roleColor(role: String): Color = when (role) {

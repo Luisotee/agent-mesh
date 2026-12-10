@@ -582,16 +582,19 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
-	if relay == nil {
-		// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it.
-		if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
-			return nil, err
-		} else if q != nil && !queuedRun(ctx) {
-			if m.Meta.GetMutationId() != "" && q.Id == askIDFor(actor, m.Meta) {
-				return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{queuedNote}}), nil
-			}
+	// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it (a relay's
+	// step of the PR is refused before it gets here).
+	if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
+		return nil, err
+	} else if q != nil && !queuedRun(ctx) {
+		if m.Meta.GetMutationId() != "" && q.Id == askIDFor(actor, m.Meta) {
+			return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{d.queuedNoteOf(q)}}), nil
+		}
+		if relay == nil {
 			return nil, alreadyQueued(q)
 		}
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"relay step %d of PR #%d is queued (ask %s): it waits for a reviewer that is held, starts when one frees, and its message comes then", q.RelayStep, q.PrNumber, q.Id))
 	}
 	prior, err := roundsOf(r, pr.URL)
 	if err != nil {
@@ -702,8 +705,15 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	narrow := narrowSince(ctx, top, since, pr.Head)
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
-			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
-				tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
+			effort, tier := m.Effort, m.Tier
+			if effort == "" {
+				effort = p.Effort // a slot's `@profile` names its review effort
+			}
+			if p.Profile != "" {
+				tier = p.Tier // and its tier class, instead of the round's
+			}
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, relay: relay != nil,
+				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
 		if agent != nil || relay == nil || len(relay.alts) == 0 {
@@ -725,7 +735,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		func(r store.Reader) error {
 			if relay != nil {
 				// Checked in the write that stores the ask: two calls at once both found no step open before it.
-				if err := d.relayOpenStep(r, actor.RunId, pr.URL); err != nil {
+				if err := d.relayOpenStep(r, actor.RunId, pr.URL, ask.Id); err != nil {
 					return err
 				}
 			}
@@ -877,12 +887,12 @@ func (d *Daemon) noReviewer(a *v1.Ask) error {
 // reviewJob is what starting or re-asking one reviewer of a round needs. effort is the caller's own, "" for the
 // reviewer's by its CLI and tier (reviewEffort); relay marks a step of a relay.
 type reviewJob struct {
-	kind, model, family, tag, top, level, effort, tier, body, since string
-	pin                                                             bool // the model is passed to the spawn
-	pr                                                              *prInfo
-	narrow, relay                                                   bool
-	last                                                            *v1.Ask
-	meta                                                            *v1.RequestMeta
+	kind, model, family, tag, top, level, effort, tier, profile, body, since string
+	pin                                                                      bool // the model is passed to the spawn
+	pr                                                                       *prInfo
+	narrow, relay                                                            bool
+	last                                                                     *v1.Ask
+	meta                                                                     *v1.RequestMeta
 }
 
 // pinnedModel is the model a fresh reviewer is spawned on when the pick named one, "" for the tier's own walk.
@@ -1069,8 +1079,12 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	}
 	spec.material = d.reviewMaterial(ctx, j.top, j.pr, spec.last)
 	task := reviewTask(spec)
+	spawnTier := j.tier
+	if j.profile != "" {
+		spawnTier = "" // the profile sets the tier class; the host refuses both
+	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: j.tier, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()

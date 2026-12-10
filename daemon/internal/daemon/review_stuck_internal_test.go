@@ -38,18 +38,18 @@ func TestMemberTroubleSeparatesAQuietReviewerFromOneInALongToolCall(t *testing.T
 		{"idle at its prompt with its work done", agent(v1.AgentState_AGENT_STATE_IDLE, 10*time.Minute), 10 * time.Minute, "", ""},
 		{"stopped", agent(v1.AgentState_AGENT_STATE_RETIRED, 10*time.Minute), 10 * time.Minute, "", ""},
 	} {
-		why, reason := memberTrouble(tc.a, member, ask, cfg, now, now.Add(-tc.outAgo))
+		why, reason := memberTrouble(tc.a, member, ask, cfg, now, now.Add(-tc.outAgo), time.Time{}, false)
 		if why != tc.want || (tc.message != "" && !strings.Contains(strings.ToLower(reason), tc.message)) {
 			t.Errorf("%s: why=%q reason=%q, want %q (%q)", tc.name, why, reason, tc.want, tc.message)
 		}
 	}
 	// A reviewer that never began is stuck, whatever it draws.
 	never := &v1.Agent{State: v1.AgentState_AGENT_STATE_IDLE, CreatedAt: ts(time.Hour), LastActivity: ts(10 * time.Minute)}
-	if why, _ := memberTrouble(never, member, ask, cfg, now, now); why != "stuck" {
+	if why, _ := memberTrouble(never, member, ask, cfg, now, now, time.Time{}, false); why != "stuck" {
 		t.Errorf("a reviewer with no turn: %q, want stuck", why)
 	}
 	// With both windows 0 the checks are off.
-	if why, _ := memberTrouble(never, member, ask, troubleCfg{}, now, now); why != "" {
+	if why, _ := memberTrouble(never, member, ask, troubleCfg{}, now, now, time.Time{}, false); why != "" {
 		t.Errorf("checks off: %q", why)
 	}
 }

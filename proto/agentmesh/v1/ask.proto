@@ -147,6 +147,12 @@ message Ask {
   bool security = 27;
   // A queued round's request (an encoded AskRequest), kept until the round has started.
   bytes queued_request = 28;
+  // A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+  // same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+  bytes peer_request = 29;
+  // The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+  // replacement answers the same way.
+  string asker_role = 30;
 }
 
 message AskRequest {

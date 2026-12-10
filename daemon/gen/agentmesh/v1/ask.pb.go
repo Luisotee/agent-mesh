@@ -569,6 +569,12 @@ type Ask struct {
 	Security bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
 	// A queued round's request (an encoded AskRequest), kept until the round has started.
 	QueuedRequest []byte `protobuf:"bytes,28,opt,name=queued_request,json=queuedRequest,proto3" json:"queued_request,omitempty"`
+	// A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+	// same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+	PeerRequest []byte `protobuf:"bytes,29,opt,name=peer_request,json=peerRequest,proto3" json:"peer_request,omitempty"`
+	// The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+	// replacement answers the same way.
+	AskerRole     string `protobuf:"bytes,30,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -797,6 +803,20 @@ func (x *Ask) GetQueuedRequest() []byte {
 		return x.QueuedRequest
 	}
 	return nil
+}
+
+func (x *Ask) GetPeerRequest() []byte {
+	if x != nil {
+		return x.PeerRequest
+	}
+	return nil
+}
+
+func (x *Ask) GetAskerRole() string {
+	if x != nil {
+		return x.AskerRole
+	}
+	return ""
 }
 
 type AskRequest struct {
@@ -2387,7 +2407,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
 	"\aprofile\x18\r \x01(\tR\aprofile\x128\n" +
-	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\x8d\a\n" +
+	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\xcf\a\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2421,7 +2441,10 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
 	"\brelay_of\x18\x1a \x01(\tR\arelayOf\x12\x1a\n" +
 	"\bsecurity\x18\x1b \x01(\bR\bsecurity\x12%\n" +
-	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\"\xd6\x04\n" +
+	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\x12!\n" +
+	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
+	"\n" +
+	"asker_role\x18\x1e \x01(\tR\taskerRole\"\xd6\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +

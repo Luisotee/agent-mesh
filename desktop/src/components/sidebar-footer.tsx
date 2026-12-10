@@ -11,9 +11,9 @@ import { displayChord } from '@/keys'
 import type { HostRuntime } from '@/model'
 import { usePolled } from '@/polled'
 import { useKeys } from '@/hooks'
-import { COLUMNS, quotaBars, quotaSections, resetText, type FooterBar, type QuotaLine, type QuotaSection, type QuotaTone } from '@/usage'
+import { COLUMNS, holdsOf, quotaBars, quotaSections, resetText, type FooterBar, type QuotaLine, type QuotaSection, type QuotaTone } from '@/usage'
 import { VendorIcon } from './vendor-icon'
-import { AddHostDialog, RemoveHostDialog } from './host-dialogs'
+import { AddHostDialog, HoldsDialog, RemoveHostDialog } from './host-dialogs'
 import { ActivityBell } from './activity-list'
 import { canSignInBrowser } from './browser-code'
 import { canPair, LOCAL_DEVICE } from './pair-panel'
@@ -111,11 +111,15 @@ function resetWords(l: QuotaLine): string {
   return /^(\d+\s*[dhms][a-z]*\s*)+$/i.test(t) ? `resets in ${t}` : `resets ${t}`
 }
 
-/** One host's quota (`QuotaRows`), with bars in its place until the first reading. */
+/** One host's quota (`QuotaRows`), with bars in its place until the first reading, and the models it holds at a limit. */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
-  const usage = usePolled(() => getUsage(host.client), host.info.id, 60_000, up)
+  // A lift reads again at once, without blanking the bars meanwhile.
+  const [afterLift, setAfterLift] = useState('')
+  const usage = usePolled(() => getUsage(host.client), host.info.id, 60_000, up, afterLift)
   const q = useMemo(() => (usage.value ? quotaSections(usage.value) : undefined), [usage.value])
+  const holds = useMemo(() => (usage.value ? holdsOf(usage.value) : []), [usage.value])
+  const [lifting, setLifting] = useState(false)
   // The first reading can take a while (agy's is read from its CLI): bars in its place, so the footer does not jump when it lands.
   if (!q && !usage.error) {
     return up ? (
@@ -129,7 +133,17 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
     ) : null
   }
   if (!q || q.sections.length === 0) return null
-  return <QuotaRows sections={q.sections} host={many ? host.info.name : undefined} />
+  return (
+    <>
+      <QuotaRows sections={q.sections} host={many ? host.info.name : undefined} />
+      {holds.length > 0 && (
+        <button type="button" onClick={() => setLifting(true)} className="mb-1 w-fit px-1.5 text-left text-xs text-state-needs hover:underline">
+          {holds.length === 1 ? '1 model held at a limit' : `${holds.length} models held at a limit`} · lift…
+        </button>
+      )}
+      <HoldsDialog host={host} holds={holds} open={lifting} onOpenChange={setLifting} onLifted={() => setAfterLift(String(Date.now()))} />
+    </>
+  )
 }
 
 /**

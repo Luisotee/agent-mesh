@@ -56,6 +56,18 @@ class PoolView(
 
 class FreeLimit(val model: String, val hits: Int, val lastHitMs: Long?, val resetsAtMs: Long?, val estDailyTokens: Long)
 
+/** A model the host is not starting now because it hit a limit (or Claude's canary on it failed): a device may lift it early. */
+class HoldRow(
+    /** The agent kind that reported it: "claude", "agy", "opencode" or "copilot". */
+    val kind: String,
+    /** The stored key: a model id, a provider group, or "*" for every model of the kind. */
+    val model: String,
+    /** When it is free again; null when the host sent none. */
+    val untilMs: Long?,
+    /** The line `mesh usage` shows for it. */
+    val about: String,
+)
+
 class UsageView(
     /** The percent of a five-hour quota used at which the host starts nothing new (`quota_stop`). */
     val reserve: Int,
@@ -86,7 +98,13 @@ class UsageView(
     val pools: List<PoolView> = emptyList(),
     /** OpenCode models held at a limit now, with when each is free again, as the host words them. */
     val held: List<String> = emptyList(),
+    /** Every model held at a limit now, of any kind: what the usage block lifts. */
+    val holds: List<HoldRow> = emptyList(),
 )
+
+/** The models a host holds at a limit now, each with when it is free again. */
+fun holdsOf(u: GetUsageResponse): List<HoldRow> =
+    u.holdsList.map { HoldRow(it.kind, it.model, if (it.hasUntil()) it.until.toMillis() else null, it.about) }
 
 fun usageView(u: GetUsageResponse): UsageView {
     val reserve = u.quotaStop
@@ -125,7 +143,7 @@ fun usageView(u: GetUsageResponse): UsageView {
         reserve, reserveWeekly, if (split) u.reviewsOnlyClaude else 100, if (split) u.reviewsOnlyAgy else 100,
         claude, u.claude.source, if (u.claude.hasFetchedAt()) u.claude.fetchedAt.toMillis() else null, agy, tiers, warnings, reviewsOnlyWarnings,
         go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
-        u.unit, pools, u.heldList,
+        u.unit, pools, u.heldList, holdsOf(u),
     )
 }
 
@@ -286,6 +304,28 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val go = v.go.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go", go))
     return sections
+}
+
+/** When a held model is free again ("free in 2 h 10 min"), or the host's own line when it sent no time. */
+fun holdText(h: HoldRow, nowMs: Long, dayAndTime: (Long) -> String): String {
+    val at = h.untilMs ?: return h.about
+    val min = Math.round((at - nowMs) / 60_000.0)
+    return when {
+        min <= 0 -> "free now"
+        min < 60 -> "free in $min min"
+        min < 24 * 60 -> "free in ${min / 60} h ${min % 60} min"
+        else -> "free ${dayAndTime(at)}"
+    }
+}
+
+/** A hold's model in words: the id, or "every model" for the kind's wildcard. */
+fun holdModel(h: HoldRow): String {
+    val model = when (h.model) {
+        "opencode-go/*" -> "every OpenCode Go model"
+        "*" -> "every model"
+        else -> h.model
+    }
+    return "${h.kind} $model"
 }
 
 /** When a window resets, as a span from [nowMs] ("resets in 2 h 10 min") within a day, else the day and time. */
