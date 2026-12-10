@@ -59,8 +59,8 @@ func tmpSweepName(name string) bool { return tmpSweepNames.MatchString(name) }
 func claudeTempName(uid int) string { return "claude-" + strconv.Itoa(uid) }
 
 // livePaths is a snapshot of what the user's processes have open and running, read once for a pass: a temp folder with
-// an open file, its working directory or its executable in it, or a running Claude Code session that names it, is in
-// use and is never removed.
+// an open file, its working directory or its executable in it, or a conversation of a running Claude Code session that
+// names it, is in use and is never removed.
 type livePaths struct {
 	known bool
 	paths []string // open files, working directories and executables
@@ -69,10 +69,11 @@ type livePaths struct {
 	procs []liveProc // a command line and the paths its own process has open
 }
 
-// liveProc is one process of the user's: its NUL-separated command line and the paths it has open (its working
-// directory, executable and open files).
+// liveProc is one process of the user's: its NUL-separated command line, when it started, and the paths it has open
+// (its working directory, executable and open files).
 type liveProc struct {
 	cmd   string
+	start time.Time
 	paths []string
 }
 
@@ -100,16 +101,22 @@ func (l livePaths) inUse(dir string) (bool, bool) {
 var conversationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // claudeScratchpads returns the session scratch folders (`s/<id>`) a running Claude Code is using, and whether that
-// could be told. A CLI names its conversation on its command line (`--resume` or `--session-id`), or keeps its
-// per-directory task link (`<cwd>/<conversation>/tasks`) open; its transcript under ~/.claude/projects names its
-// scratchpad folder. So a folder is in use when a running conversation names it. A CLI whose conversation or
-// transcript cannot be followed makes the answer unknown, and the caller then takes nothing: its session folder may
-// not be removed.
+// could be told. A CLI can switch conversations inside one process (`/clear`, `/resume`), so it is not enough to read
+// the one its command line names: every transcript in the project folder the CLI works in that changed since the
+// process started belongs to a conversation it runs, and each transcript names its scratchpad folder. So a folder is
+// in use when one of those transcripts names it. A CLI whose project folder or transcript cannot be followed makes
+// the answer unknown, and the caller then takes nothing: its session folder may not be removed. A transcript that
+// names no folder (one that was never written) adds none.
 func (l livePaths) claudeScratchpads(uid int) (map[string]bool, bool) {
 	if !l.known {
 		return nil, false
 	}
-	convs := map[string]bool{}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, false
+	}
+	found := map[string]bool{}
+	counts := map[string]int{} // transcript path -> the folders it named
 	for _, proc := range l.procs {
 		prog, rest, _ := strings.Cut(proc.cmd, "\x00")
 		switch filepath.Base(prog) {
@@ -117,95 +124,139 @@ func (l livePaths) claudeScratchpads(uid int) (map[string]bool, bool) {
 		default:
 			continue
 		}
-		conv := ""
+		projects := map[string]bool{} // project folder names
+		convs := map[string]bool{}    // conversations named on the command line or by the task link
 		toks := strings.Split(rest, "\x00")
 		for i, tok := range toks {
-			if tok == "--resume" || tok == "--session-id" {
-				if i+1 < len(toks) {
-					conv = toks[i+1]
+			switch {
+			case tok == "--resume" || tok == "--session-id":
+				if i+1 < len(toks) && conversationID.MatchString(toks[i+1]) {
+					convs[toks[i+1]] = true
 				}
-			} else if v, ok := strings.CutPrefix(tok, "--resume="); ok {
-				conv = v
-			} else if v, ok := strings.CutPrefix(tok, "--session-id="); ok {
-				conv = v
+			case strings.HasPrefix(tok, "--resume="):
+				if v := strings.TrimPrefix(tok, "--resume="); conversationID.MatchString(v) {
+					convs[v] = true
+				}
+			case strings.HasPrefix(tok, "--session-id="):
+				if v := strings.TrimPrefix(tok, "--session-id="); conversationID.MatchString(v) {
+					convs[v] = true
+				}
 			}
 		}
-		if !conversationID.MatchString(conv) {
-			conv = claudeConversationOf(proc.paths, uid)
-		}
-		if !conversationID.MatchString(conv) {
-			return nil, false // a running CLI whose conversation cannot be named: risk none of them
-		}
-		convs[conv] = true
-	}
-	if len(convs) == 0 {
-		return nil, true
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, false
-	}
-	projects, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*"))
-	if err != nil {
-		return nil, false
-	}
-	found := map[string]bool{}
-	marker := claudeTempName(uid) + "/s/"
-	for conv := range convs {
-		seen := false
-		before := len(found)
-		for _, dir := range projects {
-			f, err := os.Open(filepath.Join(dir, conv+".jsonl"))
-			if err != nil {
+		marker := string(os.PathSeparator) + claudeTempName(uid) + string(os.PathSeparator)
+		for _, p := range proc.paths {
+			i := strings.Index(p, marker)
+			if i < 0 {
 				continue
 			}
-			seen = true
-			buf, err := io.ReadAll(io.LimitReader(f, 4<<20))
-			f.Close()
+			parts := strings.Split(p[i+len(marker):], string(os.PathSeparator))
+			if len(parts) >= 3 && conversationID.MatchString(parts[1]) && (parts[2] == "tasks" || parts[2] == "started") {
+				projects[parts[0]] = true
+				convs[parts[1]] = true
+			}
+		}
+		// A conversation's own transcript names the project folder it belongs to, even when no task link is open.
+		for conv := range convs {
+			paths, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", conv+".jsonl"))
 			if err != nil {
 				return nil, false
 			}
-			s := string(buf)
-			for off := 0; ; {
-				i := strings.Index(s[off:], marker)
-				if i < 0 {
-					break
-				}
-				j := off + i + len(marker)
-				k := j
-				for k < len(s) && s[k] >= '0' && s[k] <= '9' {
-					k++
-				}
-				if k > j && (k == len(s) || s[k] == '/' || s[k] == '"') {
-					found[s[j:k]] = true
-				}
-				off = k
+			for _, path := range paths {
+				projects[filepath.Base(filepath.Dir(path))] = true
 			}
 		}
-		if !seen || len(found) == before {
-			return nil, false // the transcript the CLI should have, or the folder it names, is not there: cannot tell
+		if len(projects) == 0 {
+			return nil, false // a running CLI whose project folder cannot be named: risk none of them
+		}
+		located := false
+		for enc := range projects {
+			entries, err := os.ReadDir(filepath.Join(home, ".claude", "projects", enc))
+			if err != nil {
+				if os.IsNotExist(err) {
+					continue
+				}
+				return nil, false
+			}
+			for _, e := range entries {
+				name := e.Name()
+				if !strings.HasSuffix(name, ".jsonl") || !conversationID.MatchString(strings.TrimSuffix(name, ".jsonl")) {
+					continue
+				}
+				info, err := e.Info()
+				if err != nil {
+					return nil, false
+				}
+				if info.ModTime().Before(proc.start.Add(-time.Minute)) {
+					continue // from before this CLI started: not a conversation it runs
+				}
+				located = true
+				path := filepath.Join(home, ".claude", "projects", enc, name)
+				if _, ok := counts[path]; !ok {
+					n, ok := scanClaudeScratchpads(path, uid, found)
+					if !ok {
+						return nil, false
+					}
+					counts[path] = n
+				}
+			}
+		}
+		for conv := range convs {
+			paths, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", conv+".jsonl"))
+			if err != nil {
+				return nil, false
+			}
+			if len(paths) > 0 {
+				located = true
+			}
+			for _, path := range paths {
+				if _, ok := counts[path]; !ok {
+					n, ok := scanClaudeScratchpads(path, uid, found)
+					if !ok {
+						return nil, false
+					}
+					counts[path] = n
+				}
+			}
+		}
+		if !located {
+			return nil, false // no transcript of this CLI: cannot tell what it runs, take none
 		}
 	}
 	return found, true
 }
 
-// claudeConversationOf returns the conversation a running CLI belongs to, read from the task link it keeps open
-// (`<temp>/claude-<uid>/<cwd>/<conversation>/...`), or "" when its paths do not name one.
-func claudeConversationOf(paths []string, uid int) string {
-	marker := string(os.PathSeparator) + claudeTempName(uid) + string(os.PathSeparator)
-	for _, p := range paths {
-		i := strings.Index(p, marker)
-		if i < 0 {
-			continue
-		}
-		parts := strings.Split(p[i+len(marker):], string(os.PathSeparator))
-		if len(parts) >= 3 && conversationID.MatchString(parts[1]) {
-			if parts[2] == "tasks" || parts[2] == "started" {
-				return parts[1]
-			}
-		}
+// scanClaudeScratchpads reads one transcript (up to 4 MB, where the scratchpad attachment sits), adds every
+// `claude-<uid>/s/<id>` folder it names to found, and returns how many it named and whether the file could be read.
+func scanClaudeScratchpads(path string, uid int, found map[string]bool) (int, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, false
 	}
-	return ""
+	buf, err := io.ReadAll(io.LimitReader(f, 4<<20))
+	f.Close()
+	if err != nil {
+		return 0, false
+	}
+	named := 0
+	s := string(buf)
+	marker := claudeTempName(uid) + "/s/"
+	for off := 0; ; {
+		i := strings.Index(s[off:], marker)
+		if i < 0 {
+			break
+		}
+		j := off + i + len(marker)
+		k := j
+		for k < len(s) && s[k] >= '0' && s[k] <= '9' {
+			k++
+		}
+		if k > j && (k == len(s) || s[k] == '/' || s[k] == '"') {
+			found[s[j:k]] = true
+			named++
+		}
+		off = k
+	}
+	return named, true
 }
 
 // scratchLive reports whether a Claude Code per-directory scratch folder belongs to a running process's working

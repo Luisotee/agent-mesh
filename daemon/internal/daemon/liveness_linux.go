@@ -6,17 +6,29 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
+	"time"
 )
 
-// snapshotLivePaths reads the command line, working directory, executable and open files of every process of the
-// daemon's user from /proc.
+// userHZ is what /proc/<pid>/stat counts its start time in, 100 on Linux whatever the kernel's own HZ.
+const userHZ = 100
+
+// snapshotLivePaths reads the command line, start time, working directory, executable and open files of every process
+// of the daemon's user from /proc.
 func snapshotLivePaths() livePaths {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return livePaths{}
 	}
 	uid := os.Getuid()
+	now := time.Now()
+	uptime := 0.0
+	if b, err := os.ReadFile("/proc/uptime"); err == nil {
+		if f := strings.Fields(string(b)); len(f) > 0 {
+			uptime, _ = strconv.ParseFloat(f[0], 64)
+		}
+	}
 	var paths, cwds, cmds []string
 	var procs []liveProc
 	for _, e := range entries {
@@ -55,7 +67,17 @@ func snapshotLivePaths() livePaths {
 		}
 		paths = append(paths, pp...)
 		if cmd != "" {
-			procs = append(procs, liveProc{cmd: cmd, paths: pp})
+			start := now
+			if st, err := os.ReadFile(filepath.Join(base, "stat")); err == nil {
+				if i := strings.LastIndexByte(string(st), ')'); i >= 0 {
+					if f := strings.Fields(string(st)[i+1:]); len(f) > 19 {
+						if ticks, err := strconv.ParseUint(f[19], 10, 64); err == nil && uptime > 0 {
+							start = now.Add(-time.Duration((uptime - float64(ticks)/userHZ) * float64(time.Second)))
+						}
+					}
+				}
+			}
+			procs = append(procs, liveProc{cmd: cmd, start: start, paths: pp})
 		}
 	}
 	return livePaths{known: true, paths: paths, cwds: cwds, cmds: cmds, procs: procs}
