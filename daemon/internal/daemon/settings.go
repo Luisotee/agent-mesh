@@ -190,7 +190,10 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		out.Setting, changed, err = d.changeSetting(t, l, v, false)
 		return err
 	})
-	d.restartForSetting(l, changed, replayed)
+	if err == nil {
+		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
+		d.restartForSetting(l, changed, replayed)
+	}
 	if err == nil && l.Key == "knowledge.home" {
 		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
 		d.removeKnowledgeCache()
@@ -215,7 +218,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		out.Setting, changed, err = d.changeSetting(t, l, nil, true)
 		return err
 	})
-	d.restartForSetting(l, changed, replayed)
+	if err == nil {
+		d.restartForSetting(l, changed, replayed)
+	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
