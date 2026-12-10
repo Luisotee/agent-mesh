@@ -1661,6 +1661,12 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	case spec.effort != "":
 		effort = spec.effort
 	}
+	// An executor executes without the planning deny list: a retire that dropped approve's reopen leaves the stored
+	// deny stale true, so a resume that does not go back to planning comes back with the role's own list (false for a
+	// worker). A planner resumed without a new task keeps its list.
+	if !spec.plan && (a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING || a.Phase == v1.AgentPhase_AGENT_PHASE_UNSPECIFIED) {
+		deny = adapter.ReadOnly(a.Role)
+	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
 	if err != nil {
 		return nil, err
