@@ -2,8 +2,11 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
+
+	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -19,6 +22,9 @@ type reviewerPick struct {
 	Kind, Model, Family string
 	pinned              bool
 	note                string // why this pick is not the slot's own model ("" when it is)
+	// A slot entry `@<profile>` (or `kind:@<profile>`) names a profile: it sets the kind and tier class, and its
+	// chain's first model, review effort and MCP servers are this pick's.
+	Profile, Tier, Effort string
 }
 
 func newPick(kind, model string, pinned bool) reviewerPick {
@@ -29,6 +35,11 @@ func newPick(kind, model string, pinned bool) reviewerPick {
 func reviewKey(kind, model string) string { return kind + "|" + modelFamily(kind, model) }
 
 func (p reviewerPick) key() string { return p.Kind + "|" + p.Family }
+
+// profileEntry reports whether a slot entry is a profile: `@name`, or a kind whose model part is `@name`.
+func profileEntry(kind, model string) bool {
+	return strings.HasPrefix(kind, "@") || strings.HasPrefix(model, "@")
+}
 
 // splitSlot splits a slot's entry: `kind`, or `kind:model` to name the model (`opencode:opencode/hy4-flash-free`).
 func splitSlot(entry string) (kind, model string) {
@@ -149,6 +160,31 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 // goDeepSeekFallback is the paid OpenCode model a held free slot falls to: the same CLI on Go's allowance, so a
 // relay's "DeepSeek free" step does not skip Go for the next slot. The reserve guard still applies to it.
 const goDeepSeekFallback = "opencode-go/deepseek-v4.1-flash"
+
+// profilePick is a slot's `@profile`: the profile's kind, its chain's first model (allowed, not held: a named model's
+// checks), its review effort and its MCP servers. why says what is wrong with it, "" when it is fine.
+func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (reviewerPick, string) {
+	rt, err := d.resolveRoute(r, kind, key)
+	if err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			return reviewerPick{}, ce.Message()
+		}
+		return reviewerPick{}, err.Error()
+	}
+	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
+		return reviewerPick{}, key + " names no model"
+	}
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off)
+	if why != "" {
+		return reviewerPick{}, why
+	}
+	p.Profile, p.Tier, p.Effort = rt.Profile, rt.Tier, rt.ReviewEffort
+	if p.Effort == "" {
+		p.Effort = rt.Effort
+	}
+	return p, ""
+}
 
 // pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
 // The second result is why not, "" when it is fine. A held free OpenCode model falls to Go's DeepSeek first.

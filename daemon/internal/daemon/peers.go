@@ -913,8 +913,14 @@ func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		askTier = row.Tier
 	}
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name, Kind: v1.AskKind_ASK_KIND_PEERS,
-		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: askTier, Body: body, Collected: true, CreatedAt: timestamppb.New(now),
+		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: askTier, Body: body, Collected: true, CreatedAt: timestamppb.New(now), AskerRole: askerRole(m.Question),
 		AnswersPath: filepath.Join(d.paths.RunDir(actor.RunId), "reports", "peers-"+stamp(now)+".md"), Deadline: timestamppb.New(now.Add(timeout))}
+	// The spec a stuck asker's replacement is started with: its role, profile, tier, kind, model, effort and
+	// `--no-refresh` (the meta is per request and not replayed).
+	if spec := proto.Clone(m).(*v1.AskRequest); spec != nil {
+		spec.Meta = nil
+		ask.PeerRequest, _ = proto.Marshal(spec)
+	}
 	groups := map[string]bool{}
 	var ctxText []string
 	for _, p := range peers {
@@ -939,6 +945,12 @@ func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 // an earlier run's conversation resumed in a new agent record. A peer that can't be asked is a member with a line
 // saying why.
 func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *v1.AskRequest, body string) (*v1.AskMember, *v1.Agent, string) {
+	return d.startPeerFrom(ctx, actor, p, m, body, nil)
+}
+
+// startPeerFrom is startPeer with, for a stuck asker's replacement, `from` the asker it replaces: it is retired by
+// the caller, so `--continue` goes back to its conversation in a new record rather than re-asking the stopped one.
+func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *v1.AskRequest, body string, from *v1.Agent) (*v1.AskMember, *v1.Agent, string) {
 	member := &v1.AskMember{Name: p.Name, Tier: m.Tier, PeerRepo: filepath.Base(p.Repo), About: p.About,
 		Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING}
 	fail := func(line string) (*v1.AskMember, *v1.Agent, string) {
@@ -982,7 +994,17 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		kind = profKind
 	}
 	var mine *v1.Agent
-	if m.Continue {
+	if from != nil {
+		// A stuck asker's replacement: it never re-asks the stopped record in place. `--continue` resumes its
+		// conversation in a new record; a fresh ask starts its own; and it answers the way the asker it replaces did.
+		if m.Continue {
+			if from.SessionId != "" {
+				session, kind = from.SessionId, from.Kind
+			} else {
+				freshNote = "fresh (its earlier conversation never started)"
+			}
+		}
+	} else if m.Continue {
 		if la := lastAskerOfRun(r, p, actor.RunId); la != nil {
 			mine, session, kind = la, la.SessionId, la.Kind
 		} else if p.SessionId != "" {
@@ -1023,6 +1045,10 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 			}
 		}
 		kind = mine.Kind
+	}
+	role := askerRole(m.Question)
+	if from != nil && from.AskerRole != "" {
+		role = from.AskerRole // the asker it replaces answered this way
 	}
 	var model, effort string
 	if mine == nil {
@@ -1098,7 +1124,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		agent = d.view(cur)
 		member.AgentId, member.Kind, member.Model, member.Effort = mine.Id, mine.Kind, mine.Model, mine.Effort
 	} else {
-		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task, askerRole(m.Question))
+		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task, role)
 		if err != nil {
 			restore()
 			var ce *connect.Error
@@ -1132,6 +1158,179 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		return tx.PutPeer(cur)
 	})
 	return member, agent, ""
+}
+
+// replaceStuckPeer gives a stuck peer asker's place to a new one, started with the ask's own spec (its question
+// role, profile, tier, kind, model, effort and `--no-refresh`), in the same ask: the stuck member settles as `why`
+// and the replacement joins as a pending member, with the deadline shift a review's replacement gets. A limit-settled
+// asker (`limited`) gets the same. When no asker can take the place, the asker is settled as before (`lost` or
+// `limited`, `silent` as no answer).
+func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reason string) {
+	r := d.store.Read(ctx)
+	a, err := r.GetAsk(askID)
+	if err != nil {
+		return
+	}
+	giveUp := func() {
+		if why != "limited" && why != "exited" && why != "silent" {
+			return
+		}
+		var ring *v1.Message
+		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+			cur, err := tx.GetAsk(askID)
+			if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+				return err
+			}
+			for i, m := range cur.Members {
+				if m.AgentId != stuckID || m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+					continue
+				}
+				line := orDash(m.Line)
+				switch why {
+				case "exited":
+					ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST, "lost", line, "")
+				case "silent":
+					ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "silent", line, "")
+				default:
+					if m.Line == "" {
+						line = "at its usage limit, and no other asker could take its place"
+					}
+					ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited", line, "")
+				}
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			d.log.Warn("settling a stuck peer asker", "ask", askID, "err", err)
+		}
+		if ring != nil && d.notify != nil {
+			d.notify(ring.ToId)
+		}
+	}
+	if replacedIn(a) >= stuckReplacements {
+		giveUp() // the ask's replacements are used up
+		return
+	}
+	var spec v1.AskRequest
+	if len(a.PeerRequest) == 0 || proto.Unmarshal(a.PeerRequest, &spec) != nil {
+		giveUp() // an ask from before its spec was kept: its asker waits for the deadline or settles as before
+		return
+	}
+	caller, err := d.getAgent(r, a.CallerId)
+	if err != nil {
+		giveUp()
+		return
+	}
+	var name string
+	for _, m := range a.Members {
+		if m.AgentId == stuckID && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+			name = m.Name
+		}
+	}
+	if name == "" {
+		return // it answered in the meantime
+	}
+	peer, err := r.GetPeer(name)
+	if err != nil {
+		giveUp()
+		return
+	}
+	stuck, err := d.getAgent(r, stuckID)
+	if err != nil {
+		giveUp()
+		return
+	}
+	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actx := auth.WithActor(ctx, actor)
+	// Its place is kept open for the replacement before it starts, so the ask does not finish (and ring its caller)
+	// between the two: the placeholder is filled in once the new asker is up.
+	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAsk(askID)
+		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+			return err
+		}
+		for _, m := range cur.Members {
+			if m.AgentId != stuckID || m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				continue
+			}
+			m.Status, m.Type = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why
+			m.Line = fmt.Sprintf("%s and was "+replacedMark+"another asker", reason)
+			cur.Members = append(cur.Members, &v1.AskMember{Name: m.Name, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, How: "replacement"})
+			if cur.Deadline != nil {
+				cur.Deadline = timestamppb.New(tx.Now().Add(cur.Deadline.AsTime().Sub(cur.CreatedAt.AsTime())))
+			}
+			return tx.PutAsk(cur)
+		}
+		return nil
+	})
+	if err != nil {
+		d.log.Warn("making room for a peer asker's replacement", "ask", askID, "err", err)
+		return
+	}
+	// Its process must be gone before its conversation can be resumed: one process per conversation.
+	if _, err := d.RetireAgent(actx, connect.NewRequest(&v1.RetireAgentRequest{Meta: &v1.RequestMeta{MutationId: why + "-retire:" + askID + ":" + stuckID}, Agent: stuckID})); err != nil {
+		d.log.Warn("retiring a stuck peer asker", "agent", stuckID, "err", err)
+	}
+	member, agent, note := d.startPeerFrom(ctx, actor, peer, &spec, spec.Body, stuck)
+	if agent == nil {
+		if note == "" {
+			note = member.Line
+		}
+		var ring *v1.Message
+		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+			cur, err := tx.GetAsk(askID)
+			if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+				return err
+			}
+			for i, m := range cur.Members {
+				if m.How == "replacement" && m.AgentId == "" && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+					ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED, "not asked", orDash(note), "")
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			d.log.Warn("settling a peer asker's failed replacement", "ask", askID, "err", err)
+		}
+		if ring != nil && d.notify != nil {
+			d.notify(ring.ToId)
+		}
+		return
+	}
+	var ring *v1.Message
+	kept := false
+	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAsk(askID)
+		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+			return err
+		}
+		for i, m := range cur.Members {
+			if m.How == "replacement" && m.AgentId == "" && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				m.AgentId, m.Name, m.Kind, m.Model, m.Effort, m.How = member.AgentId, member.Name, member.Kind, member.Model, member.Effort, member.How
+				if member.Head != "" {
+					m.Head = member.Head
+				}
+				cur.Members[i] = m
+				ring, err = d.finishIfDone(tx, cur)
+				kept = true
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		d.log.Warn("recording a peer asker's replacement", "ask", askID, "err", err)
+	}
+	if ring != nil && d.notify != nil {
+		d.notify(ring.ToId)
+	}
+	if !kept { // the ask finished meanwhile: the new asker has nothing to answer
+		if _, err := d.RetireAgent(actx, connect.NewRequest(&v1.RetireAgentRequest{Meta: &v1.RequestMeta{MutationId: why + "-retire:" + askID + ":" + agent.Id}, Agent: agent.Id})); err != nil {
+			d.log.Warn("retiring a peer asker's replacement", "agent", agent.Id, "err", err)
+		}
+	}
 }
 
 // dropStoredTask marks a task message read and delivered: it was stored for an agent that could not be brought
@@ -1208,6 +1407,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		return nil, false, err
 	}
 	missing := session != "" && plan.ResumeMissing
+	resumed := session != "" && !plan.ResumeMissing
 	if session == "" {
 		agent.SessionId = plan.SessionId
 	} else if plan.ResumeMissing {
@@ -1252,16 +1452,28 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		if err := tx.PutMessage(msg); err != nil {
 			return err
 		}
-		_, err := tx.AppendEvent(&v1.Event{RunId: agent.RunId, AgentId: agent.Id,
-			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}})
-		return err
+		if _, err := tx.AppendEvent(&v1.Event{RunId: agent.RunId, AgentId: agent.Id,
+			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
+			return err
+		}
+		if resumed {
+			// Its conversation comes back through the reopen path: it is compacted headlessly first (it has no terminal
+			// yet), then launched with --resume, so a long conversation does not come back whole.
+			_, err := d.reviveAs(tx, agent, reviveSpec{task: true, why: "resumed", taskText: task, crossRun: true})
+			return err
+		}
+		return nil
 	}); err != nil {
 		d.rt.guard.release(agent.Id)
 		os.RemoveAll(d.paths.Agent(agent.Id)) // planLaunch wrote its MCP file, which may hold servers' secrets
 		return nil, false, err
 	}
-	launched, err := d.launch(ctx, agent, token, plan)
-	if err != nil {
+	launched := agent
+	if resumed {
+		if cur, err := d.getAgent(d.store.Read(ctx), agent.Id); err == nil {
+			launched = cur
+		}
+	} else if launched, err = d.launch(ctx, agent, token, plan); err != nil {
 		d.log.Error("launch failed", "agent", agent.Name, "err", err)
 		d.failLaunch(ctx, actor, "", agent, err)
 		d.rt.guard.release(agent.Id)

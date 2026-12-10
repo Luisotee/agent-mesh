@@ -23,11 +23,16 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 const stuckReplacements = 2
+
+// toolRunningMax bounds how long an OpenCode agent's running tool call keeps it from being judged quiet: a gate, a
+// suite or a build is the agent at work, but a tool hung past this is not.
+const toolRunningMax = 10 * time.Minute
 
 // replacedMark is in the line of a member that another reviewer took the place of.
 const replacedMark = "replaced by "
@@ -70,11 +75,28 @@ type troubleCfg struct{ stuck, idle time.Duration }
 // errorGrace is how long a reviewer whose turn failed is left at its prompt before it is replaced.
 const errorGrace = 30 * time.Second
 
+// openCodeToolRunning reports whether the agent's open OpenCode reply is a tool call still running, and when that reply
+// last moved: a long gate is activity, not a quiet agent (up to toolRunningMax). False for another CLI or no database.
+func (d *Daemon) openCodeToolRunning(a *v1.Agent) (bool, time.Time) {
+	if a.Kind != opencode.Kind || a.SessionId == "" {
+		return false, time.Time{}
+	}
+	oc := d.opencodeAdapter()
+	if oc == nil {
+		return false, time.Time{}
+	}
+	info, err := opencode.InspectSession(oc.DBPath(d.agentEnv(a, "")), a.SessionId, a.Worktree, a.Repo, a.Model, time.Time{}, sessionNotBefore(a, time.Time{}))
+	if err != nil {
+		return false, time.Time{}
+	}
+	return info.ToolRunning, info.UpdatedAt
+}
+
 // memberTrouble says why a pending member of a collected review can't be waited for, and in words, or "" when it is
 // fine: it never began (stuck), began and has gone quiet (idle: no hook, no message and nothing drawn on its terminal,
 // so a long tool call that draws its spinner is not), its turn failed (errored), or it sits at a prompt (prompt). A
 // usage limit is not here: limitPass moves the agent in its conversation, and marks the member `limited` when it can't.
-func memberTrouble(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, c troubleCfg, now, lastOut time.Time) (why, reason string) {
+func memberTrouble(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, c troubleCfg, now, lastOut, toolMoved time.Time, toolRunning bool) (why, reason string) {
 	if a == nil || stopped(a) {
 		return "", ""
 	}
@@ -86,6 +108,9 @@ func memberTrouble(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, c troubleCfg, now,
 		if lastOut.After(last) {
 			last = lastOut
 		}
+		if toolMoved.After(last) {
+			last = toolMoved
+		}
 		return now.Sub(last)
 	}
 	switch {
@@ -95,7 +120,10 @@ func memberTrouble(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, c troubleCfg, now,
 		return "errored", fmt.Sprintf("its turn failed (%s)", orDash(a.StateDetail))
 	case a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && c.stuck > 0 && quiet() >= c.stuck:
 		return "prompt", fmt.Sprintf("sat at a prompt for %s (review.stuck_after)", c.stuck.Round(time.Second))
-	case a.State == v1.AgentState_AGENT_STATE_WORKING && c.idle > 0 && quiet() >= c.idle:
+	case a.State == v1.AgentState_AGENT_STATE_WORKING && c.idle > 0 && quiet() >= c.idle && (!toolRunning || quiet() >= toolRunningMax):
+		if toolRunning {
+			return "idle", fmt.Sprintf("has had a tool call running with no change for %s (a tool past %s is a hang)", quiet().Round(time.Second), toolRunningMax)
+		}
 		return "idle", fmt.Sprintf("had no activity and drew nothing for %s (review.idle_after)", c.idle.Round(time.Second))
 	}
 	return "", ""
@@ -125,10 +153,12 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 	}
 	now := d.now()
 	for _, a := range asks {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || !a.Collected || a.Starting || ctx.Err() != nil {
+		if (a.Kind != v1.AskKind_ASK_KIND_REVIEW && a.Kind != v1.AskKind_ASK_KIND_PEERS) || !a.Collected || a.Starting || ctx.Err() != nil {
 			continue
 		}
-		capped := replacedIn(a) >= stuckReplacements // a stuck member waits for the timeout; a limited one is settled
+		// A stuck member waits for the timeout; a limited one is settled. A peer ask from before its spec was kept has
+		// nothing to start a replacement with, so its askers wait or settle as before too.
+		capped := replacedIn(a) >= stuckReplacements || a.Kind == v1.AskKind_ASK_KIND_PEERS && len(a.PeerRequest) == 0
 		for _, m := range a.Members {
 			if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || m.AgentId == "" {
 				continue
@@ -152,13 +182,24 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				}
 				why, reason = "silent", "ended a turn without reporting, and again after a nudge"
 			case !capped:
-				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag)); why == "" {
+				toolRunning, toolMoved := d.openCodeToolRunning(ag)
+				if toolRunning && toolMoved.IsZero() {
+					toolMoved = now // the reply's clock is unknown: judge it from this pass
+				}
+				if !toolRunning {
+					toolMoved = time.Time{}
+				}
+				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag), toolMoved, toolRunning); why == "" {
 					continue
 				}
 			default:
 				continue
 			}
-			d.replaceStuck(ctx, a.Id, m.AgentId, why, reason)
+			if a.Kind == v1.AskKind_ASK_KIND_PEERS {
+				d.replaceStuckPeer(ctx, a.Id, m.AgentId, why, reason)
+			} else {
+				d.replaceStuck(ctx, a.Id, m.AgentId, why, reason)
+			}
 			break // the ask changed: the next pass looks at it again
 		}
 	}
@@ -252,8 +293,12 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		return
 	}
 	level, _ := d.settingString(r, "review.level."+sizeKey(a.Size))
+	tier, effort := a.Tier, ""
+	if pick.Profile != "" {
+		tier, effort = pick.Tier, pick.Effort // a slot's `@profile` names both
+	}
 	member, agent, _ := d.startReviewer(withCapShared(actx, shared), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family, pin: pick.pinned,
-		tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: a.Tier, body: a.Body, relay: a.RelayStep > 0,
+		tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: tier, effort: effort, profile: pick.Profile, body: a.Body, relay: a.RelayStep > 0,
 		since: a.Since, narrow: a.Since != "" && narrowSince(ctx, a.Repo, a.Since, pr.Head), // a round on the fix commits stays one
 		meta: &v1.RequestMeta{MutationId: why + ":" + a.Id + ":" + stuckID}})
 	if agent == nil {

@@ -17,12 +17,15 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -65,24 +68,32 @@ func (d *Daemon) relayStepsOf(r interface {
 	return out, nil
 }
 
-// openRelayStep refuses while a step of the relay is still collecting its answer.
-func openRelayStep(steps []*v1.Ask) error {
+// openRelayStep refuses while a step of the relay is still collecting its answer, and while one is queued for a hold
+// unless it is `mine` (the retry of that very step finds its own queued ask; any other call waits for it).
+func openRelayStep(steps []*v1.Ask, mine string) error {
 	for _, a := range steps {
-		if a.Status == v1.AskStatus_ASK_STATUS_OPEN {
+		switch a.Status {
+		case v1.AskStatus_ASK_STATUS_OPEN:
 			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 				"relay step %d of this PR is still collecting its answer (%s): its message comes when the reviewer has answered", a.RelayStep, a.Id))
+		case v1.AskStatus_ASK_STATUS_QUEUED:
+			if a.Id != mine {
+				return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+					"relay step %d of this PR is queued (ask %s): it waits for a reviewer that is held, starts when one frees, and its message comes then. Do not ask it again", a.RelayStep, a.Id))
+			}
 		}
 	}
 	return nil
 }
 
-// relayOpenStep reads the PR's relay steps and refuses while one is open.
-func (d *Daemon) relayOpenStep(r store.Reader, runID, pr string) error {
+// relayOpenStep reads the PR's relay steps and refuses while one is open (see openRelayStep; `mine` is the ask a retry
+// replays, "" for a call that is not its retry).
+func (d *Daemon) relayOpenStep(r store.Reader, runID, pr, mine string) error {
 	steps, err := d.relayStepsOf(r, runID, pr)
 	if err != nil {
 		return err
 	}
-	return openRelayStep(steps)
+	return openRelayStep(steps, mine)
 }
 
 // relayStep runs the next step of a PR's relay.
@@ -110,8 +121,18 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err != nil {
 		return nil, err
 	}
-	if err := openRelayStep(steps); err != nil {
+	mine := ""
+	if m.Meta.GetMutationId() != "" {
+		mine = askIDFor(actor, m.Meta)
+	}
+	if err := openRelayStep(steps, mine); err != nil {
 		return nil, err
+	}
+	// The retry of a step that was queued for a hold gets its queued ask back instead of counting the steps again.
+	if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
+		return nil, err
+	} else if q != nil && q.Id == mine && !queuedRun(ctx) {
+		return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{d.queuedNoteOf(q)}}), nil
 	}
 	var done []*v1.Ask // the steps that counted: finished with an answer
 	for _, a := range steps {
@@ -156,6 +177,17 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if cm.Tier == "" {
 		cm.Tier = "strong" // only for a slot entry that names a kind and no model: a named model needs no tier
 	}
+	// What this step is told and what it reviews from (step 3 reads the fix commits): set before a hold queues it, so
+	// the step starts the same way whenever it does.
+	note := ""
+	switch job.step {
+	case 1:
+	case 2:
+		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
+	default:
+		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
+		job.since = done[0].Head
+	}
 	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
 	off := d.freeModelsOff(r, top)
 	// The entries of this step's slot that already ran without a report: the step goes on to the next one.
@@ -182,6 +214,12 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if len(cands) > 0 {
 		pick, job.alts, job.skips = cands[0], cands[1:], why
 	}
+	if job.step >= 3 && pick.Kind != "" {
+		first := answeringPick(done[0])
+		if first.Kind == pick.Kind && first.Family == pick.Family {
+			job.reuse = done[0]
+		}
+	}
 	step := fmt.Sprintf("relay step %d", job.step)
 	if pick.Kind == "" && relayKey == "review.relay.security" && len(slot) > 0 && strings.HasPrefix(slot[0], "claude") && d.installed("claude") {
 		// A Claude step of a security-sensitive PR's relay on a host that has Claude: its slot's own fallback (agy) was
@@ -189,22 +227,14 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, d.holdSecurityStep(ctx, actor, pr, top, step, strings.Join(why, "; "), true)
 	}
 	if pick.Kind == "" {
+		// Every entry passed by because its model is held: the step waits in the queue for the hold instead of ending
+		// with no reviewer. A retry of the queue itself (queuedRun) reports the hold instead of queueing again.
+		if until := d.relayHoldEnd(why); !until.IsZero() && !queuedRun(ctx) {
+			return d.queueRelayStep(ctx, actor, m, pr, top, cm, job, body, until, n)
+		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"relay step %d: no entry of its slot (`%s`) can review now: %s. Wait, change the setting, or review it yourself",
 			job.step, relayKey, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
-	}
-	note := ""
-	switch job.step {
-	case 1:
-	case 2:
-		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
-	default:
-		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
-		first := answeringPick(done[0])
-		job.since = done[0].Head
-		if first.Kind == pick.Kind && first.Family == pick.Family {
-			job.reuse = done[0]
-		}
 	}
 	if af := author.family(); af != "" && pick.Family == af {
 		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `%s` names it, so it is used as a fresh session with its own context", job.step, pick.Family, relayKey))
@@ -225,6 +255,50 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	cm.Body = body
 	return d.reviewRoundOf(ctx, actor, cm, body, job)
+}
+
+// queuedHoldUntilRE finds a hold's end in a slot entry's refusal ("… is held until 2006-01-02T15:04:05Z", "all agy
+// strong models are held until …", "opencode is at its limit until …").
+var queuedHoldUntilRE = regexp.MustCompile(`(?:held|limit) until (\S+)$`)
+
+// relayHoldEnd is the soonest end of a hold among the reasons a relay's slot entries could not start, so the step waits
+// for it instead of ending with no reviewer. Zero when none was refused for a hold.
+func (d *Daemon) relayHoldEnd(why []string) time.Time {
+	var out time.Time
+	for _, w := range why {
+		m := queuedHoldUntilRE.FindStringSubmatch(w)
+		if m == nil {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, m[1])
+		if err != nil || !t.After(d.now()) || (!out.IsZero() && !t.Before(out)) {
+			continue
+		}
+		out = t
+	}
+	return out
+}
+
+// queueRelayStep stores a relay step that cannot start because its slot's models are held as QUEUED, to be started when
+// the hold ends (or the wait is over): the caller is told, and a retry of the call returns that queued step.
+// `until` is the hold's end, capped by `review.wait_room` (plus a minute) so a long hold hands the step back instead of
+// waiting for it.
+func (d *Daemon) queueRelayStep(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, pr *prInfo, top string, cm *v1.AskRequest,
+	job *relayJob, body string, until time.Time, done int) (*connect.Response[v1.AskResponse], error) {
+	now := d.now()
+	if maxWait, err := d.secondsSetting(ctx, "review.wait_room"); err == nil && maxWait > 0 {
+		if cap := now.Add(maxWait + time.Minute); cap.Before(until) {
+			until = cap
+		}
+	}
+	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
+		Kind: v1.AskKind_ASK_KIND_REVIEW, Status: v1.AskStatus_ASK_STATUS_OPEN, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
+		Head: pr.Head, Since: job.since, Size: cm.Size, Tier: cm.Tier, Body: body, Collected: true, Round: int32(done + 1),
+		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now), Deadline: timestamppb.New(until),
+		RelayStep: int32(job.step), RelayOf: job.of}
+	return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
+		return d.workerCeiling(r, actor, m.Meta, pr, cm.Size, true, false)
+	})
 }
 
 // answeringPick is the reviewer of an ask's first member that answered: its CLI and the model it ran on.
@@ -300,24 +374,19 @@ func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, fa
 func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
 	for _, e := range slot {
 		k, model := splitSlot(e)
-		if !d.installed(k) {
+		if !profileEntry(k, model) && !d.installed(k) {
 			why = append(why, k+" is not installed")
 			continue
 		}
-		if slices.ContainsFunc(failed, func(f reviewerPick) bool {
-			return f.Kind == k && (model == "" || f.Model == model || f.Family == modelFamily(k, model))
-		}) {
-			why = append(why, e+" already ran in this step without a report")
-			continue
-		}
-		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
-		// (the fallback a security relay's Claude step has is agy's Hydrogen).
-		if err := d.reserveCheck(r, runID, k, model, "", "a relay reviewer in "+top, true); err != nil {
-			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
-			continue
-		}
 		var p reviewerPick
-		if model != "" {
+		if profileEntry(k, model) {
+			var w string
+			if p, w = d.profilePick(r, k, orDefault(model, k), top, off); w != "" {
+				why = append(why, w)
+				continue
+			}
+			k, model = p.Kind, p.Model
+		} else if model != "" {
 			var w string
 			if p, w = d.pinnedPick(r, k, model, top, off); w != "" {
 				why = append(why, w)
@@ -334,6 +403,18 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 			if p, ok = d.resolvePick(r, k, tier, top, off, map[string]bool{}, reviewerAuthor{}); !ok {
 				continue
 			}
+		}
+		if slices.ContainsFunc(failed, func(f reviewerPick) bool {
+			return f.Kind == k && (model == "" || f.Model == model || f.Family == p.Family)
+		}) {
+			why = append(why, e+" already ran in this step without a report")
+			continue
+		}
+		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
+		// (the fallback a security relay's Claude step has is agy's Hydrogen).
+		if err := d.reserveCheck(r, runID, k, model, "", "a relay reviewer in "+top, true); err != nil {
+			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
+			continue
 		}
 		if len(why) > 0 {
 			notes = append(notes, "relay slot: "+strings.Join(why, "; ")+": takes "+e)

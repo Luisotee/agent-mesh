@@ -88,6 +88,8 @@ import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
+import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldRequest
+import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldResponse
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
@@ -164,7 +166,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -375,6 +377,13 @@ interface MeshApi {
     suspend fun holdPullRequest(url: String, release: Boolean): List<PullRequest>
 
     suspend fun getUsage(refresh: Boolean = false): GetUsageResponse
+
+    /**
+     * Lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: [kind] is the agent
+     * kind ("claude", "agy", "opencode" or "copilot") and [model] the model id, a provider group or "*" for every model of
+     * the kind; empty lifts every hold of the kind. A device's call: an agent cannot lift its own limit.
+     */
+    suspend fun clearModelHold(kind: String, model: String = ""): ClearModelHoldResponse = ClearModelHoldResponse.getDefaultInstance()
 
 
     /**
@@ -709,6 +718,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.holdPullRequest(HoldPullRequestRequest.newBuilder().setMeta(newMeta()).setUrl(url).setRelease(release).build()).ok().pullRequestsList
 
     override suspend fun getUsage(refresh: Boolean): GetUsageResponse = service.getUsage(GetUsageRequest.newBuilder().setRefresh(refresh).build()).ok()
+
+    override suspend fun clearModelHold(kind: String, model: String): ClearModelHoldResponse =
+        service.clearModelHold(ClearModelHoldRequest.newBuilder().setMeta(newMeta()).setKind(kind).setModel(model).build()).ok()
 
 
     override suspend fun setMode(mode: String, runId: String, repo: String): SetModeResponse =

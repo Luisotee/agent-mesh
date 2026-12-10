@@ -36,6 +36,8 @@ public  final class Ask extends
     context_ = "";
     relayOf_ = "";
     queuedRequest_ = com.google.protobuf.ByteString.EMPTY;
+    peerRequest_ = com.google.protobuf.ByteString.EMPTY;
+    askerRole_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1521,6 +1523,120 @@ public  final class Ask extends
   private void clearQueuedRequest() {
 
     queuedRequest_ = getDefaultInstance().getQueuedRequest();
+  }
+
+  public static final int PEER_REQUEST_FIELD_NUMBER = 29;
+  private com.google.protobuf.ByteString peerRequest_;
+  /**
+   * <pre>
+   * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+   * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+   * </pre>
+   *
+   * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+   * @return The peerRequest.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getPeerRequest() {
+    return peerRequest_;
+  }
+  /**
+   * <pre>
+   * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+   * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+   * </pre>
+   *
+   * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+   * @param value The peerRequest to set.
+   */
+  private void setPeerRequest(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  
+    peerRequest_ = value;
+  }
+  /**
+   * <pre>
+   * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+   * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+   * </pre>
+   *
+   * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+   */
+  private void clearPeerRequest() {
+
+    peerRequest_ = getDefaultInstance().getPeerRequest();
+  }
+
+  public static final int ASKER_ROLE_FIELD_NUMBER = 30;
+  private java.lang.String askerRole_;
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  @java.lang.Override
+  public java.lang.String getAskerRole() {
+    return askerRole_;
+  }
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskerRoleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(askerRole_);
+  }
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @param value The askerRole to set.
+   */
+  private void setAskerRole(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    askerRole_ = value;
+  }
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   */
+  private void clearAskerRole() {
+
+    askerRole_ = getDefaultInstance().getAskerRole();
+  }
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @param value The bytes for askerRole to set.
+   */
+  private void setAskerRoleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    askerRole_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Ask parseFrom(
@@ -3178,6 +3294,123 @@ public  final class Ask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+     * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+     * </pre>
+     *
+     * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+     * @return The peerRequest.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getPeerRequest() {
+      return instance.getPeerRequest();
+    }
+    /**
+     * <pre>
+     * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+     * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+     * </pre>
+     *
+     * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+     * @param value The peerRequest to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPeerRequest(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPeerRequest(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+     * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+     * </pre>
+     *
+     * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPeerRequest() {
+      copyOnWrite();
+      instance.clearPeerRequest();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+     * replacement answers the same way.
+     * </pre>
+     *
+     * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+     * @return The askerRole.
+     */
+    @java.lang.Override
+    public java.lang.String getAskerRole() {
+      return instance.getAskerRole();
+    }
+    /**
+     * <pre>
+     * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+     * replacement answers the same way.
+     * </pre>
+     *
+     * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+     * @return The bytes for askerRole.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskerRoleBytes() {
+      return instance.getAskerRoleBytes();
+    }
+    /**
+     * <pre>
+     * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+     * replacement answers the same way.
+     * </pre>
+     *
+     * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+     * @param value The askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRole(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAskerRole(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+     * replacement answers the same way.
+     * </pre>
+     *
+     * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAskerRole() {
+      copyOnWrite();
+      instance.clearAskerRole();
+      return this;
+    }
+    /**
+     * <pre>
+     * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+     * replacement answers the same way.
+     * </pre>
+     *
+     * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+     * @param value The bytes for askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRoleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskerRoleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Ask)
   }
   @java.lang.Override
@@ -3225,13 +3458,15 @@ public  final class Ask extends
             "relayOf_",
             "security_",
             "queuedRequest_",
+            "peerRequest_",
+            "askerRole_",
           };
           java.lang.String info =
-              "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b" +
               "\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004" +
               "\u0013\u001b\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018" +
-              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n";
+              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n\u001d\n\u001e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

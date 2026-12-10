@@ -388,4 +388,37 @@ public interface AskOrBuilder extends
    * @return The queuedRequest.
    */
   com.google.protobuf.ByteString getQueuedRequest();
+
+  /**
+   * <pre>
+   * A peers ask's request (an encoded AskRequest), kept so a stuck asker's place is taken by one started with the
+   * same spec: its question kind, profile, tier, kind, model, effort and `--no-refresh`. Unset for other asks.
+   * </pre>
+   *
+   * <code>bytes peer_request = 29 [json_name = "peerRequest"];</code>
+   * @return The peerRequest.
+   */
+  com.google.protobuf.ByteString getPeerRequest();
+
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  java.lang.String getAskerRole();
+  /**
+   * <pre>
+   * The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
+   * replacement answers the same way.
+   * </pre>
+   *
+   * <code>string asker_role = 30 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  com.google.protobuf.ByteString
+      getAskerRoleBytes();
 }

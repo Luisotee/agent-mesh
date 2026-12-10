@@ -122,7 +122,8 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	if err != nil || a == nil {
 		return nil, false, err
 	}
-	if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
+	replaceable := a.Kind == v1.AskKind_ASK_KIND_REVIEW || a.Kind == v1.AskKind_ASK_KIND_PEERS && len(a.PeerRequest) > 0
+	if replaceable && !a.Starting && replacedIn(a) < stuckReplacements {
 		// Another reviewer takes the place of one that exited, or that ended a turn without reporting and again after the
 		// nudge (a free model that returns an empty turn at the moment it should write its report): marked here (the member
 		// stays pending, so the round is not finished under it), done by replaceStuckReviewers, which settles it `lost`

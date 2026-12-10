@@ -72,14 +72,30 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 			if now.Sub(since) < soft {
 				continue
 			}
-			if _, done := d.reviewNudged.LoadOrStore(ask.Id+"/"+ag.Id, true); done {
+			if nudgedAlready(r, ag, since) {
 				continue
 			}
-			if !d.nudgeReviewer(ctx, ask.Id, ag.Id, soft, peers) {
-				d.reviewNudged.Delete(ask.Id + "/" + ag.Id) // the write failed: the next pass tries again
-			}
+			d.nudgeReviewer(ctx, ask.Id, ag.Id, soft, peers)
 		}
 	}
+}
+
+// nudgedAlready reports whether the reviewer was asked for its findings since it started on this ask: the nudge is
+// a stored info to it, so the daemon's restart keeps the once-only promise.
+func nudgedAlready(r store.Reader, a *v1.Agent, since time.Time) bool {
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return false
+	}
+	for _, m := range msgs {
+		if m.ToId != a.Id || m.CreatedAt == nil || m.CreatedAt.AsTime().Before(since) {
+			continue
+		}
+		if m.Type == v1.MessageType_MESSAGE_TYPE_INFO && (m.Body == nudgeText || m.Body == nudgePeerText) {
+			return true
+		}
+	}
+	return false
 }
 
 // nudgeReviewer reports whether it is done with this reviewer (told, or nothing left to tell); false means try again.
