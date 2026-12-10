@@ -1887,7 +1887,11 @@ type Message struct {
 	// answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.
 	Queued bool `protobuf:"varint,14,opt,name=queued,proto3" json:"queued,omitempty"`
 	// Why it waits, or why it was dropped: "waiting for <host>", or the error that made it undeliverable.
-	QueuedReason  string `protobuf:"bytes,15,opt,name=queued_reason,json=queuedReason,proto3" json:"queued_reason,omitempty"`
+	QueuedReason string `protobuf:"bytes,15,opt,name=queued_reason,json=queuedReason,proto3" json:"queued_reason,omitempty"`
+	// A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+	// pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+	FromHostId    string `protobuf:"bytes,16,opt,name=from_host_id,json=fromHostId,proto3" json:"from_host_id,omitempty"`
+	FromHostName  string `protobuf:"bytes,17,opt,name=from_host_name,json=fromHostName,proto3" json:"from_host_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2023,6 +2027,20 @@ func (x *Message) GetQueued() bool {
 func (x *Message) GetQueuedReason() string {
 	if x != nil {
 		return x.QueuedReason
+	}
+	return ""
+}
+
+func (x *Message) GetFromHostId() string {
+	if x != nil {
+		return x.FromHostId
+	}
+	return ""
+}
+
+func (x *Message) GetFromHostName() string {
+	if x != nil {
+		return x.FromHostName
 	}
 	return ""
 }
@@ -6104,7 +6122,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12=\n" +
 	"\frequested_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x126\n" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
-	"\x05fresh\x18\t \x01(\bR\x05fresh\"\x9e\x04\n" +
+	"\x05fresh\x18\t \x01(\bR\x05fresh\"\xe6\x04\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6123,7 +6141,10 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x02re\x18\f \x01(\tR\x02re\x12\x1b\n" +
 	"\tremote_id\x18\r \x01(\tR\bremoteId\x12\x16\n" +
 	"\x06queued\x18\x0e \x01(\bR\x06queued\x12#\n" +
-	"\rqueued_reason\x18\x0f \x01(\tR\fqueuedReason\":\n" +
+	"\rqueued_reason\x18\x0f \x01(\tR\fqueuedReason\x12 \n" +
+	"\ffrom_host_id\x18\x10 \x01(\tR\n" +
+	"fromHostId\x12$\n" +
+	"\x0efrom_host_name\x18\x11 \x01(\tR\ffromHostName\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

@@ -502,6 +502,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		return connect.NewResponse(out), nil
 	}
+	// A message to a run on a paired host (`<host>/<ref>`), or the answer to one that wrote here, crosses hosts.
+	if out, done, err := d.crossHostSend(ctx, req.Msg); done {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
 		if res, done, err := d.holdTask(ctx, req); done {

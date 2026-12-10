@@ -243,7 +243,7 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 	} else {
 		d.log.Warn("no redeem key: this link can't be retried if its answer is lost", "err", kerr)
 	}
-	agent, err := remote.Redeem(ctx, route, p.Token, redeemID)
+	agent, err := remote.Redeem(ctx, route, p.Token, redeemID, d.daemonID, d.hostName)
 	if err != nil {
 		if strings.Contains(err.Error(), "pairing token already used") {
 			// The link was redeemed before, and not by a try from here the host could answer again: by someone else, a

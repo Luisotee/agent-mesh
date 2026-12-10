@@ -345,6 +345,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  Deliver a message into another run on this paired host, for an agent there that another paired host leads:
+   *  the caller's HOST link says who it is, and its vouch names the agent that wrote. Only a HOST token may call
+   *  this; the daemon is its caller (a run's lead sends `mesh send <host>/<ref>`, not this).
+   */
+  override suspend fun sendCrossRun(request: SendCrossRunRequest, headers: Headers): ResponseMessage<SendCrossRunResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SendCrossRun",
+      dev.agentmesh.gen.agentmesh.v1.SendCrossRunRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SendCrossRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
    *  own run's.
    */

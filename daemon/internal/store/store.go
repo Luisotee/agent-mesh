@@ -793,6 +793,10 @@ type TokenRecord struct {
 	RunID     string
 	// Owned: a HOST token whose host the user owns (it may use the knowledge store). Read at every call.
 	Owned bool
+	// PeerDaemonID and PeerName: for a HOST token, the daemon on the other end of the link, as it gave them when
+	// it redeemed the pairing. A pairing made before this was recorded has neither (it is asked to re-pair).
+	PeerDaemonID string
+	PeerName     string
 }
 
 // PutToken stores a token's hash. A token of an agent class names its run: without one it would read every run.
@@ -804,8 +808,10 @@ func (t *Tx) PutToken(hash string, rec TokenRecord) error {
 			return errors.New("a token for an agent needs a run id")
 		}
 	}
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO tokens (hash, class, subject_id, name, run_id, created_at, owned)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, hash, int32(rec.Class), rec.SubjectID, rec.Name, rec.RunID, nanos(t.now), boolInt(rec.Owned))
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO tokens (hash, class, subject_id, name, run_id, created_at, owned,
+		peer_daemon_id, peer_name)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, hash, int32(rec.Class), rec.SubjectID, rec.Name, rec.RunID, nanos(t.now),
+		boolInt(rec.Owned), rec.PeerDaemonID, rec.PeerName)
 	return err
 }
 
@@ -836,6 +842,19 @@ func (r Reader) HostOwned(subjectID string) (bool, error) {
 	return n > 0, err
 }
 
+// HostPeer returns what the pairing recorded about the host behind this subject's live HOST token: whether the
+// user owns it, and the daemon id and name it gave at redeem. ErrNotFound when there is no live HOST token.
+func (r Reader) HostPeer(subjectID string) (owned bool, daemonID, name string, err error) {
+	var own int
+	err = r.q.QueryRowContext(r.ctx, `SELECT owned, peer_daemon_id, peer_name FROM tokens
+		WHERE subject_id = ? AND class = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+		subjectID, int32(v1.ActorClass_ACTOR_CLASS_HOST)).Scan(&own, &daemonID, &name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, "", "", ErrNotFound
+	}
+	return own == 1, daemonID, name, err
+}
+
 // RevokeTokens revokes every token of a subject.
 func (t *Tx) RevokeTokens(subjectID string) error {
 	_, err := t.tx.ExecContext(t.ctx, `UPDATE tokens SET revoked_at = ? WHERE subject_id = ? AND revoked_at IS NULL`,
@@ -862,8 +881,9 @@ func (r Reader) TokenKnown(hash string) (bool, error) {
 func (r Reader) Token(hash string) (TokenRecord, error) {
 	var rec TokenRecord
 	var class int32
-	err := r.q.QueryRowContext(r.ctx, `SELECT class, subject_id, name, run_id FROM tokens
-		WHERE hash = ? AND revoked_at IS NULL`, hash).Scan(&class, &rec.SubjectID, &rec.Name, &rec.RunID)
+	err := r.q.QueryRowContext(r.ctx, `SELECT class, subject_id, name, run_id, peer_daemon_id, peer_name FROM tokens
+		WHERE hash = ? AND revoked_at IS NULL`, hash).Scan(&class, &rec.SubjectID, &rec.Name, &rec.RunID,
+		&rec.PeerDaemonID, &rec.PeerName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return rec, ErrNotFound
 	}
@@ -983,6 +1003,9 @@ type PairingRecord struct {
 	// the retries with that id that were given a fresh device token.
 	RedeemHash string
 	Redeems    int
+	// PeerDaemonID and PeerName: for a HOST link, the daemon on the other end as it gave them when it redeemed.
+	PeerDaemonID string
+	PeerName     string
 }
 
 // PutPairing stores a one-time pairing token hash.
@@ -994,9 +1017,11 @@ func (t *Tx) PutPairing(rec PairingRecord) error {
 	if by == nil {
 		by = []byte{}
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pairings (hash, id, name, class, created_at, expires_at, device_id, mutation_id, created_by, owned)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rec.Hash, rec.ID, rec.Name, int32(rec.Class), nanos(rec.CreatedAt), nanos(rec.ExpiresAt), rec.DeviceID, rec.MutationID, by, boolInt(rec.Owned))
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pairings (hash, id, name, class, created_at, expires_at, device_id, mutation_id, created_by, owned,
+		peer_daemon_id, peer_name)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.Hash, rec.ID, rec.Name, int32(rec.Class), nanos(rec.CreatedAt), nanos(rec.ExpiresAt), rec.DeviceID, rec.MutationID, by, boolInt(rec.Owned),
+		rec.PeerDaemonID, rec.PeerName)
 	return err
 }
 
@@ -1036,9 +1061,9 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 	var by []byte
 	var owned int
 	err := r.q.QueryRowContext(r.ctx, `SELECT hash, id, name, class, created_at, expires_at, used_at, device_id, mutation_id, created_by, owned,
-		redeem_hash, redeems FROM pairings WHERE hash = ?`, hash).
+		redeem_hash, redeems, peer_daemon_id, peer_name FROM pairings WHERE hash = ?`, hash).
 		Scan(&rec.Hash, &rec.ID, &rec.Name, &class, &created, &expires, &used, &rec.DeviceID, &rec.MutationID, &by, &owned,
-			&rec.RedeemHash, &rec.Redeems)
+			&rec.RedeemHash, &rec.Redeems, &rec.PeerDaemonID, &rec.PeerName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return rec, ErrNotFound
 	}
@@ -1066,10 +1091,12 @@ func (t *Tx) CancelPairing(hash string) error {
 	return err
 }
 
-// MarkPairingUsed marks a pairing token as redeemed by deviceID, keeping the hash of the redeem id it came with.
-func (t *Tx) MarkPairingUsed(hash, deviceID, redeemHash string) error {
-	res, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET used_at = ?, device_id = ?, redeem_hash = ? WHERE hash = ? AND used_at IS NULL`,
-		nanos(t.now), deviceID, redeemHash, hash)
+// MarkPairingUsed marks a pairing token as redeemed by deviceID, keeping the hash of the redeem id it came with and,
+// for a host link, who redeemed it.
+func (t *Tx) MarkPairingUsed(hash, deviceID, redeemHash, peerDaemonID, peerName string) error {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET used_at = ?, device_id = ?, redeem_hash = ?,
+		peer_daemon_id = ?, peer_name = ? WHERE hash = ? AND used_at IS NULL`,
+		nanos(t.now), deviceID, redeemHash, peerDaemonID, peerName, hash)
 	if err != nil {
 		return err
 	}

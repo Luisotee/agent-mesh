@@ -242,4 +242,38 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getQueuedReasonBytes();
+
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @return The fromHostId.
+   */
+  java.lang.String getFromHostId();
+  /**
+   * <pre>
+   * A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
+   * pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
+   * </pre>
+   *
+   * <code>string from_host_id = 16 [json_name = "fromHostId"];</code>
+   * @return The bytes for fromHostId.
+   */
+  com.google.protobuf.ByteString
+      getFromHostIdBytes();
+
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @return The fromHostName.
+   */
+  java.lang.String getFromHostName();
+  /**
+   * <code>string from_host_name = 17 [json_name = "fromHostName"];</code>
+   * @return The bytes for fromHostName.
+   */
+  com.google.protobuf.ByteString
+      getFromHostNameBytes();
 }
