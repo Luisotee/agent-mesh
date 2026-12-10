@@ -163,7 +163,7 @@ OpenCode agent gets instead, through `OPENCODE_CONFIG_CONTENT` and its env:
 
 | Claude | OpenCode |
 |---|---|
-| `--plugin-dir <share>` (the skills) | `skills.paths` at the share's `skills/`, per launch; the delegate family denied through `permission.skill` for every role but a root |
+| `--plugin-dir <share>` (the skills) | `skills.paths` at the share's `skills/`, per launch, plus the root-only plugin's `skills/` for a root alone (the delegate family) |
 | `--mcp-config` (`claude.mcp`, `claude.mcp_keep`, the spawn's `mcp`) | the same file, inlined as OpenCode's `mcp` map; the lease covers its unnamed repo servers (the user's own OpenCode config still loads its servers: `TODO.md`) |
 | the read-only/planning deny list (`--disallowedTools`, `PreToolUse`) | `OPENCODE_PERMISSION` (edit, a read-only bash list, publish commands), the guard plugins, and `--auto` under `skip_permissions` |
 | plan mode (`plan_mode.claude`, `ExitPlanMode`) | `plan_mode.opencode`: the mesh's plan agent per model; the plan report is `mesh send --type plan` (no `ExitPlanMode`) |
