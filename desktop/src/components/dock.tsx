@@ -107,7 +107,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
         className="absolute inset-0 rounded-lg outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 p-2.5 [&_button]:pointer-events-auto">
-        <CardTitle tile={tile} reserve="pr-10 coarse:pr-20" onOpen={() => app.selectAgent(tile.hostId, a.id)} />
+        <CardTitle tile={tile} reserve="pr-10 coarse:pr-24" onOpen={() => app.selectAgent(tile.hostId, a.id)} />
         <CardStage tile={tile} workers={workers} />
         <CardProgress tile={tile} host={host} />
         <CardFoot tile={tile} many={many} />
@@ -118,7 +118,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
           type="button"
           aria-label={`Pin ${a.name} as a split`}
           onClick={() => app.pinSplit(tile.hostId, a.id)}
-          className="absolute top-1 right-7 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:grid coarse:size-8"
+          className="absolute top-1 right-7 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:right-11 coarse:grid coarse:size-10"
         >
           <Columns2 className="size-3" />
         </button>
@@ -128,7 +128,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
           type="button"
           aria-label={`Dismiss ${a.name} from the dock`}
           onClick={() => app.dismissTile(tile.hostId, a.id)}
-          className="absolute top-1 right-1 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:grid coarse:size-8"
+          className="absolute top-1 right-1 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:grid coarse:size-10"
         >
           <X className="size-3" />
         </button>

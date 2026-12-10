@@ -11,8 +11,8 @@ export function useKeyboardInset(): void {
     if (!vv) return
     const root = document.documentElement
     const set = () => {
-      // A pinch zoom changes the visual viewport too: only a shrink from the bottom is a keyboard.
-      const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      // A pinch zoom shrinks the visual viewport too, and is no keyboard: while zoomed there is no inset.
+      const gap = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
       root.style.setProperty('--keyboard-inset', gap > 80 ? `${gap}px` : '0px')
     }
     set()
