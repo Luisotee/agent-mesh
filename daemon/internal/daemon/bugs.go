@@ -125,7 +125,13 @@ var (
 	// patterns, so the foreign URL is redacted. A match glued to a longer name (`.../agent-mesh-private`,
 	// `.../agent-mesh.evil.example`) is not the project's URL: it stays for the patterns (checked where it
 	// is hidden, since RE2 has no lookahead).
-	bugAllowRepoURLRE = regexp.MustCompile(`(?i)https://github\.com/Luisotee/agent-mesh(?:\.git)?(?:/(?:issues|pull|blob|tree|commit)(?:/[A-Za-z0-9_.\-/]*)?)?`)
+	// The match must start at the text start or after whitespace or an opener (quote, backtick,
+	// bracket, paren, brace, `<`): notably not after `=`, `/`, `?`, `&` or `:`, so an allowlisted
+	// URL embedded in a foreign one (`https://evil.example/?x=https://github.com/Luisotee/agent-mesh`)
+	// is not allowlisted and the whole foreign URL redacts as one. The one boundary char is consumed
+	// (RE2 has no lookbehind) and kept where the match is hidden. A match glued to a longer name
+	// stays for the patterns via bugGlued, the right-side bound.
+	bugAllowRepoURLRE = regexp.MustCompile(`(?i)(^|[\s"'` + "`" + `({\[<])https://github\.com/Luisotee/agent-mesh(?:\.git)?(?:/(?:issues|pull|blob|tree|commit)(?:/[A-Za-z0-9_.\-/]*)?)?`)
 	// A rendered placeholder (`&lt;repo>`): blanked before the final blocked check, so a known
 	// name equal to a placeholder word (`repo`, `host`) does not block every report.
 	bugPlaceholderRE = regexp.MustCompile(`&lt;[a-z]+>`)
@@ -233,18 +239,23 @@ func bugGlued(text string, end int) bool {
 }
 
 // bugUnallow removes the allowlisted repo URL spans that are not glued to a longer name.
+// The leading boundary char the pattern consumes is kept; only the URL itself is cut.
 func bugUnallow(text string) string {
-	idx := bugAllowRepoURLRE.FindAllStringIndex(text, -1)
+	idx := bugAllowRepoURLRE.FindAllStringSubmatchIndex(text, -1)
 	if len(idx) == 0 {
 		return text
 	}
 	var b strings.Builder
 	prev := 0
 	for _, loc := range idx {
+		inner := loc[3] // end of the leading-boundary group: the URL starts here
+		if inner < loc[0] {
+			inner = loc[0]
+		}
 		if bugGlued(text, loc[1]) {
 			continue
 		}
-		b.WriteString(text[prev:loc[0]])
+		b.WriteString(text[prev:inner])
 		prev = loc[1]
 	}
 	b.WriteString(text[prev:])
@@ -604,19 +615,23 @@ func (s *bugScrub) clean(text string, max int) string {
 	// `.../agent-mesh.evil.example`) is not the project's URL: it stays for the patterns.
 	var allowed []string
 	hideAllowed := func(text string) string {
-		idx := bugAllowRepoURLRE.FindAllStringIndex(text, -1)
+		idx := bugAllowRepoURLRE.FindAllStringSubmatchIndex(text, -1)
 		if len(idx) == 0 {
 			return text
 		}
 		var b strings.Builder
 		prev := 0
 		for _, loc := range idx {
+			inner := loc[3] // end of the leading-boundary group: the URL starts here
+			if inner < loc[0] {
+				inner = loc[0]
+			}
 			end := loc[1]
 			if bugGlued(text, end) {
 				continue
 			}
-			allowed = append(allowed, text[loc[0]:end])
-			b.WriteString(text[prev:loc[0]])
+			allowed = append(allowed, text[inner:end])
+			b.WriteString(text[prev:inner])
 			b.WriteString("\x00allow" + strconv.Itoa(len(allowed)-1) + "\x00")
 			prev = end
 		}
