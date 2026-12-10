@@ -10,7 +10,7 @@ One **mode** (`budget`, `balanced`, `quality`: `mesh mode`, per run, per repo or
 
 ## Reaching this host from your devices
 
-A host reaches its apps and the web client through agent-mesh's hosted relay by default, with nothing to set up: the pairing link already names it. The relay carries only the tunnel, with the traffic TLS-encrypted and pinned inside it, so it can't read what passes; what it does see is connection metadata, and nothing is stored. [`relay.md`](relay.md#the-hosted-relay) says how to turn it off (`relay.hosted`) or point the host at a relay of your own (`relay.url`, `relay.tcp`), which is also how to self-host one. Those settings are host-only: a paired app can't move the host onto another relay.
+A host reaches its apps and the web client through agent-mesh's hosted relay by default, with nothing to set up: the pairing link already names it. The relay carries only the tunnel, with the traffic TLS-encrypted and pinned inside it, so it can't read what passes; what it does see is connection metadata, and nothing is stored ([relay-privacy.md](relay-privacy.md)). [`relay.md`](relay.md#the-hosted-relay) says how to turn it off (`relay.hosted`) or point the host at a relay of your own (`relay.url`, `relay.tcp`), which is also how to self-host one ([self-hosting.md](self-hosting.md)). Those settings are host-only: a paired app can't move the host onto another relay.
 
 ## What it costs
 

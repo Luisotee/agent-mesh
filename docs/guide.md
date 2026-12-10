@@ -1,6 +1,6 @@
 # User guide
 
-What you can ask agent-mesh for, and the apps. The short version is in the [README](../README.md); settings, costs and privacy are in [configuration.md](configuration.md).
+What you can ask agent-mesh for, and the apps. The short version is in the [README](../README.md); settings and costs are in [configuration.md](configuration.md), and the hosted relay's privacy in [relay-privacy.md](relay-privacy.md).
 
 ## Ways to use it
 
@@ -118,7 +118,7 @@ Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server 
 ## More than one machine
 
 - **Remote workers:** `mesh pair --for-host` on one machine and `mesh host add <link>` on another link them, and a run led on the first can start a worker on the second (`mesh spawn --host`): it runs there with that machine's repos, CLIs and checks, and shows up as an agent in your run. A spawn whose answer was lost finds the run it already made, and a guest run whose leading host is gone, or that nobody touched for `hosts.guest_run_stale_hours` (72 hours; 0 off), is closed where it runs.
-- **Apps:** pair a desktop or a phone with a QR code or a link (`mesh pair`); every device has its own token and can be revoked (`mesh devices`, `mesh revoke-device`). A host with no open port is reached through a self-hosted relay ([`relay.md`](relay.md)) or the daemon's built-in Tailscale node (`meshd --tailscale`).
+- **Apps:** pair a desktop or a phone with a QR code or a link (`mesh pair`); every device has its own token and can be revoked (`mesh devices`, `mesh revoke-device`). A host with no open port is reached through the hosted relay with nothing to set up ([`relay.md`](relay.md)), through your own relay or the daemon's built-in Tailscale node (`meshd --tailscale`); what the hosted relay sees, and how to run your own, is in [`relay-privacy.md`](relay-privacy.md) and [`self-hosting.md`](self-hosting.md).
 - **Knowledge store:** your hosts, notes and secrets live on one home machine and the others use them over the link you mark as yours.
 
 **A way back in.** `mesh ssh` signs its login at your home server through the relay, so an agent that stops the home or breaks the relay would cut the connection it needs to undo that. `mesh break-glass add --host <host>` puts a key of this machine on that host, proves it logs in, and keeps it as a fallback used only when the home can't be reached (you get a notice when it is). Until one logs in, `mesh ssh` refuses a command that stops, restarts or masks agent-mesh on that host, or powers it off, and says how to add one. Pairing a device also survives a lost reply: if the answer to a pairing link never arrived, the same device can redeem it again, and nobody else can.
@@ -135,7 +135,7 @@ Beyond the run's pipeline and the live dock (the [README](../README.md) shows bo
 
 ## In a browser
 
-The daemon serves the same app to a browser, so Electron is optional: open `http://127.0.0.1:47600` on the machine that runs meshd (from Windows too, when meshd runs in WSL with mirrored networking), sign in once with the link `mesh pair --web` prints (or the desktop's Pair a device screen, "Sign in a browser"), and the page works like the desktop app, minus the tray, the update check and the local-daemon scan. It talks only to your own daemon, from the origin it came from; the browser stays signed in until you revoke it in the Paired devices list. It is an installable app too (Chrome and Edge's install button or the palette's "Install as an app"; on iPhone and iPad, Share › Add to Home Screen) and has a tablet layout (the sidebar a strip of icons, the side panel a sheet) and a phone one (the sidebar a drawer, one pane, a key bar for the terminal). A phone reaches the page only where the page's address is reachable from it: meshd's loopback address is not, so that waits on a remote origin. See [the daemon README](../daemon/README.md#web-client).
+The daemon serves the same app to a browser, so Electron is optional: open `http://127.0.0.1:47600` on the machine that runs meshd (from Windows too, when meshd runs in WSL with mirrored networking), sign in once with the link `mesh pair --web` prints (or the desktop's Pair a device screen, "Sign in a browser"), and the page works like the desktop app, minus the tray, the update check and the local-daemon scan. It talks only to your own daemon, from the origin it came from; the browser stays signed in until you revoke it in the Paired devices list. It is an installable app too (Chrome and Edge's install button or the palette's "Install as an app"; on iPhone and iPad, Share › Add to Home Screen) and has a tablet layout (the sidebar a strip of icons, the side panel a sheet) and a phone one (the sidebar a drawer, one pane, a key bar for the terminal). A phone reaches the page only where the page's address is reachable from it: meshd's loopback address is not. For another machine, a browser signs in through the relay: the hosted page, or your own build behind HTTPS ([`self-hosting.md`](self-hosting.md)). See [the daemon README](../daemon/README.md#web-client).
 
 ## Plugins
 
@@ -143,7 +143,7 @@ A declarative plugin is a folder with a `plugin.json` that ships skills, and not
 
 ## The apps
 
-The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; a self-hosted relay (`docs/relay.md`) reaches a host that has no open port.
+The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; the hosted relay reaches a host that has no open port with nothing to set up, and your own relay or Tailscale works the same ([`relay.md`](relay.md), [`self-hosting.md`](self-hosting.md)).
 
 - **The run as a pipeline:** the side panel shows each worker's road to a merged PR (Plan, Build, Review, Checks, Merged) and what it does now, with the run's mode and what it used of each subscription.
 - **The live dock:** a card per working agent, tinted by its stage, the most urgent first; what waits on you (a plan, a question, a permission) carries a "Needs you" pill.

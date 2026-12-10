@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -139,6 +140,17 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
                 "On the host, run mesh pair (or open Pair a device in the desktop app). Scan its QR code, or paste the agentmesh://pair link.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(
+                "By default this app reaches the host through agent-mesh's hosted relay: end-to-end encrypted, nothing stored, short logs; it can see IPs, timing and volume.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("relay-notice"),
+            )
+            val uriHandler = LocalUriHandler.current
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { uriHandler.openUri("https://github.com/Luisotee/agent-mesh/blob/main/docs/relay-privacy.md") }) { Text("Privacy") }
+                TextButton(onClick = { uriHandler.openUri("https://github.com/Luisotee/agent-mesh/blob/main/docs/self-hosting.md") }) { Text("Self-host it") }
+            }
             OutlinedButton(onClick = ::scan, Modifier.fillMaxWidth().testTag("scan"), enabled = !busy) { Text("Scan the QR code") }
             cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedTextField(
