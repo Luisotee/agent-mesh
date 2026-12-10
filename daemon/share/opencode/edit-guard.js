@@ -15,9 +15,26 @@
 // committed), but a `cd` through a link and then `..` is read as text. A read-only or planning agent loads
 // readonly-guard.js instead, which refuses every redirect.
 import { lstatSync, readlinkSync } from "node:fs"
+// On Windows (OpenCode pinned to Git Bash, or its PowerShell) a path comes as `C:\x`, `C:/x` or Git Bash's `/c/x`:
+// the guard reads every one as `/c/x` and compares paths case-blind, as Windows does; fsPath turns it back for node's
+// fs calls (node reads `/c/x` as `\c\x` on the current drive).
+const WIN = process.platform === "win32"
+const posix = (p) => (WIN && p ? p.replace(/\\/g, "/").replace(/^([A-Za-z]):(?=\/|$)/, (_, d) => "/" + d.toLowerCase()) : p)
+// drives is a command line with its Windows paths spelt as the guard reads them: the profile's variables as $HOME, a
+// path that starts with a drive, $HOME or `~` with its backslashes as slashes (PowerShell's separator; under Git Bash
+// such a backslash is an escape, so this reads more paths, never fewer), then `C:/` as `/c/`.
+const drives = (s) => {
+  if (!WIN) return s
+  s = s.replace(/\$\{env:userprofile\}|\$env:userprofile|%userprofile%/gi, "$HOME")
+  s = s.replace(/(^|[\s"'=<>;&|(])((?:[A-Za-z]:|\$HOME|~)\\[^\s"'`;&|<>()]*)/g, (_, b, w) => b + w.replace(/\\/g, "/"))
+  return s.replace(/(^|[\s"'=<>;&|(])([A-Za-z]):[\\/]/g, (_, b, d) => b + "/" + d.toLowerCase() + "/")
+}
+const fsPath = (p) => (WIN ? p.replace(/^\/([A-Za-z])(?=\/|$)/, "$1:") : p)
+const fold = (p) => (WIN ? p.toLowerCase() : p)
 const under = (p, dir) => {
   if (!dir) return false
-  const d = dir.replace(/\/+$/, "")
+  const d = fold(dir.replace(/\/+$/, ""))
+  p = fold(p)
   return p === d || p.startsWith(d + "/")
 }
 // norm collapses ".", ".." and empty segments of an absolute path; a path that walks above root keeps its root.
@@ -92,8 +109,8 @@ const redirects = (command) => {
 // scratch is where a worker may write outside its worktree: TMPDIR when the adapter would accept it (absolute, not /
 // and not HOME, which would widen this to everything), /tmp and /var/tmp.
 const scratch = () => {
-  const home = process.env.HOME || ""
-  const tmp = process.env.TMPDIR || ""
+  const home = posix(process.env.HOME || process.env.USERPROFILE || "")
+  const tmp = posix(process.env.TMPDIR || (WIN ? process.env.TEMP || "" : ""))
   const dirs = []
   if (tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))) dirs.push(tmp)
   return dirs.concat(["/tmp", "/var/tmp"])
@@ -114,12 +131,12 @@ const real = (p, depth = 0) => {
     const next = cur === "/" ? "/" + s : cur + "/" + s
     let st
     try {
-      st = lstatSync(next)
+      st = lstatSync(fsPath(next))
     } catch {
       return norm(next + "/" + segs.slice(i + 1).join("/")) // the rest doesn't exist: kept as text
     }
     if (st.isSymbolicLink() && depth < 40) {
-      const t = readlinkSync(next)
+      const t = posix(readlinkSync(fsPath(next)))
       cur = real(t.startsWith("/") ? t : cur + "/" + t, depth + 1)
     } else cur = next
   }
@@ -334,7 +351,7 @@ const GIT_VALUE_OPTIONS = new Set(["-c", "--exec-path", "--namespace", "--super-
 const ALL_ARGS_WRITTEN = new Set(["tee", "mv", "rm", "rmdir", "unlink", "touch", "mkdir", "truncate", "chmod", "chown", "shred"])
 // LAST_ARG_WRITTEN: the last argument (or `-t DIR`) is where the copy goes.
 const LAST_ARG_WRITTEN = new Set(["cp", "install", "ln", "rsync"])
-const expand = (t) => (t === "~" || t.startsWith("~/") ? (process.env.HOME || "") + t.slice(1) : t)
+const expand = (t) => (t === "~" || t.startsWith("~/") ? posix(process.env.HOME || process.env.USERPROFILE || "") + t.slice(1) : t)
 
 // INSTALL_VALUE_OPTIONS take the next word as their value (`install -m 644 a b`: 644 is no path).
 const INSTALL_VALUE_OPTIONS = new Set(["-m", "-o", "-g", "-S"])
@@ -468,14 +485,14 @@ const refuse = (target) =>
 export const EditGuard = async (ctx) => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
-    const command = String(output.args?.command ?? "")
-    const cwd = ctx?.directory || process.cwd()
-    const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean).map((d) => real(norm(d)))
+    const command = drives(String(output.args?.command ?? ""))
+    const cwd = posix(ctx?.directory || process.cwd())
+    const allow = [cwd, posix(process.env.AGENT_MESH_RUN_DIR), ...scratch()].filter(Boolean).map((d) => real(norm(d)))
     // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
     // read from there, as the shell does.
-    const wd = output.args?.workdir ? String(output.args.workdir) : ""
+    const wd = output.args?.workdir ? posix(String(output.args.workdir)) : ""
     const start = wd ? real(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // where it leads, a link then `..` included
-    const repo = process.env.AGENT_MESH_REPO
+    const repo = posix(process.env.AGENT_MESH_REPO)
     if (repo?.startsWith("/") && norm(repo) !== "/") {
       const hit = repoWrite(command, start, real(norm(repo)), allow)
       if (hit) {
@@ -494,7 +511,7 @@ export const EditGuard = async (ctx) => ({
         // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
         if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
         let path = target
-        if (path === "~" || path.startsWith("~/")) path = (process.env.HOME || "") + path.slice(1)
+        if (path === "~" || path.startsWith("~/")) path = posix(process.env.HOME || process.env.USERPROFILE || "") + path.slice(1)
         if (!path.startsWith("/")) {
           if (!ok) {
             throw new Error(

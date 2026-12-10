@@ -34,7 +34,17 @@ import (
 
 // v2Dir is a V2 plugin's folder as a file URL (the share's path is percent-encoded the way V1's plugin URLs are).
 func v2PluginURL(share, name string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", "v2", name))}).String()
+	return fileURL(filepath.Join(share, "opencode", "v2", name))
+}
+
+// fileURL is the file: URL of an absolute path: file:///home/x, and on Windows file:///C:/x (a drive path has no
+// leading slash, which the URL's path needs, or the drive would read as the host).
+func fileURL(abs string) string {
+	p := filepath.ToSlash(abs)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 type permRule struct {

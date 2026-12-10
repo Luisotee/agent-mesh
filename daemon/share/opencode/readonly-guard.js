@@ -21,6 +21,22 @@
 //    (`grep -R`, `find -L`, `rg -L`): a guard against a mistake and against a hostile PR's plain instructions, not a
 //    determined agent (SECURITY.md, "What the guards promise").
 import { lstatSync, readlinkSync } from "node:fs"
+// On Windows (OpenCode pinned to Git Bash, or its PowerShell) a path comes as `C:\x`, `C:/x` or Git Bash's `/c/x`:
+// the guard reads every one as `/c/x` and compares paths case-blind, as Windows does; fsPath turns it back for node's
+// fs calls (node reads `/c/x` as `\c\x` on the current drive).
+const WIN = process.platform === "win32"
+const posix = (p) => (WIN && p ? p.replace(/\\/g, "/").replace(/^([A-Za-z]):(?=\/|$)/, (_, d) => "/" + d.toLowerCase()) : p)
+// drives is a command line with its Windows paths spelt as the guard reads them: the profile's variables as $HOME, a
+// path that starts with a drive, $HOME or `~` with its backslashes as slashes (PowerShell's separator; under Git Bash
+// such a backslash is an escape, so this reads more paths, never fewer), then `C:/` as `/c/`.
+const drives = (s) => {
+  if (!WIN) return s
+  s = s.replace(/\$\{env:userprofile\}|\$env:userprofile|%userprofile%/gi, "$HOME")
+  s = s.replace(/(^|[\s"'=<>;&|(])((?:[A-Za-z]:|\$HOME|~)\\[^\s"'`;&|<>()]*)/g, (_, b, w) => b + w.replace(/\\/g, "/"))
+  return s.replace(/(^|[\s"'=<>;&|(])([A-Za-z]):[\\/]/g, (_, b, d) => b + "/" + d.toLowerCase() + "/")
+}
+const fsPath = (p) => (WIN ? p.replace(/^\/([A-Za-z])(?=\/|$)/, "$1:") : p)
+const fold = (p) => (WIN ? p.toLowerCase() : p)
 const norm = (p) => {
   const out = []
   for (const seg of p.split("/")) {
@@ -32,10 +48,13 @@ const norm = (p) => {
 }
 const under = (p, dir) => {
   if (!dir) return false
-  const d = norm(dir)
+  const d = fold(norm(dir))
+  p = fold(p)
   return d === "/" ? true : p === d || p.startsWith(d + "/")
 }
-const SENSITIVE = ["/etc", "/root", "/home", "/var", "/proc", "/sys", "/mnt", "/srv", "/boot"]
+const SENSITIVE = ["/etc", "/root", "/home", "/var", "/proc", "/sys", "/mnt", "/srv", "/boot"].concat(
+  WIN ? ["/c/users", "/c/windows", "/c/programdata"] : [],
+)
 // real is a path with its links resolved, as the shell's command will open it: the part that exists resolved link by
 // link, the rest kept as text. A worktree's committed link (`docs/cfg -> /home`) is judged where it leads. It takes
 // the path as written, never normalised first: `link/../x` is `x` beside where the link leads, not beside the link.
@@ -53,12 +72,12 @@ const real = (p, depth = 0) => {
     const next = cur === "/" ? "/" + s : cur + "/" + s
     let st
     try {
-      st = lstatSync(next)
+      st = lstatSync(fsPath(next))
     } catch {
       return norm(next + "/" + segs.slice(i + 1).join("/")) // the rest doesn't exist: kept as text
     }
     if (st.isSymbolicLink() && depth < 40) {
-      const t = readlinkSync(next)
+      const t = posix(readlinkSync(fsPath(next)))
       cur = real(t.startsWith("/") ? t : cur + "/" + t, depth + 1)
     } else cur = next
   }
@@ -116,11 +135,11 @@ const braces = (w) => {
   return out.length > BRACE_CAP ? null : out
 }
 const reads = (command, cwd, workdir, env) => {
-  const home = env.HOME || ""
+  const home = posix(env.HOME || (WIN ? env.USERPROFILE || "" : ""))
   // TMPDIR only as edit-guard.js takes it: absolute, not `/` and not HOME, which would allow every path.
-  const tmp = env.TMPDIR || ""
+  const tmp = posix(env.TMPDIR || (WIN ? env.TEMP || "" : ""))
   const tmpOK = tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))
-  const allowed = [cwd, env.AGENT_MESH_RUN_DIR, env.AGENT_MESH_SHARE, tmpOK ? tmp : "", ...(env.AGENT_MESH_READ_DIRS || "").split(":"), "/tmp", "/var/tmp", "/usr/local/go", "/usr/lib/go"]
+  const allowed = [cwd, posix(env.AGENT_MESH_RUN_DIR), posix(env.AGENT_MESH_SHARE), tmpOK ? tmp : "", ...(env.AGENT_MESH_READ_DIRS || "").split(WIN ? ";" : ":").map(posix), "/tmp", "/var/tmp", "/usr/local/go", "/usr/lib/go"]
   for (const rel of [".local/go", "go", ".cache/go-build", ".local/opt"]) if (home) allowed.push(home + "/" + rel)
   const allowedReal = allowed.filter(Boolean).map((a) => real(norm(a)))
   const ok = (p) => allowedReal.some((a) => under(p, a))
@@ -186,12 +205,12 @@ const reads = (command, cwd, workdir, env) => {
 export const ReadOnlyGuard = async ({ directory } = {}) => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
-    const command = String(output.args?.command ?? "")
+    const command = drives(String(output.args?.command ?? ""))
     if (command.includes(">")) {
       throw new Error("agent-mesh: a read-only agent's bash takes no redirect (a `>` in the command), so it can't write a file")
     }
-    const cwd = directory ? norm(directory) : ""
-    const wd = output.args?.workdir ? String(output.args.workdir) : ""
+    const cwd = directory ? norm(posix(directory)) : ""
+    const wd = output.args?.workdir ? posix(String(output.args.workdir)) : ""
     const workdir = wd ? (wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // as written: reads() resolves it
     const outside = reads(command, cwd, workdir, process.env)
     if (outside) {

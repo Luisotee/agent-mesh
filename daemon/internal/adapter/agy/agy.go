@@ -495,26 +495,20 @@ type hooksSpec struct {
 // agents with deny rules, PreToolUse matches `*` and fails closed with `HookTimeout`; for agents without deny
 // rules, PreToolUse wraps the command to exit 0 silently so hook failures never block tool calls.
 func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string) ([]byte, error) {
+	// The checks are `mesh hook` flags, not shell around it, so the one command line runs in agy's shell on any OS
+	// (sh, or cmd on Windows): --own makes another session's hook exit 0 silently, or check the deny rules only
+	// (--check-only) when it has them; --deny-only lets nothing but a refusal through.
+	own := append(append([]string{}, hookArgv...), "--own")
+	line := func(argv ...string) string { return adapter.CommandLine(argv...) }
 	guarded := func(event string, extra ...string) string {
-		argv := append(append([]string{}, hookArgv...), extra...)
-		other := "exit 0"
-		if len(extra) > 0 {
-			other = "exec " + adapter.ShellQuote(append(append([]string{}, argv...), "--check-only", event)...)
-		}
-		argv = append(argv, event)
-		return fmt.Sprintf(`[ "$AGENT_MESH_AGENT" = %s ] || %s; exec %s`,
-			adapter.ShellQuote(agentID), other, adapter.ShellQuote(argv...))
+		return line(append(append(append([]string{}, own...), extra...), event)...)
 	}
 	// The AskQuestion hook: agy's ask_question tool, answered by the daemon's user (an app, `mesh permission`) with a
 	// denial whose reason is the answer. It fails open like the no-deny-rules PreToolUse below: nothing but that
 	// denial passes, so a daemon that is down, a timeout or no answer leaves agy's own dialog at the terminal.
-	askArgv := append(append([]string{}, hookArgv...), "AskQuestion")
 	askGroup := hookGroup{
 		Matcher: ToolAskQuestion,
-		Hooks: []hookCommand{{Type: "command", Timeout: PermissionTimeout, Command: fmt.Sprintf(
-			`[ "$AGENT_MESH_AGENT" = %s ] || exit 0; out=$(%s 2>/dev/null); `+
-				`case "$out" in '{"decision":"deny"'*) printf '%%s\n' "$out";; esac; exit 0`,
-			adapter.ShellQuote(agentID), adapter.ShellQuote(askArgv...))}},
+		Hooks:   []hookCommand{{Type: "command", Timeout: PermissionTimeout, Command: guarded("AskQuestion", "--deny-only")}},
 	}
 	var preGroup hookGroup
 	if deny {
@@ -523,20 +517,19 @@ func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string
 			preExtra = append(preExtra, "--deny-path", p)
 		}
 		preExtra = append(preExtra, "--deny-publish")
+		if err := adapter.CheckCommandArgs(append(append([]string{}, own...), preExtra...)...); err != nil {
+			return nil, err
+		}
 		preGroup = hookGroup{
 			Matcher: "*",
 			Hooks:   []hookCommand{{Type: "command", Command: guarded("PreToolUse", preExtra...), Timeout: HookTimeout}},
 		}
 	} else {
-		preArgv := append(append([]string{}, hookArgv...), "PreToolUse")
 		// Nothing the hook prints passes but its refusal of a kill by pattern: any other output, or a hook that fails,
 		// lets the tool run.
-		preCmd := fmt.Sprintf(`[ "$AGENT_MESH_AGENT" = %s ] || exit 0; out=$(%s 2>/dev/null); `+
-			`case "$out" in '{"decision":"deny"'*) printf '%%s\n' "$out";; esac; exit 0`,
-			adapter.ShellQuote(agentID), adapter.ShellQuote(preArgv...))
 		preGroup = hookGroup{
 			Matcher: "*",
-			Hooks:   []hookCommand{{Type: "command", Command: preCmd, Timeout: HookTimeout}},
+			Hooks:   []hookCommand{{Type: "command", Command: guarded("PreToolUse", "--deny-only"), Timeout: HookTimeout}},
 		}
 	}
 	spec := map[string]hooksSpec{

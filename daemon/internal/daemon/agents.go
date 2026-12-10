@@ -1649,12 +1649,16 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		}
 	}
 	launchEnv(a, env)
+	d.gitBashEnv(env)
 	d.reaperEnv(ctx, a, env)
 	d.memoryEnv(ctx, a, env)
 	d.todoToolsEnv(ctx, a, env)
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
+	}
+	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
+		return nil, fmt.Errorf("%s's hooks: %w", a.Name, err)
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: a.LaunchArgs, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],

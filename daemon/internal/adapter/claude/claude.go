@@ -135,7 +135,7 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 		if denyPublish && ev.name == "PreToolUse" {
 			argv = append(argv, "--deny-publish")
 		}
-		cmd := adapter.ShellQuote(append(argv, ev.name)...)
+		cmd := adapter.CommandLine(append(argv, ev.name)...)
 		timeout := HookTimeout
 		if ev.name == "PermissionRequest" || ev.name == "Elicitation" {
 			timeout = PermissionTimeout
@@ -158,7 +158,7 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 		if stateDir := flagValue(hookArgv, "--state"); stateDir != "" {
 			doc["statusLine"] = map[string]any{
 				"type":    "command",
-				"command": adapter.ShellQuote(hookArgv[0], "statusline", "--state", stateDir),
+				"command": adapter.CommandLine(hookArgv[0], "statusline", "--state", stateDir),
 			}
 		}
 	}
@@ -180,7 +180,7 @@ func guidanceHooks(mesh, stateDir string) []hookCommand {
 		if stateDir != "" {
 			argv = append(argv, "--state", stateDir)
 		}
-		out = append(out, hookCommand{Type: "command", Command: adapter.ShellQuote(append(argv, "--part", part)...), Timeout: GuidanceTimeout})
+		out = append(out, hookCommand{Type: "command", Command: adapter.CommandLine(append(argv, "--part", part)...), Timeout: GuidanceTimeout})
 	}
 	return out
 }
@@ -225,7 +225,7 @@ func DenyRules(paths ...string) []string {
 		}
 		if !seen[p] {
 			seen[p] = true
-			args = append(args, "Edit(/"+p+"/**)")
+			args = append(args, "Edit("+rulePath(p)+"/**)")
 		}
 	}
 	for _, c := range publishCommands {
@@ -246,7 +246,7 @@ func ProcedureReadRules(share string) []string {
 	var rules []string
 	add := func(p string) {
 		if abs, err := filepath.Abs(p); err == nil {
-			r := "Read(/" + abs + ")"
+			r := "Read(" + rulePath(abs) + ")"
 			for _, have := range rules {
 				if have == r {
 					return
@@ -271,11 +271,11 @@ func SecretReadRules(env map[string]string) []string {
 	var rules []string
 	for _, p := range adapter.SecretPaths(env) {
 		for _, tool := range []string{"Read", "Edit"} {
-			rules = append(rules, tool+"(/"+p+")", tool+"(/"+p+"/**)")
+			rules = append(rules, tool+"("+rulePath(p)+")", tool+"("+rulePath(p)+"/**)")
 		}
 	}
 	for _, g := range adapter.SecretGlobs(env) { // every agent's token: a rule's `*` is one path element, as the glob's
-		rules = append(rules, "Read(/"+g+")", "Edit(/"+g+")")
+		rules = append(rules, "Read("+rulePath(g)+")", "Edit("+rulePath(g)+")")
 	}
 	return rules
 }

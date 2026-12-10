@@ -4,9 +4,11 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"sync"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -91,6 +93,36 @@ func launchEnv(a *v1.Agent, env map[string]string) {
 		if arg == "--add-dir" || strings.HasPrefix(arg, "--add-dir=") {
 			env["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1"
 			return
+		}
+	}
+}
+
+// gitBashEnv points every agent's shell tool at Git Bash on Windows, so the commands an agent runs are bash, which the
+// mesh's guards read (shellmatch), instead of PowerShell: Claude Code by CLAUDE_CODE_GIT_BASH_PATH with its PowerShell
+// tool off, OpenCode by OPENCODE_GIT_BASH_PATH with SHELL naming it (it keeps pwsh first otherwise). A value the user
+// set (`--agent-env`, meshd's own environment) stays. Without Git Bash the CLIs keep their own shells, and the guards'
+// PowerShell and cmd forms still apply; that is logged once. agy has no such setting: it runs PowerShell or cmd.
+var noGitBashOnce sync.Once
+
+func (d *Daemon) gitBashEnv(env map[string]string) {
+	if !isWindows {
+		return
+	}
+	bash := proc.GitBash()
+	if bash == "" {
+		noGitBashOnce.Do(func() {
+			d.log.Warn("no Git Bash found (Git for Windows): agents run commands in PowerShell or cmd, which the guards read less fully than bash")
+		})
+		return
+	}
+	for k, v := range map[string]string{
+		"CLAUDE_CODE_GIT_BASH_PATH":       bash,
+		"CLAUDE_CODE_USE_POWERSHELL_TOOL": "0",
+		"OPENCODE_GIT_BASH_PATH":          bash,
+		"SHELL":                           bash,
+	} {
+		if env[k] == "" {
+			env[k] = v
 		}
 	}
 }

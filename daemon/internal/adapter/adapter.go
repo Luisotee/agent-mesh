@@ -140,6 +140,52 @@ func (r *Registry) ModelEffort(ctx context.Context, kind, model string) string {
 	return res.Msg.Effort
 }
 
+// CommandLine is argv as the command line a CLI runs a hook with: quoted for a POSIX shell, or on Windows, where the
+// same line may run in Git Bash, PowerShell or `cmd /c`, in the one form those three read alike (windowsLine).
+func CommandLine(argv ...string) string {
+	if windowsHooks {
+		return windowsLine(argv)
+	}
+	return ShellQuote(argv...)
+}
+
+// windowsLine writes argv for Git Bash, PowerShell and cmd alike: argv[0] (the mesh CLI, whose folder leads the agent's
+// PATH) by its bare name, since PowerShell reads a quoted first word as a string, not a command; then each argument
+// with forward slashes, which Windows reads as backslashes and none of the three shells treats specially, in double
+// quotes when it holds anything but a plain word. CheckCommandArgs refuses what double quotes can't hold in all three.
+func windowsLine(argv []string) string {
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		if i == 0 {
+			a = strings.TrimSuffix(strings.TrimSuffix(filepath.Base(strings.ReplaceAll(a, `\`, "/")), ".exe"), ".EXE")
+		}
+		a = strings.ReplaceAll(a, `\`, "/")
+		if a != "" && strings.IndexFunc(a, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./=:,+@", r))
+		}) < 0 {
+			out[i] = a
+			continue
+		}
+		out[i] = `"` + a + `"`
+	}
+	return strings.Join(out, " ")
+}
+
+// CheckCommandArgs refuses, on Windows, a hook argument that no quoting reads alike in Git Bash, PowerShell and cmd:
+// one holding a double quote, `%` (cmd expands it), `$` or a backtick (bash and PowerShell expand them in double
+// quotes), `!` or a control character. Elsewhere every argument is fine (ShellQuote quotes anything).
+func CheckCommandArgs(argv ...string) error {
+	if !windowsHooks {
+		return nil
+	}
+	for _, a := range argv {
+		if i := strings.IndexFunc(a, func(r rune) bool { return r < ' ' || strings.ContainsRune("\"%$`!", r) }); i >= 0 {
+			return fmt.Errorf("%q holds %q, which a hook command line on Windows can't carry: use a path without it", a, a[i])
+		}
+	}
+	return nil
+}
+
 // ShellQuote quotes argv for a POSIX shell, the way hook commands are run.
 func ShellQuote(argv ...string) string {
 	out := make([]string, len(argv))
