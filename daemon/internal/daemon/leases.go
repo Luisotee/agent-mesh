@@ -611,6 +611,13 @@ func (d *Daemon) claimLease(runID, slug, agentID string) {
 	d.leaseHolds.byAgent[agentID] = hl
 }
 
+// unclaimLease forgets the lease of a worker whose launch failed.
+func (d *Daemon) unclaimLease(agentID string) {
+	d.leaseHolds.mu.Lock()
+	delete(d.leaseHolds.byAgent, agentID)
+	d.leaseHolds.mu.Unlock()
+}
+
 // LeaseHeld says whether a worker still holds its lease and may use one.
 func (d *Daemon) LeaseHeld(ctx context.Context, req *connect.Request[v1.LeaseHeldRequest]) (*connect.Response[v1.LeaseHeldResponse], error) {
 	m := req.Msg
@@ -888,15 +895,31 @@ func (d *Daemon) leaseForSpawn(ctx context.Context, h *v1.Host, c *remote.Client
 
 // leaseSpawned records a lease handed to a worker just spawned, binds it to the worker at the home, and tells the
 // user: a secret may now reach a host they do not own, which is never silent.
-func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, link remoteRunLink, mirror, remoteAgent *v1.Agent,
+func (d *Daemon) leaseSpawned(ctx context.Context, h *v1.Host, c *remote.Client, link remoteRunLink, mirror, remoteAgent *v1.Agent,
 	res *v1.MintLeaseResponse, homeID string) string {
 	l := res.Lease
+	undo := func(why string) {
+		_, _ = c.Mesh.DropLease(ctx, connect.NewRequest(&v1.DropLeaseRequest{RunId: link.RunID, AgentId: remoteAgent.Id}))
+		if err := d.revokeAt(ctx, homeID, l.Id, why); err != nil {
+			d.log.Warn("revoking a lease", "lease", l.Id, "err", err)
+		}
+	}
+	// A worker the holder rule bars (a free model, say) could never use it: no lease, and no notice.
+	shadow := proto.Clone(remoteAgent).(*v1.Agent)
+	shadow.RunId, shadow.Bridge = "", false
+	if !d.knowledgeHolder(d.store.Read(ctx), shadow) {
+		undo("not needed: the worker may not be told the store (its model or role)")
+		return ""
+	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		return tx.PutRemoteLease(store.RemoteLease{LeaseID: l.Id, MirrorAgentID: mirror.Id, HostID: h.Id, Home: homeID,
 			RemoteAgentID: remoteAgent.Id, RemoteRunID: link.RunID, CapAt: l.CapAt.AsTime()})
 	})
 	if err != nil {
+		// Unrecorded, it would never be renewed or ended from here: no lease rather than one nobody tends.
 		d.log.Warn("recording a lease", "lease", l.Id, "err", err)
+		undo("its owner could not record it")
+		return "no knowledge lease (it could not be recorded): " + err.Error()
 	}
 	if err := d.renewAt(ctx, homeID, &v1.RenewLeaseRequest{Id: l.Id, AgentId: remoteAgent.Id, AgentName: remoteAgent.Name, Kind: remoteAgent.Kind}); err != nil {
 		d.log.Warn("binding a lease to its worker", "lease", l.Id, "err", err)
@@ -1014,6 +1037,7 @@ func (d *Daemon) renewOne(ctx context.Context, rl store.RemoteLease) {
 	defer c.HTTP.CloseIdleConnections()
 	held, err := c.Mesh.LeaseHeld(cctx, connect.NewRequest(&v1.LeaseHeldRequest{RunId: rl.RemoteRunID, AgentId: rl.RemoteAgentID, LeaseId: rl.LeaseID}))
 	if err != nil {
+		d.log.Warn("asking a worker's host about its lease (not renewed: it lapses unless the host answers)", "lease", rl.LeaseID, "host", rl.HostID, "err", err)
 		return
 	}
 	if !held.Msg.Live {
@@ -1083,7 +1107,12 @@ func (d *Daemon) leaseCapped(ctx context.Context, mirror *v1.Agent, rl store.Rem
 	d.endRemoteLease(ctx, rl, "reached its 12 h cap", c)
 	body := fmt.Sprintf("[mesh alert lease %s] %s's knowledge lease reached its 12 h cap: it can no longer use the knowledge store or secrets. Retire it and spawn a new worker if it still needs them.",
 		mirror.Id, mirror.Name)
-	if p, err := d.store.Read(ctx).GetAgent(mirror.ParentId); err == nil && p != nil {
+	r := d.store.Read(ctx)
+	p, err := r.GetAgent(mirror.ParentId)
+	if err != nil || p == nil {
+		p, _ = d.runRoot(r, mirror.RunId) // a worker the user spawned has no parent: its run's root
+	}
+	if p != nil {
 		d.tellRoot(p, body)
 	}
 }

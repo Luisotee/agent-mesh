@@ -321,7 +321,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		return nil, err
 	}
 	if lease != nil {
-		leaseNote = d.leaseSpawned(ctx, h, link, out.Agent, res.Msg.Agent, lease, leaseHomeID)
+		leaseNote = d.leaseSpawned(ctx, h, c, link, out.Agent, res.Msg.Agent, lease, leaseHomeID)
 	}
 	out.Lease = leaseNote
 	// The task went in B's SpawnAgentRequest, in the same transaction as the worker there: a failed send can no

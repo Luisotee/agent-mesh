@@ -46,7 +46,7 @@ public  final class LeaseHeldResponse extends
   private boolean live_;
   /**
    * <pre>
-   * The worker exists and may still use a lease (not retired or exited).
+   * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
    * </pre>
    *
    * <code>bool live = 2 [json_name = "live"];</code>
@@ -58,7 +58,7 @@ public  final class LeaseHeldResponse extends
   }
   /**
    * <pre>
-   * The worker exists and may still use a lease (not retired or exited).
+   * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
    * </pre>
    *
    * <code>bool live = 2 [json_name = "live"];</code>
@@ -70,7 +70,7 @@ public  final class LeaseHeldResponse extends
   }
   /**
    * <pre>
-   * The worker exists and may still use a lease (not retired or exited).
+   * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
    * </pre>
    *
    * <code>bool live = 2 [json_name = "live"];</code>
@@ -207,7 +207,7 @@ public  final class LeaseHeldResponse extends
 
     /**
      * <pre>
-     * The worker exists and may still use a lease (not retired or exited).
+     * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
      * </pre>
      *
      * <code>bool live = 2 [json_name = "live"];</code>
@@ -219,7 +219,7 @@ public  final class LeaseHeldResponse extends
     }
     /**
      * <pre>
-     * The worker exists and may still use a lease (not retired or exited).
+     * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
      * </pre>
      *
      * <code>bool live = 2 [json_name = "live"];</code>
@@ -233,7 +233,7 @@ public  final class LeaseHeldResponse extends
     }
     /**
      * <pre>
-     * The worker exists and may still use a lease (not retired or exited).
+     * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
      * </pre>
      *
      * <code>bool live = 2 [json_name = "live"];</code>

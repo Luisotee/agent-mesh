@@ -1169,7 +1169,7 @@ func (x *LeaseHeldRequest) GetLeaseId() string {
 type LeaseHeldResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Held  bool                   `protobuf:"varint,1,opt,name=held,proto3" json:"held,omitempty"`
-	// The worker exists and may still use a lease (not retired or exited).
+	// The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
 	Live          bool `protobuf:"varint,2,opt,name=live,proto3" json:"live,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

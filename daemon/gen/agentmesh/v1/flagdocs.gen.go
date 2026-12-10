@@ -488,7 +488,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Lease.owner_run_id":                       "The run on the minting host that leads it, and the slug the worker was spawned with there.",
 	"agentmesh.v1.Lease.replaces":                           "The lease it replaced (the worker's host lost it in a restart); the cap is the first one's.",
 	"agentmesh.v1.Lease.run_id":                             "The guest run and the worker on that host.",
-	"agentmesh.v1.LeaseHeldResponse.live":                   "The worker exists and may still use a lease (not retired or exited).",
+	"agentmesh.v1.LeaseHeldResponse.live":                   "The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).",
 	"agentmesh.v1.LeaseLogRequest.id":                       "One lease's lines; empty for every lease.",
 	"agentmesh.v1.LeaseLogRequest.limit":                    "At most this many, newest first (default 100, at most 1000).",
 	"agentmesh.v1.ListAgentCommandsRequest.agent":           "Agent id or name.",

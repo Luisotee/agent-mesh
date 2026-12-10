@@ -1587,6 +1587,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	launched, err := d.launch(ctx, agent, token, plan)
 	if err != nil {
 		d.log.Error("launch failed", "agent", name, "err", err)
+		d.unclaimLease(agent.Id) // its lease, if any, goes with it (the owner's host revokes it at the home)
 		d.failLaunch(ctx, actor, m.Meta.GetMutationId(), agent, err)
 		d.rt.guard.release(agent.Id)
 		cleanup()

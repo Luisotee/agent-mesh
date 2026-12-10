@@ -618,7 +618,7 @@ export type LeaseHeldResponse = Message<"agentmesh.v1.LeaseHeldResponse"> & {
   held: boolean;
 
   /**
-   * The worker exists and may still use a lease (not retired or exited).
+   * The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
    *
    * @generated from field: bool live = 2;
    */
