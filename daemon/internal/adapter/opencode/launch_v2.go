@@ -178,12 +178,11 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	}
 	share := env["AGENT_MESH_SHARE"]
 	if filepath.IsAbs(share) {
-		cfg["skills"] = []string{filepath.ToSlash(filepath.Join(share, "skills"))}
-		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
-			perm["skill"] = map[string]string{
-				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
-			}
+		paths := []string{filepath.ToSlash(filepath.Join(share, "skills"))}
+		if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			paths = append(paths, filepath.ToSlash(RootSkillsDir(share)))
 		}
+		cfg["skills"] = paths
 	}
 	var denyLast []permRule
 	if m.Lean != nil {

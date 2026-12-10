@@ -20,6 +20,7 @@ public  final class DecidePermissionRequest extends
     why_ = "";
     answers_ = emptyProtobufList();
     mode_ = "";
+    values_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -478,6 +479,144 @@ public  final class DecidePermissionRequest extends
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
 
+  }
+
+  public static final int VALUES_FIELD_NUMBER = 7;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> values_;
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> getValuesList() {
+    return values_;
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ElicitationValueOrBuilder> 
+      getValuesOrBuilderList() {
+    return values_;
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  @java.lang.Override
+  public int getValuesCount() {
+    return values_.size();
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ElicitationValue getValues(int index) {
+    return values_.get(index);
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ElicitationValueOrBuilder getValuesOrBuilder(
+      int index) {
+    return values_.get(index);
+  }
+  private void ensureValuesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> tmp = values_;
+    if (!tmp.isModifiable()) {
+      values_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void setValues(
+      int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+    java.util.Objects.requireNonNull(value);
+    ensureValuesIsMutable();
+    values_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void addValues(dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+    java.util.Objects.requireNonNull(value);
+    ensureValuesIsMutable();
+    values_.add(value);
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void addValues(
+      int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+    java.util.Objects.requireNonNull(value);
+    ensureValuesIsMutable();
+    values_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void addAllValues(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ElicitationValue> values) {
+    ensureValuesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, values_);
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void clearValues() {
+    values_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  private void removeValues(int index) {
+    ensureValuesIsMutable();
+    values_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DecidePermissionRequest parseFrom(
@@ -1055,6 +1194,156 @@ public  final class DecidePermissionRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> getValuesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getValuesList());
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    @java.lang.Override
+    public int getValuesCount() {
+      return instance.getValuesCount();
+    }/**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ElicitationValue getValues(int index) {
+      return instance.getValues(index);
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder setValues(
+        int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+      copyOnWrite();
+      instance.setValues(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder setValues(
+        int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue.Builder builderForValue) {
+      copyOnWrite();
+      instance.setValues(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder addValues(dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+      copyOnWrite();
+      instance.addValues(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder addValues(
+        int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue value) {
+      copyOnWrite();
+      instance.addValues(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder addValues(
+        dev.agentmesh.gen.agentmesh.v1.ElicitationValue.Builder builderForValue) {
+      copyOnWrite();
+      instance.addValues(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder addValues(
+        int index, dev.agentmesh.gen.agentmesh.v1.ElicitationValue.Builder builderForValue) {
+      copyOnWrite();
+      instance.addValues(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder addAllValues(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ElicitationValue> values) {
+      copyOnWrite();
+      instance.addAllValues(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder clearValues() {
+      copyOnWrite();
+      instance.clearValues();
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+     */
+    public Builder removeValues(int index) {
+      copyOnWrite();
+      instance.removeValues(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DecidePermissionRequest)
   }
   @java.lang.Override
@@ -1079,10 +1368,12 @@ public  final class DecidePermissionRequest extends
             "answers_",
             dev.agentmesh.gen.agentmesh.v1.PromptAnswer.class,
             "mode_",
+            "values_",
+            dev.agentmesh.gen.agentmesh.v1.ElicitationValue.class,
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u001b\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u001b\u0006\u0208\u0007\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

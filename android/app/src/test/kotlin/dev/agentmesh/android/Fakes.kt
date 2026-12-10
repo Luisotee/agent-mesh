@@ -159,7 +159,7 @@ class RecordingApi : MeshApi {
     val decisions = java.util.Collections.synchronizedList(mutableListOf<List<Any>>())
     @Volatile var failDecide: Exception? = null
 
-    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<dev.agentmesh.gen.agentmesh.v1.PromptAnswer>, mode: String): dev.agentmesh.gen.agentmesh.v1.PendingPermission {
+    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<dev.agentmesh.gen.agentmesh.v1.PromptAnswer>, mode: String, values: List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue>): dev.agentmesh.gen.agentmesh.v1.PendingPermission {
         failDecide?.let { throw it }
         decisions += listOf(id, decision, why, answers, mode)
         return dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId(id).build()

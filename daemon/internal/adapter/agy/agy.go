@@ -707,8 +707,9 @@ func EvaluatePreToolUse(raw []byte, fallbackCwd string, denyPaths []string, deny
 	return false, ""
 }
 
-// EvaluatePatternKill checks an agy PreToolUse payload for a kill by pattern (`pkill`, `killall`, `kill $(pgrep …)`),
-// which every agent is refused, not only a read-only one: it fails open, so a payload it can't read passes.
+// EvaluatePatternKill checks an agy PreToolUse payload for a kill by pattern (`pkill`, `killall`, `kill $(pgrep …)`)
+// or a stop of the live daemon (`systemctl --user stop agent-mesh`), which every agent is refused, not only a
+// read-only one: it fails open, so a payload it can't read passes.
 func EvaluatePatternKill(raw []byte) (bool, string) {
 	var p preToolPayload
 	if json.Unmarshal(raw, &p) != nil || strings.ToLower(p.ToolCall.Name) != "run_command" {
@@ -716,6 +717,9 @@ func EvaluatePatternKill(raw []byte) (bool, string) {
 	}
 	if what := shellmatch.MatchPatternKill(extractCommand(p.ToolCall.Args)); what != "" {
 		return true, shellmatch.KillAdvice(what)
+	}
+	if what := shellmatch.MatchLiveDaemonStop(extractCommand(p.ToolCall.Args)); what != "" {
+		return true, shellmatch.DaemonStopAdvice(what)
 	}
 	return false, ""
 }

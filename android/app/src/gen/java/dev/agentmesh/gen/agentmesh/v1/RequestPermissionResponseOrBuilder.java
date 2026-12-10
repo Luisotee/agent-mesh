@@ -130,4 +130,26 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getModeBytes();
+
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @return The content.
+   */
+  java.lang.String getContent();
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @return The bytes for content.
+   */
+  com.google.protobuf.ByteString
+      getContentBytes();
 }

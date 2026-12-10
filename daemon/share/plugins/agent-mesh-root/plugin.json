@@ -1,0 +1,9 @@
+{
+  "name": "agent-mesh-root",
+  "description": "agent-mesh's root-only skills: start a mesh, run a review, find peer projects and harvest a research round. A root loads them; a worker, planner, asker and reviewer never do.",
+  "api": 1,
+  "kind": "declarative",
+  "content": ["skills"],
+  "root_only": true,
+  "about": "Bundled with the share folder. meshd loads it per launch (--plugin-dir) for a root's Claude agent only, so a lean worker's skill listing doesn't carry skills only a root uses (Claude Code's skillOverrides does not apply to a plugin's skills)."
+}

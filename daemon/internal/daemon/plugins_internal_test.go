@@ -97,7 +97,7 @@ func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
 	if want := []string{"agent-mesh", "make-concise", "aaa"}; !slices.Equal(names, want) {
 		t.Errorf("plugins %v, want %v", names, want)
 	}
-	if got := d.pluginDirs(); len(got) != 3 {
+	if got := d.pluginDirs(true); len(got) != 3 {
 		t.Errorf("plugin dirs %v", got)
 	} else if got[0] != share {
 		t.Errorf("the share is not first in %v", got)
@@ -113,7 +113,7 @@ func TestAPluginWithoutTheClaudeManifestIsNotLoadedByACLI(t *testing.T) {
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(state, "plugins", "profile-only"), "profile-only", []string{"profiles"}, false)
 	d := newPluginDaemon(t, state, share)
-	if got := d.pluginDirs(); len(got) != 1 || got[0] != share {
+	if got := d.pluginDirs(true); len(got) != 1 || got[0] != share {
 		t.Errorf("plugin dirs %v", got)
 	}
 	if got := d.pluginProfileDirs(); len(got) != 1 {
@@ -164,7 +164,7 @@ func TestABrokenPluginIsListedWithItsErrorAndNotLoaded(t *testing.T) {
 	if ps[1].Name != "broken" || ps[1].Err == "" {
 		t.Errorf("the broken plugin: %+v", ps[1])
 	}
-	if got := d.pluginDirs(); len(got) != 1 {
+	if got := d.pluginDirs(true); len(got) != 1 {
 		t.Errorf("plugin dirs %v", got)
 	}
 }

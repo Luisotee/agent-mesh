@@ -942,16 +942,15 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// The mesh's skills, per launch (so lean agents don't load the user's own config, while user sessions get the
 	// user-invocable skills and commands via install.sh): the share's `skills/` folder is in OpenCode's own SKILL.md
 	// format, and an inline source list replaces the user's paths for this launch, which is what a mesh agent wants. The
-	// four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a worker, a planner, an asker and
-	// a reviewer, whose listing is tokens they do not spend, lean or not; a root keeps them (a plain OpenCode chat
-	// started from the app is a root, and a root starts meshes).
+	// four a root alone uses live in the root-only plugin's folder (RootSkillsDir), which only a root's list holds: a
+	// worker, a planner, an asker and a reviewer never list them, lean or not (a plain OpenCode chat started from the
+	// app is a root, and a root starts meshes).
 	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
-		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
-		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
-			perm["skill"] = map[string]string{
-				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
-			}
+		paths := []string{filepath.ToSlash(filepath.Join(share, "skills"))}
+		if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			paths = append(paths, filepath.ToSlash(RootSkillsDir(share)))
 		}
+		cfg["skills"] = map[string]any{"paths": paths}
 	}
 	if m.Lean != nil {
 		// A lean launch (the daemon's `opencode.*` settings): the skill IDs a role has no use for are hidden too (a
@@ -1827,4 +1826,10 @@ func (a *Adapter) Variants(ctx context.Context, bin string, env map[string]strin
 		out[id] = vs
 	}
 	return out, nil
+}
+
+// RootSkillsDir is the skills folder of the share's root-only plugin (`agent-mesh-root`): delegate, delegate-review,
+// find-peers and harvest-peers, which only a root's launch lists.
+func RootSkillsDir(share string) string {
+	return filepath.Join(share, "plugins", "agent-mesh-root", "skills")
 }

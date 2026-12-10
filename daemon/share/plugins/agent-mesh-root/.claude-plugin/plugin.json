@@ -1,0 +1,17 @@
+{
+  "name": "agent-mesh-root",
+  "description": "agent-mesh's root-only skills: delegate work, questions and PR reviews to agents running inside other repos (delegate, delegate-review), find peer projects and run a research round by them (find-peers, harvest-peers). They need the `mesh` CLI, the protocol and the daemon from install.sh; meshd loads them per launch for a root's Claude agent only (--plugin-dir).",
+  "author": {
+    "name": "Luisotee"
+  },
+  "homepage": "https://github.com/Luisotee/agent-mesh",
+  "repository": "https://github.com/Luisotee/agent-mesh",
+  "license": "Apache-2.0",
+  "keywords": [
+    "agents",
+    "orchestration",
+    "multi-repo",
+    "delegation",
+    "code-review"
+  ]
+}

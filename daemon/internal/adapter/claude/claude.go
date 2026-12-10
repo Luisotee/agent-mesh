@@ -35,7 +35,7 @@ const Kind = "claude"
 // warning in the apps.
 var VerifiedVersions = []string{"2.1.332"}
 
-// PermissionTimeout is the seconds Claude Code gives a PermissionRequest hook: it is held while the agent's parent or
+// PermissionTimeout is the seconds Claude Code gives a PermissionRequest or Elicitation hook: it is held while the agent's parent or
 // the user decides (`permission.wait`, `permission.user_wait`, at most 3600).
 const PermissionTimeout = 3700
 
@@ -59,7 +59,7 @@ var SessionVars = []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_
 // hookEvents are the hooks every launch registers, with their matcher ("*" for tool events).
 var hookEvents = []struct{ name, matcher string }{
 	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", "*"}, {"PostToolUse", "*"},
-	{"Notification", ""}, {"PermissionRequest", "*"}, {"Stop", ""}, {"StopFailure", ""}, {"SubagentStop", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
+	{"Notification", ""}, {"PermissionRequest", "*"}, {"Elicitation", ""}, {"ElicitationResult", ""}, {"Stop", ""}, {"StopFailure", ""}, {"SubagentStop", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
 }
 
 // Adapter is the Claude Code adapter.
@@ -137,7 +137,7 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 		}
 		cmd := adapter.ShellQuote(append(argv, ev.name)...)
 		timeout := HookTimeout
-		if ev.name == "PermissionRequest" {
+		if ev.name == "PermissionRequest" || ev.name == "Elicitation" {
 			timeout = PermissionTimeout
 		}
 		cmds := []hookCommand{{Type: "command", Command: cmd, Timeout: timeout}}
@@ -707,8 +707,8 @@ func EvaluatePreToolUse(raw []byte, denyPublish bool) (bool, string) {
 }
 
 // EvaluatePatternKill checks a Claude PreToolUse payload's shell call (shellCommand) for a kill by pattern (`pkill`,
-// `killall`, `kill $(pgrep …)`), which every agent is refused, not only a read-only one: it fails open, so a payload
-// it can't read passes.
+// `killall`, `kill $(pgrep …)`) or a stop of the live daemon (`systemctl --user stop agent-mesh`), which every agent
+// is refused, not only a read-only one: it fails open, so a payload it can't read passes.
 func EvaluatePatternKill(raw []byte) (bool, string) {
 	var p payload
 	if json.Unmarshal(raw, &p) != nil {
@@ -720,6 +720,9 @@ func EvaluatePatternKill(raw []byte) (bool, string) {
 	}
 	if what := shellmatch.MatchPatternKill(cmd); what != "" {
 		return true, shellmatch.KillAdvice(what)
+	}
+	if what := shellmatch.MatchLiveDaemonStop(cmd); what != "" {
+		return true, shellmatch.DaemonStopAdvice(what)
 	}
 	return false, ""
 }

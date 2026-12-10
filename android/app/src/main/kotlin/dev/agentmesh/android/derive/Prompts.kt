@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.gen.agentmesh.v1.ElicitationField
+import dev.agentmesh.gen.agentmesh.v1.ElicitationValue
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.PromptAnswer
 import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
@@ -80,3 +82,22 @@ fun answersFromResult(text: String, questions: List<PromptQuestion>): Map<String
     }
     return out
 }
+
+/** What the user typed or chose for each field of an MCP server's form, by field name: one value, or the options of a multi-select. */
+typealias FormValues = Map<String, List<String>>
+
+/** The form as the server's schema defaults have it: the start of what the user edits (a boolean with no default is `false`). */
+fun defaultValues(fields: List<ElicitationField>): FormValues =
+    fields.associate { f -> f.name to if (f.defaultsCount > 0) f.defaultsList.toList() else if (f.type == "boolean") listOf("false") else emptyList() }
+
+private fun given(values: FormValues, f: ElicitationField): List<String> = values[f.name].orEmpty().filter { it.isNotBlank() }
+
+/** Whether every required field has a value: Accept waits for it (the host checks the types and limits and says what is wrong). */
+fun isFilled(fields: List<ElicitationField>, values: FormValues): Boolean = fields.all { !it.required || given(values, it).isNotEmpty() }
+
+/** The values as `DecidePermission` takes them: one for each field given, a field left empty left out. */
+fun valuesOf(fields: List<ElicitationField>, values: FormValues): List<ElicitationValue> =
+    fields.mapNotNull { f ->
+        val v = given(values, f)
+        if (v.isEmpty()) null else ElicitationValue.newBuilder().setName(f.name).addAllValues(v).build()
+    }

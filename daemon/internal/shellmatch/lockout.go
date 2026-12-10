@@ -27,19 +27,27 @@ func MatchHomeLockout(words []string) string {
 }
 
 func matchLockoutCommand(toks []string) string {
-	// The command word: past sudo, env and the like, variable assignments, and a shell's -c.
-	i := 0
+	// The command word: past sudo, env and the like with their options (`sudo -u root`, `timeout -s TERM 10`),
+	// variable assignments, and a shell with its options (`bash -lc`).
+	i, wrapper := 0, ""
+words:
 	for i < len(toks) {
 		t := filepath.Base(toks[i])
 		switch {
-		case lockoutPrefixes[t], strings.Contains(toks[i], "="), t == "-c", strings.HasPrefix(t, "-") && i > 0 && lockoutPrefixes[filepath.Base(toks[i-1])]:
-			i++
-			continue
+		case lockoutPrefixes[t]:
+			wrapper = t
 		case t == "sh" || t == "bash" || t == "dash" || t == "zsh":
-			i++
-			continue
+			wrapper = "shell"
+		case strings.Contains(toks[i], "="):
+		case strings.HasPrefix(t, "-") && wrapper != "":
+			if valueFlags[wrapper][t] {
+				i++ // the option's value
+			}
+		case wrapper == "timeout" && isDuration(t):
+		default:
+			break words
 		}
-		break
+		i++
 	}
 	if i >= len(toks) {
 		return ""
@@ -90,6 +98,17 @@ var lockoutPrefixes = map[string]bool{
 	"timeout": true, "setsid": true, "stdbuf": true,
 }
 
+// valueFlags are a wrapper's options that take the next word as their value (`sudo -u root`, `timeout -s TERM`,
+// `timeout -k 5`, `nice -n 10`, `env -u VAR`). Words are lower-cased by then.
+var valueFlags = map[string]map[string]bool{
+	"sudo":    {"-u": true, "-g": true, "-p": true, "-r": true, "-t": true, "-d": true},
+	"doas":    {"-u": true},
+	"env":     {"-u": true},
+	"timeout": {"-s": true, "-k": true},
+	"nice":    {"-n": true},
+	"stdbuf":  {"-i": true, "-o": true, "-e": true},
+}
+
 // lockoutVerbs stop a unit or a container, or keep it from starting again.
 var lockoutVerbs = map[string]bool{
 	"stop": true, "restart": true, "kill": true, "disable": true, "mask": true, "try-restart": true,
@@ -122,6 +141,20 @@ func namesMesh(toks []string) bool {
 		}
 	}
 	return false
+}
+
+// isDuration is whether a word is timeout(1)'s duration: digits, maybe a fraction, maybe one unit letter.
+func isDuration(t string) bool {
+	t = strings.TrimRight(t, "smhd")
+	if t == "" {
+		return false
+	}
+	for _, r := range t {
+		if (r < '0' || r > '9') && r != '.' {
+			return false
+		}
+	}
+	return true
 }
 
 func hasWord(toks []string, want ...string) bool {

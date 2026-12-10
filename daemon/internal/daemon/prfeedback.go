@@ -287,7 +287,7 @@ func failingChecksWith(rollup []map[string]any, ran map[string]bool) []string {
 func feedbackText(p *v1.PullRequest, items []feedbackItem, checks []string, head string) (text string, included int, what string) {
 	included = len(items)
 	var b strings.Builder
-	fmt.Fprintf(&b, "[mesh pr-feedback #%d] %s has", p.Number, p.Url)
+	fmt.Fprintf(&b, prFeedbackTag+" #%d] %s has", p.Number, p.Url)
 	var parts []string
 	if len(items) > 0 {
 		parts = append(parts, fmt.Sprintf("%d new review comment(s)", len(items)))

@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Gauge, Hourglass, LoaderCircle, Moon, OctagonAlert, OctagonX, Pause, Square } from 'lucide-react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { exitKind } from '@/derive'
 import { useWorkersBusy } from '@/hooks'
@@ -46,7 +47,7 @@ function Icon({ agent }: { agent: StateGlyph }) {
     case AgentState.IDLE:
       return <Pause aria-label="idle" className={cn(shape, 'text-state-idle')} />
     case AgentState.WORKING:
-      return <LoaderCircle aria-label="working" className={cn(shape, 'animate-spin text-state-working motion-reduce:animate-none')} />
+      return <Spinner className={cn(shape, 'text-state-working')} />
     case AgentState.NEEDS_INPUT:
       return <CircleAlert aria-label="needs you" className={cn(shape, 'text-state-needs')} />
     case AgentState.EXITED:
@@ -67,6 +68,32 @@ function Icon({ agent }: { agent: StateGlyph }) {
     default:
       return <CircleHelp aria-label="unknown" className={cn(shape, 'text-state-unknown')} />
   }
+}
+
+// One observer for every spinner: an icon scrolled out of its list or tab strip holds still, since a running CSS
+// animation costs style work each frame even when nothing shows it (about 20% of a core with 56 of them, profiled).
+const seenBy = new Map<Element, (on: boolean) => void>()
+let observer: IntersectionObserver | undefined
+const watch = (el: Element, set: (on: boolean) => void) => {
+  observer ??= new IntersectionObserver((es) => es.forEach((e) => seenBy.get(e.target)?.(e.isIntersecting)))
+  seenBy.set(el, set)
+  observer.observe(el)
+  return () => {
+    seenBy.delete(el)
+    observer?.unobserve(el)
+  }
+}
+
+/** The working icon: it spins only while it is on screen (always, where there is no IntersectionObserver). */
+function Spinner({ className }: { className?: string }) {
+  const ref = useRef<SVGSVGElement>(null)
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    return watch(el, setSeen)
+  }, [])
+  return <LoaderCircle ref={ref} aria-label="working" className={cn(className, seen && 'animate-spin motion-reduce:animate-none')} />
 }
 
 /** A state icon that knows the host: a lead idle while its workers work shows the hourglass, not the pause. */

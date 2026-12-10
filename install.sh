@@ -26,13 +26,23 @@ OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
 OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
 SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording)
 OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise)
-# Which Claude Code plugin ships a skill: the seven mesh skills travel in the share folder's plugin, make-concise
-# in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
-# links), so an install of one does not stand in for the other.
-skill_plugin() { case "$1" in make-concise) echo make-concise;; *) echo agent-mesh;; esac; }
+# Which Claude Code plugin ships a skill: the share folder's plugin carries the worker's skills (check-plan,
+# self-review, server-audit, interpret-recording), `agent-mesh-root` the four only a root uses (delegate,
+# delegate-review, find-peers, harvest-peers: meshd loads it for a root's launch alone) and make-concise its own.
+# They are separate marketplace plugins (and separate skill links), so an install of one does not stand in for
+# another.
+skill_plugin() {
+  case "$1" in
+    make-concise) echo make-concise;;
+    delegate|delegate-review|find-peers|harvest-peers) echo agent-mesh-root;;
+    *) echo agent-mesh;;
+  esac
+}
 skill_source() { # the installed copy's folder for a skill
-  if [[ "$1" == make-concise ]]; then echo "$DAEMON_LIB/share/plugins/make-concise/skills/$1"
-  else echo "$DAEMON_LIB/share/skills/$1"; fi
+  case "$(skill_plugin "$1")" in
+    agent-mesh) echo "$DAEMON_LIB/share/skills/$1";;
+    *) echo "$DAEMON_LIB/share/plugins/$(skill_plugin "$1")/skills/$1";;
+  esac
 }
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
@@ -60,6 +70,18 @@ link() { # link <target> <link-path>: replace an old symlink, refuse to clobber 
 }
 
 has() { command -v "$1" >/dev/null; }
+# use_systemctl: whether to drive the user's systemd units. Not with a real systemctl while HOME is not the user's
+# home: `systemctl --user` reaches the real user session whatever HOME says, so an install or `--uninstall` in a temp
+# HOME would stop the live daemon every agent runs under (it did, 2026-12-09). A test's stub, a script, is still driven.
+use_systemctl() {
+  has systemctl || return 1
+  local real_home sc
+  real_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+  [[ -n "$real_home" ]] || return 0
+  [[ "$(realpath -m "$HOME" 2>/dev/null || echo "$HOME")" == "$(realpath -m "$real_home" 2>/dev/null || echo "$real_home")" ]] && return 0
+  sc=$(realpath "$(command -v systemctl)" 2>/dev/null || command -v systemctl)
+  [[ "$(head -c 2 "$sc" 2>/dev/null)" == "#!" ]]
+}
 
 # Rewrite a rule file without the marked block, optionally appending a fresh one.
 set_block() { # set_block <file> <add: 0|1>
@@ -328,7 +350,7 @@ daemon_install() {
     mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
     echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
   done
-  if has systemctl; then
+  if use_systemctl; then
     # restart, not just start: an upgrade runs the new meshd (the terminal host stays up, and its terminals with it)
     if systemctl --user daemon-reload && systemctl --user enable agent-mesh.service >/dev/null \
         && systemctl --user restart agent-mesh.service; then
@@ -336,6 +358,8 @@ daemon_install() {
     else
       echo "warning: systemctl --user could not start agent-mesh.service (no user session?): the files are installed; start it with 'systemctl --user enable --now agent-mesh.service'" >&2
     fi
+  elif has systemctl; then
+    echo "note: HOME ($HOME) is not your home, so the live user units were left alone: start meshd yourself (meshd --state <a state dir>)" >&2
   else
     echo "note: systemctl is not on PATH: start meshd yourself (meshd --state ~/.local/state/agent-mesh-daemon)" >&2
   fi
@@ -394,14 +418,14 @@ remove_shipped() {
 
 daemon_uninstall() {
   local unit b
-  if has systemctl; then
+  if use_systemctl; then
     systemctl --user disable --now "${DAEMON_UNITS[@]}" >/dev/null 2>&1 || true
   fi
   for unit in "${DAEMON_UNITS[@]}"; do
     rm -f "$UNIT_DIR/$unit" "$UNIT_DIR/$unit.d/path.conf"
     rmdir "$UNIT_DIR/$unit.d" 2>/dev/null || true
   done
-  if has systemctl; then systemctl --user daemon-reload || true; fi
+  if use_systemctl; then systemctl --user daemon-reload || true; fi
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
@@ -427,14 +451,16 @@ if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
 fi
 if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
   found=()
-  for p in agent-mesh make-concise; do
+  for p in agent-mesh agent-mesh-root make-concise; do
     claude_plugin_user_scope "$p" && found+=("$p")
   done
   if [[ ${#found[@]} -eq 1 ]]; then
     echo "the ${found[0]} Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
   elif [[ ${#found[@]} -gt 1 ]]; then
     joined="${found[0]}"
-    for p in "${found[@]:1}"; do joined+=" and $p"; done
+    for ((i = 1; i < ${#found[@]}; i++)); do
+      if (( i == ${#found[@]} - 1 )); then joined+=" and ${found[i]}"; else joined+=", ${found[i]}"; fi
+    done
     echo "the $joined Claude Code plugins are installed: their skills stay out of ~/.claude/skills"
   fi
 fi
@@ -470,7 +496,7 @@ link "$DAEMON_LIB/bin/mesh" "$BIN_DIR/mesh"
 link "$DAEMON_LIB/share/protocol" "$CONFIG_LINK"
 # Each CLI's skills and rules go in only when it is installed. A missing CLI only means no new links: what an earlier
 # install put in place stays (the CLI may be on another shell's PATH); only --uninstall removes it. Re-run this after
-# installing the other CLI. The skills are the installed copy's (daemon/share/skills), not the checkout's, so
+# installing the other CLI. The skills are the installed copy's (daemon/share/skills and plugins/*/skills), not the checkout's, so
 # switching a branch here changes no agent.
 for i in "${!SKILL_ROOTS[@]}"; do
   root="${SKILL_ROOTS[$i]}"
