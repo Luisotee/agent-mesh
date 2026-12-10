@@ -163,7 +163,6 @@ func (d *Daemon) claudeGoModels(r store.Reader) []string {
 	return out
 }
 
-// runClaudeCanary runs one headless turn on the Go model and reports why it failed, or "" when it passed.
 // canaryJSON is the result object of a `--output-format json` run: runCLI merges stderr into the output, and Claude
 // Code prints a notice there for a model it does not know (`[claude-code:unrecognized_model] ...`), which every Go
 // model is, so the object is the last line that starts with a brace.
@@ -177,6 +176,7 @@ func canaryJSON(out string) string {
 	return out
 }
 
+// runClaudeCanary runs one headless turn on the Go model and reports why it failed, or "" when it passed.
 func (d *Daemon) runClaudeCanary(ctx context.Context, r store.Reader, model string) string {
 	bin := d.rt.cfg.Binaries[claude.Kind]
 	if bin == "" {
