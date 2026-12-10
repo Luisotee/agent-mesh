@@ -164,6 +164,9 @@ const goDeepSeekFallback = "opencode-go/deepseek-v4.1-flash"
 // profilePick is a slot's `@profile`: the profile's kind, its chain's first model (allowed, not held: a named model's
 // checks), its review effort and its MCP servers. why says what is wrong with it, "" when it is fine.
 func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (reviewerPick, string) {
+	if strings.HasPrefix(kind, "@") {
+		kind = "" // a bare `@profile`: the kind is the profile's own, not `@name`
+	}
 	rt, err := d.resolveRoute(r, kind, key)
 	if err != nil {
 		var ce *connect.Error
@@ -171,6 +174,9 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 			return reviewerPick{}, ce.Message()
 		}
 		return reviewerPick{}, err.Error()
+	}
+	if !d.installed(rt.Kind) {
+		return reviewerPick{}, rt.Kind + " is not installed"
 	}
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"

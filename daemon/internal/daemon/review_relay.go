@@ -229,7 +229,9 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if pick.Kind == "" {
 		// Every entry passed by because its model is held: the step waits in the queue for the hold instead of ending
 		// with no reviewer. A retry of the queue itself (queuedRun) reports the hold instead of queueing again.
-		if until := d.relayHoldEnd(why); !until.IsZero() && !queuedRun(ctx) {
+		room, roomErr := d.secondsSetting(ctx, "review.wait_room")
+		// Queueing is off (`review.wait_room` 0): the step fails now, as before, instead of waiting on an uncapped hold.
+		if until := d.relayHoldEnd(why); !until.IsZero() && !queuedRun(ctx) && roomErr == nil && room > 0 {
 			return d.queueRelayStep(ctx, actor, m, pr, top, cm, job, body, until, n)
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
