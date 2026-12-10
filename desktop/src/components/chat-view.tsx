@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { m } from 'motion/react'
 import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, switchAgent, withdrawPrompt } from '@/actions'
 import { ConfirmDialog } from '@/components/ui/confirm'
-import { attachName, attachProblem, attachRef, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbnail, thumbs } from '@/attachments'
+import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbnail, thumbs } from '@/attachments'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { MarkdownField } from '@/components/ui/markdown-field'
@@ -484,7 +484,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
                 {b.kind === 'message' ? (
                   <MessageCard host={host} message={b.message} open={open.has(b.message.id)} />
                 ) : (
-                  <ChatBlock block={b} agentId={agentId} running={b === lastTools && working && b.kind === 'tools' && b.calls.some((c) => !c.result)} waiting={b.kind === 'asked' && b.call.toolUseId !== '' && prompts.some((p) => p.toolUseId === b.call.toolUseId)} />
+                  <ChatBlock block={b} host={host} agentId={agentId} running={b === lastTools && working && b.kind === 'tools' && b.calls.some((c) => !c.result)} waiting={b.kind === 'asked' && b.call.toolUseId !== '' && prompts.some((p) => p.toolUseId === b.call.toolUseId)} />
                 )}
               </li>
             ))}
@@ -495,7 +495,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
           <ol aria-label="Sending" className="flex flex-col gap-3">
             {sending.map((x) => (
               <m.li key={x.id} data-kind="user" initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 0.7, y: 0, scale: 1 }} transition={{ duration: 0.16 }} className="ml-auto flex w-fit max-w-[min(85%,72ch)] flex-col items-end">
-                <UserBody body={x.body} />
+                <UserBody body={x.body} host={host} agentId={agentId} />
                 <span className="px-1 text-xs text-muted-foreground">sending…</span>
               </m.li>
             ))}
@@ -750,7 +750,18 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       // Never over what is being written: the taken-back prompt goes after it.
       setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, '')}\n\n${fill.text}` : fill.text))
       const back = fill.images ?? []
-      if (back.length > 0) setImages((cur) => [...cur, ...back.map((p) => ({ key: `back-${p}-${Math.random()}`, name: p.split(/[\\/]/).pop() ?? p, url: thumbs.get(p) ?? '', path: p }))])
+      if (back.length > 0) {
+        const added = back.map((p) => ({ key: `back-${p}-${Math.random()}`, name: p.split(/[\\/]/).pop() ?? p, url: thumbs.get(p) ?? '', path: p }))
+        setImages((cur) => [...cur, ...added])
+        for (const item of added) {
+          if (!item.url && isImagePath(item.path)) {
+            void fetchThumb(host.client, agentId, item.path).then((url) => {
+              if (!url) return
+              setImages((cur) => cur.map((i) => (i.key === item.key ? { ...i, url } : i)))
+            })
+          }
+        }
+      }
       app.store.setState({ composerFill: undefined })
     }
   }, [fill, agentId, app, setText])
@@ -1103,16 +1114,32 @@ function BlockActions({ agentId, text, at, align }: { agentId: string; text: str
   )
 }
 
-/** A prompt as the user's bubble: its attachments (a thumbnail where this device sent an image, else the file's name: the host's file isn't fetched), then its text. */
-function UserBody({ body }: { body: string }) {
+/** A prompt as the user's bubble: its attachments (cached thumbnail, or fetched lazily from the host via GetAttachment, else the file's name), then its text. */
+function UserBody({ body, host, agentId }: { body: string; host: HostRuntime; agentId: string }) {
   const { paths, text } = splitImages(body)
+  const [loaded, setLoaded] = useState<Record<string, string>>({})
+  const pathsKey = paths.join('\0')
+  useEffect(() => {
+    let alive = true
+    for (const p of paths) {
+      if (!isImagePath(p) || thumbs.get(p)) continue
+      void fetchThumb(host.client, agentId, p).then((url) => {
+        if (!alive || !url) return
+        setLoaded((cur) => (cur[p] === url ? cur : { ...cur, [p]: url }))
+      })
+    }
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pathsKey tracks paths by value
+  }, [host, agentId, pathsKey])
   return (
     <>
       {paths.length > 0 && (
         <ul aria-label="Attachments" className="mb-1 flex flex-wrap justify-end gap-1.5">
           {paths.map((p, n) => {
             const name = p.split(/[\\/]/).pop() ?? p
-            const url = thumbs.get(p)
+            const url = thumbs.get(p) || loaded[p]
             return (
               <li key={`${n}-${p}`} title={p}>
                 {url ? <img src={url} alt={name} className="max-h-40 max-w-60 rounded-md border object-contain" /> : <span className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-muted-foreground">{isImagePath(p) ? <Paperclip className="size-3.5" /> : <FileText className="size-3.5" />}{name}</span>}
@@ -1130,15 +1157,14 @@ function UserBody({ body }: { body: string }) {
   )
 }
 
-const ChatBlock = memo(ChatBlockView, (a, b) => a.agentId === b.agentId && a.running === b.running && a.waiting === b.waiting && sameBlock(a.block, b.block))
+const ChatBlock = memo(ChatBlockView, (a, b) => a.host === b.host && a.agentId === b.agentId && a.running === b.running && a.waiting === b.waiting && sameBlock(a.block, b.block))
 
-function ChatBlockView({ block, agentId, running, waiting = false }: { block: Block; agentId: string; /** The agent is at work on this block's tools. */ running: boolean; /** The user's answer to this block's question is what the agent waits on. */ waiting?: boolean }) {
+function ChatBlockView({ block, host, agentId, running, waiting = false }: { block: Block; host: HostRuntime; agentId: string; /** The agent is at work on this block's tools. */ running: boolean; /** The user's answer to this block's question is what the agent waits on. */ waiting?: boolean }) {
   switch (block.kind) {
     case 'user': {
-      // Its attachments: a thumbnail where this device sent an image, else the file's name (the host's file isn't fetched).
       return (
         <div className="group ml-auto flex w-fit max-w-[min(85%,72ch)] flex-col items-end" data-kind="user">
-          <UserBody body={block.entry.text} />
+          <UserBody body={block.entry.text} host={host} agentId={agentId} />
           <BlockActions agentId={agentId} text={block.entry.text} at={block.at} align="end" />
         </div>
       )

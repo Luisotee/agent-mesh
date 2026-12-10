@@ -11,11 +11,11 @@ class Attached(val path: String, val name: String)
 
 /**
  * Why an agent's CLI can't take attachments in a prompt, or "" when it can. Claude Code reads an image or any file with its
- * Read tool and agy with read_file; OpenCode's and Copilot's are not checked yet (TODO.md). The desktop's
- * `imagesUnsupported`.
+ * Read tool, agy with read_file (verified live on 1.5.27), and OpenCode with its `@path` mention (verified live on 1.19.6);
+ * Copilot's is not checked yet. The desktop's `imagesUnsupported`.
  */
 fun attachmentsUnsupported(kind: String): String =
-    if (kind == "claude" || kind == "agy") "" else "Attachments aren't available for $kind yet: its CLI reading a file isn't checked."
+    if (kind == "claude" || kind == "agy" || kind == "opencode") "" else "Attachments aren't available for $kind yet: its CLI reading a file isn't checked."
 
 /** The images the host knows by their bytes, by type, with the extension it wants. */
 val IMAGE_TYPES = mapOf("image/png" to ".png", "image/jpeg" to ".jpg", "image/gif" to ".gif", "image/webp" to ".webp")

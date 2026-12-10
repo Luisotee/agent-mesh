@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package agentmesh.v1;
 
+import "agentmesh/v1/options.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -239,4 +240,18 @@ message AddAttachmentRequest {
 message AddAttachmentResponse {
   // Where the host keeps it: the prompt names this path for the CLI to read.
   string path = 1;
+}
+
+message GetAttachmentRequest {
+  // Agent id or name.
+  string agent = 1;
+  // The stored attachment path returned by `AddAttachment` (strictly inside the agent's own attachments folder).
+  string path = 2 [(agentmesh.v1.path) = true];
+}
+
+message GetAttachmentResponse {
+  // The image bytes (at most 10 MB).
+  bytes data = 1;
+  // Sniffed MIME type (`image/png`, `image/jpeg`, `image/gif`, `image/webp`).
+  string mime_type = 2;
 }

@@ -17,6 +17,8 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -25,19 +27,20 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// RewindAgent takes an agent's conversation back to before one of its prompts: Claude Code's Esc Esc, or OpenCode's
-// `/undo` typed once per prompt from the chosen one on. A Claude session is cut before the prompt (`claude.CutSession`)
-// and the agent reopened on the copy (or revived on it); its files, commits and the mesh messages sent since stay as
-// they are, and the old session is kept on disk. OpenCode keeps its session: each `/undo` reverts the latest user
-// message and may revert the files it changed (its own documentation; a live check saw a written file stay), and the
-// prompt text comes back to the composer; a stopped OpenCode agent is not rewound (resume it first).
+// RewindAgent takes an agent's conversation back to before one of its prompts: Claude Code's Esc Esc, agy's SQLite
+// session copy (`agy.CutSession`), or OpenCode's `/undo` typed once per prompt from the chosen one on. Claude and agy
+// sessions are cut before the prompt and the agent reopened on the copy (or revived on it); its files, commits and the
+// mesh messages sent since stay as they are, and the old session is kept on disk. OpenCode keeps its session: each
+// `/undo` reverts the latest user message and may revert the files it changed (its own documentation; a live check saw
+// a written file stay), and the prompt text comes back to the composer; a stopped OpenCode agent is not rewound (resume
+// it first).
 func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
 		return nil, err
 	}
-	if !d.rt.adapters.HasCapability(found.Kind, claude.CapRewind) {
+	if !d.rt.adapters.HasCapability(found.Kind, adapter.CapRewind) {
 		return nil, failedPrecondition("rewind isn't available for %s: use its terminal (%s)", found.Kind, found.Name)
 	}
 	uid, _, ok := strings.Cut(req.Msg.EntryId, ":")
@@ -90,12 +93,12 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if a.Kind == opencode.Kind {
 		return d.rewindOpenCode(ctx, req, a)
 	}
-	if a.Worktree == "" {
+	if a.Kind == claude.Kind && a.Worktree == "" {
 		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
 	}
 	out := &v1.RewindAgentResponse{}
 	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
-	var cutFrom, cutID string
+	var cutFrom, cutID, cutKind string
 	var revived bool
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(found.Id)
@@ -109,20 +112,28 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 			// Its compaction or reset still to type would run in the old process and put the old session id back.
 			return failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
 		}
-		path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
 		next := uuid.NewString()
-		text, err := claude.CutSession(path, uid, next)
+		var text, from string
+		if a.Kind == agy.Kind {
+			convDir := agy.ConversationsDir(d.agentEnv(a, ""))
+			text, err = agy.CutSession(convDir, a.SessionId, uid, next)
+			from = convDir
+		} else {
+			path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
+			text, err = claude.CutSession(path, uid, next)
+			from = path
+		}
 		switch {
-		case errors.Is(err, claude.ErrNotAPrompt):
+		case errors.Is(err, claude.ErrNotAPrompt) || errors.Is(err, agy.ErrNotAPrompt):
 			return failedPrecondition("that entry is not one of %s's prompts in its current conversation (or it was typed while the agent worked, which can't be rewound to)", a.Name)
-		case errors.Is(err, claude.ErrFirstPrompt):
+		case errors.Is(err, claude.ErrFirstPrompt) || errors.Is(err, agy.ErrFirstPrompt):
 			return failedPrecondition("no answered turn comes before that prompt in %s's conversation, so there is nothing to go back to: pick a later prompt, or start a new conversation", a.Name)
 		case errors.Is(err, os.ErrNotExist):
-			return failedPrecondition("%s's conversation file is not on this host (%s)", a.Name, path)
+			return failedPrecondition("%s's conversation file is not on this host (%s)", a.Name, from)
 		case err != nil:
 			return err
 		}
-		cutFrom, cutID = path, next
+		cutFrom, cutID, cutKind = from, next, a.Kind
 		a.SessionId = next
 		if stopped(a) {
 			if _, err := d.revive(tx, a, reviveSpec{why: "rewound", compact: "no"}); err != nil {
@@ -139,7 +150,11 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		return tx.PutAgent(a)
 	}); err != nil {
 		if cutID != "" {
-			claude.RemoveCut(cutFrom, cutID)
+			if cutKind == agy.Kind {
+				agy.RemoveCut(cutFrom, cutID)
+			} else {
+				claude.RemoveCut(cutFrom, cutID)
+			}
 		}
 		if revived {
 			d.rt.guard.release(found.Id) // the write failed after the host's cap let the revive through
@@ -294,4 +309,67 @@ func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddA
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+// GetAttachment reads an image stored by AddAttachment inside the agent's own attachments folder so another device or
+// a restarted app can render its thumbnail. Strictly images only, strictly a regular direct child of
+// `<runDir>/attachments/<agentID>/`, opened through os.OpenRoot to prevent symlink or traversal escapes.
+func (d *Daemon) GetAttachment(ctx context.Context, req *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	rawPath := strings.TrimSpace(req.Msg.Path)
+	if rawPath == "" {
+		return nil, invalid("name the attachment path (--path)")
+	}
+	ext := strings.ToLower(filepath.Ext(rawPath))
+	want, isImage := attachmentTypes[ext]
+	if !isImage {
+		return nil, invalid("only stored images can be fetched back")
+	}
+	baseDir := filepath.Join(d.paths.RunDir(found.RunId), "attachments", found.Id)
+	realBase, err := filepath.EvalSymlinks(baseDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, notFound("attachment not found")
+		}
+		return nil, err
+	}
+	cleanTarget := filepath.Clean(rawPath)
+	if !filepath.IsAbs(cleanTarget) {
+		return nil, denied("path is outside %s's attachments folder", found.Name)
+	}
+	realDir, err := filepath.EvalSymlinks(filepath.Dir(cleanTarget))
+	if err != nil || realDir != realBase {
+		return nil, denied("path is outside %s's attachments folder", found.Name)
+	}
+	name := filepath.Base(cleanTarget)
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return nil, denied("invalid attachment path")
+	}
+	root, err := os.OpenRoot(realBase)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	fi, err := root.Lstat(name)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, notFound("attachment not found")
+		}
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() <= 0 || fi.Size() > maxAttachment {
+		return nil, failedPrecondition("attachment cannot be read (not a regular image within 10 MB)")
+	}
+	data, err := root.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 || len(data) > maxAttachment || http.DetectContentType(data) != want {
+		return nil, failedPrecondition("attachment is not the %s image its name says", strings.TrimPrefix(want, "image/"))
+	}
+	return connect.NewResponse(&v1.GetAttachmentResponse{Data: data, MimeType: want}), nil
 }
