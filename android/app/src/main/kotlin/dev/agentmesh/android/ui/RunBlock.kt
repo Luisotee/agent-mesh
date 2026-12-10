@@ -40,12 +40,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.HoldRow
+import dev.agentmesh.android.derive.backgroundLabel
+import dev.agentmesh.android.derive.backgroundOfRun
+import dev.agentmesh.android.derive.backgroundSubject
+import dev.agentmesh.android.derive.modelLine
+import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.derive.holdModel
 import dev.agentmesh.android.derive.holdText
 import dev.agentmesh.android.derive.holdsOf
@@ -82,6 +89,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
     var overview by remember(runtime.hostId, runId) { mutableStateOf<RunOverview?>(null) }
     Column(Modifier.testTag("run-block")) {
         PipelineSection(runtime, runId, repo, onOpen) { overview = it }
+        BackgroundSection(runtime, runId, onOpen)
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
@@ -91,6 +99,43 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
 
 @Composable
 private fun BlockHeader(title: String) = SectionHeader(title)
+
+/**
+ * The run's live background agents (askers, reviewers, security and relay steps, any role but lead and worker), the desktop's cards at
+ * the Live tray's right: each says what it is and what it works on, its state and its model; a tap opens it. Not there when none is live.
+ */
+@Composable
+private fun BackgroundSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit) {
+    val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val list = remember(state.agents, state.agentWaits, state.waiting, state.messages) {
+        backgroundOfRun(runId, state.agents.values, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet())
+    }
+    if (list.isEmpty()) return
+    BlockHeader("Background · ${list.size}")
+    Column(Modifier.testTag("run-background"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        list.forEach { a ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(horizontal = 16.dp, vertical = 6.dp).testTag("background-${a.id}"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0), size = 18.dp)
+                Column(Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(backgroundLabel(a), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+                        backgroundSubject(a).takeIf { it.isNotEmpty() }?.let {
+                            Text(it, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 14.dp)
+                        Text(modelLine(a), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("· ${statusSentence(a, state.agentWaits[a.id], 0)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, onOpen: (String) -> Unit, onRead: (RunOverview) -> Unit) {

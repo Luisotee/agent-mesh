@@ -359,10 +359,18 @@ func askAbout(body string) string {
 }
 
 // reviewAbout is what a reviewer is for: the PR it reviews, and that it is a later round when it narrows to what
-// changed since one.
-func reviewAbout(pr *prInfo, since string) string {
-	if since != "" {
-		return fmt.Sprintf("Review of #%d, a later round", pr.Number)
+// changed since one. A security review and a relay step say so in a fixed opening ("Security review of #N", "Relay
+// step K of #N"), which the apps read to name the role (`backgroundLabel`): keep those openings as they are.
+func reviewAbout(pr *prInfo, since string, security bool, relayStep int) string {
+	head := "Review"
+	switch {
+	case security:
+		head = "Security review"
+	case relayStep > 0:
+		head = fmt.Sprintf("Relay step %d", relayStep)
 	}
-	return fmt.Sprintf("Review of #%d", pr.Number)
+	if since != "" {
+		return fmt.Sprintf("%s of #%d, a later round", head, pr.Number)
+	}
+	return fmt.Sprintf("%s of #%d", head, pr.Number)
 }

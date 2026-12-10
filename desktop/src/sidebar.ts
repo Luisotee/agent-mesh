@@ -113,6 +113,8 @@ export const sameProject = (a: ProjectRow, b: ProjectRow): boolean =>
   (a.key === b.key && a.hostName === b.hostName && a.here === b.here && a.up === b.up && a.down === b.down && a.repo === b.repo && a.name === b.name && a.needs === b.needs && a.last === b.last && a.newest === b.newest && a.pinned === b.pinned &&
     sameList(a.runs, b.runs, sameLead) && sameList(a.earlier, b.earlier, sameLead) && sameList(a.also, b.also, sameLead))
 
+export const sameAgents = (a: readonly Agent[], b: readonly Agent[]) => sameList(a, b)
+
 export const projectKey = (hostId: string, repo: string) => `${hostId}\n${repo}`
 
 /** The project an agent is in, as the sidebar files it: its host and the repo its run's lead works in (else its own). */
@@ -333,3 +335,5 @@ export function helpersLabel(helpers: Agent[]): string {
   return [reviews > 0 ? `${reviews} ${reviews === 1 ? 'review' : 'reviews'}` : '', asks > 0 ? `${asks} ${asks === 1 ? 'asker' : 'askers'}` : ''].filter(Boolean).join(', ')
 }
 
+/** Whether any of these agents is working now (the helpers chip spins while one is). */
+export const anyWorking = (agents: Agent[]) => agents.some((a) => a.state === AgentState.WORKING || a.state === AgentState.STARTING)

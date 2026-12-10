@@ -1,6 +1,6 @@
 import { compareMessages } from './order'
-import { isLead } from './derive'
-import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
+import { isBackground, isLead } from './derive'
+import { AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
@@ -155,25 +155,28 @@ export function sameTile(a: Tile, b: Tile): boolean {
   )
 }
 
-/** A dock tile with the read-only agents (reviewers, askers) that work for its agent, shown as a chip on it. */
+/** A dock tile with the background agents (reviewers, askers) that work for its agent: they keep it live while they work. */
 export interface TreeTile {
   tile: Tile
   helpers: Agent[]
 }
 
-const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER
-
 /**
- * The dock follows the open agent's tree: the live agents of its run (the lead and its workers, a reviewer or asker
- * folded into the agent it works for). With no agent open it shows the live leads of every host. Watch all is for everything.
+ * The dock follows the open agent's tree: the live agents of its run (the lead and its workers, a background agent folded into
+ * the agent it works for, to keep that agent live while it works). With no agent open it shows the live leads of every host.
+ * Watch all is for everything. A background agent has no tile of its own: `backgroundTiles` lists a run's.
  */
 export function treeTiles(tiles: Tile[], focus?: { hostId: string; runId: string }): TreeTile[] {
   const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => isLead(t.agent))
-  const shown = new Set(mine.filter((t) => !helper(t.agent)).map((t) => t.agent.id))
   const out = new Map<string, TreeTile>()
-  for (const t of mine) if (!helper(t.agent) || !shown.has(t.agent.parentId)) out.set(t.agent.id, { tile: t, helpers: [] })
-  for (const t of mine) if (helper(t.agent) && shown.has(t.agent.parentId)) out.get(t.agent.parentId)!.helpers.push(t.agent)
+  for (const t of mine) if (!isBackground(t.agent)) out.set(t.agent.id, { tile: t, helpers: [] })
+  for (const t of mine) if (isBackground(t.agent) && out.has(t.agent.parentId)) out.get(t.agent.parentId)!.helpers.push(t.agent)
   return [...out.values()]
+}
+
+/** The tiles of one run's background agents (askers, reviewers, any role but lead and worker), in the dock's order. */
+export function backgroundTiles(tiles: Tile[], focus: { hostId: string; runId: string }): Tile[] {
+  return tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId && isBackground(t.agent))
 }
 
 /** "sent a plan", for the last thing an agent said. */

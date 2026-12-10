@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
-import { doneLong, dockTiles, sameTile, treeTiles, type Tile } from '@/dock'
+import { backgroundTiles, doneLong, dockTiles, sameTile, treeTiles, type Tile } from '@/dock'
 import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
@@ -13,11 +13,13 @@ import { hueStyle } from '@/hue'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import { CardFoot, CardProgress, CardStage, CardTitle, StageTint } from './agent-card'
 import { Tip } from '@/components/ui/tooltip'
+import { BackgroundAgents } from './background-agents'
 
 /**
  * The live dock: a tile per live agent of the open agent's tree (with no agent open, the live leads of every host), with
- * what it is doing now; a reviewer or asker is a chip on the agent it works for. A worker that starts pops in marked
- * new, and nothing here takes focus; a click opens the agent as a tab. Watch all shows every live agent.
+ * what it is doing now. The run's background agents (askers, reviewers, security and relay steps) are small cards at its right,
+ * each saying what it is. A worker that starts pops in marked new, and nothing here takes focus; a click opens the agent as a
+ * tab. Watch all shows every live agent.
  */
 export function Dock() {
   const app = useApp()
@@ -49,16 +51,21 @@ export function Dock() {
   const resting = shown.reduce((n, t) => n + (live.includes(t) ? 0 : 1 + t.helpers.length), 0)
   const listed = showResting ? shown : live
   const tiles = listed.map((t) => t.tile)
+  // This run's background agents, the live ones (a lead's own tray with no run open shows none): idle ones rest like a worker's tile does.
+  const background = useMemo(
+    () => (hostId && runId ? backgroundTiles(all, { hostId, runId }).filter((t) => isActive(t.agent, { waiting: t.waiting, wait: t.wait, keep: t.hostId === hostId && t.agent.id === agentId })) : []),
+    [all, hostId, runId, agentId],
+  )
   const fresh = tiles.filter((t) => t.isNew).length
   const needs = tiles.filter((t) => t.agent.needsInput > 0).length
   return (
-    <section aria-label="Live dock" className="shrink-0 border-t bg-surface">
+    <section aria-label="Live dock" className="@container shrink-0 border-t bg-surface">
       <header className="flex items-center gap-2 px-3 py-1">
         <Button size="sm" variant="ghost" className="h-6 gap-1 px-1.5" aria-expanded={open} aria-label={open ? 'Hide the live dock' : 'Show the live dock'} onClick={() => app.setDock(!open)}>
           {open ? <ChevronDown /> : <ChevronUp />}
           <span className="text-[13px] font-semibold">Live</span>
         </Button>
-        <span className="text-xs text-muted-foreground">{tiles.length} {runId ? 'in this run' : tiles.length === 1 ? 'lead' : 'leads'}</span>
+        <span className="text-xs text-muted-foreground">{tiles.length} {runId ? 'in this run' : tiles.length === 1 ? 'lead' : 'leads'}{background.length > 0 && ` · ${background.length} background`}</span>
         {(resting > 0 || showResting) && (
           <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs text-muted-foreground" aria-pressed={showResting} onClick={() => setAsked({ scope, on: !showResting })}>
             {showResting ? 'Hide resting' : `Show ${resting} resting`}
@@ -69,14 +76,17 @@ export function Dock() {
         {!open && badge > 0 && <Badge role="status" className="border-primary text-primary">{badge} started</Badge>}
       </header>
       {open && (
-        <ul aria-label="Agents in the dock" className={cn('flex gap-2 px-3 pt-1 pb-2.5', compact ? 'max-h-44 flex-col gap-1 overflow-y-auto' : 'overflow-x-auto')}>
-          {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
-          <AnimatePresence initial={false}>
-            {listed.map(({ tile: t, helpers }) => (
-              <DockTile key={t.key} tile={t} helpers={helpers} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} compact={compact} selected={t.hostId === hostId && t.agent.id === agentId} />
-            ))}
-          </AnimatePresence>
-        </ul>
+        <div className={cn('flex gap-2 px-3 pt-1 pb-2.5', compact ? 'max-h-44 flex-col overflow-y-auto' : 'flex-col @5xl:flex-row')}>
+          <ul aria-label="Agents in the dock" className={cn('flex min-w-0 gap-2', compact ? 'flex-col gap-1' : 'overflow-x-auto @5xl:flex-1')}>
+            {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
+            <AnimatePresence initial={false}>
+              {listed.map(({ tile: t, helpers }) => (
+                <DockTile key={t.key} tile={t} helpers={helpers} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} compact={compact} selected={t.hostId === hostId && t.agent.id === agentId} />
+              ))}
+            </AnimatePresence>
+          </ul>
+          <BackgroundAgents tiles={background} isSelected={(t) => t.hostId === hostId && t.agent.id === agentId} compact={compact} />
+        </div>
       )}
     </section>
   )
