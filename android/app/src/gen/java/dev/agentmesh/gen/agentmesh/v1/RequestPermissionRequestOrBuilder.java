@@ -64,8 +64,9 @@ public interface RequestPermissionRequestOrBuilder extends
 
   /**
    * <pre>
-   * The tool's whole input as JSON, sent only for the two tools whose prompt is a form for the user, `AskUserQuestion`
-   * (the questions) and `ExitPlanMode` (the plan): never for a tool that writes or runs something.
+   * The tool's whole input as JSON, sent only for the tools whose prompt is a form for the user, `AskUserQuestion`
+   * (the questions), `ExitPlanMode` (the plan) and `Elicitation` (an MCP server's request: its server, message, mode,
+   * url and requested schema): never for a tool that writes or runs something.
    * </pre>
    *
    * <code>string input = 4 [json_name = "input"];</code>
@@ -74,8 +75,9 @@ public interface RequestPermissionRequestOrBuilder extends
   java.lang.String getInput();
   /**
    * <pre>
-   * The tool's whole input as JSON, sent only for the two tools whose prompt is a form for the user, `AskUserQuestion`
-   * (the questions) and `ExitPlanMode` (the plan): never for a tool that writes or runs something.
+   * The tool's whole input as JSON, sent only for the tools whose prompt is a form for the user, `AskUserQuestion`
+   * (the questions), `ExitPlanMode` (the plan) and `Elicitation` (an MCP server's request: its server, message, mode,
+   * url and requested schema): never for a tool that writes or runs something.
    * </pre>
    *
    * <code>string input = 4 [json_name = "input"];</code>

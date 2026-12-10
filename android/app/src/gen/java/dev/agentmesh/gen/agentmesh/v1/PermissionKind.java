@@ -39,6 +39,15 @@ public enum PermissionKind
    * <code>PERMISSION_KIND_PLAN = 3;</code>
    */
   PERMISSION_KIND_PLAN(3),
+  /**
+   * <pre>
+   * An MCP server's `Elicitation`: fill in its form and accept it (allow, with `values`), or decline it (deny); a link
+   * (`url` mode) is opened by the client and an allow says it was done.
+   * </pre>
+   *
+   * <code>PERMISSION_KIND_ELICITATION = 4;</code>
+   */
+  PERMISSION_KIND_ELICITATION(4),
   UNRECOGNIZED(-1),
   ;
 
@@ -70,6 +79,15 @@ public enum PermissionKind
    * <code>PERMISSION_KIND_PLAN = 3;</code>
    */
   public static final int PERMISSION_KIND_PLAN_VALUE = 3;
+  /**
+   * <pre>
+   * An MCP server's `Elicitation`: fill in its form and accept it (allow, with `values`), or decline it (deny); a link
+   * (`url` mode) is opened by the client and an allow says it was done.
+   * </pre>
+   *
+   * <code>PERMISSION_KIND_ELICITATION = 4;</code>
+   */
+  public static final int PERMISSION_KIND_ELICITATION_VALUE = 4;
 
 
   @java.lang.Override
@@ -96,6 +114,7 @@ public enum PermissionKind
       case 1: return PERMISSION_KIND_TOOL;
       case 2: return PERMISSION_KIND_QUESTION;
       case 3: return PERMISSION_KIND_PLAN;
+      case 4: return PERMISSION_KIND_ELICITATION;
       default: return null;
     }
   }

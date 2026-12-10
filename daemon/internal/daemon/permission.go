@@ -44,6 +44,7 @@ type permDecision struct {
 	decision, reason string
 	answers          map[string]string // a question's answers, by its text
 	mode             string            // the mode an approved plan goes on in
+	content          string            // an elicitation's values, as the JSON object the server takes
 }
 
 type pendingPermission struct {
@@ -116,6 +117,8 @@ func (t *permTable) asks(agentID string) string {
 		return "It has a plan to approve."
 	case p.Kind == v1.PermissionKind_PERMISSION_KIND_QUESTION && len(p.Questions) > 0:
 		return notice.Brief(p.Questions[0].Question)
+	case p.Kind == v1.PermissionKind_PERMISSION_KIND_ELICITATION && p.Elicitation != nil:
+		return notice.Brief(p.Elicitation.Server + " asks: " + p.Elicitation.Message)
 	case p.Summary != "":
 		return notice.Line(p.Tool + ": " + p.Summary)
 	}
@@ -220,6 +223,26 @@ func (t *permTable) endFor(agentID, tool, summary, toolUseID string) []*pendingP
 	}
 	if oldest != nil {
 		ended = append(ended, oldest)
+	}
+	for _, p := range ended {
+		delete(t.pending, p.Id)
+	}
+	t.mu.Unlock()
+	for _, p := range ended {
+		p.ch <- permDecision{}
+	}
+	return ended
+}
+
+// endElicitation ends the elicitation prompts of an agent that an MCP server asked (an `Elicitation` is no call: no id,
+// no command), or every one of its elicitations when the hook names no server.
+func (t *permTable) endElicitation(agentID, server string) []*pendingPermission {
+	t.mu.Lock()
+	var ended []*pendingPermission
+	for _, p := range t.pending {
+		if p.AgentId == agentID && !p.daemonHeld && p.Tool == claude.ToolElicitation && (server == "" || p.Elicitation.GetServer() == server) {
+			ended = append(ended, p)
+		}
 	}
 	for _, p := range ended {
 		delete(t.pending, p.Id)
@@ -619,7 +642,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 }
 
 func decisionResponse(dec permDecision) *connect.Response[v1.RequestPermissionResponse] {
-	return connect.NewResponse(&v1.RequestPermissionResponse{Decision: dec.decision, Reason: dec.reason, Answers: dec.answers, Mode: dec.mode})
+	return connect.NewResponse(&v1.RequestPermissionResponse{Decision: dec.decision, Reason: dec.reason, Answers: dec.answers, Mode: dec.mode, Content: dec.content})
 }
 
 // decided returns the decision that has been taken for a prompt, and is on its way on p.ch; the caller going away
@@ -641,12 +664,13 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 	if decision != "allow" && decision != "deny" {
 		return nil, invalid("decide `allow` or `deny` (--decision)")
 	}
-	if decision == "deny" && strings.TrimSpace(m.Why) == "" {
-		return nil, invalid("say why in a denial (--why) and what to do instead: the agent reads it")
-	}
 	p, ok := d.perms.get(m.Id)
 	if !ok {
 		return nil, notFound("no pending permission %q: it was answered at the agent's terminal, ran out, or the agent went on (`mesh permissions` lists the pending ones)", m.Id)
+	}
+	// A declined elicitation has nothing to tell: the MCP server gets `decline` and no reason.
+	if decision == "deny" && p.Kind != v1.PermissionKind_PERMISSION_KIND_ELICITATION && strings.TrimSpace(m.Why) == "" {
+		return nil, invalid("say why in a denial (--why) and what to do instead: the agent reads it")
 	}
 	if IsAgent(actor.Class) && (p.ForUser || p.ParentId != actor.Id) {
 		if p.ForUser {
@@ -660,6 +684,22 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 		return nil, invalid("only a question takes answers (--answers)")
 	case p.Kind != v1.PermissionKind_PERMISSION_KIND_PLAN && m.Mode != "":
 		return nil, invalid("only a plan takes a mode (--mode)")
+	case p.Kind != v1.PermissionKind_PERMISSION_KIND_ELICITATION && len(m.Values) > 0:
+		return nil, invalid("only an elicitation takes values (--values)")
+	case decision == "deny" && len(m.Values) > 0:
+		return nil, invalid("a declined elicitation takes no values")
+	case decision == "allow" && p.Kind == v1.PermissionKind_PERMISSION_KIND_ELICITATION:
+		if p.Elicitation.GetMode() == "url" {
+			if len(m.Values) > 0 {
+				return nil, invalid("a link takes no values: allow says it was opened")
+			}
+			break
+		}
+		content, err := buildContent(p.Elicitation.GetFields(), m.Values)
+		if err != nil {
+			return nil, err
+		}
+		dec.content = content
 	case decision == "allow" && p.Kind == v1.PermissionKind_PERMISSION_KIND_QUESTION:
 		answers, err := buildAnswers(p.Questions, m.Answers)
 		if err != nil {
@@ -752,6 +792,13 @@ func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 	switch event {
 	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error":
 		d.endedPermissions(d.perms.endFor(agentID, "", "", ""))
+	case "ElicitationResult":
+		// The dialog was answered at the terminal (an answer given through the hook runs no ElicitationResult hook).
+		var p struct {
+			Server string `json:"mcp_server_name"`
+		}
+		_ = json.Unmarshal(payload, &p)
+		d.endedPermissions(d.perms.endElicitation(agentID, p.Server))
 	case "permission-ended":
 		var p struct {
 			RequestID string `json:"requestID"`

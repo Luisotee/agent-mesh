@@ -81,7 +81,7 @@ private class FakeApi : MeshApi {
     override suspend fun listAgents(): List<dev.agentmesh.gen.agentmesh.v1.Agent> = error("unused")
     override suspend fun listWaiting(): List<dev.agentmesh.gen.agentmesh.v1.Waiting> = error("unused")
     override suspend fun listPermissions(): List<dev.agentmesh.gen.agentmesh.v1.PendingPermission> = error("unused")
-    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<dev.agentmesh.gen.agentmesh.v1.PromptAnswer>, mode: String): dev.agentmesh.gen.agentmesh.v1.PendingPermission = error("unused")
+    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<dev.agentmesh.gen.agentmesh.v1.PromptAnswer>, mode: String, values: List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue>): dev.agentmesh.gen.agentmesh.v1.PendingPermission = error("unused")
     override suspend fun listAgentWaits(): List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> = error("unused")
     override suspend fun listPullRequests(runId: String): List<dev.agentmesh.gen.agentmesh.v1.AgentPullRequests> = error("unused")
     override suspend fun holdPullRequest(url: String, release: Boolean): List<dev.agentmesh.gen.agentmesh.v1.PullRequest> = error("unused")

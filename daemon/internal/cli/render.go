@@ -867,6 +867,27 @@ func renderPermissions(m proto.Message, w io.Writer) {
 		if p.Plan != "" {
 			fmt.Fprintf(w, "    plan %q\n", p.PlanFile)
 		}
+		// An MCP server's request, quoted like the rest: a form is answered by field name (`--values`), a link by `allow`.
+		if e := p.Elicitation; e != nil {
+			fmt.Fprintf(w, "    %s %q asks %q\n", e.Mode, e.Server, e.Message)
+			if e.Url != "" {
+				fmt.Fprintf(w, "    link %q\n", e.Url)
+			}
+			for _, f := range e.Fields {
+				req := ""
+				if f.Required {
+					req = ", required"
+				}
+				var opts []string
+				for _, o := range f.Options {
+					opts = append(opts, fmt.Sprintf("%q", o.Value))
+				}
+				if len(opts) > 0 {
+					req += ": " + strings.Join(opts, ", ")
+				}
+				fmt.Fprintf(w, "    field %q (%s%s)\n", f.Name, f.Type, req)
+			}
+		}
 	}
 }
 

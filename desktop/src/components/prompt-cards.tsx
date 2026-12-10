@@ -1,15 +1,16 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ClipboardList, MessageCircleQuestion, ShieldQuestion } from 'lucide-react'
+import { ClipboardList, ExternalLink, MessageCircleQuestion, ShieldQuestion, TextCursorInput } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { decidePermission } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox, Radio, RadioGroup } from '@/components/ui/choice'
 import { Input, Select } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import type { PromptQuestion } from '@/gen/agentmesh/v1/chat_pb'
-import { PermissionKind, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
+import { PermissionKind, type ElicitationField, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
 import type { HostRuntime } from '@/model'
-import { answersFromResult, answersOf, hasPreviews, isComplete, pickOption, previewOf, writeOther, type Picks } from '@/prompts'
+import { answersFromResult, answersOf, defaultValues, hasPreviews, isComplete, isFilled, pickOption, previewOf, valuesOf, writeOther, type FormValues, type Picks } from '@/prompts'
 import type { ToolCall } from '@/transcript'
 import { cn } from '@/lib/utils'
 import { Markdown } from './markdown'
@@ -66,7 +67,15 @@ export function PromptCards({ host, prompts, readOnly }: { host: HostRuntime; pr
     <ol aria-label="Waiting for you" className="flex flex-col gap-3">
       {prompts.map((p) => (
         <li key={p.id}>
-          {p.kind === PermissionKind.QUESTION ? <QuestionCard host={host} prompt={p} readOnly={readOnly} /> : p.kind === PermissionKind.PLAN ? <PlanCard host={host} prompt={p} readOnly={readOnly} /> : <ToolCard host={host} prompt={p} readOnly={readOnly} />}
+          {p.kind === PermissionKind.QUESTION ? (
+            <QuestionCard host={host} prompt={p} readOnly={readOnly} />
+          ) : p.kind === PermissionKind.PLAN ? (
+            <PlanCard host={host} prompt={p} readOnly={readOnly} />
+          ) : p.kind === PermissionKind.ELICITATION && p.elicitation ? (
+            <ElicitationCard host={host} prompt={p} readOnly={readOnly} />
+          ) : (
+            <ToolCard host={host} prompt={p} readOnly={readOnly} />
+          )}
         </li>
       ))}
     </ol>
@@ -162,6 +171,114 @@ function Question({ q, picks, onPicks, disabled }: { q: PromptQuestion; picks: P
         options
       )}
     </fieldset>
+  )
+}
+
+/** An MCP server's `Elicitation`: its form (or the link it wants opened), accepted with the values or declined. */
+function ElicitationCard({ host, prompt: p, readOnly }: { host: HostRuntime; prompt: PendingPermission; readOnly: boolean }) {
+  const e = p.elicitation!
+  const fields = e.fields
+  const [values, setValues] = useState<FormValues>(() => defaultValues(fields))
+  const { busy, error, gone, decide } = useDecide(host, p)
+  const off = readOnly || busy || gone
+  const link = e.mode === 'url'
+  return (
+    <Card p={p} icon={<TextCursorInput className="size-4 text-state-needs" />} title={link ? 'Link' : 'Input'}>
+      <p className="text-sm">
+        <code className="rounded bg-muted px-1">{e.server}</code> asks{link ? ' you to open a link' : ' for input'}
+        {e.message && <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">{e.message}</span>}
+      </p>
+      {link ? (
+        <>
+          <code className="block max-h-24 overflow-auto rounded-md border bg-surface px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">{e.url}</code>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={off} onClick={() => window.desktop?.openExternal(e.url)}>
+              <ExternalLink className="size-3.5" /> Open link
+            </Button>
+            <Button size="sm" disabled={off} onClick={() => void decide('allow')}>Done</Button>
+            <Button size="sm" variant="ghost" disabled={off} onClick={() => void decide('deny')}>Decline</Button>
+            {readOnly && <span className="text-xs text-muted-foreground">{READ_ONLY}</span>}
+          </div>
+        </>
+      ) : (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            if (isFilled(fields, values) && !off) void decide('allow', '', { values: valuesOf(fields, values) })
+          }}
+        >
+          {fields.map((f) => (
+            <FormField key={f.name} f={f} value={values[f.name] ?? []} onValue={(v) => setValues((cur) => ({ ...cur, [f.name]: v }))} disabled={off} />
+          ))}
+          <div className="flex items-center gap-2">
+            <Button type="submit" size="sm" disabled={!isFilled(fields, values) || off}>Accept</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={off} onClick={() => void decide('deny')}>Decline</Button>
+            {readOnly && <span className="text-xs text-muted-foreground">{READ_ONLY}</span>}
+          </div>
+        </form>
+      )}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </Card>
+  )
+}
+
+const INPUT_TYPE: Record<string, string> = { email: 'email', uri: 'url', date: 'date' }
+
+/** One field of an MCP server's form, by its schema type: text, a number, a checkbox, a choice, or choices. */
+function FormField({ f, value, onValue, disabled }: { f: ElicitationField; value: string[]; onValue: (v: string[]) => void; disabled: boolean }) {
+  const id = useId()
+  const one = value[0] ?? ''
+  const title = (
+    <>
+      {f.title}
+      {f.required ? <span aria-hidden className="text-destructive"> *</span> : null}
+    </>
+  )
+  const hint = f.description && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{f.description}</p>
+  const described = f.description ? `${id}-hint` : undefined
+  if (f.type === 'boolean') {
+    return (
+      <div className="flex flex-col gap-0.5">
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <Checkbox aria-describedby={described} disabled={disabled} checked={one === 'true'} onCheckedChange={(on) => onValue([on ? 'true' : 'false'])} />
+          <span className="font-medium">{title}</span>
+        </label>
+        {hint}
+      </div>
+    )
+  }
+  if (f.type === 'multi_enum') {
+    return (
+      <fieldset aria-describedby={described} className="flex flex-col gap-1">
+        <legend className="mb-0.5 text-xs font-medium text-muted-foreground">{title}</legend>
+        {f.options.map((o) => (
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-0.5 text-sm hover:bg-muted">
+            <Checkbox disabled={disabled} checked={value.includes(o.value)} onCheckedChange={() => onValue(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} />
+            {o.label}
+          </label>
+        ))}
+        {hint}
+      </fieldset>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{title}</Label>
+      {f.type === 'enum' ? (
+        <Select id={id} aria-describedby={described} disabled={disabled} value={one} onChange={(ev) => onValue([ev.target.value])}>
+          <option value="">{f.required ? 'Choose…' : 'None'}</option>
+          {f.options.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </Select>
+      ) : f.type === 'number' || f.type === 'integer' ? (
+        <Input id={id} aria-describedby={described} type="number" step={f.type === 'integer' ? 1 : 'any'} min={f.minimum || undefined} max={f.maximum || undefined} disabled={disabled} value={one} onChange={(ev) => onValue([ev.target.value])} />
+      ) : (
+        <Input id={id} aria-describedby={described} type={INPUT_TYPE[f.format] ?? 'text'} placeholder={f.format === 'date-time' ? '2026-12-31T09:00:00Z' : undefined} minLength={f.minLength || undefined} maxLength={f.maxLength || undefined} disabled={disabled} value={one} onChange={(ev) => onValue([ev.target.value])} />
+      )}
+      {hint}
+    </div>
   )
 }
 

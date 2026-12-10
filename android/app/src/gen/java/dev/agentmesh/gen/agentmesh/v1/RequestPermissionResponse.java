@@ -18,6 +18,7 @@ public  final class RequestPermissionResponse extends
     decision_ = "";
     reason_ = "";
     mode_ = "";
+    content_ = "";
   }
   public static final int DECISION_FIELD_NUMBER = 1;
   private java.lang.String decision_;
@@ -339,6 +340,78 @@ java.lang.String defaultValue) {
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
+
+  }
+
+  public static final int CONTENT_FIELD_NUMBER = 5;
+  private java.lang.String content_;
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @return The content.
+   */
+  @java.lang.Override
+  public java.lang.String getContent() {
+    return content_;
+  }
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @return The bytes for content.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getContentBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(content_);
+  }
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @param value The content to set.
+   */
+  private void setContent(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    content_ = value;
+  }
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   */
+  private void clearContent() {
+
+    content_ = getDefaultInstance().getContent();
+  }
+  /**
+   * <pre>
+   * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+   * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+   * </pre>
+   *
+   * <code>string content = 5 [json_name = "content"];</code>
+   * @param value The bytes for content to set.
+   */
+  private void setContentBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    content_ = value.toStringUtf8();
 
   }
 
@@ -781,6 +854,80 @@ java.lang.String defaultValue) {
       return this;
     }
 
+    /**
+     * <pre>
+     * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+     * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+     * </pre>
+     *
+     * <code>string content = 5 [json_name = "content"];</code>
+     * @return The content.
+     */
+    @java.lang.Override
+    public java.lang.String getContent() {
+      return instance.getContent();
+    }
+    /**
+     * <pre>
+     * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+     * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+     * </pre>
+     *
+     * <code>string content = 5 [json_name = "content"];</code>
+     * @return The bytes for content.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getContentBytes() {
+      return instance.getContentBytes();
+    }
+    /**
+     * <pre>
+     * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+     * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+     * </pre>
+     *
+     * <code>string content = 5 [json_name = "content"];</code>
+     * @param value The content to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContent(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setContent(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+     * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+     * </pre>
+     *
+     * <code>string content = 5 [json_name = "content"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearContent() {
+      copyOnWrite();
+      instance.clearContent();
+      return this;
+    }
+    /**
+     * <pre>
+     * The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+     * a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+     * </pre>
+     *
+     * <code>string content = 5 [json_name = "content"];</code>
+     * @param value The bytes for content to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContentBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setContentBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RequestPermissionResponse)
   }
   @java.lang.Override
@@ -802,10 +949,11 @@ java.lang.String defaultValue) {
             "answers_",
             AnswersDefaultEntryHolder.defaultEntry,
             "mode_",
+            "content_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0001\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u00032\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0001\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u00032\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

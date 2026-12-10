@@ -3,7 +3,13 @@ package daemon
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"net/mail"
+	"net/url"
+	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
@@ -30,6 +36,8 @@ func promptKind(agentKind, tool string) v1.PermissionKind {
 		return v1.PermissionKind_PERMISSION_KIND_QUESTION
 	case agentKind == claude.Kind && tool == claude.ToolExitPlanMode:
 		return v1.PermissionKind_PERMISSION_KIND_PLAN
+	case agentKind == claude.Kind && tool == claude.ToolElicitation:
+		return v1.PermissionKind_PERMISSION_KIND_ELICITATION
 	}
 	return v1.PermissionKind_PERMISSION_KIND_TOOL
 }
@@ -51,6 +59,9 @@ func readForm(agentKind string, p *v1.PendingPermission, input string) bool {
 			p.Questions = claude.ParseQuestions([]byte(input))
 		}
 		return len(p.Questions) > 0
+	case v1.PermissionKind_PERMISSION_KIND_ELICITATION:
+		p.Elicitation = claude.ParseElicitation([]byte(input))
+		return p.Elicitation != nil
 	case v1.PermissionKind_PERMISSION_KIND_PLAN:
 		var in struct {
 			Plan     string `json:"plan"`
@@ -124,4 +135,146 @@ func planMode(mode string) (string, error) {
 		return mode, nil
 	}
 	return "", invalid("a plan goes on in `default`, `acceptEdits` or `auto`, not %q", mode)
+}
+
+// buildContent checks a user's values against the fields of an elicitation and makes what the MCP server takes back:
+// one JSON object keyed by the field names, each value typed as its field is (a number, a boolean, an array for a
+// multi-select). A field left empty is left out, unless it is required.
+func buildContent(fields []*v1.ElicitationField, in []*v1.ElicitationValue) (string, error) {
+	byName := map[string][]string{}
+	for _, v := range in {
+		if _, dup := byName[v.Name]; dup {
+			return "", invalid("field %q is given twice", v.Name)
+		}
+		var vals []string
+		for _, s := range v.Values {
+			if strings.TrimSpace(s) != "" {
+				vals = append(vals, s)
+			}
+		}
+		byName[v.Name] = vals
+	}
+	out := map[string]any{}
+	for _, f := range fields {
+		vals := byName[f.Name]
+		delete(byName, f.Name)
+		if len(vals) == 0 {
+			if f.Required {
+				return "", invalid("%q is required", f.Title)
+			}
+			continue
+		}
+		if f.Type != "multi_enum" && len(vals) > 1 {
+			return "", invalid("%q takes one value", f.Title)
+		}
+		v, err := fieldValue(f, vals)
+		if err != nil {
+			return "", err
+		}
+		out[f.Name] = v
+	}
+	for name := range byName {
+		return "", invalid("%q is not a field of this form", name)
+	}
+	b, err := json.Marshal(out)
+	return string(b), err
+}
+
+// fieldValue reads the text a user gave for one field as the field's type, and checks the schema's limits on it.
+func fieldValue(f *v1.ElicitationField, vals []string) (any, error) {
+	switch f.Type {
+	case "string":
+		n := utf8.RuneCountInString(vals[0])
+		switch {
+		case f.MinLength > 0 && n < int(f.MinLength):
+			return nil, invalid("%q needs at least %d characters", f.Title, f.MinLength)
+		case f.MaxLength > 0 && n > int(f.MaxLength):
+			return nil, invalid("%q takes at most %d characters", f.Title, f.MaxLength)
+		}
+		if err := checkFormat(f, vals[0]); err != nil {
+			return nil, err
+		}
+		return vals[0], nil
+	case "number", "integer":
+		s := strings.TrimSpace(vals[0])
+		var n float64
+		var v any
+		if f.Type == "integer" {
+			i, err := strconv.ParseInt(s, 10, 64)
+			if err != nil {
+				return nil, invalid("%q is a whole number", f.Title)
+			}
+			n, v = float64(i), i
+		} else {
+			x, err := strconv.ParseFloat(s, 64)
+			if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+				return nil, invalid("%q is a number", f.Title)
+			}
+			n, v = x, x
+		}
+		if lim, err := strconv.ParseFloat(f.Minimum, 64); f.Minimum != "" && err == nil && n < lim {
+			return nil, invalid("%q is at least %s", f.Title, f.Minimum)
+		}
+		if lim, err := strconv.ParseFloat(f.Maximum, 64); f.Maximum != "" && err == nil && n > lim {
+			return nil, invalid("%q is at most %s", f.Title, f.Maximum)
+		}
+		return v, nil
+	case "boolean":
+		switch vals[0] {
+		case "true":
+			return true, nil
+		case "false":
+			return false, nil
+		}
+		return nil, invalid("%q is `true` or `false`", f.Title)
+	case "enum", "multi_enum":
+		options := map[string]bool{}
+		for _, o := range f.Options {
+			options[o.Value] = true
+		}
+		seen := map[string]bool{}
+		for _, v := range vals {
+			switch {
+			case !options[v]:
+				return nil, invalid("%q is not an option of %q", v, f.Title)
+			case seen[v]:
+				return nil, invalid("%q is chosen twice for %q", v, f.Title)
+			}
+			seen[v] = true
+		}
+		if f.Type == "enum" {
+			return vals[0], nil
+		}
+		switch {
+		case f.MinItems > 0 && len(vals) < int(f.MinItems):
+			return nil, invalid("%q needs at least %d choices", f.Title, f.MinItems)
+		case f.MaxItems > 0 && len(vals) > int(f.MaxItems):
+			return nil, invalid("%q takes at most %d choices", f.Title, f.MaxItems)
+		}
+		return vals, nil
+	}
+	return nil, invalid("%q has a type this host can't read (%s)", f.Title, f.Type)
+}
+
+// checkFormat checks a string against the schema's `format`, as the MCP SDKs do (the server checks it too).
+func checkFormat(f *v1.ElicitationField, s string) error {
+	switch f.Format {
+	case "email":
+		if a, err := mail.ParseAddress(s); err != nil || a.Address != s {
+			return invalid("%q is an email address", f.Title)
+		}
+	case "uri":
+		if u, err := url.Parse(s); err != nil || u.Scheme == "" {
+			return invalid("%q is a link with its scheme (https://…)", f.Title)
+		}
+	case "date":
+		if _, err := time.Parse("2006-01-02", s); err != nil {
+			return invalid("%q is a date as YYYY-MM-DD", f.Title)
+		}
+	case "date-time":
+		if _, err := time.Parse(time.RFC3339, s); err != nil {
+			return invalid("%q is a date and time as 2006-01-02T15:04:05Z", f.Title)
+		}
+	}
+	return nil
 }

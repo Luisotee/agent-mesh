@@ -35,7 +35,7 @@ const Kind = "claude"
 // warning in the apps.
 var VerifiedVersions = []string{"2.1.332"}
 
-// PermissionTimeout is the seconds Claude Code gives a PermissionRequest hook: it is held while the agent's parent or
+// PermissionTimeout is the seconds Claude Code gives a PermissionRequest or Elicitation hook: it is held while the agent's parent or
 // the user decides (`permission.wait`, `permission.user_wait`, at most 3600).
 const PermissionTimeout = 3700
 
@@ -59,7 +59,7 @@ var SessionVars = []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_
 // hookEvents are the hooks every launch registers, with their matcher ("*" for tool events).
 var hookEvents = []struct{ name, matcher string }{
 	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", "*"}, {"PostToolUse", "*"},
-	{"Notification", ""}, {"PermissionRequest", "*"}, {"Stop", ""}, {"StopFailure", ""}, {"SubagentStop", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
+	{"Notification", ""}, {"PermissionRequest", "*"}, {"Elicitation", ""}, {"ElicitationResult", ""}, {"Stop", ""}, {"StopFailure", ""}, {"SubagentStop", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
 }
 
 // Adapter is the Claude Code adapter.
@@ -137,7 +137,7 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 		}
 		cmd := adapter.ShellQuote(append(argv, ev.name)...)
 		timeout := HookTimeout
-		if ev.name == "PermissionRequest" {
+		if ev.name == "PermissionRequest" || ev.name == "Elicitation" {
 			timeout = PermissionTimeout
 		}
 		cmds := []hookCommand{{Type: "command", Command: cmd, Timeout: timeout}}

@@ -213,4 +213,23 @@ public interface PendingPermissionOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPlanFileBytes();
+
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   * @return Whether the elicitation field is set.
+   */
+  boolean hasElicitation();
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   * @return The elicitation.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ElicitationRequest getElicitation();
 }

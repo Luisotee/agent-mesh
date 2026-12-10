@@ -128,4 +128,30 @@ public interface DecidePermissionRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeBytes();
+
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> 
+      getValuesList();
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ElicitationValue getValues(int index);
+  /**
+   * <pre>
+   * The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ElicitationValue values = 7 [json_name = "values"];</code>
+   */
+  int getValuesCount();
 }

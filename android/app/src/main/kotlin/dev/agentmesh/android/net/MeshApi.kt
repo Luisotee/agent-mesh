@@ -350,9 +350,10 @@ interface MeshApi {
 
     /**
      * Answers a held prompt: allow or deny it (with [why] the agent reads), with [answers] for a question and [mode] for an
-     * approved plan ("default" or "acceptEdits"; empty leaves it to the CLI). Returns the prompt as it stands.
+     * approved plan ("default" or "acceptEdits"; empty leaves it to the CLI) and [values] for an accepted elicitation (an MCP
+     * server's form). Returns the prompt as it stands.
      */
-    suspend fun decidePermission(id: String, decision: String, why: String = "", answers: List<PromptAnswer> = emptyList(), mode: String = ""): PendingPermission
+    suspend fun decidePermission(id: String, decision: String, why: String = "", answers: List<PromptAnswer> = emptyList(), mode: String = "", values: List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue> = emptyList()): PendingPermission
 
     /** The pull requests of the change workers of [runId], from GitHub (the host caches two minutes). */
     suspend fun listPullRequests(runId: String): List<AgentPullRequests>
@@ -673,10 +674,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listPermissions(): List<PendingPermission> =
         service.listPermissions(ListPermissionsRequest.getDefaultInstance()).ok().permissionsList
 
-    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<PromptAnswer>, mode: String): PendingPermission =
+    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<PromptAnswer>, mode: String, values: List<dev.agentmesh.gen.agentmesh.v1.ElicitationValue>): PendingPermission =
         service.decidePermission(
             DecidePermissionRequest.newBuilder().setMeta(newMeta()).setId(id).setDecision(decision).setWhy(why)
-                .addAllAnswers(answers).setMode(mode).build(),
+                .addAllAnswers(answers).setMode(mode).addAllValues(values).build(),
         ).ok().permission
 
     override suspend fun listPullRequests(runId: String): List<AgentPullRequests> =
