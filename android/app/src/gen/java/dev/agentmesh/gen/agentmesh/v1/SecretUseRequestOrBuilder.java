@@ -59,31 +59,6 @@ public interface SecretUseRequestOrBuilder extends
       getInjectAsBytes();
 
   /**
-   * <code>repeated string env = 5 [json_name = "env"];</code>
-   * @return A list containing the env.
-   */
-  java.util.List<java.lang.String>
-      getEnvList();
-  /**
-   * <code>repeated string env = 5 [json_name = "env"];</code>
-   * @return The count of env.
-   */
-  int getEnvCount();
-  /**
-   * <code>repeated string env = 5 [json_name = "env"];</code>
-   * @param index The index of the element to return.
-   * @return The env at the given index.
-   */
-  java.lang.String getEnv(int index);
-  /**
-   * <code>repeated string env = 5 [json_name = "env"];</code>
-   * @param index The index of the element to return.
-   * @return The env at the given index.
-   */
-  com.google.protobuf.ByteString
-      getEnvBytes(int index);
-
-  /**
    * <code>string why = 6 [json_name = "why"];</code>
    * @return The why.
    */
@@ -137,4 +112,24 @@ public interface SecretUseRequestOrBuilder extends
    * @return The at.
    */
   com.google.protobuf.Timestamp getAt();
+
+  /**
+   * <pre>
+   * The working directory the run was asked for, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 10 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  java.lang.String getDir();
+  /**
+   * <pre>
+   * The working directory the run was asked for, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 10 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  com.google.protobuf.ByteString
+      getDirBytes();
 }

@@ -67,4 +67,26 @@ public interface ReleaseSecretRequestOrBuilder extends
    * @return The recipientKey.
    */
   com.google.protobuf.ByteString getRecipientKey();
+
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  java.lang.String getDir();
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  com.google.protobuf.ByteString
+      getDirBytes();
 }

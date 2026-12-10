@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"slices"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,7 +28,7 @@ type secretUseReq struct {
 	name         string
 	program      string
 	injectAs     string
-	env          []string
+	dir          string
 	why          string
 	by           string
 	hostName     string
@@ -39,6 +39,7 @@ type secretUseReq struct {
 const (
 	secretReqMax     = 20
 	secretRunOnMax   = 8
+	secretGrantMax   = 64
 	secretReqKeep    = 24 * time.Hour
 	secretReqTagPref = "secret-request:"
 )
@@ -149,8 +150,33 @@ func runOnNames(r store.Reader, ids_ []string) []string {
 	return out
 }
 
-// ReleaseSecret releases a secret's value to an owned host that runs an allowed program with it. Only a paired
+// grantMatches reports whether the grants hold the exact (program, host, dir) pair. Empty dir means the scratch
+// directory, on both sides.
+func grantMatches(grants []*v1.SecretGrant, prog, hostDaemonID, dir string) bool {
+	for _, g := range grants {
+		if g.GetProgram() == prog && g.GetHostDaemonId() == hostDaemonID && g.GetDir() == dir {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanSecretDir validates a secret run directory: empty (the scratch directory) or an absolute, clean path.
+func cleanSecretDir(dir string) (string, error) {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", invalid("dir %q: an absolute, clean path, or empty for the scratch directory", dir)
+	}
+	return dir, nil
+}
+
+// ReleaseSecret releases a secret's value to an owned host that runs an approved program with it. Only a paired
 // HOST calls it, never a lease. The value is sealed to the caller's one-run key and never returned as a field.
+// The home checks the exact (program, host, dir) pair an approval granted, or the user's own broad allow+run_on
+// policy, on every call: a host's meshd may ask again at any time, and each answer is sealed to that run's key only.
 func (d *Daemon) ReleaseSecret(ctx context.Context, req *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
@@ -177,6 +203,10 @@ func (d *Daemon) ReleaseSecret(ctx context.Context, req *connect.Request[v1.Rele
 	if name == "" || prog == "" {
 		return nil, invalid("give the secret's name and the program")
 	}
+	dir, err := cleanSecretDir(m.Dir)
+	if err != nil {
+		return nil, err
+	}
 	if len(m.RecipientKey) != 32 {
 		return nil, invalid("a 32-byte one-run X25519 key is needed")
 	}
@@ -196,15 +226,15 @@ func (d *Daemon) ReleaseSecret(ctx context.Context, req *connect.Request[v1.Rele
 	if len(info.Allow) == 0 || info.InjectAs == "" {
 		return nil, failedPrecondition("nothing may use %s yet", name)
 	}
-	if !secretContains(info.Allow, prog) {
-		return nil, denied("%q may not be run with %s", prog, name)
-	}
 	owned, daemonID, hostName, err := r.HostPeer(a.Id)
 	if err != nil || !owned {
 		return nil, denied("host %s is not marked as owned, so it may not receive a secret", a.Name)
 	}
-	if daemonID == "" || !secretContains(info.RunOn, daemonID) {
-		return nil, denied("%s may not run on %s: the user allows it with `mesh secret request --name %s --program %s`", name, hostName, name, prog)
+	// Either the user's own broad policy (the program is allowed and the host is in run_on) or the exact pair an
+	// approval granted. Approvals never widen run_on: every program in allow stays home-only otherwise.
+	broad := secretContains(info.Allow, prog) && daemonID != "" && secretContains(info.RunOn, daemonID)
+	if !broad && !grantMatches(info.Grants, prog, daemonID, dir) {
+		return nil, denied("%s may not run on %s here: the user allows it with `mesh secret request --name %s --program %s`", name, hostName, name, prog)
 	}
 	sealed, err := box.SealAnonymous(nil, value.expose(), &pub, rand.Reader)
 	if err != nil {
@@ -216,8 +246,9 @@ func (d *Daemon) ReleaseSecret(ctx context.Context, req *connect.Request[v1.Rele
 	return connect.NewResponse(out), nil
 }
 
-// RequestSecretUse asks the user to allow a program, on a host, to use a secret. It forwards to the home when this
-// host is not it. On the home the caller is a holder; a lease is refused.
+// RequestSecretUse asks the user to allow a program, on a host, in a directory, to use a secret. One approval
+// grants that exact (program, host, dir) pair. It forwards to the home when this host is not it. On the home the
+// caller is a holder; a lease is refused. Non-secret environment stays SetSecretPolicy-only: this request carries none.
 func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
@@ -225,6 +256,10 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	prog := strings.TrimSpace(m.Program)
 	if name == "" || prog == "" {
 		return nil, invalid("give the secret's name and the program (`mesh secret request --name N --program <abs path>`)")
+	}
+	dir, err := cleanSecretDir(m.Dir)
+	if err != nil {
+		return nil, err
 	}
 	who, err := d.secretCaller(ctx, r, false, strings.TrimSpace(m.Kind), strings.TrimSpace(m.OnBehalfOf))
 	if err != nil {
@@ -244,7 +279,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		var out *v1.RequestSecretUseResponse
 		_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 			resp, err := c.Mesh.RequestSecretUse(ctx, connect.NewRequest(&v1.RequestSecretUseRequest{Name: name, Program: prog,
-				InjectAs: m.InjectAs, Env: m.Env, Why: m.Why, OnBehalfOf: who.name, Kind: who.kind, HostDaemonId: d.daemonID}))
+				InjectAs: m.InjectAs, Dir: dir, Why: m.Why, OnBehalfOf: who.name, Kind: who.kind, HostDaemonId: d.daemonID}))
 			if err != nil {
 				return err
 			}
@@ -267,10 +302,6 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		return nil, invalid("%s is a %s secret: only env and file secrets run on another host", name, info.Kind)
 	}
 	if _, err := checkAllow([]string{prog}); err != nil {
-		return nil, err
-	}
-	env, err := checkEnvLines(m.Env)
-	if err != nil {
 		return nil, err
 	}
 	inject := strings.TrimSpace(m.InjectAs)
@@ -312,7 +343,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		}
 	}
 	for _, q := range d.secretReqs {
-		if q.name == name && q.program == prog && q.hostDaemonID == hostDaemonID && q.injectAs == inject {
+		if q.name == name && q.program == prog && q.hostDaemonID == hostDaemonID && q.injectAs == inject && q.dir == dir {
 			return connect.NewResponse(&v1.RequestSecretUseResponse{Id: q.id,
 				Note: "the user was already asked: tell your lead you wait for the user"}), nil
 		}
@@ -321,7 +352,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		return nil, failedPrecondition("%d secret requests already wait: ask the user to decide them first", secretReqMax)
 	}
 	id := ids.New("sq", 8)
-	q := &secretUseReq{id: id, name: name, program: prog, injectAs: inject, env: env,
+	q := &secretUseReq{id: id, name: name, program: prog, injectAs: inject, dir: dir,
 		why: strings.TrimSpace(m.Why), by: who.name, hostName: hostName, hostDaemonID: hostDaemonID, at: now}
 	d.secretReqs[id] = q
 	homeName := d.hostName
@@ -329,8 +360,12 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if displayHost == "" {
 		displayHost = homeName + " (the home itself)"
 	}
-	body := fmt.Sprintf("%s asks for %s with %s on %s (variable %s), because: %s. Approve on %s: `mesh secret approve --id %s` or the desktop's Knowledge panel.",
-		who.name, prog, name, displayHost, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName, id)
+	displayDir := dir
+	if displayDir == "" {
+		displayDir = "a scratch directory"
+	}
+	body := fmt.Sprintf("%s asks for %s with %s on %s in %s (variable %s), because: %s. Approve on %s: `mesh secret approve --id %s` or the desktop's Knowledge panel.",
+		who.name, prog, name, displayHost, displayDir, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName, id)
 	n := &notice.Notice{Kind: notice.Notify, Title: "Secret use asked: " + name, Body: body,
 		Tab: notice.TabOverview, ForUser: true, Tag: secretReqTagPref + id, Notify: true}
 	if _, rerr := d.record(ctx, "", n); rerr != nil {
@@ -350,12 +385,65 @@ func secretOrDefault(a, b, dflt string) string {
 	return dflt
 }
 
-// DecideSecretUse approves or declines a pending secret use request. Only a device of the home host.
+// DecideSecretUse approves or declines a pending secret use request. Only a full device decides: a device of the
+// home host, or a device behind a linked owned host whose meshd forwards it (with forwarded_device, which the home
+// trusts an owned link for and nothing else). Agents, leases and read-only devices are refused on both ends.
 func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error) {
 	m := req.Msg
-	if err := d.homeDeviceOnly(ctx, "decide a secret use"); err != nil {
-		return nil, err
+	r := d.store.Read(ctx)
+	a := auth.ActorFrom(ctx)
+	if a == nil {
+		return nil, denied("only a device may decide a secret use")
 	}
+	if d.callerLease(ctx, r) != nil {
+		return nil, denied("a lease never decides a secret use")
+	}
+	local, _, herr := d.knowledgeHome(r)
+	if herr != nil {
+		return nil, herr
+	}
+	if !local {
+		// Not the home: only a full device forwards; the home decides. Agents, leases and read-only devices stop here.
+		if a.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+			return nil, denied("only a device may decide a secret use")
+		}
+		var out *v1.DecideSecretUseResponse
+		_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+			resp, err := c.Mesh.DecideSecretUse(ctx, connect.NewRequest(&v1.DecideSecretUseRequest{Meta: m.Meta,
+				Id: strings.TrimSpace(m.Id), Decline: m.Decline, ForwardedDevice: a.Name}))
+			if err != nil {
+				return err
+			}
+			out = resp.Msg
+			return nil
+		})
+		if ferr != nil {
+			return nil, ferr
+		}
+		return connect.NewResponse(out), nil
+	}
+	// The home: a device decides for itself, or an owned link forwards for the device it names.
+	decidedBy := ""
+	switch a.Class {
+	case v1.ActorClass_ACTOR_CLASS_DEVICE:
+		if strings.TrimSpace(m.ForwardedDevice) != "" {
+			return nil, denied("only a linked host's meshd forwards a decision")
+		}
+		decidedBy = a.Name
+	case v1.ActorClass_ACTOR_CLASS_HOST:
+		fwd := strings.TrimSpace(m.ForwardedDevice)
+		if fwd == "" {
+			return nil, denied("only a device may decide a secret use")
+		}
+		owned, _, _, perr := r.HostPeer(a.Id)
+		if perr != nil || !owned {
+			return nil, denied("host %s is not marked as owned, so it may not forward a decision", a.Name)
+		}
+		decidedBy = "device " + fwd + " (through host " + a.Name + ")"
+	default:
+		return nil, denied("only a device may decide a secret use")
+	}
+	_ = decidedBy
 	id := strings.TrimSpace(m.Id)
 	if id == "" {
 		return nil, invalid("give the request's id")
@@ -368,6 +456,14 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 	d.secretReqMu.Unlock()
 	if !ok {
 		return nil, notFound("no pending secret request %q (a restart drops them: ask again)", id)
+	}
+	// A request older than the keep is swept on read too: it can no longer be approved.
+	if d.now().Sub(q.at) > secretReqKeep {
+		if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+			"Secret request expired: "+q.name, q.program+" was not approved in time")); rerr != nil {
+			d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
+		}
+		return nil, notFound("the request expired without a decision: ask again")
 	}
 	out := &v1.DecideSecretUseResponse{}
 	if m.Decline {
@@ -394,10 +490,22 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		if info.Kind == "ssh_key" || info.Kind == "sudo" {
 			return invalid("%s is a %s secret", q.name, info.Kind)
 		}
-		if !secretContains(info.Allow, q.program) {
-			info.Allow = append(info.Allow, q.program)
-			if len(info.Allow) > secretMaxAllow {
-				return invalid("at most %d programs", secretMaxAllow)
+		if q.hostDaemonID == "" {
+			// The home itself: the program joins allow, which runs on the home host only.
+			if !secretContains(info.Allow, q.program) {
+				info.Allow = append(info.Allow, q.program)
+				if len(info.Allow) > secretMaxAllow {
+					return invalid("at most %d programs", secretMaxAllow)
+				}
+			}
+		} else {
+			// Another host: the approval grants exactly this (program, host, dir) pair. Allow and run_on are the
+			// user's own broad policy and are never widened here: a program in allow alone runs on the home only.
+			if !grantMatches(info.Grants, q.program, q.hostDaemonID, q.dir) {
+				if len(info.Grants) >= secretGrantMax {
+					return invalid("at most %d approved (program, host, dir) pairs", secretGrantMax)
+				}
+				info.Grants = append(info.Grants, &v1.SecretGrant{Program: q.program, HostDaemonId: q.hostDaemonID, Dir: q.dir})
 			}
 		}
 		if info.InjectAs == "" {
@@ -405,30 +513,6 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 				return invalid("the request names no variable: ask again with one")
 			}
 			info.InjectAs = q.injectAs
-		}
-		merged := map[string]string{}
-		for _, l := range info.Env {
-			n, v, _ := strings.Cut(l, "=")
-			merged[n] = v
-		}
-		for _, l := range q.env {
-			n, v, _ := strings.Cut(l, "=")
-			merged[n] = v
-		}
-		var env []string
-		for n, v := range merged {
-			env = append(env, n+"="+v)
-		}
-		slices.Sort(env)
-		if len(env) > secretMaxEnv {
-			return invalid("at most %d environment variables", secretMaxEnv)
-		}
-		info.Env = env
-		if q.hostDaemonID != "" && !secretContains(info.RunOn, q.hostDaemonID) {
-			if len(info.RunOn) >= secretRunOnMax {
-				return invalid("at most %d hosts in run_on", secretRunOnMax)
-			}
-			info.RunOn = append(info.RunOn, q.hostDaemonID)
 		}
 		if ok, err := t.PutSecretInfo(info); err != nil || !ok {
 			return errors.Join(err, notFound("no secret %q", q.name))

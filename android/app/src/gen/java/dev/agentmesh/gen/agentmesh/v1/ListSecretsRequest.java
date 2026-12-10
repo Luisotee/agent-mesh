@@ -17,6 +17,7 @@ public  final class ListSecretsRequest extends
   private ListSecretsRequest() {
     name_ = "";
     kind_ = "";
+    forwardedDevice_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -154,6 +155,78 @@ public  final class ListSecretsRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     kind_ = value.toStringUtf8();
+
+  }
+
+  public static final int FORWARDED_DEVICE_FIELD_NUMBER = 3;
+  private java.lang.String forwardedDevice_;
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @return The forwardedDevice.
+   */
+  @java.lang.Override
+  public java.lang.String getForwardedDevice() {
+    return forwardedDevice_;
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @return The bytes for forwardedDevice.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getForwardedDeviceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(forwardedDevice_);
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @param value The forwardedDevice to set.
+   */
+  private void setForwardedDevice(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    forwardedDevice_ = value;
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   */
+  private void clearForwardedDevice() {
+
+    forwardedDevice_ = getDefaultInstance().getForwardedDevice();
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @param value The bytes for forwardedDevice to set.
+   */
+  private void setForwardedDeviceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    forwardedDevice_ = value.toStringUtf8();
 
   }
 
@@ -397,6 +470,80 @@ public  final class ListSecretsRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+     * </pre>
+     *
+     * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+     * @return The forwardedDevice.
+     */
+    @java.lang.Override
+    public java.lang.String getForwardedDevice() {
+      return instance.getForwardedDevice();
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+     * </pre>
+     *
+     * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+     * @return The bytes for forwardedDevice.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getForwardedDeviceBytes() {
+      return instance.getForwardedDeviceBytes();
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+     * </pre>
+     *
+     * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+     * @param value The forwardedDevice to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedDevice(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setForwardedDevice(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+     * </pre>
+     *
+     * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForwardedDevice() {
+      copyOnWrite();
+      instance.clearForwardedDevice();
+      return this;
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+     * </pre>
+     *
+     * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+     * @param value The bytes for forwardedDevice to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedDeviceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setForwardedDeviceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListSecretsRequest)
   }
   @java.lang.Override
@@ -415,10 +562,11 @@ public  final class ListSecretsRequest extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "name_",
             "kind_",
+            "forwardedDevice_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

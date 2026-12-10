@@ -1829,16 +1829,16 @@ service MeshService {
     };
   }
 
-  // Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+  // Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
   rpc ReleaseSecret(ReleaseSecretRequest) returns (ReleaseSecretResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_HOST]
       cli: "secret-release"
-      summary: "Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd)"
+      summary: "Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd)"
     };
   }
 
-  // Ask the user to allow a program, on a host, to use a secret.
+  // Ask the user to allow a program, on a host, in a directory, to use a secret.
   rpc RequestSecretUse(RequestSecretUseRequest) returns (RequestSecretUseResponse) {
     option (action) = {
       actors: [
@@ -1848,14 +1848,15 @@ service MeshService {
         ACTOR_CLASS_HOST
       ]
       cli: "secret-request"
-      summary: "Ask the user to allow a program on a host to use a secret"
+      summary: "Ask the user to allow a program on a host in a directory to use a secret"
     };
   }
 
-  // Approve or decline a pending secret use request. Only a device of the home host.
+  // Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+  // device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
   rpc DecideSecretUse(DecideSecretUseRequest) returns (DecideSecretUseResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "secret-approve"
       summary: "Approve or decline a pending secret use request"

@@ -458,6 +458,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
 ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/CloseGuestRun
   /agentmesh.v1.MeshService/CreateGuestRun
+  /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/GetGuidance

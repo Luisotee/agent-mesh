@@ -189,6 +189,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                     {s.sshHost && <Chip>{`${s.kind === 'sudo' ? 'sudo on' : 'ssh to'} ${s.sshHost}${s.sshConfirmed ? '' : ': confirm again'}`}</Chip>}
                     {s.allow.length > 0 && <Chip>{s.allow.join(', ')}</Chip>}
                     {s.runOnNames.length > 0 && <Chip>also on {s.runOnNames.join(', ')}</Chip>}
+                    {s.grants.length > 0 && <Chip>approved: {s.grants.map((g) => `${g.program} on ${g.hostName || g.hostDaemonId}${g.dir ? ` in ${g.dir}` : ''}`).join('; ')}</Chip>}
                     {s.fingerprint && <Chip>{s.fingerprint}</Chip>}
                   </Chips>
                   {s.lastUsedAt && <p className="mt-1 text-muted-foreground">Last used {when(s.lastUsedAt)}{s.lastUsedBy && ` by ${s.lastUsedBy}`}</p>}
@@ -215,7 +216,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                 <li key={q.id} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-secret-request-${q.id}`}>
                   <div className="min-w-0 flex-1 text-xs">
                     <p className="text-[13px] font-medium">{q.name}: {q.program}</p>
-                    <p className="text-muted-foreground">{q.by}{q.hostName ? ` on ${q.hostName}` : ''}{q.injectAs ? ` as ${q.injectAs}` : ''} — {q.why}</p>
+                    <p className="text-muted-foreground">{q.by}{q.hostName ? ` on ${q.hostName}` : ''}{q.dir ? ` in ${q.dir}` : ' in a scratch directory'}{q.injectAs ? ` as ${q.injectAs}` : ''} — {q.why}</p>
                   </div>
                   {!readOnly && (
                     <div className="flex gap-1">

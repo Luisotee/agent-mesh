@@ -27,6 +27,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -258,7 +259,8 @@ func boundTo(h *v1.KnowledgeHost) string {
 }
 
 // secretView is a secret's metadata as an RPC shows it: whether an ssh key is still confirmed for its host is read
-// from the host's entry now, and the run_on host names are filled in (an id no longer found shows as "<id> (gone)").
+// from the host's entry now, and the run_on and grant host names are filled in (an id no longer found shows as
+// "<id> (gone)").
 
 func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 	out := proto.Clone(info).(*v1.SecretInfo)
@@ -272,7 +274,24 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 		}
 	}
 	out.RunOnNames = runOnNames(r, out.RunOn)
+	if len(out.Grants) > 0 {
+		names := runOnNames(r, grantHosts(out.Grants))
+		for i, g := range out.Grants {
+			if i < len(names) {
+				g.HostName = names[i]
+			}
+		}
+	}
 	return out
+}
+
+// grantHosts is the peer daemon ids of the grants, in order, for runOnNames.
+func grantHosts(grants []*v1.SecretGrant) []string {
+	ids := make([]string, 0, len(grants))
+	for _, g := range grants {
+		ids = append(ids, g.GetHostDaemonId())
+	}
+	return ids
 }
 
 // secretCaller is knowledgeCaller for the secrets, and who the call is for in the home's record.
@@ -290,17 +309,25 @@ func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, f
 	return who, nil
 }
 
-// ListSecrets lists the secrets' metadata, here when this host is the home, else at the home.
+// ListSecrets lists the secrets' metadata: here when this host is the home, else at the home. A device behind a
+// linked owned host is forwarded with its name (forwarded_device), which the home trusts an owned link for and
+// nothing else. Pending requests are filled for a full device only: agents, leases and read-only devices never see
+// them on either end. Expired requests are never listed.
 func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error) {
 	r := d.store.Read(ctx)
 	who, err := d.secretCaller(ctx, r, false, req.Msg.Kind, "")
 	if err != nil {
 		return nil, err
 	}
+	a := auth.ActorFrom(ctx)
 	name := strings.TrimSpace(req.Msg.Name)
 	var out *v1.ListSecretsResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(&v1.ListSecretsRequest{Name: name, Kind: who.kind}))
+		fwd := &v1.ListSecretsRequest{Name: name, Kind: who.kind}
+		if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
+			fwd.ForwardedDevice = a.Name
+		}
+		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(fwd))
 		if err != nil {
 			return err
 		}
@@ -312,6 +339,21 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	}
 	if forwarded {
 		return connect.NewResponse(out), nil
+	}
+	// The home: a host link that forwards names the device it checked; anything else from a host is the host itself.
+	forwardedDevice := strings.TrimSpace(req.Msg.ForwardedDevice)
+	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+		if forwardedDevice != "" {
+			owned, _, _, perr := r.HostPeer(a.Id)
+			if perr != nil || !owned {
+				return nil, denied("host %s is not marked as owned, so it may not forward its device's secrets", a.Name)
+			}
+		} else {
+			forwardedDevice = ""
+		}
+	} else if forwardedDevice != "" {
+		// Only a linked host's meshd sets it; a direct caller never does.
+		return nil, denied("only a linked host's meshd forwards a device's secrets")
 	}
 	infos, err := r.ListSecretInfos()
 	if err != nil {
@@ -326,18 +368,38 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	if name != "" && len(out.Secrets) == 0 {
 		return nil, notFound("no secret %q (`mesh secret list`)", name)
 	}
-	if a := auth.ActorFrom(ctx); a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
+	// Pending requests: a full device of the home, or the forwarded device an owned link checked.
+	showRequests := forwardedDevice != ""
+	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
 		if local, _, lerr := d.knowledgeHome(r); lerr == nil && local {
-			d.secretReqMu.Lock()
-			for _, q := range d.secretReqs {
-				if name != "" && q.name != name {
-					continue
-				}
-				out.Requests = append(out.Requests, &v1.SecretUseRequest{Id: q.id, Name: q.name,
-					Program: q.program, InjectAs: q.injectAs, Env: q.env, Why: q.why, By: q.by,
-					HostName: q.hostName, At: tsOf(q.at)})
+			showRequests = true
+		}
+	}
+	if showRequests {
+		d.secretReqMu.Lock()
+		var expired []string
+		now := d.now()
+		for _, q := range d.secretReqs {
+			if now.Sub(q.at) > secretReqKeep {
+				expired = append(expired, q.id)
+				continue
 			}
-			d.secretReqMu.Unlock()
+			if name != "" && q.name != name {
+				continue
+			}
+			out.Requests = append(out.Requests, &v1.SecretUseRequest{Id: q.id, Name: q.name,
+				Program: q.program, InjectAs: q.injectAs, Dir: q.dir, Why: q.why, By: q.by,
+				HostName: q.hostName, At: tsOf(q.at)})
+		}
+		for _, id := range expired {
+			delete(d.secretReqs, id)
+		}
+		d.secretReqMu.Unlock()
+		for _, id := range expired {
+			if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+				"Secret request expired", "it was not approved in time")); rerr != nil {
+				d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
+			}
 		}
 	}
 	return connect.NewResponse(out), nil
@@ -529,7 +591,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			// A replacement keeps what the user said may use it, unless it is another kind of secret, or another ssh
 			// key (the confirmation was for the old one).
 			if old.Kind == kind {
-				info.Env, info.InjectAs, info.Allow, info.Kinds, info.RunOn = old.Env, old.InjectAs, old.Allow, old.Kinds, old.RunOn
+				info.Env, info.InjectAs, info.Allow, info.Kinds, info.RunOn, info.Grants = old.Env, old.InjectAs, old.Allow, old.Kinds, old.RunOn, old.Grants
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
 				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home. It
 				// keeps the host it was for, unbound, so an app can offer to confirm it again in one step.

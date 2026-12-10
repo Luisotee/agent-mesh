@@ -34,6 +34,7 @@ public  final class SecretInfo extends
     publicKey_ = "";
     runOn_ = emptyProtobufList();
     runOnNames_ = emptyProtobufList();
+    grants_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int NAME_FIELD_NUMBER = 1;
@@ -1219,6 +1220,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1232,6 +1235,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1245,6 +1250,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1259,6 +1266,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1282,6 +1291,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1298,6 +1309,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1313,6 +1326,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1328,6 +1343,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1339,6 +1356,8 @@ public  final class SecretInfo extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -1478,6 +1497,155 @@ public  final class SecretInfo extends
     checkByteStringIsUtf8(value);
     ensureRunOnNamesIsMutable();
     runOnNames_.add(value.toStringUtf8());
+  }
+
+  public static final int GRANTS_FIELD_NUMBER = 20;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretGrant> grants_;
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretGrant> getGrantsList() {
+    return grants_;
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrantOrBuilder> 
+      getGrantsOrBuilderList() {
+    return grants_;
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public int getGrantsCount() {
+    return grants_.size();
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.SecretGrant getGrants(int index) {
+    return grants_.get(index);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.SecretGrantOrBuilder getGrantsOrBuilder(
+      int index) {
+    return grants_.get(index);
+  }
+  private void ensureGrantsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretGrant> tmp = grants_;
+    if (!tmp.isModifiable()) {
+      grants_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void setGrants(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addGrants(dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.add(value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addGrants(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addAllGrants(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrant> values) {
+    ensureGrantsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, grants_);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void clearGrants() {
+    grants_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void removeGrants(int index) {
+    ensureGrantsIsMutable();
+    grants_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SecretInfo parseFrom(
@@ -2783,6 +2951,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2798,6 +2968,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2811,6 +2983,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2825,6 +2999,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2840,6 +3016,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2857,6 +3035,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2873,6 +3053,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2889,6 +3071,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -2903,6 +3087,8 @@ public  final class SecretInfo extends
      * <pre>
      * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
      * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
      * </pre>
      *
      * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -3044,6 +3230,168 @@ public  final class SecretInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretGrant> getGrantsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getGrantsList());
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public int getGrantsCount() {
+      return instance.getGrantsCount();
+    }/**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.SecretGrant getGrants(int index) {
+      return instance.getGrants(index);
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder setGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.setGrants(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder setGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGrants(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.addGrants(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.addGrants(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGrants(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGrants(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addAllGrants(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrant> values) {
+      copyOnWrite();
+      instance.addAllGrants(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder clearGrants() {
+      copyOnWrite();
+      instance.clearGrants();
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder removeGrants(int index) {
+      copyOnWrite();
+      instance.removeGrants(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SecretInfo)
   }
   @java.lang.Override
@@ -3080,12 +3428,14 @@ public  final class SecretInfo extends
             "publicKey_",
             "runOn_",
             "runOnNames_",
+            "grants_",
+            dev.agentmesh.gen.agentmesh.v1.SecretGrant.class,
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0006\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u021a\b\u0208\t\u0208\n\u0208" +
               "\u000b\u0208\f\u0007\r\u1009\u0000\u000e\u1009\u0001\u000f\u0208\u0010\u0004\u0011" +
-              "\u0208\u0012\u021a\u0013\u021a";
+              "\u0208\u0012\u021a\u0013\u021a\u0014\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

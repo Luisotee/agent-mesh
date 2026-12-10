@@ -891,11 +891,12 @@ type MeshServiceClient interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error)
-	// Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+	// Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
 	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
-	// Ask the user to allow a program, on a host, to use a secret.
+	// Ask the user to allow a program, on a host, in a directory, to use a secret.
 	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
-	// Approve or decline a pending secret use request. Only a device of the home host.
+	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
@@ -3564,11 +3565,12 @@ type MeshServiceHandler interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error
-	// Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+	// Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
 	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
-	// Ask the user to allow a program, on a host, to use a secret.
+	// Ask the user to allow a program, on a host, in a directory, to use a secret.
 	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
-	// Approve or decline a pending secret use request. Only a device of the home host.
+	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.

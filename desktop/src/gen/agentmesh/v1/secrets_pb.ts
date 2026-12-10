@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/secrets.proto.
  */
 export const file_agentmesh_v1_secrets: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIpUDCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCRIOCgZydW5fb24YEiADKAkSFAoMcnVuX29uX25hbWVzGBMgAygJIjAKEkxpc3RTZWNyZXRzUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGtpbmQYAiABKAkicgoTTGlzdFNlY3JldHNSZXNwb25zZRIpCgdzZWNyZXRzGAEgAygLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SMAoIcmVxdWVzdHMYAiADKAsyHi5hZ2VudG1lc2gudjEuU2VjcmV0VXNlUmVxdWVzdCKxAQoQU2VjcmV0VXNlUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3Byb2dyYW0YAyABKAkSEQoJaW5qZWN0X2FzGAQgASgJEgsKA2VudhgFIAMoCRILCgN3aHkYBiABKAkSCgoCYnkYByABKAkSEQoJaG9zdF9uYW1lGAggASgJEiYKAmF0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLFAQoQU2V0U2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRINCgVhYm91dBgEIAEoCRINCgV2YWx1ZRgFIAEoDBIXCglmcm9tX2ZpbGUYBiABKAlCBJi1GAESEQoJZnJvbV9zY2FuGAcgASgJEhIKCnBhc3NwaHJhc2UYCCABKAwSDgoGc291cmNlGAkgASgJIksKEVNldFNlY3JldFJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvEgwKBG5vdGUYAiABKAkiTAoTRGVsZXRlU2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkiJAoURGVsZXRlU2VjcmV0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSK+AQoWU2V0U2VjcmV0UG9saWN5UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWxsb3cYAyADKAkSCwoDZW52GAQgAygJEhEKCWluamVjdF9hcxgFIAEoCRINCgVraW5kcxgGIAMoCRIQCghzc2hfaG9zdBgHIAEoCRINCgVhYm91dBgIIAEoCRIOCgZydW5fb24YCSADKAkiQwoXU2V0U2VjcmV0UG9saWN5UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8iXAoTU1NIUHVibGljS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhQKDG9uX2JlaGFsZl9vZhgCIAEoCRIMCgRraW5kGAMgASgJEhMKC2JyZWFrX2dsYXNzGAQgASgIIpUBChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJEhIKCmtub3duX2hvc3QYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgigQEKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiLAoLU2VjcmV0SW5wdXQSDAoEbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMIpQBChRSdW5XaXRoU2VjcmV0UmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGFyZ3YYAiADKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkSKQoGaW5wdXRzGAUgAygLMhkuYWdlbnRtZXNoLnYxLlNlY3JldElucHV0EhEKA2RpchgGIAEoCUIEmLUYASKAAQoVUnVuV2l0aFNlY3JldFJlc3BvbnNlEg4KBnN0ZG91dBgBIAEoDBIOCgZzdGRlcnIYAiABKAwSDAoEZG9uZRgDIAEoCBIRCglleGl0X2NvZGUYBCABKAUSDQoFZXJyb3IYBSABKAkSFwoPdGltZW91dF9zZWNvbmRzGAYgASgFIlMKDlNTSFN1ZG9SZXF1ZXN0EgwKBGhvc3QYASABKAkSDwoHY29tbWFuZBgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJ6Cg9TU0hTdWRvUmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYBiABKAUicAoUUmVsZWFzZVNlY3JldFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIPCgdwcm9ncmFtGAIgASgJEhQKDG9uX2JlaGFsZl9vZhgDIAEoCRIMCgRraW5kGAQgASgJEhUKDXJlY2lwaWVudF9rZXkYBSABKAwiWwoVUmVsZWFzZVNlY3JldFJlc3BvbnNlEgwKBGtpbmQYASABKAkSEQoJaW5qZWN0X2FzGAIgASgJEgsKA2VudhgDIAMoCRIUCgxzZWFsZWRfdmFsdWUYBCABKAwipwEKF1JlcXVlc3RTZWNyZXRVc2VSZXF1ZXN0EgwKBG5hbWUYASABKAkSFQoHcHJvZ3JhbRgCIAEoCUIEmLUYARIRCglpbmplY3RfYXMYAyABKAkSCwoDZW52GAQgAygJEgsKA3doeRgFIAEoCRIUCgxvbl9iZWhhbGZfb2YYBiABKAkSDAoEa2luZBgHIAEoCRIWCg5ob3N0X2RhZW1vbl9pZBgIIAEoCSI0ChhSZXF1ZXN0U2VjcmV0VXNlUmVzcG9uc2USCgoCaWQYASABKAkSDAoEbm90ZRgCIAEoCSJeChZEZWNpZGVTZWNyZXRVc2VSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESCgoCaWQYAiABKAkSDwoHZGVjbGluZRgDIAEoCCJDChdEZWNpZGVTZWNyZXRVc2VSZXNwb25zZRIoCgZzZWNyZXQYASABKAsyGC5hZ2VudG1lc2gudjEuU2VjcmV0SW5mbyLZAQoOQnJlYWtHbGFzc0luZm8SDAoEaG9zdBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRITCgtmaW5nZXJwcmludBgFIAEoCRIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCb2sYCCABKAgSDQoFZXJyb3IYCSABKAkiTQoUQWRkQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIkIKFUFkZEJyZWFrR2xhc3NSZXNwb25zZRIpCgNrZXkYASABKAsyHC5hZ2VudG1lc2gudjEuQnJlYWtHbGFzc0luZm8iFwoVTGlzdEJyZWFrR2xhc3NSZXF1ZXN0IkQKFkxpc3RCcmVha0dsYXNzUmVzcG9uc2USKgoEa2V5cxgBIAMoCzIcLmFnZW50bWVzaC52MS5CcmVha0dsYXNzSW5mbyImChZDaGVja0JyZWFrR2xhc3NSZXF1ZXN0EgwKBGhvc3QYASABKAkiUgoXQ2hlY2tCcmVha0dsYXNzUmVzcG9uc2USKQoDa2V5GAEgASgLMhwuYWdlbnRtZXNoLnYxLkJyZWFrR2xhc3NJbmZvEgwKBGhvbWUYAiABKAgiUAoXUmVtb3ZlQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIhoKGFJlbW92ZUJyZWFrR2xhc3NSZXNwb25zZSJfChdTZXRCcmVha0dsYXNzS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkiaAoYU2V0QnJlYWtHbGFzc0tleVJlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkSDAoEcG9ydBgCIAEoBRIMCgR1c2VyGAMgASgJEhAKCGhvc3Rfa2V5GAQgASgJEg0KBWtpbmRzGAUgAygJYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIsADCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCRIOCgZydW5fb24YEiADKAkSFAoMcnVuX29uX25hbWVzGBMgAygJEikKBmdyYW50cxgUIAMoCzIZLmFnZW50bWVzaC52MS5TZWNyZXRHcmFudCJcCgtTZWNyZXRHcmFudBIPCgdwcm9ncmFtGAEgASgJEhYKDmhvc3RfZGFlbW9uX2lkGAIgASgJEhEKA2RpchgDIAEoCUIEmLUYARIRCglob3N0X25hbWUYBCABKAkiSgoSTGlzdFNlY3JldHNSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAMgASgJInIKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvEjAKCHJlcXVlc3RzGAIgAygLMh4uYWdlbnRtZXNoLnYxLlNlY3JldFVzZVJlcXVlc3QiwgEKEFNlY3JldFVzZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdwcm9ncmFtGAMgASgJEhEKCWluamVjdF9hcxgEIAEoCRILCgN3aHkYBiABKAkSCgoCYnkYByABKAkSEQoJaG9zdF9uYW1lGAggASgJEiYKAmF0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgNkaXIYCiABKAlCBJi1GAFKBAgFEAZSA2VudiLFAQoQU2V0U2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRINCgVhYm91dBgEIAEoCRINCgV2YWx1ZRgFIAEoDBIXCglmcm9tX2ZpbGUYBiABKAlCBJi1GAESEQoJZnJvbV9zY2FuGAcgASgJEhIKCnBhc3NwaHJhc2UYCCABKAwSDgoGc291cmNlGAkgASgJIksKEVNldFNlY3JldFJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvEgwKBG5vdGUYAiABKAkiTAoTRGVsZXRlU2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkiJAoURGVsZXRlU2VjcmV0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSK+AQoWU2V0U2VjcmV0UG9saWN5UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWxsb3cYAyADKAkSCwoDZW52GAQgAygJEhEKCWluamVjdF9hcxgFIAEoCRINCgVraW5kcxgGIAMoCRIQCghzc2hfaG9zdBgHIAEoCRINCgVhYm91dBgIIAEoCRIOCgZydW5fb24YCSADKAkiQwoXU2V0U2VjcmV0UG9saWN5UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8iXAoTU1NIUHVibGljS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhQKDG9uX2JlaGFsZl9vZhgCIAEoCRIMCgRraW5kGAMgASgJEhMKC2JyZWFrX2dsYXNzGAQgASgIIpUBChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJEhIKCmtub3duX2hvc3QYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgigQEKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiLAoLU2VjcmV0SW5wdXQSDAoEbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMIpQBChRSdW5XaXRoU2VjcmV0UmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGFyZ3YYAiADKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkSKQoGaW5wdXRzGAUgAygLMhkuYWdlbnRtZXNoLnYxLlNlY3JldElucHV0EhEKA2RpchgGIAEoCUIEmLUYASKAAQoVUnVuV2l0aFNlY3JldFJlc3BvbnNlEg4KBnN0ZG91dBgBIAEoDBIOCgZzdGRlcnIYAiABKAwSDAoEZG9uZRgDIAEoCBIRCglleGl0X2NvZGUYBCABKAUSDQoFZXJyb3IYBSABKAkSFwoPdGltZW91dF9zZWNvbmRzGAYgASgFIlMKDlNTSFN1ZG9SZXF1ZXN0EgwKBGhvc3QYASABKAkSDwoHY29tbWFuZBgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJ6Cg9TU0hTdWRvUmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYBiABKAUigwEKFFJlbGVhc2VTZWNyZXRSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHcHJvZ3JhbRgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCRIVCg1yZWNpcGllbnRfa2V5GAUgASgMEhEKA2RpchgGIAEoCUIEmLUYASJbChVSZWxlYXNlU2VjcmV0UmVzcG9uc2USDAoEa2luZBgBIAEoCRIRCglpbmplY3RfYXMYAiABKAkSCwoDZW52GAMgAygJEhQKDHNlYWxlZF92YWx1ZRgEIAEoDCK4AQoXUmVxdWVzdFNlY3JldFVzZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIVCgdwcm9ncmFtGAIgASgJQgSYtRgBEhEKCWluamVjdF9hcxgDIAEoCRILCgN3aHkYBSABKAkSFAoMb25fYmVoYWxmX29mGAYgASgJEgwKBGtpbmQYByABKAkSFgoOaG9zdF9kYWVtb25faWQYCCABKAkSEQoDZGlyGAkgASgJQgSYtRgBSgQIBBAFUgNlbnYiNAoYUmVxdWVzdFNlY3JldFVzZVJlc3BvbnNlEgoKAmlkGAEgASgJEgwKBG5vdGUYAiABKAkieAoWRGVjaWRlU2VjcmV0VXNlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEg8KB2RlY2xpbmUYAyABKAgSGAoQZm9yd2FyZGVkX2RldmljZRgEIAEoCSJDChdEZWNpZGVTZWNyZXRVc2VSZXNwb25zZRIoCgZzZWNyZXQYASABKAsyGC5hZ2VudG1lc2gudjEuU2VjcmV0SW5mbyLZAQoOQnJlYWtHbGFzc0luZm8SDAoEaG9zdBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRITCgtmaW5nZXJwcmludBgFIAEoCRIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCb2sYCCABKAgSDQoFZXJyb3IYCSABKAkiTQoUQWRkQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIkIKFUFkZEJyZWFrR2xhc3NSZXNwb25zZRIpCgNrZXkYASABKAsyHC5hZ2VudG1lc2gudjEuQnJlYWtHbGFzc0luZm8iFwoVTGlzdEJyZWFrR2xhc3NSZXF1ZXN0IkQKFkxpc3RCcmVha0dsYXNzUmVzcG9uc2USKgoEa2V5cxgBIAMoCzIcLmFnZW50bWVzaC52MS5CcmVha0dsYXNzSW5mbyImChZDaGVja0JyZWFrR2xhc3NSZXF1ZXN0EgwKBGhvc3QYASABKAkiUgoXQ2hlY2tCcmVha0dsYXNzUmVzcG9uc2USKQoDa2V5GAEgASgLMhwuYWdlbnRtZXNoLnYxLkJyZWFrR2xhc3NJbmZvEgwKBGhvbWUYAiABKAgiUAoXUmVtb3ZlQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIhoKGFJlbW92ZUJyZWFrR2xhc3NSZXNwb25zZSJfChdTZXRCcmVha0dsYXNzS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkiaAoYU2V0QnJlYWtHbGFzc0tleVJlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkSDAoEcG9ydBgCIAEoBRIMCgR1c2VyGAMgASgJEhAKCGhvc3Rfa2V5GAQgASgJEg0KBWtpbmRzGAUgAygJYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * What a secret is and what may use it, never its value.
@@ -137,6 +137,8 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
   /**
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    *
    * @generated from field: repeated string run_on = 18;
    */
@@ -148,6 +150,14 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
    * @generated from field: repeated string run_on_names = 19;
    */
   runOnNames: string[];
+
+  /**
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   *
+   * @generated from field: repeated agentmesh.v1.SecretGrant grants = 20;
+   */
+  grants: SecretGrant[];
 };
 
 /**
@@ -156,6 +166,46 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
  */
 export const SecretInfoSchema: GenMessage<SecretInfo> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_secrets, 0);
+
+/**
+ * One approved (program, host, dir) pair: the program may run with the secret on that host in that directory.
+ *
+ * @generated from message agentmesh.v1.SecretGrant
+ */
+export type SecretGrant = Message<"agentmesh.v1.SecretGrant"> & {
+  /**
+   * @generated from field: string program = 1;
+   */
+  program: string;
+
+  /**
+   * The peer daemon id of the owned host link.
+   *
+   * @generated from field: string host_daemon_id = 2;
+   */
+  hostDaemonId: string;
+
+  /**
+   * The working directory the run was asked for, absolute; empty means the scratch directory.
+   *
+   * @generated from field: string dir = 3;
+   */
+  dir: string;
+
+  /**
+   * The host's name, for display (view only, filled by secretView).
+   *
+   * @generated from field: string host_name = 4;
+   */
+  hostName: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SecretGrant.
+ * Use `create(SecretGrantSchema)` to create a new message.
+ */
+export const SecretGrantSchema: GenMessage<SecretGrant> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 1);
 
 /**
  * @generated from message agentmesh.v1.ListSecretsRequest
@@ -175,6 +225,14 @@ export type ListSecretsRequest = Message<"agentmesh.v1.ListSecretsRequest"> & {
    * @generated from field: string kind = 2;
    */
   kind: string;
+
+  /**
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   *
+   * @generated from field: string forwarded_device = 3;
+   */
+  forwardedDevice: string;
 };
 
 /**
@@ -182,7 +240,7 @@ export type ListSecretsRequest = Message<"agentmesh.v1.ListSecretsRequest"> & {
  * Use `create(ListSecretsRequestSchema)` to create a new message.
  */
 export const ListSecretsRequestSchema: GenMessage<ListSecretsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 1);
+  messageDesc(file_agentmesh_v1_secrets, 2);
 
 /**
  * @generated from message agentmesh.v1.ListSecretsResponse
@@ -206,10 +264,10 @@ export type ListSecretsResponse = Message<"agentmesh.v1.ListSecretsResponse"> & 
  * Use `create(ListSecretsResponseSchema)` to create a new message.
  */
 export const ListSecretsResponseSchema: GenMessage<ListSecretsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 2);
+  messageDesc(file_agentmesh_v1_secrets, 3);
 
 /**
- * A request to use a secret the policy does not yet allow: one approval covers it.
+ * A request to use a secret the policy does not yet allow: one approval grants the exact (program, host, dir) pair.
  *
  * @generated from message agentmesh.v1.SecretUseRequest
  */
@@ -235,11 +293,6 @@ export type SecretUseRequest = Message<"agentmesh.v1.SecretUseRequest"> & {
   injectAs: string;
 
   /**
-   * @generated from field: repeated string env = 5;
-   */
-  env: string[];
-
-  /**
    * @generated from field: string why = 6;
    */
   why: string;
@@ -260,6 +313,13 @@ export type SecretUseRequest = Message<"agentmesh.v1.SecretUseRequest"> & {
    * @generated from field: google.protobuf.Timestamp at = 9;
    */
   at?: Timestamp | undefined;
+
+  /**
+   * The working directory the run was asked for, absolute; empty means the scratch directory.
+   *
+   * @generated from field: string dir = 10;
+   */
+  dir: string;
 };
 
 /**
@@ -267,7 +327,7 @@ export type SecretUseRequest = Message<"agentmesh.v1.SecretUseRequest"> & {
  * Use `create(SecretUseRequestSchema)` to create a new message.
  */
 export const SecretUseRequestSchema: GenMessage<SecretUseRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 3);
+  messageDesc(file_agentmesh_v1_secrets, 4);
 
 /**
  * Store a secret's value, or replace it. The value comes from no-echo stdin (`mesh secret set`), a file of the
@@ -344,7 +404,7 @@ export type SetSecretRequest = Message<"agentmesh.v1.SetSecretRequest"> & {
  * Use `create(SetSecretRequestSchema)` to create a new message.
  */
 export const SetSecretRequestSchema: GenMessage<SetSecretRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 4);
+  messageDesc(file_agentmesh_v1_secrets, 5);
 
 /**
  * @generated from message agentmesh.v1.SetSecretResponse
@@ -368,7 +428,7 @@ export type SetSecretResponse = Message<"agentmesh.v1.SetSecretResponse"> & {
  * Use `create(SetSecretResponseSchema)` to create a new message.
  */
 export const SetSecretResponseSchema: GenMessage<SetSecretResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 5);
+  messageDesc(file_agentmesh_v1_secrets, 6);
 
 /**
  * @generated from message agentmesh.v1.DeleteSecretRequest
@@ -390,7 +450,7 @@ export type DeleteSecretRequest = Message<"agentmesh.v1.DeleteSecretRequest"> & 
  * Use `create(DeleteSecretRequestSchema)` to create a new message.
  */
 export const DeleteSecretRequestSchema: GenMessage<DeleteSecretRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 6);
+  messageDesc(file_agentmesh_v1_secrets, 7);
 
 /**
  * @generated from message agentmesh.v1.DeleteSecretResponse
@@ -407,7 +467,7 @@ export type DeleteSecretResponse = Message<"agentmesh.v1.DeleteSecretResponse"> 
  * Use `create(DeleteSecretResponseSchema)` to create a new message.
  */
 export const DeleteSecretResponseSchema: GenMessage<DeleteSecretResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 7);
+  messageDesc(file_agentmesh_v1_secrets, 8);
 
 /**
  * Say what may use a secret, on the home host and by a device of it: the programs a command may run with it, the
@@ -480,7 +540,7 @@ export type SetSecretPolicyRequest = Message<"agentmesh.v1.SetSecretPolicyReques
  * Use `create(SetSecretPolicyRequestSchema)` to create a new message.
  */
 export const SetSecretPolicyRequestSchema: GenMessage<SetSecretPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 8);
+  messageDesc(file_agentmesh_v1_secrets, 9);
 
 /**
  * @generated from message agentmesh.v1.SetSecretPolicyResponse
@@ -497,7 +557,7 @@ export type SetSecretPolicyResponse = Message<"agentmesh.v1.SetSecretPolicyRespo
  * Use `create(SetSecretPolicyResponseSchema)` to create a new message.
  */
 export const SetSecretPolicyResponseSchema: GenMessage<SetSecretPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 9);
+  messageDesc(file_agentmesh_v1_secrets, 10);
 
 /**
  * A host's ssh key as the public half, to serve to `ssh` (`mesh ssh`).
@@ -539,7 +599,7 @@ export type SSHPublicKeyRequest = Message<"agentmesh.v1.SSHPublicKeyRequest"> & 
  * Use `create(SSHPublicKeyRequestSchema)` to create a new message.
  */
 export const SSHPublicKeyRequestSchema: GenMessage<SSHPublicKeyRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 10);
+  messageDesc(file_agentmesh_v1_secrets, 11);
 
 /**
  * @generated from message agentmesh.v1.SSHPublicKeyResponse
@@ -593,7 +653,7 @@ export type SSHPublicKeyResponse = Message<"agentmesh.v1.SSHPublicKeyResponse"> 
  * Use `create(SSHPublicKeyResponseSchema)` to create a new message.
  */
 export const SSHPublicKeyResponseSchema: GenMessage<SSHPublicKeyResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 11);
+  messageDesc(file_agentmesh_v1_secrets, 12);
 
 /**
  * Sign `data` with a host's ssh key, which stays on the home host: what `ssh` asks its agent to do once per connection.
@@ -650,7 +710,7 @@ export type SSHSignRequest = Message<"agentmesh.v1.SSHSignRequest"> & {
  * Use `create(SSHSignRequestSchema)` to create a new message.
  */
 export const SSHSignRequestSchema: GenMessage<SSHSignRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 12);
+  messageDesc(file_agentmesh_v1_secrets, 13);
 
 /**
  * @generated from message agentmesh.v1.SSHSignResponse
@@ -677,7 +737,7 @@ export type SSHSignResponse = Message<"agentmesh.v1.SSHSignResponse"> & {
  * Use `create(SSHSignResponseSchema)` to create a new message.
  */
 export const SSHSignResponseSchema: GenMessage<SSHSignResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 13);
+  messageDesc(file_agentmesh_v1_secrets, 14);
 
 /**
  * A file the program is given, written into the input directory under the scratch directory (neither the program's
@@ -706,7 +766,7 @@ export type SecretInput = Message<"agentmesh.v1.SecretInput"> & {
  * Use `create(SecretInputSchema)` to create a new message.
  */
 export const SecretInputSchema: GenMessage<SecretInput> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 14);
+  messageDesc(file_agentmesh_v1_secrets, 15);
 
 /**
  * Run a program of the secret's allow list on the home host with the secret, and stream its output back with the value
@@ -760,7 +820,7 @@ export type RunWithSecretRequest = Message<"agentmesh.v1.RunWithSecretRequest"> 
  * Use `create(RunWithSecretRequestSchema)` to create a new message.
  */
 export const RunWithSecretRequestSchema: GenMessage<RunWithSecretRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 15);
+  messageDesc(file_agentmesh_v1_secrets, 16);
 
 /**
  * One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
@@ -810,7 +870,7 @@ export type RunWithSecretResponse = Message<"agentmesh.v1.RunWithSecretResponse"
  * Use `create(RunWithSecretResponseSchema)` to create a new message.
  */
 export const RunWithSecretResponseSchema: GenMessage<RunWithSecretResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 16);
+  messageDesc(file_agentmesh_v1_secrets, 17);
 
 /**
  * Run a command as root on a knowledge host with its sudo password. The home host's meshd opens the ssh connection
@@ -853,7 +913,7 @@ export type SSHSudoRequest = Message<"agentmesh.v1.SSHSudoRequest"> & {
  * Use `create(SSHSudoRequestSchema)` to create a new message.
  */
 export const SSHSudoRequestSchema: GenMessage<SSHSudoRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 17);
+  messageDesc(file_agentmesh_v1_secrets, 18);
 
 /**
  * One piece of the output, the end, or the first message: the home's own `secrets.run_timeout` (a forwarding host
@@ -903,11 +963,13 @@ export type SSHSudoResponse = Message<"agentmesh.v1.SSHSudoResponse"> & {
  * Use `create(SSHSudoResponseSchema)` to create a new message.
  */
 export const SSHSudoResponseSchema: GenMessage<SSHSudoResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 18);
+  messageDesc(file_agentmesh_v1_secrets, 19);
 
 /**
- * Release a secret's value to an owned host that runs an allowed program with it (meshd to meshd). The value is
- * sealed to a one-run key and never returned as a field.
+ * Release a secret's value to an owned host that runs an approved program with it (meshd to meshd). The value is
+ * sealed to a one-run key and never returned as a field. The home checks the exact (program, host, dir) pair
+ * an approval granted (or the user's own broad allow+run_on policy) on every call: a host's meshd may ask again
+ * at any time, and each answer is sealed to that run's key only.
  *
  * @generated from message agentmesh.v1.ReleaseSecretRequest
  */
@@ -938,6 +1000,14 @@ export type ReleaseSecretRequest = Message<"agentmesh.v1.ReleaseSecretRequest"> 
    * @generated from field: bytes recipient_key = 5;
    */
   recipientKey: Uint8Array;
+
+  /**
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   *
+   * @generated from field: string dir = 6;
+   */
+  dir: string;
 };
 
 /**
@@ -945,7 +1015,7 @@ export type ReleaseSecretRequest = Message<"agentmesh.v1.ReleaseSecretRequest"> 
  * Use `create(ReleaseSecretRequestSchema)` to create a new message.
  */
 export const ReleaseSecretRequestSchema: GenMessage<ReleaseSecretRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 19);
+  messageDesc(file_agentmesh_v1_secrets, 20);
 
 /**
  * @generated from message agentmesh.v1.ReleaseSecretResponse
@@ -979,10 +1049,11 @@ export type ReleaseSecretResponse = Message<"agentmesh.v1.ReleaseSecretResponse"
  * Use `create(ReleaseSecretResponseSchema)` to create a new message.
  */
 export const ReleaseSecretResponseSchema: GenMessage<ReleaseSecretResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 20);
+  messageDesc(file_agentmesh_v1_secrets, 21);
 
 /**
- * Ask the user to allow a program, on a host, to use a secret.
+ * Ask the user to allow a program, on a host, in a directory, to use a secret. One approval grants that exact
+ * (program, host, dir) pair. Non-secret environment stays `SetSecretPolicy`-only: this request carries none.
  *
  * @generated from message agentmesh.v1.RequestSecretUseRequest
  */
@@ -1001,11 +1072,6 @@ export type RequestSecretUseRequest = Message<"agentmesh.v1.RequestSecretUseRequ
    * @generated from field: string inject_as = 3;
    */
   injectAs: string;
-
-  /**
-   * @generated from field: repeated string env = 4;
-   */
-  env: string[];
 
   /**
    * One line saying why the program needs it.
@@ -1030,6 +1096,13 @@ export type RequestSecretUseRequest = Message<"agentmesh.v1.RequestSecretUseRequ
    * @generated from field: string host_daemon_id = 8;
    */
   hostDaemonId: string;
+
+  /**
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   *
+   * @generated from field: string dir = 9;
+   */
+  dir: string;
 };
 
 /**
@@ -1037,7 +1110,7 @@ export type RequestSecretUseRequest = Message<"agentmesh.v1.RequestSecretUseRequ
  * Use `create(RequestSecretUseRequestSchema)` to create a new message.
  */
 export const RequestSecretUseRequestSchema: GenMessage<RequestSecretUseRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 21);
+  messageDesc(file_agentmesh_v1_secrets, 22);
 
 /**
  * @generated from message agentmesh.v1.RequestSecretUseResponse
@@ -1059,10 +1132,11 @@ export type RequestSecretUseResponse = Message<"agentmesh.v1.RequestSecretUseRes
  * Use `create(RequestSecretUseResponseSchema)` to create a new message.
  */
 export const RequestSecretUseResponseSchema: GenMessage<RequestSecretUseResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 22);
+  messageDesc(file_agentmesh_v1_secrets, 23);
 
 /**
- * Approve or decline a pending secret use request. Only a device of the home host.
+ * Approve or decline a pending secret use request. Only a device of the home host, or a device behind a linked
+ * owned host whose meshd forwards it (agents, leases and read-only devices are refused on both ends).
  *
  * @generated from message agentmesh.v1.DecideSecretUseRequest
  */
@@ -1081,6 +1155,14 @@ export type DecideSecretUseRequest = Message<"agentmesh.v1.DecideSecretUseReques
    * @generated from field: bool decline = 3;
    */
   decline: boolean;
+
+  /**
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   *
+   * @generated from field: string forwarded_device = 4;
+   */
+  forwardedDevice: string;
 };
 
 /**
@@ -1088,7 +1170,7 @@ export type DecideSecretUseRequest = Message<"agentmesh.v1.DecideSecretUseReques
  * Use `create(DecideSecretUseRequestSchema)` to create a new message.
  */
 export const DecideSecretUseRequestSchema: GenMessage<DecideSecretUseRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 23);
+  messageDesc(file_agentmesh_v1_secrets, 24);
 
 /**
  * @generated from message agentmesh.v1.DecideSecretUseResponse
@@ -1105,7 +1187,7 @@ export type DecideSecretUseResponse = Message<"agentmesh.v1.DecideSecretUseRespo
  * Use `create(DecideSecretUseResponseSchema)` to create a new message.
  */
 export const DecideSecretUseResponseSchema: GenMessage<DecideSecretUseResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 24);
+  messageDesc(file_agentmesh_v1_secrets, 25);
 
 /**
  * A break-glass key: an ssh key of this host's own for one knowledge host, kept in its state dir (never shown to an
@@ -1168,7 +1250,7 @@ export type BreakGlassInfo = Message<"agentmesh.v1.BreakGlassInfo"> & {
  * Use `create(BreakGlassInfoSchema)` to create a new message.
  */
 export const BreakGlassInfoSchema: GenMessage<BreakGlassInfo> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 25);
+  messageDesc(file_agentmesh_v1_secrets, 26);
 
 /**
  * Make a break-glass key for a knowledge host: this host makes the key, the home installs its public half through the
@@ -1193,7 +1275,7 @@ export type AddBreakGlassRequest = Message<"agentmesh.v1.AddBreakGlassRequest"> 
  * Use `create(AddBreakGlassRequestSchema)` to create a new message.
  */
 export const AddBreakGlassRequestSchema: GenMessage<AddBreakGlassRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 26);
+  messageDesc(file_agentmesh_v1_secrets, 27);
 
 /**
  * @generated from message agentmesh.v1.AddBreakGlassResponse
@@ -1210,7 +1292,7 @@ export type AddBreakGlassResponse = Message<"agentmesh.v1.AddBreakGlassResponse"
  * Use `create(AddBreakGlassResponseSchema)` to create a new message.
  */
 export const AddBreakGlassResponseSchema: GenMessage<AddBreakGlassResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 27);
+  messageDesc(file_agentmesh_v1_secrets, 28);
 
 /**
  * @generated from message agentmesh.v1.ListBreakGlassRequest
@@ -1223,7 +1305,7 @@ export type ListBreakGlassRequest = Message<"agentmesh.v1.ListBreakGlassRequest"
  * Use `create(ListBreakGlassRequestSchema)` to create a new message.
  */
 export const ListBreakGlassRequestSchema: GenMessage<ListBreakGlassRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 28);
+  messageDesc(file_agentmesh_v1_secrets, 29);
 
 /**
  * @generated from message agentmesh.v1.ListBreakGlassResponse
@@ -1240,7 +1322,7 @@ export type ListBreakGlassResponse = Message<"agentmesh.v1.ListBreakGlassRespons
  * Use `create(ListBreakGlassResponseSchema)` to create a new message.
  */
 export const ListBreakGlassResponseSchema: GenMessage<ListBreakGlassResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 29);
+  messageDesc(file_agentmesh_v1_secrets, 30);
 
 /**
  * Log in to the host with its break-glass key now, straight from this host (no home, no relay), and record the result.
@@ -1259,7 +1341,7 @@ export type CheckBreakGlassRequest = Message<"agentmesh.v1.CheckBreakGlassReques
  * Use `create(CheckBreakGlassRequestSchema)` to create a new message.
  */
 export const CheckBreakGlassRequestSchema: GenMessage<CheckBreakGlassRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 30);
+  messageDesc(file_agentmesh_v1_secrets, 31);
 
 /**
  * @generated from message agentmesh.v1.CheckBreakGlassResponse
@@ -1283,7 +1365,7 @@ export type CheckBreakGlassResponse = Message<"agentmesh.v1.CheckBreakGlassRespo
  * Use `create(CheckBreakGlassResponseSchema)` to create a new message.
  */
 export const CheckBreakGlassResponseSchema: GenMessage<CheckBreakGlassResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 31);
+  messageDesc(file_agentmesh_v1_secrets, 32);
 
 /**
  * Remove a host's break-glass key: from the host's `authorized_keys` (through the home, else with the key itself), then
@@ -1308,7 +1390,7 @@ export type RemoveBreakGlassRequest = Message<"agentmesh.v1.RemoveBreakGlassRequ
  * Use `create(RemoveBreakGlassRequestSchema)` to create a new message.
  */
 export const RemoveBreakGlassRequestSchema: GenMessage<RemoveBreakGlassRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 32);
+  messageDesc(file_agentmesh_v1_secrets, 33);
 
 /**
  * @generated from message agentmesh.v1.RemoveBreakGlassResponse
@@ -1321,7 +1403,7 @@ export type RemoveBreakGlassResponse = Message<"agentmesh.v1.RemoveBreakGlassRes
  * Use `create(RemoveBreakGlassResponseSchema)` to create a new message.
  */
 export const RemoveBreakGlassResponseSchema: GenMessage<RemoveBreakGlassResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 33);
+  messageDesc(file_agentmesh_v1_secrets, 34);
 
 /**
  * On the home: put a paired host's break-glass public key in a knowledge host's `authorized_keys` (replacing that
@@ -1359,7 +1441,7 @@ export type SetBreakGlassKeyRequest = Message<"agentmesh.v1.SetBreakGlassKeyRequ
  * Use `create(SetBreakGlassKeyRequestSchema)` to create a new message.
  */
 export const SetBreakGlassKeyRequestSchema: GenMessage<SetBreakGlassKeyRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 34);
+  messageDesc(file_agentmesh_v1_secrets, 35);
 
 /**
  * @generated from message agentmesh.v1.SetBreakGlassKeyResponse
@@ -1400,5 +1482,5 @@ export type SetBreakGlassKeyResponse = Message<"agentmesh.v1.SetBreakGlassKeyRes
  * Use `create(SetBreakGlassKeyResponseSchema)` to create a new message.
  */
 export const SetBreakGlassKeyResponseSchema: GenMessage<SetBreakGlassKeyResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_secrets, 35);
+  messageDesc(file_agentmesh_v1_secrets, 36);
 

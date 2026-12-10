@@ -359,6 +359,8 @@ public interface SecretInfoOrBuilder extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -370,6 +372,8 @@ public interface SecretInfoOrBuilder extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -380,6 +384,8 @@ public interface SecretInfoOrBuilder extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -391,6 +397,8 @@ public interface SecretInfoOrBuilder extends
    * <pre>
    * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
    * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
    * </pre>
    *
    * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
@@ -440,4 +448,33 @@ public interface SecretInfoOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunOnNamesBytes(int index);
+
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretGrant> 
+      getGrantsList();
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.SecretGrant getGrants(int index);
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  int getGrantsCount();
 }

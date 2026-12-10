@@ -7,7 +7,8 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Approve or decline a pending secret use request. Only a device of the home host.
+ * Approve or decline a pending secret use request. Only a device of the home host, or a device behind a linked
+ * owned host whose meshd forwards it (agents, leases and read-only devices are refused on both ends).
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.DecideSecretUseRequest}
@@ -20,6 +21,7 @@ public  final class DecideSecretUseRequest extends
     DecideSecretUseRequestOrBuilder {
   private DecideSecretUseRequest() {
     id_ = "";
+    forwardedDevice_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -142,6 +144,78 @@ public  final class DecideSecretUseRequest extends
     decline_ = false;
   }
 
+  public static final int FORWARDED_DEVICE_FIELD_NUMBER = 4;
+  private java.lang.String forwardedDevice_;
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @return The forwardedDevice.
+   */
+  @java.lang.Override
+  public java.lang.String getForwardedDevice() {
+    return forwardedDevice_;
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @return The bytes for forwardedDevice.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getForwardedDeviceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(forwardedDevice_);
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @param value The forwardedDevice to set.
+   */
+  private void setForwardedDevice(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    forwardedDevice_ = value;
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   */
+  private void clearForwardedDevice() {
+
+    forwardedDevice_ = getDefaultInstance().getForwardedDevice();
+  }
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @param value The bytes for forwardedDevice to set.
+   */
+  private void setForwardedDeviceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    forwardedDevice_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.DecideSecretUseRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -227,7 +301,8 @@ public  final class DecideSecretUseRequest extends
 
   /**
    * <pre>
-   * Approve or decline a pending secret use request. Only a device of the home host.
+   * Approve or decline a pending secret use request. Only a device of the home host, or a device behind a linked
+   * owned host whose meshd forwards it (agents, leases and read-only devices are refused on both ends).
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.DecideSecretUseRequest}
@@ -367,6 +442,80 @@ public  final class DecideSecretUseRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device.
+     * </pre>
+     *
+     * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+     * @return The forwardedDevice.
+     */
+    @java.lang.Override
+    public java.lang.String getForwardedDevice() {
+      return instance.getForwardedDevice();
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device.
+     * </pre>
+     *
+     * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+     * @return The bytes for forwardedDevice.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getForwardedDeviceBytes() {
+      return instance.getForwardedDeviceBytes();
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device.
+     * </pre>
+     *
+     * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+     * @param value The forwardedDevice to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedDevice(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setForwardedDevice(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device.
+     * </pre>
+     *
+     * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForwardedDevice() {
+      copyOnWrite();
+      instance.clearForwardedDevice();
+      return this;
+    }
+    /**
+     * <pre>
+     * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+     * which already checked the caller is a full device.
+     * </pre>
+     *
+     * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+     * @param value The bytes for forwardedDevice to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForwardedDeviceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setForwardedDeviceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DecideSecretUseRequest)
   }
   @java.lang.Override
@@ -387,10 +536,11 @@ public  final class DecideSecretUseRequest extends
             "meta_",
             "id_",
             "decline_",
+            "forwardedDevice_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0007\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

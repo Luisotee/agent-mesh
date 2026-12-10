@@ -15649,7 +15649,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xd3\xe8\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xe4\xe8\x01\n" +
 	"\vMeshService\x12\x97\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"U\x8a\xb5\x18Q\n" +
 	"\b\x01\x02\x03\x04\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -15950,13 +15950,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05\x01\x02\x05\a\b\x1a\bssh-sign\"ASign with a knowledge host's ssh key (what mesh ssh does for ssh)\x12\xb3\x01\n" +
 	"\rRunWithSecret\x12\".agentmesh.v1.RunWithSecretRequest\x1a#.agentmesh.v1.RunWithSecretResponse\"W\x8a\xb5\x18S\n" +
 	"\x05\x01\x02\x05\a\b\x1a\n" +
-	"secret-run\">Run a program with a secret on the home host (redacted output)0\x01\x12\xd3\x01\n" +
-	"\rReleaseSecret\x12\".agentmesh.v1.ReleaseSecretRequest\x1a#.agentmesh.v1.ReleaseSecretResponse\"y\x8a\xb5\x18u\n" +
-	"\x01\a\x1a\x0esecret-release\"`Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd)\x12\xb8\x01\n" +
-	"\x10RequestSecretUse\x12%.agentmesh.v1.RequestSecretUseRequest\x1a&.agentmesh.v1.RequestSecretUseResponse\"U\x8a\xb5\x18Q\n" +
-	"\x04\x01\x02\x05\a\x1a\x0esecret-request\"9Ask the user to allow a program on a host to use a secret\x12\xaa\x01\n" +
-	"\x0fDecideSecretUse\x12$.agentmesh.v1.DecideSecretUseRequest\x1a%.agentmesh.v1.DecideSecretUseResponse\"J\x8a\xb5\x18F\n" +
-	"\x01\x05\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xd0\x01\n" +
+	"secret-run\">Run a program with a secret on the home host (redacted output)0\x01\x12\xd4\x01\n" +
+	"\rReleaseSecret\x12\".agentmesh.v1.ReleaseSecretRequest\x1a#.agentmesh.v1.ReleaseSecretResponse\"z\x8a\xb5\x18v\n" +
+	"\x01\a\x1a\x0esecret-release\"aRelease a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd)\x12\xc7\x01\n" +
+	"\x10RequestSecretUse\x12%.agentmesh.v1.RequestSecretUseRequest\x1a&.agentmesh.v1.RequestSecretUseResponse\"d\x8a\xb5\x18`\n" +
+	"\x04\x01\x02\x05\a\x1a\x0esecret-request\"HAsk the user to allow a program on a host in a directory to use a secret\x12\xab\x01\n" +
+	"\x0fDecideSecretUse\x12$.agentmesh.v1.DecideSecretUseRequest\x1a%.agentmesh.v1.DecideSecretUseResponse\"K\x8a\xb5\x18G\n" +
+	"\x02\x05\a\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xd0\x01\n" +
 	"\rAddBreakGlass\x12\".agentmesh.v1.AddBreakGlassRequest\x1a#.agentmesh.v1.AddBreakGlassResponse\"v\x8a\xb5\x18r\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\x0fbreak-glass-add\"XMake a break-glass ssh key for a knowledge host, so mesh ssh works when the home is down\x12\xc3\x01\n" +
 	"\x0eListBreakGlass\x12#.agentmesh.v1.ListBreakGlassRequest\x1a$.agentmesh.v1.ListBreakGlassResponse\"f\x8a\xb5\x18b\n" +

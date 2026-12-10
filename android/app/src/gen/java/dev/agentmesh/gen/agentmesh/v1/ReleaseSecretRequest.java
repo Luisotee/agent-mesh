@@ -7,8 +7,10 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Release a secret's value to an owned host that runs an allowed program with it (meshd to meshd). The value is
- * sealed to a one-run key and never returned as a field.
+ * Release a secret's value to an owned host that runs an approved program with it (meshd to meshd). The value is
+ * sealed to a one-run key and never returned as a field. The home checks the exact (program, host, dir) pair
+ * an approval granted (or the user's own broad allow+run_on policy) on every call: a host's meshd may ask again
+ * at any time, and each answer is sealed to that run's key only.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.ReleaseSecretRequest}
@@ -25,6 +27,7 @@ public  final class ReleaseSecretRequest extends
     onBehalfOf_ = "";
     kind_ = "";
     recipientKey_ = com.google.protobuf.ByteString.EMPTY;
+    dir_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -253,6 +256,78 @@ public  final class ReleaseSecretRequest extends
     recipientKey_ = getDefaultInstance().getRecipientKey();
   }
 
+  public static final int DIR_FIELD_NUMBER = 6;
+  private java.lang.String dir_;
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  @java.lang.Override
+  public java.lang.String getDir() {
+    return dir_;
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDirBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(dir_);
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The dir to set.
+   */
+  private void setDir(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    dir_ = value;
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   */
+  private void clearDir() {
+
+    dir_ = getDefaultInstance().getDir();
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * It must match the approved pair's dir.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The bytes for dir to set.
+   */
+  private void setDirBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    dir_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ReleaseSecretRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -338,8 +413,10 @@ public  final class ReleaseSecretRequest extends
 
   /**
    * <pre>
-   * Release a secret's value to an owned host that runs an allowed program with it (meshd to meshd). The value is
-   * sealed to a one-run key and never returned as a field.
+   * Release a secret's value to an owned host that runs an approved program with it (meshd to meshd). The value is
+   * sealed to a one-run key and never returned as a field. The home checks the exact (program, host, dir) pair
+   * an approval granted (or the user's own broad allow+run_on policy) on every call: a host's meshd may ask again
+   * at any time, and each answer is sealed to that run's key only.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.ReleaseSecretRequest}
@@ -591,6 +668,80 @@ public  final class ReleaseSecretRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * It must match the approved pair's dir.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The dir.
+     */
+    @java.lang.Override
+    public java.lang.String getDir() {
+      return instance.getDir();
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * It must match the approved pair's dir.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The bytes for dir.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDirBytes() {
+      return instance.getDirBytes();
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * It must match the approved pair's dir.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDir(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDir(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * It must match the approved pair's dir.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDir() {
+      copyOnWrite();
+      instance.clearDir();
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * It must match the approved pair's dir.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The bytes for dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDirBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReleaseSecretRequest)
   }
   @java.lang.Override
@@ -612,10 +763,11 @@ public  final class ReleaseSecretRequest extends
             "onBehalfOf_",
             "kind_",
             "recipientKey_",
+            "dir_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\n";
+              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\n\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

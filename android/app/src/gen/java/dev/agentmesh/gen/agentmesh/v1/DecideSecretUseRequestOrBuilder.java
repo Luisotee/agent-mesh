@@ -38,4 +38,26 @@ public interface DecideSecretUseRequestOrBuilder extends
    * @return The decline.
    */
   boolean getDecline();
+
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @return The forwardedDevice.
+   */
+  java.lang.String getForwardedDevice();
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device.
+   * </pre>
+   *
+   * <code>string forwarded_device = 4 [json_name = "forwardedDevice"];</code>
+   * @return The bytes for forwardedDevice.
+   */
+  com.google.protobuf.ByteString
+      getForwardedDeviceBytes();
 }

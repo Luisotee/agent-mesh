@@ -192,10 +192,10 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		} else if ok {
 			return d.runBrokered(ctx, stream, *run, who)
 		}
-		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
+		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs, Dir: m.Dir}, stream)
 	}
 	if !local {
-		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs}, stream)
+		return d.forwardRun(ctx, ref, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind, Inputs: m.Inputs, Dir: m.Dir}, stream)
 	}
 	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
 		return invalid("give the program and its arguments after --")
@@ -234,8 +234,11 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 }
 
 // localSecretRun fetches the secret's policy and value from the home and builds a local run, when the secret's
-// run_on names this host and the program is allowed. It returns ok=false when the run must be forwarded to the home
-// instead. A lease never runs locally: its host is not owned and could never receive the value.
+// exact (program, host, dir) pair is approved for this host (or the user's own broad allow+run_on policy covers it).
+// It returns ok=false when the run must be forwarded to the home instead. A lease never runs locally: its host is
+// not owned and could never receive the value. The program keeps the default PATH: the program's own directory is
+// never prepended, and files in the working directory may configure the program (a wrapper running git, for
+// example), so the user approves the directory with the request.
 func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller, name string, m *v1.RunWithSecretRequest) (*brokerRun, bool, error) {
 	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
 		return nil, false, invalid("give the program and its arguments after --")
@@ -244,6 +247,10 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	if !filepath.IsAbs(prog) {
 		// The home refuses a relative program; forward so the error stays the home's.
 		return nil, false, nil
+	}
+	dir, err := cleanSecretDir(m.Dir)
+	if err != nil {
+		return nil, false, err
 	}
 	var info *v1.SecretInfo
 	_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
@@ -259,7 +266,14 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	if ferr != nil {
 		return nil, false, ferr
 	}
-	if info == nil || !slices.Contains(info.RunOn, d.daemonID) || !slices.Contains(info.Allow, prog) {
+	if info == nil {
+		return nil, false, nil
+	}
+	if !kindAllowed(info.Kinds, who.kind) {
+		return nil, false, nil
+	}
+	broad := slices.Contains(info.Allow, prog) && slices.Contains(info.RunOn, d.daemonID)
+	if !broad && !grantMatches(info.Grants, prog, d.daemonID, dir) {
 		return nil, false, nil
 	}
 	if info.Kind == "ssh_key" || info.Kind == "sudo" {
@@ -275,7 +289,7 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	var rel *v1.ReleaseSecretResponse
 	_, ferr = d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.ReleaseSecret(ctx, connect.NewRequest(&v1.ReleaseSecretRequest{Name: name, Program: prog,
-			OnBehalfOf: who.name, Kind: who.kind, RecipientKey: pub[:]}))
+			OnBehalfOf: who.name, Kind: who.kind, RecipientKey: pub[:], Dir: dir}))
 		if err != nil {
 			return err
 		}
@@ -297,8 +311,7 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)
 	return &brokerRun{name: name, prog: prog, argv: m.Argv, inputs: m.Inputs,
 		kind: rel.Kind, injectAs: rel.InjectAs, env: rel.Env, value: secretValue{b: plain},
-		dir: strings.TrimSpace(m.Dir), timeout: d.runTimeout(r),
-		path: filepath.Dir(prog) + ":/usr/local/bin:/usr/bin:/bin", remote: true}, true, nil
+		dir: dir, timeout: d.runTimeout(r), remote: true}, true, nil
 }
 
 // brokerRun is one program run with a secret: the value stays in the run's goroutine and is wiped at the end.

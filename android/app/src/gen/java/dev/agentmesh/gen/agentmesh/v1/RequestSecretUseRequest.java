@@ -7,7 +7,8 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Ask the user to allow a program, on a host, to use a secret.
+ * Ask the user to allow a program, on a host, in a directory, to use a secret. One approval grants that exact
+ * (program, host, dir) pair. Non-secret environment stays `SetSecretPolicy`-only: this request carries none.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.RequestSecretUseRequest}
@@ -22,11 +23,11 @@ public  final class RequestSecretUseRequest extends
     name_ = "";
     program_ = "";
     injectAs_ = "";
-    env_ = emptyProtobufList();
     why_ = "";
     onBehalfOf_ = "";
     kind_ = "";
     hostDaemonId_ = "";
+    dir_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -167,99 +168,6 @@ public  final class RequestSecretUseRequest extends
     checkByteStringIsUtf8(value);
     injectAs_ = value.toStringUtf8();
 
-  }
-
-  public static final int ENV_FIELD_NUMBER = 4;
-  private com.google.protobuf.Internal.ProtobufList<java.lang.String> env_;
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @return A list containing the env.
-   */
-  @java.lang.Override
-  public java.util.List<java.lang.String> getEnvList() {
-    return env_;
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @return The count of env.
-   */
-  @java.lang.Override
-  public int getEnvCount() {
-    return env_.size();
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param index The index of the element to return.
-   * @return The env at the given index.
-   */
-  @java.lang.Override
-  public java.lang.String getEnv(int index) {
-    return env_.get(index);
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param index The index of the value to return.
-   * @return The bytes of the env at the given index.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getEnvBytes(int index) {
-    return com.google.protobuf.ByteString.copyFromUtf8(
-        env_.get(index));
-  }
-  private void ensureEnvIsMutable() {
-    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
-        env_;  if (!tmp.isModifiable()) {
-      env_ =
-          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
-     }
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param index The index to set the value at.
-   * @param value The env to set.
-   */
-  private void setEnv(
-      int index, java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-    ensureEnvIsMutable();
-    env_.set(index, value);
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param value The env to add.
-   */
-  private void addEnv(
-      java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-    ensureEnvIsMutable();
-    env_.add(value);
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param values The env to add.
-   */
-  private void addAllEnv(
-      java.lang.Iterable<java.lang.String> values) {
-    ensureEnvIsMutable();
-    com.google.protobuf.AbstractMessageLite.addAll(
-        values, env_);
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   */
-  private void clearEnv() {
-    env_ = emptyProtobufList();
-  }
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param value The bytes of the env to add.
-   */
-  private void addEnvBytes(
-      com.google.protobuf.ByteString value) {
-    checkByteStringIsUtf8(value);
-    ensureEnvIsMutable();
-    env_.add(value.toStringUtf8());
   }
 
   public static final int WHY_FIELD_NUMBER = 5;
@@ -490,6 +398,73 @@ public  final class RequestSecretUseRequest extends
 
   }
 
+  public static final int DIR_FIELD_NUMBER = 9;
+  private java.lang.String dir_;
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  @java.lang.Override
+  public java.lang.String getDir() {
+    return dir_;
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDirBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(dir_);
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The dir to set.
+   */
+  private void setDir(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    dir_ = value;
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   */
+  private void clearDir() {
+
+    dir_ = getDefaultInstance().getDir();
+  }
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The bytes for dir to set.
+   */
+  private void setDirBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    dir_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RequestSecretUseRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -575,7 +550,8 @@ public  final class RequestSecretUseRequest extends
 
   /**
    * <pre>
-   * Ask the user to allow a program, on a host, to use a secret.
+   * Ask the user to allow a program, on a host, in a directory, to use a secret. One approval grants that exact
+   * (program, host, dir) pair. Non-secret environment stays `SetSecretPolicy`-only: this request carries none.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.RequestSecretUseRequest}
@@ -735,98 +711,6 @@ public  final class RequestSecretUseRequest extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setInjectAsBytes(value);
-      return this;
-    }
-
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @return A list containing the env.
-     */
-    @java.lang.Override
-    public java.util.List<java.lang.String>
-        getEnvList() {
-      return java.util.Collections.unmodifiableList(
-          instance.getEnvList());
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @return The count of env.
-     */
-    @java.lang.Override
-    public int getEnvCount() {
-      return instance.getEnvCount();
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param index The index of the element to return.
-     * @return The env at the given index.
-     */
-    @java.lang.Override
-    public java.lang.String getEnv(int index) {
-      return instance.getEnv(index);
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param index The index of the value to return.
-     * @return The bytes of the env at the given index.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getEnvBytes(int index) {
-      return instance.getEnvBytes(index);
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param index The index to set the value at.
-     * @param value The env to set.
-     * @return This builder for chaining.
-     */
-    public Builder setEnv(
-        int index, java.lang.String value) {
-      copyOnWrite();
-      instance.setEnv(index, value);
-      return this;
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param value The env to add.
-     * @return This builder for chaining.
-     */
-    public Builder addEnv(
-        java.lang.String value) {
-      copyOnWrite();
-      instance.addEnv(value);
-      return this;
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param values The env to add.
-     * @return This builder for chaining.
-     */
-    public Builder addAllEnv(
-        java.lang.Iterable<java.lang.String> values) {
-      copyOnWrite();
-      instance.addAllEnv(values);
-      return this;
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearEnv() {
-      copyOnWrite();
-      instance.clearEnv();
-      return this;
-    }
-    /**
-     * <code>repeated string env = 4 [json_name = "env"];</code>
-     * @param value The bytes of the env to add.
-     * @return This builder for chaining.
-     */
-    public Builder addEnvBytes(
-        com.google.protobuf.ByteString value) {
-      copyOnWrite();
-      instance.addEnvBytes(value);
       return this;
     }
 
@@ -1066,6 +950,75 @@ public  final class RequestSecretUseRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * </pre>
+     *
+     * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The dir.
+     */
+    @java.lang.Override
+    public java.lang.String getDir() {
+      return instance.getDir();
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * </pre>
+     *
+     * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The bytes for dir.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDirBytes() {
+      return instance.getDirBytes();
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * </pre>
+     *
+     * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDir(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDir(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * </pre>
+     *
+     * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDir() {
+      copyOnWrite();
+      instance.clearDir();
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * </pre>
+     *
+     * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The bytes for dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDirBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RequestSecretUseRequest)
   }
   @java.lang.Override
@@ -1085,15 +1038,15 @@ public  final class RequestSecretUseRequest extends
             "name_",
             "program_",
             "injectAs_",
-            "env_",
             "why_",
             "onBehalfOf_",
             "kind_",
             "hostDaemonId_",
+            "dir_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u021a\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208";
+              "\u0000\b\u0000\u0000\u0001\t\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

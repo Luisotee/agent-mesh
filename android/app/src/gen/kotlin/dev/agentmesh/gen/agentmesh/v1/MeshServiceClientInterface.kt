@@ -811,17 +811,18 @@ public interface MeshServiceClientInterface {
   public suspend fun runWithSecret(headers: Headers = emptyMap()): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse>
 
   /**
-   *  Release a secret, sealed, to an owned host that runs an allowed program with it (meshd to meshd).
+   *  Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
    */
   public suspend fun releaseSecret(request: ReleaseSecretRequest, headers: Headers = emptyMap()): ResponseMessage<ReleaseSecretResponse>
 
   /**
-   *  Ask the user to allow a program, on a host, to use a secret.
+   *  Ask the user to allow a program, on a host, in a directory, to use a secret.
    */
   public suspend fun requestSecretUse(request: RequestSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<RequestSecretUseResponse>
 
   /**
-   *  Approve or decline a pending secret use request. Only a device of the home host.
+   *  Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+   *  device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
    */
   public suspend fun decideSecretUse(request: DecideSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<DecideSecretUseResponse>
 

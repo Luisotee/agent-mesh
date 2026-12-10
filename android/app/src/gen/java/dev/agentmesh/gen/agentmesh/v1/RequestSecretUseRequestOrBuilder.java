@@ -47,31 +47,6 @@ public interface RequestSecretUseRequestOrBuilder extends
       getInjectAsBytes();
 
   /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @return A list containing the env.
-   */
-  java.util.List<java.lang.String>
-      getEnvList();
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @return The count of env.
-   */
-  int getEnvCount();
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param index The index of the element to return.
-   * @return The env at the given index.
-   */
-  java.lang.String getEnv(int index);
-  /**
-   * <code>repeated string env = 4 [json_name = "env"];</code>
-   * @param index The index of the element to return.
-   * @return The env at the given index.
-   */
-  com.google.protobuf.ByteString
-      getEnvBytes(int index);
-
-  /**
    * <pre>
    * One line saying why the program needs it.
    * </pre>
@@ -134,4 +109,24 @@ public interface RequestSecretUseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHostDaemonIdBytes();
+
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  java.lang.String getDir();
+  /**
+   * <pre>
+   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * </pre>
+   *
+   * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  com.google.protobuf.ByteString
+      getDirBytes();
 }

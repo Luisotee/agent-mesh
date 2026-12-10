@@ -308,7 +308,8 @@ private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit
     Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
-            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
+            val dir = if (q.dir.isNotEmpty()) q.dir else "a scratch directory"
+            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + " in $dir" + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
             Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
