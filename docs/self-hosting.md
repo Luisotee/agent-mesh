@@ -36,7 +36,7 @@ Existing devices keep their per-device relay tokens across a move between relays
 
 ## The web client
 
-The web client is a static build served over **HTTPS** from an origin your relay allows; the daemon itself only serves it on loopback (`meshd --web`). Give the relay the page's origin, and the host the page's address so a browser sign-in code can open it:
+The web client is a static build served over **HTTPS** from an origin your relay allows; the daemon itself only serves it on loopback (`meshd --web`). Build the public page with `desktop/scripts/build-hosted.sh` (it prints `desktop/dist-hosted`, and `VITE_DEFAULT_RELAY` names the relay it offers first), or the loopback page with `pnpm build:web`. Give the relay the page's origin, and the host the page's address so a browser sign-in code can open it:
 
 ```bash
 mesh-relay --web-origin web.example.com --listen :8080 --client-listen :8443
