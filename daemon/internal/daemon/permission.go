@@ -20,6 +20,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
@@ -843,6 +844,10 @@ func (d *Daemon) planFromExit(ctx context.Context, a *v1.Agent, plan, toolUseID 
 	if toolUseID != "" {
 		meta = &v1.RequestMeta{MutationId: "exitplan:" + a.Id + ":" + toolUseID}
 	}
+	call := "ExitPlanMode"
+	if a.Kind == agy.Kind {
+		call = "`write_file` (with `RequestFeedback: true`)"
+	}
 	_, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: meta, To: "parent", Type: v1.MessageType_MESSAGE_TYPE_PLAN, Body: plan}))
 	if err != nil {
 		var ce *connect.Error
@@ -850,12 +855,12 @@ func (d *Daemon) planFromExit(ctx context.Context, a *v1.Agent, plan, toolUseID 
 		if errors.As(err, &ce) {
 			msg = ce.Message()
 		}
-		return deny("Your plan was NOT sent: " + msg + ". Deal with that, then call ExitPlanMode again.")
+		return deny("Your plan was NOT sent: " + msg + ". Deal with that, then call " + call + " again.")
 	}
 	dir := filepath.Join(d.paths.RunDir(a.RunId), "plans")
 	if err := os.MkdirAll(dir, 0o755); err == nil {
 		_ = os.WriteFile(filepath.Join(dir, a.Name+".md"), []byte(plan), 0o644)
 	}
 	return deny("Your plan was sent to your parent (the `plan` report the mesh asks for). End your turn and wait for its answer: " +
-		"`approved` lifts the plan mode, anything else asks you to change the plan and send it again. Do not call ExitPlanMode again until then.")
+		"`approved` lifts the plan mode, anything else asks you to change the plan and send it again. Do not call " + call + " again until then.")
 }

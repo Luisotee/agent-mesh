@@ -19,7 +19,6 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 )
 
 // peerFenced reports whether an agent is a peer's asker in a checkout of the daemon's (never the clone's own).
@@ -54,12 +53,13 @@ func (d *Daemon) fencePeerLaunch(ctx context.Context, a *v1.Agent, fenced, files
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	// `.opencode/` goes whatever the asker's CLI: an OpenCode asker continued later, or one that starts while the
-	// checkout sits on a newer commit, never finds one (it is a folder, which no adapter's neutral files cover).
-	if err := applyReadOnlyFences(ctx, dir, a.Worktree, opencode.Kind, fenced); err != nil {
+	// Fence every CLI's instruction/plugin folders (`.opencode/`, agy's `.agent/rules` and workspace skill folders)
+	// whatever this asker's CLI is, because askers of different CLIs share one peer checkout.
+	if err := applyReadOnlyFences(ctx, dir, a.Worktree, "all", fenced); err != nil {
 		return fmt.Errorf("fencing %s's checkout: %w", a.Name, err)
 	}
-	return d.writeWorktreeFiles(ctx, a.Worktree, files)
+	allFiles := append(append([]*adapterv1.WorktreeFile{}, files...), d.agySkillFiles(ctx, a)...)
+	return d.writeWorktreeFiles(ctx, a.Worktree, allFiles)
 }
 
 // movePeerCheckout moves a peer's own checkout to commit (detached), lifting its fences for the checkout (a tracked file
@@ -87,7 +87,7 @@ func (d *Daemon) movePeerCheckout(ctx context.Context, p *v1.Peer, commit string
 	if err != nil || len(st.Files) == 0 && len(st.Dirs) == 0 {
 		why = checkout()
 	} else {
-		why = d.refence(ctx, dir, p.Worktree, opencode.Kind, p.Name, st, checkout) // `.opencode/` always, as at a launch
+		why = d.refence(ctx, dir, p.Worktree, "all", p.Name, st, checkout) // every CLI's fenced dirs, as at a launch
 	}
 	if why != "" {
 		return fmt.Errorf("%s", why)

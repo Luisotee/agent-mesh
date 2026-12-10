@@ -14,6 +14,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -22,9 +23,12 @@ import (
 )
 
 // mcpAgentKind reports whether a kind's launch takes the mesh's MCP policy: a Claude agent's lean session
-// (`--mcp-config`) and an OpenCode agent's per-launch `mcp` config both come from the user's Claude MCP definitions,
-// with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the shared-server lease covers both.
-func mcpAgentKind(kind string) bool { return kind == claude.Kind || kind == opencode.Kind }
+// (`--mcp-config`), an OpenCode agent's per-launch `mcp` config, and an agy agent's `.agents/mcp_config.json` all come
+// from the user's Claude MCP definitions, with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the
+// shared-server lease covers all three.
+func mcpAgentKind(kind string) bool {
+	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind
+}
 
 // leanMCPFile is an agent's MCP file (Claude's `--mcp-config`, OpenCode's `mcp` source), in its own state folder
 // (mode 0600: a server's config may carry secrets, and the folder is 0700).
@@ -232,6 +236,20 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		}
 		return lean, nil
 	}
+	if a.Kind == agy.Kind {
+		// An agy agent's per-launch MCP servers, using the same `claude.mcp`, `claude.mcp_keep`, `claude.mcp_exclusive`,
+		// and `--mcp` policy as Claude and OpenCode (written as `.agents/mcp_config.json` by the agy adapter). `inherit`
+		// writes no file so agy reads only its own global/repo configs. agy has no `--strict-mcp-config` or config-dir
+		// isolation to cut global `~/.gemini/config/` servers, so lean tool/skill cuts stay Claude/OpenCode-only.
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		if err != nil {
+			return nil, err
+		}
+		if pc == "" {
+			return nil, nil
+		}
+		return &adapterv1.LeanLaunch{McpConfigPath: pc}, nil
+	}
 	if a.Kind != claude.Kind || !d.leanForRole(d.store.Read(ctx), a.Role) {
 		return nil, nil
 	}
@@ -411,7 +429,7 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 		return nil
 	}
 	if !mcpAgentKind(kind) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude and OpenCode agents: %s has no per-launch MCP config to pass servers into", kind))
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode and agy agents: %s has no per-launch MCP config to pass servers into", kind))
 	}
 	mode, err := d.settingString(d.store.Read(ctx), "claude.mcp")
 	if err != nil {
@@ -543,9 +561,9 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		if err != nil {
 			return nil, err
 		}
-		if other.Kind == opencode.Kind && mode == claude.MCPInherit {
-			// No file: it loads the user's own OpenCode config, which this daemon does not read as the source of the
-			// lease, so it cannot be said to hold anything unnamed.
+		if (other.Kind == opencode.Kind || other.Kind == agy.Kind) && mode == claude.MCPInherit {
+			// No file: it loads the user's own OpenCode or agy config, which this daemon does not read as the source of
+			// the lease, so it cannot be said to hold anything unnamed.
 			continue
 		}
 		for _, n := range loaded {
@@ -589,7 +607,7 @@ func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string)
 // running agent cannot resume itself (`mesh resume` is for a stopped one), so it asks its parent to stop it and resume
 // it with the server named — the parent's call, since it also has to want the restart.
 func bringBackNote(a *v1.Agent, server string) string {
-	if a.Kind == opencode.Kind {
+	if a.Kind == opencode.Kind || a.Kind == agy.Kind {
 		return "once the holder is done, ask your parent to stop you and run `mesh resume " + a.Name + " --mcp " + server + "`"
 	}
 	return "`mesh tools add " + server + "` once the holder is done"

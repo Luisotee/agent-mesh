@@ -10,12 +10,16 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
@@ -284,21 +288,73 @@ func addGitExclude(commonDir, pattern string) error {
 	return fsutil.WriteAtomic(excludePath, []byte(b.String()), 0o644)
 }
 
-// clearAgyMeshHooks removes the daemon's `"agent-mesh"` hook entry from worktree/.agents/hooks.json before
-// opening a stopped agy agent outside any run (`mesh open`), so the user's session isn't held by read-only
-// `--check-only` rules or mesh hooks. Repo hooks in other keys (or tracked repo hooks) stay intact.
+// agyFencedDirs are the workspace instruction and skill directories agy reads from a repo: quarantined on untrusted
+// PR heads and peer checkouts (just like `.opencode` for OpenCode) so a read-only agy reviewer or asker does not load
+// attacker-controlled rules or skills.
+var agyFencedDirs = []string{".agent/rules", ".agents/skills", ".agent/skills", "_agents/skills", "_agent/skills"}
+
+// fencedDirsFor returns the directories applyReadOnlyFences quarantines for kind ("all" fences every CLI's dirs for a
+// shared peer checkout).
+func fencedDirsFor(kind string) []string {
+	switch kind {
+	case opencode.Kind:
+		return []string{".opencode"}
+	case agy.Kind:
+		return agyFencedDirs
+	case "all":
+		return append([]string{".opencode"}, agyFencedDirs...)
+	default:
+		return nil
+	}
+}
+
+// clearAgyGuidanceFile removes the daemon-written `.agent/rules/agent-mesh-guidance.md` and tidies its `.gitignore`
+// so restoring a quarantined `.agent/rules` folder does not collide with it.
+func clearAgyGuidanceFile(worktree, realWT string) {
+	p := filepath.Join(worktree, filepath.FromSlash(agyGuidanceFile))
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := inside(realWT, p); err != nil {
+		return
+	}
+	if daemonIgnores(filepath.Join(filepath.Dir(p), ".gitignore"), "/"+path.Base(agyGuidanceFile)) {
+		_ = os.Remove(p)
+		tidyIgnore(worktree, agyGuidanceFile)
+		pruneEmptyParents(worktree, p)
+	}
+}
+
+// clearAgyMeshHooks removes the daemon's `"agent-mesh"` hook entry from worktree/.agents/hooks.json, plus any
+// daemon-written `.agents/mcp_config.json` and `.agents/skills/<name>/` folders, before opening a stopped agy agent
+// outside any run (`mesh open`), so the user's session isn't held by read-only `--check-only` rules, stale mesh MCP
+// configs or mesh skill copies. Repo hooks, MCP configs and skills stay intact.
 func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 	if worktree == "" {
 		return nil
 	}
-	slashRel := ".agents/hooks.json"
-	hooksPath := filepath.Join(worktree, filepath.FromSlash(slashRel))
-	// A head may commit `.agents` (or the file) as a link to another folder, another agent's worktree say: nothing is
-	// read, rewritten or removed through it.
 	realWT, err := evalExisting(worktree)
 	if err != nil {
 		return err
 	}
+	var firstErr error
+	keep := func(e error) {
+		if e != nil && firstErr == nil {
+			firstErr = e
+		}
+	}
+	keep(clearAgyHooksFile(ctx, worktree, realWT))
+	keep(clearAgyMCPFile(ctx, worktree, realWT))
+	clearAgyDaemonSkills(worktree, realWT, nil)
+	return firstErr
+}
+
+func clearAgyHooksFile(ctx context.Context, worktree, realWT string) error {
+	slashRel := ".agents/hooks.json"
+	hooksPath := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	// A head may commit `.agents` (or the file) as a link to another folder, another agent's worktree say: nothing is
+	// read, rewritten or removed through it.
 	if fi, err := os.Lstat(hooksPath); os.IsNotExist(err) {
 		return nil
 	} else if err != nil {
@@ -345,11 +401,7 @@ func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 		if err := os.Remove(hooksPath); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-		ignorePath := filepath.Join(worktree, ".agents", ".gitignore")
-		if ig, err := os.ReadFile(ignorePath); err == nil && strings.HasPrefix(string(ig), ignoreMarker+"\n") {
-			_ = os.Remove(ignorePath)
-			_ = os.Remove(filepath.Join(worktree, ".agents"))
-		}
+		tidyIgnore(worktree, slashRel)
 		return nil
 	}
 	b, err := json.MarshalIndent(obj, "", "  ")
@@ -357,6 +409,235 @@ func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 		return err
 	}
 	return fsutil.WriteAtomic(hooksPath, append(b, '\n'), mode)
+}
+
+func clearAgyMCPWorktree(ctx context.Context, worktree string) {
+	if worktree == "" {
+		return
+	}
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return
+	}
+	_ = clearAgyMCPFile(ctx, worktree, realWT)
+}
+
+func clearAgyMCPFile(ctx context.Context, worktree, realWT string) error {
+	slashRel := ".agents/mcp_config.json"
+	mcpPath := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	if fi, err := os.Lstat(mcpPath); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	} else if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return nil
+	}
+	if err := inside(realWT, mcpPath); err != nil {
+		return err
+	}
+	if out, err := git(ctx, worktree, "ls-files", "-v", "--", slashRel); err == nil && strings.HasPrefix(out, "S ") {
+		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
+		_, err = git(ctx, worktree, "checkout", "--", slashRel)
+		return err
+	}
+	if daemonIgnores(filepath.Join(worktree, ".agents", ".gitignore"), "/mcp_config.json") {
+		if err := os.Remove(mcpPath); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		tidyIgnore(worktree, slashRel)
+	}
+	return nil
+}
+
+// daemonIgnores reports whether ignorePath is a daemon-written .gitignore listing pattern.
+func daemonIgnores(ignorePath, pattern string) bool {
+	raw, err := os.ReadFile(ignorePath)
+	if err != nil || !strings.HasPrefix(string(raw), ignoreMarker+"\n") {
+		return false
+	}
+	for _, l := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		if l == pattern {
+			return true
+		}
+	}
+	return false
+}
+
+// maxAgySkillFile bounds one file copied into `.agents/skills/<name>/`.
+const maxAgySkillFile = 1 << 20
+
+// agySkillFiles returns the plugin skills to write into an agy agent's mesh worktree (`.agents/skills/<name>/...`,
+// git-excluded via self-ignoring `.gitignore` files), after pruning any stale daemon-written skill folders. Only runs
+// in a linked mesh worktree (`inMeshWorktree`), never in the user's main checkout. Checked live on agy 1.5.27: real
+// git-ignored directories under `.agents/skills/` load while symlinks and `.agents/skills.json` do not.
+func (d *Daemon) agySkillFiles(ctx context.Context, a *v1.Agent) []*adapterv1.WorktreeFile {
+	if a.Kind != agy.Kind || !inMeshWorktree(a) {
+		return nil
+	}
+	realWT, err := evalExisting(a.Worktree)
+	if err != nil {
+		return nil
+	}
+	root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
+	seen := map[string]bool{}
+	var files []*adapterv1.WorktreeFile
+	for _, p := range d.plugins() {
+		if p.Err != "" || (p.RootOnly && !root) || !slices.Contains(p.Content, "skills") {
+			continue
+		}
+		skillsRoot := filepath.Join(p.Dir, "skills")
+		entries, err := os.ReadDir(skillsRoot)
+		if err != nil {
+			continue
+		}
+		names := make([]string, 0, len(entries))
+		for _, e := range entries {
+			if e.Type()&os.ModeSymlink != 0 || !e.IsDir() || e.Name() == "" || e.Name()[0] == '.' {
+				continue
+			}
+			names = append(names, e.Name())
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if seen[name] {
+				continue
+			}
+			srcDir := filepath.Join(skillsRoot, name)
+			if st, err := os.Stat(filepath.Join(srcDir, "SKILL.md")); err != nil || st.IsDir() {
+				continue
+			}
+			slashSkill := path.Join(".agents/skills", name)
+			// Never collide with a skill tracked by the repo or created by the user without our ignoreMarker.
+			// For a read-only agent in a fenced worktree, tracked PR-head skills were quarantined by
+			// applyReadOnlyFences (marked skip-worktree), so only check what currently exists on disk.
+			if !adapter.ReadOnly(a.Role) {
+				if trackedOut, err := exec.CommandContext(ctx, "git", "-C", a.Worktree, "ls-files", "--", slashSkill).Output(); err == nil && len(bytes.TrimSpace(trackedOut)) > 0 {
+					continue
+				}
+			}
+			dstDir := filepath.Join(a.Worktree, filepath.FromSlash(slashSkill))
+			if fi, err := os.Lstat(dstDir); err == nil {
+				if fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+					continue
+				}
+				if ig, ierr := os.ReadFile(filepath.Join(dstDir, ".gitignore")); ierr != nil || !strings.HasPrefix(string(ig), ignoreMarker+"\n") {
+					continue
+				}
+			}
+			skillRoot, oerr := os.OpenRoot(srcDir)
+			if oerr != nil {
+				continue
+			}
+			var skillFiles []*adapterv1.WorktreeFile
+			_ = filepath.WalkDir(srcDir, func(fp string, de os.DirEntry, werr error) error {
+				if werr != nil || de.Type()&os.ModeSymlink != 0 {
+					return nil
+				}
+				if de.Name() != "" && de.Name()[0] == '.' {
+					if de.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+				if de.IsDir() {
+					return nil
+				}
+				info, ierr := de.Info()
+				if ierr != nil || !info.Mode().IsRegular() || info.Size() > maxAgySkillFile {
+					return nil
+				}
+				rel, rerr := filepath.Rel(srcDir, fp)
+				if rerr != nil {
+					return nil
+				}
+				content, rerr := skillRoot.ReadFile(rel)
+				if rerr != nil {
+					return nil
+				}
+				skillFiles = append(skillFiles, &adapterv1.WorktreeFile{
+					Path:       path.Join(slashSkill, filepath.ToSlash(rel)),
+					Content:    content,
+					Mode:       0o644,
+					GitExclude: true,
+				})
+				return nil
+			})
+			_ = skillRoot.Close()
+			if len(skillFiles) > 0 {
+				seen[name] = true
+				files = append(files, skillFiles...)
+			}
+		}
+	}
+	clearAgyDaemonSkills(a.Worktree, realWT, seen)
+	return files
+}
+
+// clearAgyDaemonSkills removes daemon-written skill folders under worktree/.agents/skills/ whose name is not in keep
+// (nil removes all daemon-written skills, used by mesh open). Only directories with a daemon-marked `.gitignore` are
+// touched, and only the files listed in those `.gitignore` files are removed.
+func clearAgyDaemonSkills(worktree, realWT string, keep map[string]bool) {
+	skillsDir := filepath.Join(worktree, ".agents", "skills")
+	fi, err := os.Lstat(skillsDir)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+		return
+	}
+	if err := inside(realWT, skillsDir); err != nil {
+		return
+	}
+	entries, err := os.ReadDir(skillsDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if keep[e.Name()] || e.Type()&os.ModeSymlink != 0 || !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(skillsDir, e.Name())
+		ig, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+		if err != nil || !strings.HasPrefix(string(ig), ignoreMarker+"\n") {
+			continue
+		}
+		removeDaemonIgnoredTree(realWT, dir)
+	}
+	pruneEmptyParents(worktree, filepath.Join(skillsDir, "x"))
+}
+
+// removeDaemonIgnoredTree removes files listed in daemon-marked `.gitignore` files under dir, recursively, and prunes
+// directories that become empty. Never follows symlinks or leaves realWT.
+func removeDaemonIgnoredTree(realWT, dir string) {
+	if err := inside(realWT, filepath.Join(dir, "x")); err != nil {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.Type()&os.ModeSymlink != 0 || !e.IsDir() {
+			continue
+		}
+		removeDaemonIgnoredTree(realWT, filepath.Join(dir, e.Name()))
+	}
+	igPath := filepath.Join(dir, ".gitignore")
+	raw, err := os.ReadFile(igPath)
+	if err == nil && strings.HasPrefix(string(raw), ignoreMarker+"\n") {
+		for _, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+			if !strings.HasPrefix(line, "/") || line == "/.gitignore" {
+				continue
+			}
+			name := strings.TrimPrefix(line, "/")
+			if name == "" || strings.ContainsAny(name, `/\`) {
+				continue
+			}
+			target := filepath.Join(dir, name)
+			if tfi, lerr := os.Lstat(target); lerr == nil && tfi.Mode()&os.ModeSymlink == 0 && tfi.Mode().IsRegular() {
+				_ = os.Remove(target)
+			}
+		}
+		_ = os.Remove(igPath)
+	}
+	_ = os.Remove(dir)
 }
 
 // roFences is what the daemon set aside in a read-only agent's worktree (`ro-fences.json` in the agent's folder): the
@@ -480,16 +761,22 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 			return err
 		}
 	}
-	if kind == opencode.Kind {
-		if _, err := os.Lstat(filepath.Join(worktree, ".opencode")); err == nil {
+	// Remove our own daemon-written agy guidance/skills before checking fenced dirs so a reopen or a second peer asker
+	// never quarantines the daemon's own files as if they were the repo's.
+	if kind == agy.Kind || kind == "all" {
+		clearAgyGuidanceFile(worktree, realWT)
+		clearAgyDaemonSkills(worktree, realWT, nil)
+	}
+	for _, dir := range fencedDirsFor(kind) {
+		if _, err := os.Lstat(filepath.Join(worktree, filepath.FromSlash(dir))); err == nil {
 			// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
 			// it goes to the quarantine too, under a name of its own, and stays there.
-			listed := slicesContains(st.Dirs, ".opencode")
-			as := ".opencode"
+			listed := slicesContains(st.Dirs, dir)
+			as := dir
 			if listed {
-				as = fmt.Sprintf(".opencode~%d", time.Now().UnixNano())
+				as = fmt.Sprintf("%s~%d", dir, time.Now().UnixNano())
 			}
-			out, _ := git(ctx, worktree, "ls-files", "-z", "--", ".opencode")
+			out, _ := git(ctx, worktree, "ls-files", "-z", "--", dir)
 			for _, p := range strings.Split(out, "\x00") {
 				if p = strings.TrimSpace(p); p != "" {
 					if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
@@ -497,11 +784,11 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 					}
 				}
 			}
-			if err := moveAs(".opencode", as); err != nil {
+			if err := moveAs(dir, as); err != nil {
 				return err
 			}
 			if !listed {
-				st.Dirs = addUnique(st.Dirs, ".opencode")
+				st.Dirs = addUnique(st.Dirs, dir)
 				if err := writeROFences(agentDir, st); err != nil {
 					return err
 				}
@@ -601,6 +888,11 @@ func restoreReadOnlyFences(ctx context.Context, agentDir, worktree string) error
 				pruneEmptyParents(worktree, dst)
 			}
 		}
+	}
+	// Clear daemon-written agy guidance and skills before putting quarantined dirs back so Lstat does not collide.
+	if len(st.Dirs) > 0 {
+		clearAgyGuidanceFile(worktree, realWT)
+		clearAgyDaemonSkills(worktree, realWT, nil)
 	}
 	for _, rel := range st.Dirs {
 		keep(back(rel))
