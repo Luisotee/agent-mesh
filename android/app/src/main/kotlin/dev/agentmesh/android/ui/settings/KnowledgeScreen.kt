@@ -393,7 +393,8 @@ private fun NoteDialog(runtime: HostRuntime, initial: KnowledgeNote?, onClose: (
     }
 }
 
-/** A new secret, or a new value for one that exists: the value goes to the host and is never shown again. */@Composable
+/** A new secret, or a new value for one that exists: the value goes to the host and is never shown again. */
+@Composable
 private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: () -> Unit, onSaved: () -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var kind by remember { mutableStateOf(initial?.kind?.takeIf { it.isNotEmpty() } ?: "env") }
