@@ -26,6 +26,7 @@ import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type
 import { groupsOf } from './sidebar'
 import { refusal } from './models'
 import { jsonOf } from './prefs'
+import type { Layout } from './viewport'
 import type { JsonValue } from '@bufbuild/protobuf'
 import type { Shell } from './gen/agentmesh/v1/mesh_pb'
 import type { DockNewAgents } from './prefs'
@@ -151,6 +152,12 @@ export interface AppState extends WorkspaceState {
   setupError?: { hostId: string; message: string }
   /** The sidebar is folded to a strip of icons (Ctrl+B). */
   sidebarCollapsed: boolean
+  /** How much room the window has (`viewport.ts`; Electron's is always `desktop`). Not kept. */
+  layout: Layout
+  /** In a `phone` or `tablet` layout, the sidebar is open as a drawer over the content. Not kept: a reload starts it shut. */
+  drawerOpen: boolean
+  /** In a `phone` or `tablet` layout, the side panel is open as a sheet over the content. Not kept. */
+  sheetOpen: boolean
   /** Projects the user took off the sidebar, by host id (device-local; one comes back while something in it waits on the user). */
   hidden: Record<string, string[]>
   /** The project whose settings dialog is open. */
@@ -259,7 +266,14 @@ export interface AppModel {
   openSettings(open: boolean, query?: string): void
   openPalette(open: boolean): void
   openFind(open: boolean): void
+  /** Folds or unfolds the sidebar; where there is less room (a `phone` or `tablet` layout) it shuts or opens its drawer instead. */
   setSidebarCollapsed(collapsed: boolean): void
+  /** Tells the model how much room the window has; a layout with less room starts with the drawer and the sheet shut. */
+  setLayout(layout: Layout): void
+  setDrawerOpen(open: boolean): void
+  setSheetOpen(open: boolean): void
+  toggleSidebar(): void
+  togglePanel(): void
   /** Takes a project off the sidebar (or puts it back). */
   /** Takes a project off the sidebar or puts it back: `on` sets it (an explicit hide or show), else it flips. */
   toggleHidden(hostId: string, repo: string, on?: boolean): void
@@ -269,6 +283,7 @@ export interface AppModel {
   renameRun(run: { hostId: string; runId: string } | undefined): void
   /** Opens the last tab closed in this session again. */
   reopenTab(): void
+  /** Shows or hides the side panel; where there is less room it is a sheet over the content. */
   setPanel(open: boolean): void
   /** Opens (or, undefined, closes) the Send a message dialog to an agent. */
   openMessage(to: { hostId: string; agentId: string } | undefined): void
@@ -392,7 +407,7 @@ export function setupMessage(e: unknown): string {
 
 /** The app's own state: which hosts, and what is selected. Everything else lives on a host. */
 export function createAppModel(api: DesktopApi): AppModel {
-  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
+  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, layout: 'desktop', drawerOpen: false, sheetOpen: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
   // What the tray shows: how many things wait on the user across the hosts, and what closing the window does
   // (the first host's `app.tray.close_to_tray`: the tray is the app's, not one host's).
@@ -553,7 +568,18 @@ export function createAppModel(api: DesktopApi): AppModel {
     openSettings: (open, query = '') => set({ settingsOpen: open, pairOpen: false, watchOpen: false, settingsQuery: open ? query : '' }),
     openPalette: (open) => set({ paletteOpen: open }),
     openFind: (findOpen) => set({ findOpen }),
-    setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+    setSidebarCollapsed: (sidebarCollapsed) => set(store.getState().layout === 'desktop' ? { sidebarCollapsed } : { drawerOpen: !sidebarCollapsed }),
+    setLayout: (layout) => set((s) => (s.layout === layout ? s : { layout, drawerOpen: false, sheetOpen: false })),
+    setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+    setSheetOpen: (sheetOpen) => set({ sheetOpen }),
+    toggleSidebar() {
+      const s = store.getState()
+      model.setSidebarCollapsed(s.layout === 'desktop' ? !s.sidebarCollapsed : s.drawerOpen)
+    },
+    togglePanel() {
+      const s = store.getState()
+      model.setPanel(!(s.layout === 'desktop' ? s.panelOpen : s.sheetOpen))
+    },
     toggleHidden: (hostId, repo, on) =>
       set((s) => {
         const cur = s.hidden[hostId] ?? []
@@ -574,7 +600,7 @@ export function createAppModel(api: DesktopApi): AppModel {
       if (shellBack || h?.store.getState().agents[last.agentId]) model.selectAgent(last.hostId, last.agentId)
       else model.reopenTab()
     },
-    setPanel: (panelOpen) => set({ panelOpen }),
+    setPanel: (open) => set(store.getState().layout === 'desktop' ? { panelOpen: open } : { sheetOpen: open }),
     openMessage: (messageTo) => set({ messageTo }),
     openRewind: (rewindFor) => set({ rewindFor }),
     openSuperProject: (hostId, repo) => set({ superFor: { hostId, repo } }),

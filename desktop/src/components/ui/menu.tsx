@@ -111,7 +111,7 @@ export function MoreButton({ label, entries, className }: { label: string; entri
         <button
           type="button"
           aria-label={label}
-          className={cn('grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:opacity-100', className)}
+          className={cn('grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none coarse:size-9 coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:opacity-100', className)}
         >
           <MoreHorizontal className="size-4" />
         </button>

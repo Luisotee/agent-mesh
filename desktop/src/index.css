@@ -4,6 +4,9 @@
 @source '../node_modules/streamdown/dist/*.js';
 
 /* Tailwind's setup and nothing else: the theme's tokens (src/theme.ts) become utilities, the bundled fonts load from the app's own files, and two animations (the skeleton's shimmer, the working pulse) are named here. */
+/* A finger is the main pointer (a phone, a tablet): `coarse:` classes give 44 px targets and show what only a hover shows. */
+@custom-variant coarse (@media (pointer: coarse));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -29,6 +29,8 @@ export function Dock() {
   const hostId = useAppState((s) => s.hostId)
   const agentId = useAppState((s) => s.agentId)
   const views = useHostViews(hosts)
+  // On a phone the tiles are one line each in a column (a row of cards would need a sideways scroll to see what runs).
+  const compact = useAppState((s) => s.layout === 'phone')
   const now = useNow()
   const runId = useMemo(() => views.find((v) => v.hostId === hostId)?.agents[agentId ?? '']?.runId, [views, hostId, agentId])
   // A card that reported done leaves after about a minute instead of taking a slot (the open agent stays); Watch all still lists it.
@@ -67,11 +69,11 @@ export function Dock() {
         {!open && badge > 0 && <Badge role="status" className="border-primary text-primary">{badge} started</Badge>}
       </header>
       {open && (
-        <ul aria-label="Agents in the dock" className="flex gap-2 overflow-x-auto px-3 pt-1 pb-2.5">
+        <ul aria-label="Agents in the dock" className={cn('flex gap-2 px-3 pt-1 pb-2.5', compact ? 'max-h-44 flex-col gap-1 overflow-y-auto' : 'overflow-x-auto')}>
           {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
           <AnimatePresence initial={false}>
             {listed.map(({ tile: t, helpers }) => (
-              <DockTile key={t.key} tile={t} helpers={helpers} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} selected={t.hostId === hostId && t.agent.id === agentId} />
+              <DockTile key={t.key} tile={t} helpers={helpers} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} compact={compact} selected={t.hostId === hostId && t.agent.id === agentId} />
             ))}
           </AnimatePresence>
         </ul>
@@ -80,7 +82,7 @@ export function Dock() {
   )
 }
 
-const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: Tile; helpers: Agent[]; host?: HostRuntime; many: boolean; selected: boolean }) {
+const DockTile = memo(function DockTile({ tile, host, many, selected, compact }: { tile: Tile; helpers: Agent[]; host?: HostRuntime; many: boolean; selected: boolean; compact: boolean }) {
   const app = useApp()
   const a = tile.agent
   const workers = useWorkersBusy(tile.hostId, a)
@@ -93,7 +95,8 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
       aria-label={`${a.name} in the dock`}
       style={hueStyle(a.repo)}
       className={cn(
-        'group relative isolate flex w-56 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
+        'group relative isolate flex shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
+        compact ? 'w-full' : 'w-56',
         // Selected is raised (a lighter surface and a shadow); new is its badge and waiting on the user is the "Needs you" pill: no coloured border or ring.
         selected && 'bg-popover shadow-lg [--tint:var(--tint-raised)]',
       )}
@@ -106,33 +109,35 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
         onClick={() => app.selectAgent(tile.hostId, a.id)}
         className="absolute inset-0 rounded-lg outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       />
-      <span className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 p-2.5 [&_button]:pointer-events-auto">
-        <CardTitle tile={tile} reserve="pr-10" onOpen={() => app.selectAgent(tile.hostId, a.id)} />
-        <CardStage tile={tile} workers={workers} />
-        <CardProgress tile={tile} host={host} />
-        <CardFoot tile={tile} many={many} />
+      <span className={cn('pointer-events-none flex min-w-0 flex-1 gap-1 [&_button]:pointer-events-auto', compact ? 'items-center gap-2 px-2.5 py-1.5' : 'flex-col p-2.5')}>
+        <CardTitle tile={tile} reserve={compact ? 'min-w-24 flex-1 pr-10' : 'pr-10 coarse:pr-24'} onOpen={() => app.selectAgent(tile.hostId, a.id)} />
+        {/* In the one-line tile the stage is cut to what is left of the line; elsewhere the wrapper takes no part in the layout. */}
+        <span className={compact ? 'min-w-0 max-w-[45%]' : 'contents'}><CardStage tile={tile} workers={workers} /></span>
+        {!compact && <CardProgress tile={tile} host={host} />}
+        {!compact && <CardFoot tile={tile} many={many} />}
       </span>
-      {tile.isNew && <Badge className="absolute top-1.5 right-1.5 border-primary text-primary group-hover:hidden group-focus-within:hidden">new</Badge>}
-      <Tip label="Show beside the open agent">
+      {tile.isNew && <Badge className="absolute top-1.5 right-1.5 border-primary text-primary group-hover:hidden group-focus-within:hidden coarse:hidden">new</Badge>}
+      {/* A phone shows one pane, so there is no beside to pin to. */}
+      {!compact && <Tip label="Show beside the open agent">
         <button
           type="button"
           aria-label={`Pin ${a.name} as a split`}
           onClick={() => app.pinSplit(tile.hostId, a.id)}
-          className="absolute top-1 right-7 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid"
+          className="absolute top-1 right-7 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:right-11 coarse:grid coarse:size-10"
         >
           <Columns2 className="size-3" />
         </button>
-      </Tip>
+      </Tip>}
       <Tip label="Hide until its state changes">
         <button
           type="button"
           aria-label={`Dismiss ${a.name} from the dock`}
           onClick={() => app.dismissTile(tile.hostId, a.id)}
-          className="absolute top-1 right-1 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid"
+          className={cn('absolute right-1 hidden size-5 place-items-center rounded hover:bg-muted group-hover:grid group-focus-within:grid coarse:grid coarse:size-10', compact ? 'top-1/2 -translate-y-1/2' : 'top-1')}
         >
           <X className="size-3" />
         </button>
       </Tip>
     </m.li>
   )
-}, (a, b) => a.host === b.host && a.many === b.many && a.selected === b.selected && a.helpers.length === b.helpers.length && a.helpers.every((h, i) => h === b.helpers[i]) && sameTile(a.tile, b.tile))
+}, (a, b) => a.host === b.host && a.many === b.many && a.selected === b.selected && a.compact === b.compact && a.helpers.length === b.helpers.length && a.helpers.every((h, i) => h === b.helpers[i]) && sameTile(a.tile, b.tile))

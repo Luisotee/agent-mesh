@@ -24,12 +24,12 @@ import { isLead, prRows, type PrRow } from '@/side-panel'
  * derives is read from the host (`GetCost`, `ListPullRequests`). Autonomy is in the project's settings, the quota in the
  * sidebar's footer.
  */
-export function SidePanel({ host, agentId }: { host: HostRuntime; agentId?: string }) {
+export function SidePanel({ host, agentId, sheet }: { host: HostRuntime; agentId?: string; sheet?: boolean }) {
   const app = useApp()
   const agent = useHostState(host, (s) => (agentId ? s.agents[agentId] : undefined))
   const run = useHostState(host, (s) => (agent ? s.runs[agent.runId] : undefined))
   return (
-    <aside aria-label="Side panel" className="flex w-72 shrink-0 flex-col overflow-y-auto border-l bg-surface">
+    <aside aria-label="Side panel" className={cn('flex flex-col overflow-y-auto bg-surface', sheet ? 'min-h-0 w-full flex-1' : 'w-72 shrink-0 border-l')}>
       <header className="flex items-center gap-2 border-b px-3 py-2">
         <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{agent ? run?.title || agent.name : 'Details'}</h2>
         <Tip label="Hide the side panel">

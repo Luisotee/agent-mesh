@@ -11,6 +11,8 @@ import { defineConfig } from 'vite'
  */
 export default defineConfig({
   base: '/',
+  // The manifest and the service worker are plain files at the root of the build (scripts/web-index.mjs finishes them).
+  publicDir: 'public-web',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   build: { outDir: 'dist-web', emptyOutDir: true, target: ['es2022', 'safari16'], rollupOptions: { input: path.resolve(import.meta.dirname, 'web.html') } },

@@ -157,6 +157,8 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   // A selected card is raised onto the lighter popover surface, which takes less tint before muted text drops under 4.5:1 (dark themes only).
   root.style.setProperty('--tint-raised', theme.dark ? '8%' : '6%')
   root.style.colorScheme = theme.dark ? 'dark' : 'light'
+  // The browser's own bars (the address bar of a phone, an installed app's title bar) take the theme's background.
+  if (theme.tokens.background) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.tokens.background)
   root.dataset.theme = theme.name
   root.dataset.density = theme.density
   if (theme === activeTheme) return
