@@ -121,7 +121,13 @@ const (
 // up a goroutine per tick.
 func (d *Daemon) deliverSoon(agentID string) {
 	if d.rt.term == nil {
-		return
+		// Adopted sessions deliver without a terminal host; every other agent needs d.rt.term.
+		if d.store == nil {
+			return
+		}
+		if a, err := d.store.Read(context.Background()).GetAgent(agentID); err != nil || !isAdopted(a) {
+			return
+		}
 	}
 	d.rt.mu.Lock()
 	if d.rt.deliverQueued[agentID] {
@@ -811,6 +817,15 @@ func (d *Daemon) userTyping(ctx context.Context, terminalID string) (bool, error
 // typing, a trigger was missed), checks the doorbells in flight, and tries the reopens still pending.
 func (d *Daemon) retryDoorbells(ctx context.Context) {
 	if d.rt.term == nil {
+		if d.store == nil {
+			return
+		}
+		// Adopted sessions deliver without a terminal host; deliverSoon skips non-adopted agents when term is nil.
+		if ids, err := d.store.Read(ctx).AgentsWithUndelivered(); err == nil {
+			for _, id := range ids {
+				d.deliverSoon(id)
+			}
+		}
 		return
 	}
 	ids, err := d.store.Read(ctx).AgentsWithUndelivered()

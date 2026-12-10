@@ -69,7 +69,7 @@ type adoptTarget struct {
 // adoptTarget finds the session a process is running: a Claude Code session record first (its own socket and
 // inbound policy included), else an OpenCode process (on the session its command line or hint names or, failing that,
 // the newest in its folder), else an Antigravity (agy) process verified via `agy agentapi`.
-func (d *Daemon) adoptTarget(ctx context.Context, hdr http.Header, pid int, start uint64, table []proc.Info) (adoptTarget, *agySessionCred, error) {
+func (d *Daemon) adoptTarget(ctx context.Context, hdr http.Header, pid int, start uint64, table []proc.Info, tableErr error) (adoptTarget, *agySessionCred, error) {
 	env := d.claudeEnv()
 	if sess, ok := claude.ReadSession(env, pid, start); ok {
 		if sess.SocketPath == "" {
@@ -81,6 +81,9 @@ func (d *Daemon) adoptTarget(ctx context.Context, hdr http.Header, pid int, star
 				"mesh never edits your settings", value, source)
 		}
 		return adoptTarget{kind: claude.Kind, session: sess.ID, cwd: sess.Cwd}, nil, nil
+	}
+	if tableErr != nil {
+		return adoptTarget{}, nil, failedPrecondition("could not read the host's process table to inspect process %d: %v", pid, tableErr)
 	}
 	info, found := procByPID(table, pid)
 	if found && opencode.IsProcess(info.Argv) {
@@ -180,15 +183,19 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 	if !d.rt.sys.ProcAlive(pid, m.PidStartTicks) {
 		return nil, failedPrecondition("process %d is not running (or has become another process)", pid)
 	}
-	table, _ := d.rt.sys.ProcTable()
-	if d.isManagedTerminalPID(ctx, pid, m.PidStartTicks, table) {
+	r := d.store.Read(ctx)
+	table, tableErr := d.rt.sys.ProcTable()
+	if preAgents, err := r.AllAgents(); err != nil {
+		return nil, err
+	} else if managed, err := d.isManagedTerminalPID(ctx, pid, m.PidStartTicks, table, tableErr, preAgents); err != nil {
+		return nil, failedPrecondition("could not verify whether process %d belongs to a daemon-managed agent: %v", pid, err)
+	} else if managed {
 		return nil, failedPrecondition("process %d is a daemon-managed agent terminal: adopt a session you started yourself", pid)
 	}
-	target, agyCred, err := d.adoptTarget(ctx, req.Header(), pid, m.PidStartTicks, table)
+	target, agyCred, err := d.adoptTarget(ctx, req.Header(), pid, m.PidStartTicks, table, tableErr)
 	if err != nil {
 		return nil, err
 	}
-	r := d.store.Read(ctx)
 	// Claude and OpenCode adopted sessions require `delivery.socket`; adopted agy delivers via `agy agentapi` and ignores it.
 	if target.kind != agy.Kind {
 		if on, err := d.Setting(r, "delivery.socket"); err != nil {
