@@ -1,3 +1,5 @@
+// The files `mesh service install` writes for the CLIs (Windows only: install.sh does this on Linux and macOS).
+
 package cli
 
 import (
