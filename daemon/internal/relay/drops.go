@@ -78,6 +78,28 @@ func (d *dropStore) removeLocked(id string, dr *drop) {
 	}
 }
 
+// sweep forgets the drops past their TTL.
+func (d *dropStore) sweep(now time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sweepLocked(now)
+}
+
+// sweepDrops forgets expired drops every 30 s, so a sealed link nobody read is gone soon after its TTL even when no
+// other drop comes to trigger the sweep in put.
+func (s *Server) sweepDrops() {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stopping:
+			return
+		case <-t.C:
+			s.drops.sweep(s.now())
+		}
+	}
+}
+
 // put keeps a host's drop. It returns why it refuses, or "".
 func (d *dropStore) put(hostID string, f *relayv1.PairingDrop, now time.Time) string {
 	id := f.GetId()

@@ -304,6 +304,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	s.mux.HandleFunc("GET /v1/daemon/stream", s.serveDaemonStream)
 	s.mux.HandleFunc("GET /v1/client/connect", s.serveClientWS)
 	s.mux.HandleFunc("GET /v1/pair/{id}", s.servePairDrop)
+	go s.sweepDrops()
 	return s, nil
 }
 
