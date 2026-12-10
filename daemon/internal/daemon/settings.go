@@ -259,6 +259,7 @@ var agentBarredSettings = map[string]bool{
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
 // another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
 var userOnlySettings = map[string]bool{
+	"knowledge.leases": true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
 	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
 	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
 }

@@ -77,6 +77,15 @@ public enum ActorClass
    * <code>ACTOR_CLASS_HOST = 7;</code>
    */
   ACTOR_CLASS_HOST(7),
+  /**
+   * <pre>
+   * A knowledge lease (lease.proto): a paired host the user does not own, calling the home for one worker the user
+   * placed there. It may only use the knowledge store and secrets, and only while its lease lives.
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_LEASE = 8;</code>
+   */
+  ACTOR_CLASS_LEASE(8),
   UNRECOGNIZED(-1),
   ;
 
@@ -141,6 +150,15 @@ public enum ActorClass
    * <code>ACTOR_CLASS_HOST = 7;</code>
    */
   public static final int ACTOR_CLASS_HOST_VALUE = 7;
+  /**
+   * <pre>
+   * A knowledge lease (lease.proto): a paired host the user does not own, calling the home for one worker the user
+   * placed there. It may only use the knowledge store and secrets, and only while its lease lives.
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_LEASE = 8;</code>
+   */
+  public static final int ACTOR_CLASS_LEASE_VALUE = 8;
 
 
   @java.lang.Override
@@ -171,6 +189,7 @@ public enum ActorClass
       case 5: return ACTOR_CLASS_DEVICE;
       case 6: return ACTOR_CLASS_READ_ONLY_DEVICE;
       case 7: return ACTOR_CLASS_HOST;
+      case 8: return ACTOR_CLASS_LEASE;
       default: return null;
     }
   }

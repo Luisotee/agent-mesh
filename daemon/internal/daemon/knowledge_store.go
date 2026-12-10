@@ -298,6 +298,7 @@ type kcaller struct {
 	name string // who, for the home's record of a use: an agent's name, a device's, a paired host's
 
 	author *v1.KnowledgeAuthor // who a change is recorded under (knowledgeEditor)
+	lease  *v1.Lease           // on the home: the lease the call came with (leases.go); host is set too
 }
 
 // knowledgeCaller decides whether the actor may use the store at all. A person's device may; a paired host may when
@@ -321,12 +322,14 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 			return kcaller{}, denied("host %s is not marked as owned on this host, so it may not use its knowledge (`mesh host own`)", a.Name)
 		}
 		return kcaller{host: true, name: a.Name, author: &v1.KnowledgeAuthor{By: "host " + plain(a.Name)}}, nil
+	case v1.ActorClass_ACTOR_CLASS_LEASE:
+		return d.leaseCaller(ctx, r, a, write)
 	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER:
 		me, err := r.GetAgent(a.Id)
 		if err != nil || me == nil {
 			return kcaller{}, denied("no agent %s", a.Id)
 		}
-		if !d.knowledgeHolder(r, me) {
+		if !d.knowledgeHolder(r, me) && (write || d.leaseFor(r, me) == nil) {
 			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may (askers, reviewers and free models never)")
 		}
 		if write && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId)) {
@@ -382,33 +385,33 @@ func (d *Daemon) auditNoteKinds(ctx context.Context, r store.Reader, host, kind 
 
 // withHome runs fn against the home host's client when the store is elsewhere, and reports ok=false (so the
 // caller serves the call here) when it is on this host. A host that does not answer is the "unreachable" refusal.
+// A worker that holds a knowledge lease (leases.go) is sent to the lease's home with it, whatever this host's own.
 func (d *Daemon) withHome(ctx context.Context, r store.Reader, fn func(ctx context.Context, c *remote.Client) error) (forwarded bool, err error) {
-	local, h, err := d.knowledgeHome(r)
+	local, ref, err := d.homeFor(ctx, r)
 	if err != nil {
 		return false, err
 	}
 	if local {
 		return false, nil
 	}
-	route, token, err := d.hostRoute(h)
-	if err != nil {
-		return true, d.knowledgeUnreachable(h, err)
-	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	c, err := remote.Dial(cctx, route, token)
+	c, err := d.dialHome(cctx, ref)
 	if err != nil {
-		return true, d.knowledgeUnreachable(h, err)
+		return true, err
 	}
 	defer c.HTTP.CloseIdleConnections()
 	if err := fn(cctx, c); err != nil {
+		if ref.held != nil {
+			return true, d.leaseErr(ref.held, err)
+		}
 		var ce *connect.Error
 		if errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded) {
-			return true, d.knowledgeUnreachable(h, err)
+			return true, d.knowledgeUnreachable(ref.h, err)
 		}
 		return true, err
 	}
-	d.kstate.seen(d.now())
+	d.homeRefSeen(ref)
 	return true, nil
 }
 
@@ -437,6 +440,10 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 		out = resp.Msg
 		return nil
 	})
+	held := d.callerLease(ctx, r)
+	if err != nil && held != nil {
+		return nil, err // a lease's home is not this host's: its copy and its refusals are not this host's either
+	}
 	if err != nil {
 		// A home that refuses this host (revoked or un-owned) leaves it no copy of the store on disk either.
 		if c := connect.CodeOf(err); c == connect.CodePermissionDenied || c == connect.CodeUnauthenticated {
@@ -447,6 +454,10 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 			}
 		}
 		return nil, err
+	}
+	if forwarded && held != nil {
+		out.Status = leaseStatus(held)
+		return connect.NewResponse(out), nil
 	}
 	if forwarded {
 		// A full read (no name, no CLI kind) is the copy to keep for when the home is next down.
@@ -648,7 +659,14 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 	if a != nil && IsAgent(a.Class) {
 		// Where the user's store is and whether it answers is for an agent that may be told of it, not an asker, a
 		// reviewer or a free model.
-		if me, err := r.GetAgent(a.Id); err != nil || me == nil || !d.knowledgeHolder(r, me) {
+		me, err := r.GetAgent(a.Id)
+		if err != nil || me == nil {
+			return nil, denied("no agent %s", a.Id)
+		}
+		if held := d.callerLease(ctx, r); held != nil {
+			return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: leaseStatus(held)}), nil
+		}
+		if !d.knowledgeHolder(r, me) {
 			return nil, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may")
 		}
 	}

@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// Knowledge leases: how a worker on a host the user does not own uses the knowledge store and secrets. The owner's
+// host (A) places the worker on the other host (B) and has the home (H) mint a lease: a token H keeps by its hash,
+// bound to that worker and its run, which lasts leaseTTL (10 min) and A renews every 3 min, up to a 12 h cap. B holds
+// it in memory only and calls H with it for that worker; H records every use. A revokes it when the worker ends.
+
+// A lease as the home keeps it. Never carries the token.
+message Lease {
+  string id = 1;
+  // The host that minted it ("" when the home minted it for one of its own runs).
+  string minted_by = 2;
+  // The host the worker runs on, as the minting host names it, and its daemon id.
+  string host = 3;
+  string host_daemon_id = 4;
+  // The guest run and the worker on that host.
+  string run_id = 5;
+  string agent_id = 6;
+  string agent_name = 7;
+  // The run on the minting host that leads it, and the slug the worker was spawned with there.
+  string owner_run_id = 8;
+  string owner_agent = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp cap_at = 12;
+  google.protobuf.Timestamp renewed_at = 13;
+  google.protobuf.Timestamp revoked_at = 14;
+  // Why it ended: who revoked it, or "replaced", "cap".
+  string ended_why = 15;
+  // The lease it replaced (the worker's host lost it in a restart); the cap is the first one's.
+  string replaces = 16;
+  // The worker's CLI, resolved by the minting host (the spawn's kind, its profile's or that host's default, which the
+  // worker's host is then told to run) and never changed after: a call through the lease is that CLI's, whatever the
+  // worker's host says. A lease with none (one an older host minted) is refused every call.
+  string kind = 17;
+}
+
+// One line of the home's record of a lease: minted, revoked, expired, or a use (which call, which secret).
+message LeaseLogEntry {
+  int64 seq = 1;
+  google.protobuf.Timestamp at = 2;
+  string lease_id = 3;
+  string action = 4;
+  string detail = 5;
+}
+
+// Mint a lease for a worker placed on a host the user does not own. A host this home marks owned calls it.
+message MintLeaseRequest {
+  RequestMeta meta = 1;
+  string host = 2;
+  string host_daemon_id = 3;
+  string run_id = 4;
+  string agent_id = 5;
+  string agent_name = 6;
+  string owner_run_id = 7;
+  string owner_agent = 8;
+  // A lease of the same worker to replace (revoked here); the new one keeps its cap.
+  string replaces = 9;
+  // The worker's CLI, as the minting host resolved it: required (a replacement keeps the replaced lease's).
+  string kind = 10;
+}
+
+message MintLeaseResponse {
+  Lease lease = 1;
+  // The lease token, returned once: the worker's host calls the home with it.
+  string token = 2;
+  // A relay client token of the lease's own, so the worker's host can reach the home through its relay.
+  string relay_client_token = 3;
+  // The home's route, for the worker's host to dial.
+  string home_daemon_id = 4;
+  string home_name = 5;
+  string cert_fingerprint = 6;
+  string direct_url = 7;
+  string relay_url = 8;
+  string relay_tcp = 9;
+}
+
+message RenewLeaseRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  // The worker's id and name on its host, once it is spawned: set on the lease by the first renew that names them,
+  // and never changed after.
+  string agent_id = 3;
+  string agent_name = 4;
+  // The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's
+  // renewals leave it empty.
+  string kind = 5;
+}
+
+message RenewLeaseResponse {
+  Lease lease = 1;
+}
+
+message RevokeLeaseRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  string why = 3;
+}
+
+message RevokeLeaseResponse {}
+
+message ListLeasesRequest {
+  // Also the leases that ended (revoked, expired, replaced), newest first, up to 200.
+  bool all = 1;
+}
+
+message ListLeasesResponse {
+  repeated Lease leases = 1;
+}
+
+message LeaseLogRequest {
+  // One lease's lines; empty for every lease.
+  string id = 1;
+  // At most this many, newest first (default 100, at most 1000).
+  int32 limit = 2;
+}
+
+message LeaseLogResponse {
+  repeated LeaseLogEntry entries = 1;
+}
+
+// On the worker's host, from the bridge root of the guest run: hold a lease for the worker it is about to spawn
+// (by its slug) or has spawned (by its id). Kept in memory only.
+message HoldLeaseRequest {
+  string run_id = 1;
+  // The worker's slug before it is spawned, or its id after.
+  string slug = 2;
+  string agent_id = 3;
+  string lease_id = 4;
+  string token = 5;
+  string relay_client_token = 6;
+  string home_daemon_id = 7;
+  string home_name = 8;
+  string cert_fingerprint = 9;
+  string direct_url = 10;
+  string relay_url = 11;
+  string relay_tcp = 12;
+  google.protobuf.Timestamp cap_at = 13;
+}
+
+message HoldLeaseResponse {
+  // This host lets the run's workers use a knowledge store already (it marks the leading host owned and has a store
+  // of its own home): it kept no lease, and the caller revokes it.
+  bool not_needed = 1;
+}
+
+message LeaseHeldRequest {
+  string run_id = 1;
+  string agent_id = 2;
+  string lease_id = 3;
+}
+
+message LeaseHeldResponse {
+  bool held = 1;
+  // The worker exists and is not retired (a stopped worker keeps its lease: it may be resumed).
+  bool live = 2;
+}
+
+message DropLeaseRequest {
+  string run_id = 1;
+  // The worker's id, or its slug for a lease held before a spawn that failed.
+  string agent_id = 2;
+  string slug = 3;
+}
+
+message DropLeaseResponse {}

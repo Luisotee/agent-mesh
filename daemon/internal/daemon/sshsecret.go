@@ -60,8 +60,8 @@ func (d *Daemon) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPu
 	}
 	host := strings.TrimSpace(req.Msg.Host)
 	if req.Msg.BreakGlass {
-		if who.host {
-			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
+		if who.host || d.callerLease(ctx, r) != nil {
+			return nil, denied("a break-glass key is used by the host that holds it, not over a host link or by a worker on a lease")
 		}
 		if err := d.breakGlassHomeDown(ctx, r, who, host); err != nil {
 			return nil, err
@@ -120,8 +120,8 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 	}
 	host := strings.TrimSpace(m.Host)
 	if m.BreakGlass {
-		if who.host {
-			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
+		if who.host || d.callerLease(ctx, r) != nil {
+			return nil, denied("a break-glass key is used by the host that holds it, not over a host link or by a worker on a lease")
 		}
 		out, err := d.breakGlassSign(ctx, r, who, host, m)
 		if err != nil {
@@ -184,6 +184,7 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 	}
 	d.touchSecret(ctx, info.Name, who.name)
 	d.log.Info("ssh key used", "secret", info.Name, "host", host, "by", who.name)
+	d.leaseUsedBy(ctx, who, "ssh login to "+h.User+"@"+host+" with "+info.Name)
 	return connect.NewResponse(&v1.SSHSignResponse{Format: sig.Format, Blob: sig.Blob, Rest: sig.Rest}), nil
 }
 

@@ -10,6 +10,7 @@ import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
 import "agentmesh/v1/guidance.proto";
 import "agentmesh/v1/knowledge.proto";
+import "agentmesh/v1/lease.proto";
 import "agentmesh/v1/options.proto";
 import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
@@ -40,7 +41,8 @@ service MeshService {
         ACTOR_CLASS_REVIEWER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       summary: "Show the daemon's id, version and capabilities, and who you are to it"
     };
@@ -1495,7 +1497,8 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "knowledge"
       summary: "Read the user's knowledge store: their hosts and notes"
@@ -1510,7 +1513,8 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "knowledge-status"
       summary: "Where the knowledge store is and whether this host may use it"
@@ -1521,7 +1525,10 @@ service MeshService {
   // worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
   rpc SetKnowledgeHost(SetKnowledgeHostRequest) returns (SetKnowledgeHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [
+        ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
+      ]
       write: true
       cli: "knowledge-host-set"
       summary: "Add or replace a host in the knowledge store"
@@ -1540,7 +1547,10 @@ service MeshService {
 
   rpc DeleteKnowledgeHost(DeleteKnowledgeHostRequest) returns (DeleteKnowledgeHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [
+        ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
+      ]
       write: true
       cli: "knowledge-host-rm"
       summary: "Remove a host from the knowledge store"
@@ -1551,7 +1561,10 @@ service MeshService {
   // SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
   rpc SetKnowledgeNote(SetKnowledgeNoteRequest) returns (SetKnowledgeNoteResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [
+        ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
+      ]
       write: true
       cli: "knowledge-note-set"
       summary: "Add or replace a note in the knowledge store"
@@ -1560,7 +1573,10 @@ service MeshService {
 
   rpc DeleteKnowledgeNote(DeleteKnowledgeNoteRequest) returns (DeleteKnowledgeNoteResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [
+        ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
+      ]
       write: true
       cli: "knowledge-note-rm"
       summary: "Remove a note from the knowledge store"
@@ -1575,7 +1591,8 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "knowledge-log"
       summary: "Show who changed a knowledge host or note, and what"
@@ -1717,7 +1734,8 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "secret-list"
       summary: "List the user's secrets: what they are and what may use them, never a value"
@@ -1762,7 +1780,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "ssh-key"
       summary: "A knowledge host's ssh public key (what mesh ssh serves to ssh)"
@@ -1776,7 +1795,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "ssh-sign"
       summary: "Sign with a knowledge host's ssh key (what mesh ssh does for ssh)"
@@ -1790,7 +1810,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "secret-run"
       summary: "Run a program with a secret on the home host (redacted output)"
@@ -1869,7 +1890,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_HOST
+        ACTOR_CLASS_HOST,
+        ACTOR_CLASS_LEASE
       ]
       cli: "ssh-sudo"
       summary: "Run a command as root on a knowledge host with its sudo password (mesh ssh --sudo)"
@@ -1895,6 +1917,80 @@ service MeshService {
       actors: [ACTOR_CLASS_HOST]
       write: true
       summary: "Close a guest run this host created"
+    };
+  }
+
+  // On the home: mint a knowledge lease for a worker the calling host placed on a host the user does not own
+  // (lease.proto). Only a paired host this home marks owned calls it; the home mints its own without a call.
+  rpc MintLease(MintLeaseRequest) returns (MintLeaseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Mint a knowledge lease for a worker on a host you do not own"
+    };
+  }
+
+  // On the home: renew a lease the calling host minted, to at most its cap.
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Renew a knowledge lease"
+    };
+  }
+
+  // On the home: end a lease at once. The host that minted it, or a device of the home.
+  rpc RevokeLease(RevokeLeaseRequest) returns (RevokeLeaseResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "lease-revoke"
+      summary: "End a knowledge lease at once"
+    };
+  }
+
+  // On the home: the knowledge leases, live ones first.
+  rpc ListLeases(ListLeasesRequest) returns (ListLeasesResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "lease-list"
+      summary: "List the knowledge leases of workers on hosts you do not own"
+    };
+  }
+
+  // On the home: the record of the leases: minted, revoked, expired, and every use.
+  rpc LeaseLog(LeaseLogRequest) returns (LeaseLogResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "lease-log"
+      summary: "Show the record of the knowledge leases and their uses"
+    };
+  }
+
+  // On a worker's host, from a guest run's bridge root: hold a lease for one of its workers, in memory only.
+  rpc HoldLease(HoldLeaseRequest) returns (HoldLeaseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT]
+      summary: "Hold a knowledge lease for a guest run's worker (bridge root only)"
+    };
+  }
+
+  // On a worker's host, from a guest run's bridge root: whether it still holds a worker's lease.
+  rpc LeaseHeld(LeaseHeldRequest) returns (LeaseHeldResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT]
+      summary: "Say whether a guest run's worker holds its knowledge lease (bridge root only)"
+    };
+  }
+
+  // On a worker's host, from a guest run's bridge root: forget a worker's lease.
+  rpc DropLease(DropLeaseRequest) returns (DropLeaseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT]
+      summary: "Forget a guest run's worker's knowledge lease (bridge root only)"
     };
   }
 
@@ -2616,6 +2712,9 @@ message SpawnAgentResponse {
   string default_model = 4;
   string default_effort = 5;
   string default_reason = 6;
+  // For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
+  // use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
+  string lease = 7;
 }
 
 message ListAgentsRequest {

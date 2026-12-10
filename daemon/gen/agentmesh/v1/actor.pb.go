@@ -42,6 +42,9 @@ const (
 	// A paired host's bootstrap token (`mesh pair --for-host`): it may only hello and create a guest run, which
 	// hands it a run-scoped root token for that run. It reads and changes nothing else on this host.
 	ActorClass_ACTOR_CLASS_HOST ActorClass = 7
+	// A knowledge lease (lease.proto): a paired host the user does not own, calling the home for one worker the user
+	// placed there. It may only use the knowledge store and secrets, and only while its lease lives.
+	ActorClass_ACTOR_CLASS_LEASE ActorClass = 8
 )
 
 // Enum value maps for ActorClass.
@@ -55,6 +58,7 @@ var (
 		5: "ACTOR_CLASS_DEVICE",
 		6: "ACTOR_CLASS_READ_ONLY_DEVICE",
 		7: "ACTOR_CLASS_HOST",
+		8: "ACTOR_CLASS_LEASE",
 	}
 	ActorClass_value = map[string]int32{
 		"ACTOR_CLASS_UNSPECIFIED":      0,
@@ -65,6 +69,7 @@ var (
 		"ACTOR_CLASS_DEVICE":           5,
 		"ACTOR_CLASS_READ_ONLY_DEVICE": 6,
 		"ACTOR_CLASS_HOST":             7,
+		"ACTOR_CLASS_LEASE":            8,
 	}
 )
 
@@ -176,7 +181,7 @@ const file_agentmesh_v1_actor_proto_rawDesc = "" +
 	"\x05class\x18\x01 \x01(\x0e2\x18.agentmesh.v1.ActorClassR\x05class\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x15\n" +
-	"\x06run_id\x18\x04 \x01(\tR\x05runId*\xd8\x01\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId*\xef\x01\n" +
 	"\n" +
 	"ActorClass\x12\x1b\n" +
 	"\x17ACTOR_CLASS_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -186,7 +191,8 @@ const file_agentmesh_v1_actor_proto_rawDesc = "" +
 	"\x14ACTOR_CLASS_REVIEWER\x10\x04\x12\x16\n" +
 	"\x12ACTOR_CLASS_DEVICE\x10\x05\x12 \n" +
 	"\x1cACTOR_CLASS_READ_ONLY_DEVICE\x10\x06\x12\x14\n" +
-	"\x10ACTOR_CLASS_HOST\x10\aB\xb3\x01\n" +
+	"\x10ACTOR_CLASS_HOST\x10\a\x12\x15\n" +
+	"\x11ACTOR_CLASS_LEASE\x10\bB\xb3\x01\n" +
 	"\x10com.agentmesh.v1B\n" +
 	"ActorProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 

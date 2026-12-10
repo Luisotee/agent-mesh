@@ -212,7 +212,7 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
-	if a.Kind == opencode.Kind && (d.wasTold(r, a) || (d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r))) {
+	if a.Kind == opencode.Kind && (d.wasTold(r, a) || d.toldOfStore(r, a)) {
 		return privateHolderListed
 	}
 	return ""
@@ -247,7 +247,7 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	}
 	r := d.store.Read(context.Background())
 	out := d.toolsPointer(r, a) + guidancePointer(a) // tools first: it is the line an agent most often misses
-	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
+	if d.toldOfStore(r, a) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
 	}
