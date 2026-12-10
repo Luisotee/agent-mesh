@@ -124,7 +124,7 @@ export type Run = Message$1<"agentmesh.v1.Run"> & {
   headlineSeq: bigint;
 
   /**
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    *
    * @generated from field: string mode = 12;

@@ -92,7 +92,7 @@ public  final class SetModeResponse extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+   * The effective mode for the run (and repo): `standard` or `budget`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -104,7 +104,7 @@ public  final class SetModeResponse extends
   }
   /**
    * <pre>
-   * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+   * The effective mode for the run (and repo): `standard` or `budget`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -117,7 +117,7 @@ public  final class SetModeResponse extends
   }
   /**
    * <pre>
-   * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+   * The effective mode for the run (and repo): `standard` or `budget`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -131,7 +131,7 @@ public  final class SetModeResponse extends
   }
   /**
    * <pre>
-   * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+   * The effective mode for the run (and repo): `standard` or `budget`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -142,7 +142,7 @@ public  final class SetModeResponse extends
   }
   /**
    * <pre>
-   * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+   * The effective mode for the run (and repo): `standard` or `budget`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -506,7 +506,7 @@ public  final class SetModeResponse extends
 
     /**
      * <pre>
-     * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+     * The effective mode for the run (and repo): `standard` or `budget`.
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -518,7 +518,7 @@ public  final class SetModeResponse extends
     }
     /**
      * <pre>
-     * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+     * The effective mode for the run (and repo): `standard` or `budget`.
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -531,7 +531,7 @@ public  final class SetModeResponse extends
     }
     /**
      * <pre>
-     * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+     * The effective mode for the run (and repo): `standard` or `budget`.
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -546,7 +546,7 @@ public  final class SetModeResponse extends
     }
     /**
      * <pre>
-     * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+     * The effective mode for the run (and repo): `standard` or `budget`.
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -559,7 +559,7 @@ public  final class SetModeResponse extends
     }
     /**
      * <pre>
-     * The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+     * The effective mode for the run (and repo): `standard` or `budget`.
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>

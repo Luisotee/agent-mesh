@@ -45,7 +45,7 @@ message Run {
   string headline = 9;
   google.protobuf.Timestamp headline_at = 10;
   int64 headline_seq = 11;
-  // The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+  // The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
   // repo's own mode, else the host's `mode` setting.
   string mode = 12;
   // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),

@@ -174,7 +174,7 @@ func (l Leaf) rule() string {
 	case Chain:
 		return "a non-empty list of model names"
 	case Slots:
-		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/hy4-flash-free)"
+		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/<free-model>)"
 	case Kinds:
 		return "a list of " + strings.Join(l.kinds(), ", ")
 	case MBOrAuto:
@@ -313,7 +313,7 @@ func Check(l Leaf, v any) (any, error) {
 }
 
 // Modes are the values of the `mode` setting, a run's mode and a repo's.
-var Modes = []string{"budget", "balanced", "quality"}
+var Modes = []string{"standard", "budget"}
 
 // checkModeProjects is the `mode.projects` leaf's check: an object from a non-empty repo to a mode.
 func checkModeProjects(v any) error {
@@ -418,19 +418,17 @@ func chain(models ...string) []any {
 	return out
 }
 
-// opencodeLight is trivial work: the cheap paid Go model. Free models never build (they are for askers and reviewers only): a
-// host without OpenCode Go has no OpenCode build model, and a spawn says so.
+// opencodeLight is trivial work: the cheap paid pool's model. Free models never build (they are for askers and reviewers only): a
+// host without the cheap paid pool has no OpenCode build model, and a spawn says so.
 var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}
 
-// opencodeGoFirst is the Go model a build tier uses: the cheap paid one. expandChain drops a
-// model OpenCode doesn't list, so a host without Go has no OpenCode build model at all.
+// opencodeGoFirst is the model a build tier uses: the cheap paid one. expandChain drops a
+// model OpenCode doesn't list, so a host without it has no OpenCode build model at all.
 var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
 
-// opencodeGoAllowed is the shipped reading of the user's rule for Go: the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12) or cheaper, meaning at
-// least as many requests per five hours as the cheap line's 43,300 in 2026-12 (or free). That is the two Muse Spark contributors
-// (45,300; they train on request data and this account's console setting refuses them, so they are allowed but kept
-// out of the chains) and Go's free models. The dearer Go models (Kimi about $9.80, GLM about $6.90 against about $0.25 for the cheap model over similar call counts in 2026-12) spend the shared allowance many times faster and are refused unless a host adds
-// one here. `opencode/*-free` (Zen) models are outside this list's scope.
+// opencodeGoAllowed is the shipped reading of the user's rule for Go: the cheap paid pool's model or cheaper, meaning at
+// least as many requests per five hours as the cheap line (or free). Dearer models spend the shared allowance many
+// times faster and are refused unless a host adds one here. Zen `opencode/*-free` models are outside this list's scope.
 var opencodeGoAllowed = []string{
 	"opencode-go/deepseek-v4.1-flash",
 	"opencode-go/muse-spark-1.2-contributor",
@@ -441,14 +439,14 @@ var opencodeGoAllowed = []string{
 	"opencode-go/iceman-contributor-free",
 }
 
-// opencodeStrongNote: OpenCode's strong tier is the cheap paid Go model, which plans well-scoped work it then executes; open
-// design and the daemon's hardest parts still plan on Claude, and the root picks per task.
-const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). The cheap paid Go model (DeepSeek V4.1 Flash in 2026-12) is the Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the shared allowance many times faster and are refused, not even by name, unless added to `opencode.go_models`"
+// opencodeStrongNote: OpenCode's strong tier plans well-scoped work it then executes; open design and the
+// hardest parts still plan on the strong tier of the big pool, and the root picks per task.
+const opencodeStrongNote = "a well-scoped plan the worker then executes, reviews of risky PRs, a bug of unknown cause inside the worker; open design and the hardest parts plan on the strong tier of the big pool (the root picks per task)"
 
-// tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
-// works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus
-// executes a plan at medium, which beats Sonnet at high for about its cost); review is a fresh reviewer's effort on
-// the tier (Opus medium, Sonnet high, agy medium, OpenCode high: the effort of one review is not the author's).
+// tierDefaults are the shipped tiers. effort is what the tier plans and works at; exec is what a planned
+// task executes at once `mesh approve` picks the tier without an effort (the strong tier's exec is a step
+// below its plan effort, since a plan needs more than its execution); review is a fresh reviewer's effort on
+// the tier (a step from the author's: the effort of one review is not the author's).
 // note, when set, replaces the tier's shared note (tierNotes).
 var tierDefaults = []struct {
 	kind, tier         string
@@ -471,9 +469,8 @@ var tierDefaults = []struct {
 	{"opencode", "strong", opencodeGoFirst, "high", "high", "high", opencodeStrongNote},
 }
 
-// agyLightNote: agy's plan is small and its light model scores below Claude's and the free ones, so trivial work goes
-// to Claude light or OpenCode first.
-const agyLightNote = "trivial work, when Claude and OpenCode are out: agy's plan is small, keep it for a second family and for relieving Claude"
+// agyLightNote: agy's plan is small, so trivial work goes elsewhere first.
+const agyLightNote = "trivial work, when the other CLIs are out: the small plan stays off trivial work otherwise, kept for a second family and for relieving the big pool"
 
 // The lean Claude defaults (bin/mesh's LEAN_*; design §11). Tools by name; bundled skills; plugins nothing in a
 // mesh uses. A worker's skills are the share plugin's, bare and namespaced (`agent-mesh:`), because
@@ -543,16 +540,16 @@ func DefaultLeaves() []Leaf {
 	}
 	ls = append(ls,
 		Leaf{Key: "review.reviewers.small", Label: "Reviewers of a small PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")}, Choices: AgentKinds,
-			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available entry whose model family is not in the round yet: a kind, or `kind:model` to name a model (one slot: a free model first, then Claude, then agy, whose plan is small)"},
+			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available entry whose model family is not in the round yet: a kind, or `kind:model` to name a model (one slot: the free pool first, then the big pool, then the small plan)"},
 		Leaf{Key: "review.reviewers.large", Label: "Reviewers of a large PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")},
 			Choices: AgentKinds,
-			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family (one slot: a free model first, then Claude, then agy, whose plan is small); a risky PR gets a relay instead, which is where a second family comes in"},
+			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family; a risky PR gets a relay instead, which is where a second family comes in"},
 		Leaf{Key: "review.relay", Label: "Reviewers of a risky PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
 			Default: []any{chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet"), chain("agy:hydrogen", "claude:sonnet"), chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet")},
-			Summary: "the three steps of a risky PR's relay (one that is not security-sensitive: see `review.relay.security`), one slot each, each taking its first entry that is installed, free and has not failed in this step (a kind, or `kind:model`): the cheap model's free variant (else the cheap paid Go model, else agy's Hydrogen, else Claude Sonnet last) reviews, the author fixes, agy's Hydrogen (else Claude Sonnet) reviews, the author fixes, the cheap Go model reviews the fix commits (step 3 resumes step 1's reviewer when it is the same CLI and family). Step 2 is the only place agy is a first pick. A model a slot names is used even when it is the author's own family, and the answer says so"},
+			Summary: "the three steps of a risky PR's relay (one that is not security-sensitive: see `review.relay.security`), one slot each, each taking its first entry that is installed, free and has not failed in this step (a kind, or `kind:model`): the free pool (else the cheap paid pool, else the small plan, else the big pool's mid tier) reviews, the author fixes, the small plan (else the big pool's mid tier) reviews, the author fixes, the cheap paid pool reviews the fix commits (step 3 resumes step 1's reviewer when it is the same CLI and family). A model a slot names is used even when it is the author's own family, and the answer says so"},
 		Leaf{Key: "review.relay.security", Label: "Reviewers of a security-sensitive PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
 			Default: []any{chain("claude:opus", "agy:neon"), chain("opencode:opencode-go/deepseek-v4.1-flash", "opencode"), chain("claude:sonnet", "agy:hydrogen")},
-			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is in `review.security.repos`), shaped like `review.relay`: Claude Opus (else agy's Neon) reviews, the author fixes, the cheap paid Go model (on OpenCode Go; else another OpenCode model, never agy or Claude) reviews, the author fixes, Sonnet (else Hydrogen) reviews the fix commits. Its Claude security review runs before step 1, as for any such PR. A Claude step that cannot run because Claude is at a limit or its reserve (and agy cannot either) is held and the user is asked, never given to another model; a host with no Claude installed is not held: the review line says `no Claude: security review not run` and the relay runs on what the chains name. Every other risky PR uses `review.relay`"},
+			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is in `review.security.repos`), shaped like `review.relay`: the strong tier of the big pool (else the strong tier of the small plan) reviews, the author fixes, the cheap paid pool reviews, the author fixes, the mid tier of the big pool (else of the small plan) reviews the fix commits. Its security review runs before step 1, as for any such PR. A step that cannot run because its pool is at a limit or its reserve (and its fallback cannot either) is held and the user is asked, never given to another pool; a host with no big pool installed is not held: the review line says `no Claude: security review not run` and the relay runs on what the chains name. Every other risky PR uses `review.relay`"},
 		Leaf{Key: "review.security.repos", Label: "Repos with a security review", Group: GroupReviews, Type: Strings, Default: []any{},
 			Summary: "repos (a path, or a bare name of a repo's folder) that opted in to the security review of security-sensitive PRs: a PR marked security-sensitive there (`mesh spawn --security`, `mesh approve --security`, or the worker's own `mesh ask --review <PR> --security`) is reviewed by a fresh Claude reviewer on the strong tier with the installed scanners (gitleaks, osv-scanner, govulncheck) and `/security-review`, and its review outcome stays NEEDS YOU until that is judged. Empty by default: no repo is in it, and agent-mesh's own is not meant to be. The scanners read the public vulnerability databases (api.osv.dev, vuln.go.dev), the one network use; a root may ask the review of any PR by hand"},
 		Leaf{Key: "review.re_review.skip", Label: "Reviewers not asked again after a fix", Group: GroupReviews, Type: Kinds, Default: chain("copilot"), Choices: AgentKinds,
@@ -613,10 +610,10 @@ func DefaultLeaves() []Leaf {
 			Summary: "how long a program run with a secret (`mesh secret run`, on the home host) may take before it is stopped, in seconds"},
 		Leaf{Key: "secrets.agent_ssh_sock", Label: "Agents keep the ssh agent socket", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "whether agents that may not be told the user's secrets (askers, reviewers, free models) keep the user's own ssh agent (`SSH_AUTH_SOCK`) in their environment. Off by default: such an agent could otherwise sign in to every server the user's key reaches. Turn it on only when a free-model worker has to push over ssh; an agent that may use secrets always keeps it"},
-		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "balanced", Choices: Modes,
-			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): budget keeps free and cheap models first (lookup askers on free OpenCode models only, understanding askers on agy first, reviews no higher than mid, Claude last in the reviewer slots) and tells the root to lean on the cheaper tier, balanced changes nothing, quality takes the stronger tier on a close call (reviews one tier up, Claude first in the reviewer slots). A named --kind, --model, --tier or reviewer list always wins"},
+		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "standard", Choices: Modes,
+			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): standard leaves the pick to the root's judgement, budget holds default picks to the cheap pools (free models first for lookups, then the cheap paid pool; reviews no higher than mid; the big pool last in the reviewer slots) and tells the root to lean on the cheaper tier. A named --kind, --model, --tier or reviewer list always wins; a cheap pool that is not installed or has no quota is skipped with a notice"},
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
-			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `budget`, `balanced` or `quality`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
+			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `standard` or `budget`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
 			Validate: checkModeProjects},
 		Leaf{Key: "launch.projects", Label: "Launch options by project", Group: GroupProjects, Type: JSON, Default: map[string]any{},
 			Summary:  "a repo's own extra command-line arguments per CLI: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to an object from a CLI to a list of arguments, for example `{\"~/web\": {\"claude\": [\"--chrome\"]}}`; it beats `launch.args.<cli>`, and a spawn's own `--launch` beats both. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
@@ -625,9 +622,9 @@ func DefaultLeaves() []Leaf {
 			Summary:  "super projects: a JSON object from a group's name to the repos it holds (absolute paths, at least two), shown as one tree in the apps; an agent started in a group runs in a folder of its own that names each repo and loads their rules, skills and subagents where its CLI can (`--add-dir`)",
 			Validate: checkProjectGroups},
 		Leaf{Key: "titles.model", Label: "Run titles", Group: GroupAgents, Type: String, Default: "auto",
-			Summary: "who names a run from its first message when the user gave it no title: `auto` is the cheap paid Go model on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
+			Summary: "who names a run from its first message when the user gave it no title: `auto` is the cheap paid pool when the host has it, else the small tier of the big pool; `off` keeps the first line of the message; any other value is a model id"},
 		Leaf{Key: "titles.retitle", Label: "Rename runs as their work moves on", Group: GroupAgents, Type: Bool, Default: true,
-			Summary: "name a run again from time to time from what it is doing now (a run, a chat, a lead's line), when a small model wrote its title; a title you or a lead set by hand is never replaced. It reads the run's transcript and messages, which can carry server details, so it always uses Claude Haiku on your own login (or a non-free Claude model `titles.model` names), never OpenCode Go or a free model; `titles.model` `off` turns it off too"},
+			Summary: "name a run again from time to time from what it is doing now (a run, a chat, a lead's line), when a small model wrote its title; a title you or a lead set by hand is never replaced. It reads the run's transcript and messages, which can carry server details, so it always uses the big pool on your own login, never the cheap paid pool or a free model; `titles.model` `off` turns it off too"},
 		Leaf{Key: "titles.retitle_every", Label: "Rename a run at most every", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 1800.0,
 			Summary: "seconds between a run's titles; a run is named again only after this long and at least 6 turns since its last title"},
 		Leaf{Key: "transcribe.provider", Label: "Transcription service", Group: GroupVoice, Type: String, Default: "groq", Choices: []string{"groq", "openai", "custom"},
@@ -650,9 +647,9 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "recordings.kind", Label: "Recording interpreter CLI", Group: GroupVoice, Advanced: true, Type: String, Default: "auto", Choices: []string{"auto", "claude", "agy", "opencode"},
 			Summary: "the CLI of the agent that interprets a recording; `auto` is the first installed of claude, opencode, agy. In a project or super project it runs on that CLI's `mid` tier; in the scratch project, on that CLI's model of the cheap chain (see `recordings.scratch_model`)"},
 		Leaf{Key: "recordings.scratch_model", Label: "Scratch project agent model", Group: GroupVoice, Advanced: true, Type: String, Default: "auto",
-			Summary: "the model of the agent that interprets a recording opened in the scratch project (nothing fit, or the pick failed): `auto` is the cheap chain's first model, the same list the pick uses (the free OpenCode models, the cheap model's free variant then hy4-flash-free, then the cheap paid Go model, then agy's cheapest model, then Claude Haiku; of the CLI `recordings.kind` names when it names one), moving to the next when one will not start; `mid` is the same `mid` tier a project's agent uses; or `<kind>:<model>` (`claude:haiku`, `opencode:opencode/hy4-flash-free`). A free OpenCode model keeps or trains on prompts and is not told the user's guidance or knowledge store, so such an agent writes its results beside the transcript and asks where they go. An agent in a project or super project always runs on the `mid` tier"},
+			Summary: "the model of the agent that interprets a recording opened in the scratch project (nothing fit, or the pick failed): `auto` is the cheap chain's first model, the same list the pick uses (the free pool first, then the cheap paid pool, then the other CLIs), moving to the next when one will not start; `mid` is the same `mid` tier a project's agent uses; or `<kind>:<model>`. A free-pool model keeps or trains on prompts and is not told the user's guidance or knowledge store, so such an agent writes its results beside the transcript and asks where they go. An agent in a project or super project always runs on the `mid` tier"},
 		Leaf{Key: "recordings.pick_model", Label: "Project pick model", Group: GroupVoice, Advanced: true, Type: String, Default: "auto",
-			Summary: "the model that picks the project a recording is about, from its transcript (the user accepted that a free model reads it, 2026-12-04; a free model is not sent the guidance notes nor the text of a repo in `repos.no_free_models`): `auto` tries the free OpenCode models (the cheap model's free variant, then hy4-flash-free), then the cheap paid Go model on OpenCode Go (when the host has a Go key and room), then the cheapest listed agy model (a Flash if `agy models` lists one, else Hydrogen at low effort), then Claude Haiku, moving to the next when a turn fails, and uses the scratch project only when all fail (the apps show why); `off` never picks (the scratch project); any other value is one model, tried alone: `opencode/<id>`, `agy:<id>` or a Claude model id"},
+			Summary: "the model that picks the project a recording is about, from its transcript (the user accepted that a free-pool model reads it, 2026-12-04; a free-pool model is not sent the guidance notes nor the text of a repo in `repos.no_free_models`): `auto` tries the free pool first, then the cheap paid pool, then the other CLIs, moving to the next when a turn fails, and uses the scratch project only when all fail (the apps show why); `off` never picks (the scratch project); any other value is one model, tried alone: `opencode/<id>`, `agy:<id>` or a Claude model id"},
 		Leaf{Key: "retired.archive_after_hours", Label: "Archive retired workers after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 24.0,
 			Summary: "a retired worker's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed; 0 never removes one"},
 		Leaf{Key: "retired.archive_after_hours_lead", Label: "Archive retired roots and plain agents after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 48.0,
@@ -723,7 +720,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "opencode.compact_at", Label: "Compact OpenCode on Go at", Group: GroupLimits, Advanced: true, Type: Int, Default: 110000.0,
 			Summary: "input tokens at which an OpenCode Go agent compacts its conversation (OpenCode compacts at its context limit otherwise, about 1M for Go); 0 uses OpenCode's own. Set as the model's `limit.input` in the launch config"},
 		Leaf{Key: "opencode.free_compact_trial", Label: "Trial: OpenCode free models compact at", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
-			Summary:  "a measurement (docs/cost-research/compaction.md): the input tokens a new OpenCode reviewer or asker (peers included) compacts at on a free model, one of these, balanced by role and model, kept for its life (`mesh trials`); 0 is OpenCode's own limit, any other at least 50000; empty is off (OpenCode's own)",
+			Summary:  "a measurement (docs/cost-research/compaction.md): the input tokens a new OpenCode reviewer or asker (peers included) compacts at on a free model, one of these, split by role and model, kept for its life (`mesh trials`); 0 is OpenCode's own limit, any other at least 50000; empty is off (OpenCode's own)",
 			Validate: trialArms("opencode.free_compact_trial", 50000)},
 		Leaf{Key: "quota_stop", Label: "Stop starting agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "percent of a vendor's short quota window (Claude's five-hour one, an agy five-hour row) used at which nothing new starts on it"},
@@ -734,7 +731,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "quota_reviews_only.agy", Label: "Only PR reviews on agy at", Group: GroupLimits, Type: Percent, Default: 100.0,
 			Summary: "percent of an agy model's quota (any row, the model's own) used at which it starts only reviewer-role agents (`mesh ask --review` members) and no task, resume of another role or other ask; between this and the stop reserve it is kept for PR reviews; 100 is off"},
 		Leaf{Key: "quota_reviews_only.models", Label: "Only PR reviews, per model", Group: GroupLimits, Advanced: true, Type: Strings, Default: []any{},
-			Summary: "a reviews-only line for one model of a CLI, each entry `kind:model=percent` (`claude:opus=70`, `agy:gemini-3-pro=60`; `kind` is claude or agy, `model` a case-insensitive part of the model's id or display name, the longest match wins, percent 0 to 100): that model starts only reviewer-role agents once a window it draws on is that percent used, in place of `quota_reviews_only.<kind>`, which stays the line of every model with no entry here; 100 turns the line off for that model",
+			Summary: "a reviews-only line for one model of a CLI, each entry `kind:model=percent` (`claude:<model>=70`, `agy:<model>=60`; `kind` is claude or agy, `model` a case-insensitive part of the model's id or display name, the longest match wins, percent 0 to 100): that model starts only reviewer-role agents once a window it draws on is that percent used, in place of `quota_reviews_only.<kind>`, which stays the line of every model with no entry here; 100 turns the line off for that model",
 			Validate: func(v any) error {
 				list, _ := v.([]any)
 				for _, e := range list {
@@ -784,7 +781,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an OpenCode agent's open reply may go with no new part while a tool call is running (a long gate, a test suite, a build) before its parent is told once; `opencode.stall_after` applies when no tool is running, and a declared wait holds either; 0 never tells"},
 		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoAllowed...),
-			Summary: "the opencode-go/ models this host allows: the cheap paid Go model or cheaper, meaning at least as many requests per five hours as the cheap line's 43,300, or free (the shipped list is today's reading of it: the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12), the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
+			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
@@ -834,10 +831,10 @@ func DefaultLeaves() []Leaf {
 				return nil
 			}},
 		Leaf{Key: "compact.claude_window_trial", Label: "Trial: Claude auto-compact windows", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
-			Summary:  "a measurement (docs/cost-research/compaction.md): the windows a new Claude worker or root (not on a Go model) is given one of, balanced by role and model, kept for its life and logged on its spawn (`mesh trials`); each 0 or at least 100000; empty is off and every agent gets `compact.claude_window`",
+			Summary:  "a measurement (docs/cost-research/compaction.md): the windows a new Claude worker or root (not on a Go model) is given one of, split by role and model, kept for its life and logged on its spawn (`mesh trials`); each 0 or at least 100000; empty is off and every agent gets `compact.claude_window`",
 			Validate: trialArms("compact.claude_window_trial", 100000)},
 		Leaf{Key: "compact.claude_idle_trial", Label: "Trial: Claude idle compaction on roots", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
-			Summary:  "a measurement (docs/cost-research/compaction.md): the idle-compaction thresholds (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS) a new Claude root is given one of, balanced by model, kept for its life (`mesh trials`); 0 is Claude Code's own (200000), any other at least 100000; empty is off",
+			Summary:  "a measurement (docs/cost-research/compaction.md): the idle-compaction thresholds (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS) a new Claude root is given one of, split by model, kept for its life (`mesh trials`); 0 is Claude Code's own (200000), any other at least 100000; empty is off",
 			Validate: trialArms("compact.claude_idle_trial", 100000)},
 		Leaf{Key: "compact.agy", Label: "Compact an agy conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 100000.0,
 			Summary: "tokens an agy conversation has at resume above which it is compacted first; 0 turns it off"},
@@ -893,7 +890,7 @@ func DefaultLeaves() []Leaf {
 			Default: "https://opencode.ai/inference/go/anthropic",
 			Summary: "base URL Claude Code gets as ANTHROPIC_BASE_URL when a Claude worker runs on a Go model (the Go side speaks the Anthropic Messages API here); change it only if OpenCode moves it"},
 		Leaf{Key: "claude.go.window", Label: "Go model window on Claude", Group: GroupAgents, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "context window used for a Go model the OpenCode listing doesn't size, and the one the model has to report to the canary; the cheap paid Go model is listed at 1,000,000 (DeepSeek V4.1 Flash in 2026-12)"},
+			Summary: "context window used for a Go model the OpenCode listing doesn't size, and the one the model has to report to the canary; the cheap paid pool model is listed at 1,000,000"},
 		Leaf{Key: "canary.claude.enabled", Label: "Canary Go models on Claude Code updates", Group: GroupAgents, Type: Bool, Default: true,
 			Summary: "when the claude binary's version changes, run one headless turn per Go model a Claude chain names, on the Go model, to check the launch still works and the window is what it should be; a failure holds that model for Go picks and alerts the leads"},
 		Leaf{Key: "canary.claude.retry", Label: "Retry a failed canary after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 3600.0,

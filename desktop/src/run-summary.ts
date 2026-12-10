@@ -6,14 +6,13 @@ import { tokens } from './usage'
  * follows and where it comes from, and what it cost each subscription. (The workers' road is `pipeline.ts`.)
  */
 
-export type Mode = 'budget' | 'balanced' | 'quality'
+export type Mode = 'standard' | 'budget'
 export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
+  { id: 'standard', label: 'Standard', hint: 'The lead judges each task on merit' },
   { id: 'budget', label: 'Budget', hint: 'The cheapest models that can do the job' },
-  { id: 'balanced', label: 'Balanced', hint: 'Cheap models for routine work, strong ones where it matters' },
-  { id: 'quality', label: 'Quality', hint: 'The strongest models' },
 ]
 
-export const isMode = (m: string): m is Mode => m === 'budget' || m === 'balanced' || m === 'quality'
+export const isMode = (m: string): m is Mode => m === 'standard' || m === 'budget'
 
 /**
  * Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. A run without a mode of

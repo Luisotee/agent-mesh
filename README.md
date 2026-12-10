@@ -53,7 +53,7 @@ Each line links to its doc.
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
-- **Budget, balanced or quality** per run, project or host: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Standard or budget** per run, project or host: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Token optimisation.** Lean sessions (about 39k tokens per call), idle agents closed and reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost (`mesh usage`, `mesh cost`): [what it costs](docs/configuration.md#what-it-costs).
 

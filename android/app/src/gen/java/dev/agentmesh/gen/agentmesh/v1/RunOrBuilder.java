@@ -160,7 +160,7 @@ public interface RunOrBuilder extends
 
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -170,7 +170,7 @@ public interface RunOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *

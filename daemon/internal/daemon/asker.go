@@ -11,8 +11,8 @@ import (
 
 // The asker roles (`roles.asker.*` for a lookup, `roles.understand.*` for a question that needs the code understood,
 // `mesh ask --question`): what a fresh asker runs on when its ask names no tier and no model. A plain
-// `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs free models first and Claude
-// only when they are out. Naming a tier or a model keeps the tier path (`pickIn`).
+// `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs the free pool first and the
+// big pool only when the cheaper pools are out. Naming a tier or a model keeps the tier path (`pickIn`).
 
 // askerChoice is askerChoiceIn under the run's or repo's mode.
 func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
@@ -126,10 +126,9 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// defaultKind is the CLI a spawn or an ask runs on when the caller names none: OpenCode in budget mode (its free
-// models first, then the cheap paid Go model), Claude in balanced and quality. One that is not installed falls to the other,
-// then to the first CLI installed. It never refuses: a host with no CLI fails later, in the adapter, saying what is
-// missing.
+// defaultKind is the CLI a spawn or an ask runs on when the caller names none: the cheap paid pool in budget
+// mode, else the big pool when installed. One that is not installed falls to the first CLI installed. It never
+// refuses: a host with no CLI fails later, in the adapter, saying what is missing.
 func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
 	return d.defaultKindIn(r, runID, repo, "")
 }

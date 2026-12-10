@@ -71,7 +71,7 @@ public  final class SetModeRequest extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -84,7 +84,7 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -98,7 +98,7 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -113,7 +113,7 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -125,7 +125,7 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -419,7 +419,7 @@ public  final class SetModeRequest extends
 
     /**
      * <pre>
-     * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
      * applies (run, then repo, then the host's `mode`); empty only reads.
      * </pre>
      *
@@ -432,7 +432,7 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
      * applies (run, then repo, then the host's `mode`); empty only reads.
      * </pre>
      *
@@ -446,7 +446,7 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
      * applies (run, then repo, then the host's `mode`); empty only reads.
      * </pre>
      *
@@ -462,7 +462,7 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
      * applies (run, then repo, then the host's `mode`); empty only reads.
      * </pre>
      *
@@ -476,7 +476,7 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
      * applies (run, then repo, then the host's `mode`); empty only reads.
      * </pre>
      *

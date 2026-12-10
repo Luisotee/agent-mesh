@@ -1,13 +1,13 @@
 package settings
 
 // AskerKinds are the CLIs a fresh asker may run on, in the order `roles.asker.kinds` tries them by default:
-// OpenCode's free models, then its Go models, then agy, then Claude.
+// the free pool first, then the small plan, then the big pool.
 var AskerKinds = []string{"opencode", "agy", "claude"}
 
-// askerDefaults are the shipped models of the asker role (docs/model-routing-research.md, section 6.4): the free
-// models first, at high effort, so a question costs no Claude quota and the cheap model's cap stays for reviews; when
-// they are spent the same CLI's cheap paid Go model takes over, then agy's hydrogen, then Claude's Sonnet. A CLI the
-// default kind list leaves out (Copilot) still has a list, for a host that adds it to `roles.asker.kinds`.
+// askerDefaults are the shipped models of the asker role: the free pool first, at high effort, so a question
+// costs nothing and the cheap pool's cap stays for reviews; when they are spent the same CLI's cheap paid pool
+// takes over, then the small plan, then the big pool. A CLI the default kind list leaves out (Copilot) still
+// has a list, for a host that adds it to `roles.asker.kinds`.
 var askerDefaults = []struct {
 	kind   string
 	models []string
@@ -20,12 +20,12 @@ var askerDefaults = []struct {
 }
 
 // UnderstandKinds are the CLIs of the `understand` asker role, in the order `roles.understand.kinds` tries them:
-// agy's hydrogen first, then Claude's Sonnet.
+// the small plan first, then the big pool.
 var UnderstandKinds = []string{"agy", "claude"}
 
-// understandDefaults are the shipped models of the understand role: a question about how or why a peer's code works,
-// which a free model answers less well than a lookup. agy's hydrogen at high, then Sonnet at medium; the other CLIs
-// copy the asker's lists, for a host that adds them to `roles.understand.kinds`.
+// understandDefaults are the shipped models of the understand role: a question about how or why code works,
+// which a free model answers less well than a lookup. The other CLIs copy the asker's lists, for a host that
+// adds them to `roles.understand.kinds`.
 var understandDefaults = []struct {
 	kind   string
 	models []string

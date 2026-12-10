@@ -536,7 +536,7 @@ public interface MeshServiceClientInterface {
   public suspend fun clearModelHold(request: ClearModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<ClearModelHoldResponse>
 
   /**
-   *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+   *  Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>
 

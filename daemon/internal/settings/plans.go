@@ -27,24 +27,24 @@ func planLeaves() []Leaf {
 		Summary: "one line per model, by the name a tier chain uses (`sonnet`, `neon`, `opencode/<free-model>`): what it is good and weak at, printed by `mesh brief` for the models this host's tiers name"})
 }
 
-// shippedStrengths are the report's lines (docs/model-routing-research.md, section 3) for the models the shipped tiers
-// name. A host edits them as new models arrive: the lines are facts of the day, not protocol.
+// shippedStrengths are one line per model for the models the shipped tiers name. A host edits them as new
+// models arrive: the lines are facts of the day (what the model is good and weak at), never routing rules.
 func shippedStrengths() map[string]any {
 	m := map[string]any{
 		"fable":                             "the hardest planning and must-be-right work; the most expensive per task: only when the user names it",
-		"opus":                              "the best all-rounder: planning, review (best precision), frontend; overthinks at max",
-		"sonnet":                            "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest; never medium",
-		"haiku":                             "searches, summaries, mechanical edits; weak in agent loops and at codebase questions; low skips checks",
-		"carbon":                            "agy's strongest and best at multi-step web apps; slow (about 36 minutes a task)",
-		"neon":                              "Opus-class; best value per task and our best reviewer; a Claude model should review its work (it codes against retired APIs and rigs tests)",
-		"hydrogen":                          "Sonnet-class; a fast, cheap executor; weak at frontend; many tokens at xhigh",
-		"argon":                             "overtaken by Hydrogen and Neon",
-		"opencode-go/deepseek-v4.1-flash":   "the cheap paid OpenCode model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker, so it fits any work it is suited to (not only small work); whether the root picks it over a stronger model depends on the run's budget. Paid from Go's shared allowance (about $0.25 for 128 calls in 2026-12) and the paid fallback after the free models are spent. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused, not even by name, unless added to `opencode.go_models`",
-		"opencode/deepseek-v4.1-flash-free": "the cheap model's free variant, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
+		"opus":                              "the best all-rounder: planning, review (best precision), frontend",
+		"sonnet":                            "within a point of the strongest on agent tasks at about half the price: the executor; good routine reviews, not the hardest",
+		"haiku":                             "searches, summaries, mechanical edits; weak in agent loops and at codebase questions",
+		"carbon":                            "the small plan's strongest, best at multi-step web apps; slow (about 36 minutes a task)",
+		"neon":                              "strongest-class value per task and a strong reviewer; a second CLI should review its work (it codes against retired APIs and rigs tests)",
+		"hydrogen":                          "fast, cheap executor; weak at frontend",
+		"argon":                             "overtaken by the newer strong models",
+		"opencode-go/deepseek-v4.1-flash":   "the cheap paid pool's model: a good executor, reviewer and asker for work it is suited to",
+		"opencode/deepseek-v4.1-flash-free": "the cheap pool's free variant, 200K context, 32K output; good reviewer and asker",
 		"opencode/hy4-flash-free":           "fast, 1M context; weak in long tool loops; good in reviews",
-		"opencode/seaglass-alpha-free":      "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",
-		"opencode/mimo-v2.6-flash-free":     "a reasonable executor below the cheap paid Go model",
-		"opencode/beam-free":                "high vendor scores but 3.0 independent and weak in our reviews, so last resort",
+		"opencode/seaglass-alpha-free":      "1M context; good in reviews",
+		"opencode/mimo-v2.6-flash-free":     "a reasonable executor below the cheap paid pool",
+		"opencode/beam-free":                "high vendor scores but weak in our reviews, so last resort",
 		"opencode/flint-40b-free":           "last resort, little data",
 	}
 	out := make(map[string]any, len(m))

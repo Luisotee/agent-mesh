@@ -23,7 +23,7 @@ public interface SetModeRequestOrBuilder extends
 
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *
@@ -33,7 +33,7 @@ public interface SetModeRequestOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
    * applies (run, then repo, then the host's `mode`); empty only reads.
    * </pre>
    *

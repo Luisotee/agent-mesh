@@ -486,7 +486,7 @@ type Run struct {
 	Headline    string                 `protobuf:"bytes,9,opt,name=headline,proto3" json:"headline,omitempty"`
 	HeadlineAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=headline_at,json=headlineAt,proto3" json:"headline_at,omitempty"`
 	HeadlineSeq int64                  `protobuf:"varint,11,opt,name=headline_seq,json=headlineSeq,proto3" json:"headline_seq,omitempty"`
-	// The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+	// The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
 	// repo's own mode, else the host's `mode` setting.
 	Mode string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
