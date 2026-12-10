@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,7 +43,8 @@ const (
 	secretReqTagPref = "secret-request:"
 )
 
-// resolveRunOn validates run_on refs (device ids or names on the home) and maps them to peer daemon ids.
+// resolveRunOn validates run_on refs (device ids or names on the home, or a peer daemon id they already hold)
+// and maps them to peer daemon ids.
 func resolveRunOn(r store.Reader, refs []string) ([]string, error) {
 	if len(refs) > secretRunOnMax {
 		return nil, invalid("at most %d hosts in run_on", secretRunOnMax)
@@ -53,6 +55,16 @@ func resolveRunOn(r store.Reader, refs []string) ([]string, error) {
 	devs, err := r.ListDevices(false, "")
 	if err != nil {
 		return nil, err
+	}
+	// Peer daemon ids by host link, so a saved policy (which stores peer ids) resolves again.
+	peerOf := map[string]string{}
+	for _, d := range devs {
+		if d.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+			continue
+		}
+		if _, peerID, _, perr := r.HostPeer(d.Id); perr == nil && strings.TrimSpace(peerID) != "" {
+			peerOf[d.Id] = peerID
+		}
 	}
 	var out []string
 	for _, ref := range refs {
@@ -65,6 +77,14 @@ func resolveRunOn(r store.Reader, refs []string) ([]string, error) {
 			if d.Id == ref || d.Name == ref {
 				found = d
 				break
+			}
+		}
+		if found == nil {
+			for _, d := range devs {
+				if peerOf[d.Id] == ref {
+					found = d
+					break
+				}
 			}
 		}
 		if found == nil {
@@ -206,15 +226,25 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if name == "" || prog == "" {
 		return nil, invalid("give the secret's name and the program (`mesh secret request --name N --program <abs path>`)")
 	}
-	local, h, herr := d.knowledgeHome(r)
+	who, err := d.secretCaller(ctx, r, false, strings.TrimSpace(m.Kind), strings.TrimSpace(m.OnBehalfOf))
+	if err != nil {
+		return nil, err
+	}
+	if who.lease != nil {
+		return nil, denied("a lease never receives a secret: it runs at the home")
+	}
+	local, ref, herr := d.homeFor(ctx, r)
 	if herr != nil {
 		return nil, herr
+	}
+	if ref.held != nil {
+		return nil, denied("a lease never receives a secret: it runs at the home")
 	}
 	if !local {
 		var out *v1.RequestSecretUseResponse
 		_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 			resp, err := c.Mesh.RequestSecretUse(ctx, connect.NewRequest(&v1.RequestSecretUseRequest{Name: name, Program: prog,
-				InjectAs: m.InjectAs, Env: m.Env, Why: m.Why, OnBehalfOf: m.OnBehalfOf, Kind: m.Kind, HostDaemonId: d.daemonID}))
+				InjectAs: m.InjectAs, Env: m.Env, Why: m.Why, OnBehalfOf: who.name, Kind: who.kind, HostDaemonId: d.daemonID}))
 			if err != nil {
 				return err
 			}
@@ -225,14 +255,6 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 			return nil, ferr
 		}
 		return connect.NewResponse(out), nil
-	}
-	_ = h
-	who, err := d.secretCaller(ctx, r, false, strings.TrimSpace(m.Kind), strings.TrimSpace(m.OnBehalfOf))
-	if err != nil {
-		return nil, err
-	}
-	if who.lease != nil {
-		return nil, denied("a lease never receives a secret: it runs at the home")
 	}
 	info, err := r.GetSecretInfo(name)
 	if err != nil {
@@ -262,8 +284,9 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		return nil, invalid("say why the program needs it (--why one line)")
 	}
 	// Which host the run is for: a HOST caller is its own link; a local caller is the home itself.
-	// A forwarding host's own daemon id arrives in HostDaemonId; the home uses its token's peer id instead.
-	hostDaemonID, hostName := strings.TrimSpace(m.HostDaemonId), ""
+	// A forwarding host's own daemon id arrives in HostDaemonId; the home uses its token's peer id instead and
+	// ignores what a local caller sends.
+	hostDaemonID, hostName := "", ""
 	a := auth.ActorFrom(ctx)
 	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
 		owned, peerID, peerName, perr := r.HostPeer(a.Id)
@@ -388,6 +411,7 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		for n, v := range merged {
 			env = append(env, n+"="+v)
 		}
+		slices.Sort(env)
 		if len(env) > secretMaxEnv {
 			return invalid("at most %d environment variables", secretMaxEnv)
 		}

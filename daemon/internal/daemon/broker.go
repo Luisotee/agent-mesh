@@ -298,7 +298,7 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	return &brokerRun{name: name, prog: prog, argv: m.Argv, inputs: m.Inputs,
 		kind: rel.Kind, injectAs: rel.InjectAs, env: rel.Env, value: secretValue{b: plain},
 		dir: strings.TrimSpace(m.Dir), timeout: d.runTimeout(r),
-		path: filepath.Dir(prog) + ":/usr/local/bin:/usr/bin:/bin"}, true, nil
+		path: filepath.Dir(prog) + ":/usr/local/bin:/usr/bin:/bin", remote: true}, true, nil
 }
 
 // brokerRun is one program run with a secret: the value stays in the run's goroutine and is wiped at the end.
@@ -314,6 +314,7 @@ type brokerRun struct {
 	dir      string // the working directory; empty means the scratch dir
 	timeout  time.Duration
 	path     string // the PATH the program gets
+	remote   bool   // a run on a host the secret may run on: the home already recorded the use at release
 }
 
 // runBrokered runs the program with the secret and streams its redacted output. The home calls it with dir "" (the
@@ -408,7 +409,10 @@ func (d *Daemon) runBrokered(ctx context.Context, stream *connect.ServerStream[v
 	errS := &brokerSink{mu: &mu, red: newRedactor(name, value.expose()), send: send, stderr: true, written: &written, stop: stop}
 	cmd.Stdout, cmd.Stderr = outS, errS
 
-	d.touchSecret(ctx, name, who.name)
+	// The home recorded the use at release for a remote run, and it holds no SecretInfo here.
+	if !run.remote {
+		d.touchSecret(ctx, name, who.name)
+	}
 	d.log.Info("secret used", "secret", name, "by", who.name, "program", prog)
 	runErr := cmd.Start()
 	if runErr == nil {
