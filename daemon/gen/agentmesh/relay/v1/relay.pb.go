@@ -32,8 +32,10 @@ type ControlFrame struct {
 	//	*ControlFrame_DialBack
 	//	*ControlFrame_Ping
 	//	*ControlFrame_ClientTokens
+	//	*ControlFrame_PairingDrop
 	//	*ControlFrame_Registered
 	//	*ControlFrame_Pong
+	//	*ControlFrame_PairingDropAck
 	Frame         isControlFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -112,6 +114,15 @@ func (x *ControlFrame) GetClientTokens() *ClientTokens {
 	return nil
 }
 
+func (x *ControlFrame) GetPairingDrop() *PairingDrop {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlFrame_PairingDrop); ok {
+			return x.PairingDrop
+		}
+	}
+	return nil
+}
+
 func (x *ControlFrame) GetRegistered() *Registered {
 	if x != nil {
 		if x, ok := x.Frame.(*ControlFrame_Registered); ok {
@@ -125,6 +136,15 @@ func (x *ControlFrame) GetPong() *Pong {
 	if x != nil {
 		if x, ok := x.Frame.(*ControlFrame_Pong); ok {
 			return x.Pong
+		}
+	}
+	return nil
+}
+
+func (x *ControlFrame) GetPairingDropAck() *PairingDropAck {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlFrame_PairingDropAck); ok {
+			return x.PairingDropAck
 		}
 	}
 	return nil
@@ -151,6 +171,10 @@ type ControlFrame_ClientTokens struct {
 	ClientTokens *ClientTokens `protobuf:"bytes,4,opt,name=client_tokens,json=clientTokens,proto3,oneof"`
 }
 
+type ControlFrame_PairingDrop struct {
+	PairingDrop *PairingDrop `protobuf:"bytes,5,opt,name=pairing_drop,json=pairingDrop,proto3,oneof"`
+}
+
 type ControlFrame_Registered struct {
 	// Relay to daemon.
 	Registered *Registered `protobuf:"bytes,10,opt,name=registered,proto3,oneof"`
@@ -158,6 +182,10 @@ type ControlFrame_Registered struct {
 
 type ControlFrame_Pong struct {
 	Pong *Pong `protobuf:"bytes,11,opt,name=pong,proto3,oneof"`
+}
+
+type ControlFrame_PairingDropAck struct {
+	PairingDropAck *PairingDropAck `protobuf:"bytes,12,opt,name=pairing_drop_ack,json=pairingDropAck,proto3,oneof"`
 }
 
 func (*ControlFrame_Register) isControlFrame_Frame() {}
@@ -168,9 +196,13 @@ func (*ControlFrame_Ping) isControlFrame_Frame() {}
 
 func (*ControlFrame_ClientTokens) isControlFrame_Frame() {}
 
+func (*ControlFrame_PairingDrop) isControlFrame_Frame() {}
+
 func (*ControlFrame_Registered) isControlFrame_Frame() {}
 
 func (*ControlFrame_Pong) isControlFrame_Frame() {}
+
+func (*ControlFrame_PairingDropAck) isControlFrame_Frame() {}
 
 type Register struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -559,21 +591,143 @@ func (x *Pong) GetSeq() int64 {
 	return 0
 }
 
+// PairingDrop leaves a sealed pairing link on the relay for a browser that holds its code (daemon to relay,
+// after Registered; docs/relay.md, "Pairing drops"). The relay keeps it in memory only, hands it to the first
+// GET /v1/pair/{id} and forgets it, or forgets it at its TTL. It can't open it: the key comes from the code,
+// which never reaches the relay.
+type PairingDrop struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The drop's id, derived from the code (base64url of 16 bytes).
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The link, sealed with AES-256-GCM under a key derived from the code (at most 4 KiB).
+	Sealed []byte `protobuf:"bytes,2,opt,name=sealed,proto3" json:"sealed,omitempty"`
+	// Seconds the relay keeps it; the relay holds it 5 minutes at most.
+	TtlSeconds    int64 `protobuf:"varint,3,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PairingDrop) Reset() {
+	*x = PairingDrop{}
+	mi := &file_agentmesh_relay_v1_relay_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PairingDrop) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PairingDrop) ProtoMessage() {}
+
+func (x *PairingDrop) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_relay_v1_relay_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PairingDrop.ProtoReflect.Descriptor instead.
+func (*PairingDrop) Descriptor() ([]byte, []int) {
+	return file_agentmesh_relay_v1_relay_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PairingDrop) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PairingDrop) GetSealed() []byte {
+	if x != nil {
+		return x.Sealed
+	}
+	return nil
+}
+
+func (x *PairingDrop) GetTtlSeconds() int64 {
+	if x != nil {
+		return x.TtlSeconds
+	}
+	return 0
+}
+
+// PairingDropAck answers a PairingDrop (relay to daemon): error is empty when the relay holds the drop.
+type PairingDropAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PairingDropAck) Reset() {
+	*x = PairingDropAck{}
+	mi := &file_agentmesh_relay_v1_relay_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PairingDropAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PairingDropAck) ProtoMessage() {}
+
+func (x *PairingDropAck) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_relay_v1_relay_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PairingDropAck.ProtoReflect.Descriptor instead.
+func (*PairingDropAck) Descriptor() ([]byte, []int) {
+	return file_agentmesh_relay_v1_relay_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PairingDropAck) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PairingDropAck) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_agentmesh_relay_v1_relay_proto protoreflect.FileDescriptor
 
 const file_agentmesh_relay_v1_relay_proto_rawDesc = "" +
 	"\n" +
-	"\x1eagentmesh/relay/v1/relay.proto\x12\x12agentmesh.relay.v1\"\xfb\x02\n" +
+	"\x1eagentmesh/relay/v1/relay.proto\x12\x12agentmesh.relay.v1\"\x91\x04\n" +
 	"\fControlFrame\x12:\n" +
 	"\bregister\x18\x01 \x01(\v2\x1c.agentmesh.relay.v1.RegisterH\x00R\bregister\x12;\n" +
 	"\tdial_back\x18\x02 \x01(\v2\x1c.agentmesh.relay.v1.DialBackH\x00R\bdialBack\x12.\n" +
 	"\x04ping\x18\x03 \x01(\v2\x18.agentmesh.relay.v1.PingH\x00R\x04ping\x12G\n" +
-	"\rclient_tokens\x18\x04 \x01(\v2 .agentmesh.relay.v1.ClientTokensH\x00R\fclientTokens\x12@\n" +
+	"\rclient_tokens\x18\x04 \x01(\v2 .agentmesh.relay.v1.ClientTokensH\x00R\fclientTokens\x12D\n" +
+	"\fpairing_drop\x18\x05 \x01(\v2\x1f.agentmesh.relay.v1.PairingDropH\x00R\vpairingDrop\x12@\n" +
 	"\n" +
 	"registered\x18\n" +
 	" \x01(\v2\x1e.agentmesh.relay.v1.RegisteredH\x00R\n" +
 	"registered\x12.\n" +
-	"\x04pong\x18\v \x01(\v2\x18.agentmesh.relay.v1.PongH\x00R\x04pongB\a\n" +
+	"\x04pong\x18\v \x01(\v2\x18.agentmesh.relay.v1.PongH\x00R\x04pong\x12N\n" +
+	"\x10pairing_drop_ack\x18\f \x01(\v2\".agentmesh.relay.v1.PairingDropAckH\x00R\x0epairingDropAckB\a\n" +
 	"\x05frame\"\x89\x02\n" +
 	"\bRegister\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
@@ -599,7 +753,15 @@ const file_agentmesh_relay_v1_relay_proto_rawDesc = "" +
 	"\x04Ping\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\"\x18\n" +
 	"\x04Pong\x12\x10\n" +
-	"\x03seq\x18\x01 \x01(\x03R\x03seqB\xd4\x01\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\"V\n" +
+	"\vPairingDrop\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06sealed\x18\x02 \x01(\fR\x06sealed\x12\x1f\n" +
+	"\vttl_seconds\x18\x03 \x01(\x03R\n" +
+	"ttlSeconds\"6\n" +
+	"\x0ePairingDropAck\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05errorB\xd4\x01\n" +
 	"\x16com.agentmesh.relay.v1B\n" +
 	"RelayProtoP\x01ZDgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/relay/v1;relayv1\xa2\x02\x03ARX\xaa\x02\x12Agentmesh.Relay.V1\xca\x02\x12Agentmesh\\Relay\\V1\xe2\x02\x1eAgentmesh\\Relay\\V1\\GPBMetadata\xea\x02\x14Agentmesh::Relay::V1b\x06proto3"
 
@@ -615,31 +777,35 @@ func file_agentmesh_relay_v1_relay_proto_rawDescGZIP() []byte {
 	return file_agentmesh_relay_v1_relay_proto_rawDescData
 }
 
-var file_agentmesh_relay_v1_relay_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_agentmesh_relay_v1_relay_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_agentmesh_relay_v1_relay_proto_goTypes = []any{
-	(*ControlFrame)(nil), // 0: agentmesh.relay.v1.ControlFrame
-	(*Register)(nil),     // 1: agentmesh.relay.v1.Register
-	(*ClientTokens)(nil), // 2: agentmesh.relay.v1.ClientTokens
-	(*ClientToken)(nil),  // 3: agentmesh.relay.v1.ClientToken
-	(*Registered)(nil),   // 4: agentmesh.relay.v1.Registered
-	(*DialBack)(nil),     // 5: agentmesh.relay.v1.DialBack
-	(*Ping)(nil),         // 6: agentmesh.relay.v1.Ping
-	(*Pong)(nil),         // 7: agentmesh.relay.v1.Pong
+	(*ControlFrame)(nil),   // 0: agentmesh.relay.v1.ControlFrame
+	(*Register)(nil),       // 1: agentmesh.relay.v1.Register
+	(*ClientTokens)(nil),   // 2: agentmesh.relay.v1.ClientTokens
+	(*ClientToken)(nil),    // 3: agentmesh.relay.v1.ClientToken
+	(*Registered)(nil),     // 4: agentmesh.relay.v1.Registered
+	(*DialBack)(nil),       // 5: agentmesh.relay.v1.DialBack
+	(*Ping)(nil),           // 6: agentmesh.relay.v1.Ping
+	(*Pong)(nil),           // 7: agentmesh.relay.v1.Pong
+	(*PairingDrop)(nil),    // 8: agentmesh.relay.v1.PairingDrop
+	(*PairingDropAck)(nil), // 9: agentmesh.relay.v1.PairingDropAck
 }
 var file_agentmesh_relay_v1_relay_proto_depIdxs = []int32{
-	1, // 0: agentmesh.relay.v1.ControlFrame.register:type_name -> agentmesh.relay.v1.Register
-	5, // 1: agentmesh.relay.v1.ControlFrame.dial_back:type_name -> agentmesh.relay.v1.DialBack
-	6, // 2: agentmesh.relay.v1.ControlFrame.ping:type_name -> agentmesh.relay.v1.Ping
-	2, // 3: agentmesh.relay.v1.ControlFrame.client_tokens:type_name -> agentmesh.relay.v1.ClientTokens
-	4, // 4: agentmesh.relay.v1.ControlFrame.registered:type_name -> agentmesh.relay.v1.Registered
-	7, // 5: agentmesh.relay.v1.ControlFrame.pong:type_name -> agentmesh.relay.v1.Pong
-	3, // 6: agentmesh.relay.v1.Register.client_tokens:type_name -> agentmesh.relay.v1.ClientToken
-	3, // 7: agentmesh.relay.v1.ClientTokens.tokens:type_name -> agentmesh.relay.v1.ClientToken
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	1,  // 0: agentmesh.relay.v1.ControlFrame.register:type_name -> agentmesh.relay.v1.Register
+	5,  // 1: agentmesh.relay.v1.ControlFrame.dial_back:type_name -> agentmesh.relay.v1.DialBack
+	6,  // 2: agentmesh.relay.v1.ControlFrame.ping:type_name -> agentmesh.relay.v1.Ping
+	2,  // 3: agentmesh.relay.v1.ControlFrame.client_tokens:type_name -> agentmesh.relay.v1.ClientTokens
+	8,  // 4: agentmesh.relay.v1.ControlFrame.pairing_drop:type_name -> agentmesh.relay.v1.PairingDrop
+	4,  // 5: agentmesh.relay.v1.ControlFrame.registered:type_name -> agentmesh.relay.v1.Registered
+	7,  // 6: agentmesh.relay.v1.ControlFrame.pong:type_name -> agentmesh.relay.v1.Pong
+	9,  // 7: agentmesh.relay.v1.ControlFrame.pairing_drop_ack:type_name -> agentmesh.relay.v1.PairingDropAck
+	3,  // 8: agentmesh.relay.v1.Register.client_tokens:type_name -> agentmesh.relay.v1.ClientToken
+	3,  // 9: agentmesh.relay.v1.ClientTokens.tokens:type_name -> agentmesh.relay.v1.ClientToken
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_relay_v1_relay_proto_init() }
@@ -652,8 +818,10 @@ func file_agentmesh_relay_v1_relay_proto_init() {
 		(*ControlFrame_DialBack)(nil),
 		(*ControlFrame_Ping)(nil),
 		(*ControlFrame_ClientTokens)(nil),
+		(*ControlFrame_PairingDrop)(nil),
 		(*ControlFrame_Registered)(nil),
 		(*ControlFrame_Pong)(nil),
+		(*ControlFrame_PairingDropAck)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -661,7 +829,7 @@ func file_agentmesh_relay_v1_relay_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_relay_v1_relay_proto_rawDesc), len(file_agentmesh_relay_v1_relay_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

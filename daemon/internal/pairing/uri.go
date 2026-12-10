@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil/pin"
 )
 
 // Version is the pairing URI schema version.
@@ -38,14 +38,14 @@ func EncodeURI(p Payload) (string, error) {
 	if strings.TrimSpace(p.Token) == "" {
 		return "", errors.New("pairing URI requires token")
 	}
-	sum, err := tlsutil.ParseFingerprint(p.CertFingerprint)
+	sum, err := pin.ParseFingerprint(p.CertFingerprint)
 	if err != nil {
 		return "", err
 	}
 	q := url.Values{}
 	q.Set("v", Version)
 	q.Set("h", p.HostID)
-	q.Set("fp", tlsutil.FormatFingerprintBytes(sum))
+	q.Set("fp", pin.FormatFingerprintBytes(sum))
 	q.Set("t", p.Token)
 	if p.HostName != "" {
 		q.Set("hn", p.HostName)
@@ -103,11 +103,11 @@ func ParseURI(raw string) (Payload, error) {
 	if p.HostID == "" || p.Token == "" {
 		return p, errors.New("pairing URI missing required host_id or token")
 	}
-	sum, err := tlsutil.ParseFingerprint(q.Get("fp"))
+	sum, err := pin.ParseFingerprint(q.Get("fp"))
 	if err != nil {
 		return p, err
 	}
-	p.CertFingerprint = tlsutil.FormatFingerprintBytes(sum)
+	p.CertFingerprint = pin.FormatFingerprintBytes(sum)
 	p.HostName = q.Get("hn")
 	p.RelayURL = q.Get("r")
 	p.RelayTCP = q.Get("rtcp")

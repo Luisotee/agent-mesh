@@ -69,6 +69,13 @@ type Connector struct {
 	tokenRetry time.Duration
 
 	online atomic.Bool
+
+	// liveMu guards the registered control connection (live, liveWrite) that Drop writes on, and the acks Drop waits
+	// for by drop id.
+	liveMu    sync.Mutex
+	live      *websocket.Conn
+	liveWrite *sync.Mutex
+	dropAcks  map[string]chan string
 }
 
 // NewConnector validates cfg and creates a Connector.
@@ -111,6 +118,7 @@ func NewConnector(cfg ConnectorConfig) (*Connector, error) {
 		listener:      newChanListener(wsAddr("relay:" + cfg.HostID)),
 		tokensChanged: make(chan struct{}, 1),
 		tokenRetry:    time.Second,
+		dropAcks:      map[string]chan string{},
 	}, nil
 }
 
@@ -341,6 +349,16 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 	defer cancel()
 
 	var writeMu sync.Mutex
+	c.liveMu.Lock()
+	c.live, c.liveWrite = ws, &writeMu
+	c.liveMu.Unlock()
+	defer func() {
+		c.liveMu.Lock()
+		if c.live == ws {
+			c.live, c.liveWrite = nil, nil
+		}
+		c.liveMu.Unlock()
+	}()
 	sendPing := func(seq int64) error {
 		writeMu.Lock()
 		defer writeMu.Unlock()
@@ -426,7 +444,83 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 		case *relayv1.ControlFrame_DialBack:
 			ticket := v.DialBack.Ticket
 			go c.handleDialBack(connCtx, ticket)
+		case *relayv1.ControlFrame_PairingDropAck:
+			c.liveMu.Lock()
+			ch := c.dropAcks[v.PairingDropAck.GetId()]
+			c.liveMu.Unlock()
+			if ch != nil {
+				select {
+				case ch <- v.PairingDropAck.GetError():
+				default:
+				}
+			}
 		}
+	}
+}
+
+// ErrDropUnanswered means the relay took a pairing drop and never answered: it is older than this daemon (it
+// doesn't know drops), or the link went down.
+var ErrDropUnanswered = errors.New("the relay did not answer the pairing drop: update mesh-relay, or retry")
+
+// Drop leaves a sealed pairing link on the relay for a browser that holds its code (docs/relay.md, "Pairing
+// drops") and waits for the relay to say it holds it.
+func (c *Connector) Drop(ctx context.Context, id string, sealed []byte, ttl time.Duration) error {
+	ch := make(chan string, 1)
+	c.liveMu.Lock()
+	ws, writeMu := c.live, c.liveWrite
+	if ws == nil {
+		c.liveMu.Unlock()
+		return errors.New("this host is not connected to its relay")
+	}
+	if _, busy := c.dropAcks[id]; busy {
+		c.liveMu.Unlock()
+		return errors.New("a pairing drop with this id is on its way")
+	}
+	c.dropAcks[id] = ch
+	c.liveMu.Unlock()
+	defer func() {
+		c.liveMu.Lock()
+		delete(c.dropAcks, id)
+		c.liveMu.Unlock()
+	}()
+	actx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	// The client tokens go first, on the same connection: the relay reads frames in order, so it accepts the new
+	// device's token (minted with the pairing in the drop) before any browser can have read the drop.
+	var tokens []*relayv1.ClientToken
+	if c.cfg.ClientTokens != nil {
+		var err error
+		if tokens, err = c.clientTokens(); err != nil {
+			return fmt.Errorf("listing the client relay tokens: %w", err)
+		}
+	}
+	writeMu.Lock()
+	var err error
+	if c.cfg.ClientTokens != nil {
+		err = writeControlFrame(actx, ws, &relayv1.ControlFrame{
+			Frame: &relayv1.ControlFrame_ClientTokens{ClientTokens: &relayv1.ClientTokens{Tokens: tokens}},
+		})
+	}
+	if err == nil {
+		err = writeControlFrame(actx, ws, &relayv1.ControlFrame{Frame: &relayv1.ControlFrame_PairingDrop{
+			PairingDrop: &relayv1.PairingDrop{Id: id, Sealed: sealed, TtlSeconds: int64(ttl / time.Second)},
+		}})
+	}
+	writeMu.Unlock()
+	if err != nil {
+		return fmt.Errorf("sending the pairing drop to the relay: %w", err)
+	}
+	select {
+	case why := <-ch:
+		if why != "" {
+			return fmt.Errorf("the relay refused the pairing drop: %s", why)
+		}
+		return nil
+	case <-actx.Done():
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrDropUnanswered
 	}
 }
 

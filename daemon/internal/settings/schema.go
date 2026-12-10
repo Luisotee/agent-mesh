@@ -9,6 +9,7 @@ package settings
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -1039,6 +1040,9 @@ func AppLeaves() []Leaf {
 			Summary: "play the system sound with a desktop notification"},
 		{Key: "app.notify.events", Label: "Notify me about", Group: GroupNotifications, Type: Kinds, Default: events, Choices: NotifyEvents,
 			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), notify (an agent pushed you a one-way notification: `mesh send user --type notify`), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance. Everything else is only in Activity."},
+		{Key: "web.public_url", Label: "Hosted web client address", Group: GroupDelivery, Type: String, Default: "", Advanced: true,
+			Summary:  "The https address of the hosted web client (the browser app that reaches this host through its relay). A browser sign-in code (`mesh pair-browser`, the apps' Sign in a browser) is then also shown as a QR code of a link that opens it there; empty shows the code alone.",
+			Validate: checkPublicURL},
 		{Key: "app.theme", Label: "Theme", Group: GroupAppearance, Type: String, Default: "Dracula",
 			Summary: "The colours the apps draw with. An app without that theme uses Dracula, and the Android app's own choice overrides it on that phone."},
 		{Key: "app.dock.new_agents", Label: "New agents in the live dock", Group: GroupAppearance, Type: String, Default: "dock", Choices: DockNewAgents,
@@ -1149,4 +1153,17 @@ func trialArms(key string, min float64) func(any) error {
 		}
 		return nil
 	}
+}
+
+// checkPublicURL accepts an empty value or an absolute https URL with no query or fragment (the sign-in link adds its own fragment).
+func checkPublicURL(v any) error {
+	s, _ := v.(string)
+	if s == "" {
+		return nil
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("want an https address such as https://web.example.com, got %q", s)
+	}
+	return nil
 }

@@ -63,6 +63,17 @@ public interface ControlFrameOrBuilder extends
   dev.agentmesh.gen.agentmesh.relay.v1.ClientTokens getClientTokens();
 
   /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   * @return Whether the pairingDrop field is set.
+   */
+  boolean hasPairingDrop();
+  /**
+   * <code>.agentmesh.relay.v1.PairingDrop pairing_drop = 5 [json_name = "pairingDrop"];</code>
+   * @return The pairingDrop.
+   */
+  dev.agentmesh.gen.agentmesh.relay.v1.PairingDrop getPairingDrop();
+
+  /**
    * <pre>
    * Relay to daemon.
    * </pre>
@@ -91,6 +102,17 @@ public interface ControlFrameOrBuilder extends
    * @return The pong.
    */
   dev.agentmesh.gen.agentmesh.relay.v1.Pong getPong();
+
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   * @return Whether the pairingDropAck field is set.
+   */
+  boolean hasPairingDropAck();
+  /**
+   * <code>.agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12 [json_name = "pairingDropAck"];</code>
+   * @return The pairingDropAck.
+   */
+  dev.agentmesh.gen.agentmesh.relay.v1.PairingDropAck getPairingDropAck();
 
   public dev.agentmesh.gen.agentmesh.relay.v1.ControlFrame.FrameCase getFrameCase();
 }

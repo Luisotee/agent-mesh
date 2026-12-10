@@ -214,6 +214,8 @@ const (
 	// MeshServiceCreatePairingProcedure is the fully-qualified name of the MeshService's CreatePairing
 	// RPC.
 	MeshServiceCreatePairingProcedure = "/agentmesh.v1.MeshService/CreatePairing"
+	// MeshServicePairBrowserProcedure is the fully-qualified name of the MeshService's PairBrowser RPC.
+	MeshServicePairBrowserProcedure = "/agentmesh.v1.MeshService/PairBrowser"
 	// MeshServiceListDevicesProcedure is the fully-qualified name of the MeshService's ListDevices RPC.
 	MeshServiceListDevicesProcedure = "/agentmesh.v1.MeshService/ListDevices"
 	// MeshServiceRevokeDeviceProcedure is the fully-qualified name of the MeshService's RevokeDevice
@@ -674,6 +676,12 @@ type MeshServiceClient interface {
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
+	// Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
+	// `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
+	// from its QR or typed), the host signs that browser in. Either way the host seals a one-time pairing link with a key
+	// derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
+	// (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
+	PairBrowser(context.Context, *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error)
 	// List paired devices. Only the host's own device, or the root of the setup run, may call this.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// Revoke a paired device's token and close its active streams. Only the host's own device may call this.
@@ -1375,6 +1383,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("CreatePairing")),
 			connect.WithClientOptions(opts...),
 		),
+		pairBrowser: connect.NewClient[v1.PairBrowserRequest, v1.PairBrowserResponse](
+			httpClient,
+			baseURL+MeshServicePairBrowserProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("PairBrowser")),
+			connect.WithClientOptions(opts...),
+		),
 		listDevices: connect.NewClient[v1.ListDevicesRequest, v1.ListDevicesResponse](
 			httpClient,
 			baseURL+MeshServiceListDevicesProcedure,
@@ -2009,6 +2023,7 @@ type meshServiceClient struct {
 	nameRecordingSpeakers *connect.Client[v1.NameRecordingSpeakersRequest, v1.NameRecordingSpeakersResponse]
 	setLanguage           *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
 	createPairing         *connect.Client[v1.CreatePairingRequest, v1.CreatePairingResponse]
+	pairBrowser           *connect.Client[v1.PairBrowserRequest, v1.PairBrowserResponse]
 	listDevices           *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	revokeDevice          *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
 	revokeSelf            *connect.Client[v1.RevokeSelfRequest, v1.RevokeSelfResponse]
@@ -2457,6 +2472,11 @@ func (c *meshServiceClient) SetLanguage(ctx context.Context, req *connect.Reques
 // CreatePairing calls agentmesh.v1.MeshService.CreatePairing.
 func (c *meshServiceClient) CreatePairing(ctx context.Context, req *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error) {
 	return c.createPairing.CallUnary(ctx, req)
+}
+
+// PairBrowser calls agentmesh.v1.MeshService.PairBrowser.
+func (c *meshServiceClient) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error) {
+	return c.pairBrowser.CallUnary(ctx, req)
 }
 
 // ListDevices calls agentmesh.v1.MeshService.ListDevices.
@@ -3143,6 +3163,12 @@ type MeshServiceHandler interface {
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
+	// Sign a browser in through the relay with a code (`mesh pair-browser`; docs/relay.md, "Pairing drops"). With no
+	// `code`, the host makes one for the browser to type or scan (the caller shows it); with a browser's `code` (scanned
+	// from its QR or typed), the host signs that browser in. Either way the host seals a one-time pairing link with a key
+	// derived from the code and leaves it on its relay, which can't open it. The host's own device or a paired
+	// (not read-only) device may call it; the browser it signs in is never more than the caller. Needs a relay.
+	PairBrowser(context.Context, *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error)
 	// List paired devices. Only the host's own device, or the root of the setup run, may call this.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// Revoke a paired device's token and close its active streams. Only the host's own device may call this.
@@ -3838,6 +3864,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceCreatePairingProcedure,
 		svc.CreatePairing,
 		connect.WithSchema(meshServiceMethods.ByName("CreatePairing")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServicePairBrowserHandler := connect.NewUnaryHandler(
+		MeshServicePairBrowserProcedure,
+		svc.PairBrowser,
+		connect.WithSchema(meshServiceMethods.ByName("PairBrowser")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceListDevicesHandler := connect.NewUnaryHandler(
@@ -4542,6 +4574,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetLanguageHandler.ServeHTTP(w, r)
 		case MeshServiceCreatePairingProcedure:
 			meshServiceCreatePairingHandler.ServeHTTP(w, r)
+		case MeshServicePairBrowserProcedure:
+			meshServicePairBrowserHandler.ServeHTTP(w, r)
 		case MeshServiceListDevicesProcedure:
 			meshServiceListDevicesHandler.ServeHTTP(w, r)
 		case MeshServiceRevokeDeviceProcedure:
@@ -5019,6 +5053,10 @@ func (UnimplementedMeshServiceHandler) SetLanguage(context.Context, *connect.Req
 
 func (UnimplementedMeshServiceHandler) CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CreatePairing is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) PairBrowser(context.Context, *connect.Request[v1.PairBrowserRequest]) (*connect.Response[v1.PairBrowserResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.PairBrowser is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {

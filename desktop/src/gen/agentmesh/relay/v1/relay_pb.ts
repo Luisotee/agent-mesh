@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/relay/v1/relay.proto.
  */
 export const file_agentmesh_relay_v1_relay: GenFile = /*@__PURE__*/
-  fileDesc("Ch5hZ2VudG1lc2gvcmVsYXkvdjEvcmVsYXkucHJvdG8SEmFnZW50bWVzaC5yZWxheS52MSLBAgoMQ29udHJvbEZyYW1lEjAKCHJlZ2lzdGVyGAEgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVySAASMQoJZGlhbF9iYWNrGAIgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLkRpYWxCYWNrSAASKAoEcGluZxgDIAEoCzIYLmFnZW50bWVzaC5yZWxheS52MS5QaW5nSAASOQoNY2xpZW50X3Rva2VucxgEIAEoCzIgLmFnZW50bWVzaC5yZWxheS52MS5DbGllbnRUb2tlbnNIABI0CgpyZWdpc3RlcmVkGAogASgLMh4uYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVyZWRIABIoCgRwb25nGAsgASgLMhguYWdlbnRtZXNoLnJlbGF5LnYxLlBvbmdIAEIHCgVmcmFtZSK5AQoIUmVnaXN0ZXISDwoHaG9zdF9pZBgBIAEoCRIRCglob3N0X25hbWUYAiABKAkSFgoOZGFlbW9uX3ZlcnNpb24YAyABKAkSFQoNZGV2aWNlX3Rva2VucxgEIAEoCBI2Cg1jbGllbnRfdG9rZW5zGAUgAygLMh8uYWdlbnRtZXNoLnJlbGF5LnYxLkNsaWVudFRva2VuEhMKC2RhZW1vbl9zcGtpGAYgASgMEg0KBXByb29mGAcgASgMIj8KDENsaWVudFRva2VucxIvCgZ0b2tlbnMYASADKAsyHy5hZ2VudG1lc2gucmVsYXkudjEuQ2xpZW50VG9rZW4iMgoLQ2xpZW50VG9rZW4SDgoGc2hhMjU2GAEgASgMEhMKC3R0bF9zZWNvbmRzGAIgASgDIh0KClJlZ2lzdGVyZWQSDwoHaG9zdF9pZBgBIAEoCSItCghEaWFsQmFjaxIOCgZ0aWNrZXQYASABKAkSEQoJc3RyZWFtX2lkGAIgASgJIhMKBFBpbmcSCwoDc2VxGAEgASgDIhMKBFBvbmcSCwoDc2VxGAEgASgDYgZwcm90bzM");
+  fileDesc("Ch5hZ2VudG1lc2gvcmVsYXkvdjEvcmVsYXkucHJvdG8SEmFnZW50bWVzaC5yZWxheS52MSK6AwoMQ29udHJvbEZyYW1lEjAKCHJlZ2lzdGVyGAEgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVySAASMQoJZGlhbF9iYWNrGAIgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLkRpYWxCYWNrSAASKAoEcGluZxgDIAEoCzIYLmFnZW50bWVzaC5yZWxheS52MS5QaW5nSAASOQoNY2xpZW50X3Rva2VucxgEIAEoCzIgLmFnZW50bWVzaC5yZWxheS52MS5DbGllbnRUb2tlbnNIABI3CgxwYWlyaW5nX2Ryb3AYBSABKAsyHy5hZ2VudG1lc2gucmVsYXkudjEuUGFpcmluZ0Ryb3BIABI0CgpyZWdpc3RlcmVkGAogASgLMh4uYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVyZWRIABIoCgRwb25nGAsgASgLMhguYWdlbnRtZXNoLnJlbGF5LnYxLlBvbmdIABI+ChBwYWlyaW5nX2Ryb3BfYWNrGAwgASgLMiIuYWdlbnRtZXNoLnJlbGF5LnYxLlBhaXJpbmdEcm9wQWNrSABCBwoFZnJhbWUiuQEKCFJlZ2lzdGVyEg8KB2hvc3RfaWQYASABKAkSEQoJaG9zdF9uYW1lGAIgASgJEhYKDmRhZW1vbl92ZXJzaW9uGAMgASgJEhUKDWRldmljZV90b2tlbnMYBCABKAgSNgoNY2xpZW50X3Rva2VucxgFIAMoCzIfLmFnZW50bWVzaC5yZWxheS52MS5DbGllbnRUb2tlbhITCgtkYWVtb25fc3BraRgGIAEoDBINCgVwcm9vZhgHIAEoDCI/CgxDbGllbnRUb2tlbnMSLwoGdG9rZW5zGAEgAygLMh8uYWdlbnRtZXNoLnJlbGF5LnYxLkNsaWVudFRva2VuIjIKC0NsaWVudFRva2VuEg4KBnNoYTI1NhgBIAEoDBITCgt0dGxfc2Vjb25kcxgCIAEoAyIdCgpSZWdpc3RlcmVkEg8KB2hvc3RfaWQYASABKAkiLQoIRGlhbEJhY2sSDgoGdGlja2V0GAEgASgJEhEKCXN0cmVhbV9pZBgCIAEoCSITCgRQaW5nEgsKA3NlcRgBIAEoAyITCgRQb25nEgsKA3NlcRgBIAEoAyI+CgtQYWlyaW5nRHJvcBIKCgJpZBgBIAEoCRIOCgZzZWFsZWQYAiABKAwSEwoLdHRsX3NlY29uZHMYAyABKAMiKwoOUGFpcmluZ0Ryb3BBY2sSCgoCaWQYASABKAkSDQoFZXJyb3IYAiABKAliBnByb3RvMw");
 
 /**
  * ControlFrame is one binary WebSocket message on the daemon-to-relay control connection
@@ -51,6 +51,12 @@ export type ControlFrame = Message<"agentmesh.relay.v1.ControlFrame"> & {
     case: "clientTokens";
   } | {
     /**
+     * @generated from field: agentmesh.relay.v1.PairingDrop pairing_drop = 5;
+     */
+    value: PairingDrop;
+    case: "pairingDrop";
+  } | {
+    /**
      * Relay to daemon.
      *
      * @generated from field: agentmesh.relay.v1.Registered registered = 10;
@@ -63,6 +69,12 @@ export type ControlFrame = Message<"agentmesh.relay.v1.ControlFrame"> & {
      */
     value: Pong;
     case: "pong";
+  } | {
+    /**
+     * @generated from field: agentmesh.relay.v1.PairingDropAck pairing_drop_ack = 12;
+     */
+    value: PairingDropAck;
+    case: "pairingDropAck";
   } | { case: undefined; value?: undefined };
 };
 
@@ -253,4 +265,66 @@ export type Pong = Message<"agentmesh.relay.v1.Pong"> & {
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
   messageDesc(file_agentmesh_relay_v1_relay, 7);
+
+/**
+ * PairingDrop leaves a sealed pairing link on the relay for a browser that holds its code (daemon to relay,
+ * after Registered; docs/relay.md, "Pairing drops"). The relay keeps it in memory only, hands it to the first
+ * GET /v1/pair/{id} and forgets it, or forgets it at its TTL. It can't open it: the key comes from the code,
+ * which never reaches the relay.
+ *
+ * @generated from message agentmesh.relay.v1.PairingDrop
+ */
+export type PairingDrop = Message<"agentmesh.relay.v1.PairingDrop"> & {
+  /**
+   * The drop's id, derived from the code (base64url of 16 bytes).
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The link, sealed with AES-256-GCM under a key derived from the code (at most 4 KiB).
+   *
+   * @generated from field: bytes sealed = 2;
+   */
+  sealed: Uint8Array;
+
+  /**
+   * Seconds the relay keeps it; the relay holds it 5 minutes at most.
+   *
+   * @generated from field: int64 ttl_seconds = 3;
+   */
+  ttlSeconds: bigint;
+};
+
+/**
+ * Describes the message agentmesh.relay.v1.PairingDrop.
+ * Use `create(PairingDropSchema)` to create a new message.
+ */
+export const PairingDropSchema: GenMessage<PairingDrop> = /*@__PURE__*/
+  messageDesc(file_agentmesh_relay_v1_relay, 8);
+
+/**
+ * PairingDropAck answers a PairingDrop (relay to daemon): error is empty when the relay holds the drop.
+ *
+ * @generated from message agentmesh.relay.v1.PairingDropAck
+ */
+export type PairingDropAck = Message<"agentmesh.relay.v1.PairingDropAck"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string error = 2;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message agentmesh.relay.v1.PairingDropAck.
+ * Use `create(PairingDropAckSchema)` to create a new message.
+ */
+export const PairingDropAckSchema: GenMessage<PairingDropAck> = /*@__PURE__*/
+  messageDesc(file_agentmesh_relay_v1_relay, 9);
 

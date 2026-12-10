@@ -323,6 +323,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/OpenShell
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
+  /agentmesh.v1.MeshService/PairBrowser
   /agentmesh.v1.MeshService/PingHost
   /agentmesh.v1.MeshService/PromptAgent
   /agentmesh.v1.MeshService/ReadTranscript
