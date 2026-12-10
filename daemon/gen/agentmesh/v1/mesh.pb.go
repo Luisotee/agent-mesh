@@ -12359,7 +12359,7 @@ func (x *ClearModelHoldResponse) GetHolds() []*ModelHold {
 type SetModeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+	// `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
 	// applies (run, then repo, then the host's `mode`); empty only reads.
 	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Run id (defaults to the caller's own run for a root; required for a device that sets or reads a run's mode).
@@ -12432,7 +12432,7 @@ type SetModeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run (unset when a repo was named and no run).
 	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	// The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+	// The effective mode for the run (and repo): `standard` or `budget`.
 	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Where it comes from: `run`, `project <repo>` or `host`.
 	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
@@ -13746,7 +13746,7 @@ type Project struct {
 	InReposDir bool `protobuf:"varint,6,opt,name=in_repos_dir,json=inReposDir,proto3" json:"in_repos_dir,omitempty"`
 	// When an agent last worked in it, if one did.
 	LastUsed *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_used,json=lastUsed,proto3" json:"last_used,omitempty"`
-	// The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+	// The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
 	Mode          string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -15637,7 +15637,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\x9e\xe4\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\x95\xe4\x01\n" +
 	"\vMeshService\x12\x97\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"U\x8a\xb5\x18Q\n" +
 	"\b\x01\x02\x03\x04\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -15833,9 +15833,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\areserve\"<Let a run past the quota reserve (off) or hold it to it (on)\x12\xa7\x01\n" +
 	"\x0eClearModelHold\x12#.agentmesh.v1.ClearModelHoldRequest\x1a$.agentmesh.v1.ClearModelHoldResponse\"J\x8a\xb5\x18F\n" +
 	"\x01\x05\x10\x01\x1a\n" +
-	"clear-hold\"3Lift a usage-limit hold now instead of at its reset\x12\x9f\x01\n" +
-	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"W\x8a\xb5\x18S\n" +
-	"\x02\x01\x05\x10\x01\x1a\x04mode\"ERead or set the mode (budget, balanced or quality) of a run or a repo\x12\xb4\x01\n" +
+	"clear-hold\"3Lift a usage-limit hold now instead of at its reset\x12\x96\x01\n" +
+	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"N\x8a\xb5\x18J\n" +
+	"\x02\x01\x05\x10\x01\x1a\x04mode\"<Read or set the mode (standard or budget) of a run or a repo\x12\xb4\x01\n" +
 	"\x03Ask\x12\x18.agentmesh.v1.AskRequest\x1a\x19.agentmesh.v1.AskResponse\"x\x8a\xb5\x18t\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\x03ask\"fAsk a question or have a PR reviewed (a round of reviewers is collected into one file and one message)\x12\xea\x01\n" +
 	"\rRecordVerdict\x12\".agentmesh.v1.RecordVerdictRequest\x1a#.agentmesh.v1.RecordVerdictResponse\"\x8f\x01\x8a\xb5\x18\x8a\x01\n" +

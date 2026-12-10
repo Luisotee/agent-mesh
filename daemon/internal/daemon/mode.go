@@ -19,26 +19,33 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The mode is how the host spends its plans: `budget` keeps free and cheap models first, `balanced` changes nothing,
-// `quality` takes the stronger tier on a close call. A run's own mode beats its repo's (`mode.projects`), which beats
-// the host's `mode`. The daemon enforces only the picks nobody named: an explicit --kind, --model, --tier or reviewer
-// list always wins.
+// The mode is how the host spends its plans: `standard` leaves the pick to the root's judgement, `budget`
+// holds default picks to the cheap pools. A run's own mode beats its repo's (`mode.projects`), which beats
+// the host's `mode`. The daemon enforces the mode only on picks nobody named: an explicit --kind, --model,
+// --tier or reviewer list always wins. A cheap pool that is not installed, logged in or has quota is skipped
+// with a notice, falling to the next; a task the cheap pools cannot do (the root names a CLI, tier or model)
+// always runs.
 const (
+	modeStandard = "standard"
 	modeBudget   = "budget"
-	modeBalanced = "balanced"
-	modeQuality  = "quality"
 )
 
-func validMode(m string) bool { return m == modeBudget || m == modeBalanced || m == modeQuality }
+func validMode(m string) bool { return m == modeStandard || m == modeBudget }
 
-// hostMode is the `mode` setting.
+// hostMode is the `mode` setting. A stored value from before the routing cleanup (`balanced`, `quality`,
+// anything else unknown) is treated as `standard` with a log line, never an error.
 func (d *Daemon) hostMode(r store.Reader) string {
 	if v, err := d.Setting(r, "mode"); err == nil {
-		if s, ok := v.(string); ok && validMode(s) {
-			return s
+		if s, ok := v.(string); ok {
+			if validMode(s) {
+				return s
+			}
+			if s != "" {
+				d.log.Warn("unknown mode; using standard", "mode", s)
+			}
 		}
 	}
-	return modeBalanced
+	return modeStandard
 }
 
 // projectMode is the own mode of the repo (its top folder, or a linked worktree of it) in `mode.projects`, and the
@@ -62,7 +69,15 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 	sort.Strings(keys)
 	find := func(dir string) (string, string) {
 		for _, k := range keys {
-			if s, _ := m[k].(string); validMode(s) && inRepoList([]string{k}, dir) {
+			s, _ := m[k].(string)
+			if s == "" {
+				continue
+			}
+			if !validMode(s) {
+				d.log.Warn("unknown mode; using standard", "mode", s, "repo", k)
+				continue
+			}
+			if s != "" && inRepoList([]string{k}, dir) {
 				return s, k
 			}
 		}
@@ -82,8 +97,13 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 // group's folder): a run has no repo of its own, and a lead started in a budget repo is a budget run.
 func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source string) {
 	if runID != "" {
-		if run, err := r.GetRun(runID); err == nil && validMode(run.Mode) {
-			return run.Mode, "run"
+		if run, err := r.GetRun(runID); err == nil {
+			if validMode(run.Mode) {
+				return run.Mode, "run"
+			}
+			if run.Mode != "" {
+				d.log.Warn("unknown run mode; using standard", "mode", run.Mode, "run", runID)
+			}
 		}
 		if repo == "" {
 			if root, err := d.runRoot(r, runID); err == nil && root != nil {
@@ -97,23 +117,19 @@ func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source strin
 	return d.hostMode(r), "host"
 }
 
-// modeTier moves a tier by the mode: budget caps it at mid, quality takes the next one up.
+// modeTier caps a default reviewer tier by the mode: budget caps `strong` at `mid`. A builder's tier is
+// the root's own: SpawnAgent never applies modeTier to one, only an ask or a review caps its tier by mode.
 func modeTier(mode, tier string) string {
-	switch {
-	case mode == modeBudget && tier == "strong":
+	if mode == modeBudget && tier == "strong" {
 		return "mid"
-	case mode == modeQuality && tier == "light":
-		return "mid"
-	case mode == modeQuality && tier == "mid":
-		return "strong"
 	}
 	return tier
 }
 
-// modeSlot orders a slot's CLIs by the mode: budget puts Claude last, quality first (the PR author's CLI still goes
-// last after it, `authorLast`).
+// modeSlot orders a slot's CLIs by the mode: budget puts the big pool last so the cheap pools are tried
+// first (the PR author's CLI still goes last after it, `authorLast`). Standard keeps the slot's order.
 func modeSlot(mode string, chain []string) []string {
-	if mode != modeBudget && mode != modeQuality {
+	if mode != modeBudget {
 		return chain
 	}
 	var claudes, rest []string
@@ -127,24 +143,17 @@ func modeSlot(mode string, chain []string) []string {
 	if len(claudes) == 0 {
 		return chain
 	}
-	if mode == modeQuality {
-		return append(claudes, rest...)
-	}
 	return append(rest, claudes...)
 }
 
-// modeGuidance is what each mode means for the root's own tier and effort picks (ORCHESTRATE, "Tiers"), told in its brief.
+// modeGuidance is what each mode means for the root's own tier picks (ORCHESTRATE, "Tiers"), told in its brief.
 var modeGuidance = map[string]string{
-	modeBudget: "build on the cheapest paid model the host has (the cheap Go model here): well-scoped plans and execution go there, and free " +
-		"models never build. Sonnet `high` for open design, Opus only with a reason; on a close call take the cheaper tier and raise it " +
-		"(`mesh switch --effort`, then `--tier`) when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on " +
-		"`strong`. agy's small quota is for research, reviews and askers. The daemon already puts free models first for lookups, then the cheap " +
-		"paid Go model, caps reviews at mid and puts Claude last in the reviewer slots.",
-	modeBalanced: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier and " +
-		"effort to fit. The lead picks by merit: frontend and web work on Claude/Sonnet, backend and mechanical work on the cheap Go model; the daemon's " +
-		"pick is a default, not a ceiling.",
-	modeQuality: "when a task could go either way, take the stronger tier or the higher effort: a redo costs more than the difference. " +
-		"Small tasks still don't run on `strong`. The daemon already takes reviews one tier up and puts Claude first in the reviewer slots.",
+	modeBudget: "hold default picks to the cheap pools (the cheap paid pool first, then the cheaper tiers of the other CLIs); " +
+		"free models never build. On a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) " +
+		"when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on `strong`. " +
+		"The daemon already puts free models first for lookups, then the cheap paid pool, caps reviews at mid and puts the big pool last in the reviewer slots.",
+	modeStandard: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier " +
+		"to fit. The daemon's pick is a default, not a ceiling.",
 }
 
 // modeLine is the root's brief line on the mode: the run's, where it comes from, what it means, and the repos that
@@ -307,8 +316,8 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 // leanOf is the mode of a (mode, source) pair.
 func leanOf(mode, _ string) string { return mode }
 
-// budgetKinds is the role's CLIs in budget mode: a lookup asker tries OpenCode first (its free models, then the cheap
-// paid Go model), then the rest; an understanding asker tries agy first, then Claude. The rest stay in the chain so an
+// budgetKinds is the role's CLIs in budget mode: a lookup asker tries the free pool's CLI first, then the
+// rest; an understanding asker tries the small plan's CLI first, then the rest. The rest stay in the chain so an
 // ask falls back rather than fails once the cheaper CLIs are out.
 func budgetKinds(role string, kinds []string) []string {
 	switch role {

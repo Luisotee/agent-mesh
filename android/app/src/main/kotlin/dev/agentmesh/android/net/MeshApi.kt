@@ -399,7 +399,7 @@ interface MeshApi {
 
 
     /**
-     * The mode (`budget`, `balanced`, `quality`) of a run or a project, as the host resolves it. [mode] is one of those,
+     * The mode (`standard` or `budget`) of a run or a project, as the host resolves it. [mode] is one of those,
      * `inherit` (a run follows its project again), or empty to read it only; [runId] or [repo] says whose.
      */
     suspend fun setMode(mode: String = "", runId: String = "", repo: String = ""): SetModeResponse

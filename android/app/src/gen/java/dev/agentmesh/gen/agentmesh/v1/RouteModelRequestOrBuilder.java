@@ -138,7 +138,7 @@ public interface RouteModelRequestOrBuilder extends
 
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: budget, balanced or quality.
+   * The mode to resolve under instead of the repo's or the host's: standard or budget.
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -147,7 +147,7 @@ public interface RouteModelRequestOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: budget, balanced or quality.
+   * The mode to resolve under instead of the repo's or the host's: standard or budget.
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>

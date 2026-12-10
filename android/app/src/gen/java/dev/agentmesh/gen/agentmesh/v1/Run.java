@@ -579,7 +579,7 @@ public  final class Run extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -592,7 +592,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -606,7 +606,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -621,7 +621,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -633,7 +633,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
    * repo's own mode, else the host's `mode` setting.
    * </pre>
    *
@@ -1473,7 +1473,7 @@ public  final class Run extends
 
     /**
      * <pre>
-     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
      * repo's own mode, else the host's `mode` setting.
      * </pre>
      *
@@ -1486,7 +1486,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
      * repo's own mode, else the host's `mode` setting.
      * </pre>
      *
@@ -1500,7 +1500,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
      * repo's own mode, else the host's `mode` setting.
      * </pre>
      *
@@ -1516,7 +1516,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
      * repo's own mode, else the host's `mode` setting.
      * </pre>
      *
@@ -1530,7 +1530,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
      * repo's own mode, else the host's `mode` setting.
      * </pre>
      *

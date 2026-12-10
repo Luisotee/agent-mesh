@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -30,7 +31,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		return nil, invalid("job %q: asker, understand, reviewer, worker, frontend or backend", m.Job)
 	}
 	if m.Mode != "" && !validMode(m.Mode) {
-		return nil, invalid("mode %q: budget, balanced or quality", m.Mode)
+		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
 	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
 		return nil, invalid("question %q: lookup or understand", m.Question)
@@ -162,14 +163,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		// review caps its tier by mode), so the preview must not either.
 		tier := m.Tier
 		if tier == "" {
-			switch {
-			case job == "frontend":
-				tier = "mid" // Sonnet is the web-dev pick (ORCHESTRATE.md)
-			case lean == modeQuality:
-				tier = "strong"
-			default:
-				tier = "mid"
-			}
+			tier = "mid"
 		}
 		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") {
 			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}

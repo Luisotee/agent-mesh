@@ -1575,7 +1575,7 @@ export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   question: string;
 
   /**
-   * The mode to resolve under instead of the repo's or the host's: budget, balanced or quality.
+   * The mode to resolve under instead of the repo's or the host's: standard or budget.
    *
    * @generated from field: string mode = 8;
    */

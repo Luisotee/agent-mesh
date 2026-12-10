@@ -750,7 +750,7 @@ type MeshServiceClient interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
-	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+	// Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
@@ -3381,7 +3381,7 @@ type MeshServiceHandler interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
-	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+	// Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a

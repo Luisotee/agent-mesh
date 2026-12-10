@@ -172,7 +172,7 @@ public interface ProjectOrBuilder extends
 
   /**
    * <pre>
-   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -181,7 +181,7 @@ public interface ProjectOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>

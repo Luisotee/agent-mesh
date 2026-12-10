@@ -23,9 +23,8 @@ fun sinceText(s: OverviewSince, at: Long?): String {
 }
 
 enum class Mode(val id: String, val label: String, val hint: String) {
+    Standard("standard", "Standard", "The lead judges each task on merit"),
     Budget("budget", "Budget", "The cheapest models that can do the job"),
-    Balanced("balanced", "Balanced", "Cheap models for routine work, strong ones where it matters"),
-    Quality("quality", "Quality", "The strongest models"),
 }
 
 fun modeOf(id: String): Mode? = Mode.entries.firstOrNull { it.id == id }

@@ -1191,7 +1191,7 @@ service MeshService {
     };
   }
 
-  // Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+  // Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
       actors: [
@@ -1200,7 +1200,7 @@ service MeshService {
       ]
       write: true
       cli: "mode"
-      summary: "Read or set the mode (budget, balanced or quality) of a run or a repo"
+      summary: "Read or set the mode (standard or budget) of a run or a repo"
     };
   }
 
@@ -4043,7 +4043,7 @@ message ClearModelHoldResponse {
 
 message SetModeRequest {
   RequestMeta meta = 1;
-  // `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+  // `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
   // applies (run, then repo, then the host's `mode`); empty only reads.
   string mode = 2;
   // Run id (defaults to the caller's own run for a root; required for a device that sets or reads a run's mode).
@@ -4055,7 +4055,7 @@ message SetModeRequest {
 message SetModeResponse {
   // The run (unset when a repo was named and no run).
   Run run = 1;
-  // The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+  // The effective mode for the run (and repo): `standard` or `budget`.
   string mode = 2;
   // Where it comes from: `run`, `project <repo>` or `host`.
   string source = 3;
@@ -4282,7 +4282,7 @@ message Project {
   bool in_repos_dir = 6;
   // When an agent last worked in it, if one did.
   google.protobuf.Timestamp last_used = 7;
-  // The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+  // The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
   string mode = 8;
 }
 
