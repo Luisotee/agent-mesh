@@ -12,8 +12,8 @@ enum class WidthClass { Compact, Medium, Expanded }
 
 /**
  * What the window's size changes about the layout: the drawer (the project list) stays open beside the chat from the
- * medium class on, as long as the window is tall enough for it (a phone in landscape is medium wide and only about 360 dp
- * tall, so it keeps the sliding drawer), and an expanded one gives it a little more room.
+ * medium class on, as long as the window is tall enough for it (a phone in landscape is only about 360 to 410 dp tall,
+ * so it keeps the sliding drawer), and an expanded one gives it a little more room.
  */
 data class WindowLayout(val width: WidthClass, val landscape: Boolean, val listBeside: Boolean, val drawerWidth: Dp)
 
@@ -24,7 +24,8 @@ fun windowLayoutOf(widthDp: Float, heightDp: Float): WindowLayout {
         widthDp >= 600f -> WidthClass.Medium
         else -> WidthClass.Compact
     }
-    val beside = width == WidthClass.Expanded || (width == WidthClass.Medium && heightDp >= 480f)
+    // A phone in landscape can be expanded wide (900 dp) and still only 400 dp tall: the height decides for every class but compact.
+    val beside = width != WidthClass.Compact && heightDp >= 480f
     return WindowLayout(width, landscape = widthDp > heightDp, listBeside = beside, drawerWidth = if (width == WidthClass.Expanded) 320.dp else 280.dp)
 }
 

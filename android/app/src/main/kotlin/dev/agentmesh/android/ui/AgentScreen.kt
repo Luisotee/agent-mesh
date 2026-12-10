@@ -110,7 +110,9 @@ fun AgentScreen(
     val reduced = LocalReducedMotion.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // A tablet in landscape has the room: Details sits beside the chat as a panel instead of covering it.
-    val panel = maxWidth >= SidePanelMinWidth
+    val panel = rememberWindowLayout().listBeside && maxWidth >= SidePanelMinWidth
+    // Back closes the panel first, as it dismissed the bottom sheet it replaces.
+    BackHandler(enabled = panel && details) { details = false }
     Row(Modifier.fillMaxSize()) {
     Scaffold(Modifier.weight(1f), topBar = {
         TopAppBar(
