@@ -977,6 +977,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  GetAttachment reads an image stored by `AddAttachment` inside the agent's own attachments folder so another
+   *  device or a restarted app can render its thumbnail. Strictly images only, strictly inside that folder.
+   */
+  override suspend fun getAttachment(request: GetAttachmentRequest, headers: Headers): ResponseMessage<GetAttachmentResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetAttachment",
+      dev.agentmesh.gen.agentmesh.v1.GetAttachmentRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetAttachmentResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
    *  sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
    *  A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with

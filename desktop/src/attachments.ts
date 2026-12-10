@@ -1,9 +1,12 @@
 /**
  * Files in a prompt: the composer stores each on the agent's host (`AddAttachment`), and the prompt names the path on a line of
- * its own, `[image: <path>]` for an image and `[file: <path>]` for any other file, which the CLI reads with its file tool. A
- * thumbnail of an image is kept on this device only, by path, for the images it sent while open (the host's files are never
- * fetched back). A paste or drop into an agent's terminal is stored the same way and its path typed (`terminalAttachText`).
+ * its own, `[image: <path>]` for an image and `[file: <path>]` for any other file, which the CLI reads with its file tool.
+ * Thumbnails are cached locally in `thumbs`; images sent from another device or before a restart are fetched lazily via
+ * `GetAttachment` (`fetchThumb`). A paste or drop into an agent's terminal is stored the same way and its path typed
+ * (`terminalAttachText`).
  */
+import { Code, ConnectError } from '@connectrpc/connect'
+import { getAttachment, type MeshClient } from './actions'
 
 /** The images the host knows by their bytes, by type, with the extension it wants. */
 export const IMAGE_TYPES: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' }
@@ -99,6 +102,10 @@ export const MAX_THUMB_CHARS = 16_000_000
 
 /** Keeps a thumbnail, dropping the oldest past `MAX_THUMBS` or `MAX_THUMB_CHARS` (the new one stays). */
 export function keepThumb(path: string, url: string): void {
+  const suffix = `\0${path}`
+  for (const k of missedThumbs) {
+    if (k.endsWith(suffix)) missedThumbs.delete(k)
+  }
   thumbs.delete(path)
   thumbs.set(path, url)
   let size = 0
@@ -110,10 +117,69 @@ export function keepThumb(path: string, url: string): void {
   }
 }
 
+const pendingThumbs = new Map<string, Promise<string>>()
+const missedThumbs = new Set<string>()
+const MAX_MISSED_THUMBS = 200
+
+function rememberMiss(key: string): void {
+  missedThumbs.delete(key)
+  missedThumbs.add(key)
+  if (missedThumbs.size > MAX_MISSED_THUMBS) {
+    const oldest = missedThumbs.values().next().value
+    if (oldest !== undefined) missedThumbs.delete(oldest)
+  }
+}
+
+/**
+ * Fetches a stored image attachment from the agent's host (`GetAttachment`), scales it into a small data URL thumbnail,
+ * and caches it in `thumbs`. Concurrent callers share one request, and failed/refused paths are remembered so chips for
+ * paths outside the attachments folder do not retry on every render.
+ */
+export function fetchThumb(client: MeshClient, agentId: string, path: string): Promise<string> {
+  const cached = thumbs.get(path)
+  if (cached) return Promise.resolve(cached)
+  if (!isImagePath(path)) return Promise.resolve('')
+  const key = `${agentId}\0${path}`
+  if (missedThumbs.has(key)) return Promise.resolve('')
+  const existing = pendingThumbs.get(key)
+  if (existing) return existing
+  const p = getAttachment(client, agentId, path)
+    .then(async (res) => {
+      if (!res.data || res.data.length === 0) {
+        rememberMiss(key)
+        return ''
+      }
+      const url = await thumbnail(new Blob([new Uint8Array(res.data)], { type: res.mimeType || 'image/png' }))
+      if (!url) {
+        rememberMiss(key)
+        return ''
+      }
+      keepThumb(path, url)
+      return url
+    })
+    .catch((err) => {
+      if (
+        err instanceof ConnectError &&
+        (err.code === Code.NotFound ||
+          err.code === Code.InvalidArgument ||
+          err.code === Code.PermissionDenied ||
+          err.code === Code.FailedPrecondition)
+      ) {
+        rememberMiss(key)
+      }
+      return ''
+    })
+    .finally(() => {
+      pendingThumbs.delete(key)
+    })
+  pendingThumbs.set(key, p)
+  return p
+}
+
 /**
  * Why an agent's CLI can't take attachments in a prompt, or '' when it can. Claude Code reads an image or any file with its
- * Read tool, Gemini CLI (agy) with read_file, and OpenCode reads the `@path` mention a stored file is typed as (checked
- * live on 1.19.6, an image mention reached the model); Copilot's is not checked yet (TODO.md).
+ * Read tool, agy with read_file (verified live on 1.5.27 for an outside-workspace PNG), and OpenCode reads the `@path`
+ * mention a stored file is typed as (checked live on 1.19.6); Copilot's is not checked yet.
  */
 export function imagesUnsupported(kind: string): string {
   return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Attachments aren't available for ${kind} yet: its CLI reading a file isn't checked.`
@@ -131,8 +197,8 @@ export function terminalAttachText(kind: string, path: string): string {
   return (kind === 'claude' ? p : `@${p}`) + ' '
 }
 
-/** Why an agent's conversation can't be rewound from the app, or '' when it can (`RewindAgent`: Claude Code, and OpenCode
- * by typing `/undo` once per prompt). */
+/** Why an agent's conversation can't be rewound from the app, or '' when it can (`RewindAgent`: Claude Code and agy
+ * cut a copy of the session DB/file; OpenCode types `/undo` once per prompt). */
 export function rewindUnsupported(kind: string): string {
-  return kind === 'claude' || kind === 'opencode' ? '' : `Rewind isn't available for ${kind}: use its terminal.`
+  return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Rewind isn't available for ${kind}: use its terminal.`
 }

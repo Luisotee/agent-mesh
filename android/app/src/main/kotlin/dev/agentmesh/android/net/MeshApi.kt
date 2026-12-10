@@ -10,6 +10,7 @@ import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import com.connectrpc.protocols.NetworkProtocol
 import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
+import dev.agentmesh.gen.agentmesh.v1.GetAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.AddRecordingSegmentRequest
 import dev.agentmesh.gen.agentmesh.v1.DiscardRecordingRequest
 import dev.agentmesh.gen.agentmesh.v1.FinishRecordingRequest
@@ -168,7 +169,7 @@ val UI_ACTIONS = listOf(
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
-    "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
+    "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
@@ -326,6 +327,9 @@ interface MeshApi {
      * extension (png, jpg, jpeg, gif, webp); any other file is kept under [name]. Returns the path the prompt names.
      */
     suspend fun addAttachment(agent: String, name: String, data: ByteArray): String
+
+    /** Reads a stored image attachment of an agent from its host ([GetAttachment]) so another device can render its thumbnail. */
+    suspend fun getAttachment(agent: String, path: String): ByteArray = throw UnsupportedOperationException("getAttachment")
 
     /** A voice message's text from the host's transcription service ([TranscribeAudio]): [data] at most 10 MB, never stored by the host. */
     suspend fun transcribeAudio(name: String, data: ByteArray, language: String = "", agentId: String = "", runId: String = ""): String = throw UnsupportedOperationException("transcribeAudio")
@@ -662,6 +666,11 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
             AddAttachmentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setName(name)
                 .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
         ).ok().path
+
+    override suspend fun getAttachment(agent: String, path: String): ByteArray =
+        service.getAttachment(
+            GetAttachmentRequest.newBuilder().setAgent(agent).setPath(path).build(),
+        ).ok().data.toByteArray()
 
     override suspend fun transcribeAudio(name: String, data: ByteArray, language: String, agentId: String, runId: String): String =
         slowService.transcribeAudio(

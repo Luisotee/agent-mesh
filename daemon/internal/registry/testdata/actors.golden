@@ -272,6 +272,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentProgress
+  /agentmesh.v1.MeshService/GetAttachment
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance
@@ -400,6 +401,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentProgress
+  /agentmesh.v1.MeshService/GetAttachment
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance

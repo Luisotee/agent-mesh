@@ -182,6 +182,9 @@ const (
 	// MeshServiceAddAttachmentProcedure is the fully-qualified name of the MeshService's AddAttachment
 	// RPC.
 	MeshServiceAddAttachmentProcedure = "/agentmesh.v1.MeshService/AddAttachment"
+	// MeshServiceGetAttachmentProcedure is the fully-qualified name of the MeshService's GetAttachment
+	// RPC.
+	MeshServiceGetAttachmentProcedure = "/agentmesh.v1.MeshService/GetAttachment"
 	// MeshServiceTranscribeAudioProcedure is the fully-qualified name of the MeshService's
 	// TranscribeAudio RPC.
 	MeshServiceTranscribeAudioProcedure = "/agentmesh.v1.MeshService/TranscribeAudio"
@@ -646,6 +649,9 @@ type MeshServiceClient interface {
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
 	// WebP) must be that image.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
+	// GetAttachment reads an image stored by `AddAttachment` inside the agent's own attachments folder so another
+	// device or a restarted app can render its thumbnail. Strictly images only, strictly inside that folder.
+	GetAttachment(context.Context, *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error)
 	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
 	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
 	// A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
@@ -1315,6 +1321,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceAddAttachmentProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("AddAttachment")),
+			connect.WithClientOptions(opts...),
+		),
+		getAttachment: connect.NewClient[v1.GetAttachmentRequest, v1.GetAttachmentResponse](
+			httpClient,
+			baseURL+MeshServiceGetAttachmentProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetAttachment")),
 			connect.WithClientOptions(opts...),
 		),
 		transcribeAudio: connect.NewClient[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse](
@@ -2012,6 +2024,7 @@ type meshServiceClient struct {
 	interruptAgent        *connect.Client[v1.InterruptAgentRequest, v1.InterruptAgentResponse]
 	rewindAgent           *connect.Client[v1.RewindAgentRequest, v1.RewindAgentResponse]
 	addAttachment         *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
+	getAttachment         *connect.Client[v1.GetAttachmentRequest, v1.GetAttachmentResponse]
 	transcribeAudio       *connect.Client[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse]
 	startRecording        *connect.Client[v1.StartRecordingRequest, v1.StartRecordingResponse]
 	addRecordingSegment   *connect.Client[v1.AddRecordingSegmentRequest, v1.AddRecordingSegmentResponse]
@@ -2417,6 +2430,11 @@ func (c *meshServiceClient) RewindAgent(ctx context.Context, req *connect.Reques
 // AddAttachment calls agentmesh.v1.MeshService.AddAttachment.
 func (c *meshServiceClient) AddAttachment(ctx context.Context, req *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	return c.addAttachment.CallUnary(ctx, req)
+}
+
+// GetAttachment calls agentmesh.v1.MeshService.GetAttachment.
+func (c *meshServiceClient) GetAttachment(ctx context.Context, req *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error) {
+	return c.getAttachment.CallUnary(ctx, req)
 }
 
 // TranscribeAudio calls agentmesh.v1.MeshService.TranscribeAudio.
@@ -3133,6 +3151,9 @@ type MeshServiceHandler interface {
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
 	// WebP) must be that image.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
+	// GetAttachment reads an image stored by `AddAttachment` inside the agent's own attachments folder so another
+	// device or a restarted app can render its thumbnail. Strictly images only, strictly inside that folder.
+	GetAttachment(context.Context, *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error)
 	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
 	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
 	// A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
@@ -3798,6 +3819,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceAddAttachmentProcedure,
 		svc.AddAttachment,
 		connect.WithSchema(meshServiceMethods.ByName("AddAttachment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceGetAttachmentHandler := connect.NewUnaryHandler(
+		MeshServiceGetAttachmentProcedure,
+		svc.GetAttachment,
+		connect.WithSchema(meshServiceMethods.ByName("GetAttachment")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceTranscribeAudioHandler := connect.NewUnaryHandler(
@@ -4552,6 +4579,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRewindAgentHandler.ServeHTTP(w, r)
 		case MeshServiceAddAttachmentProcedure:
 			meshServiceAddAttachmentHandler.ServeHTTP(w, r)
+		case MeshServiceGetAttachmentProcedure:
+			meshServiceGetAttachmentHandler.ServeHTTP(w, r)
 		case MeshServiceTranscribeAudioProcedure:
 			meshServiceTranscribeAudioHandler.ServeHTTP(w, r)
 		case MeshServiceStartRecordingProcedure:
@@ -5009,6 +5038,10 @@ func (UnimplementedMeshServiceHandler) RewindAgent(context.Context, *connect.Req
 
 func (UnimplementedMeshServiceHandler) AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddAttachment is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetAttachment(context.Context, *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetAttachment is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error) {

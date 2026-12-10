@@ -389,14 +389,14 @@ fun ChatTab(
                 Box(motionItem(glide = false)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         when (e) {
-                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, now = now)
+                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, now = now, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
                 }
             }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
-            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), scope, draftState, attachments) { queueNote = it } }
+            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), connected = connected, scope, draftState, attachments) { queueNote = it } }
         }
         // The reader is up in the history and the chat has moved on below: one tap goes to the end (and follows it again).
         androidx.compose.animation.AnimatedVisibility(
@@ -457,7 +457,7 @@ private fun TextFieldState.fill(text: String) {
 
 /** The prompts that wait to be typed, under the conversation: dimmed bubbles that say what they wait for, each taken back to edit or dropped. */
 @Composable
-private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<QueuedPrompt>, outgoing: List<Outgoing>, bubble: Color, canTake: Boolean, canFill: Boolean, scope: kotlinx.coroutines.CoroutineScope, draft: TextFieldState, staged: androidx.compose.runtime.MutableState<List<Attached>>, note: (String) -> Unit) {
+private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<QueuedPrompt>, outgoing: List<Outgoing>, bubble: Color, canTake: Boolean, canFill: Boolean, connected: Boolean, scope: kotlinx.coroutines.CoroutineScope, draft: TextFieldState, staged: androidx.compose.runtime.MutableState<List<Attached>>, note: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     // A prompt the user is being asked to send over the draft in the agent's box.
     var over by remember { mutableStateOf<QueuedPrompt?>(null) }
@@ -511,7 +511,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
         prompts.forEach { p ->
             Column(Modifier.widthIn(max = 320.dp).testTag("queued-${p.id}"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val (refs, words) = remember(p.text) { splitRefs(p.text) }
-                if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(0.8f))
+                if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(0.8f), agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ path -> runtime.api()?.getAttachment(agentId, path) }) else null)
                 if (words.isNotEmpty() || refs.isEmpty()) Text(
                     words, Modifier.clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)).padding(horizontal = 14.dp, vertical = 10.dp).alpha(0.8f),
@@ -528,7 +528,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
             }
         }
         // What was just sent and is not in the host's queue: newer than all of it, so under it.
-        outgoing.forEach { o -> OutgoingBubble(o, bubble, canTake, canFill, onRetry = { runtime.retryOutgoing(o.id) }, onEdit = { runtime.takeOutgoing(o.id)?.let { draft.fillPrompt(it, staged) } }, onDrop = { runtime.takeOutgoing(o.id) }) }
+        outgoing.forEach { o -> OutgoingBubble(o, bubble, canTake, canFill, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ path -> runtime.api()?.getAttachment(agentId, path) }) else null, onRetry = { runtime.retryOutgoing(o.id) }, onEdit = { runtime.takeOutgoing(o.id)?.let { draft.fillPrompt(it, staged) } }, onDrop = { runtime.takeOutgoing(o.id) }) }
     }
 }
 
@@ -537,13 +537,13 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
  * once, solid while it is on its way or typed, dashed while it waits for a connection, with what became of it under it.
  */
 @Composable
-private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill: Boolean, onRetry: () -> Unit, onEdit: () -> Unit, onDrop: () -> Unit) {
+private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill: Boolean, agentKey: String, fetchThumb: (suspend (String) -> ByteArray?)?, onRetry: () -> Unit, onEdit: () -> Unit, onDrop: () -> Unit) {
     val shape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
     val failed = o.state == OutState.Failed
     val waiting = o.state == OutState.Waiting
     Column(Modifier.widthIn(max = 320.dp).testTag("outgoing-${o.state.name.lowercase()}"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val (refs, words) = remember(o.text) { splitRefs(o.text) }
-        if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(if (o.state == OutState.Sent) 1f else 0.85f))
+        if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(if (o.state == OutState.Sent) 1f else 0.85f), agentKey = agentKey, fetchThumb = fetchThumb)
         if (words.isNotEmpty() || refs.isEmpty()) Text(
             words,
             (if (waiting || failed) Modifier.clip(shape).border(1.dp, (if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline).copy(alpha = 0.7f), shape).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
@@ -828,7 +828,7 @@ private fun PromptComposer(
                 attachments.forEach { a ->
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Thumbnail(a.path, Modifier.padding(end = 6.dp))
+                            Thumbnail(a.path, Modifier.padding(end = 6.dp), agentKey = "${runtime.hostId}:${agent.id}", fetch = if (connected) ({ p -> runtime.api()?.getAttachment(agent.id, p) }) else null)
                             // The name it was picked by; the host's own path is an id (the sent bubble can only show that basename).
                             Text(a.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             IconButton(onClick = { attachmentsState.value = attachmentsState.value.filter { it.path != a.path } }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
@@ -904,12 +904,12 @@ private fun readPicked(context: Context, uri: Uri): Picked? {
 /** The attachment lines of a prompt as chips, above its words: the file's name, marked whether the CLI reads it as an image. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun RefChips(paths: List<String>, modifier: Modifier = Modifier) {
+private fun RefChips(paths: List<String>, modifier: Modifier = Modifier, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.testTag("chat-refs")) {
         paths.forEach { path ->
             Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Thumbnail(path, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp))
+                    Thumbnail(path, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), agentKey = agentKey, fetch = fetchThumb)
                     Text(
                         (if (isImagePath(path)) "image: " else "file: ") + attachBase(path),
                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1017,7 +1017,7 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, now: Long) {
+private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, now: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
     // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
@@ -1035,7 +1035,7 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
                 if (whenShort != null) Text(whenShort, Modifier.padding(bottom = 6.dp).testTag("chat-time"), style = whenStyle, color = whenColor, maxLines = 1)
                 Box(Modifier.weight(1f, fill = false)) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (paths.isNotEmpty()) RefChips(paths)
+                        if (paths.isNotEmpty()) RefChips(paths, agentKey = agentKey, fetchThumb = fetchThumb)
                         if (rest.isNotEmpty()) Surface(
                             shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
                             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),

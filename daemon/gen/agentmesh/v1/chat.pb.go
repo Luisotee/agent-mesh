@@ -1626,6 +1626,114 @@ func (x *AddAttachmentResponse) GetPath() string {
 	return ""
 }
 
+type GetAttachmentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Agent id or name.
+	Agent string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The stored attachment path returned by `AddAttachment` (strictly inside the agent's own attachments folder).
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAttachmentRequest) Reset() {
+	*x = GetAttachmentRequest{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAttachmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAttachmentRequest) ProtoMessage() {}
+
+func (x *GetAttachmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAttachmentRequest.ProtoReflect.Descriptor instead.
+func (*GetAttachmentRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetAttachmentRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *GetAttachmentRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type GetAttachmentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The image bytes (at most 10 MB).
+	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	// Sniffed MIME type (`image/png`, `image/jpeg`, `image/gif`, `image/webp`).
+	MimeType      string `protobuf:"bytes,2,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAttachmentResponse) Reset() {
+	*x = GetAttachmentResponse{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAttachmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAttachmentResponse) ProtoMessage() {}
+
+func (x *GetAttachmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAttachmentResponse.ProtoReflect.Descriptor instead.
+func (*GetAttachmentResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetAttachmentResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *GetAttachmentResponse) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
 var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
@@ -1728,7 +1836,13 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\fR\x04data\"+\n" +
 	"\x15AddAttachmentResponse\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path*\x83\x02\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"@\n" +
+	"\x14GetAttachmentRequest\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"H\n" +
+	"\x15GetAttachmentResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType*\x83\x02\n" +
 	"\x0eTranscriptKind\x12\x1f\n" +
 	"\x1bTRANSCRIPT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14TRANSCRIPT_KIND_USER\x10\x01\x12\x1d\n" +
@@ -1757,7 +1871,7 @@ func file_agentmesh_v1_chat_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_agentmesh_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_agentmesh_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_agentmesh_v1_chat_proto_goTypes = []any{
 	(TranscriptKind)(0),                 // 0: agentmesh.v1.TranscriptKind
 	(CommandDialog)(0),                  // 1: agentmesh.v1.CommandDialog
@@ -1785,27 +1899,29 @@ var file_agentmesh_v1_chat_proto_goTypes = []any{
 	(*RewindAgentResponse)(nil),         // 23: agentmesh.v1.RewindAgentResponse
 	(*AddAttachmentRequest)(nil),        // 24: agentmesh.v1.AddAttachmentRequest
 	(*AddAttachmentResponse)(nil),       // 25: agentmesh.v1.AddAttachmentResponse
-	(*timestamppb.Timestamp)(nil),       // 26: google.protobuf.Timestamp
-	(*RequestMeta)(nil),                 // 27: agentmesh.v1.RequestMeta
-	(*QueuedPrompt)(nil),                // 28: agentmesh.v1.QueuedPrompt
+	(*GetAttachmentRequest)(nil),        // 26: agentmesh.v1.GetAttachmentRequest
+	(*GetAttachmentResponse)(nil),       // 27: agentmesh.v1.GetAttachmentResponse
+	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                 // 29: agentmesh.v1.RequestMeta
+	(*QueuedPrompt)(nil),                // 30: agentmesh.v1.QueuedPrompt
 }
 var file_agentmesh_v1_chat_proto_depIdxs = []int32{
-	26, // 0: agentmesh.v1.TranscriptEntry.time:type_name -> google.protobuf.Timestamp
+	28, // 0: agentmesh.v1.TranscriptEntry.time:type_name -> google.protobuf.Timestamp
 	0,  // 1: agentmesh.v1.TranscriptEntry.kind:type_name -> agentmesh.v1.TranscriptKind
 	3,  // 2: agentmesh.v1.TranscriptEntry.questions:type_name -> agentmesh.v1.PromptQuestion
 	4,  // 3: agentmesh.v1.PromptQuestion.options:type_name -> agentmesh.v1.PromptOption
 	2,  // 4: agentmesh.v1.ReadTranscriptResponse.entries:type_name -> agentmesh.v1.TranscriptEntry
-	27, // 5: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	28, // 6: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
-	28, // 7: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
-	27, // 8: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	28, // 9: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	27, // 10: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	27, // 11: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 5: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // 6: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
+	30, // 7: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
+	29, // 8: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // 9: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
+	29, // 10: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 11: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	1,  // 12: agentmesh.v1.AgentCommand.dialog:type_name -> agentmesh.v1.CommandDialog
 	17, // 13: agentmesh.v1.ListAgentCommandsResponse.commands:type_name -> agentmesh.v1.AgentCommand
-	27, // 14: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	27, // 15: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 14: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 15: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	16, // [16:16] is the sub-list for method output_type
 	16, // [16:16] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
@@ -1825,7 +1941,7 @@ func file_agentmesh_v1_chat_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_chat_proto_rawDesc), len(file_agentmesh_v1_chat_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

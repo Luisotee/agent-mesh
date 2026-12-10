@@ -33,6 +33,8 @@ const (
 	// CapSendNowAltM is the capability of a CLI whose Alt+M (`Esc m` in one write) sends the typed prompt at once as
 	// part of the running turn, without stopping it (agy, with its `Queued Messages` setting on Queue).
 	CapSendNowAltM = "send-now-alt-m"
+	// CapRewind is the capability of a CLI whose conversation the daemon can take back to before a prompt (RewindAgent).
+	CapRewind = "rewind"
 )
 
 // ReadOnly reports whether a role may not change code: an asker or a reviewer.

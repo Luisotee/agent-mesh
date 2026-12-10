@@ -11,12 +11,13 @@ import (
 	"strings"
 
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
 // CapRewind is the capability of a CLI whose conversation the daemon can take back to before a prompt
 // (RewindAgent): a copy of its session cut there, resumed under a new id.
-const CapRewind = "rewind"
+const CapRewind = adapter.CapRewind
 
 // ErrNotAPrompt says the entry named is not a prompt of the session (another kind of line, or none at all).
 var ErrNotAPrompt = errors.New("not a prompt of this conversation")
