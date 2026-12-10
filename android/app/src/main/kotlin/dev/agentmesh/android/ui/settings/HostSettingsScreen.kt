@@ -229,6 +229,7 @@ private fun UpdateRow(runtime: HostRuntime) {
     val daemon = state.daemon ?: return
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -240,12 +241,13 @@ private fun UpdateRow(runtime: HostRuntime) {
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedButton(enabled = !busy && note.isEmpty(), onClick = {
+        OutlinedButton(enabled = !busy && !started, onClick = {
             busy = true
             scope.launch {
                 try {
                     failed = false
                     note = runtime.updateDaemon(force = true).message.ifEmpty { "Installing: the host restarts itself and the app reconnects." }
+                    started = true
                 } catch (e: Exception) {
                     failed = true
                     note = e.message ?: "Could not start the update."

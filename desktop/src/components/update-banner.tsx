@@ -25,6 +25,10 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   if (!available || !latest || latest === skipped || dismissed(latest)) return null
+  function later() {
+    setSkipped(latest)
+    try { localStorage.setItem(DISMISSED_KEY, latest) } catch { /* no storage: this window only */ }
+  }
   async function go() {
     if (busy) return
     setBusy(true)
@@ -47,7 +51,7 @@ export function UpdateBanner({ host }: { host: HostRuntime }) {
       <Button size="sm" variant="outline" disabled={busy || !!note} onClick={() => void go()}>
         {busy ? 'Starting…' : 'Update now'}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setSkipped(latest)}>
+      <Button size="sm" variant="ghost" onClick={later}>
         Later
       </Button>
     </div>

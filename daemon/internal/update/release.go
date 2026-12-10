@@ -101,7 +101,7 @@ func Check(ctx context.Context, c *http.Client, current string, includePrereleas
 		if r.Draft || (!includePrereleases && r.Prerelease) {
 			continue
 		}
-		if newest == nil {
+		if newest == nil || CompareVersions(r.Tag, newest.Tag) > 0 {
 			newest = r
 		}
 	}
@@ -171,7 +171,38 @@ func CompareVersions(a, b string) int {
 	case bpre == "":
 		return -1
 	}
-	return strings.Compare(apre, bpre)
+	return comparePrerelease(apre, bpre)
+}
+
+// comparePrerelease orders two prerelease strings by dot-separated identifiers: numeric ones by value, so rc.10 is
+// newer than rc.2, and a numeric identifier is below an alphanumeric one.
+func comparePrerelease(a, b string) int {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		x, y := as[i], bs[i]
+		xn, xerr := strconv.Atoi(x)
+		yn, yerr := strconv.Atoi(y)
+		switch {
+		case xerr == nil && yerr == nil && xn != yn:
+			if xn < yn {
+				return -1
+			}
+			return 1
+		case xerr == nil && yerr != nil:
+			return -1
+		case xerr != nil && yerr == nil:
+			return 1
+		case x != y:
+			return strings.Compare(x, y)
+		}
+	}
+	switch {
+	case len(as) < len(bs):
+		return -1
+	case len(as) > len(bs):
+		return 1
+	}
+	return 0
 }
 
 func splitVersion(v string) ([3]int, string) {
