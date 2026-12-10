@@ -418,6 +418,17 @@ func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewe
 	return nil
 }
 
+// warmOpenCodePrices reads OpenCode's model listing when none has been read since the daemon started, so a cost report
+// of a Claude worker on Go prices its calls from the listing even before any pick has asked for it.
+func (d *Daemon) warmOpenCodePrices(ctx context.Context) {
+	d.rt.openCode.mu.Lock()
+	known := len(d.rt.openCode.prices) > 0
+	d.rt.openCode.mu.Unlock()
+	if !known {
+		d.warmOpenCodeModels(ctx, opencode.Kind)
+	}
+}
+
 // openCodePrice is a listed model's prices per 1M tokens.
 func (d *Daemon) openCodePrice(model string) (goPrice, bool) {
 	d.rt.openCode.mu.Lock()
