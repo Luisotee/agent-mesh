@@ -44,12 +44,19 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 	if err != nil || !d.rt.adapters.HasCapability(a.Kind, transcript.Cap) {
 		return connect.NewResponse(&v1.ReadTranscriptResponse{}), nil
 	}
+	sessionID := a.SessionId
+	if sessionID == "" && isAdopted(a) && a.Kind == agy.Kind {
+		if cred, ok := d.agyCreds.Get(a.Id); ok {
+			sessionID = cred.convID
+		}
+	}
+	// Keep out.SessionId equal to a.SessionId (empty for adopted agy so the conversation id never leaves daemon memory).
 	out := &v1.ReadTranscriptResponse{Supported: true, SessionId: a.SessionId, AtStart: true}
-	if a.SessionId == "" {
+	if sessionID == "" {
 		return connect.NewResponse(out), nil
 	}
 	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
-		SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: req.Msg.Offset, Backward: req.Msg.Backward, MaxBytes: req.Msg.MaxBytes}))
+		SessionId: sessionID, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: req.Msg.Offset, Backward: req.Msg.Backward, MaxBytes: req.Msg.MaxBytes}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
 		return connect.NewResponse(&v1.ReadTranscriptResponse{}), nil
 	}

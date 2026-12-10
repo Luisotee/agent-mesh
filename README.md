@@ -48,7 +48,7 @@ Each line links to its doc.
 - **Reviews by other vendors.** One reviewer per PR, a relay of three model families for a risky one: [reviews](docs/guide.md#reviews-from-several-vendors).
 - **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go from you: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
-- **Your own session as the lead.** `mesh adopt` turns your running Claude Code or OpenCode session into a run's lead; leads can message agents of other runs: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Your own session as the lead.** `mesh adopt` turns your running Claude Code, Antigravity (`agy`) or OpenCode session into a run's lead; leads can message agents of other runs: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Super projects.** Group several repos into one tree with one agent across them, loading each repo's rules, skills and subagents where its CLI can; start it from a new chat: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
 
 **Spend less**
@@ -141,7 +141,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw 
 | Your preferences in every session | ✅ | ✅ | ✅ |
 | Leads a run (the root) | ✅ | ✅ | ✅ |
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
-| `mesh adopt`: your session becomes the lead in place | ✅ | ❌ | ✅ |
+| `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
 A GitHub Copilot CLI adapter exists but stays out of the automatic picks until it is verified live. The CLI of each worker is picked by the task and your plans' quota, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 

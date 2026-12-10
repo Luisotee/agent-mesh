@@ -135,6 +135,7 @@ type Daemon struct {
 	crossRun    rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
 	kwrites     rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	progress    claude.ProgressCache // the todo bars' session files (progress.go)
+	agyCreds    agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)
 	cfg         Config
 	paths       Paths
 	log         *slog.Logger
@@ -469,8 +470,8 @@ func (d *Daemon) Handler() http.Handler {
 		// A message is read (and gunzipped) whole before the interceptor checks its token: the read stops at
 		// apiReadMax, so a call with no token can't make meshd hold an unbounded body.
 		path, h := agentmeshv1connect.NewMeshServiceHandler(d, connect.WithReadMaxBytes(apiReadMax),
-			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), d.hintInterceptor()))
-		d.mux.Handle(path, h)
+			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), d.agyCredInterceptor(), d.hintInterceptor()))
+		d.mux.Handle(path, markUnixSocket(h))
 		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d, connect.WithReadMaxBytes(apiReadMax))
 		d.mux.Handle(ppath, ph)
 	})
@@ -680,6 +681,7 @@ func (d *Daemon) stopCtx() (context.Context, context.CancelFunc) {
 
 func (d *Daemon) close() {
 	d.stopOnce.Do(func() { close(d.stopping) })
+	d.agyCreds.Clear()
 	d.bgMu.Lock()
 	d.bgClosed = true
 	d.bgMu.Unlock()

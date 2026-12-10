@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -40,13 +41,14 @@ import (
 
 // Env is what the CLI reads from its environment and files; tests replace it.
 type Env struct {
-	Stdin   io.Reader
-	Stdout  io.Writer
-	Stderr  io.Writer
-	Getenv  func(string) string
-	Getwd   func() (string, error)
-	Environ func() []string
-	Exec    func(argv, env []string, dir string) error
+	Stdin       io.Reader
+	Stdout      io.Writer
+	Stderr      io.Writer
+	Getenv      func(string) string
+	Getwd       func() (string, error)
+	Environ     func() []string
+	Exec        func(argv, env []string, dir string) error
+	dialHeaders http.Header
 }
 
 // OSEnv is the process's own environment.
@@ -286,7 +288,7 @@ func dialAs(env Env, state string) (*client.Conn, error) {
 			return nil, fmt.Errorf("no %s and no device token: %v", client.TokenEnv, err)
 		}
 	}
-	return client.Dial(state, tok, client.Options{})
+	return client.Dial(state, tok, client.Options{Headers: env.dialHeaders})
 }
 
 // agentAbove finds a process above this one that one of this state dir's daemon's agents runs in: it started with an
