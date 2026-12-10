@@ -1,6 +1,6 @@
 # Releases
 
-agent-mesh publishes GitHub Releases built locally: CI runs the checks, not the release (see `CONTRIBUTING.md`). This file is the runbook. **Publishing is the maintainer's**: `scripts/release.sh` builds, checksums and signs; it never tags, uploads or creates a release. `v0.1.0` and `v0.1.1` are pre-releases; `v0.1.2` is a full release (see "Publish").
+agent-mesh publishes GitHub Releases built locally: CI runs the checks, not the release (see `CONTRIBUTING.md`). This file is the runbook. **Publishing is the maintainer's**: `scripts/release.sh` builds, checksums and signs; it never tags, uploads or creates a release. `v0.1.0` and `v0.1.1` are pre-releases; `v0.1.2` and `v0.2.0` are full releases (see "Publish").
 
 ## Versioning
 
@@ -97,4 +97,4 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
 5. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
 
-Not done yet: versioned install directories with an atomic `current` switch (`docs/apps.md` "Distribution") and an install the apps can run for the user; those stay on `TODO.md`. A Docker image for the daemon is a later option.
+A Docker image for the daemon is a later option.
