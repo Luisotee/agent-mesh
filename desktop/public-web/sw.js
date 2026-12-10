@@ -49,18 +49,15 @@ self.addEventListener('push', (event) => {
   } catch {
     n = { title: 'agent-mesh', body: event.data ? event.data.text() : '' }
   }
+  // Every push shows a notification (Safari drops a subscription whose pushes show none). One the open page also raised
+  // has the same tag (the agent), so the two are one.
   event.waitUntil(
-    (async () => {
-      // A page the user is looking at shows it itself (its own notice, and the list): never a second one on top.
-      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      if (pages.some((c) => c.visibilityState === 'visible') && n.kind !== 'test') return
-      await self.registration.showNotification(n.title || 'agent-mesh', {
-        body: n.body || '',
-        tag: n.agent || n.kind || 'agent-mesh',
-        icon: '/icon-192.png',
-        data: { agent: n.agent || '', tab: n.tab || '' },
-      })
-    })(),
+    self.registration.showNotification(n.title || 'agent-mesh', {
+      body: n.body || '',
+      tag: n.agent || n.kind || 'agent-mesh',
+      icon: '/icon-192.png',
+      data: { agent: n.agent || '', tab: n.tab || '' },
+    }),
   )
 })
 
