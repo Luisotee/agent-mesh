@@ -1717,26 +1717,29 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own. A peer's
 	// checkout is fenced the same way with a record of the checkout's, as its askers share it (peer_fences.go).
 	// An agy agent's guidance and daemon-plugin skills are written in its mesh worktree (agyGuidanceFiles,
-	// agySkillFiles), after plan.WorktreeFiles so applyReadOnlyFences never quarantines or serializes them.
+	// agySkillFiles), after applyReadOnlyFences so fencing quarantines PR-head rules/skills first and never serializes
+	// daemon files into ro-fences.json.
 	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
-	files = append(files, d.agySkillFiles(ctx, a)...)
 	if peerFenced(a) {
 		if err := d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, files); err != nil {
 			return "", err // a read-only agent never starts unfenced
 		}
 		files = nil // written under the checkout's fence lock
-	} else if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
-		var err error
-		if adapter.ReadOnly(a.Role) {
-			err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
-		} else {
-			err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
+	} else {
+		if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
+			var err error
+			if adapter.ReadOnly(a.Role) {
+				err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
+			} else {
+				err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
+			}
+			if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
+				return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
+			} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
+				d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
+			}
 		}
-		if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
-			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
-		} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
-			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
-		}
+		files = append(files, d.agySkillFiles(ctx, a)...)
 	}
 	if a.Kind == agy.Kind && !adapter.ReadOnly(a.Role) && a.Worktree != "" {
 		hasMCP := false

@@ -410,12 +410,18 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 				return err
 			}
 			time.Sleep(d.rt.cfg.DeliveryDelay)
-			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte{'\x1b'}})); err != nil {
+			clearIfUnsent := func(err error) error {
+				if err != nil && writeDidNotHappen(err) {
+					_, _ = d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte("\x15")}))
+				}
 				return err
+			}
+			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte{'\x1b'}})); err != nil {
+				return clearIfUnsent(err)
 			}
 			time.Sleep(escPairGap)
 			if err := d.pressEnter(ctx, a.TerminalId); err != nil {
-				return err
+				return clearIfUnsent(err)
 			}
 			return d.confirmSubmitted(ctx, a, text)
 		}

@@ -27,6 +27,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
@@ -640,6 +641,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	if m.PlanMode {
 		argv = append(argv, "--mode", "plan")
+	} else if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_WORKER && !m.DenyEdits && m.ResumeSessionId != "" {
+		// Mirror Claude's resume guard (claude.go:426): explicitly leave plan mode when reopening an approved worker.
+		argv = append(argv, "--mode", "auto")
 	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits

@@ -130,23 +130,37 @@ func shellCommand(table []proc.Info, pid int) (string, bool) {
 // processes have zero child-PTY descendants (stdio MCP servers run over pipes with TTY == 0). On Windows (TTY == 0),
 // agyCommand falls back to shellCommand.
 
-// agyCommand is the command line of a background command running under an agy agent: a shell -c command (Windows
-// fallback and compound commands) or any descendant holding a child PTY different from the agy process's own PTY.
+// agyCommand is the command line of a background command running under an agy agent. On Unix (root.TTY != 0),
+// agy's run_command allocates a child PTY (p.TTY != 0 && p.TTY != root.TTY), while stdio MCP servers run over pipes
+// with TTY == 0, so only child-PTY descendants match (preventing a TTY-0 `sh -c` MCP server from being misread as a
+// background command). On Windows (root.TTY == 0), falls back to shellCommand.
 func agyCommand(table []proc.Info, pid int) (string, bool) {
-	if cmd, ok := shellCommand(table, pid); ok {
-		return cmd, true
-	}
 	byPID := map[int]proc.Info{}
 	for _, p := range table {
 		byPID[p.PID] = p
 	}
 	root := byPID[pid]
+	if root.TTY == 0 {
+		return shellCommand(table, pid)
+	}
+	var childPTY []proc.Info
+	childPTY = append(childPTY, root)
 	for _, id := range proc.Tree(pid, table) {
 		if id == pid {
 			continue
 		}
-		p := byPID[id]
-		if p.TTY != 0 && p.TTY != root.TTY && len(p.Argv) > 0 {
+		if p := byPID[id]; p.TTY != 0 && p.TTY != root.TTY {
+			childPTY = append(childPTY, p)
+		}
+	}
+	if len(childPTY) <= 1 {
+		return "", false
+	}
+	if cmd, ok := shellCommand(childPTY, pid); ok {
+		return cmd, true
+	}
+	for _, p := range childPTY[1:] {
+		if len(p.Argv) > 0 {
 			return strings.TrimSpace(strings.Join(p.Argv, " ")), true
 		}
 	}
