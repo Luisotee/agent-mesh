@@ -186,6 +186,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		if n := d.ModelNotice(ctx); n != "" {
 			out = append(out, n)
 		}
+		if n := d.goWatchNotice(r); n != "" {
+			out = append(out, n)
+		}
 	}
 
 	// What waits on the root: each agent's newest report since its last task or answer.

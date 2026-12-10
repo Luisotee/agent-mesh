@@ -508,7 +508,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			}
 			chain = authorLast(modeSlot(lean, chain), author.Kind)
 			picked := false
-			var missing, held []string
+			var missing, held, deferred []string
 			for _, e := range chain {
 				k, model := splitSlot(e)
 				prof := profileEntry(k, model)
@@ -517,6 +517,16 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				} else if !d.installed(k) {
 					missing = append(missing, k)
 					continue
+				}
+				// A named model of the author's own family is deferred when the slot has another
+				// entry: the reviewer must be an independent opinion, but the deferred entry
+				// still reviews when nothing else of the slot is available. A one-entry slot
+				// keeps it (a fresh session with its own context), as does an unknown author.
+				if model != "" && !prof && len(chain) > 1 {
+					if af := author.family(); af != "" && modelFamily(k, model) == af {
+						deferred = append(deferred, e)
+						continue
+					}
 				}
 				if model == "" && !prof {
 					if ok, why := available(k); !ok {
@@ -545,6 +555,26 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
 					}
 					break
+				}
+			}
+			for _, e := range deferred {
+				if picked {
+					break
+				}
+				k, _ := splitSlot(e)
+				if k != "" && has(left, k) {
+					continue
+				}
+				p, ok, why := entry(e)
+				if why != "" {
+					held = append(held, why)
+				}
+				if ok && add(p) {
+					picked = true
+					notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					if p.note != "" {
+						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
+					}
 				}
 			}
 			if !picked {

@@ -203,6 +203,13 @@ func (d *Daemon) installedCLIs() []string {
 // StartRun starts a run.
 func (d *Daemon) StartRun(ctx context.Context, req *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error) {
 	notice := d.ModelNotice(ctx)
+	if gw := d.goWatchNotice(d.store.Read(ctx)); gw != "" {
+		if notice != "" {
+			notice += "\n" + gw
+		} else {
+			notice = gw
+		}
+	}
 	out := &v1.StartRunResponse{ModelNotice: notice}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceStartRunProcedure, out, func(t *store.Tx) error {
 		title := strings.TrimSpace(req.Msg.Title)
