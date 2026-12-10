@@ -40,4 +40,47 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
-// Web push (PR 3) adds its handlers here.
+// Web push: meshd pushes what its user marked to notify, encrypted for this browser (the payload is the notice as JSON:
+// {v, daemon, seq, kind, title, body, agent, tab, at}). One notification per agent: the tag replaces the one before it.
+self.addEventListener('push', (event) => {
+  let n = {}
+  try {
+    n = event.data ? event.data.json() : {}
+  } catch {
+    n = { title: 'agent-mesh', body: event.data ? event.data.text() : '' }
+  }
+  event.waitUntil(
+    (async () => {
+      // A page the user is looking at shows it itself (its own notice, and the list): never a second one on top.
+      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (pages.some((c) => c.visibilityState === 'visible') && n.kind !== 'test') return
+      await self.registration.showNotification(n.title || 'agent-mesh', {
+        body: n.body || '',
+        tag: n.agent || n.kind || 'agent-mesh',
+        icon: '/icon-192.png',
+        data: { agent: n.agent || '', tab: n.tab || '' },
+      })
+    })(),
+  )
+})
+
+// A click opens the agent the notice is about: the open page is told, and none open starts one at /?agent=…&tab=…
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const { agent, tab } = event.notification.data || {}
+  event.waitUntil(
+    (async () => {
+      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const page = pages.find((c) => c.visibilityState === 'visible') || pages[0]
+      if (page) {
+        await page.focus()
+        page.postMessage({ type: 'notice-click', agent, tab })
+        return
+      }
+      const q = new URLSearchParams()
+      if (agent) q.set('agent', agent)
+      if (tab) q.set('tab', tab)
+      await self.clients.openWindow(q.toString() ? '/?' + q : '/')
+    })(),
+  )
+})

@@ -2244,6 +2244,9 @@ message HelloResponse {
   // build. `update_available` is true when this host may install it.
   string latest_version = 13;
   bool update_available = 14;
+  // The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+  // (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+  string vapid_public_key = 15;
 }
 
 message UpdateDaemonRequest {
@@ -3484,6 +3487,10 @@ message RegisterPushRequest {
   // UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
   // neither checked nor kept.
   repeated string events = 5;
+  // The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+  // its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+  // ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+  bool vapid = 6;
 }
 
 message RegisterPushResponse {

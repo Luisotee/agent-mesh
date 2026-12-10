@@ -12,6 +12,23 @@ import { pairingToken, signIn } from './pairing'
  */
 export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
   const clicks = new Set<(c: NoticeClick) => void>()
+  // A click on a pushed notification (public-web/sw.js): it reaches an open page as a message, and starts a closed one at
+  // /?agent=…&tab=…, read once and taken out of the address. One that arrives before the app listens waits for it.
+  let waiting: NoticeClick | undefined
+  const clicked = (agentId: unknown, tab: unknown) => {
+    if (typeof agentId !== 'string' || !agentId) return
+    const c: NoticeClick = { hostId: host.id, agentId, tab: tab === 'terminal' ? 'terminal' : 'chat' }
+    if (clicks.size === 0) waiting = c
+    else clicks.forEach((cb) => cb(c))
+  }
+  const params = new URLSearchParams(location.search)
+  if (params.has('agent')) {
+    clicked(params.get('agent'), params.get('tab'))
+    history.replaceState(null, '', location.pathname + location.hash)
+  }
+  navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => {
+    if (e.data?.type === 'notice-click') clicked(e.data.agent, e.data.tab)
+  })
   const info = (): HostInfo => ({ id: host.id, name: host.name(), kind: 'tcp', target: new URL(host.origin).host })
   const wsOrigin = host.origin.replace(/^http/, 'ws')
   // The pairing service takes no device token, so its calls are made on a plain transport to the same origin.
@@ -125,6 +142,12 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
       configure: () => {},
       onNotificationClick(cb) {
         clicks.add(cb)
+        if (waiting) {
+          const c = waiting
+          waiting = undefined
+          // The host list is not read yet: give the app a moment to take its hosts.
+          setTimeout(() => cb(c), 0)
+        }
         return () => clicks.delete(cb)
       },
     },

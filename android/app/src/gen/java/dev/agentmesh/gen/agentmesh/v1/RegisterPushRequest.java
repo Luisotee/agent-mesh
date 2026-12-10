@@ -416,6 +416,50 @@ public  final class RegisterPushRequest extends
     events_.add(value.toStringUtf8());
   }
 
+  public static final int VAPID_FIELD_NUMBER = 6;
+  private boolean vapid_;
+  /**
+   * <pre>
+   * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+   * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+   * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+   * </pre>
+   *
+   * <code>bool vapid = 6 [json_name = "vapid"];</code>
+   * @return The vapid.
+   */
+  @java.lang.Override
+  public boolean getVapid() {
+    return vapid_;
+  }
+  /**
+   * <pre>
+   * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+   * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+   * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+   * </pre>
+   *
+   * <code>bool vapid = 6 [json_name = "vapid"];</code>
+   * @param value The vapid to set.
+   */
+  private void setVapid(boolean value) {
+    
+    vapid_ = value;
+  }
+  /**
+   * <pre>
+   * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+   * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+   * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+   * </pre>
+   *
+   * <code>bool vapid = 6 [json_name = "vapid"];</code>
+   */
+  private void clearVapid() {
+
+    vapid_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RegisterPushRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -913,6 +957,52 @@ public  final class RegisterPushRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+     * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+     * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+     * </pre>
+     *
+     * <code>bool vapid = 6 [json_name = "vapid"];</code>
+     * @return The vapid.
+     */
+    @java.lang.Override
+    public boolean getVapid() {
+      return instance.getVapid();
+    }
+    /**
+     * <pre>
+     * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+     * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+     * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+     * </pre>
+     *
+     * <code>bool vapid = 6 [json_name = "vapid"];</code>
+     * @param value The vapid to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVapid(boolean value) {
+      copyOnWrite();
+      instance.setVapid(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+     * its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+     * ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+     * </pre>
+     *
+     * <code>bool vapid = 6 [json_name = "vapid"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVapid() {
+      copyOnWrite();
+      instance.clearVapid();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RegisterPushRequest)
   }
   @java.lang.Override
@@ -935,10 +1025,11 @@ public  final class RegisterPushRequest extends
             "p256Dh_",
             "auth_",
             "events_",
+            "vapid_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u021a";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u021a\u0006\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

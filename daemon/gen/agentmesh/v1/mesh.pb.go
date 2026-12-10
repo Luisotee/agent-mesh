@@ -297,8 +297,11 @@ type HelloResponse struct {
 	// build. `update_available` is true when this host may install it.
 	LatestVersion   string `protobuf:"bytes,13,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
 	UpdateAvailable bool   `protobuf:"varint,14,opt,name=update_available,json=updateAvailable,proto3" json:"update_available,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+	// (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+	VapidPublicKey string `protobuf:"bytes,15,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *HelloResponse) Reset() {
@@ -427,6 +430,13 @@ func (x *HelloResponse) GetUpdateAvailable() bool {
 		return x.UpdateAvailable
 	}
 	return false
+}
+
+func (x *HelloResponse) GetVapidPublicKey() string {
+	if x != nil {
+		return x.VapidPublicKey
+	}
+	return ""
 }
 
 type UpdateDaemonRequest struct {
@@ -9274,7 +9284,11 @@ type RegisterPushRequest struct {
 	// Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
 	// UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
 	// neither checked nor kept.
-	Events        []string `protobuf:"bytes,5,rep,name=events,proto3" json:"events,omitempty"`
+	Events []string `protobuf:"bytes,5,rep,name=events,proto3" json:"events,omitempty"`
+	// The endpoint is a browser's `PushSubscription` (a push service of Google, Apple or Mozilla): the host signs its pushes with
+	// its VAPID key (RFC 8292), the key the page subscribed with (`HelloResponse.vapid_public_key`). Not for a UnifiedPush endpoint:
+	// ntfy reads an `Authorization` header as its own login. Refused by a host with no VAPID key.
+	Vapid         bool `protobuf:"varint,6,opt,name=vapid,proto3" json:"vapid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9342,6 +9356,13 @@ func (x *RegisterPushRequest) GetEvents() []string {
 		return x.Events
 	}
 	return nil
+}
+
+func (x *RegisterPushRequest) GetVapid() bool {
+	if x != nil {
+		return x.Vapid
+	}
+	return false
 }
 
 type RegisterPushResponse struct {
@@ -14135,7 +14156,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x17agentmesh/v1/mesh.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\x1a\x16agentmesh/v1/ask.proto\x1a\x17agentmesh/v1/bugs.proto\x1a\x17agentmesh/v1/chat.proto\x1a\x1bagentmesh/v1/commands.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x1bagentmesh/v1/guidance.proto\x1a\x1cagentmesh/v1/knowledge.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x19agentmesh/v1/plugin.proto\x1a\x15agentmesh/v1/pr.proto\x1a\x19agentmesh/v1/report.proto\x1a\x1bagentmesh/v1/schedule.proto\x1a\x1aagentmesh/v1/secrets.proto\x1a\x18agentmesh/v1/tools.proto\x1a\x18agentmesh/v1/types.proto\x1a\x18agentmesh/v1/voice.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\fHelloRequest\x12\x16\n" +
 	"\x06client\x18\x01 \x01(\tR\x06client\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\x95\x04\n" +
+	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xbf\x04\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -14154,7 +14175,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\trelay_tcp\x18\v \x01(\tR\brelayTcp\x12\x1a\n" +
 	"\bwarnings\x18\f \x03(\tR\bwarnings\x12%\n" +
 	"\x0elatest_version\x18\r \x01(\tR\rlatestVersion\x12)\n" +
-	"\x10update_available\x18\x0e \x01(\bR\x0fupdateAvailable\"p\n" +
+	"\x10update_available\x18\x0e \x01(\bR\x0fupdateAvailable\x12(\n" +
+	"\x10vapid_public_key\x18\x0f \x01(\tR\x0evapidPublicKey\"p\n" +
 	"\x13UpdateDaemonRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05check\x18\x02 \x01(\bR\x05check\x12\x14\n" +
@@ -14778,13 +14800,14 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x11RevokeSelfRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\"B\n" +
 	"\x12RevokeSelfResponse\x12,\n" +
-	"\x06device\x18\x01 \x01(\v2\x14.agentmesh.v1.DeviceR\x06device\"\xa4\x01\n" +
+	"\x06device\x18\x01 \x01(\v2\x14.agentmesh.v1.DeviceR\x06device\"\xba\x01\n" +
 	"\x13RegisterPushRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1a\n" +
 	"\bendpoint\x18\x02 \x01(\tR\bendpoint\x12\x16\n" +
 	"\x06p256dh\x18\x03 \x01(\tR\x06p256dh\x12\x12\n" +
 	"\x04auth\x18\x04 \x01(\tR\x04auth\x12\x16\n" +
-	"\x06events\x18\x05 \x03(\tR\x06events\"Z\n" +
+	"\x06events\x18\x05 \x03(\tR\x06events\x12\x14\n" +
+	"\x05vapid\x18\x06 \x01(\bR\x05vapid\"Z\n" +
 	"\x14RegisterPushResponse\x12B\n" +
 	"\fregistration\x18\x01 \x01(\v2\x1e.agentmesh.v1.PushRegistrationR\fregistration\"c\n" +
 	"\x15UnregisterPushRequest\x12-\n" +

@@ -285,6 +285,15 @@ func (p *pusher) pushMessage(reg store.PushRecord, pl pushPayload, urgent bool) 
 		return webpush.Message{}, err
 	}
 	m := webpush.Message{Body: body, TTL: pushTTL, Urgency: "normal"}
+	if reg.Vapid {
+		// A browser's push service wants the host's VAPID header; ntfy and the other UnifiedPush endpoints must not get one.
+		if p.d.vapid == nil {
+			return webpush.Message{}, errors.New("this host has no VAPID key")
+		}
+		if m.Authorization, err = p.d.vapid.Authorization(reg.Endpoint, p.d.now()); err != nil {
+			return webpush.Message{}, err
+		}
+	}
 	if urgent {
 		m.Urgency = "high"
 	}
@@ -516,6 +525,9 @@ func (d *Daemon) RegisterPush(ctx context.Context, req *connect.Request[v1.Regis
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if req.Msg.Vapid && d.vapid == nil {
+		return nil, invalid("this host has no VAPID key, so it cannot push to a browser (see its log)")
+	}
 	out := &v1.RegisterPushResponse{}
 	rekeyed := false
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRegisterPushProcedure, out, func(t *store.Tx) error {
@@ -523,8 +535,8 @@ func (d *Daemon) RegisterPush(ctx context.Context, req *connect.Request[v1.Regis
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
-		rekeyed = err == nil && old.Endpoint == endpoint && (!bytes.Equal(old.P256dh, pub) || !bytes.Equal(old.Auth, secret))
-		if err := t.PutPush(device, endpoint, pub, secret, nil); err != nil {
+		rekeyed = err == nil && old.Endpoint == endpoint && (!bytes.Equal(old.P256dh, pub) || !bytes.Equal(old.Auth, secret) || old.Vapid != req.Msg.Vapid)
+		if err := t.PutPush(device, endpoint, pub, secret, nil, req.Msg.Vapid); err != nil {
 			return err
 		}
 		reg, err := t.Push(device)

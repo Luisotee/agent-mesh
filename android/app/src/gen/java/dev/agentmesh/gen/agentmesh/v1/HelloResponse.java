@@ -24,6 +24,7 @@ public  final class HelloResponse extends
     relayTcp_ = "";
     warnings_ = emptyProtobufList();
     latestVersion_ = "";
+    vapidPublicKey_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1026,6 +1027,78 @@ public  final class HelloResponse extends
   private void clearUpdateAvailable() {
 
     updateAvailable_ = false;
+  }
+
+  public static final int VAPID_PUBLIC_KEY_FIELD_NUMBER = 15;
+  private java.lang.String vapidPublicKey_;
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @return The vapidPublicKey.
+   */
+  @java.lang.Override
+  public java.lang.String getVapidPublicKey() {
+    return vapidPublicKey_;
+  }
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @return The bytes for vapidPublicKey.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getVapidPublicKeyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(vapidPublicKey_);
+  }
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @param value The vapidPublicKey to set.
+   */
+  private void setVapidPublicKey(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    vapidPublicKey_ = value;
+  }
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   */
+  private void clearVapidPublicKey() {
+
+    vapidPublicKey_ = getDefaultInstance().getVapidPublicKey();
+  }
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @param value The bytes for vapidPublicKey to set.
+   */
+  private void setVapidPublicKeyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    vapidPublicKey_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -2149,6 +2222,80 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+     * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+     * </pre>
+     *
+     * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+     * @return The vapidPublicKey.
+     */
+    @java.lang.Override
+    public java.lang.String getVapidPublicKey() {
+      return instance.getVapidPublicKey();
+    }
+    /**
+     * <pre>
+     * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+     * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+     * </pre>
+     *
+     * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+     * @return The bytes for vapidPublicKey.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getVapidPublicKeyBytes() {
+      return instance.getVapidPublicKeyBytes();
+    }
+    /**
+     * <pre>
+     * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+     * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+     * </pre>
+     *
+     * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+     * @param value The vapidPublicKey to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVapidPublicKey(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setVapidPublicKey(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+     * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+     * </pre>
+     *
+     * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVapidPublicKey() {
+      copyOnWrite();
+      instance.clearVapidPublicKey();
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+     * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+     * </pre>
+     *
+     * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+     * @param value The bytes for vapidPublicKey to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVapidPublicKeyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setVapidPublicKeyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -2180,11 +2327,12 @@ public  final class HelloResponse extends
             "warnings_",
             "latestVersion_",
             "updateAvailable_",
+            "vapidPublicKey_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
-              "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007";
+              "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

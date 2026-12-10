@@ -305,4 +305,26 @@ public interface HelloResponseOrBuilder extends
    * @return The updateAvailable.
    */
   boolean getUpdateAvailable();
+
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @return The vapidPublicKey.
+   */
+  java.lang.String getVapidPublicKey();
+  /**
+   * <pre>
+   * The host's VAPID public key (the uncompressed P-256 point, base64url): what a browser subscribes to web push with
+   * (`applicationServerKey`). Empty when the host has none (its key could not be made or read).
+   * </pre>
+   *
+   * <code>string vapid_public_key = 15 [json_name = "vapidPublicKey"];</code>
+   * @return The bytes for vapidPublicKey.
+   */
+  com.google.protobuf.ByteString
+      getVapidPublicKeyBytes();
 }

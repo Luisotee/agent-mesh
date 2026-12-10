@@ -1,7 +1,8 @@
 // Package webpush sends a WebPush message (RFC 8030) encrypted for one subscription (RFC 8291, `aes128gcm`
 // content coding of RFC 8188): what a UnifiedPush endpoint (ntfy, or any distributor) takes. Only the standard
-// library's crypto is used; RFC 8291's own test vector pins it. No VAPID (RFC 8292): ntfy doesn't require it, and a
-// push not encrypted with the device's keys fails to decrypt on the phone, which drops it.
+// library's crypto is used; RFC 8291's own test vector pins it. VAPID (RFC 8292) is for a browser's push service only
+// (vapid.go): ntfy doesn't require it and reads an Authorization header as its own login, so a UnifiedPush endpoint is
+// sent none. A push not encrypted with the device's keys fails to decrypt on the phone, which drops it.
 package webpush
 
 import (
@@ -250,6 +251,9 @@ type Message struct {
 	// Topic, when set, replaces a message with the same topic still waiting at the push service (at most 32
 	// characters of the base64url alphabet).
 	Topic string
+	// Authorization is the VAPID header of a push to a browser's push service (`VAPID.Authorization`); empty for a
+	// UnifiedPush endpoint, where ntfy reads that header as its own login.
+	Authorization string
 }
 
 // NewClient is the HTTP client for pushes: a 15 s timeout, no redirects (a push goes only where the endpoint
@@ -365,6 +369,9 @@ func Post(ctx context.Context, client *http.Client, endpoint string, m Message) 
 	}
 	if m.Topic != "" {
 		req.Header.Set("Topic", m.Topic)
+	}
+	if m.Authorization != "" {
+		req.Header.Set("Authorization", m.Authorization)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
