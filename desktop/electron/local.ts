@@ -19,6 +19,8 @@ import { Dialer } from './route.js'
 export interface RunResult {
   code: number
   stdout: Buffer
+  /** What the program wrote to stderr: a failing installer's reason is here, not on stdout. */
+  stderr?: Buffer
 }
 
 export interface LocalDeps {
@@ -50,9 +52,9 @@ export function realDeps(): LocalDeps {
     hostname: os.hostname(),
     run: (file, args, stdin, timeoutMs = 30_000) =>
       new Promise((resolve) => {
-        const child = execFile(file, args, { encoding: 'buffer', timeout: timeoutMs, maxBuffer: 4 << 20, windowsHide: true }, (err, stdout) => {
+        const child = execFile(file, args, { encoding: 'buffer', timeout: timeoutMs, maxBuffer: 4 << 20, windowsHide: true }, (err, stdout, stderr) => {
           const code = err ? (typeof (err as NodeJS.ErrnoException & { code?: unknown }).code === 'number' ? ((err as unknown as { code: number }).code) : -1) : 0
-          resolve({ code, stdout: stdout ?? Buffer.alloc(0) })
+          resolve({ code, stdout: stdout ?? Buffer.alloc(0), stderr: stderr ?? Buffer.alloc(0) })
         })
         // A program that exits before it reads its script (or never starts) must not become an uncaught EPIPE.
         child.stdin?.on('error', () => {})

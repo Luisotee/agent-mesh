@@ -208,7 +208,6 @@ private fun Routed(
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
     // a full-window layer on the first frame of every push (happy measured 10-18 ms). Still under reduced motion.
     val reduced = LocalReducedMotion.current
-    val scope = rememberCoroutineScope()
     val ms = 280
     val ease = androidx.compose.animation.core.FastOutSlowInEasing
     // Another agent opened from an agent's strip or details is the same screen with other contents: it doesn't slide.
@@ -239,16 +238,15 @@ private fun Routed(
                 null, onBack = { nav.popBackStack() },
                 // A fresh install's first host: go straight to its setup chat, once the new connection has answered. The
                 // pairing can be slow to reach a host, so give up quietly to Home (the drawer's Setup row is still there).
+                // Suspend into PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
                 onPaired = { hostId ->
                     if (container.hosts.hosts.value.size != 1) {
                         nav.popBackStack(Routes.HOME, inclusive = false)
                     } else {
-                        scope.launch {
-                            val rt = withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
-                            if (rt == null || !rt.awaitReady()) {
-                                nav.popBackStack(Routes.HOME, inclusive = false)
-                                return@launch
-                            }
+                        val rt = withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
+                        if (rt == null || !rt.awaitReady()) {
+                            nav.popBackStack(Routes.HOME, inclusive = false)
+                        } else {
                             try {
                                 val agent = rt.startSetup()
                                 nav.popBackStack(Routes.HOME, inclusive = false)

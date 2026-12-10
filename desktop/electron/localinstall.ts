@@ -14,6 +14,9 @@ import { RELEASES_URL, parseMinisignKey, sha256File, sumFor, verifyMinisign } fr
 /** The most a release archive may be: today's are tens of MB. */
 const MAX_ARCHIVE = 256 << 20
 
+/** What a program said, stderr included: install.sh and tar write their reasons there. */
+const said = (r: { stdout: Buffer; stderr?: Buffer }) => `${r.stdout.toString('utf8')}${r.stderr?.toString('utf8') ?? ''}`.trim()
+
 export interface InstallDeps {
   platform: NodeJS.Platform
   arch: string
@@ -21,7 +24,7 @@ export interface InstallDeps {
   pubkey: () => Promise<string>
   fetchBytes: (url: string, maxBytes: number) => Promise<Uint8Array>
   fetchJson: (url: string) => Promise<unknown>
-  run: (file: string, args: string[], timeoutMs?: number) => Promise<{ code: number; stdout: Buffer }>
+  run: (file: string, args: string[], timeoutMs?: number) => Promise<{ code: number; stdout: Buffer; stderr?: Buffer }>
   log: (message: string) => void
   tempDir?: string
 }
@@ -61,17 +64,14 @@ export async function installDaemon(d: InstallDeps): Promise<void> {
     await writeFile(archive, await d.fetchBytes(`${base}/${name}`, MAX_ARCHIVE))
     if ((await sha256File(archive)) !== want) throw new Error(`the downloaded ${name} is not the signed one`)
     const untar = await d.run('tar', ['-xzf', archive, '-C', stage], 120_000)
-    if (untar.code !== 0) throw new Error('the release archive could not be unpacked')
+    if (untar.code !== 0) throw new Error(`the release archive could not be unpacked: ${said(untar) || `exit ${untar.code}`}`)
     const tree = path.join(stage, name.replace(/\.tar\.gz$/, ''))
     // Newer archives know --versioned (releases/<name> + current); an older one takes the installer as it shipped.
     const script = path.join(tree, 'install.sh')
     const args = [script]
     if ((await readFile(script, 'utf8')).includes('--versioned')) args.push('--versioned')
     const installed = await d.run('bash', args, 120_000)
-    if (installed.code !== 0) {
-      const said = installed.stdout.toString('utf8').trim()
-      throw new Error(`install.sh failed: ${said || `exit ${installed.code}`}`)
-    }
+    if (installed.code !== 0) throw new Error(`install.sh failed: ${said(installed) || `exit ${installed.code}`}`)
     d.log(`installed agent-mesh ${latest.version}`)
   } finally {
     await rm(stage, { recursive: true, force: true })
