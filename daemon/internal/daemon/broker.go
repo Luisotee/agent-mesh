@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -332,7 +333,7 @@ func writeInputs(dir string, inputs []*v1.SecretInput) error {
 	var total int
 	for _, in := range inputs {
 		name := strings.TrimSpace(in.GetName())
-		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
+		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") || strings.ContainsFunc(name, unicode.IsControl) {
 			return invalid("an input file needs a base name of its own, not %q", in.GetName())
 		}
 		if seen[name] {
