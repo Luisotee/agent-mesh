@@ -46,8 +46,6 @@ type goWatched struct {
 	Monthly  map[string]any `json:"monthly,omitempty"`
 	Training bool           `json:"training"`
 	ZDR      bool           `json:"zdr"`
-	Limited  bool           `json:"limited_regions,omitempty"`
-	Featured bool           `json:"featured,omitempty"`
 	Peak     string         `json:"peak,omitempty"`
 }
 
@@ -103,11 +101,9 @@ func parseGoCatalog(body []byte) (map[string]goWatched, error) {
 				} `json:"multipliers"`
 			} `json:"cost"`
 			Go struct {
-				MonthlyUsage   map[string]any `json:"monthly_usage"`
-				Training       bool           `json:"training"`
-				ZDR            bool           `json:"zdr"`
-				LimitedRegions bool           `json:"limited_regions"`
-				Featured       bool           `json:"featured"`
+				MonthlyUsage map[string]any `json:"monthly_usage"`
+				Training     bool           `json:"training"`
+				ZDR          bool           `json:"zdr"`
 			} `json:"go"`
 		} `json:"data"`
 	}
@@ -123,7 +119,6 @@ func parseGoCatalog(body []byte) (map[string]goWatched, error) {
 			In: m.Cost.Text.Input.Price, Out: m.Cost.Text.Output.Price,
 			Context: m.Limit.Context, Output: m.Limit.Output,
 			Monthly: m.Go.MonthlyUsage, Training: m.Go.Training, ZDR: m.Go.ZDR,
-			Limited: m.Go.LimitedRegions, Featured: m.Go.Featured,
 		}
 		if m.Cost.Text.Input.Cache != nil && m.Cost.Text.Input.Cache.Read != nil {
 			w.Cache = *m.Cost.Text.Input.Cache.Read
@@ -308,11 +303,17 @@ func diffGoWatch(named map[string]bool, prev, next goWatchSnapshot) (lines []str
 			}
 		default:
 			before := len(lines)
-			if p.In != n.In || p.Out != n.Out || p.Cache != n.Cache || p.HasCache != n.HasCache {
+			if p.In != n.In || p.Out != n.Out {
 				lines = append(lines, fmt.Sprintf("%s price %.4g/%.4g to %.4g/%.4g per 1M", short, p.In, p.Out, n.In, n.Out))
 			}
-			if p.Context != n.Context || p.Output != n.Output || !monthlyEqual(p.Monthly, n.Monthly) {
+			if p.Cache != n.Cache || p.HasCache != n.HasCache {
+				lines = append(lines, fmt.Sprintf("%s cache price %.4g to %.4g per 1M", short, p.Cache, n.Cache))
+			}
+			if p.Context != n.Context || p.Output != n.Output {
 				lines = append(lines, fmt.Sprintf("%s cap changed (context %d to %d, output %d to %d)", short, p.Context, n.Context, p.Output, n.Output))
+			}
+			if !monthlyEqual(p.Monthly, n.Monthly) {
+				lines = append(lines, fmt.Sprintf("%s monthly usage changed", short))
 			}
 			if p.Peak != n.Peak {
 				lines = append(lines, fmt.Sprintf("%s peak schedule changed", short))
@@ -360,11 +361,13 @@ func sortedGoKeys(a, b map[string]goWatched) []string {
 
 // mergeGoCatalog refreshes the in-memory prices and windows from the Go catalog,
 // so openCodePrice and the cheaper-than-DeepSeek allow-list follow the catalog
-// even when the OpenCode listing is stale. The snapshot on disk stays the diff's
-// source.
+// even when the OpenCode listing is stale. The reading is also kept as the
+// overlay `warmOpenCodeModels` re-applies after every listing refresh, and the
+// snapshot on disk stays the diff's source.
 func (d *Daemon) mergeGoCatalog(models map[string]goWatched) {
 	d.rt.openCode.mu.Lock()
 	defer d.rt.openCode.mu.Unlock()
+	d.rt.openCode.goCatalog = models
 	if d.rt.openCode.prices == nil {
 		d.rt.openCode.prices = map[string]goPrice{}
 	}
@@ -407,6 +410,7 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 	d.warmOpenCodeModels(ctx, opencode.Kind)
 	d.rt.openCode.mu.Lock()
 	free := append([]string(nil), d.rt.openCode.freeModels...)
+	warmErr := d.rt.openCode.lastWarmErr
 	d.rt.openCode.mu.Unlock()
 
 	body, err := d.fetchGoCatalog(ctx)
@@ -422,6 +426,11 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 	d.mergeGoCatalog(models)
 	path := d.paths.GoModels()
 	prev := loadGoWatchSnapshot(path)
+	if warmErr != "" {
+		// The listing failed: in-memory free models are stale, so keep the
+		// snapshot's rather than crying that every free promo ended.
+		free = append([]string(nil), prev.Free...)
+	}
 	next := goWatchSnapshot{At: d.nowTime().Unix(), Models: models, Free: free}
 	r := d.store.Read(ctx)
 	if len(prev.Models) == 0 && len(prev.Free) == 0 {

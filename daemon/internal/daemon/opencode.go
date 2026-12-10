@@ -73,7 +73,10 @@ type openCodeRuntime struct {
 	prices map[string]goPrice
 	// windows is each listed model's context window (`opencode.ModelInfo.Limit.Context`): a Claude agent on a Go
 	// model gets it as its window. nil until a listing was read.
-	windows      map[string]int
+	windows map[string]int
+	// goCatalog is the Go model watch's (gowatch.go) last good catalog reading, overlaid on prices and windows
+	// after every listing refresh, so pricing follows the catalog even when the OpenCode listing is stale.
+	goCatalog    map[string]goWatched
 	lastWarmFail time.Time
 	lastWarmErr  string
 }
@@ -185,6 +188,12 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 		}
 		d.rt.openCode.prices = prices
 		d.rt.openCode.windows = windows
+		for m, w := range d.rt.openCode.goCatalog {
+			d.rt.openCode.prices[m] = goPrice{in: w.In, out: w.Out, cacheRead: w.Cache, hasCache: w.HasCache}
+			if w.Context > 0 {
+				d.rt.openCode.windows[m] = w.Context
+			}
+		}
 		if len(listing) > 0 { // an empty listing keeps the last good one
 			d.rt.openCode.listed = make(map[string]bool, len(listing))
 			for m := range listing {
@@ -192,13 +201,15 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 			}
 		}
 	}
-	if err != nil || len(expanded) == 0 {
+	if err != nil {
 		d.rt.openCode.lastWarmFail = d.nowTime()
-		if err != nil {
-			d.rt.openCode.lastWarmErr = err.Error()
-		} else {
-			d.rt.openCode.lastWarmErr = "no free models returned"
-		}
+		d.rt.openCode.lastWarmErr = err.Error()
+		return
+	}
+	if len(expanded) == 0 { // the listing succeeded with no free models: the last free promo ended
+		d.rt.openCode.freeModels = nil
+		d.rt.openCode.lastWarmFail = time.Time{}
+		d.rt.openCode.lastWarmErr = ""
 		return
 	}
 	d.rt.openCode.freeModels = expanded
