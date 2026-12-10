@@ -20,7 +20,7 @@
   </picture>
 </p>
 
-**The agents run on their own.** An agent in each repo writes a plan; the lead approves it (or you can, or have plans wait in a project's autonomy setting), then the same conversation builds it, runs the repo's checks and opens a PR another agent reviews.
+**The agents run on their own.** An agent in each repo writes a plan; the lead approves it (or you can, or have plans wait in a project's autonomy setting), then the same conversation builds it, runs the checks and opens a PR another agent reviews.
 
 <img src="docs/media/feature-plan.jpg" alt="A plan with findings, steps and done-when, Approve and Request changes" width="100%">
 
@@ -46,7 +46,7 @@ Each line links to its doc.
 - **Agents inside your repos.** `/delegate` hands a repo's part of a change, or a question, to an agent running in that repo with its own rules, hooks and skills: [guide](docs/guide.md#ways-to-use-it).
 - **Plan first, then build.** Nothing is edited until the plan is approved, by the lead or, if you choose, by you: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
 - **Reviews by other vendors.** One reviewer per PR, a relay of three model families for a risky one: [reviews](docs/guide.md#reviews-from-several-vendors).
-- **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go from you: [backlog](docs/guide.md#work-through-a-backlog).
+- **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code, Antigravity (`agy`) or OpenCode session into a run's lead: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Super projects.** Group several repos into one tree with one agent across them, loading each repo's rules, skills and subagents where the CLI can: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
@@ -67,7 +67,7 @@ Each line links to its doc.
 - **Servers managed for you.** A knowledge store of hosts, notes and sealed secrets; `mesh ssh` signs without agents seeing a key; `/server-audit` ranks and proposes fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
 - **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run on one host starts workers on another: [machines](docs/guide.md#more-than-one-machine).
 - **Works the moment you install.** A hosted relay carries your phones, desktop and the web client with no server of yours: encrypted, nothing stored, short logs ([privacy](docs/relay-privacy.md); turn it off or [self-host](docs/self-hosting.md) it).
-- **Disk housekeeping.** Idle worktrees, dependency folders and temp folders are removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
+- **Disk housekeeping.** Idle worktrees, dependency and temp folders are removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
 - **A daemon that updates itself.** A released host checks for a signed release and installs it at a quiet hour, only when no agent is working, rolling back if it doesn't come back; `mesh update` does it now: [updates](daemon/README.md#updates).
 - **Learn from peers.** `/find-peers` finds projects like yours, `/harvest-peers` asks them all for ideas and bugs: [peers](docs/guide.md#learn-from-projects-like-yours).
 
@@ -102,18 +102,18 @@ For the others, ✅ was found in the project's repo and ❌ was not (December 20
 
 ## Install
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Download from the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) (v0.2.0):
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Download from the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest):
 
 | You want | Download |
 |---|---|
 | The daemon, the `mesh` CLI and the skills | `agent-mesh_v0.2.0_linux_amd64.tar.gz` (x86-64) or `_linux_arm64.tar.gz` (ARM); `_darwin_amd64.tar.gz` or `_darwin_arm64.tar.gz` for macOS; `_windows_amd64.zip` or `_windows_arm64.zip` (native: `bin\mesh.exe service install`) |
-| The desktop app | Linux: `agent-mesh-desktop_0.2.0_amd64.deb` or `agent-mesh-0.2.0.AppImage`. macOS: `agent-mesh-0.2.0-mac-arm64.zip` (Apple Silicon) or `-mac-x64.zip`. Windows: `agent-mesh-Setup-0.2.0.exe` (not code-signed: SmartScreen warns once) |
+| The desktop app | Linux: `agent-mesh-desktop_0.2.0_amd64.deb` or `agent-mesh-0.2.0.AppImage`. macOS: `agent-mesh-0.2.0-mac-arm64.zip` (Apple Silicon) or `-mac-x64.zip` (ad-hoc signed: approve once, no self-update; [macOS](docs/install.md#macos)). Windows: `agent-mesh-Setup-0.2.0.exe` (not code-signed: SmartScreen warns once) |
 | The Android app | `agent-mesh_v0.2.0_android.apk` (from the release, not Google Play) |
 
-You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for pull requests: [what it is for](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
+You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
 
 > [!WARNING]
-> Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held only by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
+> Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
 
 **1. Install the daemon** with the Windows installer, in a Linux or macOS terminal, or in WSL ([turn systemd on there first](docs/install.md#windows-wsl)). Windows: the installer sets up a native daemon itself, no WSL ([Windows](docs/install.md#windows)). It needs systemd user services (macOS: [launchd](docs/install.md#macos)) and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian/Ubuntu; others there):
 
@@ -126,9 +126,9 @@ curl -fsSLO $B/agent-mesh_${V}_${OS}_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256S
 bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
-It verifies the signature and checksum, installs into a versioned folder, starts the daemon and links `mesh` ([what is signed](docs/releases.md)). A release install updates itself from signed releases at a quiet hour (`mesh update` does it now). From a checkout: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it: `mesh hello` prints the version, and `systemctl --user is-active agent-mesh` says `active` ([if not](docs/install.md#check-that-it-works)).
+It verifies the signature and checksum, installs into a versioned folder, starts the daemon and links `mesh` ([what is signed](docs/releases.md)). A release install updates itself from signed releases at a quiet hour (`mesh update` now). From a checkout: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it: `mesh hello` prints the version, and `systemctl --user is-active agent-mesh` says `active` ([if not](docs/install.md#check-that-it-works)).
 
-**2. Open the desktop app or the web client** (optional; the CLI works without them). The app finds the daemon, and a [setup agent](docs/install.md#first-run-the-setup-agent) adapts the settings to your agent CLIs. In a browser, open [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) and sign in with the code the app shows or `mesh pair-browser` prints. Phone: `mesh pair`, then scan the code. Without the app, set your repos: `mesh set --key repos.dir --value '["~/projects"]'`.
+**2. Open the desktop app or the web client** (optional; the CLI works alone). The app finds the daemon; a [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. In a browser, open [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) and sign in with the code the app shows or `mesh pair-browser` prints. Phone: `mesh pair`, then scan the code. Without the app, set your repos: `mesh set --key repos.dir --value '["~/projects"]'`.
 
 **3. Delegate once.** From a Claude Code, Antigravity or OpenCode session in one repo, ask another: `/delegate how does shop-api compute restockedAt, and is it ever null?` A read-only agent answers. [First delegate](docs/install.md#your-first-delegate).
 
