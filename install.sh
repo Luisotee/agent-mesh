@@ -324,13 +324,13 @@ PY
 launchd_install() { # launchd_install <plist source folder>: the two LaunchAgents, then (re)start meshd
   local src="$1" label uid plist
   uid="$(id -u)"
-  mkdir -p "$LAUNCH_DIR" "$LAUNCH_LOGS"
+  mkdir -p "$LAUNCH_DIR" "$LAUNCH_LOGS" || return 1
   for label in "${LAUNCH_LABELS[@]}"; do
     plist="$LAUNCH_DIR/$label.plist"
     launchd_render "$src/$label.plist" "$plist.new" \
       || { echo "install.sh: python3 is needed to write the LaunchAgent plists; nothing was started" >&2; rm -f "$plist.new"; return 1; }
     if [[ "$label" == dev.agentmesh.term ]]; then same "$plist.new" "$plist" || TERM_CHANGED=1; fi
-    mv -f "$plist.new" "$plist"
+    mv -f "$plist.new" "$plist" || return 1
     echo "installed $plist"
   done
   if has launchctl; then
@@ -341,7 +341,10 @@ launchd_install() { # launchd_install <plist source folder>: the two LaunchAgent
     launchctl print "gui/$uid/dev.agentmesh.term" >/dev/null 2>&1 \
       || launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.term.plist" 2>/dev/null || true
     launchctl bootout "gui/$uid/dev.agentmesh.meshd" >/dev/null 2>&1 || true
-    if launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.meshd.plist"; then
+    # bootout can return before the label is free, and a bootstrap then fails with an I/O error: wait for it to go
+    for _ in 1 2 3 4 5 6 7 8 9 10; do launchctl print "gui/$uid/dev.agentmesh.meshd" >/dev/null 2>&1 || break; sleep 0.5; done
+    if launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.meshd.plist" 2>/dev/null \
+        || { sleep 1; launchctl bootstrap "gui/$uid" "$LAUNCH_DIR/dev.agentmesh.meshd.plist"; }; then
       echo "meshd is running (launchctl print gui/$uid/dev.agentmesh.meshd); its log is $LAUNCH_LOGS/meshd.log, its state ~/.local/state/agent-mesh-daemon"
     else
       echo "warning: launchctl could not load dev.agentmesh.meshd (no login session, e.g. over ssh?): the files are installed; load it with 'launchctl bootstrap gui/$uid $LAUNCH_DIR/dev.agentmesh.meshd.plist'" >&2

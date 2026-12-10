@@ -171,7 +171,7 @@ func readCwds() map[int]string {
 }
 
 // Table reads the processes of the host in one pass. One that exits mid-scan is skipped; one whose arguments
-// can't be read (another user's) is skipped too, as on Linux; one whose cwd isn't known has Cwd "".
+// can't be read (another user's: kern.procargs2 refuses it) is skipped too, where Linux lists it with no arguments; one whose cwd isn't known has Cwd "".
 func Table() ([]Info, error) {
 	all := allStats()
 	if all == nil {
