@@ -678,9 +678,11 @@ export function createAppModel(api: DesktopApi): AppModel {
       let started = false
       try {
         const role = plain ? AgentRole.ROOT : d.role === 'lead' ? AgentRole.ROOT : AgentRole.WORKER
+        // A paired host resolves a bare name in its own `repos.dir`; our absolute path is this host's.
+        const remote = d.role === 'worker' ? send.host : undefined
         const res = await spawnAgent(h.client, {
           runId,
-          repo: d.repo,
+          repo: remote && d.repo ? repoName(d.repo) : d.repo,
           group: d.group || undefined,
           slug: plain ? kind : d.role === 'lead' ? 'lead' : slugOf(text, 'worker'),
           role,
@@ -692,6 +694,7 @@ export function createAppModel(api: DesktopApi): AppModel {
           plain,
           base: send.base,
           launch: send.launch,
+          host: remote,
         })
         if (!res.agent) throw new Error('the host started no agent')
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.

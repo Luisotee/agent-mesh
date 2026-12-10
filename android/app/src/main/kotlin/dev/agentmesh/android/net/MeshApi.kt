@@ -29,6 +29,8 @@ import dev.agentmesh.gen.agentmesh.v1.DecidePermissionRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
 import dev.agentmesh.gen.agentmesh.v1.GetPromptSuggestionRequest
+import dev.agentmesh.gen.agentmesh.v1.Host
+import dev.agentmesh.gen.agentmesh.v1.ListHostsRequest
 import dev.agentmesh.gen.agentmesh.v1.InstallPluginRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
@@ -165,7 +167,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
  * same registry.
  */
 val UI_ACTIONS = listOf(
-    "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
+    "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
@@ -194,11 +196,14 @@ interface TerminalSocket {
     fun close()
 }
 
-/** What a draft chat's first message starts: SpawnAgent's fields as the apps choose them. [launch] null is unset (the host's own), empty is none. */
+/**
+ * What a draft chat's first message starts: SpawnAgent's fields as the apps choose them. [launch] null is unset (the host's own),
+ * empty is none. [host] is a paired host's name or id: the worker runs there, in a guest run this run leads.
+ */
 data class SpawnSpec(
     val runId: String, val repo: String, val slug: String, val role: AgentRole, val kind: String,
     val tier: String = "", val model: String = "", val effort: String = "", val task: String = "", val profile: String = "",
-    val plain: Boolean = false, val base: String = "", val launch: List<String>? = null, val group: String = "",
+    val plain: Boolean = false, val base: String = "", val launch: List<String>? = null, val group: String = "", val host: String = "",
 )
 
 /** The calls themselves, so a test can stand in for a host. [ConnectMeshApi] is the real one. */
@@ -252,6 +257,9 @@ interface MeshApi {
 
     /** The host's agent profiles: the built-in tiers, the user's and plugins'. */
     suspend fun listProfiles(): List<Profile> = emptyList()
+
+    /** The hosts paired to this one, newest first (a phone picks where a worker runs). */
+    suspend fun listHosts(): List<Host> = emptyList()
     suspend fun setSetting(key: String, value: Value): Setting
     suspend fun resetSetting(key: String): Setting
 
@@ -599,6 +607,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listProfiles(): List<Profile> =
         service.listProfiles(ListProfilesRequest.newBuilder().build()).ok().profilesList
 
+    override suspend fun listHosts(): List<Host> =
+        service.listHosts(ListHostsRequest.newBuilder().build()).ok().hostsList
+
     override suspend fun setSetting(key: String, value: Value): Setting =
         service.setSetting(SetSettingRequest.newBuilder().setMeta(newMeta()).setKey(key).setValue(value).build()).ok().setting
 
@@ -747,7 +758,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun spawn(s: SpawnSpec): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
-                .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group)
+                .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group).setHost(s.host)
                 .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }.build(),
         ).ok()
 

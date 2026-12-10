@@ -58,6 +58,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Agent.exit_code":                          "Set once it exited.",
 	"agentmesh.v1.Agent.had_turn":                           "Its CLI has run a turn (the agent was WORKING once): a conversation exists to resume, so a reopen that finds the CLI's record of it gone (Claude Code deletes old transcripts) lost its context, where one before the first turn lost nothing.",
 	"agentmesh.v1.Agent.host_id":                            "The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a local agent.",
+	"agentmesh.v1.Agent.host_name":                          "The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is known here, `Host.name`); empty for an agent that runs on this host. The apps show it as \"on <host_name>\".",
 	"agentmesh.v1.Agent.items":                              "The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.",
 	"agentmesh.v1.Agent.kind":                               "The CLI adapter's kind, such as \"claude\".",
 	"agentmesh.v1.Agent.language":                           "The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's `transcribe.dictation_language` (`SetLanguage`).",

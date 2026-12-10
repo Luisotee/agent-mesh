@@ -256,6 +256,9 @@ message Agent {
   string asker_role = 62;
   // The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
   int32 items = 63;
+  // The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+  // known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on <host_name>".
+  string host_name = 64;
 }
 
 // One arm of a measurement an agent is in.

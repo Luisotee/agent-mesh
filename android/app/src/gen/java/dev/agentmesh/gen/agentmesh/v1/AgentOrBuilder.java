@@ -1133,4 +1133,26 @@ public interface AgentOrBuilder extends
    * @return The items.
    */
   int getItems();
+
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @return The hostName.
+   */
+  java.lang.String getHostName();
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @return The bytes for hostName.
+   */
+  com.google.protobuf.ByteString
+      getHostNameBytes();
 }

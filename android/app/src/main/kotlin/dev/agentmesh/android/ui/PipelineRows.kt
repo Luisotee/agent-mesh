@@ -161,7 +161,7 @@ private fun PipelineRowItem(runtime: HostRuntime, row: PipelineRow, onOpen: (Str
                 Text(listOfNotNull("${b.done} of ${b.total}", b.current).joinToString(" · "), Modifier.weight(0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (agent != null) Text(modelLine(agent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (agent != null) Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

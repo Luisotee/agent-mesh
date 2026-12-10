@@ -52,6 +52,7 @@ public  final class Agent extends
     mcpConnectors_ = emptyProtobufList();
     trials_ = emptyProtobufList();
     askerRole_ = "";
+    hostName_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3978,6 +3979,78 @@ public  final class Agent extends
   private void clearItems() {
 
     items_ = 0;
+  }
+
+  public static final int HOST_NAME_FIELD_NUMBER = 64;
+  private java.lang.String hostName_;
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @return The hostName.
+   */
+  @java.lang.Override
+  public java.lang.String getHostName() {
+    return hostName_;
+  }
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @return The bytes for hostName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getHostNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(hostName_);
+  }
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @param value The hostName to set.
+   */
+  private void setHostName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    hostName_ = value;
+  }
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   */
+  private void clearHostName() {
+
+    hostName_ = getDefaultInstance().getHostName();
+  }
+  /**
+   * <pre>
+   * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+   * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+   * </pre>
+   *
+   * <code>string host_name = 64 [json_name = "hostName"];</code>
+   * @param value The bytes for hostName to set.
+   */
+  private void setHostNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    hostName_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -8137,6 +8210,80 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+     * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+     * </pre>
+     *
+     * <code>string host_name = 64 [json_name = "hostName"];</code>
+     * @return The hostName.
+     */
+    @java.lang.Override
+    public java.lang.String getHostName() {
+      return instance.getHostName();
+    }
+    /**
+     * <pre>
+     * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+     * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+     * </pre>
+     *
+     * <code>string host_name = 64 [json_name = "hostName"];</code>
+     * @return The bytes for hostName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHostNameBytes() {
+      return instance.getHostNameBytes();
+    }
+    /**
+     * <pre>
+     * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+     * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+     * </pre>
+     *
+     * <code>string host_name = 64 [json_name = "hostName"];</code>
+     * @param value The hostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setHostName(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+     * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+     * </pre>
+     *
+     * <code>string host_name = 64 [json_name = "hostName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHostName() {
+      copyOnWrite();
+      instance.clearHostName();
+      return this;
+    }
+    /**
+     * <pre>
+     * The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+     * known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on &lt;host_name&gt;".
+     * </pre>
+     *
+     * <code>string host_name = 64 [json_name = "hostName"];</code>
+     * @param value The bytes for hostName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setHostNameBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8218,16 +8365,17 @@ public  final class Agent extends
             dev.agentmesh.gen.agentmesh.v1.TrialArm.class,
             "askerRole_",
             "items_",
+            "hostName_",
           };
           java.lang.String info =
-              "\u0000?\u0000\u0001\u0001??\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000@\u0000\u0001\u0001@@\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

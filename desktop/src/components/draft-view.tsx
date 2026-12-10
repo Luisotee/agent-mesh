@@ -1,8 +1,8 @@
-import { ChevronDown, Send } from 'lucide-react'
+import { ChevronDown, Send, Server } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { setSetting } from '@/actions'
+import { listHosts, setSetting } from '@/actions'
 import { Button } from '@/components/ui/button'
-import { ActionMenu } from '@/components/ui/menu'
+import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
 import { cliKinds, cliName, hostClis } from '@/cli'
@@ -49,6 +49,17 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const [remember, setRemember] = useState(false)
   // Where in the repo the worktree starts: empty is its default branch.
   const [base, setBase] = useState('')
+  // The hosts paired to this one, a worker's "runs on" choices (empty: this host alone), and the one picked.
+  const [pool, setPool] = useState<Array<{ name: string; unreachable: boolean }>>([])
+  const [on, setOn] = useState('')
+  useEffect(() => {
+    if (draft?.role !== 'worker' || !synced) return
+    let live = true
+    listHosts(host.client).then((r) => live && setPool(r.hosts.filter((h) => h.name).map((h) => ({ name: h.name, unreachable: h.unreachable }))), () => {})
+    return () => {
+      live = false
+    }
+  }, [host.client, draft?.role, synced])
   // The language this chat's dictation uses; empty follows the run's (a worker's) or the host's default, and is set on the agent when it starts.
   const [language, setLanguage] = useState('')
   const hostLanguage = useHostState(host, (s) => (draft?.role === 'worker' && s.runs[draft.runId]?.language) || dictationDefault(s.settings))
@@ -67,7 +78,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
     setError('')
     try {
       if (remember && launch && draft.repo) await setSetting(host.client, 'launch.projects', withProjectLaunch(projectSetting, draft.repo, kind, launch))
-      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined, language: language || undefined })
+      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined, language: language || undefined, host: draft.role === 'worker' ? on || undefined : undefined })
       saveChoice(project, { kind, model, effort })
     } catch (e) {
       setError(refusal(e))
@@ -107,6 +118,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
             <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
+            {draft.role === 'worker' && pool.length > 0 && <HostPicker hosts={pool} value={on} onChange={setOn} disabled={busy} />}
             <LaunchOptions
               kind={kind}
               value={inForce}
@@ -176,6 +188,34 @@ function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffo
           <span data-testid="model-chip" className="min-w-0">
             {modelLine({ kind, model, effort })}
           </span>
+          <ChevronDown aria-hidden className="size-3 shrink-0" />
+        </button>
+      }
+    />
+  )
+}
+
+/** Where a worker runs: this host or one paired to it. A host that is unreachable stays listed, disabled. */
+function HostPicker({ hosts, value, onChange, disabled }: { hosts: Array<{ name: string; unreachable: boolean }>; value: string; onChange(host: string): void; disabled?: boolean }) {
+  const chosen = hosts.find((h) => h.name === value)
+  const entries: MenuEntry[] = [
+    { label: 'This host', checked: !value, onSelect: () => onChange('') },
+    ...hosts.map((h) => ({ label: h.unreachable ? `${h.name} (unreachable)` : h.name, checked: h.name === value, disabled: h.unreachable, onSelect: () => onChange(h.name) })),
+  ]
+  return (
+    <ActionMenu
+      side="top"
+      entries={entries}
+      trigger={
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`Runs on: ${chosen?.name ?? 'this host'}`}
+          title="Choose the host this worker runs on"
+          className={cn('flex h-8 min-w-0 max-w-48 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:opacity-50')}
+        >
+          <Server aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 truncate">{chosen ? chosen.name : 'This host'}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>
       }

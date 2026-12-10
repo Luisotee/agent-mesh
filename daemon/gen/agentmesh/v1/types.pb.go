@@ -916,7 +916,10 @@ type Agent struct {
 	// reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
 	AskerRole string `protobuf:"bytes,62,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	// The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
-	Items         int32 `protobuf:"varint,63,opt,name=items,proto3" json:"items,omitempty"`
+	Items int32 `protobuf:"varint,63,opt,name=items,proto3" json:"items,omitempty"`
+	// The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
+	// known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on <host_name>".
+	HostName      string `protobuf:"bytes,64,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1390,6 +1393,13 @@ func (x *Agent) GetItems() int32 {
 		return x.Items
 	}
 	return 0
+}
+
+func (x *Agent) GetHostName() string {
+	if x != nil {
+		return x.HostName
+	}
+	return ""
 }
 
 // One arm of a measurement an agent is in.
@@ -5969,7 +5979,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xff\x10\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x9c\x11\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6048,7 +6058,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x06trials\x18= \x03(\v2\x16.agentmesh.v1.TrialArmR\x06trials\x12\x1d\n" +
 	"\n" +
 	"asker_role\x18> \x01(\tR\taskerRole\x12\x14\n" +
-	"\x05items\x18? \x01(\x05R\x05items\"P\n" +
+	"\x05items\x18? \x01(\x05R\x05items\x12\x1b\n" +
+	"\thost_name\x18@ \x01(\tR\bhostName\"P\n" +
 	"\bTrialArm\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x18\n" +
 	"\astratum\x18\x02 \x01(\tR\astratum\x12\x14\n" +

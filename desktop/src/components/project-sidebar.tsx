@@ -725,6 +725,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, tag, onKeyDown }: 
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} effortInTip iconClassName="size-3" />
+          {a.hostName && <Chip title={`Runs on the paired host ${a.hostName}`}>on {a.hostName}</Chip>}
         </Chips>
       </span>
     </button>

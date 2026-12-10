@@ -593,20 +593,22 @@ func validHostID(id string) bool {
 }
 
 // ListHosts lists the paired hosts, newest first. It carries no secret.
-// A root may list them once it was told of the user's knowledge store (the hosts' names and routes are the user's
-// server facts); no other agent may.
+// Any device paired to this host may list them (a phone on another machine picks where a worker runs), and a root
+// may once it was told of the user's knowledge store (the hosts' names and routes are the user's server facts); no
+// other agent may.
 func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
-	if actor := auth.ActorFrom(ctx); actor != nil && actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+	actor := auth.ActorFrom(ctx)
+	if actor != nil && actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
 		r := d.store.Read(ctx)
 		a, err := d.getAgent(r, actor.Id)
 		if err != nil {
 			return nil, err
 		}
 		if a.Bridge || !d.wasTold(r, a) {
-			return nil, denied("only the host's own device, or a root told of the user's knowledge store, may list paired hosts")
+			return nil, denied("only a device, or a root told of the user's knowledge store, may list paired hosts")
 		}
-	} else if err := requireHostDevice(ctx, "list paired hosts"); err != nil {
-		return nil, err
+	} else if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
+		return nil, denied("only a device, or a root told of the user's knowledge store, may list paired hosts")
 	}
 	hosts, err := d.store.Read(ctx).ListHosts()
 	if err != nil {

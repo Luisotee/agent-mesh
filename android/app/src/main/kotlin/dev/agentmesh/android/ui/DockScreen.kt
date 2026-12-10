@@ -170,7 +170,7 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
                 }
             }
             Text(
-                listOfNotNull(modelLine(a), repoName(a.repo).ifEmpty { null }?.takeIf { t.leadRepo != null && !sameRepo(a.repo, t.leadRepo) }, t.hostName.ifEmpty { null }).joinToString(" \u00B7 "),
+                listOfNotNull(modelLine(a), repoName(a.repo).ifEmpty { null }?.takeIf { t.leadRepo != null && !sameRepo(a.repo, t.leadRepo) }, a.hostName.ifEmpty { null }?.let { "on $it" }, t.hostName.ifEmpty { null }).joinToString(" \u00B7 "),
                 Modifier.testTag("tile-foot"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

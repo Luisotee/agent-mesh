@@ -24,7 +24,7 @@ import { DraftView } from './draft-view'
  */
 export function AgentPanel(props: { host: HostRuntime; agentId: string; view?: { tab: AgentTab; setTab(t: AgentTab): void } }) {
   // A project shell's tab and a draft are shown by the same panes as an agent's.
-  if (isDraftTab(props.agentId)) return <DraftView host={props.host} draftId={props.agentId} />
+  if (isDraftTab(props.agentId)) return <DraftView key={props.agentId} host={props.host} draftId={props.agentId} />
   return isShellTab(props.agentId) ? <ShellPanel host={props.host} agentId={props.agentId} /> : <AgentBody {...props} />
 }
 

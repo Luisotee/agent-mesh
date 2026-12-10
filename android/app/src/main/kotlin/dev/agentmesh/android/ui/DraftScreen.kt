@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -9,20 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
@@ -87,6 +95,12 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val connected = state.conn is ConnState.Ready
+    // The hosts paired to this one, a worker's "runs on" choices (empty: this host alone), and the one picked.
+    var hosts by remember { mutableStateOf<List<dev.agentmesh.gen.agentmesh.v1.Host>>(emptyList()) }
+    var host by remember { mutableStateOf("") }
+    LaunchedEffect(spec.role, connected) {
+        if (spec.role == DraftRole.Worker && connected) hosts = runtime.listHosts().filter { it.name.isNotEmpty() }
+    }
     val project = state.settings["launch.projects"]?.takeIf { it.isSet }?.value?.toJson()
     // What the options show first: what this draft chose, else what the project keeps for this CLI.
     val shownLaunch = launch ?: projectLaunch(project, spec.repo, kind).orEmpty()
@@ -99,7 +113,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         error = ""
         scope.launch {
             try {
-                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language)
+                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language, host)
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { "The agent started, but its first message was not sent: $it" })
             } catch (e: CancellationException) {
@@ -128,6 +142,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                     DraftModelChip(kind, model, effort) { picking = true }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
+                    if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
                 }
             }
             if (!connected) Text("Not connected to the host: reconnect to start.", Modifier.testTag("draft-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -164,4 +179,30 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
             } else null
         },
     )
+}
+
+/** Where a worker runs: this host or one paired to it. A host that is unreachable stays listed, disabled. */
+@Composable
+private fun HostChip(own: String, hosts: List<Pair<String, Boolean>>, enabled: Boolean, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.then(if (enabled) Modifier.clickable { open = true } else Modifier).testTag("draft-host")
+            .semantics { contentDescription = "Runs on: ${own.ifEmpty { "this host" }}. Tap to change." },
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(own.ifEmpty { "This host" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text("This host" + if (own.isEmpty()) "  ✓" else "") }, onClick = { open = false; onPick("") }, modifier = Modifier.testTag("draft-host-local"))
+            hosts.forEach { (name, unreachable) ->
+                DropdownMenuItem(
+                    text = { Text(name + (if (unreachable) " (unreachable)" else "") + (if (own == name) "  ✓" else "")) },
+                    enabled = !unreachable,
+                    onClick = { open = false; onPick(name) },
+                    modifier = Modifier.testTag("draft-host-$name"),
+                )
+            }
+        }
+    }
 }
