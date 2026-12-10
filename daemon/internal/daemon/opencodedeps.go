@@ -18,7 +18,7 @@ import (
 // directory (`opencode.lean`, lean.go) is a new one each time: a 64 MB `npm install` that takes seconds on a warm
 // network and minutes on a slow one (checked live 2026-12-01: OpenCode writes `.gitignore` and `opencode.jsonc` at
 // once, draws its input box a second later, installs, and writes `package.json` and the lock when the install is done).
-// The TUI takes no input until then, so a doorbell typed once the screen is quiet is lost: the free cheap-model reviewers
+// The TUI takes no input until then, so a doorbell typed once the screen is quiet is lost: the free-model reviewers
 // of PR #292 gave up after four tries while their install ran, and never took the task.
 //
 // Two things follow. A launch is seeded with a copy of an earlier install (`seedOpenCodeDeps`: the first finished
