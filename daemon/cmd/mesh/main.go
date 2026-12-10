@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/cli"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
@@ -17,6 +18,7 @@ import (
 var Version = buildinfo.Version
 
 func main() {
+	fsutil.EnsureHomeEnv()
 	env := cli.OSEnv()
 	os.Exit(cli.Main(os.Args[1:], env, map[string]func(cli.Env, []string) int{
 		"hook":          func(_ cli.Env, a []string) int { return runHook(a) },

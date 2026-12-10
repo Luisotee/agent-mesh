@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeopencode stands in for OpenCode (`opencode`) in tests. It supports `opencode models --verbose`,
 // logs launches to $FAKEOPENCODE_ARGV_LOG, reads OPENCODE_CONFIG_CONTENT / OPENCODE_PERMISSION, draws
 // OpenCode's `┃` gutter input box (with optional placeholder and wrapped status rows), writes OpenCode-compatible
@@ -47,6 +49,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/termios"
 	_ "modernc.org/sqlite"
 )
 
@@ -691,10 +695,10 @@ func installPlugin() {
 // terminal leaves canonical mode, so an Esc reaches the program as a key, as it does a real TUI (FAKEOPENCODE_ESC).
 func readKeys(lines chan<- string) {
 	fd := int(os.Stdin.Fd())
-	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+	if t, err := unix.IoctlGetTermios(fd, termios.Get); err == nil {
 		t.Lflag &^= unix.ICANON
 		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
-		unix.IoctlSetTermios(fd, unix.TCSETS, t)
+		unix.IoctlSetTermios(fd, termios.Set, t)
 	}
 	buf := make([]byte, 4096)
 	var line []byte

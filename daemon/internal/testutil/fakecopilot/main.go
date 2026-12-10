@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakecopilot stands in for the GitHub Copilot CLI (`copilot`) in tests. It logs launches to
 // $FAKECOPILOT_ARGV_LOG, enforces `--deny-tool` rules, draws Copilot's gutter input box (`╻▄▄` / `┃` / `╹▀▀`, with
 // dim placeholder text when $FAKECOPILOT_PLACEHOLDER is set), optionally draws the folder-trust dialog first

@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
@@ -11,10 +10,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -72,19 +71,10 @@ func (d *Daemon) setHousekeepingDue(ctx context.Context, due time.Time) {
 // being its program, matched whole, the others by the start of their last path element): a rule that would clean what a build is using
 // waits for the build.
 func procRunning(words ...string) bool {
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if _, err := strconv.Atoi(e.Name()); err != nil {
+	for _, args := range proc.Argvs() {
+		if len(args) == 0 {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join("/proc", e.Name(), "cmdline"))
-		if err != nil || len(b) == 0 {
-			continue
-		}
-		args := strings.Split(string(bytes.TrimRight(b, "\x00")), "\x00")
 		for _, w := range words {
 			if filepath.Base(args[0]) == w {
 				return true
@@ -106,10 +96,8 @@ func lastUsed(fi fs.FileInfo) time.Time {
 	if fi.IsDir() {
 		return t
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		if a := time.Unix(int64(st.Atim.Sec), int64(st.Atim.Nsec)); a.After(t) {
-			t = a
-		}
+	if a, ok := accessTime(fi); ok && a.After(t) {
+		t = a
 	}
 	return t
 }
@@ -410,32 +398,6 @@ func (d *Daemon) trimOldChildren(rule, dir string, cutoff time.Time, apply bool)
 		items = append(items, removeItem(rule, p, size))
 	}
 	return items
-}
-
-// ── the user journal ──
-
-// hkJournal runs `journalctl --user --vacuum-time` weekly: the user journal holds the daemon's own log.
-func (d *Daemon) hkJournal(ctx context.Context, apply bool) []*v1.HousekeepingItem {
-	days, err := d.settingInt(d.store.Read(ctx), "housekeeping.journal_days")
-	if err != nil || days <= 0 || hkHome() == "" {
-		return nil
-	}
-	bin, err := exec.LookPath("journalctl")
-	if err != nil {
-		return nil
-	}
-	if !apply {
-		return []*v1.HousekeepingItem{runItem("journal", "journalctl --user", 0, "drop the user journal older than "+strconv.Itoa(days)+" days, weekly")}
-	}
-	if !d.hkDue(ctx, "journal", 7*24*time.Hour) {
-		return nil
-	}
-	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	if out, err := exec.CommandContext(cctx, bin, "--user", fmt.Sprintf("--vacuum-time=%dd", days)).CombinedOutput(); err != nil {
-		return []*v1.HousekeepingItem{keepItem("journal", "journalctl --user", 0, firstLine(string(out)))}
-	}
-	return []*v1.HousekeepingItem{runItem("journal", "journalctl --user", 0, "")}
 }
 
 // ── peer clones ──

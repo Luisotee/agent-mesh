@@ -1,10 +1,9 @@
+//go:build linux
+
 package proc
 
 import (
 	"fmt"
-	"sort"
-	"strconv"
-	"strings"
 
 	"golang.org/x/sys/unix"
 )
@@ -48,31 +47,4 @@ func MachineCPUs() []int {
 		}
 	}
 	return nil
-}
-
-// CPUList formats sorted CPU IDs into taskset range syntax (e.g. [9, 0, 1, 2, 5] -> "0-2,5,9").
-func CPUList(cpus []int) string {
-	if len(cpus) == 0 {
-		return ""
-	}
-	sorted := append([]int(nil), cpus...)
-	sort.Ints(sorted)
-	type span struct{ a, b int }
-	var spans []span
-	for _, c := range sorted {
-		if n := len(spans); n > 0 && c == spans[n-1].b+1 {
-			spans[n-1].b = c
-		} else if n == 0 || c != spans[n-1].b {
-			spans = append(spans, span{c, c})
-		}
-	}
-	parts := make([]string, len(spans))
-	for i, s := range spans {
-		if s.b > s.a {
-			parts[i] = fmt.Sprintf("%d-%d", s.a, s.b)
-		} else {
-			parts[i] = strconv.Itoa(s.a)
-		}
-	}
-	return strings.Join(parts, ",")
 }

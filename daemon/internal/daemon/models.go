@@ -18,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -127,7 +128,7 @@ func (d *Daemon) hasModelListingBinary(kind string) bool {
 	}
 	if bin := d.rt.cfg.Binaries[kind]; bin != "" {
 		st, err := os.Stat(bin)
-		return err == nil && !st.IsDir() && st.Mode()&0o111 != 0
+		return err == nil && fsutil.IsExecutable(bin, st)
 	}
 	if d.rt.cfg.LookPath != nil {
 		_, ok := d.rt.cfg.LookPath(kind)

@@ -7,12 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -113,19 +110,6 @@ func buildStandaloneEnv(hostEnv []string, overrides map[string]string) []string 
 	return out
 }
 
-func defaultExec(argv, env []string, dir string) error {
-	if dir != "" {
-		if err := os.Chdir(dir); err != nil {
-			return err
-		}
-	}
-	bin, err := exec.LookPath(argv[0])
-	if err != nil {
-		return err
-	}
-	return syscall.Exec(bin, argv, env)
-}
-
 // How a dropped attach is retried (variables so tests can shorten them): the first retry after reconnectStart,
 // the wait doubling up to reconnectMax, for reconnectWindow in all.
 var (
@@ -214,9 +198,8 @@ func attachOpen(ctx context.Context, conn *client.Conn, res *v1.OpenAgentRespons
 	}
 	defer restore()
 
-	winch := make(chan os.Signal, 1)
-	signal.Notify(winch, syscall.SIGWINCH)
-	defer signal.Stop(winch)
+	winch, stopWinch := resizes(attachCtx, outFile.Fd())
+	defer stopWinch()
 	go func() {
 		for {
 			select {

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The terminal host as a LaunchAgent (macOS), the counterpart of systemd/agent-mesh-term.service: it keeps the agents'
+     terminals alive across a daemon restart. meshd starts it with `launchctl kickstart` when none answers. install.sh fills
+     in @HOME@ and @PATH@. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.agentmesh.term</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@HOME@/.local/lib/agent-mesh/bin/mesh-term</string>
+    <string>--dir</string>
+    <string>@HOME@/.local/state/agent-mesh-daemon/term</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>@PATH@</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>2</integer>
+  <key>ExitTimeOut</key>
+  <integer>15</integer>
+  <key>StandardOutPath</key>
+  <string>@HOME@/Library/Logs/agent-mesh/term.log</string>
+  <key>StandardErrorPath</key>
+  <string>@HOME@/Library/Logs/agent-mesh/term.log</string>
+</dict>
+</plist>

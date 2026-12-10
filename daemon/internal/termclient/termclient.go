@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,6 +20,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1/termv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termhost"
 )
 
@@ -64,6 +64,8 @@ const (
 	// LaunchSystemd starts the agent-mesh-term user unit, which keeps the terminals out of the daemon's
 	// cgroup (production).
 	LaunchSystemd Launch = "systemd"
+	// LaunchLaunchd starts the dev.agentmesh.term LaunchAgent, as LaunchSystemd does the unit (macOS).
+	LaunchLaunchd Launch = "launchd"
 	// LaunchExternal only waits for a host something else starts.
 	LaunchExternal Launch = "external"
 )
@@ -73,7 +75,7 @@ type Options struct {
 	Launch Launch
 	// Binary is mesh-term's path, for LaunchDetached.
 	Binary string
-	// Unit is the systemd user unit, for LaunchSystemd.
+	// Unit is the systemd user unit for LaunchSystemd, or the LaunchAgent's label for LaunchLaunchd.
 	Unit string
 	// Args are passed on to a detached mesh-term (tests pass --max-lifetime).
 	Args []string
@@ -86,6 +88,15 @@ func SystemdArgv(unit string) []string {
 		unit = "agent-mesh-term.service"
 	}
 	return []string{"systemctl", "--user", "start", unit}
+}
+
+// LaunchdArgv is the command that starts the host's LaunchAgent in the user's login session: a job already running
+// is left as it is (no -k).
+func LaunchdArgv(label string) []string {
+	if label == "" {
+		label = "dev.agentmesh.term"
+	}
+	return []string{"launchctl", "kickstart", fmt.Sprintf("gui/%d/%s", os.Getuid(), label)}
 }
 
 // helloTimeout bounds one probe of the host in Ensure. The client's own 2 s is for dialling only: a host that
@@ -121,8 +132,11 @@ func Ensure(ctx context.Context, dir string, opts Options) (*Client, *termv1.Hel
 		if err := startDetached(dir, opts); err != nil {
 			return nil, nil, err
 		}
-	case LaunchSystemd:
+	case LaunchSystemd, LaunchLaunchd:
 		argv := SystemdArgv(opts.Unit)
+		if opts.Launch == LaunchLaunchd {
+			argv = LaunchdArgv(opts.Unit)
+		}
 		sctx, cancel := context.WithTimeout(ctx, opts.Wait) // `systemctl start` of a wedged unit waits as long as the unit does
 		defer cancel()
 		if out, err := exec.CommandContext(sctx, argv[0], argv[1:]...).CombinedOutput(); err != nil {
@@ -160,8 +174,8 @@ func startDetached(dir string, opts Options) error {
 	defer logf.Close()
 	cmd := exec.Command(opts.Binary, append([]string{"--dir", dir}, opts.Args...)...)
 	cmd.Stdout, cmd.Stderr = logf, logf
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
+	cmd, err = proc.StartDetached(cmd)
+	if err != nil {
 		return err
 	}
 	// Not our child to wait for in the long run: reap it if it exits while we live, and let it outlive us.

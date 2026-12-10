@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -80,11 +79,10 @@ func (a *Adapter) DeliverNative(_ context.Context, req *connect.Request[adapterv
 // launchInbound is the `crossSessionInbound` of the `--settings` a process was launched with, from its command line
 // (inline JSON, or the path of a settings file); "" when it has none, or none that sets it.
 func launchInbound(procDir string, pid int) string {
-	raw, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "cmdline"))
+	args, err := cmdlineOf(procDir, pid)
 	if err != nil {
 		return ""
 	}
-	args := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 	value := ""
 	for i, arg := range args {
 		var v string
@@ -144,7 +142,7 @@ func writeInbox(path, text string) error {
 	if err != nil {
 		return err
 	}
-	if st, ok := info.Sys().(*syscall.Stat_t); info.Mode()&os.ModeSocket == 0 || !ok || int(st.Uid) != os.Getuid() {
+	if !socketOfUser(info) {
 		return fmt.Errorf("not a socket of this user")
 	}
 	frame, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": text}})

@@ -11,10 +11,12 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termhost"
 )
 
 func main() {
+	fsutil.EnsureHomeEnv()
 	dir := flag.String("dir", "", "the host's dir (the daemon's <state>/term); required")
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long (tests: no orphan survives a killed test)")
 	flag.Parse()

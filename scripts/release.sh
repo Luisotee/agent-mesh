@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds agent-mesh's release archives locally (the repo runs no hosted CI): the daemon, the `mesh` CLI, the
-# terminal host and the relay for linux/amd64 and linux/arm64, with the share folder and the installer, checksums
-# and (when asked) a detached minisign signature over SHA256SUMS. With --apps it also builds the apps into the same
-# folder, all under the signed SHA256SUMS: the desktop's deb and AppImage, its Windows installer and zip (from WSL),
-# and the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
+# terminal host and the relay for linux and darwin (macOS), each on amd64 and arm64 (and all but the relay for windows/amd64, a
+# zip), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
+# With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's deb and AppImage,
+# its Windows installer and zip (from WSL), its two macOS zips (ad-hoc signed by rcodesign: desktop/scripts/build-mac.sh) and
+# the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
 #       [--apps --android-keystore FILE --android-password-file FILE]
@@ -67,9 +68,11 @@ verify() {
   local dir="$1" arch found=0
   [[ -f "$dir/SHA256SUMS" ]] || { echo "release.sh: $dir/SHA256SUMS is missing" >&2; exit 1; }
   check_sums "$dir" || { echo "release.sh: a checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
-  local n
-  n=$(find "$dir" -maxdepth 1 -name 'agent-mesh_*_linux_*.tar.gz' | wc -l)
-  [[ "$n" == 2 ]] || { echo "release.sh: expected two linux archives, found $n" >&2; exit 1; }
+  local n os
+  for os in linux darwin; do
+    n=$(find "$dir" -maxdepth 1 -name "agent-mesh_*_${os}_*.tar.gz" | wc -l)
+    [[ "$n" == 2 ]] || { echo "release.sh: expected two $os archives, found $n" >&2; exit 1; }
+  done
   if [[ -f "$dir/SHA256SUMS.minisig" ]]; then
     [[ -n "$pubkey" ]] || { echo "release.sh: SHA256SUMS.minisig is there but no pinned public key: pass --pubkey (a .pub beside the archive is not a pin)" >&2; exit 1; }
     command -v minisign >/dev/null || { echo "release.sh: minisign is needed to verify the signature (install it, or verify SHA256SUMS elsewhere)" >&2; exit 1; }
@@ -79,15 +82,16 @@ verify() {
     echo "warning: SHA256SUMS has no .minisig: checksums only, not an authentic release" >&2
   fi
   arch="$(host_arch)"
-  local tgz
-  tgz=$(find "$dir" -maxdepth 1 -name "agent-mesh_*_linux_${arch}.tar.gz" | head -1)
+  local tgz hostos
+  case "$(uname -s)" in Darwin) hostos=darwin ;; *) hostos=linux ;; esac
+  tgz=$(find "$dir" -maxdepth 1 -name "agent-mesh_*_${hostos}_${arch}.tar.gz" | head -1)
   if [[ -n "$arch" && -n "$tgz" ]]; then
     local tmp; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' RETURN
     tar -xzf "$tgz" -C "$tmp"
     local bin; bin=$(find "$tmp" -maxdepth 3 -path '*/bin/mesh' -type f | head -1)
     [[ -n "$bin" ]] || { echo "release.sh: $tgz has no bin/mesh" >&2; exit 1; }
     local got; got=$("$bin" version); got="${got%% (*}" # the commit and its time follow the version, in brackets
-    local want; want=$(basename "$tgz"); want="${want#agent-mesh_}"; want="${want%%_linux_*}"
+    local want; want=$(basename "$tgz"); want="${want#agent-mesh_}"; want="${want%%_${hostos}_*}"
     [[ "$got" == "mesh $want" ]] || { echo "release.sh: the archive says '$got', its name says 'mesh $want'" >&2; exit 1; }
     echo "smoke: $got ($arch)"
   fi
@@ -149,13 +153,14 @@ out="$(cd "$out" && pwd)"
 commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
 ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
 ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
-for arch in amd64 arm64; do
-  name="agent-mesh_${version}_linux_${arch}"
+for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
+  goos="${target%_*}" arch="${target#*_}"
+  name="agent-mesh_${version}_${target}"
   stage="$out/$name"
   rm -rf "$stage" "$out/$name.tar.gz"
   mkdir -p "$stage/bin"
   echo "building $name..."
-  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=linux GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
+  (cd "$repo/daemon" && env CGO_ENABLED=0 GOOS="$goos" GOARCH="$arch" "$go_bin" build -trimpath -tags "$tags" \
     -ldflags "$ldflags" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term ./cmd/mesh-relay)
   cp -R "$repo/daemon/share" "$stage/share"
   cp -R "$repo/daemon/packaging" "$stage/packaging"
@@ -167,6 +172,23 @@ for arch in amd64 arm64; do
   tar -czf "$out/$name.tar.gz" -C "$out" "$name"
   rm -rf "$stage"
 done
+# Windows: meshd and mesh-term are GUI-subsystem programs (no console window at logon: the logon task starts them),
+# mesh is a console one. The installer (`mesh service install`, the desktop's NSIS) sets it up; no relay here.
+name="agent-mesh_${version}_windows_amd64"
+stage="$out/$name"
+rm -rf "$stage" "$out/$name.zip"
+mkdir -p "$stage/bin"
+echo "building $name..."
+(cd "$repo/daemon" && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
+  -ldflags "$ldflags -H windowsgui" -o "$stage/bin/" ./cmd/meshd ./cmd/mesh-term \
+  && env CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$go_bin" build -trimpath -tags "$tags" \
+  -ldflags "$ldflags" -o "$stage/bin/" ./cmd/mesh)
+cp -R "$repo/daemon/share" "$stage/share"
+cp -R "$repo/rules" "$stage/rules"
+[[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
+cp "$repo/README.md" "$repo/LICENSE" "$stage/"
+(cd "$out" && python3 -m zipfile -c "$name.zip" "$name")
+rm -rf "$stage"
 # Every file a release ships goes under SHA256SUMS, apps included: one signature vouches for all of them.
 app_assets=()
 take() { # take <file>: copy a built app file into $out (spaces become dashes: the name the updater's yml names)
@@ -179,6 +201,11 @@ if [[ "$apps" == 1 ]]; then
   rm -rf "$repo/desktop/release"
   (cd "$repo/desktop" && pnpm install --frozen-lockfile && CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run pack --publish never)
   for f in "$repo"/desktop/release/*.deb "$repo"/desktop/release/*.AppImage "$repo/desktop/release/latest-linux.yml"; do take "$f"; done
+  echo "building the desktop (macOS: two zips, ad-hoc signed)..."
+  mac_out="$(mktemp -d)"
+  OUT_DIR="$mac_out" "$repo/desktop/scripts/build-mac.sh"
+  for f in "$mac_out"/*.zip; do take "$f"; done
+  rm -rf "$mac_out"
   if command -v powershell.exe >/dev/null; then
     echo "building the desktop (Windows: installer and zip, natively through WSL)..."
     win_out="$(mktemp -d)"
@@ -206,7 +233,7 @@ if [[ "$apps" == 1 ]]; then
   cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
   app_assets+=("agent-mesh_${version}_android.apk")
 fi
-(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
+(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz agent-mesh_*_darwin_*.tar.gz agent-mesh_*_windows_*.zip ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 0 ]]; then
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
@@ -223,7 +250,7 @@ if [[ "$(basename "$parent")" == agent-mesh-dist ]]; then
   done < <(ls -1dt "$parent"/*/ 2>/dev/null | sed 's:/$::' | tail -n +3)
 fi
 if [[ "$apps" == 1 ]]; then
-  apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (Windows and macOS builds are not code-signed)"
+  apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (the Windows build is not code-signed; the macOS zips only ad-hoc)"
 else
   apps_line="  - Apps:                 not built: --apps (with the Android keystore) builds them into $out"
 fi

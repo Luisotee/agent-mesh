@@ -22,6 +22,8 @@ Put `--out` outside the checkout. Under `~/agent-mesh-dist/` the script keeps on
 ```
 agent-mesh_v0.2.0_linux_amd64.tar.gz
 agent-mesh_v0.2.0_linux_arm64.tar.gz
+agent-mesh_v0.2.0_darwin_amd64.tar.gz, agent-mesh_v0.2.0_darwin_arm64.tar.gz  (macOS)
+agent-mesh-0.2.0-mac-arm64.zip, agent-mesh-0.2.0-mac-x64.zip                   (--apps: the macOS desktop, ad-hoc signed)
 agent-mesh-desktop_0.2.0_amd64.deb, agent-mesh-0.2.0.AppImage, latest-linux.yml (--apps: the Linux desktop)
 agent-mesh-Setup-0.2.0.exe, its .blockmap, agent-mesh-0.2.0-win.zip, latest.yml  (--apps, from WSL: Windows)
 agent-mesh_v0.2.0_android.apk                                                  (--apps: signed with the release keystore)
@@ -71,10 +73,11 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 `--apps` builds them into the release folder, so the maintainer attaches nothing by hand:
 
 - Linux desktop: `pnpm run pack --publish never` in `desktop/` (deb, AppImage, `latest-linux.yml`).
+- macOS desktop: `desktop/scripts/build-mac.sh` with `OUT_DIR` set, on Linux or WSL: electron-builder packs the Apple Silicon and Intel `.app` folders (`pnpm run pack:mac:dir`; it can't sign or make a dmg off macOS), [`rcodesign`](https://github.com/indygreg/apple-platform-rs/releases) (a static binary, found on `PATH`, in `~/.local/bin` or `~/.local/opt/rcodesign`, or by `$RCODESIGN`) gives each an ad-hoc signature, and `zip` stores them as `agent-mesh-<version>-mac-arm64.zip` and `-x64.zip`. Without rcodesign the zips are built unsigned, with a warning, and an Apple Silicon Mac won't start an unsigned bundle at all.
 - Windows desktop: `desktop/scripts/build-windows.sh` with `OUT_DIR` set, natively on the Windows side of WSL (installer, its blockmap, zip, `latest.yml`). Skipped, with a warning, outside WSL. Names with spaces get dashes, the names `latest.yml` gives.
 - Android: `./gradlew assembleRelease` with `AGENT_MESH_ANDROID_KEYSTORE` and `AGENT_MESH_ANDROID_KEYSTORE_PASSWORD` set (`android/app/build.gradle.kts`; `AGENT_MESH_ANDROID_KEY_ALIAS` and `AGENT_MESH_ANDROID_KEY_PASSWORD` default to `agent-mesh` and the store's password). The script checks that the APK's one signer is the keystore's certificate. Without the variables the release build is left unsigned (`app-release-unsigned.apk`), never debug-signed.
 
-**What is signed and what is not.** Every file is under the minisign-signed `SHA256SUMS`, and the APK is signed with the app's release key. The Windows installer and zip are not Authenticode-signed (SmartScreen warns), and there is no macOS build: Windows code signing and macOS notarization need paid accounts, and the macOS build a Mac, so neither signing step is planned; the macOS build itself is on `TODO.md`.
+**What is signed and what is not.** Every file is under the minisign-signed `SHA256SUMS`, and the APK is signed with the app's release key. The Windows installer and zip are not Authenticode-signed (SmartScreen warns), and the macOS zips carry only an ad-hoc signature, free and made on Linux, that lets Apple Silicon start the bundle: Gatekeeper still asks the user to approve it once ([`docs/install.md`](install.md#macos)). Windows code signing and macOS notarization need paid accounts, so neither is planned. There is no dmg (electron-builder makes one only on macOS) and no macOS self-update (Squirrel.Mac needs a Developer ID signature): the app links to the release page instead.
 
 **How the desktop app checks an update.** The `latest.yml` sha512 that electron-updater checks is uploaded beside the installer, so whoever can change a release's files could change both. The app therefore installs an update only after `electron/releasesig.ts` has verified it: it fetches the release's `SHA256SUMS` and `SHA256SUMS.minisig` (from the tag `v<version>`), verifies the signature against the public key it ships (`release/minisign.pub`, which electron-builder copies into the app), and requires the downloaded file's SHA-256 to be the one listed for this version's installer name (`agent-mesh-Setup-<version>.exe`, `agent-mesh-<version>.AppImage`), so an older release's signed list can't vouch for it. A release that fails, or has no signature, is logged and not installed, with nothing shown to the user; the next check tries again. So a published release must carry `SHA256SUMS` and `SHA256SUMS.minisig` (step 3 below uploads every file of the folder), and **rotating the key** takes one release signed with the old key that ships the new `release/minisign.pub`: installed apps verify that one with the key they have, and the next with the new one.
 
@@ -88,4 +91,4 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
 5. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
 
-Not done yet: versioned install directories with an atomic `current` switch (`docs/apps.md` "Distribution"), a macOS build, and an install the apps can run for the user; those stay on `TODO.md`. A Docker image for the daemon is a later option.
+Not done yet: versioned install directories with an atomic `current` switch (`docs/apps.md` "Distribution") and an install the apps can run for the user; those stay on `TODO.md`. A Docker image for the daemon is a later option.

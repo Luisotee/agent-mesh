@@ -4,7 +4,7 @@ The short version is in the [README](../README.md#install). This page has what i
 
 ## Requirements
 
-You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
+You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), or macOS ([notes](#macos)), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
@@ -18,12 +18,12 @@ Two ways, the same result. The release install needs no Go.
 Install [minisign](#minisign), then take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page. The commands pick `amd64` or `arm64` for you:
 
 ```bash
-V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
 B=https://github.com/Luisotee/agent-mesh/releases/download/$V
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
+curl -fsSLO $B/agent-mesh_${V}_${OS}_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
 `install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". v0.1.0 and v0.1.1 are pre-releases; v0.1.2 is a full release.
@@ -37,7 +37,7 @@ git clone https://github.com/Luisotee/agent-mesh
 agent-mesh/install.sh          # builds and starts the daemon, links mesh and the skills; --uninstall reverses it
 ```
 
-`install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone. `~/.config/agent-mesh` and `~/.local/lib/agent-mesh/share` are the installer's: keep your own files (a relay token, a Tailscale key) in a folder of your own, such as `~/.config/agent-mesh-relay/`; an upgrade carries over anything it finds there that it didn't ship, and says so. Without the daemon running (`systemctl --user is-active agent-mesh`) the skills can't start a mesh.
+`install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (a launchd LaunchAgent on macOS; its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone. `~/.config/agent-mesh` and `~/.local/lib/agent-mesh/share` are the installer's: keep your own files (a relay token, a Tailscale key) in a folder of your own, such as `~/.config/agent-mesh-relay/`; an upgrade carries over anything it finds there that it didn't ship, and says so. Without the daemon running (`systemctl --user is-active agent-mesh`) the skills can't start a mesh.
 
 Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh-root:delegate`); `install.sh` is still needed for the daemon and CLI.
 
@@ -60,8 +60,17 @@ The release install verifies the download with [minisign](https://jedisct1.githu
 | Fedora | `sudo dnf install minisign` |
 | Arch | `sudo pacman -S minisign` |
 | Alpine | `sudo apk add minisign` |
+| macOS | `brew install minisign` |
 
 Elsewhere, take a binary from the minisign page above, or use the checkout install, which needs Go and no minisign.
+
+### macOS
+
+The daemon and the desktop app are built for macOS (Apple Silicon and Intel) but nobody has run them on a Mac yet: expect rough edges and report them. The daemon runs as two LaunchAgents, `dev.agentmesh.meshd` and `dev.agentmesh.term` (`~/Library/LaunchAgents/`, logs in `~/Library/Logs/agent-mesh/`), which `install.sh` loads (`launchctl print gui/$(id -u)/dev.agentmesh.meshd` shows meshd; `./install.sh --uninstall` removes both). Install with the release commands above (they pick the `darwin` archive; `brew install minisign` first) or from a checkout (`brew install go git`, or Xcode's command line tools for git).
+
+Where macOS has no equivalent the daemon leaves the feature off and says nothing is wrong: no CPU pinning or memory limit for agents (`worker_cpus`, `worker_memory_high`), no memory-pressure guard before a spawn, and a worker's CPU time leaves out the children it waited for. The sweep of processes an agent left in its worktree and the check that `opencode serve`'s port is its own use `lsof`, which every Mac has. Claude Code's direct delivery of a message into a running session and `mesh adopt` read a process start time Claude Code writes in its own format, untried on a Mac: if they don't match, the daemon types the doorbell as it does for any CLI.
+
+**The desktop app** is a zip per chip on the release page (`agent-mesh-<version>-mac-arm64.zip` for Apple Silicon, `-x64.zip` for Intel): unzip it and drag `agent-mesh.app` to Applications. It has an ad-hoc signature, not an Apple Developer ID (that costs money), so on the first launch macOS says it can't verify the app: open System Settings, Privacy & Security, and choose Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/agent-mesh.app` once. The app can't update itself there (Squirrel.Mac only applies an update to a Developer-ID-signed app): it shows a notification when a newer release exists, and a click opens that release's page.
 
 ### Windows (WSL)
 

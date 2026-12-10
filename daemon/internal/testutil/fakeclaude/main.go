@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeclaude stands in for Claude Code in tests. It takes the flags the Claude adapter passes (and, when
 // $FAKECLAUDE_ARGV_LOG is set, appends its argv there as one JSON line per launch, and likewise its environment
 // to $FAKECLAUDE_ENV_LOG), runs the
@@ -122,6 +124,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/termios"
 )
 
 type settings struct {
@@ -837,13 +841,13 @@ func procStart() string {
 // "Yes, add it" returns, Enter on "No, exit" exits 1.
 func addDirDialog(dir string) {
 	fd := int(os.Stdin.Fd())
-	old, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	old, err := unix.IoctlGetTermios(fd, termios.Get)
 	if err == nil {
 		t := *old
 		t.Lflag &^= unix.ICANON | unix.ECHO
 		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
-		unix.IoctlSetTermios(fd, unix.TCSETS, &t)
-		defer unix.IoctlSetTermios(fd, unix.TCSETS, old)
+		unix.IoctlSetTermios(fd, termios.Set, &t)
+		defer unix.IoctlSetTermios(fd, termios.Set, old)
 	}
 	yes := false
 	draw := func() {
@@ -1080,11 +1084,11 @@ func readLines(lines chan<- string) {
 // into lines as before.
 func readKeys(lines chan<- string) {
 	fd := int(os.Stdin.Fd())
-	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+	if t, err := unix.IoctlGetTermios(fd, termios.Get); err == nil {
 		t.Lflag &^= unix.ICANON
 		t.Iflag &^= unix.IXON // Ctrl-S is a key (the send-now chord), not flow control, as in the real TUI's raw mode
 		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
-		unix.IoctlSetTermios(fd, unix.TCSETS, t)
+		unix.IoctlSetTermios(fd, termios.Set, t)
 	}
 	buf := make([]byte, 4096)
 	var line []byte

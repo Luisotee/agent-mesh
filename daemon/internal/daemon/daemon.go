@@ -338,10 +338,6 @@ func (d *Daemon) loadDaemonID() (string, error) {
 	return id, fsutil.WriteAtomic(d.paths.DaemonID(), []byte(id), 0o600)
 }
 
-// maxSocketPath is what sockaddr_un.sun_path holds on Linux (108 with its NUL); a longer one fails with
-// the same bare "invalid argument".
-const maxSocketPath = 107
-
 // The host's own device: the CLI the user runs on this machine.
 const localDeviceID, localDeviceName = "device-local", "local"
 
@@ -476,7 +472,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chmod(sock, 0o600); err != nil {
+	if err := fsutil.PrivateSocket(sock); err != nil {
 		ul.Close()
 		return err
 	}

@@ -77,7 +77,7 @@ Each line links to its doc.
 | Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Codex and Cursor Agent | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop app on macOS | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
 | Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Plan approved before any edit (by the lead or you) | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
@@ -107,20 +107,20 @@ The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. D
 | The desktop app | Linux: `agent-mesh-desktop_0.1.2_amd64.deb` or `agent-mesh-0.1.2.AppImage`. Windows: `agent-mesh-Setup-0.1.2.exe` (not code-signed: SmartScreen warns once; it finds the daemon in your WSL distro) |
 | The Android app | `agent-mesh_v0.1.2_android.apk` (from the release, not Google Play) |
 
-You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for pull requests: [what it is for](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), logged in. No macOS build.
+You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for pull requests: [what it is for](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), logged in.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held only by their own git worktree and branch, a deny list for read-only agents, and a rule to push their own branch and never merge or deploy. Use it where that is acceptable, or turn it off (`mesh set --key skip_permissions --value false`). [Details](docs/install.md#requirements).
 
-**1. Install the daemon** in a Linux terminal, or inside your WSL distro on Windows ([turn systemd on there first](docs/install.md#windows-wsl)). It needs systemd user services and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian and Ubuntu; other distros there):
+**1. Install the daemon** in a Linux or macOS terminal, or inside your WSL distro on Windows ([turn systemd on there first](docs/install.md#windows-wsl)). It needs systemd user services (macOS: [launchd](docs/install.md#macos)) and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian and Ubuntu; other distros there):
 
 ```bash
-V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
 B=https://github.com/Luisotee/agent-mesh/releases/download/$V
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
+curl -fsSLO $B/agent-mesh_${V}_${OS}_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
 It verifies the signature and checksum, then installs and starts the daemon (a systemd user service), links `mesh` and adds the skills ([what is signed](docs/releases.md)). From a checkout instead: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it: `mesh hello` prints the daemon's version, and `systemctl --user is-active agent-mesh` says `active` ([if it does not](docs/install.md#check-that-it-works)).
@@ -146,7 +146,7 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 ## Before you try it
 
-- **Linux or WSL only, and early.** No macOS build and no native Windows daemon; v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
+- **Linux, WSL and macOS (not yet run on a Mac), and early.** No native Windows daemon; v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Bug reports are opt-in:** the setup agent asks. If you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh itself is filed here, redacted, under your `gh` login, at most 15 a day; off by default ([what is sent](docs/configuration.md#bug-reports)).
 

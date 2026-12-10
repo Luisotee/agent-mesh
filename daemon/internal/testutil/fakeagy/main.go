@@ -1,3 +1,5 @@
+//go:build unix
+
 // Command fakeagy stands in for Antigravity CLI (`agy`) in tests. It supports `agy models`, logs argv
 // to $FAKEAGY_ARGV_LOG, checks `--settings` trustedWorkspaces, fires NO hooks at PTY startup, fires
 // SessionStart only on the first prompt of a fresh conversation (never on `--conversation` resume), runs
@@ -33,6 +35,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/termios"
 )
 
 type hookCmd struct {
@@ -405,10 +409,10 @@ func newUUID() string {
 // terminal leaves canonical mode, so an Esc reaches the program as a key, as it does a real TUI (FAKE*_ESC).
 func readKeys(lines chan<- string) {
 	fd := int(os.Stdin.Fd())
-	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+	if t, err := unix.IoctlGetTermios(fd, termios.Get); err == nil {
 		t.Lflag &^= unix.ICANON
 		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
-		unix.IoctlSetTermios(fd, unix.TCSETS, t)
+		unix.IoctlSetTermios(fd, termios.Set, t)
 	}
 	buf := make([]byte, 4096)
 	var line []byte
