@@ -1738,7 +1738,7 @@ var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf7\x02\n" +
+	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf7\x02\n" +
 	"\x0fTranscriptEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x120\n" +
@@ -1836,10 +1836,10 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\fR\x04data\"+\n" +
 	"\x15AddAttachmentResponse\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"@\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"F\n" +
 	"\x14GetAttachmentRequest\x12\x14\n" +
-	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"H\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x18\n" +
+	"\x04path\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\x04path\"H\n" +
 	"\x15GetAttachmentResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType*\x83\x02\n" +
@@ -1934,6 +1934,7 @@ func file_agentmesh_v1_chat_proto_init() {
 	if File_agentmesh_v1_chat_proto != nil {
 		return
 	}
+	file_agentmesh_v1_options_proto_init()
 	file_agentmesh_v1_types_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package agentmesh.v1;
 
+import "agentmesh/v1/options.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -245,7 +246,7 @@ message GetAttachmentRequest {
   // Agent id or name.
   string agent = 1;
   // The stored attachment path returned by `AddAttachment` (strictly inside the agent's own attachments folder).
-  string path = 2;
+  string path = 2 [(agentmesh.v1.path) = true];
 }
 
 message GetAttachmentResponse {

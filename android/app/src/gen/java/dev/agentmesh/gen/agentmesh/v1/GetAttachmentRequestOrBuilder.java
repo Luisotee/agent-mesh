@@ -35,7 +35,7 @@ public interface GetAttachmentRequestOrBuilder extends
    * The stored attachment path returned by `AddAttachment` (strictly inside the agent's own attachments folder).
    * </pre>
    *
-   * <code>string path = 2 [json_name = "path"];</code>
+   * <code>string path = 2 [json_name = "path", (.agentmesh.v1.path) = true];</code>
    * @return The path.
    */
   java.lang.String getPath();
@@ -44,7 +44,7 @@ public interface GetAttachmentRequestOrBuilder extends
    * The stored attachment path returned by `AddAttachment` (strictly inside the agent's own attachments folder).
    * </pre>
    *
-   * <code>string path = 2 [json_name = "path"];</code>
+   * <code>string path = 2 [json_name = "path", (.agentmesh.v1.path) = true];</code>
    * @return The bytes for path.
    */
   com.google.protobuf.ByteString

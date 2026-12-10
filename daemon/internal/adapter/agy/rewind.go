@@ -94,7 +94,8 @@ func CutSession(convDir, sessionID, stepIdxStr, newID string) (string, error) {
 	if err := trimGenMetadata(dst, cutIdx); err != nil {
 		return "", err
 	}
-	if _, err := dst.Exec(`UPDATE trajectory_meta SET cascade_id = ?, trajectory_id = ?`, newID, newID); err != nil {
+	if _, err := dst.Exec(`UPDATE trajectory_meta SET cascade_id = ?, trajectory_id = ?`, newID, newID); err != nil &&
+		!strings.Contains(err.Error(), "no such table") {
 		return "", fmt.Errorf("updating agy trajectory_meta: %w", err)
 	}
 	if err := dst.Close(); err != nil {
