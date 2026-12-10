@@ -204,7 +204,7 @@ func (d *Daemon) finishRetire(ctx context.Context, agentID string) error {
 		return stopErr
 	}
 	// Its process is gone and its terminal let go: its temp dir has nothing left to keep, nor a helper's or planner's.
-	d.removeAgentTemp(ctx, agentID)
+	d.removeAgentTempLocked(ctx, agentID)
 	d.removeRetiredFamilyTemps(ctx, agentID)
 	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil {
 		d.sweepAsync([]*v1.Agent{a})

@@ -26,7 +26,7 @@ import (
 // What is removed is told by the name those tools give it, never by being old and in /tmp: a folder is only taken when it
 // is a real directory (not a symlink) owned by the user the daemon runs as, its name is exactly a tool's prefix and random
 // suffix (below; a bare prefix such as `amd-` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
-// neither it nor anything directly in it was touched within the age.
+// nothing in its tree was touched within the age.
 var tmpSweepNames = regexp.MustCompile(`^(` + strings.Join([]string{
 	`Test[A-Za-z0-9_]*[0-9]{5,}`,                    // t.TempDir of a Go test
 	`go-build[0-9]+`,                                // the go tool's build folder
@@ -44,17 +44,91 @@ const shortdirMarker = ".shortdir"
 
 // tmpTransientNames are the temp folders a running tool recreates and can leave behind when it is killed: Go's build
 // folder and a pnpm store made under the temp dir. They are taken sooner than the folders above
-// (`housekeeping.tmp_sweep_short_hours`), and only when no process of the user has an open file or its working directory
-// in one.
+// (`housekeeping.tmp_sweep_short_hours`), and only when no process of the user has an open file, its working directory
+// or its executable in one (and no pnpm runs, for the store).
 var tmpTransientNames = regexp.MustCompile(`^(go-build[0-9]+|\.pnpm-store)$`)
 
 // tmpSweepName reports whether a folder's name is one of the daemon's own tools'.
 func tmpSweepName(name string) bool { return tmpSweepNames.MatchString(name) }
 
 // The names Claude Code gives its scratch folders under the temp dir: one folder for the user, then a session folder for
-// each conversation under `s`, and one per working directory named `-home-…`. They grow with every session and are not
-// removed when a session ends.
+// each conversation under `s`, and one per working directory (its path with each `/` replaced by `-`). They grow with
+// every session and are not removed when a session ends.
 func claudeTempName(uid int) string { return "claude-" + strconv.Itoa(uid) }
+
+// livePaths is a snapshot of what the user's processes have open and running, read once for a pass: a temp folder with
+// an open file, its working directory, its executable or a matching process under it is in use and is never removed.
+type livePaths struct {
+	known bool
+	paths []string // open files, working directories and executables
+	cwds  []string
+	cmds  []string // command lines, NUL separated
+}
+
+// inUse reports whether dir or something under it is open or a working directory. The bool says whether that could be
+// told at all; a sweep never removes a folder by age when it could not.
+func (l livePaths) inUse(dir string) (bool, bool) {
+	if !l.known {
+		return false, false
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved // the kernel's paths are canonical; a symlinked temp base must still match
+	} else {
+		dir = filepath.Clean(dir)
+	}
+	prefix := dir + string(os.PathSeparator)
+	for _, p := range l.paths {
+		if p == dir || strings.HasPrefix(p, prefix) {
+			return true, true
+		}
+	}
+	return false, true
+}
+
+// sessionLive reports whether a Claude Code session folder is in use: a running CLI names the session id on its
+// command line.
+func (l livePaths) sessionLive(id string) bool {
+	if !l.known {
+		return true
+	}
+	for _, cmd := range l.cmds {
+		if strings.Contains(cmd, id) {
+			return true
+		}
+	}
+	return false
+}
+
+// scratchLive reports whether a Claude Code per-directory scratch folder belongs to a running process's working
+// directory. Claude Code names the folder after the working directory with each `/` replaced by `-`.
+func (l livePaths) scratchLive(name string) bool {
+	if !l.known {
+		return true
+	}
+	for _, cwd := range l.cwds {
+		if strings.ReplaceAll(cwd, "/", "-") == name {
+			return true
+		}
+	}
+	return false
+}
+
+// toolRunning reports whether a process is running whose program, or a script it runs, is named tool (`pnpm`, or
+// `node …/pnpm.cjs`).
+func (l livePaths) toolRunning(tool string) bool {
+	if !l.known {
+		return false
+	}
+	for _, cmd := range l.cmds {
+		for _, arg := range strings.Split(cmd, "\x00") {
+			base := filepath.Base(arg)
+			if base == tool || strings.HasPrefix(base, tool+".") {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // tmpSweepPass removes the leftover temp folders older than `housekeeping.tmp_sweep_hours` from $TMPDIR, /tmp and /var/tmp,
 // the transient ones older than `housekeeping.tmp_sweep_short_hours`, and the temp dirs of agents that are gone or stopped.
@@ -88,7 +162,8 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 			d.log.Info("removed stale transient temp folders", "count", n, "older_than_hours", short)
 		}
 	}
-	if n := d.sweepAgentTemps(ctx, now, time.Duration(short)*time.Hour, live); n > 0 {
+	// A fresh snapshot: the transient sweep above can take seconds, and an agent's folder must be judged as it is now.
+	if n := d.sweepAgentTemps(ctx, now, time.Duration(short)*time.Hour, snapshotLivePaths()); n > 0 {
 		d.log.Info("removed agents' temp folders", "count", n)
 	}
 }
@@ -100,14 +175,6 @@ func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.
 	if err != nil {
 		return 0
 	}
-	agents, err := d.store.Read(ctx).ListAgents("")
-	if err != nil {
-		return 0
-	}
-	byID := map[string]*v1.Agent{}
-	for _, a := range agents {
-		byID[a.Id] = a
-	}
 	cutoff := now.Add(-short)
 	removed := 0
 	for _, e := range entries {
@@ -117,28 +184,53 @@ func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.
 		if !e.IsDir() {
 			continue
 		}
-		dir := filepath.Join(d.paths.AgentTemps(), e.Name())
-		a := byID[e.Name()]
-		if a != nil {
-			if isAdopted(a) || (a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
-				continue
-			}
-		} else if short <= 0 || !oursAndOld(dir, cutoff, os.Getuid()) {
+		id := e.Name()
+		dir := filepath.Join(d.paths.AgentTemps(), id)
+		// Under the agent's lock, re-read as it is now: a resume queued or launched meanwhile is seen, and the launch
+		// of one (which holds the same lock and makes the dir again) cannot come between this check and the removal.
+		mu := d.agentLock(id)
+		mu.Lock()
+		gone := false
+		a, err := d.store.Read(ctx).GetAgent(id)
+		if errors.Is(err, store.ErrNotFound) {
+			gone = true
+		} else if err != nil {
+			mu.Unlock()
+			continue
+		} else if isAdopted(a) || a.PendingReopen != nil || (a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
+			mu.Unlock()
+			continue
+		}
+		if gone && (short <= 0 || !oursAndOld(dir, cutoff, os.Getuid())) {
+			mu.Unlock()
 			continue
 		}
 		if inUse, _ := live.inUse(dir); inUse {
+			mu.Unlock()
 			continue
 		}
 		if removeAllWritable(dir) == nil {
 			removed++
 		}
+		mu.Unlock()
 	}
 	return removed
 }
 
-// removeAgentTemp removes an agent's temp dir once the store says it has no process (and no stop still in flight). A
-// resume that comes at the same moment makes the dir again, since its launch names it.
+// removeAgentTemp removes an agent's temp dir once the store says it has no process (and no stop or resume still in
+// flight), under the agent's lock so a resume cannot land between the check and the removal.
 func (d *Daemon) removeAgentTemp(ctx context.Context, id string) {
+	if id == "" {
+		return
+	}
+	mu := d.agentLock(id)
+	mu.Lock()
+	defer mu.Unlock()
+	d.removeAgentTempLocked(ctx, id)
+}
+
+// removeAgentTempLocked is removeAgentTemp for a caller that already holds the agent's lock.
+func (d *Daemon) removeAgentTempLocked(ctx context.Context, id string) {
 	if id == "" {
 		return
 	}
@@ -147,7 +239,8 @@ func (d *Daemon) removeAgentTemp(ctx context.Context, id string) {
 		return
 	}
 	if err == nil {
-		if isAdopted(a) || (a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
+		if isAdopted(a) || a.PendingReopen != nil ||
+			(a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
 			return
 		}
 	}
@@ -228,6 +321,11 @@ func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid i
 			dir := filepath.Join(base, e.Name())
 			switch {
 			case tmpTransientNames.MatchString(e.Name()):
+				// A pnpm install holds no file in its store between operations and a cache hit writes no mtime: while
+				// one runs, its store is left alone.
+				if e.Name() == ".pnpm-store" && live.toolRunning("pnpm") {
+					continue
+				}
 				if e.IsDir() && oursAndOld(dir, cutoff, uid) {
 					if inUse, _ := live.inUse(dir); !inUse && removeAllWritable(dir) == nil {
 						removed++
@@ -243,8 +341,8 @@ func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid i
 	return removed
 }
 
-// sweepClaudeTmp removes Claude Code's stale session folders (`s/<id>`) and scratch folders (`-home-…`) inside its
-// per-user temp folder, keeping the folder itself.
+// sweepClaudeTmp removes Claude Code's stale session folders (`s/<id>`) and scratch folders (named after the working
+// directory, a leading `-`) inside its per-user temp folder, keeping the folder itself and any a live CLI is using.
 func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, live livePaths) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -268,13 +366,13 @@ func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, 
 				if ctx.Err() != nil {
 					return removed
 				}
-				if s.IsDir() && sweepTmpDir(filepath.Join(p, s.Name()), cutoff, uid, live) {
+				if s.IsDir() && !live.sessionLive(s.Name()) && sweepTmpDir(filepath.Join(p, s.Name()), cutoff, uid, live) {
 					removed++
 				}
 			}
 			continue
 		}
-		if strings.HasPrefix(e.Name(), "-home-") && sweepTmpDir(p, cutoff, uid, live) {
+		if strings.HasPrefix(e.Name(), "-") && !live.scratchLive(e.Name()) && sweepTmpDir(p, cutoff, uid, live) {
 			removed++
 		}
 	}
@@ -292,8 +390,9 @@ func sweepTmpDir(dir string, cutoff time.Time, uid int, live livePaths) bool {
 	return removeAllWritable(dir) == nil
 }
 
-// oursAndOld reports whether dir is owned by uid and neither it nor an entry directly in it changed since cutoff (a run
-// still working in a subfolder keeps the newest entry fresh).
+// oursAndOld reports whether dir is owned by uid and nothing in its tree changed since cutoff. It walks descendants,
+// because tools write deep inside their folders (a pnpm store, Claude Code's task output) without touching the folder
+// above, and stops at the first fresh entry. A tree it cannot read is left alone.
 func oursAndOld(dir string, cutoff time.Time, uid int) bool {
 	st, err := os.Lstat(dir)
 	if err != nil || !st.IsDir() || st.ModTime().After(cutoff) {
@@ -302,16 +401,23 @@ func oursAndOld(dir string, cutoff time.Time, uid int) bool {
 	if !ownedBy(st, uid) {
 		return false
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if info, err := e.Info(); err == nil && info.ModTime().After(cutoff) {
-			return false
+	fresh := false
+	err = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-	}
-	return true
+		if p == dir {
+			return nil
+		}
+		if info, ierr := e.Info(); ierr != nil {
+			return ierr
+		} else if info.ModTime().After(cutoff) {
+			fresh = true
+			return fs.SkipAll
+		}
+		return nil // a symlink is never followed, and never makes the tree fresh
+	})
+	return err == nil && !fresh
 }
 
 // removeAllWritable is os.RemoveAll that first makes read-only folders writable (a Go module cache or a test's own

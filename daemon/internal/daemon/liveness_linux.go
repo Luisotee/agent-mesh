@@ -6,25 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 )
 
-// livePaths is a snapshot of what the user's processes have open, read once for a sweep: a temp folder with an open
-// file or a process's working directory under it is in use and is never removed.
-type livePaths struct {
-	known bool
-	paths []string
-}
-
-// snapshotLivePaths reads the working directory and open files of every process of the daemon's user from /proc.
+// snapshotLivePaths reads the command line, working directory, executable and open files of every process of the
+// daemon's user from /proc.
 func snapshotLivePaths() livePaths {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return livePaths{}
 	}
 	uid := os.Getuid()
-	var paths []string
+	var paths, cwds, cmds []string
 	for _, e := range entries {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
@@ -37,7 +30,16 @@ func snapshotLivePaths() livePaths {
 		if sys, ok := st.Sys().(*syscall.Stat_t); !ok || int(sys.Uid) != uid {
 			continue
 		}
+		if b, err := os.ReadFile(filepath.Join(base, "cmdline")); err == nil && len(b) > 0 {
+			cmds = append(cmds, string(b))
+		}
 		if p, err := os.Readlink(filepath.Join(base, "cwd")); err == nil && filepath.IsAbs(p) {
+			p = filepath.Clean(p)
+			cwds = append(cwds, p)
+			paths = append(paths, p)
+		}
+		// A binary running out of a folder (a `go run` or `go test` executable under go-build) keeps that folder in use.
+		if p, err := os.Readlink(filepath.Join(base, "exe")); err == nil && filepath.IsAbs(p) {
 			paths = append(paths, filepath.Clean(p))
 		}
 		fds, err := os.ReadDir(filepath.Join(base, "fd"))
@@ -50,21 +52,5 @@ func snapshotLivePaths() livePaths {
 			}
 		}
 	}
-	return livePaths{known: true, paths: paths}
-}
-
-// inUse reports whether dir or something under it is open or a working directory. The bool says whether that could be
-// told at all; a sweep never removes a folder when it could not.
-func (l livePaths) inUse(dir string) (bool, bool) {
-	if !l.known {
-		return false, false
-	}
-	dir = filepath.Clean(dir)
-	prefix := dir + string(os.PathSeparator)
-	for _, p := range l.paths {
-		if p == dir || strings.HasPrefix(p, prefix) {
-			return true, true
-		}
-	}
-	return false, true
+	return livePaths{known: true, paths: paths, cwds: cwds, cmds: cmds}
 }

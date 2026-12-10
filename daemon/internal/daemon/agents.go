@@ -1880,7 +1880,7 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 	if dropped {
 		d.rt.guard.release(a.Id) // the resume it ends would have launched, and no longer will
 		if stopped(a) {
-			d.removeAgentTemp(ctx, a.Id)
+			d.removeAgentTempLocked(ctx, a.Id)
 		}
 	}
 	if !stopped(a) && a.TerminalId != "" && d.rt.term != nil {
