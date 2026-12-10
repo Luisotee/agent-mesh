@@ -251,6 +251,10 @@ func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 					s.hasStore = false
 				}
 			})
+			// A home that withdrew this host's access leaves it no copy of the store on disk either.
+			if refused {
+				d.removeKnowledgeCache()
+			}
 		} else {
 			st := resp.Msg.GetStatus()
 			now := d.now()
@@ -434,8 +438,10 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 		return nil
 	})
 	if err != nil {
-		// The home did not answer: a read is answered from the last copy saved for it, when there is one.
-		if !local && isHomeUnreachable(err) {
+		// A home that refuses this host (revoked or un-owned) leaves it no copy of the store on disk either.
+		if c := connect.CodeOf(err); c == connect.CodePermissionDenied || c == connect.CodeUnauthenticated {
+			d.removeKnowledgeCache()
+		} else if !local && isHomeUnreachable(err) {
 			if resp, ok := d.cachedKnowledgeResponse(h, name, kind, err); ok {
 				return connect.NewResponse(resp), nil
 			}

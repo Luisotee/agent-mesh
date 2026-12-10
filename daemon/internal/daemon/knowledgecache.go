@@ -60,6 +60,14 @@ func (d *Daemon) saveKnowledgeCache(h *v1.Host, resp *v1.ListKnowledgeResponse) 
 	}
 }
 
+// removeKnowledgeCache drops the saved copy for good: a host whose access the home withdrew (a revoked or un-owned
+// link) must not keep the user's server addresses and notes on disk, and neither must a host whose home moved.
+func (d *Daemon) removeKnowledgeCache() {
+	if err := os.Remove(d.paths.KnowledgeCache()); err != nil && !os.IsNotExist(err) {
+		d.log.Warn("could not remove the knowledge cache", "err", err)
+	}
+}
+
 // cachedKnowledge reads the copy saved for home, when there is one for that home. A copy from a daemon of another
 // version is dropped rather than half read.
 func (d *Daemon) cachedKnowledge(home string) (*v1.ListKnowledgeResponse, time.Time, bool) {

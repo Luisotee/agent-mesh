@@ -171,6 +171,8 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return err
 	})
 	if err == nil && l.Key == "knowledge.home" {
+		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
+		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
@@ -192,6 +194,7 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		return err
 	})
 	if err == nil && l.Key == "knowledge.home" {
+		d.removeKnowledgeCache()
 		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
