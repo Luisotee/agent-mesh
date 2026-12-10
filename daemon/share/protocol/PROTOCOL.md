@@ -71,7 +71,7 @@ Reports are opt-in (`bugs.report`, off until the user turns it on). When agent-m
 2. A match: `mesh bug report --part <daemon|cli|protocol|skill|desktop|android|installer|relay> --command "<subcommand>" --error "<message>" --issue <n>`. None: the same without `--issue` (the daemon comments on a matching report or files one).
 3. Carry on: it never blocks. Never retry or report a failing `mesh bug report`; `skipped` is an answer, and "off on this host" means the user did not opt in: say nothing about it, don't ask the user to turn it on.
 
-Describe only agent-mesh's behaviour, never your task, repo, code or conversation. The daemon redacts, fills a fixed template and posts under the user's `gh` login; `--dry-run` shows the text.
+Describe only agent-mesh's behaviour, never your task, repo, code or conversation. The daemon anonymises (host, user, repo, agent, branch, SHA, issue numbers, addresses and URLs become typed `<...>` placeholders), blocks the post when a known identifier survived, fills a fixed template and posts under the user's `gh` login; `--dry-run` shows the exact text.
 
 ## What the daemon does for you
 

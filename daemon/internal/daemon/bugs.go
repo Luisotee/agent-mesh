@@ -67,6 +67,7 @@ func (d *Daemon) bugsOn(ctx context.Context) bool {
 type bugReplace struct {
 	from, to string
 	word     *regexp.Regexp // for a name: matched as a whole word, any case; nil for a path or an exact string
+	kind     string         // what the source was, for the final blocked check's reason (never posted)
 }
 
 // bugScrub hides what is the host's own in a text that is going to a public tracker.
@@ -76,17 +77,45 @@ var (
 	bugEmailRE   = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+`)
 	bugIPv4RE    = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 	bugIPv6RE    = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\bfe80::[0-9a-f:%\w]*`)
-	bugURLRE     = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s)>\]"'` + "`" + `]+`)
+	bugURLRE     = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s)\]"'` + "`" + `]+`)
 	bugWinPathRE = regexp.MustCompile(`\b[A-Za-z]:\\[^\s"'` + "`" + `]+`)
 	// A path goes on through a placeholder (`~/.claude/projects/-home-[user]-acme`): the names were replaced first.
-	bugTildeRE   = regexp.MustCompile(`~/[\w.@+%/\[\]-]+`)
-	bugAbsPathRE = regexp.MustCompile("(^|[\\s\"'`(=,\\[])(/[\\w.@+%\\[\\]-]+(?:/[\\w.@+%\\[\\]-]+)+)")
+	bugTildeRE   = regexp.MustCompile(`~/[\w.@+%/\[\]<>-]+`)
+	bugAbsPathRE = regexp.MustCompile("(^|[\\s\"'`(=,\\[])(/[\\w.@+%\\[\\]<>-]+(?:/[\\w.@+%\\[\\]<>-]+)+)")
 	bugMentionRE = regexp.MustCompile(`@([A-Za-z0-9_-])`)
 	bugNumRE     = regexp.MustCompile(`[0-9]+`)
 	bugHexRE     = regexp.MustCompile(`\b[0-9a-f]{8,}\b`)
 	bugQuotedRE  = regexp.MustCompile(`"[^"\n]*"|'[^'\n]*'`)
 	bugSpaceRE   = regexp.MustCompile(`\s+`)
 	bugMarkerRE  = regexp.MustCompile(`(?i)mesh-bug-signature`)
+
+	// New identifiers, all folded to typed `<...>` placeholders (rendered as `&lt;...>` on GitHub,
+	// since `<` is escaped after). bugSHARE needs a digit as well (checked in clean): `decade` is not a SHA.
+	bugSHARE        = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
+	bugPRRE         = regexp.MustCompile(`(?i)\bPR\s+#?(\d+)\b`)
+	bugIssueRE      = regexp.MustCompile(`(?i)\bissues?\s+#?(\d+)\b`)
+	bugHashRE       = regexp.MustCompile(`#(\d+)\b`)
+	bugPullRE       = regexp.MustCompile(`\bpull/(\d+)/head\b`)
+	bugReviewRE     = regexp.MustCompile(`(?i)(--review\s+)(\d+)\b`)
+	bugHeadBranchRE = regexp.MustCompile(`(?i)(head branch\s+)([^\s,;` + "`'\"" + `]+)`)
+	bugBranchArgRE  = regexp.MustCompile(`(?i)\bbranch\s+["'` + "`" + `][^"'` + "`" + `\n]+["'` + "`" + `]`)
+	// A branch of the `mesh/<run>/<slug>` shape (also `agents/<...>` worktree names).
+	bugMeshBranchRE = regexp.MustCompile(`\bmesh/[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]*[A-Za-z0-9_.-]`)
+	// `a public mirror source` must not match: the remote words below need an `owner/name` after them.
+	bugRemoteRE      = regexp.MustCompile(`(?i)(remotes?\s+[A-Za-z0-9_.-]+\s*\(?\s*|origin\s*\(?\s*|upstream\s*\(?\s*|fork\s+of\s+|github\.com[/:]\s*)(<org>|\[org\]|&lt;org(?:&gt;|>)|[A-Za-z0-9_][A-Za-z0-9_.-]*)/(<repo>|\[repo\]|&lt;repo(?:&gt;|>)|[A-Za-z0-9_][A-Za-z0-9_.-]*)`)
+	bugPartialRepoRE = regexp.MustCompile(`([A-Za-z0-9_][A-Za-z0-9_.-]*)/(<repo>|\[repo\]|&lt;repo(?:&gt;|>))`)
+	bugPartialOrgRE  = regexp.MustCompile(`(<org>|\[org\]|&lt;org(?:&gt;|>))/([A-Za-z0-9_][A-Za-z0-9_.-]*)`)
+	bugIssuesSlashRE = regexp.MustCompile(`(?i)(Luisotee/agent-mesh/)?\b(issues?)/(\d+)\b`)
+	bugWSLRE         = regexp.MustCompile(`(?i)/mnt/[a-z]/Users/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*`)
+	bugWinUserRE     = regexp.MustCompile(`(?i)\b[A-Za-z]:\\Users\\[^\\s"'` + "`" + `]+(?:\\[^\\s"'` + "`" + `]+)*`)
+	bugHomeUserRE    = regexp.MustCompile(`/home/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*|/Users/[^/\s"'` + "`" + `]+(?:/[^/\s"'` + "`" + `]+)*`)
+
+	// bugTLDs are the endings a bare hostname may have. `sh` and `so` are real TLDs but read as code
+	// files (`main.sh`, `lib.so`), so they stay out: a host under one is still hidden in a URL or an address.
+	bugTLDs   = `com|org|net|io|dev|ai|app|co|br|me|info|xyz|site|online|store|tech|cloud|gg|page|blog|shop|pro|biz|us|uk|de|fr|jp|cn|ru|in|au|ca|nl|se|ch|es|it|eu|edu|gov|tv|cc|example|test|local|internal|lan|home`
+	bugFQDNRE = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:` + bugTLDs + `)\b`)
+	// The allowlisted repo URL, however long (`.../issues/3` stays readable).
+	bugAllowRepoURLRE = regexp.MustCompile(`(?i)https://github\.com/Luisotee/agent-mesh[^\s]*`)
 )
 
 // bugKeepPaths are the places of agent-mesh's own install that may stay in a report: they say nothing of the user.
@@ -109,6 +138,59 @@ func bugKeepPath(p string) bool {
 		}
 	}
 	return false
+}
+
+// bugAllowHosts are the public names that may stay in a report: agent-mesh's own relay hosts.
+var bugAllowHosts = []string{"agent-mesh.luisotee.com", "relay.agent-mesh.luisotee.com", "github.com"}
+
+// bugOrgRepoFromURL splits a clone URL's `org/repo` off (`git@github.com:org/repo.git`,
+// `https://github.com/org/repo`, `ssh://git@host/org/repo`). Empty when it has none.
+func bugOrgRepoFromURL(u string) (org, repo string) {
+	u = strings.TrimSpace(u)
+	u = strings.TrimSuffix(u, ".git")
+	u = strings.TrimSuffix(u, "/")
+	if u == "" {
+		return "", ""
+	}
+	if i := strings.Index(u, "://"); i >= 0 {
+		u = u[i+3:]
+		if j := strings.Index(u, "/"); j >= 0 {
+			u = u[j+1:]
+		} else {
+			return "", ""
+		}
+	} else if i := strings.LastIndex(u, ":"); i >= 0 && strings.Contains(u[:i], "@") {
+		u = u[i+1:] // scp-like `[user@]host:org/repo`
+	}
+	parts := strings.Split(u, "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return "", ""
+	}
+	return parts[0], strings.TrimSuffix(parts[1], ".git")
+}
+
+// bugHostOfURL names the host of a URL (`https://host:port/path` -> `host`). Empty when none.
+func bugHostOfURL(u string) string {
+	u = strings.TrimSpace(strings.ToLower(u))
+	if i := strings.Index(u, "://"); i >= 0 {
+		u = u[i+3:]
+	} else {
+		return ""
+	}
+	if j := strings.IndexAny(u, "/?#"); j >= 0 {
+		u = u[:j]
+	}
+	if j := strings.LastIndex(u, "@"); j >= 0 {
+		u = u[j+1:]
+	}
+	if h, _, ok := strings.Cut(u, ":"); ok {
+		u = h
+	}
+	u = strings.Trim(u, ".")
+	if u == "" || !strings.Contains(u, ".") {
+		return ""
+	}
+	return u
 }
 
 // bugPathChar is a character a path's folder name goes on with.
@@ -154,17 +236,19 @@ func (d *Daemon) bugLogin(ctx context.Context, fetch bool) string {
 	return d.bugLoginV
 }
 
-// newBugScrub collects this host's own names: its home, user, host name, state folder, the repos folders and the
-// repos and agents it knows, the run ids.
+// newBugScrub collects this host's own identifiers: its home, user, host name, state folder, the repos
+// folders and the repos and agents it knows, the run ids and titles, paired hosts, knowledge hosts and note
+// names, peer repos, and the orgs and repos of the clones it knows. Bodies of guidance and knowledge notes are
+// never taken: only their distinctive identifiers (note names, scopes' repo keys, host names and addresses).
 func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 	s := &bugScrub{}
-	path := func(p, to string) {
+	path := func(p, to, kind string) {
 		p = filepath.Clean(strings.TrimSpace(p))
 		if len(p) > 1 && p != "." {
-			s.pairs = append(s.pairs, bugReplace{from: p, to: to})
+			s.pairs = append(s.pairs, bugReplace{from: p, to: to, kind: kind})
 		}
 	}
-	name := func(n, to string) {
+	name := func(n, to, kind string) {
 		n = strings.TrimSpace(n)
 		if len(n) < 4 {
 			return
@@ -173,37 +257,57 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 		case "agent-mesh", "mesh", "meshd", "claude", "agy", "opencode", "copilot", "root", "worker", "reviewer", "asker":
 			return // the project's own words
 		}
-		s.pairs = append(s.pairs, bugReplace{from: n, to: to, word: regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(n) + `\b`)})
+		s.pairs = append(s.pairs, bugReplace{from: n, to: to, word: regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(n) + `\b`), kind: kind})
 	}
 	// The user's own names (login, host, gh account) go even when short, case-sensitively as whole words: a user `ana`
 	// is not in `banana`. A project's or an agent's name needs four characters.
-	ident := func(n, to string) {
+	ident := func(n, to, kind string) {
 		n = strings.TrimSpace(n)
 		switch {
 		case len(n) >= 4:
-			name(n, to)
+			name(n, to, kind)
 		case len(n) >= 2:
-			s.pairs = append(s.pairs, bugReplace{from: n, to: to, word: regexp.MustCompile(`\b` + regexp.QuoteMeta(n) + `\b`)})
+			s.pairs = append(s.pairs, bugReplace{from: n, to: to, word: regexp.MustCompile(`\b` + regexp.QuoteMeta(n) + `\b`), kind: kind})
+		}
+	}
+	// An exact phrase (a run title): replaced wherever it appears.
+	phrase := func(p, to, kind string) {
+		p = strings.TrimSpace(p)
+		if len(p) < 4 {
+			return
+		}
+		s.pairs = append(s.pairs, bugReplace{from: p, to: to, kind: kind})
+	}
+	orgRepo := func(org, repo string) {
+		org = strings.TrimSpace(org)
+		repo = strings.TrimSpace(repo)
+		if org != "" && !strings.EqualFold(org, "Luisotee") {
+			name(org, "<org>", "org name")
+		}
+		if repo != "" && !strings.EqualFold(repo, "agent-mesh") {
+			name(repo, "<repo>", "repo name")
 		}
 	}
 	home := d.userHome()
 	if d.paths.Dir != "" {
-		path(d.paths.Dir, "[state]")
+		path(d.paths.Dir, "<state>", "state path")
 	}
+	var repoDirs []string
 	r := d.store.Read(ctx)
 	if dirs, err := d.Setting(r, "repos.dir"); err == nil {
 		if list, ok := dirs.([]any); ok {
 			for _, e := range list {
 				if str, ok := e.(string); ok {
 					dir := expandHome(str)
-					path(dir, "[repos]")
+					path(dir, "<repos>", "repos path")
+					repoDirs = append(repoDirs, dir)
 					if ents, err := os.ReadDir(dir); err == nil {
 						for i, e := range ents {
 							if i >= 300 {
 								break
 							}
 							if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-								name(e.Name(), "[repo]")
+								name(e.Name(), "<repo>", "repo name")
 							}
 						}
 					}
@@ -213,36 +317,151 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 	}
 	if agents, err := r.AllAgents(); err == nil {
 		for _, a := range agents {
-			path(a.Repo, "[repo]")
-			path(a.Worktree, "[repo]")
-			name(filepath.Base(a.Repo), "[repo]")
-			name(a.Name, "[agent]")
-			name(a.RunId, "[run]")
+			path(a.Repo, "<repo>", "repo path")
+			path(a.Worktree, "<repo>", "repo path")
+			name(filepath.Base(a.Repo), "<repo>", "repo name")
+			if a.Branch != "" {
+				name(a.Branch, "<branch>", "branch name")
+			}
+			name(a.Name, "<agent>", "agent name")
+			name(a.RunId, "<run>", "run id")
+		}
+	}
+	if runs, err := r.ListRuns(true); err == nil {
+		for _, ru := range runs {
+			name(ru.Id, "<run>", "run id")
+			if ru.Title != "" {
+				phrase(ru.Title, "<run>", "run title")
+			}
+		}
+	}
+	if hosts, err := r.ListHosts(); err == nil {
+		for _, h := range hosts {
+			name(h.Name, "<host>", "paired host")
+			if h.HostId != "" {
+				name(h.HostId, "<host>", "paired host")
+			}
+			for _, u := range []string{h.DirectUrl, h.RelayUrl, h.RelayTcp} {
+				if host := bugHostOfURL(u); host != "" {
+					name(host, "<host>", "paired host")
+				} else if strings.TrimSpace(u) != "" {
+					name(strings.TrimSpace(u), "<host>", "paired host")
+				}
+			}
+		}
+	}
+	if khosts, err := r.ListKnowledgeHosts(); err == nil {
+		for _, h := range khosts {
+			name(h.Name, "<host>", "knowledge host")
+			name(h.Address, "<host>", "knowledge host")
+			name(h.User, "<user>", "knowledge user")
+			for _, p := range h.Projects {
+				if strings.Contains(p.Repo, "/") {
+					org, repo := bugOrgRepoFromURL(p.Repo)
+					if org == "" && repo == "" {
+						parts := strings.SplitN(p.Repo, "/", 2)
+						org, repo = strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+					}
+					orgRepo(org, repo)
+				} else {
+					name(p.Repo, "<repo>", "repo name")
+				}
+				path(expandHome(p.Repo), "<repo>", "repo path")
+			}
+		}
+	}
+	if notes, err := r.ListKnowledgeNotes(); err == nil {
+		for _, n := range notes {
+			name(n.Name, "<note>", "knowledge note")
+		}
+	}
+	if guides, err := r.ListGuidance(); err == nil {
+		for _, g := range guides {
+			if rest, ok := strings.CutPrefix(g.Scope, "repo:"); ok {
+				name(strings.TrimSpace(rest), "<repo>", "repo name")
+			} else if rest, ok := strings.CutPrefix(g.Scope, "group:"); ok {
+				name(strings.TrimSpace(rest), "<repo>", "repo name")
+			}
+		}
+	}
+	if peers, err := r.ListPeers(""); err == nil {
+		for _, p := range peers {
+			name(p.Name, "<repo>", "repo name")
+			if org, repo := bugOrgRepoFromURL(p.Repo); org != "" || repo != "" {
+				orgRepo(org, repo)
+			} else {
+				name(p.Repo, "<repo>", "repo name")
+			}
+			if p.Upstream != nil {
+				name(strings.TrimSpace(p.Upstream.Remote), "<repo>", "repo name")
+				name(strings.TrimSpace(p.Upstream.Branch), "<branch>", "branch name")
+			}
+		}
+	}
+	// The orgs and repos of the clones this host works in, from their own remotes.
+	seenRemotes := map[string]bool{}
+	addRemote := func(dir string) {
+		dir = filepath.Clean(strings.TrimSpace(dir))
+		if dir == "" || dir == "." || seenRemotes[dir] || len(seenRemotes) >= 20 {
+			return
+		}
+		seenRemotes[dir] = true
+		rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		out, err := git(rctx, dir, "remote", "get-url", "origin")
+		if err != nil {
+			return
+		}
+		if org, repo := bugOrgRepoFromURL(out); org != "" || repo != "" {
+			orgRepo(org, repo)
+		}
+	}
+	for _, dir := range repoDirs {
+		if ents, err := os.ReadDir(dir); err == nil {
+			for i, e := range ents {
+				if i >= 60 {
+					break
+				}
+				if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+					addRemote(filepath.Join(dir, e.Name()))
+				}
+			}
+		}
+	}
+	if agents, err := r.AllAgents(); err == nil {
+		seen := map[string]bool{}
+		for _, a := range agents {
+			if a.Repo != "" && !seen[a.Repo] && len(seen) < 20 {
+				seen[a.Repo] = true
+				addRemote(a.Repo)
+			}
 		}
 	}
 	if home != "" {
-		path(home, "~")
+		path(home, "~", "home path")
 	}
 	if host, err := os.Hostname(); err == nil {
-		ident(host, "[host]")
+		ident(host, "<host>", "host name")
 	}
 	if u := os.Getenv("USER"); u != "" {
-		ident(u, "[user]")
+		ident(u, "<user>", "user name")
 	}
 	if home != "" {
-		ident(filepath.Base(home), "[user]")
+		ident(filepath.Base(home), "<user>", "user name")
 	}
 	if login := d.bugLogin(ctx, fetchLogin); login != "" {
-		ident(login, "[user]")
+		ident(login, "<user>", "user name")
 	}
 	// Longest first, so a folder wins over the home that holds it.
 	sort.SliceStable(s.pairs, func(i, j int) bool { return len(s.pairs[i].from) > len(s.pairs[j].from) })
 	return s
 }
 
-// clean redacts text and cuts it to max characters. Order: likely secrets, the host's own names, then patterns
-// (addresses, URLs, paths), then what could ping someone or hide text in the Markdown. Placeholders are in square
-// brackets: GitHub drops an unknown `<tag>`.
+// clean redacts text and cuts it to max characters. Order: likely secrets, the host's own identifiers, then
+// patterns (orgs and repos, SHAs, branches, issue numbers, addresses, URLs, paths), then what could ping
+// someone or hide text in the Markdown. Placeholders are typed `<...>` (GitHub shows them as `&lt;...>`,
+// since `<` is escaped after): `<org>`, `<repo>`, `<branch>`, `<sha>`, `<n>`, `<user>`, `<host>`, `<agent>`,
+// `<run>`, `<note>`, `<email>`, `<ip>`, `<url>`, `<path>`, `<secret>`, `<state>`, `<marker>`.
 func (s *bugScrub) clean(text string, max int) string {
 	text = strings.ToValidUTF8(text, "")
 	text = strings.Map(func(r rune) rune {
@@ -258,30 +477,94 @@ func (s *bugScrub) clean(text string, max int) string {
 	// A secret first: its span is cut out by position, before any other replacement moves the text.
 	found := findSecrets(text)
 	for i := len(found) - 1; i >= 0; i-- {
-		text = text[:found[i].start] + "[secret]" + text[found[i].end:]
+		text = text[:found[i].start] + "<secret>" + text[found[i].end:]
 	}
 	for _, p := range s.pairs {
 		if p.word != nil {
 			text = p.word.ReplaceAllLiteralString(text, p.to)
+		} else if strings.ContainsAny(p.from, " \t\n") {
+			text = strings.ReplaceAll(text, p.from, p.to)
 		} else {
 			text = bugReplacePath(text, p.from, p.to)
 		}
 	}
-	text = bugURLRE.ReplaceAllStringFunc(text, func(u string) string {
-		if strings.HasPrefix(strings.ToLower(u), "https://github.com/luisotee/agent-mesh") {
-			return u
-		}
-		return "[url]"
+	// The allowlisted repo URL stays readable however long (`.../issues/3` included): hide it while the
+	// patterns run, then put it back.
+	var allowed []string
+	text = bugAllowRepoURLRE.ReplaceAllStringFunc(text, func(u string) string {
+		allowed = append(allowed, u)
+		return "\x00allow" + strconv.Itoa(len(allowed)-1) + "\x00"
 	})
-	text = bugEmailRE.ReplaceAllString(text, "[email]")
-	text = bugIPv4RE.ReplaceAllString(text, "[ip]")
-	text = bugIPv6RE.ReplaceAllString(text, "[ip]")
-	text = bugWinPathRE.ReplaceAllString(text, "[path]")
+	restoreAllowed := func(t string) string {
+		for i, u := range allowed {
+			t = strings.ReplaceAll(t, "\x00allow"+strconv.Itoa(i)+"\x00", u)
+		}
+		return t
+	}
+	// Known shapes of `org/repo`: after the pairs ran, one side may already be a placeholder.
+	text = bugRemoteRE.ReplaceAllStringFunc(text, func(m string) string {
+		loc := bugRemoteRE.FindStringSubmatchIndex(m)
+		if len(loc) != 8 {
+			return m
+		}
+		org, repo := m[loc[4]:loc[5]], m[loc[6]:loc[7]]
+		if strings.EqualFold(org, "Luisotee") && strings.EqualFold(repo, "agent-mesh") {
+			return m
+		}
+		return m[:loc[4]] + "<org>/<repo>" + m[loc[7]:]
+	})
+	text = bugPartialRepoRE.ReplaceAllString(text, "$1/<repo>")
+	text = bugPartialOrgRE.ReplaceAllString(text, "<org>/$2")
+	// Branches: `mesh/<run>/<slug>`, `branch "x"`, `head branch x`.
+	text = bugMeshBranchRE.ReplaceAllString(text, "<branch>")
+	text = bugBranchArgRE.ReplaceAllString(text, `branch "<branch>"`)
+	text = bugHeadBranchRE.ReplaceAllString(text, "${1}<branch>")
+	// SHAs (seven to forty hex characters with at least one digit): commit ids, not words.
+	text = bugSHARE.ReplaceAllStringFunc(text, func(m string) string {
+		if !strings.ContainsAny(m, "0123456789") {
+			return m
+		}
+		return "<sha>"
+	})
+	// Issue and PR numbers of other repos: the shape alone says nothing of this repo, so every one goes.
+	// (This repo's own URL was hidden above and is put back after.)
+	text = bugPullRE.ReplaceAllString(text, "pull/<n>/head")
+	text = bugReviewRE.ReplaceAllString(text, "${1}<n>")
+	text = bugPRRE.ReplaceAllString(text, "PR <n>")
+	text = bugIssueRE.ReplaceAllString(text, "issue <n>")
+	text = bugIssuesSlashRE.ReplaceAllString(text, "issue/<n>")
+	text = bugHashRE.ReplaceAllString(text, "#<n>")
+	text = bugURLRE.ReplaceAllString(text, "<url>")
+	text = restoreAllowed(text)
+	text = bugEmailRE.ReplaceAllString(text, "<email>")
+	text = bugIPv4RE.ReplaceAllString(text, "<ip>")
+	text = bugIPv6RE.ReplaceAllString(text, "<ip>")
+	text = bugFQDNRE.ReplaceAllStringFunc(text, func(h string) string {
+		for _, a := range bugAllowHosts {
+			if strings.EqualFold(h, a) || strings.HasSuffix(strings.ToLower(h), "."+a) {
+				return h
+			}
+		}
+		// A repo file is not a host (`main.sh` stays out of the TLD list already; guard the rest).
+		if strings.Contains(h, "/") {
+			return h
+		}
+		return "<host>"
+	})
+	text = bugWSLRE.ReplaceAllString(text, "<path>")
+	text = bugWinUserRE.ReplaceAllString(text, "<path>")
+	text = bugHomeUserRE.ReplaceAllStringFunc(text, func(m string) string {
+		if bugKeepPath(m) {
+			return m
+		}
+		return "<path>"
+	})
+	text = bugWinPathRE.ReplaceAllString(text, "<path>")
 	text = bugTildeRE.ReplaceAllStringFunc(text, func(p string) string {
 		if bugKeepPath(strings.TrimRight(p, ".,:;)]")) {
 			return p
 		}
-		return "~/[path]"
+		return "~/<path>"
 	})
 	text = bugAbsPathRE.ReplaceAllStringFunc(text, func(m string) string {
 		lead := ""
@@ -291,9 +574,9 @@ func (s *bugScrub) clean(text string, max int) string {
 		if bugKeepPath(m) {
 			return lead + m
 		}
-		return lead + "[path]"
+		return lead + "<path>"
 	})
-	text = bugMarkerRE.ReplaceAllString(text, "[marker]") // the dedupe line is the daemon's alone
+	text = bugMarkerRE.ReplaceAllString(text, "<marker>") // the dedupe line is the daemon's alone
 	text = strings.ReplaceAll(text, "<", "&lt;")
 	text = bugMentionRE.ReplaceAllString(text, "@\u200b$1")
 	text = strings.TrimSpace(text)
@@ -301,6 +584,44 @@ func (s *bugScrub) clean(text string, max int) string {
 		text = string(r[:max]) + "…"
 	}
 	return text
+}
+
+// blocked reports the kind of a known identifier that survived clean (never the value: the reason is posted).
+// Allowlisted spans (this repo's slug and URLs, its relay hosts) do not count.
+func (s *bugScrub) blocked(text string) string {
+	lower := strings.ToLower(text)
+	strip := func(t string) string {
+		t = strings.ReplaceAll(t, "luisotee/agent-mesh", "")
+		t = bugAllowRepoURLRE.ReplaceAllString(t, "")
+		for _, a := range bugAllowHosts {
+			t = strings.ReplaceAll(strings.ToLower(t), a, "")
+		}
+		return t
+	}
+	cleaned := strip(lower)
+	for _, p := range s.pairs {
+		if p.from == "" || p.kind == "" {
+			continue
+		}
+		from := strings.ToLower(strings.TrimSpace(p.from))
+		if len(from) < 2 {
+			continue
+		}
+		// Paths and phrases: a plain substring says enough. Names: whole words only.
+		hit := false
+		if p.word != nil {
+			if loc := p.word.FindStringIndex(cleaned); loc != nil {
+				// The placeholder itself (`&lt;repo>`) holds no name: skip what is inside one.
+				hit = true
+			}
+		} else if strings.Contains(cleaned, from) {
+			hit = true
+		}
+		if hit {
+			return p.kind
+		}
+	}
+	return ""
 }
 
 // oneLine is a redacted text on one line, cut to max characters.
@@ -532,6 +853,9 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	if m.DryRun {
 		t := d.bugBuild(ctx, scrub, m, caller, sig, m.Issue > 0)
 		resp.Text = bugJoin(t)
+		if kind := scrub.blocked(t.title + "\n" + t.body); kind != "" {
+			return post("dry_run", fmt.Sprintf("nothing was posted; a %s survived redaction", kind), false, int(m.Issue), "")
+		}
 		return post("dry_run", "nothing was posted", false, int(m.Issue), "")
 	}
 	now := d.now()
@@ -598,6 +922,9 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	}
 	t := d.bugBuild(ctx, scrub, m, caller, sig, comment)
 	resp.Text = bugJoin(t)
+	if kind := scrub.blocked(t.title + "\n" + t.body); kind != "" {
+		return skip(fmt.Sprintf("not posted: a %s survived redaction (not posted)", kind))
+	}
 
 	var action, url string
 	var number int

@@ -206,7 +206,7 @@ func TestABugReportIsRedactedFiledAndToldToTheUser(t *testing.T) {
 			t.Errorf("the issue leaks %q:\n%s", leak, body)
 		}
 	}
-	for _, want := range []string{"mesh-bug-signature: " + res.Signature, "**Part:** daemon", "[secret]", "[email]", "[ip]", "[url]", "agent-mesh: "} {
+	for _, want := range []string{"mesh-bug-signature: " + res.Signature, "**Part:** daemon", "&lt;secret>", "&lt;email>", "&lt;ip>", "&lt;url>", "agent-mesh: "} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the issue lacks %q:\n%s", want, body)
 		}
@@ -448,7 +448,7 @@ func TestOnlyAgentMeshsOwnPathsAndAddressesSurviveRedaction(t *testing.T) {
 			t.Errorf("redaction removed %q:\n%s", keep, res.Text)
 		}
 	}
-	if strings.Contains(res.Text, "/srv/private") || !strings.Contains(res.Text, "[path]") {
+	if strings.Contains(res.Text, "/srv/private") || !strings.Contains(res.Text, "&lt;path>") {
 		t.Errorf("a private path survived:\n%s", res.Text)
 	}
 }
@@ -484,7 +484,7 @@ func TestRedactionKeepsNoCLIFolderNamedAfterAProjectAndHidesShortNames(t *testin
 			t.Errorf("the issue leaks %q:\n%s", leak, body)
 		}
 	}
-	for _, want := range []string{"~/.claude/settings.json", "banana is fine", "[user] not found"} {
+	for _, want := range []string{"~/.claude/settings.json", "banana is fine", "&lt;user> not found"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the issue lacks %q:\n%s", want, body)
 		}
