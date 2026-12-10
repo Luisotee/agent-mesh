@@ -254,7 +254,7 @@ type Server struct {
 	// drops holds the sealed pairing links daemons leave for browsers (drops.go).
 	drops *dropStore
 	// buckets holds, in open mode, the bandwidth bucket each host's streams share.
-	buckets map[string]*bucketRef
+	buckets  map[string]*bucketRef
 	stopping chan struct{}
 	stopOnce sync.Once
 }
