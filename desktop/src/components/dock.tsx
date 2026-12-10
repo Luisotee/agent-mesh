@@ -76,8 +76,8 @@ export function Dock() {
         {!open && badge > 0 && <Badge role="status" className="border-primary text-primary">{badge} started</Badge>}
       </header>
       {open && (
-        <div className={cn('flex gap-2 px-3 pt-1 pb-2.5', compact ? 'max-h-44 flex-col overflow-y-auto' : 'flex-col @5xl:flex-row')}>
-          <ul aria-label="Agents in the dock" className={cn('flex min-w-0 gap-2', compact ? 'flex-col gap-1' : 'overflow-x-auto @5xl:flex-1')}>
+        <div className={cn('flex gap-2 px-3 pt-1 pb-2.5', compact ? 'max-h-44 flex-col overflow-y-auto' : 'flex-col @3xl:flex-row')}>
+          <ul aria-label="Agents in the dock" className={cn('flex min-w-0 gap-2', compact ? 'flex-col gap-1' : 'overflow-x-auto @3xl:flex-1')}>
             {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
             <AnimatePresence initial={false}>
               {listed.map(({ tile: t, helpers }) => (

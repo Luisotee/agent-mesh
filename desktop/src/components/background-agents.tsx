@@ -54,7 +54,7 @@ export function BackgroundAgents({ tiles, isSelected, compact }: { tiles: Tile[]
   const shown = tiles.slice(0, SHOWN)
   const more = tiles.slice(SHOWN)
   return (
-    <section aria-label="Background agents of this run" className={cn('flex min-w-0 gap-1.5', compact ? 'flex-col' : 'flex-row overflow-x-auto @5xl:w-60 @5xl:shrink-0 @5xl:flex-col @5xl:overflow-visible')}>
+    <section aria-label="Background agents of this run" className={cn('flex min-w-0 gap-1.5', compact ? 'flex-col' : 'flex-row overflow-x-auto @3xl:w-60 @3xl:shrink-0 @3xl:flex-col @3xl:overflow-visible')}>
       <h3 className="sr-only">Background · {tiles.length}</h3>
       {shown.map((t) => <BackgroundCard key={t.key} tile={t} selected={isSelected(t)} wide={compact} />)}
       {more.length > 0 && (
