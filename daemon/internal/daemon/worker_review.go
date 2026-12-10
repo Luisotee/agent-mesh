@@ -25,6 +25,9 @@ import (
 const (
 	reviewByWorker = "worker"
 	reviewByRoot   = "root"
+	// reviewByNone is a worker whose PR needs no review round at all: it asks none (the daemon refuses one) and its
+	// `done` is not bounced for it, nor does the parent get an outcome line (`mesh spawn|approve --reviews none`).
+	reviewByNone = "none"
 	// reviewByRelay is a risky PR's: the worker runs its reviews itself, as a relay (`mesh ask --relay`), and no other round.
 	reviewByRelay = "relay"
 
@@ -35,10 +38,10 @@ const (
 
 // checkReviewBy validates a `reviews` request field.
 func checkReviewBy(s string) error {
-	if s == "" || s == reviewByWorker || s == reviewByRoot || s == reviewByRelay {
+	if s == "" || s == reviewByWorker || s == reviewByRoot || s == reviewByRelay || s == reviewByNone {
 		return nil
 	}
-	return invalid("reviews %q: worker (it runs its PR's review rounds itself), relay (it runs them as a relay, for a risky PR) or root (its parent does)", s)
+	return invalid("reviews %q: worker (it runs its PR's review rounds itself), relay (it runs them as a relay, for a risky PR), root (its parent does) or none (no round)", s)
 }
 
 // reviewByOf is who runs a worker's PR's rounds: the worker's own choice, else the `review.by` setting.
@@ -141,6 +144,10 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"your parent runs the reviews of your PR (review.by or --reviews root): "+
 				"don't ask a round or a security review; report `done` (say in it if the PR is security-sensitive) and your parent starts them"))
+	}
+	if d.reviewByOf(r, self) == reviewByNone {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"your parent started you with --reviews none: this PR needs no review round; report `done` as it is"))
 	}
 	if d.reviewByOf(r, self) == reviewByRelay && !relay {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
@@ -503,30 +510,53 @@ func hasBranchWork(ctx context.Context, a *v1.Agent) bool {
 // failing or pending checks, or a PR the worker opened and asked nothing on, all make it NEEDS YOU. A worker whose
 // parent runs its reviews gets none.
 //
-// The second result is what the worker itself is told when the footer says it asked no round on a PR of its own: the
-// parent reads the line, but the round is the worker's to ask (`review.by` worker, the default), so the worker gets
-// the same news with the command, and can ask it and report again. Empty when every PR has a round.
-func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts gitFacts) (footer, nudge string) {
+// The second result bounces the `done` back to the worker: a PR of its own that no round was asked for at all makes
+// the send fail with the command to ask it (`review.by` worker, the default), and nothing reaches the parent. The
+// third is what the worker itself is told when it asked no round of a PR that another caller asked one of: the round
+// is still its to ask, but it is not bounced over a round that exists. Empty when every PR has a round.
+func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts gitFacts) (footer, bounce, nudge string) {
 	outs := d.reviewOutcomes(r, self, body, facts)
 	if len(outs) == 0 {
-		return "", ""
+		return "", "", ""
 	}
-	var lines, missed []string
+	var lines, missed, bounced []string
 	for _, o := range outs {
 		lines = append(lines, o.line)
-		if strings.Contains(o.line, noRoundWord) { // the worker's own round, whoever else asked one: the round is its to ask
-			missed = append(missed, strings.SplitN(strings.TrimPrefix(o.line, "[mesh reviews] PR "), ":", 2)[0])
+		if !strings.Contains(o.line, noRoundWord) {
+			continue
 		}
+		// the worker's own round, whoever else asked one: the round is its to ask
+		n := strings.SplitN(strings.TrimPrefix(o.line, "[mesh reviews] PR "), ":", 2)[0]
+		if o.othersAsked {
+			missed = append(missed, n)
+		} else {
+			bounced = append(bounced, n)
+		}
+	}
+	relay := d.reviewByOf(r, self) == reviewByRelay
+	how := func(n string) string {
+		if relay {
+			return "`mesh ask --repo . --review " + n + " --relay` (`ORCHESTRATE.md`, \"A relay for a risky PR\")"
+		}
+		return "`mesh ask --review " + n + " --size <small|large> --tier <mid|strong> --reviewers auto` (`PROTOCOL.md`, \"Your PR's review round\"; your parent does not run it for you)"
+	}
+	if len(bounced) > 0 {
+		var cmds []string
+		for _, n := range bounced {
+			cmds = append(cmds, how(n))
+		}
+		bounce = "your `done` names PR " + strings.Join(bounced, ", ") + " and no review round was asked for it, so it was not sent to your parent: " +
+			strings.Join(cmds, ", then ") + "; judge the findings, fix what holds, record `mesh verdict` per reviewer, then send `done` again"
 	}
 	if len(missed) > 0 {
-		how := "ask the round yourself now: `mesh ask --review <PR> --size <small|large> --tier <mid|strong> --reviewers auto` (`PROTOCOL.md`, \"Your PR's review round\"; your parent does not run it for you)"
-		if d.reviewByOf(r, self) == reviewByRelay {
-			how = "run the relay now: `mesh ask --repo . --review <PR> --relay` (`ORCHESTRATE.md`, \"A relay for a risky PR\")"
+		var cmds []string
+		for _, n := range missed {
+			cmds = append(cmds, how(n))
 		}
-		nudge = "[mesh reviews] Your `done` named PR " + strings.Join(missed, ", ") + " and you asked no review round on it, so your parent was told NEEDS YOU: " + how +
-			"; judge the findings, fix what holds, record `mesh verdict` per reviewer, then send a fresh `done`."
+		nudge = "[mesh reviews] Your `done` named PR " + strings.Join(missed, ", ") + " and you asked no review round on it, so your parent was told NEEDS YOU: ask it now: " +
+			strings.Join(cmds, ", then ") + "; judge the findings, fix what holds, record `mesh verdict` per reviewer, then send a fresh `done`."
 	}
-	return "\n\n" + strings.Join(lines, "\n"), nudge
+	return "\n\n" + strings.Join(lines, "\n"), bounce, nudge
 }
 
 // noRoundWord is what a PR's outcome line says when its worker asked no round on it.
@@ -620,15 +650,18 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	return after, over
 }
 
-// outcome is one PR's review outcome: its line, and its state (settled, running: only a round still collecting,
-// or needs you).
-type outcome struct{ line, state string }
+// outcome is one PR's review outcome: its line, its state (settled, running: only a round still collecting, or needs
+// you), and whether a round of it was asked by someone other than the worker (its own asked nothing).
+type outcome struct {
+	line, state string
+	othersAsked bool
+}
 
 // reviewOutcomes is the outcome of each PR a worker's `done` (body) concerns, in order; none for a worker whose
 // parent runs its reviews.
 func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, facts gitFacts) []outcome {
 	hasWork := facts.hasWork
-	if self.Role != v1.AgentRole_AGENT_ROLE_WORKER || d.reviewByOf(r, self) == reviewByRoot {
+	if self.Role != v1.AgentRole_AGENT_ROLE_WORKER || d.reviewByOf(r, self) == reviewByRoot || d.reviewByOf(r, self) == reviewByNone {
 		return nil
 	}
 	var urls []string
@@ -718,8 +751,8 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)])
-		outs = append(outs, outcome{l, st})
+		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)])
+		outs = append(outs, outcome{l, st, others})
 	}
 	for _, u := range urls {
 		if own[prKey(u)] {
@@ -771,7 +804,7 @@ func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int) (string, string) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int) (line, state string, othersAsked bool) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
@@ -795,9 +828,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			}
 		}
 		if len(by) == 0 {
-			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why (the round is its own to ask, and it was told so); start one yourself only if it cannot." + secNote, "needs you"
+			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why (the round is its own to ask, and it was told so); start one yourself only if it cannot." + secNote, "needs you", false
 		}
-		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`)." + secNote, "needs you"
+		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`)." + secNote, "needs you", true
 	}
 	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].CreatedAt.AsTime().Before(rounds[j].CreatedAt.AsTime()) })
 	last := rounds[len(rounds)-1]
@@ -889,9 +922,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			waiting++
 		}
 		if waiting > 0 && len(why) == waiting {
-			return out, "running"
+			return out, "running", true
 		}
-		return out, "needs you"
+		return out, "needs you", true
 	}
 	what := fmt.Sprintf("%d round(s)", len(rounds))
 	if steps > 0 {
@@ -914,7 +947,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		}
 	}
 	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s",
-		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled"
+		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled", true
 }
 
 // relayHasFindings tells whether the relay's latest step left findings the author used (agreed with, or found

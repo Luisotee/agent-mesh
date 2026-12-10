@@ -100,7 +100,7 @@ message ScheduleTarget {
   string about = 13;
   // The user's MCP servers the agent loads (Claude only, with `claude.lean` on).
   repeated string mcp = 14;
-  // Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+  // Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
   string reviews = 15;
   // The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
   // security review. A WORKER schedule only.

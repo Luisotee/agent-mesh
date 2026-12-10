@@ -611,7 +611,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if sendPlannedHook != nil {
 		sendPlannedHook()
 	}
-	var nudged string // the worker told it asked no round on its PR: rung with its parent
+	var nudged string // the worker asked no round of its PR though another caller did: told, its parent has the line
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		actor := t.Actor
 		var to *v1.Agent
@@ -854,10 +854,15 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if IsAgent(actor.Class) && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE && to.Id != "" {
 			// A worker's done to its parent carries what its PR's review rounds found (reviewFooter).
 			if self, err := t.Reader.GetAgent(actor.Id); err == nil && to.Id == self.ParentId {
-				footer, nudge := d.reviewFooter(t.Reader, self, req.Msg.Body, facts)
+				footer, bounce, nudge := d.reviewFooter(t.Reader, self, req.Msg.Body, facts)
+				if bounce != "" {
+					// A PR of its own that no round was asked for: the report is refused, its parent reads nothing, and
+					// the worker gets the command to ask the round and report again (the write rolls back).
+					return connect.NewError(connect.CodeFailedPrecondition, errors.New(bounce))
+				}
 				msgBody += footer
 				if nudge != "" {
-					// The worker asks its own round: it is told too, not only its parent (an info rings when it is idle).
+					// A round of its PR was asked by someone else: the worker asks its own yet, and is told too.
 					if _, err := tellTx(t, self, nudge); err != nil {
 						return err
 					}
