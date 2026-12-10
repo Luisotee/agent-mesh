@@ -1062,11 +1062,6 @@ func phaseAt(marks []phaseMark, t time.Time) string {
 	return phase
 }
 
-func modelAt(seg *costSegment, t time.Time) string {
-	m, _ := modelEffortAt(seg, t)
-	return m
-}
-
 // modelEffortAt is the model and the effort the agent ran at when a call was made: the latest mark at or before it
 // (the first when none is).
 func modelEffortAt(seg *costSegment, t time.Time) (model, effort string) {

@@ -126,7 +126,7 @@ func (s *vtScreen) pump(reply func([]byte)) {
 
 func (s *vtScreen) Write(p []byte) {
 	if out := s.osc.filter(p); len(out) > 0 {
-		s.emu.Write(out)
+		_, _ = s.emu.Write(out)
 	}
 }
 func (s *vtScreen) Resize(cols, rows int) { s.emu.Resize(cols, rows) }
@@ -137,7 +137,7 @@ func (s *vtScreen) Close() {
 	if s.closing.Swap(true) {
 		return
 	}
-	s.emu.Write([]byte("\x1b[c"))
+	_, _ = s.emu.Write([]byte("\x1b[c"))
 	<-s.pumped
 	s.emu.Close()
 }

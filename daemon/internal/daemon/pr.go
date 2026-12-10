@@ -86,7 +86,7 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	}
 	pr.Show = "gh pr diff " + strconv.Itoa(int(pr.Number))
 	if pr.BaseRef != "" {
-		git(ctx, repo, "fetch", "--quiet", "origin", pr.BaseRef) // best effort: the merge base needs it
+		_, _ = git(ctx, repo, "fetch", "--quiet", "origin", pr.BaseRef) // best effort: the merge base needs it
 		if mb, err := git(ctx, repo, "merge-base", pr.Head, "origin/"+pr.BaseRef); err == nil && mb != "" {
 			pr.Base = mb
 			pr.Show = "git diff " + short(mb) + ".." + short(pr.Head)
@@ -106,7 +106,7 @@ func ensureOriginHead(ctx context.Context, repo string, pr *prInfo) {
 	if _, err := git(ctx, repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); err == nil {
 		return
 	}
-	git(ctx, repo, "remote", "set-head", "origin", pr.BaseRef)
+	_, _ = git(ctx, repo, "remote", "set-head", "origin", pr.BaseRef)
 }
 
 // fetchCommit makes a commit available in the repo: by its id, else by the PR's head ref.
@@ -115,7 +115,7 @@ func fetchCommit(ctx context.Context, repo, sha string, number int32) error {
 	if have() {
 		return nil
 	}
-	git(ctx, repo, "fetch", "--quiet", "origin", sha)
+	_, _ = git(ctx, repo, "fetch", "--quiet", "origin", sha)
 	if have() {
 		return nil
 	}

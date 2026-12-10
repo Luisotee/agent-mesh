@@ -209,10 +209,10 @@ func PinnedConfig(fingerprint string, nextProtos ...string) (*tls.Config, error)
 	}
 	return &tls.Config{
 		// Verification is performed exclusively by leaf certificate SHA-256 pinning below.
-		InsecureSkipVerify: true,
+		InsecureSkipVerify: true, //nolint:gosec // G402: leaf-certificate SHA-256 pinning replaces CA verification (VerifyPeerCertificate below)
 		MinVersion:         tls.VersionTLS12,
 		NextProtos:         nextProtos,
-		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
+		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error { //nolint:gosec // G123: a client config with no ClientSessionCache never resumes a session, so the pin runs on every handshake
 			if len(rawCerts) == 0 {
 				return fmt.Errorf("%w: no peer certificate", ErrPinMismatch)
 			}

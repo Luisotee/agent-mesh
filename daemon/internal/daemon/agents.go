@@ -812,7 +812,7 @@ func (d *Daemon) drainSpool(ctx context.Context) {
 			return err
 		}, func(req *v1.ReportHookRequest, cause error) {
 			d.log.Warn("dropped a hook that failed every time", "agent", a.Name, "event", req.EventName, "err", cause)
-			d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			_ = d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 				_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_HookDecodeFailed{
 					HookDecodeFailed: &v1.HookDecodeFailed{Error: fmt.Sprintf("dropped a %s hook after %d failed attempts over %s: %v",
 						req.EventName, hook.MaxAttempts, hook.MaxAge, cause)}}})
@@ -1062,7 +1062,7 @@ func addWorktree(ctx context.Context, top string, args ...string) (string, error
 }
 
 func git(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -1489,8 +1489,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	mu.Lock()
 	defer mu.Unlock()
 	cleanup := func() {
-		git(context.Background(), top, "worktree", "remove", "--force", worktree)
-		git(context.Background(), top, "branch", "-D", branch)
+		_, _ = git(context.Background(), top, "worktree", "remove", "--force", worktree)
+		_, _ = git(context.Background(), top, "branch", "-D", branch)
 		// The lean launch's MCP file (planLaunch writes it) may hold servers' secrets.
 		os.RemoveAll(d.paths.Agent(agent.Id))
 	}
@@ -1761,7 +1761,7 @@ func (d *Daemon) launch(ctx context.Context, a *v1.Agent, token string, plan *ad
 	})
 	if err != nil {
 		// A terminal no agent records would run on unseen: stop it.
-		d.rt.term.API.KillTerminal(context.Background(), connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
+		_, _ = d.rt.term.API.KillTerminal(context.Background(), connect.NewRequest(&termv1.KillTerminalRequest{Id: tid}))
 	}
 	return out, err
 }

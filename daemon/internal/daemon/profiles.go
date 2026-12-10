@@ -476,9 +476,6 @@ func (d *Daemon) splitRoute(r store.Reader, kind, key string) (tier, profileName
 	return row.Tier, profileRef(row), nil
 }
 
-// storedRoute is the route key of a stored (tier, profile) pair.
-func storedRoute(tier, profileName string) string { return routeKey(tier, profileName) }
-
 // profileProto is a row as the API shows it, with a profile's inheritance from its base tier applied.
 func (d *Daemon) profileProto(r store.Reader, row profileRow) *v1.Profile {
 	p := &v1.Profile{Name: row.Name, Note: row.Note, Kind: row.Kind, Tier: row.Tier, Model: row.Model,

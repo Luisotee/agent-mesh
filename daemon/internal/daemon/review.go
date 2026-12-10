@@ -140,7 +140,7 @@ func reviewTask(s reviewSpec) string {
 		b.WriteString("\n\nNotes from your parent:\n" + n)
 	}
 	if s.security && !noNew {
-		rng := short(pr.Head)
+		var rng string
 		if pr.Base != "" {
 			rng = short(pr.Base) + ".." + short(pr.Head)
 		} else if pr.BaseRef != "" && plainRef(pr.BaseRef) {

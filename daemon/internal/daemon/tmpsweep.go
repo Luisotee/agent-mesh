@@ -124,7 +124,7 @@ func removeAllWritable(dir string) error {
 	}
 	_ = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
 		if e != nil && e.IsDir() && e.Type()&fs.ModeSymlink == 0 {
-			_ = os.Chmod(p, 0o700)
+			_ = os.Chmod(p, 0o700) //nolint:gosec // G122: chmod of a directory the sweep itself walks, symlinks skipped by the check above
 		}
 		return nil
 	})

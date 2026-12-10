@@ -1,0 +1,57 @@
+# golangci-lint v2 for the daemon (`scripts/check.sh` runs it; CI runs the same script). The standard set (errcheck, govet,
+# ineffassign, staticcheck, unused) plus gosec. Tests are not analysed (the old suites are deprecated and not compiled by a
+# check), nor generated code, nor the fake CLIs the old tests use (internal/testutil).
+version: "2"
+run:
+  tests: false
+linters:
+  default: standard
+  enable: [gosec]
+  settings:
+    staticcheck:
+      # Bug and simplification checks only: the QF quickfix and ST style checks are taste, not defects.
+      checks: ["all", "-QF*", "-ST*"]
+    errcheck:
+      # Best-effort calls whose failure leaves nothing to do: a signal to a process that may already be gone, a write to a
+      # terminal or a hook's stdout that the peer may have closed, a pty resize.
+      exclude-functions:
+        - syscall.Kill
+        - (*os.Process).Kill
+        - (*os.Process).Signal
+        - (*os/exec.Cmd).Wait
+        - (*database/sql.Tx).Rollback
+        - (*github.com/coder/websocket.Conn).CloseNow
+        - (net.Conn).SetWriteDeadline
+        - (*os.File).Sync
+        - (io.Writer).Write
+        - (*os.File).Write
+        - (*os.File).WriteString
+        - fmt.Sscanf
+        - github.com/creack/pty.Setsize
+        - github.com/Luisotee/agent-mesh/daemon/internal/proc.SignalGroup
+    gosec:
+      excludes:
+        - G101 # "hardcoded credentials": matches the names of environment variables and flags, never a value
+        - G104 # unhandled errors: errcheck covers it, with the exclusions above
+        - G109 # Atoi to int32: PR numbers and counts, never an attacker-sized value
+        - G115 # integer conversions: the same counters, ids and sizes
+        - G204 # subprocess with a variable: launching agent CLIs and git is what the daemon does, never through a shell
+        - G301 # directory modes: the daemon chooses each deliberately
+        - G302 # file modes: the same
+        - G304 # file read from a variable path: a local daemon of the user reads their own state and repos
+        - G306 # WriteFile modes: the same
+        - G703 # path traversal by taint analysis: the same local reads and writes
+  exclusions:
+    generated: strict
+    presets: [std-error-handling, common-false-positives]
+    paths: ["^gen/"]
+    rules:
+      # The fake claude, agy, copilot and opencode the old tests start, and the capture tools: test support, deprecated.
+      - path: internal/testutil/
+        linters: [errcheck, gosec, staticcheck, unused]
+      # Helpers only the deprecated tests call: the check does not compile test files, so they look unused to it.
+      - linters: [unused]
+        text: "(hasBackgroundCommand|privateFile.allows|failingChecks|checksWord|canResume|prAuthorKind|archiveRetiredPass|archiveRetiredAt|pluginProfileDirs)"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

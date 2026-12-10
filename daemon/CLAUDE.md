@@ -22,7 +22,7 @@ cd daemon && go build -tags ts_omit_logtail,ts_omit_peerapiserver -o bin/ ./cmd/
 
 **The old suites are deprecated** (the user, 2026-12-02; root `CLAUDE.md`, "The bar" and "Tests"): `check.sh` runs no test and compiles no test file, and no test that a check would have to run is written. The Go suites stay in the tree and run by hand (`go test ./...`; `go test -race ./...` needs `~/.local/opt/zigcc/cc` as `CC`; `-parallel 8` and `GO_TEST_PARALLEL` as before), not kept passing by a change. The notes under "Known flaky" and the test-speed measures (parallel tests, cached statements, `checkptr` off) describe those suites: do not undo one to fix a test, and do not spend a change on them.
 
-Run `check.sh` (or the root `scripts/check.sh`) before you report a change here: the repo runs no hosted CI, so it is the check. It takes about a minute, so run it in the foreground.
+Run `check.sh` (or the root `scripts/check.sh`) before you report a change here: CI runs the same script, so a local pass is what CI will say. It takes about a minute, so run it in the foreground. Besides the build checks it runs golangci-lint (`.golangci.yml`: the standard set plus gosec, tests and `internal/testutil` not analysed; each exclusion carries its reason in the file, and a gosec finding that is by design carries a `//nolint:gosec // <rule>: <why>` on its line), govulncheck, shellcheck of the part's scripts, actionlint and gitleaks; a tool that is not installed is skipped with a notice (`scripts/install-lint-tools.sh` installs them).
 
 ## Layout
 

@@ -415,13 +415,6 @@ func chain(models ...string) []any {
 	return out
 }
 
-// OpenCode's free models, best first (docs/model-routing-research.md, section 3): DeepSeek is the strongest and the
-// only one that does real execution, then the ones that did well in our own reviews, and beam and flint last (beam
-// scores 3.0 on the independent Terminal-Bench and was weak in our reviews). `free` last adds whatever else is free
-// now, so a new one is tried after the named ones; a model that left OpenCode's list is skipped by the pick.
-var opencodeChain = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free", "opencode/seaglass-alpha-free",
-	"opencode/mimo-v2.6-flash-free", "opencode/beam-free", "opencode/flint-40b-free", "free"}
-
 // opencodeLight is trivial work: DeepSeek on Go. Free models never build (they are for askers and reviewers only): a
 // host without OpenCode Go has no OpenCode build model, and a spawn says so.
 var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}

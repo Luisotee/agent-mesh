@@ -9,7 +9,7 @@ Node (from nvm) and pnpm 11, both on PATH. Run every command from `desktop/`. `p
 ## Commands
 
 ```bash
-scripts/check.sh              # the check, about a minute: locked install, generated code current, typecheck (no test file: tsconfig.check.json), build; no test, no queue
+scripts/check.sh              # the check, about a minute (CI runs it too): locked install, generated code current, typecheck (no test file: tsconfig.check.json), build, shellcheck of desktop/scripts; no test, no queue
 GATES_SCOPE=full scripts/check.sh   # even when the change cannot break the desktop part (the root `scripts/gate-scope.sh` skips it otherwise)
 # The old suites: DEPRECATED, by hand only (no check runs them; not kept passing or compiling by a change)
 pnpm test                     # unit tests (vitest, jsdom): src/**/*.test.ts(x) and electron/**/*.test.ts

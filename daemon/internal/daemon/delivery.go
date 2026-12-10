@@ -864,7 +864,7 @@ func (d *Daemon) typeLine(ctx context.Context, terminalID, line string) error {
 	if !writeDidNotHappen(err) {
 		return err
 	}
-	d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: terminalID,
+	_, _ = d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: terminalID,
 		Data: []byte("\x15")}))
 	return err
 }

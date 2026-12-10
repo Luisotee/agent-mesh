@@ -1,4 +1,5 @@
 # Sourced by the Android scripts: the user-level toolchain from scripts/setup.sh, nothing global.
+# shellcheck shell=bash
 OPT="${AGENT_MESH_OPT:-$HOME/.local/opt}"
 export ANDROID_HOME="$OPT/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"

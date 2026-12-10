@@ -169,22 +169,6 @@ func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 	return out
 }
 
-// keepFree keeps the models of an OpenCode chain the listing shows at no cost; with no listing, those named `-free`.
-func (d *Daemon) keepFree(chain []string) []string {
-	costs, known := d.openCodeCosts()
-	var out []string
-	for _, m := range chain {
-		if known && costs[m] != "" {
-			if costs[m] == opencode.CostZero {
-				out = append(out, m)
-			}
-		} else if strings.HasSuffix(m, "-free") {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
 // modeRepoTop is the folder a mode for `repo` belongs to: a repo's top, or a plain folder that exists. An adopted
 // session can run in a folder that is not a git repo (`mesh adopt` takes its cwd as the row's repo), and its mode is
 // still a mode for that folder; a bare name is still looked up only among repos.

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# The check for proto/ and daemon/ (the repo runs no hosted CI): lint, format, generated code current, and compile of the
-# product code, in about a minute. It runs no test: the Go suites are deprecated (daemon/CLAUDE.md, "The old suites").
+# The check for proto/ and daemon/ (CI runs this same script, .github/workflows/ci.yml): lint, format, generated code
+# current, and compile of the product code, in about a minute. It runs no test: the Go suites are deprecated
+# (daemon/CLAUDE.md, "The old suites").
 #
-#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows, darwin), go vet (no test files)
+#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows, darwin),
+#                                      # go vet (no test files), golangci-lint, govulncheck, shellcheck, actionlint, gitleaks
 #   GATES_SCOPE=full daemon/scripts/check.sh   # even when the change cannot break the daemon part (scripts/gate-scope.sh)
 #
-# Toolchains are looked for on PATH, then in the user-local spots docs name: ~/.local/go and ~/.local/opt/buf.
+# Toolchains are looked for on PATH, then in the user-local spots docs name: ~/.local/go and ~/.local/opt/buf. The last five
+# steps need golangci-lint, govulncheck, shellcheck, actionlint and gitleaks (docs/install.md, "Lint and scan tools"): a
+# developer without one skips that step with a notice, and CI (CI set) fails when one is missing (scripts/tools.sh).
 set -euo pipefail
 
 daemon_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,6 +21,7 @@ for name in $(compgen -e | grep '^AGENT_MESH_' || true); do unset "$name"; done
 step() { printf '\n== %s\n' "$*"; }
 
 source "$repo/scripts/gate-scope.sh"
+source "$repo/scripts/tools.sh"
 gate_skip_unless_needed daemon # a change that cannot break this part ends here, at once
 
 # Scratch dirs of the gate's own, removed when it ends (also on a TERM or an INT: bash runs the EXIT trap for those):
@@ -36,6 +41,9 @@ step "buf lint"
 
 step "buf breaking"
 base=$(git -C "$repo" rev-parse --verify -q origin/main || git -C "$repo" rev-parse --verify -q main || true)
+# Against the merge base, not main's tip: a branch behind main (or a PR run whose merge ref lags main) must not see what main
+# added since as a deletion.
+[ -n "$base" ] && base=$(git -C "$repo" merge-base HEAD "$base" || echo "$base")
 if [ -n "$base" ] && [ -n "$(git -C "$repo" ls-tree -d "$base" proto)" ]; then
   gitdir=$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)
   (cd "$repo/proto" && buf breaking --against "$gitdir#ref=$base,subdir=proto")
@@ -89,6 +97,21 @@ step "go build (darwin)"
 # Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only.
 step "go vet (no test files)"
 (cd "$daemon_dir" && go vet -tests=false ./...)
+
+step "golangci-lint (standard set + gosec: daemon/.golangci.yml)"
+if need_tool golangci-lint "Go lint"; then (cd "$daemon_dir" && golangci-lint run ./...); fi
+
+step "govulncheck (vulnerabilities in the code paths the daemon calls)"
+if need_tool govulncheck "Go vulnerabilities"; then (cd "$daemon_dir" && govulncheck ./...); fi
+
+step "shellcheck"
+"$repo/scripts/lint-shell.sh" daemon
+
+step "actionlint"
+if need_tool actionlint "workflow lint"; then (cd "$repo" && actionlint); fi
+
+step "gitleaks (this branch's commits)"
+"$repo/scripts/scan-secrets.sh"
 
 gate_record_complete # every check passed: only now may the done marker and the record say so
 echo

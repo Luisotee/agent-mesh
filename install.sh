@@ -466,7 +466,7 @@ clean_old_world() {
   else
     for file in "${STALE_RULE_FILES[@]}"; do set_block "$file" 0; done
   fi
-  if has herdr && herdr plugin list 2>/dev/null | grep -qF "$HERDR_PLUGIN_ID"; then
+  if has herdr && herdr plugin list 2>/dev/null | grep -F "$HERDR_PLUGIN_ID" >/dev/null; then
     herdr plugin unlink "$HERDR_PLUGIN_ID" >/dev/null && echo "unlinked herdr plugin $HERDR_PLUGIN_ID"
   fi
 }

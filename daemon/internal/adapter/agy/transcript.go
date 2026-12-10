@@ -183,7 +183,7 @@ func earliestRunning(db *sql.DB, last int64) (int64, error) {
 }
 
 func stepsWhere(db *sql.DB, where string, args ...any) ([]chatStep, error) {
-	rows, err := db.Query(`SELECT idx, step_type, status, step_payload FROM steps WHERE `+where, args...)
+	rows, err := db.Query(`SELECT idx, step_type, status, step_payload FROM steps WHERE `+where, args...) //nolint:gosec // G202: where is a fixed fragment written by the callers in this package; every value goes through args
 	if err != nil {
 		return nil, err
 	}

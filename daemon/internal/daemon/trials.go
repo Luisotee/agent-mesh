@@ -150,7 +150,7 @@ func (d *Daemon) pickTrials(r store.Reader, a *v1.Agent, resume string) error {
 				fewest = append(fewest, arm)
 			}
 		}
-		a.Trials = append(a.Trials, &v1.TrialArm{Trial: trial, Stratum: stratum, Value: fewest[rand.IntN(len(fewest))]})
+		a.Trials = append(a.Trials, &v1.TrialArm{Trial: trial, Stratum: stratum, Value: fewest[rand.IntN(len(fewest))]}) //nolint:gosec // G404: picks a trial arm; not a security decision
 	}
 	return nil
 }

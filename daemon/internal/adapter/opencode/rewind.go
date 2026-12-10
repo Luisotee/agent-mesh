@@ -176,7 +176,7 @@ func undoPromptsV2(db *sql.DB, t tables, session, messageID string) (undo []stri
 	if strings.HasPrefix(text, transcript.DoorbellMark) {
 		return nil, "", ErrNotAPrompt
 	}
-	rows, err := db.Query(`SELECT id, data FROM `+t.msg+` WHERE session_id = ? AND rowid >= ? AND type = 'user' ORDER BY rowid`, session, row)
+	rows, err := db.Query(`SELECT id, data FROM `+t.msg+` WHERE session_id = ? AND rowid >= ? AND type = 'user' ORDER BY rowid`, session, row) //nolint:gosec // G202: t.msg is one of two fixed table names (transcript.go), every value goes through ?
 	if err != nil {
 		return nil, "", err
 	}

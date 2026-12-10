@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The check for desktop/ (the repo runs no hosted CI): locked install, generated TypeScript current, typecheck and build
+# The check for desktop/ (CI runs this same script, .github/workflows/ci.yml): locked install, generated TypeScript current, typecheck and build
 # of the product code, in about a minute. It runs no test: the unit and e2e suites are deprecated (desktop/CLAUDE.md,
 # "The old suites"), and the typecheck leaves the test files out (tsconfig.check.json).
 #
@@ -24,7 +24,7 @@ step "pnpm install (locked)"
 pnpm install --frozen-lockfile
 
 step "generated TypeScript is current"
-cp -r src/gen/. "$before"
+cp -R src/gen/. "$before"
 pnpm gen
 if ! diff -r "$before" src/gen >/dev/null; then
   diff -rq "$before" src/gen || true
@@ -37,6 +37,9 @@ pnpm typecheck
 
 step "build"
 pnpm build
+
+step "shellcheck"
+"$desktop_dir/../scripts/lint-shell.sh" desktop
 
 gate_record_complete # every check passed: only now may the done marker and the record say so
 echo
