@@ -1304,7 +1304,7 @@ func (s *Server) serveClientWSChallenge(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	cc := NewWSConn(ws, nil, nil)
-	Splice(r.Context(), cc, ps.conn)
+	s.splice(r.Context(), cc, ps.conn, hostID)
 }
 
 func (s *Server) openStream(ctx context.Context, hostID string) (pendingStream, error) {

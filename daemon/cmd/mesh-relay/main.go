@@ -89,8 +89,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "mesh-relay: --max-streams-per-host must not be negative")
 		os.Exit(2)
 	}
-	if *maxHosts < 0 || *maxHostsPerSource < 0 || *maxPins < 0 {
-		fmt.Fprintln(os.Stderr, "mesh-relay: the --max-hosts, --max-hosts-per-source and --max-pins caps must not be negative")
+	if *maxHosts < 0 || *maxHostsPerSource < 0 || *maxPins < 0 || *hostBurst < 0 {
+		fmt.Fprintln(os.Stderr, "mesh-relay: the --max-hosts, --max-hosts-per-source, --max-pins and --host-burst caps must not be negative")
 		os.Exit(2)
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
