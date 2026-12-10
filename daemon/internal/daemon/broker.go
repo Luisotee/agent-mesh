@@ -34,10 +34,11 @@ const (
 	brokerMaxOutput   = 8 << 20 // bytes of output streamed before the program is stopped
 	brokerChunk       = 32 << 10
 	brokerMaxArgv     = 256
-	brokerInputMax    = 1 << 20 // bytes of one input file written into the input dir
-	brokerInputsMax   = 8 << 20 // bytes of all of a run's input files
-	brokerInputsCount = 8       // input files in all
-	brokerInputsDir   = "in"    // the input directory under the scratch dir
+	brokerInputMax    = 1 << 20             // bytes of one input file written into the input dir
+	brokerInputsMax   = 8 << 20             // bytes of all of a run's input files
+	brokerInputsCount = 8                   // input files in all
+	brokerInputsDir   = "in"                // the input directory under the scratch dir
+	brokerInputsEnv   = "AGENT_MESH_INPUTS" // the environment variable holding their absolute paths
 )
 
 // redactor replaces a secret and its common encodings in a byte stream, across chunk boundaries.
@@ -213,6 +214,7 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		return err
 	}
 	defer os.RemoveAll(scratch)
+	env := []string{"HOME=" + scratch, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
 	if len(m.Inputs) > 0 {
 		in := filepath.Join(scratch, brokerInputsDir)
 		if err := os.Mkdir(in, 0o700); err != nil {
@@ -221,8 +223,12 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		if err := writeInputs(in, m.Inputs); err != nil {
 			return err
 		}
+		paths := make([]string, 0, len(m.Inputs))
+		for _, f := range m.Inputs {
+			paths = append(paths, filepath.Join(in, strings.TrimSpace(f.GetName())))
+		}
+		env = append(env, brokerInputsEnv+"="+strings.Join(paths, "\n"))
 	}
-	env := []string{"HOME=" + scratch, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
 	env = append(env, info.Env...)
 	switch info.Kind {
 	case "file":
@@ -315,9 +321,9 @@ func redactText(s string, value []byte, name string) string {
 	return newRedactor(name, value).rep.Replace(s)
 }
 
-// writeInputs writes a run's input files into the input directory under its scratch dir, each 0600, so the program can
-// read them by that base name there (it is neither the program's HOME nor its working directory, so an input cannot
-// configure it by being read from either). They are bounded in size and count; an empty or unsafe name is refused.
+// writeInputs writes a run's input files into the input directory under its scratch dir, each 0600; AGENT_MESH_INPUTS
+// gives the program their absolute paths there (it is neither the program's HOME nor its working directory, so an input
+// cannot configure it by being read from either). They are bounded in size and count; an empty or unsafe name is refused.
 func writeInputs(dir string, inputs []*v1.SecretInput) error {
 	if len(inputs) > brokerInputsCount {
 		return invalid("a run takes at most %d input files", brokerInputsCount)

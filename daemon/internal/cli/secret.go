@@ -205,9 +205,9 @@ func SecretRun(env Env, state string, args []string) int {
 	st := fs.String("state", state, "the daemon's state dir")
 	name := fs.String("name", "", "the secret to run the program with")
 	var inputs inputsFlag
-	fs.Var(&inputs, "input", "a file to write into the program's input directory, by its base name (repeatable)")
+	fs.Var(&inputs, "input", "a file to write into the program's input directory (paths in AGENT_MESH_INPUTS), by its base name (repeatable)")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment, in a scratch directory, with any --input files in an in/ directory under it (neither its HOME nor its working directory); its output comes back with the value hidden.")
+		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment, in a scratch directory, with any --input files in an in/ directory under it (neither its HOME nor its working directory), their paths in AGENT_MESH_INPUTS; its output comes back with the value hidden.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, own, env); done {

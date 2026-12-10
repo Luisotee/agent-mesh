@@ -590,8 +590,9 @@ export const SSHSignResponseSchema: GenMessage<SSHSignResponse> = /*@__PURE__*/
 
 /**
  * A file the program is given, written into the input directory under the scratch directory (neither the program's
- * HOME nor its working directory) under this name, so it cannot configure the program by being read from either. It
- * is not secret: only the value of the secret itself is redacted from the output.
+ * HOME nor its working directory) under this name, so it cannot configure the program by being read from either; the
+ * program gets its absolute path in AGENT_MESH_INPUTS, one path a line. It is not secret: only the value of the secret
+ * itself is redacted from the output.
  *
  * @generated from message agentmesh.v1.SecretInput
  */
