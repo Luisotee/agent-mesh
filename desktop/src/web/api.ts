@@ -3,6 +3,7 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import type { BridgeErrorCode, DesktopApi, HostInfo, NoticeClick, SocketEvent } from '../../shared/api'
 import { type WebHost, sameOriginHost } from './host'
 import { pairingToken, signIn } from './pairing'
+import { pushActive } from './push'
 
 /**
  * `DesktopApi` for a browser, the second implementation beside Electron's bridge (`electron/preload.cts`): the page that
@@ -127,6 +128,8 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
       notify(n) {
         // Only when the user allowed it (Settings asks); a browser blocks the ask unless a click made it.
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+        // Subscribed to web push: the host pushes this notice too, and the service worker shows it.
+        if (pushActive()) return
         const note = new Notification(n.title, { body: n.body, tag: n.tag, silent: !n.sound })
         note.onclick = () => {
           window.focus()

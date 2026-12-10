@@ -49,8 +49,8 @@ self.addEventListener('push', (event) => {
   } catch {
     n = { title: 'agent-mesh', body: event.data ? event.data.text() : '' }
   }
-  // Every push shows a notification (Safari drops a subscription whose pushes show none). One the open page also raised
-  // has the same tag (the agent), so the two are one.
+  // Every push shows a notification (Safari drops a subscription whose pushes show none). The page raises none of its own
+  // while this browser is subscribed (`src/web/push.ts`), so there are never two; the tag keeps one per agent.
   event.waitUntil(
     self.registration.showNotification(n.title || 'agent-mesh', {
       body: n.body || '',

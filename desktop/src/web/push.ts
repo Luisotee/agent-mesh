@@ -8,6 +8,10 @@ import { registerPush, testPush, unregisterPush, type MeshClient } from '@/actio
  * (the payload is encrypted for this browser's keys).
  */
 
+/** Whether this browser holds a push subscription now: the host pushes its notices, so the page raises none itself (that would be two). */
+let subscribed = false
+export const pushActive = (): boolean => subscribed
+
 export type PushState = 'unsupported' | 'blocked' | 'off' | 'on'
 
 const b64url = (buf: ArrayBuffer | null): string => {
@@ -27,12 +31,17 @@ export const pushSupported = (): boolean => 'serviceWorker' in navigator && 'Pus
 
 /** Where this browser stands: the subscription it holds, if the user allowed it. */
 export async function pushState(): Promise<PushState> {
+  subscribed = false
   if (!pushSupported()) return 'unsupported'
   if (Notification.permission === 'denied') return 'blocked'
   const reg = await navigator.serviceWorker.getRegistration()
   const sub = await reg?.pushManager.getSubscription()
-  return sub && Notification.permission === 'granted' ? 'on' : 'off'
+  subscribed = !!sub && Notification.permission === 'granted'
+  return subscribed ? 'on' : 'off'
 }
+
+// Read once at load, so the page knows before its first notice.
+void pushState().catch(() => {})
 
 /**
  * Turns web push on: asks for the permission (this must run in a click), subscribes with the host's key and registers the
