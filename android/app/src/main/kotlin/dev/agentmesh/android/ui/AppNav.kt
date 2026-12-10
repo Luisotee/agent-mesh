@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.first
@@ -207,6 +208,7 @@ private fun Routed(
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
     // a full-window layer on the first frame of every push (happy measured 10-18 ms). Still under reduced motion.
     val reduced = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
     val ms = 280
     val ease = androidx.compose.animation.core.FastOutSlowInEasing
     // Another agent opened from an agent's strip or details is the same screen with other contents: it doesn't slide.
@@ -235,7 +237,31 @@ private fun Routed(
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
             PairScreen(
                 null, onBack = { nav.popBackStack() },
-                onPaired = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                // A fresh install's first host: go straight to its setup chat, once the new connection has answered. The
+                // pairing can be slow to reach a host, so give up quietly to Home (the drawer's Setup row is still there).
+                onPaired = { hostId ->
+                    if (container.hosts.hosts.value.size != 1) {
+                        nav.popBackStack(Routes.HOME, inclusive = false)
+                    } else {
+                        scope.launch {
+                            val rt = withTimeoutOrNull(5_000) { container.runtimes.first { it.containsKey(hostId) } }?.get(hostId)
+                            if (rt == null || !rt.awaitReady()) {
+                                nav.popBackStack(Routes.HOME, inclusive = false)
+                                return@launch
+                            }
+                            try {
+                                val agent = rt.startSetup()
+                                nav.popBackStack(Routes.HOME, inclusive = false)
+                                openAgent(hostId, agent.id, Tab.Chat)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                onProblem(dev.agentmesh.android.chat.say(e))
+                                nav.popBackStack(Routes.HOME, inclusive = false)
+                            }
+                        }
+                    }
+                },
             )
         }
         composable(Routes.ADD) { HostFormScreen(null) { nav.popBackStack() } }

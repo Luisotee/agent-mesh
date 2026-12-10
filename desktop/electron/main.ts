@@ -8,7 +8,8 @@ import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RecorderState, Rend
 import { forward } from './bridge.js'
 import { Hosts } from './hosts.js'
 import { LinkInbox, PROTOCOL, linkIn, openedLink } from './links.js'
-import { Local } from './local.js'
+import { Local, realDeps } from './local.js'
+import { installDaemon, releaseTarget } from './localinstall.js'
 import { redeemPairing } from './pair.js'
 import { Shell } from './shell.js'
 import { validNotice } from './shell-rules.js'
@@ -39,7 +40,26 @@ if (userData) app.setPath('userData', userData)
 const hosts = new Hosts(path.join(app.getPath('userData'), 'hosts.json'), process.env.AGENT_MESH_DESKTOP_STATE, (link, name) =>
   redeemPairing(link, name, path.join(app.getPath('userData'), 'redeem.key')),
 )
-const local = new Local(hosts)
+// A packaged Linux or macOS app can install the daemon from the newest signed release; a dev run, and Windows (its
+// installer sets the daemon up), never offer it.
+const localDeps = realDeps()
+const local = new Local(hosts, {
+  ...localDeps,
+  install:
+    app.isPackaged && !userData && releaseTarget(localDeps.platform, process.arch)
+      ? () =>
+          installDaemon({
+            platform: localDeps.platform,
+            arch: process.arch,
+            pubkey: () => readFile(path.join(process.resourcesPath, 'minisign.pub'), 'utf8'),
+            fetchBytes: (url, max) => fetchLimited(url, max, net.fetch),
+            fetchJson: async (url) => JSON.parse(Buffer.from(await fetchLimited(url, 1 << 20, net.fetch)).toString('utf8')) as unknown,
+            run: (file, args, timeoutMs) => localDeps.run(file, args, undefined, timeoutMs),
+            log: (m) => console.warn(m),
+            tempDir: app.getPath('temp'),
+          })
+      : undefined,
+})
 
 let mainWindow: BrowserWindow | undefined
 const recorder = new Recorder()
@@ -110,7 +130,7 @@ function wire(): void {
     return local.connect(id)
   })
   ipcMain.handle('local:fix', (_e, id: unknown, fix: unknown) => {
-    if (typeof id !== 'string' || (fix !== 'start' && fix !== 'enable-listen')) throw new Error('no such fix')
+    if (typeof id !== 'string' || (fix !== 'start' && fix !== 'enable-listen' && fix !== 'install')) throw new Error('no such fix')
     return local.fix(id, fix as LocalFix)
   })
   ipcMain.on('bridge:request', (e, id: unknown, hostId: unknown, req: BridgeRequest) => {

@@ -4,7 +4,7 @@
 # windows/arm64, a zip each), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
 # With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's deb and AppImage,
 # its Windows installer (x64 and arm64 in one) and two zips (from WSL), its two macOS zips (ad-hoc signed by rcodesign: desktop/scripts/build-mac.sh) and
-# the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
+# the Android APK signed with the release keystore, and the app bundle (AAB) Play takes, signed with the same one. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
 #       [--apps --android-keystore FILE --android-password-file FILE]
@@ -239,6 +239,19 @@ if [[ "$apps" == 1 ]]; then
   echo "android: signed by $want"
   cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
   app_assets+=("agent-mesh_${version}_android.apk")
+  echo "building the Android app bundle for Google Play (signed with the same keystore)..."
+  aab="$repo/android/app/build/outputs/bundle/release/app-release.aab"
+  rm -f "$aab"
+  (cd "$repo/android" && source scripts/env.sh >/dev/null \
+    && AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" ./gradlew --no-daemon -q bundleRelease)
+  [[ -f "$aab" ]] || { echo "release.sh: no signed $aab was built" >&2; exit 1; }
+  # apksigner doesn't read a bundle, so its one signer comes from the archive's signature block instead.
+  got_aab="$(cd "$repo/android" && source scripts/env.sh >/dev/null && keytool -printcert -jarfile "$aab" \
+    | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f' | sort -u)"
+  [[ -n "$want" && "$got_aab" == "$want" ]] || { echo "release.sh: the AAB is not signed by the release keystore's certificate" >&2; exit 1; }
+  echo "android bundle: signed by $want"
+  cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
+  app_assets+=("agent-mesh_${version}_android.aab")
 fi
 (cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz agent-mesh_*_darwin_*.tar.gz agent-mesh_*_windows_*.zip ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"

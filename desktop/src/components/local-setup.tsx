@@ -18,12 +18,14 @@ const STATE_LABEL: Record<LocalCandidate['state'], string> = {
 const FIX_LABEL: Record<LocalFix, string> = {
   start: 'Start the daemon',
   'enable-listen': 'Let Windows reach it',
+  install: 'Install the daemon',
 }
 
 /** What a fix will do, said before the click. */
 const FIX_HINT: Record<LocalFix, string> = {
   start: isMac ? 'Runs launchctl kickstart -k gui/<your id>/dev.agentmesh.meshd (the LaunchAgent install.sh set up).' : 'Runs systemctl --user enable --now agent-mesh.',
   'enable-listen': 'Adds a systemd drop-in that makes the daemon listen on 127.0.0.1:9443, and restarts it (running agents keep their terminals).',
+  install: 'Downloads the newest agent-mesh release, checks its signature, and installs and starts the daemon for you.',
 }
 
 const clean = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : String(e))

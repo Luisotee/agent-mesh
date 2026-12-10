@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -402,6 +403,10 @@ class HostRuntime(
         _state.first { it.conn is ConnState.Ready }
         return live()
     }
+
+    /** Waits up to [timeoutMs] for the connection to be ready: false when it never came up (a just-paired host may be unreachable). */
+    suspend fun awaitReady(timeoutMs: Long = 15_000): Boolean =
+        withTimeoutOrNull(timeoutMs) { _state.first { it.conn is ConnState.Ready } } != null
 
     private fun live(): MeshApi = current ?: throw IllegalStateException("Not connected to the host")
 

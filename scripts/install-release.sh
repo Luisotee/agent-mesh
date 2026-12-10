@@ -10,7 +10,8 @@
 #
 # Flags: --sha256sums F and --minisig F (default: beside the archive), --yes to accept an archive with no
 # SHA256SUMS (a local test build), --keep to leave the extracted tree, and after `--` the installer's own flags
-# (--plugin, --uninstall).
+# (--plugin, --uninstall). A current archive gets --versioned (releases/<name> with current switched to it, the
+# layout the daemon's self-update rolls back); one from before it takes the installer as it is.
 set -euo pipefail
 
 usage() {
@@ -27,7 +28,7 @@ while [[ $# -gt 0 ]]; do
     --pubkey) pubkey="$2"; shift 2 ;;
     --yes) yes=1; shift ;;
     --keep) keep=1; shift ;;
-    --) shift; install_args=("$@"); break ;;
+    --) shift; install_args+=("$@"); break ;;
     -h|--help) usage 0 ;;
     -*) echo "install-release.sh: unknown argument: $1" >&2; usage 2 ;;
     *) [[ -z "$archive" ]] || { echo "install-release.sh: one archive at a time" >&2; exit 2; }; archive="$1"; shift ;;
@@ -120,4 +121,6 @@ if [[ -z "$top" || ! -f "$top/install.sh" ]]; then
   echo "install-release.sh: the archive has no install.sh in its top folder" >&2; exit 1
 fi
 echo "installing from $top"
-bash "$top/install.sh" "${install_args[@]}"
+# An archive from before versioned releases has no such flag: hand it the installer it shipped.
+if grep -q -- '--versioned' "$top/install.sh"; then install_args=(--versioned ${install_args[@]+"${install_args[@]}"}); fi
+bash "$top/install.sh" ${install_args[@]+"${install_args[@]}"}

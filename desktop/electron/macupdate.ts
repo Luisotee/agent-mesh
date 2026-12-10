@@ -12,6 +12,8 @@ const TAG_PAGE = 'https://github.com/Luisotee/agent-mesh/releases/tag/'
 
 export interface Release {
   version: string
+  /** The release tag verbatim (`v1.2.3`): the assets' names and URL carry it. */
+  tag: string
   url: string
 }
 
@@ -45,7 +47,7 @@ export function newestRelease(list: unknown): Release | undefined {
     const tag = (r as { tag_name?: unknown }).tag_name
     if (typeof tag !== 'string' || !parse(tag)) continue
     const version = tag.replace(/^v/, '')
-    if (!best || isNewer(version, best.version)) best = { version, url: TAG_PAGE + encodeURIComponent(tag) }
+    if (!best || isNewer(version, best.version)) best = { version, tag, url: TAG_PAGE + encodeURIComponent(tag) }
   }
   return best
 }

@@ -252,7 +252,7 @@ func (d *Daemon) startUpdate(rel *update.Release) error {
 	if err := copyExecutable(self, helper); err != nil {
 		return fmt.Errorf("copy the updater: %w", err)
 	}
-	lib := filepath.Dir(filepath.Dir(self))
+	lib := update.InstallRoot(self)
 	serviceDir := "systemd"
 	if goruntime.GOOS == "darwin" {
 		serviceDir = "launchd"

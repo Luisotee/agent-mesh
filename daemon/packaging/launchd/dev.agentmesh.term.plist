@@ -9,7 +9,7 @@
   <string>dev.agentmesh.term</string>
   <key>ProgramArguments</key>
   <array>
-    <string>@HOME@/.local/lib/agent-mesh/bin/mesh-term</string>
+    <string>@HOME@/.local/lib/agent-mesh/current/bin/mesh-term</string>
     <string>--dir</string>
     <string>@HOME@/.local/state/agent-mesh-daemon/term</string>
   </array>

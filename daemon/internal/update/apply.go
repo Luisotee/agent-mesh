@@ -158,7 +158,9 @@ func installRelease(p Plan, tree string, logf func(string, ...any)) error {
 		mesh := filepath.Join(tree, "bin", "mesh.exe")
 		cmd = exec.Command(mesh, "service", "install", "--from", tree)
 	} else {
-		cmd = exec.Command("bash", filepath.Join(tree, "install.sh"))
+		// --versioned asks for the releases/<name> + current layout. A versioned install can be rolled back by
+		// flipping current; a legacy one is snapshotted whole, and the installer keeps it in place.
+		cmd = exec.Command("bash", filepath.Join(tree, "install.sh"), "--versioned")
 	}
 	cmd.Dir = tree
 	cmd.Env = os.Environ()
@@ -208,13 +210,27 @@ func rollback(p Plan, prev, dbBackup string, logf func(string, ...any)) error {
 		logf("restore service files: %v", err)
 	}
 	stopServiceForRestore(p, logf)
-	for _, part := range []string{"bin", "share", "rules"} {
-		src := filepath.Join(prev, part)
-		if _, err := os.Stat(src); err != nil {
-			continue
+	if target, err := os.ReadFile(filepath.Join(prev, "current")); err == nil {
+		// Versioned: the release dirs were not touched, so pointing current back restores daemon, CLI and protocol.
+		if err := setCurrent(p.Lib, string(target)); err != nil {
+			return fmt.Errorf("restore current: %w", err)
 		}
-		if err := replaceTree(src, filepath.Join(p.Lib, part)); err != nil {
-			return fmt.Errorf("restore %s: %w", part, err)
+	} else {
+		for _, part := range []string{"bin", "share", "rules"} {
+			src := filepath.Join(prev, part)
+			if _, err := os.Stat(src); err != nil {
+				continue
+			}
+			if err := replaceTree(src, filepath.Join(p.Lib, part)); err != nil {
+				return fmt.Errorf("restore %s: %w", part, err)
+			}
+		}
+		// A migration that failed after it made current would leave the links pointing into it: keep them resolving
+		// to the legacy tree just restored, as they did before the update (current -> .).
+		if _, lerr := os.Lstat(filepath.Join(p.Lib, "current")); lerr == nil {
+			if err := setCurrent(p.Lib, "."); err != nil {
+				logf("point current back at the legacy tree: %v", err)
+			}
 		}
 	}
 	if dbBackup != "" {
@@ -288,8 +304,16 @@ func restoreDatabase(p Plan, backup string, logf func(string, ...any)) error {
 	return nil
 }
 
-// snapshot copies the parts of the install a rollback restores.
+// snapshot records what a rollback restores. A versioned install is rolled back by pointing current at the release
+// it named before, so only that target is kept; releases are never modified in place. A legacy install is copied
+// whole, as it may be replaced in place.
 func snapshot(p Plan, prev string) error {
+	if target, ok := currentTarget(p.Lib); ok {
+		if err := os.MkdirAll(prev, 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(prev, "current"), []byte(target), 0o600)
+	}
 	for _, part := range []string{"bin", "share", "rules"} {
 		src := filepath.Join(p.Lib, part)
 		if _, err := os.Stat(src); err != nil {

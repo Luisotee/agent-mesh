@@ -22,7 +22,7 @@ export type NewHost =
 export type LocalState = 'ready' | 'not-installed' | 'not-running' | 'no-listen' | 'unreachable'
 
 /** A fix the app can run for the user, by name: main runs fixed commands for it, never one the renderer wrote. */
-export type LocalFix = 'start' | 'enable-listen'
+export type LocalFix = 'start' | 'enable-listen' | 'install'
 
 export interface LocalCandidate {
   /** `native`, `wsl:<distro>` or `wsl` (no WSL at all). */

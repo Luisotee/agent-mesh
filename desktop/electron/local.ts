@@ -36,6 +36,8 @@ export interface LocalDeps {
   hostname: string
   /** The user's id, for launchd's `gui/<uid>` domain on macOS (default: the process's). */
   uid?: number
+  /** Installs the daemon from a signed release, on a packaged Linux or macOS app (localinstall.ts). Absent: not offered. */
+  install?: () => Promise<void>
 }
 
 export function realDeps(): LocalDeps {
@@ -122,7 +124,7 @@ export const WINDOWS_TASK = 'agent-mesh'
 // The probe runs in the distro as a login shell fed on stdin (no quoting through wsl.exe's command line). It prints
 // only `@@MESH key=value` lines; a profile's own chatter is ignored.
 const PROBE = `
-PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/bin:$PATH"
+PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/current/bin:$PATH"
 state="\${XDG_STATE_HOME:-$HOME/.local/state}/agent-mesh-daemon"
 if command -v mesh >/dev/null 2>&1; then echo "${SENTINEL}installed=1"; else echo "${SENTINEL}installed=0"; fi
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then echo "${SENTINEL}systemd=1"; else echo "${SENTINEL}systemd=0"; fi
@@ -145,7 +147,7 @@ mkdir -p "$d" && printf '[Service]\\nEnvironment="AGENT_MESH_LISTEN=${LISTEN_ADD
 `
 
 const pairScript = (port: number) => `
-PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/bin:$PATH"
+PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/current/bin:$PATH"
 e=$(mktemp)
 if p=$(mesh pair --format json --name Desktop --ttl-seconds 120 --direct-url https://127.0.0.1:${port} 2>"$e" </dev/null); then echo "${SENTINEL}pair=$(printf '%s' "$p" | tr -d '\\n')"; else echo "${SENTINEL}err=mesh pair failed: $(tr -d '\\n' < "$e")"; fi
 rm -f "$e"
@@ -214,9 +216,17 @@ export class Local {
     return this.deps.platform === 'linux' || this.deps.platform === 'darwin'
   }
 
+  /** The service file install.sh writes: its presence, not the kept state dir, tells whether a daemon is installed. */
+  private nativeUnitPath(): string {
+    if (this.deps.platform === 'darwin') return path.join(this.deps.home, 'Library', 'LaunchAgents', `${MAC_LABEL}.plist`)
+    const config = this.deps.env.XDG_CONFIG_HOME || path.join(this.deps.home, '.config')
+    return path.join(config, 'systemd', 'user', 'agent-mesh.service')
+  }
+
   private async scanNative(): Promise<LocalCandidate[]> {
     const dir = this.stateDir()
     const label = 'This computer'
+    const unit = this.nativeUnitPath()
     const sock = path.join(dir, 'meshd.sock')
     let isSocket = false
     try {
@@ -225,18 +235,19 @@ export class Local {
       // No socket: a daemon that never ran, or one that isn't running.
     }
     if (!isSocket) {
-      const ran = existsSync(dir)
-      const canStart = this.canStartNative() && ran
+      const installed = existsSync(unit)
+      const canStart = this.canStartNative() && installed
+      const canInstall = !installed && !!this.deps.install
       return [
         {
           id: 'native',
           label,
-          state: ran ? 'not-running' : 'not-installed',
-          detail: ran
+          state: installed ? 'not-running' : 'not-installed',
+          detail: installed
             ? `agent-mesh is installed but its daemon isn't running (no socket in ${dir}).`
-            : `No agent-mesh daemon found (nothing in ${dir}). Install it, then look again.`,
-          fixes: canStart ? ['start'] : [],
-          commands: ran ? undefined : INSTALL_COMMANDS,
+            : `No agent-mesh daemon found (no service at ${unit}). Install it, then look again.`,
+          fixes: canStart ? ['start'] : canInstall ? ['install'] : [],
+          commands: installed ? undefined : INSTALL_COMMANDS,
         },
       ]
     }
@@ -382,31 +393,33 @@ export class Local {
     return this.info(await this.hosts.add({ name: '', kind: 'pair', link, deviceName: `Desktop (${this.deps.hostname})` }))
   }
 
-  /** Runs one of the two fixes on a candidate, waits for the daemon to settle, and scans again. */
+  /** Runs one of the fixes on a candidate, waits for the daemon to settle, and scans again. */
   async fix(id: string, fix: LocalFix): Promise<LocalCandidate[]> {
     const { found } = await this.candidate(id)
     if (!found || !found.fixes.includes(fix)) throw new Error('that fix is not on offer: look again')
-    const script = fix === 'start' ? START : ENABLE_LISTEN
-    let r: RunResult
-    if (id === 'native' && this.deps.platform === 'win32') {
-      r = await this.deps.run('schtasks', ['/Run', '/TN', WINDOWS_TASK], undefined, 30_000)
+    if (fix === 'install') {
+      if (!this.deps.install) throw new Error('this build cannot install the daemon')
+      await this.deps.install()
+    } else if (id === 'native' && this.deps.platform === 'win32') {
+      const r = await this.deps.run('schtasks', ['/Run', '/TN', WINDOWS_TASK], undefined, 30_000)
       if (r.code !== 0) throw new Error(`schtasks /Run /TN ${WINDOWS_TASK} failed`)
     } else if (id === 'native') {
       // Only `start` is ever offered natively.
       if (this.deps.platform === 'darwin') {
         // The LaunchAgent install.sh wrote: start it (-k restarts a loaded one), or load it when it never was.
         const target = `gui/${this.deps.uid ?? process.getuid?.() ?? 501}`
-        r = await this.deps.run('launchctl', ['kickstart', '-k', `${target}/${MAC_LABEL}`], undefined, 30_000)
+        let r = await this.deps.run('launchctl', ['kickstart', '-k', `${target}/${MAC_LABEL}`], undefined, 30_000)
         if (r.code !== 0) {
           r = await this.deps.run('launchctl', ['bootstrap', target, path.join(this.deps.home, 'Library', 'LaunchAgents', `${MAC_LABEL}.plist`)], undefined, 30_000)
         }
         if (r.code !== 0) throw new Error(`launchctl could not start ${MAC_LABEL}`)
       } else {
-        r = await this.deps.run('systemctl', ['--user', 'enable', '--now', 'agent-mesh'], undefined, 30_000)
+        const r = await this.deps.run('systemctl', ['--user', 'enable', '--now', 'agent-mesh'], undefined, 30_000)
         if (r.code !== 0) throw new Error('systemctl --user enable --now agent-mesh failed')
       }
     } else {
-      r = await this.deps.run(this.deps.wslExe, ['-d', id.slice('wsl:'.length), '-e', 'sh', '-l', '-s'], script, 60_000)
+      const script = fix === 'start' ? START : ENABLE_LISTEN
+      const r = await this.deps.run(this.deps.wslExe, ['-d', id.slice('wsl:'.length), '-e', 'sh', '-l', '-s'], script, 60_000)
       const f = parseProbe(r.stdout.toString('utf8'))
       if (f.err || f.ok !== '1') throw new Error(f.err || 'the fix did not run')
     }
@@ -424,6 +437,7 @@ export class Local {
       throw new Error(id === 'native' && this.deps.platform === 'win32' ? `Started it, but the daemon still isn't answering. Look at its log: ${path.win32.join(this.stateDir(), 'meshd.log')}` : "Started it, but the daemon still isn't answering. Look at its log: journalctl --user -u agent-mesh")
     }
     if (now && fix === 'enable-listen' && now.state === 'no-listen') throw new Error("Restarted it, but the daemon isn't listening yet. Is port 9443 in use? Look at its log: journalctl --user -u agent-mesh")
+    if (now && fix === 'install' && now.state === 'not-installed') throw new Error(`The installer finished, but no daemon was found. Look at its output and the log: journalctl --user -u agent-mesh`)
     return list
   }
 }
