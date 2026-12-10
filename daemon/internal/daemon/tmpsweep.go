@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,8 +21,9 @@ import (
 // ran (a `go test` that was killed, a desktop e2e run, an old check script). Each can hold tens of MB (the built fakes, 54 MB
 // each), and /tmp is memory on some hosts. Once old, the daemon removes them (`housekeeping.tmp_sweep_hours`), and the
 // transient folders a tool recreates (go-build, .pnpm-store, Claude Code's) sooner (`housekeeping.tmp_sweep_short_hours`),
-// when no process of the user has anything open in one. Each agent's own temp dir lives under the state dir instead, and
-// goes when that agent's process does.
+// when no process of the user has anything open in one; a Claude Code session folder is kept while a running CLI's
+// transcript names it. Each agent's own temp dir lives under the state dir instead, and goes when that agent's process
+// does.
 //
 // What is removed is told by the name those tools give it, never by being old and in /tmp: a folder is only taken when it
 // is a real directory (not a symlink) owned by the user the daemon runs as, its name is exactly a tool's prefix and random
@@ -57,12 +59,21 @@ func tmpSweepName(name string) bool { return tmpSweepNames.MatchString(name) }
 func claudeTempName(uid int) string { return "claude-" + strconv.Itoa(uid) }
 
 // livePaths is a snapshot of what the user's processes have open and running, read once for a pass: a temp folder with
-// an open file, its working directory, its executable or a matching process under it is in use and is never removed.
+// an open file, its working directory or its executable in it, or a running Claude Code session that names it, is in
+// use and is never removed.
 type livePaths struct {
 	known bool
 	paths []string // open files, working directories and executables
 	cwds  []string
-	cmds  []string // command lines, NUL separated
+	cmds  []string   // command lines, NUL separated
+	procs []liveProc // a command line and the paths its own process has open
+}
+
+// liveProc is one process of the user's: its NUL-separated command line and the paths it has open (its working
+// directory, executable and open files).
+type liveProc struct {
+	cmd   string
+	paths []string
 }
 
 // inUse reports whether dir or something under it is open or a working directory. The bool says whether that could be
@@ -85,18 +96,116 @@ func (l livePaths) inUse(dir string) (bool, bool) {
 	return false, true
 }
 
-// sessionLive reports whether a Claude Code session folder is in use: a running CLI names the session id on its
-// command line.
-func (l livePaths) sessionLive(id string) bool {
+// conversationID is how a Claude Code conversation is named: a per-directory scratch folder's child, and its transcript.
+var conversationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// claudeScratchpads returns the session scratch folders (`s/<id>`) a running Claude Code is using, and whether that
+// could be told. A CLI names its conversation on its command line (`--resume` or `--session-id`), or keeps its
+// per-directory task link (`<cwd>/<conversation>/tasks`) open; its transcript under ~/.claude/projects names its
+// scratchpad folder. So a folder is in use when a running conversation names it. A CLI whose conversation or
+// transcript cannot be followed makes the answer unknown, and the caller then takes nothing: its session folder may
+// not be removed.
+func (l livePaths) claudeScratchpads(uid int) (map[string]bool, bool) {
 	if !l.known {
-		return true
+		return nil, false
 	}
-	for _, cmd := range l.cmds {
-		if strings.Contains(cmd, id) {
-			return true
+	convs := map[string]bool{}
+	for _, proc := range l.procs {
+		prog, rest, _ := strings.Cut(proc.cmd, "\x00")
+		switch filepath.Base(prog) {
+		case "claude", "claude.exe":
+		default:
+			continue
+		}
+		conv := ""
+		toks := strings.Split(rest, "\x00")
+		for i, tok := range toks {
+			if tok == "--resume" || tok == "--session-id" {
+				if i+1 < len(toks) {
+					conv = toks[i+1]
+				}
+			} else if v, ok := strings.CutPrefix(tok, "--resume="); ok {
+				conv = v
+			} else if v, ok := strings.CutPrefix(tok, "--session-id="); ok {
+				conv = v
+			}
+		}
+		if !conversationID.MatchString(conv) {
+			conv = claudeConversationOf(proc.paths, uid)
+		}
+		if !conversationID.MatchString(conv) {
+			return nil, false // a running CLI whose conversation cannot be named: risk none of them
+		}
+		convs[conv] = true
+	}
+	if len(convs) == 0 {
+		return nil, true
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, false
+	}
+	projects, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*"))
+	if err != nil {
+		return nil, false
+	}
+	found := map[string]bool{}
+	marker := claudeTempName(uid) + "/s/"
+	for conv := range convs {
+		seen := false
+		before := len(found)
+		for _, dir := range projects {
+			f, err := os.Open(filepath.Join(dir, conv+".jsonl"))
+			if err != nil {
+				continue
+			}
+			seen = true
+			buf, err := io.ReadAll(io.LimitReader(f, 4<<20))
+			f.Close()
+			if err != nil {
+				return nil, false
+			}
+			s := string(buf)
+			for off := 0; ; {
+				i := strings.Index(s[off:], marker)
+				if i < 0 {
+					break
+				}
+				j := off + i + len(marker)
+				k := j
+				for k < len(s) && s[k] >= '0' && s[k] <= '9' {
+					k++
+				}
+				if k > j && (k == len(s) || s[k] == '/' || s[k] == '"') {
+					found[s[j:k]] = true
+				}
+				off = k
+			}
+		}
+		if !seen || len(found) == before {
+			return nil, false // the transcript the CLI should have, or the folder it names, is not there: cannot tell
 		}
 	}
-	return false
+	return found, true
+}
+
+// claudeConversationOf returns the conversation a running CLI belongs to, read from the task link it keeps open
+// (`<temp>/claude-<uid>/<cwd>/<conversation>/...`), or "" when its paths do not name one.
+func claudeConversationOf(paths []string, uid int) string {
+	marker := string(os.PathSeparator) + claudeTempName(uid) + string(os.PathSeparator)
+	for _, p := range paths {
+		i := strings.Index(p, marker)
+		if i < 0 {
+			continue
+		}
+		parts := strings.Split(p[i+len(marker):], string(os.PathSeparator))
+		if len(parts) >= 3 && conversationID.MatchString(parts[1]) {
+			if parts[2] == "tasks" || parts[2] == "started" {
+				return parts[1]
+			}
+		}
+	}
+	return ""
 }
 
 // scratchLive reports whether a Claude Code per-directory scratch folder belongs to a running process's working
@@ -342,7 +451,9 @@ func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid i
 }
 
 // sweepClaudeTmp removes Claude Code's stale session folders (`s/<id>`) and scratch folders (named after the working
-// directory, a leading `-`) inside its per-user temp folder, keeping the folder itself and any a live CLI is using.
+// directory, a leading `-`) inside its per-user temp folder, keeping the folder itself and any a live CLI is using. A
+// session folder is kept while the CLI's transcript names it (see claudeScratchpads); a scratch folder is kept while a
+// process has the session's task link or its working directory in it.
 func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, live livePaths) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -358,6 +469,10 @@ func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, 
 		}
 		p := filepath.Join(dir, e.Name())
 		if e.Name() == "s" {
+			liveSessions, known := live.claudeScratchpads(uid)
+			if !known {
+				continue // a running CLI could not be followed: none of them is risked
+			}
 			sessions, err := os.ReadDir(p)
 			if err != nil {
 				continue
@@ -366,7 +481,7 @@ func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, 
 				if ctx.Err() != nil {
 					return removed
 				}
-				if s.IsDir() && !live.sessionLive(s.Name()) && sweepTmpDir(filepath.Join(p, s.Name()), cutoff, uid, live) {
+				if s.IsDir() && !liveSessions[s.Name()] && sweepTmpDir(filepath.Join(p, s.Name()), cutoff, uid, live) {
 					removed++
 				}
 			}

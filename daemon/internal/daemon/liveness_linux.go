@@ -18,6 +18,7 @@ func snapshotLivePaths() livePaths {
 	}
 	uid := os.Getuid()
 	var paths, cwds, cmds []string
+	var procs []liveProc
 	for _, e := range entries {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
@@ -30,27 +31,32 @@ func snapshotLivePaths() livePaths {
 		if sys, ok := st.Sys().(*syscall.Stat_t); !ok || int(sys.Uid) != uid {
 			continue
 		}
+		var pp []string
+		cmd := ""
 		if b, err := os.ReadFile(filepath.Join(base, "cmdline")); err == nil && len(b) > 0 {
-			cmds = append(cmds, string(b))
+			cmd = string(b)
+			cmds = append(cmds, cmd)
 		}
 		if p, err := os.Readlink(filepath.Join(base, "cwd")); err == nil && filepath.IsAbs(p) {
 			p = filepath.Clean(p)
 			cwds = append(cwds, p)
-			paths = append(paths, p)
+			pp = append(pp, p)
 		}
 		// A binary running out of a folder (a `go run` or `go test` executable under go-build) keeps that folder in use.
 		if p, err := os.Readlink(filepath.Join(base, "exe")); err == nil && filepath.IsAbs(p) {
-			paths = append(paths, filepath.Clean(p))
+			pp = append(pp, filepath.Clean(p))
 		}
-		fds, err := os.ReadDir(filepath.Join(base, "fd"))
-		if err != nil {
-			continue
-		}
-		for _, fd := range fds {
-			if p, err := os.Readlink(filepath.Join(base, "fd", fd.Name())); err == nil && filepath.IsAbs(p) {
-				paths = append(paths, filepath.Clean(p))
+		if fds, err := os.ReadDir(filepath.Join(base, "fd")); err == nil {
+			for _, fd := range fds {
+				if p, err := os.Readlink(filepath.Join(base, "fd", fd.Name())); err == nil && filepath.IsAbs(p) {
+					pp = append(pp, filepath.Clean(p))
+				}
 			}
 		}
+		paths = append(paths, pp...)
+		if cmd != "" {
+			procs = append(procs, liveProc{cmd: cmd, paths: pp})
+		}
 	}
-	return livePaths{known: true, paths: paths, cwds: cwds, cmds: cmds}
+	return livePaths{known: true, paths: paths, cwds: cwds, cmds: cmds, procs: procs}
 }
