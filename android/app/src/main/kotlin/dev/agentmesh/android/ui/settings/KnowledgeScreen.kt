@@ -417,8 +417,8 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
                 OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 44.dp).testTag("knowledge-kind-$k")) { Text(k) }
             }
         }
-        Field("About", about, { about = it }, "knowledge-about")
-        Field(if (kind == "sudo") "Sudo password (one line; confirm it for its host with mesh secret policy --ssh-host on the home host)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
+        Field(if (initial != null) "About (empty keeps the current one)" else "About", about, { about = it }, "knowledge-about")
+        Field(if (kind == "sudo") "Sudo password (one line; after saving, name its host in What may use it)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
     }
 }
 
@@ -434,8 +434,14 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
     var injectAs by remember { mutableStateOf(secret.injectAs) }
     var kinds by remember { mutableStateOf(secret.kindsList.joinToString(", ")) }
     var reconfirm by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf("") }
     // An ssh key and a sudo password are confirmed for a host instead of programs.
     val ssh = secret.kind == "ssh_key" || secret.kind == "sudo"
+    // A host already confirmed is sent again only on an explicit re-confirm; a first one is named here.
+    val hostToSend = when {
+        secret.sshHost.isNotEmpty() -> if (reconfirm) secret.sshHost else ""
+        else -> host.trim()
+    }
     FormDialog(
         "What may use ${secret.name}",
         "Only the programs listed here, on the host that holds the secret, may be run with it.",
@@ -448,19 +454,22 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
                     .addAllAllow(lines(allow))
                     .addAllEnv(lines(env))
                     .setInjectAs(injectAs.trim())
-                    .setSshHost(if (reconfirm) secret.sshHost else "")
+                    .setSshHost(hostToSend)
                     .addAllKinds(kindsOf(kinds))
                     .build(),
             )
             onSaved()
         },
     ) {
-        Field("About", about, { about = it }, "knowledge-policy-about")
+        Field("About (empty keeps the current one)", about, { about = it }, "knowledge-policy-about")
         if (ssh) {
             Text(
-                if (secret.sshHost.isNotEmpty()) "Confirmed for ${secret.sshHost}" + (if (secret.boundTo.isNotEmpty()) " (${secret.boundTo})" else "") + "." else "Not confirmed for a host yet.",
+                if (secret.sshHost.isNotEmpty()) "Confirmed for ${secret.sshHost}" + (if (secret.boundTo.isNotEmpty()) " (${secret.boundTo})" else "") + "." else "Not confirmed for a host yet: name one below.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (secret.sshHost.isEmpty()) {
+                Field("Host in the store (user@address:port)", host, { host = it }, "knowledge-policy-host")
+            }
             if (secret.sshHost.isNotEmpty() && !secret.sshConfirmed) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = reconfirm, onCheckedChange = { reconfirm = it }, modifier = Modifier.testTag("knowledge-policy-reconfirm"))
