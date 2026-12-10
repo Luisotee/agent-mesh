@@ -6,6 +6,7 @@ import { Field } from '@/components/ui/label'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useApp } from '@/context'
 import type { HostRuntime } from '@/model'
+import { HostedSignIn } from './hosted-sign-in'
 import { LocalSetup } from './local-setup'
 
 /** The form for a host: the state dir of a daemon on this machine, or a pairing link from another host's "Pair a device" screen. */
@@ -73,6 +74,7 @@ export function AddHostForm({ onDone, opened }: { onDone?: () => void; opened?: 
  * in, and `onClose` tells the app it was dealt with.
  */
 export function AddHostDialog({ open: asked, onOpenChange, opened, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; opened?: OpenedLink; onClose?: () => void }) {
+  const app = useApp()
   const [looking, setLooking] = useState(false)
   const open = asked || !!opened
   const setOpen = (o: boolean) => {
@@ -85,13 +87,20 @@ export function AddHostDialog({ open: asked, onOpenChange, opened, onClose }: { 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent title="Add a host" description="A host is a machine running meshd, the agent-mesh daemon.">
-        {!opened &&
-          (looking ? (
-            <LocalSetup onConnected={() => setOpen(false)} />
-          ) : (
-            <Button variant="outline" onClick={() => setLooking(true)}>Look for a daemon on this machine</Button>
-          ))}
-        <AddHostForm key={opened?.link} opened={opened} onDone={() => setOpen(false)} />
+        {app.api.browserSignIn ? (
+          // The hosted web client signs in to another host with a code, through its relay.
+          <HostedSignIn opened={opened} onDone={() => setOpen(false)} />
+        ) : (
+          <>
+            {!opened &&
+              (looking ? (
+                <LocalSetup onConnected={() => setOpen(false)} />
+              ) : (
+                <Button variant="outline" onClick={() => setLooking(true)}>Look for a daemon on this machine</Button>
+              ))}
+            <AddHostForm key={opened?.link} opened={opened} onDone={() => setOpen(false)} />
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

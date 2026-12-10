@@ -19,6 +19,7 @@ import { ViewToasts } from '@/components/view-toasts'
 import { Notices } from '@/components/notices'
 import { AddHostDialog, AddHostForm } from '@/components/host-dialogs'
 import { LocalSetup } from '@/components/local-setup'
+import { HostedSignIn } from '@/components/hosted-sign-in'
 import { WebSignIn } from '@/components/web-sign-in'
 import { EmptyPane } from '@/components/empty-pane'
 import { ProjectSidebar } from '@/components/project-sidebar'
@@ -81,7 +82,10 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
   const hosts = useAppState((s) => s.hosts)
   const host = useSelectedHost()
   const fixed = useApp().api.hosts.fixed
-  const web = useApp().api.platform === 'web'
+  const api = useApp().api
+  const web = api.platform === 'web'
+  // The page meshd serves reloads when its daemon changes version; the hosted page is no daemon's.
+  const ownDaemon = web && !api.browserSignIn
   useShortcuts()
   useLayoutSync()
   useKeyboardInset()
@@ -94,7 +98,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
       {host && (
         <>
           <ThemeSync host={host} />
-          {web && <VersionWatch host={host} />}
+          {ownDaemon && <VersionWatch host={host} />}
           {web && <PushWatch host={host} />}
           <main className="flex min-w-0 flex-1 flex-col pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
             <ConnectionBanner host={host} />
@@ -197,10 +201,12 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
         <div>
           <h1 className="text-lg font-semibold">Connect to agent-mesh</h1>
           <p className="text-[13px] text-muted-foreground">
-            {web ? 'agent-mesh runs as a daemon on a computer or a server; this page is served by it.' : 'agent-mesh runs as a daemon on your computer (on Windows, inside WSL) or on a server. The app looks for one on this computer first.'}
+            {app.api.browserSignIn ? 'agent-mesh runs as a daemon on your computers and servers; this page reaches them through their relay.' : web ? 'agent-mesh runs as a daemon on a computer or a server; this page is served by it.' : 'agent-mesh runs as a daemon on your computer (on Windows, inside WSL) or on a server. The app looks for one on this computer first.'}
           </p>
         </div>
-        {web ? (
+        {app.api.browserSignIn ? (
+          <HostedSignIn opened={opened} onDone={onDone} />
+        ) : web ? (
           <WebSignIn />
         ) : app.api.hosts.fixed ? (
           <p role="alert" className="text-xs text-destructive">The host is set by the environment but isn't available.</p>

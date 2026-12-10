@@ -1,0 +1,188 @@
+import type { DesktopApi, HostInfo } from '../../shared/api'
+import { createWebApi } from './api'
+import { codeOf } from './sign-in-link'
+import { deviceName } from './pairing'
+import { meshWasm } from './wasm'
+
+/**
+ * `DesktopApi` for the hosted web client (`hosted.html`): the same browser platform as the page meshd serves
+ * (`createWebApi`), but every host is reached through its relay by the WebAssembly client (`wasm.ts`), over TLS pinned
+ * end to end, and a browser signs in with a code (docs/relay.md, "Browser clients" and "Pairing drops"). This file and
+ * `api.ts` are the only ones of the web client that reach the network.
+ */
+
+/** What this browser keeps of a host it signed in to (daemon/internal/webdial `Host`). */
+interface RelayHost {
+  hostId: string
+  hostName: string
+  fingerprint: string
+  relayUrl: string
+  relayToken: string
+  deviceToken: string
+}
+
+const HOSTS_KEY = 'agent-mesh.web.hosts'
+
+/**
+ * The hosts this browser signed in to, in this origin's `localStorage` (the device tokens included, as the page meshd
+ * serves keeps its one): a script of the page could read them, which is why the hosted page's CSP allows no inline
+ * script and no other origin's (docs/relay.md, "Browser clients").
+ */
+function loadHosts(): RelayHost[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HOSTS_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? (v as RelayHost[]).filter((h) => h && typeof h.hostId === 'string' && typeof h.deviceToken === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function saveHosts(hosts: RelayHost[]) {
+  localStorage.setItem(HOSTS_KEY, JSON.stringify(hosts))
+}
+
+const info = (h: RelayHost): HostInfo => ({ id: h.hostId, name: h.hostName || h.hostId, kind: 'paired', target: h.relayUrl })
+
+/** The default relay of this build (`VITE_DEFAULT_RELAY`), else the page's own origin (a relay that serves the page). */
+const defaultRelay = (import.meta.env.VITE_DEFAULT_RELAY as string | undefined) || location.origin
+
+export function createHostedApi(): DesktopApi {
+  const base = createWebApi()
+  const find = (id: string) => loadHosts().find((h) => h.hostId === id)
+
+  async function redeem(link: string, name: string): Promise<HostInfo> {
+    const w = await meshWasm()
+    const c = codeOf(link)
+    let pairLink = link
+    if (c) {
+      const got = await w.readDrop(c.relay, c.code, 10)
+      if (!got) throw new Error('No sign-in waits on the relay for this code: it was used already, or it expired (a code works for 5 minutes). Make a new one.')
+      pairLink = got
+    }
+    if (!pairLink.startsWith('agentmesh://pair')) throw new Error('That is not a sign-in code or link: enter the code your phone shows (XXXX-XXXX-XXXX-XXXX).')
+    // A host keeps its certificate for life, and a host id is no secret: a sign-in for a saved host must name the
+    // certificate it is pinned to, or anyone's host could take its place here (as Android's PairingFlow.conflict).
+    // Checked on the link before redeeming, so its one-time token is not spent; Redeem then holds the host to the link.
+    const q = new URLSearchParams(pairLink.slice(pairLink.indexOf('?') + 1))
+    const norm = (fp: string) => fp.toLowerCase().replace(/^sha256:/, '').replace(/[^0-9a-f]/g, '')
+    const old = loadHosts().find((x) => x.hostId === q.get('h'))
+    if (old && norm(old.fingerprint) !== norm(q.get('fp') ?? '')) {
+      throw new Error(`${old.hostName || old.hostId} is already signed in here with another certificate: this code is for a different machine using its id. If that host really was set up again, remove it first, then sign in.`)
+    }
+    const h = JSON.parse(await w.redeem(pairLink, name)) as RelayHost
+    saveHosts([...loadHosts().filter((x) => x.hostId !== h.hostId), h])
+    return info(h)
+  }
+
+  // The hosted page opened at `#pair=<code>&r=<relay>` (a phone's QR code): taken out of the address at once, and
+  // handed to the sign-in form for the user to confirm, never redeemed on its own (a link from someone else would
+  // sign this browser in to their host).
+  let opened: string | undefined = codeOf(location.hash) ? location.hash : undefined
+  if (opened) history.replaceState(null, '', location.pathname + location.search)
+
+  return {
+    ...base,
+    hosts: {
+      async list() {
+        return loadHosts().map(info)
+      },
+      async add(h) {
+        if (h.kind !== 'pair') throw new Error('a browser signs in with a code or a pairing link')
+        return redeem(h.link.trim(), h.deviceName || deviceName())
+      },
+      async remove(id) {
+        const h = find(id)
+        if (!h) return
+        // Signing out also unpairs this browser on the host (RevokeSelf), so its token is no use to anyone who copies it.
+        // The relay client loads first: a page that can't load it keeps the host (and says so) rather than forget a
+        // token the host still accepts. A host that doesn't answer within 10 s is forgotten here all the same.
+        const w = await meshWasm()
+        await new Promise<void>((done) => {
+          const t = setTimeout(done, 10000)
+          w.request(JSON.stringify(h), { method: 'POST', path: '/agentmesh.v1.MeshService/RevokeSelf', headers: { 'content-type': 'application/json' }, body: new TextEncoder().encode('{}') }, (e) => {
+            if (e.type === 'end' || e.type === 'error') {
+              clearTimeout(t)
+              done()
+            }
+          })
+        })
+        saveHosts(loadHosts().filter((x) => x.hostId !== id))
+        w.forget(JSON.stringify(h))
+      },
+      fixed: false,
+    },
+    request(hostId, req, onEvent) {
+      const h = find(hostId)
+      if (!h) {
+        queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: 'this browser is not signed in to that host' }))
+        return () => {}
+      }
+      let cancel: (() => void) | undefined
+      let live = true
+      void meshWasm().then(
+        (w) => {
+          if (!live) return
+          cancel = w.request(JSON.stringify(h), req, (e) => {
+            if (!live) return
+            if (e.type === 'head' && e.status === 401) {
+              // The host no longer knows this device (it was revoked there): signed out of it, back to the list.
+              saveHosts(loadHosts().filter((x) => x.hostId !== hostId))
+              location.reload()
+            }
+            onEvent(e)
+          })
+        },
+        (err: unknown) => live && onEvent({ type: 'error', code: 'unreachable', message: err instanceof Error ? err.message : String(err) }),
+      )
+      return () => {
+        live = false
+        quietly(cancel)
+      }
+    },
+    openSocket(hostId, path, onEvent) {
+      const h = find(hostId)
+      let sock: ReturnType<Awaited<ReturnType<typeof meshWasm>>['openSocket']> | undefined
+      let closed = false
+      if (!h) queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: 'this browser is not signed in to that host' }))
+      else
+        void meshWasm().then(
+          (w) => {
+            if (!closed) sock = w.openSocket(JSON.stringify(h), path, onEvent)
+          },
+          (err: unknown) => onEvent({ type: 'error', code: 'unreachable', message: err instanceof Error ? err.message : String(err) }),
+        )
+      return {
+        send: (data) => quietly(() => sock?.send(data)),
+        close: () => {
+          closed = true
+          quietly(() => sock?.close())
+        },
+      }
+    },
+    links: {
+      async take() {
+        const link = opened
+        opened = undefined
+        return link ? { link, hostName: '' } : undefined
+      },
+      onOpen: () => () => {},
+    },
+    browserSignIn: {
+      defaultRelay,
+      newCode: async () => (await meshWasm()).newCode(),
+      browserLink: async (code, relay) => (await meshWasm()).browserURI(code, relay),
+      async readCode(code, relay, wait) {
+        return (await (await meshWasm()).readDrop(relay, code, wait)) || undefined
+      },
+    },
+  }
+}
+
+/** Calls a handle of the relay client that may be released already (its call or socket ended): that throws, and there is nothing left to do. */
+function quietly(f: (() => void) | undefined) {
+  try {
+    f?.()
+  } catch {
+    // released: the call or socket already ended
+  }
+}

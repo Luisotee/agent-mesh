@@ -6,8 +6,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-const dir = path.resolve(import.meta.dirname, '..', 'dist-web')
-renameSync(path.join(dir, 'web.html'), path.join(dir, 'index.html'))
+// `node scripts/web-index.mjs [<build dir> <page>]`: dist-web and web.html, or the hosted build's dist-hosted and hosted.html.
+const dir = path.resolve(import.meta.dirname, '..', process.argv[2] ?? 'dist-web')
+renameSync(path.join(dir, process.argv[3] ?? 'web.html'), path.join(dir, 'index.html'))
 // index.html names the build's content-hashed files, so its hash is the build's.
 const build = createHash('sha256').update(readFileSync(path.join(dir, 'index.html'))).digest('hex').slice(0, 12)
 const sw = path.join(dir, 'sw.js')

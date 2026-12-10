@@ -3,7 +3,7 @@
 # current, and compile of the product code, in about a minute. It runs no test: the Go suites are deprecated
 # (daemon/CLAUDE.md, "The old suites").
 #
-#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows, darwin),
+#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build (linux, windows, darwin, js/wasm mesh-web),
 #                                      # go vet (no test files), golangci-lint, govulncheck, shellcheck, actionlint, gitleaks
 #   GATES_SCOPE=full daemon/scripts/check.sh   # even when the change cannot break the daemon part (scripts/gate-scope.sh)
 #
@@ -98,6 +98,11 @@ step "go build (windows)"
 # macOS: the daemon builds there too (the per-OS files, internal/proc and the like), so a Linux-only call can't slip in.
 step "go build (darwin)"
 (cd "$daemon_dir" && GOOS=darwin GOARCH=arm64 go build ./...)
+
+# The hosted web client's relay client (cmd/mesh-web) is Go for js/wasm: built and vetted for that target, with what it
+# imports (internal/webdial, pairing, tlsutil/pin, relay/wire), so a package it needs can't pick up a non-browser import.
+step "go build and vet (js/wasm: cmd/mesh-web)"
+(cd "$daemon_dir" && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/mesh-web && GOOS=js GOARCH=wasm go vet ./cmd/mesh-web ./internal/webdial)
 
 # Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only.
 step "go vet (no test files)"

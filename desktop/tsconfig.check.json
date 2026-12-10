@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src", "shared", "electron/bridge.ts", "electron/hosts.ts", "vite.config.ts", "vite.web.config.ts"],
+  "include": ["src", "shared", "electron/bridge.ts", "electron/hosts.ts", "vite.config.ts", "vite.web.config.ts", "vite.hosted.config.ts"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*-fixture.tsx", "src/test-setup.ts"]
 }

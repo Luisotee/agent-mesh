@@ -167,6 +167,11 @@ export interface DesktopApi {
   }
   /** Send one request to a host; events arrive in order, ending with `end` or `error`. Returns an abort. */
   request(hostId: string, req: BridgeRequest, onEvent: (e: BridgeEvent) => void): () => void
+  /**
+   * The hosted web client's sign-in by code (docs/relay.md, "Pairing drops"), absent on Electron and on the page meshd
+   * serves. A host leaves a sealed pairing link on its relay for a code; the browser reads it with the code.
+   */
+  browserSignIn?: BrowserSignIn
   /** Open a terminal's WebSocket (a path from OpenTerminal, ticket included). Events end with `close` or `error`. */
   openSocket(hostId: string, path: string, onEvent: (e: SocketEvent) => void): SocketHandle
   /** Pairing links opened from outside the app. They never act on their own: the renderer shows them for the user to confirm. */
@@ -205,4 +210,16 @@ export interface FindApi {
   stop(): void
   /** Which match is selected and how many there are, after each `start`. */
   onResult(cb: (r: { active: number; total: number }) => void): () => void
+}
+
+/** Signing a browser in through a relay with a code (the hosted web client: `src/web/hosted.ts`). */
+export interface BrowserSignIn {
+  /** The relay this page uses unless the user names another (the one a phone's host must use for a code the browser shows). */
+  defaultRelay: string
+  /** A fresh code for this browser to show (`XXXX-XXXX-XXXX-XXXX`). */
+  newCode(): Promise<string>
+  /** The `agentmesh://browser` link a phone scans to sign this browser in with `code`. */
+  browserLink(code: string, relay: string): Promise<string>
+  /** The pairing link a host left on `relay` for `code`, waiting up to `wait` seconds; undefined when none came. */
+  readCode(code: string, relay: string, wait: number): Promise<string | undefined>
 }
