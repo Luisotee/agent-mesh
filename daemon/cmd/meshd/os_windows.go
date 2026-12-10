@@ -72,3 +72,9 @@ var supervisorJob windows.Handle
 // underServiceManager says whether the supervisor (`meshd --supervise`, the logon task's) started this meshd, and so
 // will start it again.
 func underServiceManager() bool { return supervised() }
+
+// updateManaged says this meshd may update itself: the logon task's supervisor started it and it is an installed
+// tree (share\.shipped), never a dev build or a copy run by hand.
+func updateManaged() bool {
+	return underServiceManager() && shippedInstall()
+}

@@ -59,6 +59,11 @@ if [ -n "$(git -C "$repo" status --porcelain -- daemon/gen)" ]; then
   echo "daemon/gen is stale: commit the output of 'cd proto && buf generate'" >&2
   exit 1
 fi
+# The daemon verifies releases against its embedded copy of the release key: a stale copy refuses every real release.
+if ! cmp -s "$repo/release/minisign.pub" "$daemon_dir/internal/update/minisign.pub"; then
+  echo "daemon/internal/update/minisign.pub differs from release/minisign.pub: cp release/minisign.pub daemon/internal/update/minisign.pub" >&2
+  exit 1
+fi
 
 step "migration numbers"
 # Two branches that each add the next migration collide on the number (meshd then refuses to start): every file is

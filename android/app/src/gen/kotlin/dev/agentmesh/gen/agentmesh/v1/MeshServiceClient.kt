@@ -2594,4 +2594,22 @@ public class MeshServiceClient(
     ),
   )
 
+
+  /**
+   *  Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+   *  restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
+   *  reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
+   *  unmanaged build never checks or installs, and says so.
+   */
+  override suspend fun updateDaemon(request: UpdateDaemonRequest, headers: Headers): ResponseMessage<UpdateDaemonResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/UpdateDaemon",
+      dev.agentmesh.gen.agentmesh.v1.UpdateDaemonRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
 }

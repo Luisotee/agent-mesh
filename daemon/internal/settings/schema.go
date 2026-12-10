@@ -81,10 +81,11 @@ const (
 	GroupLimits        = "Limits and quota"
 	GroupDelivery      = "Delivery"
 	GroupVoice         = "Voice and recordings"
+	GroupUpdates       = "Updates"
 )
 
 // Groups lists every group a leaf may name.
-var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupVoice, GroupLimits, GroupDelivery}
+var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupVoice, GroupLimits, GroupDelivery, GroupUpdates}
 
 // validLabel is a short name in sentence case: it starts with a capital letter (or a digit), has no trailing full
 // stop and is not a sentence of its own.
@@ -911,8 +912,34 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a worker may sit at a prompt its lead does not hold for it (a dialog, a question) before you are told it is stuck: its lead is told after accountability.input_after and unsticks what it can first; 0 tells you at once"},
 		Leaf{Key: "push.allow_private_endpoints", Label: "Allow private push endpoints", Group: GroupNotifications, Advanced: true, Type: Bool, Default: false,
 			Summary: "let a device's push endpoint be on a loopback, private or link-local address (a ntfy on this host or the LAN); off, meshd pushes only to public addresses, so a paired device can't make it POST into this network; only the host's own device may change it"},
+		Leaf{Key: "update.auto", Label: "Update automatically", Group: GroupUpdates, Type: Bool, Default: true,
+			Summary: "install a newer signed release on this host by itself, once a day in the two hours after the quiet hour and only while no agent works (`mesh update` installs on demand whatever this says; a dev or unmanaged build never updates)"},
+		Leaf{Key: "update.check_every", Label: "Check for a new release every", Group: GroupUpdates, Advanced: true, Type: Seconds, Default: 21600.0,
+			Summary: "seconds between checks of GitHub for a newer signed release (at least 300); 0 stops the automatic check"},
+		Leaf{Key: "update.at", Label: "Quiet hour for updates", Group: GroupUpdates, Type: String, Default: "03:00",
+			Validate: checkClock, Summary: "local time of day the automatic update window opens, as HH:MM; it lasts two hours, once a day and only while no agent works"},
+		Leaf{Key: "update.prereleases", Label: "Include prereleases", Group: GroupUpdates, Advanced: true, Type: Bool, Default: true,
+			Summary: "count a signed release marked prerelease as the newest version"},
 	)
 	return append(ls, AppLeaves()...)
+}
+
+// checkClock is the `update.at` leaf's check: a local time of day as HH:MM.
+func checkClock(v any) error {
+	s, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("update.at must be a local time of day as HH:MM")
+	}
+	h, m, ok := strings.Cut(s, ":")
+	if !ok || len(h) == 0 || len(h) > 2 || len(m) != 2 {
+		return fmt.Errorf("update.at %q must be a local time of day as HH:MM", s)
+	}
+	hh, err1 := strconv.Atoi(h)
+	mm, err2 := strconv.Atoi(m)
+	if err1 != nil || err2 != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 {
+		return fmt.Errorf("update.at %q must be a local time of day as HH:MM (00:00 to 23:59)", s)
+	}
+	return nil
 }
 
 // NotifyEvents are the classes of notice that may notify (app.notify.events); notice.Class maps a notice's kind to one.

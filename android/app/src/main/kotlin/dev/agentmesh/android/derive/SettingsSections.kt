@@ -3,7 +3,7 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.gen.agentmesh.v1.Setting
 
 /** The groups of the settings screen, in its order (the daemon's `settings.Groups`, the desktop's `GROUPS`); any other goes last. */
-val SETTING_GROUPS = listOf("Appearance", "Notifications", "Shortcuts", "Agents and models", "Reviews", "Projects and autonomy", "Voice and recordings", "Limits and quota", "Delivery")
+val SETTING_GROUPS = listOf("Appearance", "Notifications", "Shortcuts", "Agents and models", "Reviews", "Projects and autonomy", "Voice and recordings", "Limits and quota", "Delivery", "Updates")
 const val OTHER_GROUP = "Other"
 
 /** One group of the screen: [shown] is listed, [advanced] is folded under it until asked for. */

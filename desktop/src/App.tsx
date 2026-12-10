@@ -8,6 +8,7 @@ import { createAppModel, type HostRuntime } from '@/model'
 import type { DesktopApi, OpenedLink } from '../shared/api'
 import { AgentPanel, SendMessageDialog } from '@/components/agent-panel'
 import { ConnectionBanner } from '@/components/connection-banner'
+import { UpdateBanner } from '@/components/update-banner'
 import { CommandPalette } from '@/components/command-palette'
 import { Dock } from '@/components/dock'
 import { DropEdges, Panes } from '@/components/panes'
@@ -95,6 +96,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
           {web && <VersionWatch host={host} />}
           <main className="flex min-w-0 flex-1 flex-col pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
             <ConnectionBanner host={host} />
+            <UpdateBanner host={host} />
             <TabBar />
             <div className="relative flex min-h-0 flex-1 flex-col">
               <MainPane host={host} />

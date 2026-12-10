@@ -18,6 +18,8 @@ import dev.agentmesh.gen.agentmesh.v1.Recording
 import dev.agentmesh.gen.agentmesh.v1.RecordingTrack
 import dev.agentmesh.gen.agentmesh.v1.StartRecordingRequest
 import dev.agentmesh.gen.agentmesh.v1.TranscribeAudioRequest
+import dev.agentmesh.gen.agentmesh.v1.UpdateDaemonRequest
+import dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -242,6 +244,9 @@ interface MeshApi {
     suspend fun listProfiles(): List<Profile> = emptyList()
     suspend fun setSetting(key: String, value: Value): Setting
     suspend fun resetSetting(key: String): Setting
+
+    /** Asks a released, service-managed host about a newer version ([check]) or installs it ([force] skips waiting for idle agents); meshd restarts itself. */
+    suspend fun updateDaemon(check: Boolean = false, force: Boolean = false): UpdateDaemonResponse
 
     /** Gives the host this device's UnifiedPush endpoint and its WebPush keys (base64url), so it pushes here, and the kinds of notice this device chose to be pushed ([events]; none follows the host's list). */
     suspend fun registerPush(endpoint: String, p256dh: String, auth: String, events: List<String> = emptyList()): PushRegistration
@@ -576,6 +581,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun resetSetting(key: String): Setting =
         service.resetSetting(ResetSettingRequest.newBuilder().setMeta(newMeta()).setKey(key).build()).ok().setting
+
+    override suspend fun updateDaemon(check: Boolean, force: Boolean): UpdateDaemonResponse =
+        service.updateDaemon(UpdateDaemonRequest.newBuilder().setMeta(newMeta()).setCheck(check).setForce(force).build()).ok()
 
     override suspend fun registerPush(endpoint: String, p256dh: String, auth: String, events: List<String>): PushRegistration =
         service.registerPush(RegisterPushRequest.newBuilder().setMeta(newMeta()).setEndpoint(endpoint).setP256Dh(p256dh).setAuth(auth).addAllEvents(events).build()).ok().registration

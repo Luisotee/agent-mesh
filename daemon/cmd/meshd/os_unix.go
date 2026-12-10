@@ -23,3 +23,9 @@ func holdChild(*exec.Cmd) {}
 func underServiceManager() bool {
 	return supervised() || serviceManaged()
 }
+
+// updateManaged says this meshd may update itself: the OS service manager started it and it is an install.sh tree
+// (share/.shipped), never a dev build or a copy run by hand.
+func updateManaged() bool {
+	return serviceManaged() && shippedInstall()
+}

@@ -178,6 +178,28 @@ func migrate(db *sql.DB, path string, now func() time.Time) error {
 	return migrateWith(db, path, now, ms)
 }
 
+// FileSchemaVersion reads path's PRAGMA user_version without creating, opening for writes or migrating the database.
+// A missing file is 0. It is for the updater, which checks whether a new build moved the schema before rolling back.
+func FileSchemaVersion(path string) (int, error) {
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	uriPath := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(path)
+	db, err := sql.Open("sqlite", "file:"+uriPath+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, nil
+}
+
 // migrateWith applies the migrations past the database's user_version, after backing up a database that
 // already has a schema.
 func migrateWith(db *sql.DB, path string, now func() time.Time, ms []migration) error {

@@ -2192,6 +2192,19 @@ service MeshService {
       summary: "Attach to a running agent, or reopen a past agent's conversation in this terminal"
     };
   }
+
+  // Check for a newer signed release, or install one. A device only: it runs the release's own installer on the host,
+  // restarts meshd through the service manager and rolls back if the new daemon does not come up. `check` only
+  // reports; otherwise an idle host installs the latest, and `force` installs even while an agent works. A dev or
+  // unmanaged build never checks or installs, and says so.
+  rpc UpdateDaemon(UpdateDaemonRequest) returns (UpdateDaemonResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "update"
+      summary: "Check for and install a newer release (the daemon updates itself)"
+    };
+  }
 }
 
 message HelloRequest {
@@ -2227,6 +2240,39 @@ message HelloResponse {
   // What is wrong with this daemon that its user should know (`mesh hello` prints it), one sentence each: now, that the
   // web client's address was taken by another process, so it is not served.
   repeated string warnings = 12;
+  // The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+  // build. `update_available` is true when this host may install it.
+  string latest_version = 13;
+  bool update_available = 14;
+}
+
+message UpdateDaemonRequest {
+  RequestMeta meta = 1;
+  // Only check and report; do not install.
+  bool check = 2;
+  // Install even while an agent is starting or working (the quiet-hour and idle rules are skipped). `check` wins.
+  bool force = 3;
+}
+
+message UpdateDaemonResponse {
+  // True when a release was looked up; false for a dev or unmanaged build, or a host with no service manager.
+  bool checked = 1;
+  bool available = 2;
+  // The running daemon's version, and the newest release found (`vX.Y.Z`).
+  string current = 3;
+  string latest = 4;
+  // How this host is installed: `release`, `dev`, `unmanaged` or `unsupported`.
+  string install_kind = 5;
+  // The local time installs may start (`update.at`).
+  string at = 6;
+  // Whether an agent is starting or working now.
+  bool agents_working = 7;
+  // Whether an install is running (started by this or another caller).
+  bool installing = 8;
+  // A one-line explanation of the last check or install, or why there was none.
+  string message = 9;
+  string last_error = 10;
+  google.protobuf.Timestamp checked_at = 11;
 }
 
 message StartRunRequest {

@@ -21,6 +21,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tailnet"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termclient"
+	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 )
 
 type multi []string
@@ -40,6 +41,7 @@ func main() {
 	self, _ := os.Executable()
 	here := filepath.Dir(self)
 	state := flag.String("state", os.Getenv(client.StateEnv), "state dir (or $"+client.StateEnv+"); required")
+	applyUpdate := flag.String("apply-update", "", "internal: install the release in this plan file and restart the service (started by a running meshd; not for use by hand)")
 	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
 	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal). Needs the build in --web-dir")
 	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, desktop/dist-web in a checkout; without it meshd serves no page")
@@ -72,6 +74,15 @@ func main() {
 	flag.Var(&bins, "cli", "kind=path of an agent CLI, e.g. claude=/usr/local/bin/claude (repeatable)")
 	flag.Var(&envs, "agent-env", "KEY=VALUE added to every agent's environment (repeatable)")
 	flag.Parse()
+	if *applyUpdate != "" {
+		// The update helper: download, verify, install, wait for the new daemon, roll back on failure. Started outside
+		// this service by a running meshd, so it survives the installer's restart.
+		if err := update.Apply(*applyUpdate); err != nil {
+			fmt.Fprintln(os.Stderr, "meshd --apply-update:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *superviseFlag {
 		lf := *logFile
 		if lf == "" {
@@ -216,6 +227,7 @@ func main() {
 		TailnetFromFlag: fromFlag,
 		TailnetCheck:    tailnet.CheckBuild,
 		Restart:         restart,
+		UpdateManaged:   updateManaged(),
 		Logger:          log,
 		Now:             time.Now,
 		Agents:          agents,
@@ -285,6 +297,17 @@ func startTailnet(state, hostName, tsHost string, port uint, controlURL, keyFile
 		AuthKey:    authKey,
 		Logger:     log,
 	})
+}
+
+// shippedInstall says this binary sits in a tree install.sh (or `mesh service install`) wrote: lib/bin/meshd beside
+// lib/share/.shipped. A checkout build run in place has no such marker and never updates itself.
+func shippedInstall() bool {
+	self, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(filepath.Dir(filepath.Dir(self)), "share", ".shipped"))
+	return err == nil
 }
 
 // stopDumpAfter is how long a stop may take before meshd writes every goroutine's stack to its log: under the

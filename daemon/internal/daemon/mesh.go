@@ -24,6 +24,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 )
 
 // IsAgent reports whether an actor class is an agent's (not a device's).
@@ -173,6 +174,13 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 	switch out.Actor.GetClass() {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE, v1.ActorClass_ACTOR_CLASS_HOST:
 		out.RelayUrl, out.RelayTcp = d.cfg.Relay.URL, d.cfg.Relay.TCP
+	}
+	// A version is not sensitive: every actor (an agent included) may see that a newer release exists. Only a device
+	// that may call UpdateDaemon is told one is installable, so a read-only device is not offered a button it cannot use.
+	if st := update.LoadStatus(d.stateDir()); st.Latest != "" {
+		out.LatestVersion = st.Latest
+		out.UpdateAvailable = out.Actor.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE &&
+			d.updateKind() == "release" && update.CompareVersions(st.Latest, Version) > 0
 	}
 	return connect.NewResponse(out), nil
 }

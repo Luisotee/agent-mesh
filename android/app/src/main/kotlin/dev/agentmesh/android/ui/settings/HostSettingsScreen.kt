@@ -71,6 +71,7 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowl
             Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.inScaffold(pad).fillMaxSize()) {
+                if (state.daemon?.updateAvailable == true) item(key = "update") { UpdateRow(runtime) }
                 item(key = "plugins") {
                     Column(Modifier.fillMaxWidth().clickable(onClick = onPlugins).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-plugins")) {
                         Text("Plugins", style = MaterialTheme.typography.bodyMedium)
@@ -219,4 +220,47 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
             }
         },
     )
+}
+
+/** A newer release is out (`Hello.update_available`): offers to install it. meshd verifies the signed release, installs it and restarts itself. */
+@Composable
+private fun UpdateRow(runtime: HostRuntime) {
+    val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val daemon = state.daemon ?: return
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("agent-mesh ${daemon.latestVersion} is available", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                note.ifEmpty { "This host runs ${daemon.version}." },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(enabled = !busy && !started, onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    failed = false
+                    val r = runtime.updateDaemon(force = true)
+                    if (r.installing) {
+                        note = r.message.ifEmpty { "Installing: the host restarts itself and the app reconnects." }
+                        started = true
+                    } else {
+                        failed = true
+                        note = r.lastError.ifEmpty { r.message.ifEmpty { "The host did not start the update." } }
+                    }
+                } catch (e: Exception) {
+                    failed = true
+                    note = e.message ?: "Could not start the update."
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text(if (busy) "Starting…" else "Update") }
+    }
 }

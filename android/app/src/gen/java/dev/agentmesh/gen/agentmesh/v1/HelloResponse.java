@@ -23,6 +23,7 @@ public  final class HelloResponse extends
     relayUrl_ = "";
     relayTcp_ = "";
     warnings_ = emptyProtobufList();
+    latestVersion_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -927,6 +928,104 @@ public  final class HelloResponse extends
     checkByteStringIsUtf8(value);
     ensureWarningsIsMutable();
     warnings_.add(value.toStringUtf8());
+  }
+
+  public static final int LATEST_VERSION_FIELD_NUMBER = 13;
+  private java.lang.String latestVersion_;
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @return The latestVersion.
+   */
+  @java.lang.Override
+  public java.lang.String getLatestVersion() {
+    return latestVersion_;
+  }
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @return The bytes for latestVersion.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLatestVersionBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(latestVersion_);
+  }
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @param value The latestVersion to set.
+   */
+  private void setLatestVersion(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    latestVersion_ = value;
+  }
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   */
+  private void clearLatestVersion() {
+
+    latestVersion_ = getDefaultInstance().getLatestVersion();
+  }
+  /**
+   * <pre>
+   * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+   * build. `update_available` is true when this host may install it.
+   * </pre>
+   *
+   * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+   * @param value The bytes for latestVersion to set.
+   */
+  private void setLatestVersionBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    latestVersion_ = value.toStringUtf8();
+
+  }
+
+  public static final int UPDATE_AVAILABLE_FIELD_NUMBER = 14;
+  private boolean updateAvailable_;
+  /**
+   * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+   * @return The updateAvailable.
+   */
+  @java.lang.Override
+  public boolean getUpdateAvailable() {
+    return updateAvailable_;
+  }
+  /**
+   * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+   * @param value The updateAvailable to set.
+   */
+  private void setUpdateAvailable(boolean value) {
+    
+    updateAvailable_ = value;
+  }
+  /**
+   * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+   */
+  private void clearUpdateAvailable() {
+
+    updateAvailable_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -1948,6 +2047,108 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+     * build. `update_available` is true when this host may install it.
+     * </pre>
+     *
+     * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+     * @return The latestVersion.
+     */
+    @java.lang.Override
+    public java.lang.String getLatestVersion() {
+      return instance.getLatestVersion();
+    }
+    /**
+     * <pre>
+     * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+     * build. `update_available` is true when this host may install it.
+     * </pre>
+     *
+     * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+     * @return The bytes for latestVersion.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLatestVersionBytes() {
+      return instance.getLatestVersionBytes();
+    }
+    /**
+     * <pre>
+     * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+     * build. `update_available` is true when this host may install it.
+     * </pre>
+     *
+     * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+     * @param value The latestVersion to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLatestVersion(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLatestVersion(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+     * build. `update_available` is true when this host may install it.
+     * </pre>
+     *
+     * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLatestVersion() {
+      copyOnWrite();
+      instance.clearLatestVersion();
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest release the checker last found (`vX.Y.Z`), empty before the first check and on a dev or unmanaged
+     * build. `update_available` is true when this host may install it.
+     * </pre>
+     *
+     * <code>string latest_version = 13 [json_name = "latestVersion"];</code>
+     * @param value The bytes for latestVersion to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLatestVersionBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLatestVersionBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+     * @return The updateAvailable.
+     */
+    @java.lang.Override
+    public boolean getUpdateAvailable() {
+      return instance.getUpdateAvailable();
+    }
+    /**
+     * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+     * @param value The updateAvailable to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUpdateAvailable(boolean value) {
+      copyOnWrite();
+      instance.setUpdateAvailable(value);
+      return this;
+    }
+    /**
+     * <code>bool update_available = 14 [json_name = "updateAvailable"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUpdateAvailable() {
+      copyOnWrite();
+      instance.clearUpdateAvailable();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -1977,11 +2178,13 @@ public  final class HelloResponse extends
             "relayUrl_",
             "relayTcp_",
             "warnings_",
+            "latestVersion_",
+            "updateAvailable_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
-              "\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009\u0002\t\u021a" +
-              "\n\u0208\u000b\u0208\f\u021a";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
+              "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
