@@ -96,7 +96,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected, compact }:
       style={hueStyle(a.repo)}
       className={cn(
         'group relative isolate flex shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
-        compact ? 'w-full' : 'w-56',
+        compact ? 'w-full' : 'w-56 coarse:w-72',
         // Selected is raised (a lighter surface and a shadow); new is its badge and waiting on the user is the "Needs you" pill: no coloured border or ring.
         selected && 'bg-popover shadow-lg [--tint:var(--tint-raised)]',
       )}
@@ -109,8 +109,8 @@ const DockTile = memo(function DockTile({ tile, host, many, selected, compact }:
         onClick={() => app.selectAgent(tile.hostId, a.id)}
         className="absolute inset-0 rounded-lg outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       />
-      <span className={cn('pointer-events-none flex min-w-0 flex-1 gap-1 [&_button]:pointer-events-auto', compact ? 'items-center gap-2 px-2.5 py-1.5' : 'flex-col p-2.5')}>
-        <CardTitle tile={tile} reserve={compact ? 'min-w-24 flex-1 pr-10' : 'pr-10 coarse:pr-24'} onOpen={() => app.selectAgent(tile.hostId, a.id)} />
+      <span className={cn('pointer-events-none flex min-w-0 flex-1 gap-1 [&_button]:pointer-events-auto', compact ? 'items-center gap-2 py-1.5 pr-8 pl-2.5 coarse:min-h-11 coarse:pr-12' : 'flex-col p-2.5')}>
+        <CardTitle tile={tile} reserve={compact ? 'min-w-24 flex-1' : 'pr-10 coarse:pr-24'} onOpen={() => app.selectAgent(tile.hostId, a.id)} />
         {/* In the one-line tile the stage is cut to what is left of the line; elsewhere the wrapper takes no part in the layout. */}
         <span className={compact ? 'min-w-0 max-w-[45%]' : 'contents'}><CardStage tile={tile} workers={workers} /></span>
         {!compact && <CardProgress tile={tile} host={host} />}

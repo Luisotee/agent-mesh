@@ -89,7 +89,7 @@ export function ProjectSidebar({ mode }: { mode?: 'rail' | 'drawer' } = {}) {
         <nav aria-label="Projects" className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto">
           {shown.map((p) => (
             <Tip key={p.key} side="right" label={many ? `${p.name} on ${p.hostName}` : p.name}>
-              <button type="button" aria-label={p.name} onClick={() => app.setSidebarCollapsed(false)} className={cn('relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring', !p.up && 'opacity-50')}>
+              <button type="button" aria-label={p.name} onClick={() => app.setSidebarCollapsed(false)} className={cn('relative rounded-md outline-none coarse:p-3 focus-visible:ring-2 focus-visible:ring-ring', !p.up && 'opacity-50')}>
                 <ProjectTile project={p} />
                 {p.needs > 0 && <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-glow px-1 text-xs leading-4 font-bold text-primary-foreground tabular-nums">{p.needs}</span>}
               </button>
@@ -111,7 +111,7 @@ export function ProjectSidebar({ mode }: { mode?: 'rail' | 'drawer' } = {}) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
-            className="h-7 pl-7"
+            className="h-7 pl-7 coarse:h-11"
           />
         </div>
         <Tip label={`Search everything${keys.search ? ` (${displayChord(keys.search)})` : ''}`}>
@@ -190,7 +190,7 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
         aria-current={selected ? 'true' : undefined}
         aria-label={label}
         onClick={() => void app.openSetup(section.hostId)}
-        className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
+        className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] outline-none coarse:py-2.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
       >
         {lead ? <AgentStateIcon hostId={section.hostId} agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
         <span className="min-w-0 flex-1 truncate font-medium">{many ? <>Setup <span className="font-normal text-muted-foreground">· {section.hostName}</span></> : 'Setup'}</span>
@@ -251,7 +251,7 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
     <li aria-label={`Super project ${g.name}`}>
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-center gap-1 rounded-md pr-1 hover:bg-accent">
-          <button type="button" data-sidebar-row="project" aria-expanded={open} onClick={() => setFolded(open)} onKeyDown={menuKey} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" data-sidebar-row="project" aria-expanded={open} onClick={() => setFolded(open)} onKeyDown={menuKey} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none coarse:py-2.5 focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
             <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Layers className="size-3" /></span>
             <span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span>
@@ -377,7 +377,7 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
             onClick={() => setFlipped(idle !== open)}
             onKeyDown={menuKey}
             title={p.repo || undefined}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none coarse:py-2.5 focus-visible:ring-2 focus-visible:ring-identity"
           >
             <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
             <ProjectTile project={p} />
@@ -449,7 +449,7 @@ function Folded({ title, count, also, open: forced, filtering, children }: { tit
   }
   return (
     <div data-also={also ? '' : undefined}>
-      <button type="button" aria-expanded={!!(open || filtering)} onClick={() => setOpen(!(open || filtering))} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" aria-expanded={!!(open || filtering)} onClick={() => setOpen(!(open || filtering))} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none coarse:py-2.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', (open || filtering) && 'rotate-90')} />
         {title} <span className="tabular-nums">{count}</span>
       </button>
@@ -463,7 +463,7 @@ function HiddenProjects({ rows }: { rows: ProjectRow[] }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="px-1.5 pt-1">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none coarse:py-2.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
         Removed from the sidebar <span className="tabular-nums">{rows.length}</span>
       </button>
@@ -596,7 +596,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-start gap-0.5 pr-1">
           {kids ? (
-            <button type="button" aria-label={expanded ? `Fold ${title}` : `Show the workers of ${title}`} aria-expanded={expanded} onClick={() => setOpen(!expanded)} className="mt-1.5 grid size-5 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" aria-label={expanded ? `Fold ${title}` : `Show the workers of ${title}`} aria-expanded={expanded} onClick={() => setOpen(!expanded)} className="mt-1.5 grid size-5 shrink-0 place-items-center rounded text-muted-foreground outline-none coarse:size-9 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               <ChevronRight className={cn('size-3.5 transition-transform motion-reduce:transition-none', expanded && 'rotate-90')} />
             </button>
           ) : (
@@ -713,7 +713,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, tag, onKeyDown }: 
       onClick={() => app.selectAgent(hostId, a.id)}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
+        'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1 text-left text-[13px] outline-none coarse:py-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
         selected && 'bg-identity/(--tint) hover:bg-identity/(--tint)',
         a.needsInput > 0 && 'bg-glow/10',
       )}
@@ -753,7 +753,7 @@ function RunTitleEditor({ host, run, onDone }: { host?: HostRuntime; run: Run; o
   }
   return (
     <form className="flex min-w-0 flex-1 flex-col gap-1 py-1" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <Input aria-label="Run title" autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone() } }} onBlur={() => void save()} className="h-7 text-[13px]" />
+      <Input aria-label="Run title" autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onDone() } }} onBlur={() => void save()} className="h-7 text-[13px] coarse:h-11" />
       {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
     </form>
   )

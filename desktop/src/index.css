@@ -79,6 +79,10 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+  /* A checkbox is a bigger target for a finger (its label's padding does the rest). */
+  input[type='checkbox'] {
+    @apply coarse:size-5;
+  }
   body {
     @apply bg-background text-foreground font-sans text-(length:--ui-text) antialiased;
   }

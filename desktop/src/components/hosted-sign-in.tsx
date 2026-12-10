@@ -67,12 +67,12 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
       {mode === 'scan' && <ScanCode onText={(text) => void add(text)} onError={setError} />}
       {mode === 'show' && <ShowCode relay={relay} onLink={(link) => void add(link)} onError={setError} />}
       <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Relay</summary>
+        <summary className="cursor-pointer coarse:py-3">Relay</summary>
         <Field label="Relay address" hint="The relay your hosts use (meshd --relay-url). A code this browser shows must be approved by a host on the same relay.">
           <Input value={relay} onChange={(e) => setRelay(e.target.value.trim())} spellCheck={false} />
         </Field>
       </details>
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs break-words text-destructive">{error}</p>}
     </div>
   )
 }

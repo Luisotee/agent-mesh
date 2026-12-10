@@ -53,7 +53,11 @@ func ReadDrop(ctx context.Context, relayURL, code string, wait int) (string, err
 		return "", nil
 	default:
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return "", fmt.Errorf("the relay answered %s: %s", resp.Status, strings.TrimSpace(string(b)))
+		// A proxy or CDN in front of the relay answers with an error page: its markup is no use on the sign-in page.
+		if text := strings.TrimSpace(string(b)); text != "" && !strings.HasPrefix(text, "<") {
+			return "", fmt.Errorf("the relay answered %s: %s", resp.Status, text)
+		}
+		return "", fmt.Errorf("the relay answered %s", resp.Status)
 	}
 	sealed, err := io.ReadAll(io.LimitReader(resp.Body, pairing.MaxSealed+1))
 	if err != nil {

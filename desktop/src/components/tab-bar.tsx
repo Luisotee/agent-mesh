@@ -221,7 +221,7 @@ export function TabBar() {
                   data-beside={beside ? 'true' : undefined}
                   title={[agent?.about ? `${label} — ${agent.about}` : label, many && view ? `on ${view.hostName}` : ''].filter(Boolean).join(' ')}
                   onClick={() => app.selectAgent(t.hostId, t.agentId)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-identity"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-2.5 outline-none coarse:py-3 focus-visible:ring-2 focus-visible:ring-identity"
                 >
                   {agent ? <AgentStateIcon hostId={t.hostId} agent={agent} className="size-3.5 shrink-0" /> : shellTab ? <SquareTerminal className="size-3.5 shrink-0" /> : draft ? <MessageSquarePlus className="size-3.5 shrink-0" /> : null}
                   {agent && <VendorIcon decorative kind={agent.kind} model={agent.model} className="size-3 shrink-0 opacity-80" />}

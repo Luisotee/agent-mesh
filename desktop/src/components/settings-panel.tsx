@@ -55,29 +55,30 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
     if (listing) document.getElementById(groupId(group))?.scrollIntoView({ block: 'start' })
   }
   return (
-    <section aria-label="Settings" className="flex min-h-0 flex-1 flex-col gap-4 p-6">
+    <section aria-label="Settings" className="flex min-h-0 flex-1 flex-col gap-4 p-4 md:p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-base font-semibold">Settings of {host.info.name}</h1>
         <p className="text-xs text-muted-foreground">Kept on the host, so every device and every agent sees the same. A value you haven't set is the host's default.</p>
       </header>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Input aria-label="Filter settings" className="max-w-xs" placeholder="Search by name, description or key" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="flex items-center gap-2 text-xs">
+        <label className="flex items-center gap-2 text-xs coarse:py-2">
           <input type="checkbox" checked={changed} onChange={(e) => setChanged(e.target.checked)} /> Only the ones I set
         </label>
       </div>
       {total === 0 && <p className="text-xs text-muted-foreground">The host hasn't sent its settings yet.</p>}
       {total > 0 && sections.length === 0 && <p className="text-xs text-muted-foreground">No setting matches.</p>}
+      {/* A phone has no room beside the groups: they are a row to swipe above the settings. */}
       {sections.length > 0 && (
-        <div className="flex min-h-0 flex-1 gap-4">
-          <nav aria-label="Setting groups" className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
+          <nav aria-label="Setting groups" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto">
             {sections.map((x) => (
               <button
                 key={x.group}
                 type="button"
                 aria-current={!listing && !onScreen && x.group === current?.group ? 'true' : undefined}
                 className={cn(
-                  'flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex shrink-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] whitespace-nowrap outline-none coarse:py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
                   !listing && !onScreen && x.group === current?.group && 'bg-accent font-medium',
                 )}
                 onClick={() => go(x.group)}
@@ -91,7 +92,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
                 key={name}
                 type="button"
                 aria-current={picked === name && !listing ? 'true' : undefined}
-                className={cn('rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', picked === name && !listing && 'bg-accent font-medium')}
+                className={cn('shrink-0 rounded-md px-2.5 py-1.5 text-left text-[13px] whitespace-nowrap outline-none coarse:py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', picked === name && !listing && 'bg-accent font-medium')}
                 onClick={() => {
                   setQuery('')
                   setChanged(false)
@@ -102,7 +103,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
               </button>
             ))}
           </nav>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+          <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
             {onPlugins && <PluginsPanel key={host.info.id} host={host} />}
             {onKnowledge && <KnowledgePanel key={host.info.id} host={host} />}
             {!onScreen && shown.map((x) => (
@@ -224,14 +225,14 @@ function useEdit(host: HostRuntime, s: Setting) {
   return { control, current, draft, setDraft, error, busy, save, commit, reset }
 }
 
-/** The key as the CLI and an agent spell it, in small mono type; Copy puts it on the clipboard. Shown on hover or focus. */
+/** The key as the CLI and an agent spell it, in small mono type; Copy puts it on the clipboard. Shown on hover or focus (always on touch). */
 function KeyLine({ id }: { id: string }) {
   const app = useApp()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <span className="flex items-center gap-1 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none">
+    <span className="flex items-center gap-1 opacity-0 transition-opacity coarse:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none">
       <code className="font-mono text-xs text-muted-foreground">{id}</code>
       <Button
         size="icon"
@@ -272,7 +273,7 @@ function Description({ text }: { text: string }) {
 function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
   const { control, current, draft, setDraft, error, busy, save, commit, reset } = useEdit(host, s)
   return (
-    <div className="group/row grid items-start gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]" data-setting={s.key}>
+    <div className="group/row grid items-start gap-x-6 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]" data-setting={s.key}>
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium">{labelOf(s)}</span>
@@ -283,7 +284,7 @@ function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting 
         {labelOf(s) !== s.key && <KeyLine id={s.key} />}
         {s.isSet && <p className="text-xs text-muted-foreground">Default: <code className="font-mono">{show(json(s.default))}</code></p>}
       </div>
-      <div className="flex min-w-0 flex-col items-start gap-1.5 md:items-end">
+      <div className="flex min-w-0 flex-col items-start gap-1.5 @2xl:items-end">
         <Field host={host} control={control} id={s.key} value={current} draft={draft} setDraft={setDraft} commit={commit} save={save} busy={busy} />
         {s.isSet && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset()} aria-label={`Reset ${s.key}`}>
@@ -301,12 +302,12 @@ function ShortcutRow({ host, setting: s }: { host: HostRuntime; setting: Setting
   const { control, current, draft, setDraft, error, busy, save, commit, reset } = useEdit(host, s)
   return (
     <div className="group/row flex flex-col gap-1 px-4 py-2" data-setting={s.key} title={s.schema?.summary}>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,20rem)] items-center gap-x-6">
+      <div className="grid items-center gap-x-6 gap-y-1.5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="flex min-w-0 flex-col">
           <span className="text-[13px]">{labelOf(s)}{s.isSet && <Badge className="ml-2 border-primary text-primary">changed</Badge>}</span>
           {labelOf(s) !== s.key && <KeyLine id={s.key} />}
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
           <Field host={host} control={control} id={s.key} value={current} draft={draft} setDraft={setDraft} commit={commit} save={save} busy={busy} />
           {s.isSet && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset()} aria-label={`Reset ${s.key}`}>
@@ -356,7 +357,7 @@ function Field({ host, control, id, value, draft, setDraft, commit, save, busy }
   switch (control.kind) {
     case 'bool':
       return (
-        <label className="flex items-center gap-2 text-[13px]">
+        <label className="flex items-center gap-2 text-[13px] coarse:py-2.5">
           <input type="checkbox" aria-label={label} checked={value === true} disabled={busy} onChange={(e) => void save(e.target.checked)} />
           {value === true ? 'On' : 'Off'}
         </label>
