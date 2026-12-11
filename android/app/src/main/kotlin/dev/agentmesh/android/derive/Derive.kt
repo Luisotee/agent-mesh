@@ -324,6 +324,7 @@ fun messageLabel(type: MessageType): String = when (type) {
 }
 
 private val DOORBELL = Regex("""^📬\s*\[mesh]\s*(.*)$""", RegexOption.DOT_MATCHES_ALL)
+private val DOORBELL_MANY = Regex("""^(\d+) messages \(ref """)
 private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref [^)]*\))?(?::.*)?$""", RegexOption.DOT_MATCHES_ALL)
 
 /**
@@ -332,6 +333,8 @@ private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref 
  */
 fun tidyDoorbell(text: String): String {
     val body = DOORBELL.find(text.trim())?.groupValues?.get(1)?.trim() ?: return text
+    // Two or more messages ring together: "3 messages (ref t: task from x, plan from y): run `mesh inbox`".
+    DOORBELL_MANY.find(body)?.let { return "${it.groupValues[1]} messages" }
     val m = DOORBELL_FROM.find(body) ?: return body
     val kind = m.groupValues[1].trim().replaceFirstChar { it.uppercase() }
     return "$kind from ${m.groupValues[2].trim()}"

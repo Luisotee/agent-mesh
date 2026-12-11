@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -123,7 +124,7 @@ fun AgentScreen(
                         // The name, then the model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(agent.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.widthIn(max = 150.dp).testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.widthIn(max = 100.dp).testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // What it is doing and what it is for wrap, up to two lines each: the header is as tall as both need.
                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -153,7 +154,7 @@ fun AgentScreen(
                 }
             },
             // Room for a status and a subject of two lines each under the name (a fixed height: the bar takes no unspecified one).
-            expandedHeight = 96.dp,
+            expandedHeight = (96 * LocalDensity.current.fontScale.coerceIn(1f, 2f)).dp,
         )
     }) { pad ->
         if (agent == null) {

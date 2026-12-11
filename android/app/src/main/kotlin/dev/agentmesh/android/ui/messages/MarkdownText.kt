@@ -135,11 +135,14 @@ private fun tightCodeSpans(typography: com.mikepenz.markdown.model.MarkdownTypog
             if (node.type != MarkdownElementTypes.CODE_SPAN) return@markdownAnnotator false
             // The text between the ticks, as the library takes it.
             val inner = node.children.drop(1).dropLast(1).joinToString("") { it.getTextInNode(content) }
-            withStyle(style) { append(HAIR); append(inner.trim()); append(HAIR) }
+            withStyle(style) { append(HAIR); append(codeText(inner)); append(HAIR) }
             true
         }
     }
 }
+
+/** A code span's text as CommonMark reads it: one space is stripped from each side when both sides have one and it isn't all spaces. */
+private fun codeText(s: String): String = if (s.length > 2 && s.startsWith(" ") && s.endsWith(" ") && s.isNotBlank()) s.substring(1, s.length - 1) else s
 
 private const val HAIR = "\u200A"
 

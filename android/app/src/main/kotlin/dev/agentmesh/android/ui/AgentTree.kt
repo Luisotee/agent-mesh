@@ -123,7 +123,7 @@ private fun Modifier.fadeScrollEnd(scroll: ScrollState, width: Dp = 28.dp): Modi
         if (scroll.canScrollForward) {
             val w = width.toPx()
             drawRect(
-                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - w, endX = size.width),
                 topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = BlendMode.DstOut,
             )
         }
