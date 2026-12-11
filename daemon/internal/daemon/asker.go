@@ -195,20 +195,11 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// defaultKind is the CLI a spawn or an ask runs on when the caller names none: the cheap paid pool in budget
-// mode, else the big pool when installed. One that is not installed falls to the first CLI installed. It never
-// refuses: a host with no CLI fails later, in the adapter, saying what is missing.
-func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
-	return d.defaultKindIn(r, runID, repo, "")
-}
-
-// defaultKindIn is defaultKind with the mode already resolved (a `mesh route --mode` preview), "" to use the
-// run's or repo's.
-func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string {
-	return d.defaultKindJob(r, runID, repo, mode, "build")
-}
-
-// defaultKindJob is defaultKindIn for one job (`plan`, `build`, `review`, `ask`, `research`): a CLI whose
+// defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job (`plan`,
+// `build`, `review`, `ask`, `research`): the cheap paid pool in budget mode, else the big pool when
+// installed, with the mode already resolved for a `mesh route --mode` preview ("" uses the run's or repo's).
+// One that is not installed falls to the first CLI installed. It never refuses: a host with no CLI fails
+// later, in the adapter, saying what is missing. A CLI whose
 // plan variant (or `agents.kind_jobs`) does not allow the job is skipped, with the same never-lock-out
 // fallback. A plan-phase spawn asks for `plan`, so a plan-only CLI (agy with OpenCode Go) can be picked to
 // lead even though it may not build.
@@ -247,13 +238,9 @@ func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) s
 	return "claude"
 }
 
-// defaultKindFor is defaultKind for a spawn that may name a model or a tier: a bare model id (or a tier the
-// default kind does not have, Claude's `top`) keeps the CLI it names instead of failing on the mode's default.
-func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers ...string) string {
-	return d.defaultKindForJob(r, runID, repo, model, "build", tiers...)
-}
-
-// defaultKindForJob is defaultKindFor for one job: the tier fallback walk skips a CLI not allowed for it.
+// defaultKindForJob is defaultKindJob for a spawn that may name a model or a tier, for one job: a bare
+// model id (or a tier the default kind does not have, Claude's `top`) keeps the CLI it names instead of
+// failing on the mode's default, and the tier fallback walk skips a CLI not allowed for the job.
 func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) string {
 	kind := d.defaultKindJob(r, runID, repo, "", job)
 	if model != "" && !strings.HasPrefix(model, opencodeGoPrefix) {
