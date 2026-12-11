@@ -99,91 +99,109 @@ func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string,
 	return chain, effort.(string), nil
 }
 
-// pick resolves what an agent runs on: a tier's first model with quota left (limits.go) at its effort, or a named model (at the effort
-// named, else the one its name fixes, as an exact agy id does, else the tier's, else high). There is no default:
-// neither is InvalidArgument.
-func (d *Daemon) pick(r store.Reader, kind, tier, model, effort, what string, reviewer bool) (string, string, error) {
-	return d.pickIn(r, "", "", kind, tier, model, effort, what, reviewer)
+// pickJob resolves what an agent runs on: a tier's first model with quota left (limits.go) at its effort, or a
+// named model (at the effort named, else the one its name fixes, as an exact agy id does, else the tier's, else
+// high), with named and fallback kept apart for a `models.efforts` job: a named effort wins, else
+// the map's effort for the picked model and job, else the fallback (the tier's effort here).
+func (d *Daemon) pickJob(r store.Reader, kind, tier, model, named, fallback, what, job string, reviewer bool) (string, string, error) {
+	return d.pickInJob(r, "", "", kind, tier, model, named, fallback, what, reviewer, job)
 }
 
-// pickIn is pick for work in a repo that may be set to keep its code from OpenCode's free models (freemodels.go):
-// `freeOff` is the setting's entry that lists the repo ("" when it may use them), and `repo` names it in the error.
-// Only the zero-cost models are held back: a named one that is free (or can't be told from one) is refused, and a
-// tier's chain loses its free models.
-func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort, what string, reviewer bool) (string, string, error) {
+// pickInJob is the pick for work in a repo that may be set to keep its code from OpenCode's free models
+// (freemodels.go): `freeOff` is the setting's entry that lists the repo ("" when it may use them), and `repo`
+// names it in the error. Only the zero-cost models are held back: a named one that is free (or can't be told
+// from one) is refused, and a tier's chain loses its free models. It takes a `models.efforts` job and a fallback
+// effort kept apart from a named one: the effort
+// is decided once the model is picked (jobEffort). A fallback of "" leaves the tier's own effort (its chain's),
+// then a named model's own fixed effort, then `high`, as before.
+// pickInJob is pickInJobNote without the fit note (most callers).
+func (d *Daemon) pickInJob(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job string) (string, string, error) {
+	m, e, _, err := d.pickInJobNote(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job)
+	return m, e, err
+}
+
+func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job string) (string, string, string, error) {
 	if freeOff != "" && kind == opencode.Kind && model != "" {
 		if err := d.checkNotFree(repo, freeOff, model); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	}
 	// A named model a `models.avoid`/`models.training` rule matches is refused with the reason, never swapped.
 	if model != "" && model != opencode.FreeFamily {
 		if err := d.checkAvoidExplicit(r, kind, model); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	}
-	if effort != "" && !validEffort(effort) {
-		return "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
+	if named != "" && !validEffort(named) {
+		return "", "", "", invalid("effort %q: one of %s", named, strings.Join(settings.Efforts, ", "))
 	}
 	if model != "" {
 		if !d.goAllowed(r, model) {
-			return "", "", d.goRefusal(r, model)
+			return "", "", "", d.goRefusal(r, model)
 		}
 		if kind == claude.Kind && goModel(kind, model) {
 			// Naming a Go model is no way around a Go lockout, its 429 or the canary hold: the chain walk skips these,
 			// and a launch on a held model would fail or bypass the update check.
 			if until, _, err := d.goEntryHold(r, kind, model, d.now()); err != nil {
-				return "", "", err
+				return "", "", "", err
 			} else if !until.IsZero() {
-				return "", "", invalid("%s is held until %s (the Go meter, its 429 or the Claude Code canary): pick another model or wait for the reset",
+				return "", "", "", invalid("%s is held until %s (the Go meter, its 429 or the Claude Code canary): pick another model or wait for the reset",
 					model, until.UTC().Format(time.RFC3339))
 			}
 		}
-		if effort == "" && !(kind == opencode.Kind && model == opencode.FreeFamily) {
-			effort = d.rt.adapters.ModelEffort(context.Background(), kind, model)
+		// An exact id's own level (agy) is the model's own named effort. The fallback is the caller's
+		// (exec/review) effort, else the tier's, else `high`; the map for this job sits between named and fallback.
+		effNamed := named
+		if effNamed == "" && !(kind == opencode.Kind && model == opencode.FreeFamily) {
+			effNamed = d.rt.adapters.ModelEffort(context.Background(), kind, model)
 		}
+		fb := fallback
 		if tier != "" {
 			_, e, err := d.tierChain(r, kind, tier)
 			if err != nil {
-				return "", "", err
+				return "", "", "", err
 			}
-			if effort == "" {
-				effort = e
+			if fb == "" {
+				fb = e
 			}
 		}
-		if effort == "" {
-			effort = namedEffort
+		if fb == "" {
+			fb = namedEffort
 		}
 		if kind == opencode.Kind && model == opencode.FreeFamily {
 			expanded := d.expandChain(kind, []string{model})
 			expanded, skipped := d.filterChain(r, kind, expanded)
 			if len(expanded) == 0 {
-				return "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
+				return "", "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 			}
-			chosen := d.firstFree(r, kind, effort, expanded, reviewer)
+			chosen := d.firstFreeJob(r, kind, fb, expanded, reviewer, job)
 			if chosen == "" {
-				return "", "", invalid("%s", d.openCodeNoFreeError())
+				return "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
-			return chosen, effort, nil
+			eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
+			return chosen, eff, note, nil
 		}
-		return model, effort, nil
+		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
+		return model, eff, note, nil
 	}
 	if tier == "" {
-		return "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
+		return "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
 	chain, e, err := d.pickChain(r, repo, freeOff, kind, tier, reviewer)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	if effort == "" {
-		effort = e
+	fb := fallback
+	if fb == "" {
+		fb = e
 	}
-	chosen := d.firstFree(r, kind, effort, chain, reviewer)
+	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job)
 	if chosen == "" {
-		return "", "", invalid("%s", d.openCodeNoFreeError())
+		return "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
-	return chosen, effort, nil
+	eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
+	return chosen, eff, note, nil
 }
 
 // pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
@@ -282,7 +300,7 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 	if tier == "" {
 		return "", "", "", invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
-	m, e, err := d.pickFor(r, a, tier, model, effort, a.Name+"'s planning")
+	m, e, err := d.pickForJob(r, a, tier, model, effort, "", a.Name+"'s planning", "plan")
 	return m, e, tier, err
 }
 
@@ -371,6 +389,15 @@ func (d *Daemon) takeChange(tx *store.Tx, a *v1.Agent, body string, planned bool
 		why = "planned change task"
 	}
 	a.Role = v1.AgentRole_AGENT_ROLE_WORKER
+	if planned {
+		a.Job = "plan" // a planned change task plans first, as a spawn in the plan phase does
+	} else {
+		tier := a.Tier
+		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+			tier = a.ExecTier
+		}
+		a.Job = effortJobOf("worker", false, tier, false, "")
+	}
 	a.DenyEdits = true // it was launched under the read-only list: until it is lifted, the list is its own
 	if err := tx.SetTokenClass(a.Id, ClassOf(a.Role)); err != nil {
 		return err
@@ -405,8 +432,12 @@ func (d *Daemon) directTask(tx *store.Tx, a *v1.Agent) error {
 			return err
 		}
 	}
+	wasPlanning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
 	if err := endPlanPhase(tx, a, "direct task"); err != nil {
 		return err
+	}
+	if wasPlanning && !adapter.ReadOnly(a.Role) {
+		a.Job = effortJobOf("worker", false, a.Tier, false, "") // the plan phase is over: it executes now
 	}
 	if lift {
 		switch {
@@ -677,6 +708,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		model, effort, _ := target(a)
 		executes := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
 		execTier, execProfile := a.ExecTier, a.ExecProfile
+		execJob := "" // the execution job (`models.efforts`) approve moves the agent to
 		switch {
 		case !executes && (m.Tier != "" || m.Model != "" || m.Effort != "" || m.Profile != "" || m.KeepModel):
 			return failedPrecondition("%s has no plan phase (it started on a named model or effort, which covers the "+
@@ -685,12 +717,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		case m.KeepModel:
 			// Executes on what it planned on; only the deny list goes, which still takes a reopen.
 			if m.Effort != "" {
-				effort = m.Effort
+				effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, m.Effort)
 			}
 			if err := d.checkKept(tx.Reader, a, model); err != nil {
 				return err
 			}
 			execTier, execProfile = a.Tier, a.Profile
+			execJob = effortJobOf("worker", false, a.Tier, m.Ui, "")
 		default:
 			tier, prof := m.Tier, ""
 			var profRow profileRow
@@ -720,14 +753,16 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 					return err
 				}
 			}
-			// A tier picked with no effort executes at its own execution effort (Opus after a plan at medium).
-			named := m.Effort
-			if named == "" && m.Model == "" {
-				if named, err = d.execEffort(tx.Reader, a.Kind, routeKey(tier, prof)); err != nil {
+			// A tier picked with no effort executes at its own execution effort (Opus after a plan at medium): a
+			// fallback, not a named effort, so the model's entry for the execution job sits above it.
+			execJob = effortJobOf("worker", false, tier, m.Ui, "")
+			fallback := ""
+			if m.Effort == "" && m.Model == "" {
+				if fallback, err = d.execEffort(tx.Reader, a.Kind, routeKey(tier, prof)); err != nil {
 					return err
 				}
 			}
-			if model, effort, err = d.pickFor(tx.Reader, a, routeKey(tier, prof), m.Model, named, a.Name+"'s execution"); err != nil {
+			if model, effort, err = d.pickForJob(tx.Reader, a, routeKey(tier, prof), m.Model, m.Effort, fallback, a.Name+"'s execution", execJob); err != nil {
 				return err
 			}
 			execTier, execProfile = tier, prof
@@ -766,6 +801,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if executes {
 			a.ExecTier, a.ExecProfile = execTier, execProfile
+			if execJob != "" {
+				a.Job = execJob // approval rewrites the job: planning is over
+			}
 			if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_EXECUTING, "plan approved"); err != nil {
 				return err
 			}
@@ -907,7 +945,13 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		phaseTier := phaseRoute(a)
 		switch {
 		case m.Tier != "":
-			if model, effort, err = d.pickFor(tx.Reader, a, m.Tier, "", m.Effort, a.Name); err != nil {
+			revFb := ""
+			if isReviewer(a) && m.Effort == "" {
+				if revFb, err = d.reviewEffort(tx.Reader, a.Kind, m.Tier, false); err != nil {
+					return err
+				}
+			}
+			if model, effort, err = d.pickForJob(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job); err != nil {
 				return err
 			}
 			if executing {
@@ -924,7 +968,13 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if err := d.addProfileTools(ctx, tx, a, row); err != nil {
 				return err
 			}
-			if model, effort, err = d.pickFor(tx.Reader, a, key, "", m.Effort, a.Name); err != nil {
+			revFb := ""
+			if isReviewer(a) && m.Effort == "" {
+				if revFb, err = d.reviewEffort(tx.Reader, a.Kind, key, false); err != nil {
+					return err
+				}
+			}
+			if model, effort, err = d.pickForJob(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job); err != nil {
 				return err
 			}
 			if executing {
@@ -959,14 +1009,22 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if len(expanded) == 0 {
 					return invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 				}
-				model = d.firstFree(tx.Reader, a.Kind, effort, expanded, isReviewer(a))
+				model = d.firstFreeJob(tx.Reader, a.Kind, effort, expanded, isReviewer(a), a.Job)
 				if model == "" {
 					return failedPrecondition("%s", d.openCodeNoFreeError())
+				}
+				if m.Effort != "" {
+					effort, _ = d.jobEffort(ctx, tx.Reader, a.Kind, model, a.Job, m.Effort, "")
+				} else {
+					effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
 				}
 			} else if m.Effort != "" {
 				effort = m.Effort
 			} else if own := d.rt.adapters.ModelEffort(ctx, a.Kind, model); own != "" {
 				effort = own // an exact id names its effort: the old one would move it to another model
+			} else {
+				// The old model's effort would move onto this one: derive this model's for the agent's job.
+				effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
 			}
 			// A named model has no chain: `next` from it would go back to the tier's first model.
 			if executing {
@@ -1005,7 +1063,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if a.Kind == opencode.Kind {
 					// OpenCode's expanded `free` chain can change while running: take the first unheld model,
 					// or refuse with the soonest reset when every model in the chain is held.
-					if model = d.nextFree(tx.Reader, a.Kind, effort, chain, -1, isReviewer(a)); model == "" {
+					if model = d.nextFreeJob(tx.Reader, a.Kind, effort, chain, -1, isReviewer(a), a.Job); model == "" {
 						if soonest := d.soonestHold(tx.Reader, a.Kind, chain); !soonest.IsZero() {
 							return failedPrecondition("every model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain, ", "), soonest.UTC().Format(time.RFC3339))
@@ -1019,7 +1077,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			case i+1 < len(chain):
 				// Never back to one before: they were tried. The first with quota left, else the next one
 				// (OpenCode refuses instead of reopening onto a held model).
-				if model = d.nextFree(tx.Reader, a.Kind, effort, chain, i, isReviewer(a)); model == "" {
+				if model = d.nextFreeJob(tx.Reader, a.Kind, effort, chain, i, isReviewer(a), a.Job); model == "" {
 					if a.Kind == opencode.Kind {
 						if soonest := d.soonestHold(tx.Reader, a.Kind, chain[i+1:]); !soonest.IsZero() {
 							return failedPrecondition("every remaining model of the %s %s chain (%s) is held; soonest reset at %s",
@@ -1043,6 +1101,13 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if err := d.checkKept(tx.Reader, a, model); err != nil {
 				return err
 			}
+		}
+		// No level the new model would silently drop is sent, whichever path above set the effort
+		// (a named effort on a switch or `next` reaches here unfitted; the fitted paths are no-ops).
+		effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, effort)
+		// `next` carries no effort of its own: the new model's effort for this job, never the old model's.
+		if m.Next && m.Effort == "" {
+			effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
 		}
 		nowProfile := a.Profile
 		if executing {
@@ -1178,14 +1243,25 @@ func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID strin
 
 func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, error) {
 	model, effort, _ := target(a)
-	kept := func() (string, string, error) { return model, effort, d.checkKept(r, a, model) }
+	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
+	// reserve check this preview feeds judges the effort the agent will actually run at.
+	kept := func() (string, string, error) {
+		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, model, effort)
+		return model, fitted, d.checkKept(r, a, model)
+	}
 	switch {
 	case spec.plan:
 		m, e, _, err := d.replanTarget(r, a, spec.tier, spec.model, spec.effort)
 		return m, e, err
 	case spec.task:
 		if spec.tier != "" || spec.model != "" {
-			return d.pickFor(r, a, spec.tier, spec.model, spec.effort, a.Name)
+			tierForJob := ""
+			if spec.model == "" {
+				if t, _, err := d.splitRoute(r, a.Kind, spec.tier); err == nil {
+					tierForJob = t
+				}
+			}
+			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, effortJobOf("worker", false, tierForJob, false, ""))
 		}
 		if spec.effort != "" {
 			effort = spec.effort
@@ -1492,6 +1568,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				Effort:             a.Effort,
 				Tier:               a.Tier,
 				ExecTier:           a.ExecTier,
+				Job:                a.Job,
 				Phase:              a.Phase,
 				Peer:               a.Peer, // a peer stays a peer in the new run: read-only, its worktree kept
 				Pinned:             a.Pinned,
@@ -1520,6 +1597,11 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			// lifts or keeps its list as the task says).
 			if task != "" && d.becomesWorker(tx.Reader, created, task) {
 				created.Role = v1.AgentRole_AGENT_ROLE_WORKER
+				tier := created.Tier
+				if created.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+					tier = created.ExecTier
+				}
+				created.Job = effortJobOf("worker", created.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING, tier, false, "")
 			}
 			if m.Launch != nil {
 				created.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args)
@@ -1725,6 +1807,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			return nil, perr
 		}
 		a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned, deny = tier, prof, backT, backP, false, true
+		a.Job = "plan" // going back to planning: the effort job follows the phase, as approve rewrites it
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
@@ -1742,15 +1825,17 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			if perr != nil {
 				return nil, perr
 			}
-			if model, effort, err = d.pickFor(tx.Reader, a, routeKey(tier, prof), spec.model, spec.effort, a.Name); err != nil {
+			job := effortJobOf("worker", false, tier, false, "")
+			if model, effort, err = d.pickForJob(tx.Reader, a, routeKey(tier, prof), spec.model, spec.effort, "", a.Name, job); err != nil {
 				return nil, err
 			}
+			a.Job = job // a direct task executes: the job follows, as approve rewrites it
 			a.Tier, a.Profile = tier, prof
 			if spec.model != "" {
 				a.Tier, a.Profile = "", ""
 			}
 		} else if spec.effort != "" {
-			effort = spec.effort
+			effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
@@ -1778,8 +1863,11 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			a.Tier, a.Profile = tier, prof
 		}
 	case spec.effort != "":
-		effort = spec.effort
+		effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
 	}
+	// No level the model would silently drop is sent, whichever path above set the effort
+	// (the fitted paths are no-ops), as in SwitchAgent.
+	effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, effort)
 	// An executor executes without the planning deny list: a retire that dropped approve's reopen leaves the stored
 	// deny stale true, so a resume that does not go back to planning comes back with the role's own list (false for a
 	// worker). A planner resumed without a new task keeps its list.

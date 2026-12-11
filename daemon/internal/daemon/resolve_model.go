@@ -37,7 +37,7 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 	out := &v1.ResolveModelResponse{Kind: kind, Tier: tier, Profile: prof}
 	d.warmForPick(ctx, kind, tier, m.Model, m.Effort)
 	err := d.store.Snapshot(ctx, func(r store.Reader) error {
-		model, effort, err := d.pick(r, kind, key, m.Model, m.Effort, "the model a spawn would use", false)
+		model, effort, err := d.pickJob(r, kind, key, m.Model, m.Effort, "", "the model a spawn would use", effortJobOf("worker", false, tier, false, ""), false)
 		if err != nil {
 			return err
 		}

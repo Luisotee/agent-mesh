@@ -55,6 +55,7 @@ public  final class Agent extends
     hostName_ = "";
     atis_ = "";
     reviewRisk_ = "";
+    job_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4211,6 +4212,83 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     reviewRisk_ = value.toStringUtf8();
+
+  }
+
+  public static final int JOB_FIELD_NUMBER = 67;
+  private java.lang.String job_;
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @return The job.
+   */
+  @java.lang.Override
+  public java.lang.String getJob() {
+    return job_;
+  }
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @return The bytes for job.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getJobBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(job_);
+  }
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @param value The job to set.
+   */
+  private void setJob(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    job_ = value;
+  }
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   */
+  private void clearJob() {
+
+    job_ = getDefaultInstance().getJob();
+  }
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @param value The bytes for job to set.
+   */
+  private void setJobBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    job_ = value.toStringUtf8();
 
   }
 
@@ -8608,6 +8686,85 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+     * </pre>
+     *
+     * <code>string job = 67 [json_name = "job"];</code>
+     * @return The job.
+     */
+    @java.lang.Override
+    public java.lang.String getJob() {
+      return instance.getJob();
+    }
+    /**
+     * <pre>
+     * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+     * </pre>
+     *
+     * <code>string job = 67 [json_name = "job"];</code>
+     * @return The bytes for job.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getJobBytes() {
+      return instance.getJobBytes();
+    }
+    /**
+     * <pre>
+     * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+     * </pre>
+     *
+     * <code>string job = 67 [json_name = "job"];</code>
+     * @param value The job to set.
+     * @return This builder for chaining.
+     */
+    public Builder setJob(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setJob(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+     * </pre>
+     *
+     * <code>string job = 67 [json_name = "job"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearJob() {
+      copyOnWrite();
+      instance.clearJob();
+      return this;
+    }
+    /**
+     * <pre>
+     * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+     * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+     * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+     * </pre>
+     *
+     * <code>string job = 67 [json_name = "job"];</code>
+     * @param value The bytes for job to set.
+     * @return This builder for chaining.
+     */
+    public Builder setJobBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setJobBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8692,9 +8849,10 @@ public  final class Agent extends
             "hostName_",
             "atis_",
             "reviewRisk_",
+            "job_",
           };
           java.lang.String info =
-              "\u0000B\u0000\u0001\u0001BB\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000C\u0000\u0001\u0001CC\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -8702,7 +8860,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208B\u0208" +
-              "";
+              "C\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

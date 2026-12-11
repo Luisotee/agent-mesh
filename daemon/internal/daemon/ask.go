@@ -526,11 +526,17 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			return nil, err
 		}
 	}
+	// The review effort is a fallback, not a named one: the map sits between a named effort and it.
+	revJob := reviewJobOf(m.Size, askTier, false, sec)
+	fallback, ferr := d.reviewEffort(r, kind, tierKey, false)
+	if ferr != nil {
+		return nil, ferr
+	}
 	effort := m.Effort
-	if effort == "" && m.Model == "" {
-		if effort, err = d.reviewEffort(r, kind, tierKey, false); err != nil {
-			return nil, err
-		}
+	if m.Model != "" {
+		effort, _ = d.jobEffort(ctx, r, kind, m.Model, revJob, m.Effort, fallback)
+	} else if effort == "" {
+		effort = fallback
 	}
 	spawnMeta := subMeta(m.Meta, "spawn")
 	slug := fmt.Sprintf("review-%d-%s", pr.Number, kind)
@@ -570,8 +576,8 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if m.Profile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0)}))
+	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: m.Effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
 	if err != nil {
 		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
 			return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", firstLine(err.Error()), false)
@@ -773,13 +779,10 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
 			effort, tier := m.Effort, m.Tier
-			if effort == "" {
-				effort = p.Effort // a slot's `@profile` names its review effort
-			}
 			if p.Profile != "" {
 				tier = p.Tier // and its tier class, instead of the round's
 			}
-			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, relay: relay != nil, step: relayStepOf(relay),
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay),
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
@@ -951,16 +954,17 @@ func (d *Daemon) noReviewer(a *v1.Ask) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s (%s)", what, strings.Join(why, "; ")))
 }
 
-// reviewJob is what starting or re-asking one reviewer of a round needs. effort is the caller's own, "" for the
-// reviewer's by its CLI and tier (reviewEffort); relay marks a step of a relay.
+// reviewJob is what starting or re-asking one reviewer of a round needs. effort is the caller's own named
+// effort ("" for none); fallback is the pick's (`@profile`) review effort, else the CLI's and tier's
+// (reviewEffort); job is the `models.efforts` job; relay marks a step of a relay.
 type reviewJob struct {
-	kind, model, family, tag, top, level, effort, tier, profile, body, since string
-	pin                                                                      bool // the model is passed to the spawn
-	pr                                                                       *prInfo
-	narrow, relay                                                            bool
-	step                                                                     int // a relay step's number, 0 for a round
-	last                                                                     *v1.Ask
-	meta                                                                     *v1.RequestMeta
+	kind, model, family, tag, top, level, effort, fallback, job, tier, profile, body, since string
+	pin                                                                                     bool // the model is passed to the spawn
+	pr                                                                                      *prInfo
+	narrow, relay                                                                           bool
+	step                                                                                    int // a relay step's number, 0 for a round
+	last                                                                                    *v1.Ask
+	meta                                                                                    *v1.RequestMeta
 }
 
 // pinnedModel is the model a fresh reviewer is spawned on when the pick named one, "" for the tier's own walk.
@@ -1121,12 +1125,23 @@ func (d *Daemon) resumeReviewer(ctx context.Context, actor *v1.Actor, j reviewJo
 func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob, member *v1.AskMember,
 	fail func(string, string) (*v1.AskMember, *v1.Agent, string), unanswered bool, notReused *v1.Agent, freshNote string) (*v1.AskMember, *v1.Agent, string) {
 	r := d.store.Read(ctx)
-	effort := j.effort
-	if effort == "" {
+	// The review effort is a fallback: a named effort (j.effort) wins, else the map, else this fallback.
+	fallback := j.fallback
+	if fallback == "" {
 		var err error
-		if effort, err = d.reviewEffort(r, j.kind, j.tier, j.relay); err != nil {
+		if fallback, err = d.reviewEffort(r, j.kind, j.tier, j.relay); err != nil {
 			return fail(j.kind, err.Error())
 		}
+	}
+	revJob := j.job
+	if revJob == "" {
+		revJob = reviewJobOf("", j.tier, j.relay, false)
+	}
+	effort := fallback
+	if pin := j.pinnedModel(); pin != "" {
+		effort, _ = d.jobEffort(ctx, r, j.kind, pin, revJob, j.effort, fallback)
+	} else if j.effort != "" {
+		effort = j.effort
 	}
 	// A retry whose spawn went through replays it: the slug and the reserve are not looked at again.
 	spawnMeta := subMeta(j.meta, "spawn-"+j.tag)
@@ -1153,8 +1168,8 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if j.profile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, false, j.step)}))
+	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: j.effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, false, j.step), Job: revJob}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()

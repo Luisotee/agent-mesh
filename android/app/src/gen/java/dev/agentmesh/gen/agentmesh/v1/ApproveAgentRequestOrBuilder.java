@@ -224,4 +224,15 @@ public interface ApproveAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRiskBytes();
+
+  /**
+   * <pre>
+   * Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
+   * `models.efforts` for UI work.
+   * </pre>
+   *
+   * <code>bool ui = 14 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  boolean getUi();
 }

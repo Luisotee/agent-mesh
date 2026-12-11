@@ -196,7 +196,7 @@ func TestGoEntriesInAClaudeChain(t *testing.T) {
 	d := goClaudeDaemon(t, true)
 	r := d.store.Read(ctx)
 	chain := []string{canaryModel, "sonnet"}
-	if got := d.firstFree(r, claude.Kind, "high", chain, false); got != canaryModel {
+	if got := d.firstFreeJob(r, claude.Kind, "high", chain, false, ""); got != canaryModel {
 		t.Fatalf("picked %q, want the Go model", got)
 	}
 	hold := func(kind, model string) {
@@ -214,17 +214,17 @@ func TestGoEntriesInAClaudeChain(t *testing.T) {
 		}
 	}
 	hold(opencode.Kind, goGroup)
-	if got := d.firstFree(r, claude.Kind, "high", chain, false); got != "sonnet" {
+	if got := d.firstFreeJob(r, claude.Kind, "high", chain, false, ""); got != "sonnet" {
 		t.Errorf("under the Go lockout picked %q, want sonnet", got)
 	}
 	clear(opencode.Kind, goGroup)
 	hold(claude.Kind, canaryModel)
-	if got := d.firstFree(r, claude.Kind, "high", chain, false); got != "sonnet" {
+	if got := d.firstFreeJob(r, claude.Kind, "high", chain, false, ""); got != "sonnet" {
 		t.Errorf("under a canary hold picked %q, want sonnet", got)
 	}
 	clear(claude.Kind, canaryModel)
 	hold(claude.Kind, "*")
-	if got := d.firstFree(r, claude.Kind, "high", []string{canaryModel}, false); got != canaryModel {
+	if got := d.firstFreeJob(r, claude.Kind, "high", []string{canaryModel}, false, ""); got != canaryModel {
 		t.Errorf("a Claude plan hold stopped a Go entry (picked %q)", got)
 	}
 	clear(claude.Kind, "*")
@@ -238,13 +238,13 @@ func TestGoEntriesInAClaudeChain(t *testing.T) {
 	if err := os.WriteFile(d.paths.GoUsage(), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := d.firstFree(r, claude.Kind, "high", chain, false); got != "sonnet" {
+	if got := d.firstFreeJob(r, claude.Kind, "high", chain, false, ""); got != "sonnet" {
 		t.Errorf("at the Go reserve picked %q, want sonnet", got)
 	}
 
 	// No key: the Go entry cannot run at all.
 	noKey := goClaudeDaemon(t, false)
-	if got := noKey.firstFree(noKey.store.Read(ctx), claude.Kind, "high", chain, false); got != "sonnet" {
+	if got := noKey.firstFreeJob(noKey.store.Read(ctx), claude.Kind, "high", chain, false, ""); got != "sonnet" {
 		t.Errorf("without a Go key picked %q, want sonnet", got)
 	}
 }
@@ -341,10 +341,10 @@ func TestNamedHeldGoModelIsRefusedOnClaude(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := d.store.Read(ctx)
-	if _, _, err := d.pick(r, claude.Kind, "", canaryModel, "", "worker", false); err == nil {
+	if _, _, err := d.pickJob(r, claude.Kind, "", canaryModel, "", "", "worker", "", false); err == nil {
 		t.Fatal("picked a held Go model by name")
 	}
-	if got, _, err := d.pick(r, claude.Kind, "", "sonnet", "", "worker", false); err != nil || got != "sonnet" {
+	if got, _, err := d.pickJob(r, claude.Kind, "", "sonnet", "", "", "worker", "", false); err != nil || got != "sonnet" {
 		t.Fatalf("a named Claude model was refused: %q %v", got, err)
 	}
 }

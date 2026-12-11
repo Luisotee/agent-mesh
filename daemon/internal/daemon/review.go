@@ -267,18 +267,20 @@ func (d *Daemon) installed(kind string) bool {
 	return ok
 }
 
-// kindAvailable is whether a kind can take a review slot now: OpenCode by its tier's models, Copilot by the
+// kindAvailableJob is whether a kind can take a review slot now: OpenCode by its tier's models, Copilot by the
 // kind-wide hold a 402 or a policy refusal leaves, agy by its tier's holds and reserve, and any kind by whether
 // the acceptance rules leave a model of its tier (`models.avoid`/`models.training`): a slot whose every model
-// is refused falls through to its next entry with the reason, never to the CLI's default model.
-func (d *Daemon) kindAvailable(r store.Reader, kind, tier, top, freeOff string) (bool, string) {
+// is refused falls through to its next entry with the reason, never to the CLI's default model. For a
+// `models.efforts` job, agy's reserve is checked at the effort
+// each model would run at for the job.
+func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job string) (bool, string) {
 	switch kind {
 	case opencode.Kind:
 		return d.openCodeAvailable(r, tier, top, freeOff)
 	case copilot.Kind:
 		return d.copilotAvailable(r, tier)
 	case "agy":
-		return d.agyAvailable(r, tier)
+		return d.agyAvailableJob(r, tier, job)
 	}
 	if tier == "" {
 		return true, ""
@@ -295,12 +297,13 @@ func (d *Daemon) kindAvailable(r store.Reader, kind, tier, top, freeOff string) 
 	return true, ""
 }
 
-// agyAvailable is whether a reviewer of the tier could start on agy now: some model of the tier's chain is neither
-// held nor at the reserve (`quota_stop`, `quota_stop_weekly`) of the window its usage shows. agy's plan is small
-// and its week can run out in days, so a slot that lists it falls through to the next kind then, instead of
-// naming a reviewer the reserve guard would refuse at its start. A usage reading not taken yet (or a login that
-// is missing) counts as available: the guard still decides at the start.
-func (d *Daemon) agyAvailable(r store.Reader, tier string) (bool, string) {
+// agyAvailableJob is whether a reviewer of the tier could start on agy now: some model of the tier's chain is
+// neither held nor at the reserve (`quota_stop`, `quota_stop_weekly`) of the window its usage shows, checked at
+// the effort the model would run at for `job`. agy's plan is small and its week can run out in days, so a slot
+// that lists it falls through to the next kind then, instead of naming a reviewer the reserve guard would refuse
+// at its start. A usage reading not taken yet (or a login that is missing) counts as available: the guard still
+// decides at the start.
+func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string) {
 	if !d.installed("agy") {
 		return false, ""
 	}
@@ -332,7 +335,8 @@ func (d *Daemon) agyAvailable(r store.Reader, tier string) (bool, string) {
 			}
 			continue
 		}
-		if hit := d.agyModelAtReserveCached(m, effort, lim, true); hit != nil {
+		eff := d.effortForModel(context.Background(), r, "agy", m, job, effort)
+		if hit := d.agyModelAtReserveCached(m, eff, lim, true); hit != nil {
 			continue
 		}
 		return true, ""
@@ -532,9 +536,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		picks = append(picks, p)
 		return true
 	}
+	revJob := reviewJobOf(size, tier, false, false)
 	// available is whether a kind has a model to start on now; why says what held it ("" when nothing is worth saying).
 	available := func(k string) (bool, string) {
-		return d.kindAvailable(r, k, tier, top, off)
+		return d.kindAvailableJob(r, k, tier, top, off, revJob)
 	}
 	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
 	// named, a kind to its pick.
@@ -548,7 +553,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			p, why := d.pinnedPick(r, k, model, top, off)
 			return p, why == "", why
 		}
-		p, ok := d.resolvePick(r, k, tier, top, off, taken, author)
+		p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author)
 		return p, ok, ""
 	}
 	fill := func(left []string) error {
@@ -694,7 +699,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				continue
 			}
-			if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok {
+			if p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author); ok {
 				add(p)
 			}
 		}
@@ -709,7 +714,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 					continue
 				}
-				if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok && add(p) {
+				if p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author); ok && add(p) {
 					asked = true
 					notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other installed CLI can review: asked anyway", k))
 				}

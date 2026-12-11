@@ -22,7 +22,7 @@ nothing, one `done`); this card is the research part.
   a test that settles a claim). No full test suite and no repo gate.
 - **Report findings, not orders.** One `done`, verdict first: what you found, then the comparison or options with your
   recommendation, then what is verified and what is not (versions checked, caveats, what you could not confirm).
-- **How to report.** Write the report with your `write` tool to `$(mesh dir)/reports/<your-name>.md` (the one place you
+- **How to report.** Write the report with your `write` tool to `$(mesh dir)/reports/<your-name>.md` (on Copilot, the shell: that CLI denies its `write` tool everywhere; the one place you
   may write; a `mkdir` and a shell redirect are refused, and `reports/` exists), then `mesh send parent --type done --re <task id> --body @<that path>`. Keep it short (a few lines per finding): a very long report is the likeliest
   to be lost. If you end a turn with no `done`, the daemon nudges you once.
 - **Stay scoped and read-only.** No edits, commits, pushes or PR comments; those tools are denied and a denial is

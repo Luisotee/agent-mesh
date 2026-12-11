@@ -1,5 +1,7 @@
 # Cost research
 
+As of: 2026-12-11
+
 Where this machine's Claude Code and agy quota goes, what we decided to change, and what we expect each change to save. It exists so a later round can start from these numbers instead of re-deriving them, and so each expectation gets checked against what actually happened.
 
 The first round ran on 2026-10-28 (run `mb3c1`). Its reports are under `~/.local/state/agent-mesh/mb3c1/reports/` (under `archive/mb3c1/` after `mesh stop`), and its raw per-call data under `data/` there.
@@ -9,6 +11,8 @@ A second round (2026-11-26) on model tiers per role, the reviewer setup and the 
 A third round (2026-12-08, run `rygbwjy`) on when to compact, clear and keep a cache warm, with the trials that settle what it left open, is in [`compaction.md`](compaction.md): it supersedes "Compacting workers earlier", "Claude Code's idle compaction" and the 5m TTL rows below where they disagree.
 
 A fourth round (2026-12-10, run `rw3lqef`) redid the first round's task-size study in tokens rather than API-equivalent dollars, compared rework rounds across the CLIs, and confirmed the compaction rules with 60-day data: [`tokens-2026-12.md`](tokens-2026-12.md).
+
+A fifth, short round (2026-12-11) recorded how each plan's quota is actually counted, since effort now follows the model and job: [`effort-2026-12.md`](effort-2026-12.md).
 
 ## How to use this file
 

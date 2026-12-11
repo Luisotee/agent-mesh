@@ -368,7 +368,7 @@ func (d *Daemon) spawning(runID string) bool {
 func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.Time) *v1.Agent {
 	m := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: a.Name, Role: a.Role, Kind: a.Kind,
 		Repo: a.Repo, Branch: a.Branch, Model: a.Model, Effort: a.Effort, Tier: a.Tier, ExecTier: a.ExecTier,
-		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, Plain: a.Plain,
+		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, Plain: a.Plain, Job: a.Job,
 		Mcp: a.Mcp, McpAll: a.McpAll, McpConnectors: slices.Clone(a.McpConnectors),
 		About: a.About, AboutSource: a.AboutSource, Title: a.Title, HostId: h.Id, HostName: h.Name,
 		RemoteId: a.Id, Security: a.Security, Items: a.Items, ReviewBy: a.ReviewBy, ReviewRisk: a.ReviewRisk,

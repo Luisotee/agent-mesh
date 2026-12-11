@@ -1386,7 +1386,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	token := auth.NewToken()
 	now := d.now()
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: actor.RunId, Name: name, Role: v1.AgentRole_AGENT_ROLE_ASKER, ParentId: actor.Id,
-		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile,
+		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile, Job: "research",
 		AskerRole: role,
 		State:     v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		DenyEdits: true, Peer: true, SessionId: session}

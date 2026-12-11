@@ -249,10 +249,17 @@ func orDefaultModel(m string) string {
 	return m
 }
 
-// pickFor is pick for an agent already in a repo (a reopen, a switch, an approve): the repo's setting applies.
+// pickFor is pick for an agent already in a repo (a reopen, a switch, an approve): the repo's setting applies,
+// at the agent's own `models.efforts` job.
 func (d *Daemon) pickFor(r store.Reader, a *v1.Agent, tier, model, effort, what string) (string, string, error) {
+	return d.pickForJob(r, a, tier, model, effort, "", what, a.Job)
+}
+
+// pickForJob is pickFor with a named effort kept apart from a fallback (the tier's execution or review effort,
+// its role's), for one `models.efforts` job.
+func (d *Daemon) pickForJob(r store.Reader, a *v1.Agent, tier, model, named, fallback, what, job string) (string, string, error) {
 	off := d.freeOffAgent(r, a)
-	return d.pickIn(r, a.Repo, off, a.Kind, tier, model, effort, what, isReviewer(a))
+	return d.pickInJob(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job)
 }
 
 // freeModelsNote words why OpenCode is out of a reviewer round for a repo.

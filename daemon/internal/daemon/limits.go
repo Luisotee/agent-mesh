@@ -278,10 +278,23 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 	return connect.NewResponse(out), nil
 }
 
-// firstFree is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with
+// firstFreeJob is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with
 // every one held or spent, the one freed first (or with the most quota left). Returns "" when no launchable
-// model is in `chain` (never the literal unexpanded `free` family).
-func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, reviewer bool) string {
+// model is in `chain` (never the literal unexpanded `free` family). For a `models.efforts` job, a model whose entry is `skip` is passed
+// over when another model of the chain is not (never locking anyone out: a chain of only skipped models
+// still walks), and agy's reserve is checked at the effort the model would run at for this job.
+func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []string, reviewer bool, job string) string {
+	if job != "" {
+		var kept []string
+		for _, m := range chain {
+			if !d.skipForJob(r, kind, m, job) {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) > 0 {
+			chain = kept
+		}
+	}
 	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
 	now := d.nowTime()
 	var best string
@@ -326,7 +339,11 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 		}
 		if until.IsZero() {
 			if kind == "agy" && !lim.off() {
-				if hit := d.agyModelAtReserveCached(m, effort, lim, reviewer); hit != nil {
+				eff := effort
+				if job != "" {
+					eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
+				}
+				if hit := d.agyModelAtReserveCached(m, eff, lim, reviewer); hit != nil {
 					if agySpent == nil || hit.left > agySpent.left {
 						agySpent = &struct {
 							left  int
@@ -415,11 +432,25 @@ func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string) time.T
 	return soonest
 }
 
-// nextFree is the first model after position i of a chain with quota left (not held and not under agy's reserve), or "".
-func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i int, reviewer bool) string {
+// nextFreeJob is the first model after position i of a chain with quota left (not held and not under agy's
+// reserve), or "". For a `models.efforts` job, models after i whose entry for the job is `skip` are
+// passed over when another is not, and agy's reserve is checked at each model's mapped effort.
+func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job string) string {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
-	for _, m := range chain[i+1:] {
+	rest := chain[i+1:]
+	if job != "" {
+		var kept []string
+		for _, m := range rest {
+			if !d.skipForJob(r, kind, m, job) {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) > 0 {
+			rest = kept
+		}
+	}
+	for _, m := range rest {
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
@@ -443,8 +474,14 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 		if err != nil || !until.IsZero() {
 			continue
 		}
-		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, reviewer) != nil {
-			continue
+		if kind == "agy" && !lim.off() {
+			eff := effort
+			if job != "" {
+				eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
+			}
+			if d.agyModelAtReserveCached(m, eff, lim, reviewer) != nil {
+				continue
+			}
 		}
 		return m
 	}
@@ -608,6 +645,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
 				"conversation. Continue exactly where you stopped.", model, next)
 			model = next
+			effort = d.effortForModel(ctx, tx.Reader, a.Kind, next, a.Job, effort)
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
@@ -757,7 +795,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
 			return "", nil, nil
 		}
-		return d.nextFree(r, a.Kind, effort, chain, i, false), nil, nil
+		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job), nil, nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {
@@ -793,11 +831,11 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	i := index(chain, model)
 	if i < 0 {
 		if a.Kind == opencode.Kind && len(chain) > 0 {
-			return d.nextFree(r, a.Kind, effort, chain, -1, isReviewer(a)), nil, nil
+			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job), nil, nil
 		}
 		return "", nil, nil
 	}
-	return d.nextFree(r, a.Kind, effort, chain, i, isReviewer(a)), nil, nil
+	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job), nil, nil
 }
 
 // isReviewer reports whether an agent is a PR reviewer: the one sort of work a model at its reviews-only line

@@ -170,4 +170,24 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeSourceBytes();
+
+  /**
+   * <pre>
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * </pre>
+   *
+   * <code>string note = 10 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * </pre>
+   *
+   * <code>string note = 10 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

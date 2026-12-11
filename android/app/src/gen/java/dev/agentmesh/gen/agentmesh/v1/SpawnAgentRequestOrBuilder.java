@@ -587,4 +587,39 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRiskBytes();
+
+  /**
+   * <pre>
+   * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
+   * execution tier's pick use the UI effort for its model.
+   * </pre>
+   *
+   * <code>bool ui = 29 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  boolean getUi();
+
+  /**
+   * <pre>
+   * The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
+   * review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+   * the plan phase and the tier.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The job.
+   */
+  java.lang.String getJob();
+  /**
+   * <pre>
+   * The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
+   * review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+   * the plan phase and the tier.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The bytes for job.
+   */
+  com.google.protobuf.ByteString
+      getJobBytes();
 }

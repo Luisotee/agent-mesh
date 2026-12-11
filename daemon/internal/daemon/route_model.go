@@ -158,7 +158,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if kind, err = askKind(kind, m.Model); err != nil {
 			return routePick{}, err
 		}
-		model, effort, err := d.pickIn(r, repo, d.freeOffFor(r, kind, repo), kind, "", m.Model, m.Effort, "a `mesh route` preview", false)
+		model, effort, err := d.pickInJob(r, repo, d.freeOffFor(r, kind, repo), kind, "", m.Model, m.Effort, "", "a `mesh route` preview", false, "research")
 		if err != nil {
 			return routePick{}, err
 		}
@@ -184,7 +184,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		tier = modeTier(lean, tier)
 		if m.Kind != "" || m.Model != "" {
-			return d.routeNamed(r, m, tier, runID, lean, "review")
+			return d.routeNamedJob(r, m, tier, runID, lean, "review", reviewJobOf(size, tier, false, false))
 		}
 		ak, am := splitSlot(strings.TrimSpace(m.Author))
 		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: ak, Model: am}, nil, repo, lean)
@@ -200,6 +200,14 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		p := picks[0]
 		chain, effort, _ := d.tierChain(r, p.Kind, tier)
+		fb := effort
+		if e2, err := d.reviewEffort(r, p.Kind, tier, false); err == nil && e2 != "" {
+			fb = e2
+		}
+		if p.Effort != "" {
+			fb = p.Effort
+		}
+		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
 	default: // worker, frontend, backend, plan
 		// A builder runs the tier it is given: SpawnAgent never applies modeTier to one (only an ask or a
@@ -215,7 +223,15 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if job == "plan" {
 			kindJob = "plan"
 		}
-		p, err := d.routeNamed(r, m, tier, runID, lean, kindJob)
+		effJob := "build"
+		if job == "plan" {
+			effJob = "plan"
+		} else if job == "frontend" {
+			effJob = "build_ui"
+		} else if tier == "light" {
+			effJob = "trivial"
+		}
+		p, err := d.routeNamedJob(r, m, tier, runID, lean, kindJob, effJob)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -229,8 +245,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 	}
 }
 
-// routeNamed resolves a caller-named kind or model at a tier, for one job's default kind when none is named.
-func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID, lean, job string) (routePick, error) {
+// routeNamedJob resolves a caller-named kind or model at a tier, for one job's default kind when none is named.
+func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, runID, lean, job, effJob string) (routePick, error) {
 	kind := m.Kind
 	if kind == "" {
 		kind = d.defaultKindJob(r, runID, m.Repo, lean, job)
@@ -239,7 +255,7 @@ func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID
 	if kind, err = askKind(kind, m.Model); err != nil {
 		return routePick{}, err
 	}
-	model, effort, err := d.pickIn(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "a `mesh route` preview", false)
+	model, effort, err := d.pickInJob(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob)
 	if err != nil {
 		return routePick{}, err
 	}

@@ -317,7 +317,7 @@ func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRoot
 		if root.Repo != "" {
 			freeRepo = root.Repo
 		}
-		chosen, _, err := d.pickIn(r, freeRepo, freeOff, opencode.Kind, "", m.Model, "", "the root", false)
+		chosen, _, err := d.pickInJob(r, freeRepo, freeOff, opencode.Kind, "", m.Model, "", "", "the root", false, "plan")
 		return chosen, err
 	}
 	if root.Kind != claude.Kind {
@@ -337,7 +337,7 @@ func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRoot
 	if !found {
 		return "", invalid("model %q: one of %s (the families of `mesh settings --prefix tiers.claude.`)", m.Model, strings.Join(fams, ", "))
 	}
-	_, _, err = d.pickIn(r, "", "", claude.Kind, "", m.Model, "", "the root", false)
+	_, _, err = d.pickInJob(r, "", "", claude.Kind, "", m.Model, "", "", "the root", false, "plan")
 	return m.Model, err
 }
 
