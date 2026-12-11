@@ -1476,7 +1476,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err != nil {
 			return nil, err
 		}
-		tops := []string{top}
+		// within is a textual prefix test while sameDir resolves symlinks: compare the resolved top too, so a
+		// symlinked prefix cannot slip the containment checks.
+		topResolved := top
+		if resolved, err := filepath.EvalSymlinks(top); err == nil {
+			topResolved = resolved
+		}
+		tops := []string{top, topResolved}
 		if main := mainCheckout(top); main != "" && main != top {
 			tops = append(tops, main)
 		}
