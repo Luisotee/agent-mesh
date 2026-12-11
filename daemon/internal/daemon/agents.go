@@ -1043,14 +1043,14 @@ func roleEnvName(r v1.AgentRole) string {
 	}
 }
 
-// spawnAskerRole is the asker role a spawn runs as: the one named, or "researcher" for a researcher on the
-// role's defaults (so a later fallback reads `roles.researcher.<kind>`).
+// spawnAskerRole is the asker role a spawn runs as: "researcher" for a researcher (so a later fallback
+// reads `roles.researcher.<kind>`), else the one named.
 func spawnAskerRole(m *v1.SpawnAgentRequest, role v1.AgentRole) string {
-	if m.AskerRole != "" {
-		return m.AskerRole
-	}
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		return "researcher"
+	}
+	if m.AskerRole != "" {
+		return m.AskerRole
 	}
 	return ""
 }
@@ -1233,6 +1233,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		if strings.TrimSpace(m.Reviews) != "" {
 			return nil, invalid("a researcher reviews no PR: it researches the run's own repo")
+		}
+		if strings.TrimSpace(m.Base) != "" {
+			return nil, invalid("a researcher researches the run's own repo at its own checkout: no base")
 		}
 	}
 	// A root that starts a change worker says what it is for: the one line the user reads beside its name.
@@ -1458,6 +1461,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	top, err := d.repoTop(ctx, m.Repo)
 	if err != nil {
 		return nil, err
+	}
+	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		if peers, err := r.ListPeers(""); err == nil {
+			for _, p := range peers {
+				if sameDir(top, p.Repo) || sameDir(top, p.Worktree) || within(top, p.Repo) {
+					return nil, invalid("a researcher researches the run's own repo: %s is the clone or checkout of peer %s", top, p.Name)
+				}
+			}
+		}
 	}
 	mcpNames, noMCP, err := parseMCPArg(m.Mcp)
 	if err != nil {

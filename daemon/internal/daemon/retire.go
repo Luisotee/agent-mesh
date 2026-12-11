@@ -70,8 +70,9 @@ func (d *Daemon) retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (
 	return changed, d.retireHelpersTx(tx, a) // also for one retired before: helpers it left running go now
 }
 
-// helpersOf are the reviewers and peer askers a worker spawned that are still running: a reviewer answers to it and
-// has no use once it is gone, and a peer asker was for its answer. (A plain asker may carry on a conversation with a
+// helpersOf are the reviewers, researchers and peer askers a worker spawned that are still running: a reviewer answers to it and
+// has no use once it is gone, a researcher is browser-capable and does not outlive its parent (see parentRetired),
+// and a peer asker was for its answer. (A plain asker may carry on a conversation with a
 // parent that is resumed, so it stays; it is still never revived once that parent is retired, see parentRetired.)
 func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	if adapter.ReadOnly(parent.Role) {
@@ -83,7 +84,7 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	}
 	var out []*v1.Agent
 	for _, c := range all {
-		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parent.Id && helper && (!stopped(c) || c.PendingReopen != nil) {
 			out = append(out, c)
 		}
@@ -91,7 +92,7 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	return out, nil
 }
 
-// retireHelpersTx retires a retired worker's reviewers and peer askers in the same write; their processes are stopped
+// retireHelpersTx retires a retired worker's reviewers, researchers and peer askers in the same write; their processes are stopped
 // after it (stopRetiredHelpers).
 func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	hs, err := helpersOf(tx.Reader, parent)
@@ -115,7 +116,7 @@ func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	return nil
 }
 
-// stopRetiredHelpers stops the processes of the reviewers and peer askers a retire of parent retired with it.
+// stopRetiredHelpers stops the processes of the reviewers, researchers and peer askers a retire of parent retired with it.
 func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error {
 	r := d.store.Read(ctx)
 	all, err := r.ListAgents("")
@@ -124,7 +125,7 @@ func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error 
 	}
 	var errs []error // one that cannot be stopped does not leave the others running
 	for _, c := range all {
-		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parentID && c.State == v1.AgentState_AGENT_STATE_RETIRED && c.TerminalId != "" && helper {
 			errs = append(errs, d.stopRetiredProcess(ctx, c.Id))
 		}
@@ -215,7 +216,7 @@ func (d *Daemon) finishRetire(ctx context.Context, agentID string) error {
 	return nil
 }
 
-// removeRetiredFamilyTemps removes the temp dirs of the reviewers, peer askers and planner retired with parentID. It
+// removeRetiredFamilyTemps removes the temp dirs of the reviewers, researchers, peer askers and planner retired with parentID. It
 // goes by the store, so a helper whose stop has not let its terminal go yet is left for the next pass.
 func (d *Daemon) removeRetiredFamilyTemps(ctx context.Context, parentID string) {
 	r := d.store.Read(ctx)
@@ -224,7 +225,7 @@ func (d *Daemon) removeRetiredFamilyTemps(ctx context.Context, parentID string) 
 		return
 	}
 	for _, c := range all {
-		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parentID && c.State == v1.AgentState_AGENT_STATE_RETIRED && helper {
 			d.removeAgentTemp(ctx, c.Id)
 		}
