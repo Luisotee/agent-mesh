@@ -91,15 +91,18 @@ export function CardProgress({ tile, host, dense }: { tile: Tile; host?: HostRun
   const got = usePolled(async () => getAgentProgress(host!.client, a.id), `${tile.key}/card`, 20_000, !!host && seen && a.state === AgentState.WORKING && !a.archived, String(a.state))
   const bar = got.value?.supported ? todoBar(got.value.plan) : undefined
   if (dense) {
+    // The on-screen sentinel is a hairline along the top of the card (its `li` is the positioned parent), as wide as the card, so a card
+    // the strip cuts off at its right edge still counts as seen; the count itself takes no width where there is none.
     return (
-      <span ref={ref} className="flex shrink-0 items-center">
+      <>
+        <span ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
         {bar && (
-          <span className="ml-2 flex items-center gap-1 text-xs tabular-nums" title={`${bar.done} of ${bar.total}${bar.current ? ` · ${bar.current}` : ''}`}>
+          <span className="ml-2 flex shrink-0 items-center gap-1 text-xs tabular-nums" title={`${bar.done} of ${bar.total}${bar.current ? ` · ${bar.current}` : ''}`}>
             <progress aria-label="Plan progress" max={bar.total} value={bar.done} className="h-1 w-8 shrink-0 overflow-hidden rounded bg-muted accent-primary" />
             {bar.done}/{bar.total}
           </span>
         )}
-      </span>
+      </>
     )
   }
   return (
