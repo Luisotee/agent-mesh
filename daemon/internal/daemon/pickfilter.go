@@ -34,11 +34,18 @@ func (d *Daemon) rawSetting(r store.Reader, key string) (any, bool) {
 }
 
 func (d *Daemon) trainingMode(r store.Reader) string {
-	v, _ := d.rawSetting(r, "models.training")
+	mode, _ := d.trainingModeRead(r)
+	return mode
+}
+
+// trainingModeRead is trainingMode with whether the read succeeded: an unreadable `models.training` must
+// neither accept (the guidance gates stay shut) nor drop the implicit trains rule of `avoid`.
+func (d *Daemon) trainingModeRead(r store.Reader) (string, bool) {
+	v, read := d.rawSetting(r, "models.training")
 	if s, ok := v.(string); ok && s != "" {
-		return s
+		return s, read
 	}
-	return "unanswered"
+	return "unanswered", read
 }
 
 // trainingAccept reports whether the user accepted that a model may keep or train on prompts (`models.training`
@@ -60,29 +67,33 @@ func (d *Daemon) avoidRules(r store.Reader) []string {
 			}
 		}
 	}
-	if d.trainingMode(r) == "avoid" {
-		out = append(out, "trains")
+	if mode, read := d.trainingModeRead(r); !read || mode == "avoid" {
+		out = append(out, "trains") // an unreadable answer fails safe as `avoid`, never as `accept`
 	}
 	return out
 }
 
 type modelFacts struct {
-	known    bool
-	trains   bool
-	hasTrain bool
-	zdr      bool
-	hasZDR   bool
-	hosted   []string
-	hasHost  bool
-	vendor   string
-	hasVend  bool
+	unreadable bool // `models.facts` could not be read: no rule can be cleared, for any kind
+	known      bool
+	trains     bool
+	hasTrain   bool
+	zdr        bool
+	hasZDR     bool
+	hosted     []string
+	hasHost    bool
+	vendor     string
+	hasVend    bool
 }
 
 // factsFor is what is known about `model`: its `models.facts` entry (the maintainers' feed, or a user pin),
 // with the live OpenCode Go catalog's training/ZDR winning for an `opencode-go/*` model it lists.
 func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 	var f modelFacts
-	factsV, _ := d.rawSetting(r, "models.facts")
+	factsV, read := d.rawSetting(r, "models.facts")
+	if !read {
+		f.unreadable = true
+	}
 	if m, ok := factsV.(map[string]any); ok {
 		if e, ok := m[model].(map[string]any); ok {
 			f.known = true
@@ -144,6 +155,9 @@ func (d *Daemon) pickAllowed(r store.Reader, kind, model string) (bool, string) 
 	}
 	oc := openCodeModel(kind, model)
 	f := d.factsFor(r, model)
+	if f.unreadable {
+		return false, fmt.Sprintf("`models.facts` could not be read, so %s can't be cleared of the acceptance rules: the rule fails closed (`models.avoid`/`models.training`)", model)
+	}
 	for _, rule := range rules {
 		switch {
 		case rule == "trains":

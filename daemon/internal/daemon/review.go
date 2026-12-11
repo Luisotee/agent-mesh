@@ -720,7 +720,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				notes = append(notes, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off): not asked again", k))
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
-			case k == opencode.Kind || k == copilot.Kind || k == "agy":
+			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")
