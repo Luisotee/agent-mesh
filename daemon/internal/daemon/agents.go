@@ -1358,7 +1358,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err != nil {
 			return nil, err
 		}
-		if m.Kind != "" && k != kind {
+		if k != kind {
 			kind = k
 			if ad, err = d.rt.adapters.Get(kind); err != nil {
 				return nil, err
@@ -1368,8 +1368,6 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 					return nil, err
 				}
 			}
-		} else {
-			kind = k
 		}
 		m.Model, researcherEffort = mo, e
 		rolePicked = true
