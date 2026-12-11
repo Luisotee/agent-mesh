@@ -476,7 +476,7 @@ func DefaultLeaves() []Leaf {
 		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)
 	ls = append(ls, roleLeaves()...)
-	reviewLevel := map[string]string{"trivial": "medium", "small": "low", "large": "low"}
+	reviewLevel := map[string]string{"trivial": "medium", "small": "medium", "large": "high"}
 	selfLevel := map[string]string{"trivial": "low", "small": "low", "large": "medium"}
 	ls = append(ls, Leaf{Key: "review.effort.relay", Label: "Reviewer effort in a relay", Group: GroupReviews, Type: Effort, Default: "high", Choices: Efforts,
 		Summary: "effort of every step of a risky PR's relay, whatever the CLI (a fresh reviewer otherwise runs at its tier's `review_effort`), unless the review names another"})
