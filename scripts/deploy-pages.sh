@@ -18,8 +18,10 @@
 # `mesh secret run`). Optional:
 # PAGES_PROJECT (default agent-mesh), PAGES_BRANCH (the production branch, default main), VITE_DEFAULT_RELAY (the relay
 # the sign-in offers first, default https://relay.agent-mesh.luisotee.com) and WRANGLER_VERSION (pinned, run through
-# npx). The project is made once (docs/releases.md, "Publish the page"). Needs a clean tree
-# (the deployment is labelled with HEAD) and Node 22.12 or newer (wrangler 4).
+# npx). The project is made once (docs/releases.md, "Publish the page"). Needs no tracked or staged
+# changes (the deployment is labelled with HEAD; untracked files are not checked, so a local file the
+# global git ignore covers does not depend on HOME being the real home, as it is not under
+# `mesh secret run`) and Node 22.12 or newer (wrangler 4).
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="${PAGES_PROJECT:-agent-mesh}"
@@ -64,7 +66,9 @@ node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.ex
 # No usage reports from wrangler: the page and its build are the whole upload.
 export WRANGLER_SEND_METRICS=false
 
-[[ -z "$(git -C "$repo" status --porcelain)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
+# Tracked and staged changes only: untracked files are not checked, so one the global git ignore covers
+# (read from the real HOME) cannot block a deploy whose HOME is a scratch dir (`mesh secret run`).
+[[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
 # The build runs code from node_modules: it never gets the token.
 page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/desktop/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
