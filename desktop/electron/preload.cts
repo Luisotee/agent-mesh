@@ -91,6 +91,11 @@ const api: DesktopApi = {
     fix: (id, fix) => ipcRenderer.invoke('local:fix', id, fix),
   },
   openExternal: (url) => ipcRenderer.send('shell:openExternal', url),
+  update: {
+    status: () => ipcRenderer.invoke('update:status'),
+    check: () => ipcRenderer.invoke('update:check'),
+    restart: () => ipcRenderer.invoke('update:restart'),
+  },
   terminalFocus: (on) => ipcRenderer.send('input:terminal', on === true),
   find: {
     start: (text, forward, again) => ipcRenderer.send('find:start', text, forward, again),

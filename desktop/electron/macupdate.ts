@@ -52,6 +52,19 @@ export function newestRelease(list: unknown): Release | undefined {
   return best
 }
 
+/** What a manual release check reports: the newest release seen, if newer than this app. */
+export interface ReleaseCheck {
+  checking: boolean
+  latest?: Release
+}
+
+export type ReleaseHandle = (() => void) & {
+  /** Runs one check now (the timer's check, on demand): what it found, once settled. */
+  checkNow: () => Promise<ReleaseCheck>
+  /** What is known now, without starting a check. */
+  status: () => ReleaseCheck
+}
+
 /** Looks for a newer release at start and every few hours on a packaged, non-isolated macOS app; tells once per version. Returns the stop function. */
 export function startReleaseWatch(o: {
   packaged: boolean
@@ -62,25 +75,41 @@ export function startReleaseWatch(o: {
   notify: (release: Release) => void
   log: (message: string) => void
   everyMs?: number
-}): () => void {
-  if (o.platform !== 'darwin' || !o.packaged || o.isolated) return () => {}
+}): ReleaseHandle {
+  const idle: ReleaseHandle = Object.assign(() => {}, {
+    checkNow: async (): Promise<ReleaseCheck> => ({ checking: false }),
+    status: (): ReleaseCheck => ({ checking: false }),
+  })
+  if (o.platform !== 'darwin' || !o.packaged || o.isolated) return idle
   let told: string | undefined
   let stopped = false
-  const check = async () => {
+  let checking = false
+  let latest: Release | undefined
+  const status = (): ReleaseCheck => ({ checking, ...(latest ? { latest } : {}) })
+  const check = async (): Promise<ReleaseCheck> => {
+    if (checking) return status()
+    checking = true
     try {
-      const latest = newestRelease(await o.fetchJson(RELEASES_API))
-      if (stopped || !latest || !isNewer(latest.version, o.current) || latest.version === told) return
-      told = latest.version
-      o.notify(latest)
+      const found = newestRelease(await o.fetchJson(RELEASES_API))
+      if (stopped || !found || !isNewer(found.version, o.current)) return status()
+      latest = found
+      if (found.version === told) return status()
+      told = found.version
+      o.notify(found)
+      return status()
     } catch (e) {
       o.log(`release check failed: ${e instanceof Error ? e.message : String(e)}`)
+      return status()
+    } finally {
+      checking = false
     }
   }
   void check()
   const timer = setInterval(() => void check(), o.everyMs ?? CHECK_EVERY_MS)
   timer.unref()
-  return () => {
+  const stop = () => {
     stopped = true
     clearInterval(timer)
   }
+  return Object.assign(stop, { checkNow: check, status })
 }

@@ -10,6 +10,20 @@ export interface Updater {
   install?(isSilent?: boolean, isForceRunAfter?: boolean): boolean
 }
 
+/** What a manual check reports: the version found, and the one downloaded and verified (installs on quit). */
+export interface UpdateCheck {
+  checking: boolean
+  available?: string
+  downloaded?: string
+}
+
+export type UpdateHandle = (() => void) & {
+  /** Runs one check now (the timer's check, on demand): what it found, once settled. */
+  checkNow: () => Promise<UpdateCheck>
+  /** What is known now, without starting a check. */
+  status: () => UpdateCheck
+}
+
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 
 /** The NSIS installer's uninstaller (`Uninstall ${productFilename}.exe`, electron-builder's NSIS template) sits beside the exe of an installed app, and of nothing else. */
@@ -57,32 +71,41 @@ export function startUpdates(o: {
   /** Runs fn once as the app quits, with its exit code (Electron's `quit` event). */
   onQuit: (fn: (exitCode: number) => void) => void
   everyMs?: number
-}): () => void {
-  if (!o.packaged || o.isolated || !canSelfUpdate(o.platform, o.env, o.nsis)) return () => {}
+}): UpdateHandle {
+  const idle: UpdateHandle = Object.assign(() => {}, {
+    checkNow: async (): Promise<UpdateCheck> => ({ checking: false }),
+    status: (): UpdateCheck => ({ checking: false }),
+  })
+  if (!o.packaged || o.isolated || !canSelfUpdate(o.platform, o.env, o.nsis)) return idle
   let stopped = false
   let checking = false
   let told: string | undefined
   // The file that passed verification, and the updater that downloaded it: what the quit handler may install.
   let verified: { updater: Updater; file: string; sha256: string } | undefined
   let armed = false
-  const check = async () => {
+  const status = (): UpdateCheck => ({
+    checking,
+    ...(told ? { available: told } : {}),
+    ...(verified ? { downloaded: told } : {}),
+  })
+  const check = async (): Promise<UpdateCheck> => {
     // A slow check or download is not started over by the next tick.
-    if (checking) return
+    if (checking) return status()
     checking = true
     try {
       const updater = await o.load()
-      if (stopped) return
+      if (stopped) return status()
       updater.autoInstallOnAppQuit = false
       const found = await updater.checkForUpdates()
       if (found?.downloadPromise) {
         // A verified file stays installable while a later check runs (a failed re-check, offline say, doesn't
         // undo it): the quit handler installs it only if it is still the downloaded file, with the same bytes.
         const got = await found.downloadPromise
-        if (stopped) return
+        if (stopped) return status()
         const files = Array.isArray(got) ? got.filter((f): f is string => typeof f === 'string') : []
         const version = found.updateInfo?.version ?? ''
         const sha256 = await o.verify(version, files)
-        if (stopped) return
+        if (stopped) return status()
         verified = { updater, file: files[0]!, sha256 }
         if (!armed) {
           armed = true
@@ -102,12 +125,14 @@ export function startUpdates(o: {
     } finally {
       checking = false
     }
+    return status()
   }
   void check()
   const timer = setInterval(() => void check(), o.everyMs ?? CHECK_EVERY_MS)
   timer.unref()
-  return () => {
+  const stop = () => {
     stopped = true
     clearInterval(timer)
   }
+  return Object.assign(stop, { checkNow: check, status })
 }

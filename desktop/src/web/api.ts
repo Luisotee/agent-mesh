@@ -116,6 +116,15 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
       fix: () => Promise.reject(new Error('a browser has no daemon of its own to look for')),
     },
     openExternal: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+    // A browser has no updater of its own: no check to run, no install to restart into. The version stays empty:
+    // the UI shows it only when it knows it.
+    update: {
+      status: async () => ({ version: '', canSelfUpdate: false, checking: false }),
+      check: async () => ({ version: '', canSelfUpdate: false, checking: false }),
+      restart: async () => {
+        throw new Error('a browser has no update to install')
+      },
+    },
     // The browser keeps its own zoom and shortcuts.
     terminalFocus: () => {},
     find: {
