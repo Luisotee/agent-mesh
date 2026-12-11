@@ -65,7 +65,7 @@
   },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -265,7 +265,7 @@
       }
     }
   },
-  "serial": 7,
+  "serial": 8,
   "settings": {
     "models.efforts": {
       "fable": {
@@ -408,29 +408,6 @@
         "review_small": "medium",
         "trivial": "low"
       }
-    },
-    "models.strengths": {
-      "argon": "removed from personal Antigravity on 2026-11-30; `agy models` lists only the Argon orchestrator (`gemini-pro-orchestrator-argon`)",
-      "carbon": "3x Pro quota since Dec 1; dearer than Neon ($4/$20 vs $3/$15 per 1M tokens) and slower, with no benchmark lead; Google warns of slowness and timeouts; in no chain",
-      "fable": "the hardest planning and must-be-right work; the most expensive per task: only when the user names it",
-      "haiku": "searches, summaries, mechanical edits; weak in agent loops and at codebase questions; low skips checks",
-      "hydrogen": "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh; never plans (its `models.efforts` plan entry is skip)",
-      "neon": "best value per task and our best reviewer (Terminal-Bench 4.1 within a point of Opus 5.5); low or medium effort is enough, high is about 3x slower; a Claude model should review its work (it codes against retired APIs and rigs tests)",
-      "opencode-go/deepseek-v4.1-flash": "a cheap paid Go model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker; about $0.25 for 128 calls from Go's shared allowance. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused unless added to `opencode.go_models`; 2x cost at peak hours (unconfirmed window in `models.facts`)",
-      "opencode-go/muse-ember-1.1-free": "max; free until 2026-12-15 23:59 PT, then $0.07/$0.35; poor on ungrounded questions",
-      "opencode-go/muse-spark-1.3-contributor": "xhigh, behind DeepSeek; peak-hour overflow; the Go builder in this run's experience: plans and builds daemon, docs and release work well; misses a second code path or overstates advice now and then, so its PR's one review round matters; not for substantial frontend",
-      "opencode-go/subq-savant-1.4-free": "high, never max (null replies); best free large reviewer and whole-repo asker",
-      "opencode/beam-free": "high vendor scores but 3.0 independent and weak in our reviews, so last resort",
-      "opencode/deepseek-v4.1-flash-free": "the strongest free model, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
-      "opencode/flint-40b-free": "last resort, little data",
-      "opencode/flint-v1.1-free": "last resort, little data",
-      "opencode/hy4-flash-free": "fast, 1M context; weak in long tool loops; good in reviews",
-      "opencode/mimo-v2.6-flash-free": "a reasonable executor below DeepSeek",
-      "opencode/muse-ember-1.1-free": "max; free until 2026-12-15 23:59 PT, then $0.07/$0.35; poor on ungrounded questions",
-      "opencode/seaglass-alpha-free": "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",
-      "opencode/subq-savant-1.4-free": "high, never max (null replies); best free large reviewer and whole-repo asker",
-      "opus": "the best all-rounder: planning, review (best precision), frontend; overthinks at max",
-      "sonnet": "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest"
     },
     "opencode.go_cheap": [
       "opencode-go/deepseek-v4.1-flash",

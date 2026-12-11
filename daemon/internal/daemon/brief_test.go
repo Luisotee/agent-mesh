@@ -297,9 +297,8 @@ func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
 	}
 }
 
-// The root's brief prints the host's plan facts (`plans.<cli>`, only the ones set) and a line for each model its
-// tiers name (`models.strengths`); a worker's brief has neither.
-func TestTheBriefPrintsThePlansAndTheStrengthsOfTheTiersModels(t *testing.T) {
+// The root's brief prints the host's plan facts (`plans.<cli>`, only the ones set); a worker's brief has neither.
+func TestTheBriefPrintsThePlans(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
@@ -316,19 +315,13 @@ func TestTheBriefPrintsThePlansAndTheStrengthsOfTheTiersModels(t *testing.T) {
 	if !strings.Contains(got, "plan, opencode (`plans.opencode`): free models at no cost") {
 		t.Errorf("the shipped OpenCode plan is printed:\n%s", got)
 	}
-	for _, want := range []string{"sonnet: within a point of Opus", "neon: best value per task", "opencode-go/deepseek-v4.1-flash: the cheap paid OpenCode model"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the brief lacks the strength line %q:\n%s", want, got)
-		}
-	}
 	w.set(t, "plans.agy", "AI Pro: small, a second family")
-	w.set(t, "models.strengths", map[string]any{"sonnet": "my line on sonnet"})
 	got = brief(w.asRoot)
-	if !strings.Contains(got, "plan, agy (`plans.agy`): AI Pro: small, a second family") || !strings.Contains(got, "sonnet: my line on sonnet") || strings.Contains(got, "neon:") {
+	if !strings.Contains(got, "plan, agy (`plans.agy`): AI Pro: small, a second family") {
 		t.Errorf("the brief ignores the host's facts:\n%s", got)
 	}
 	wk := w.worker(t, "wk")
-	if got := brief(w.as(w.token(t, wk.Id))); strings.Contains(got, "plan, agy") || strings.Contains(got, "my line on sonnet") {
+	if got := brief(w.as(w.token(t, wk.Id))); strings.Contains(got, "plan, agy") {
 		t.Errorf("a worker's brief carries the routing facts:\n%s", got)
 	}
 }

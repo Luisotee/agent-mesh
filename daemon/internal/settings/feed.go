@@ -284,24 +284,6 @@ func ValidateFeedFull(d FeedDoc, s *Schema, strict bool) (map[string]any, map[st
 	return out, plans, nil
 }
 
-// checkStrengths validates `models.strengths`: an object from a model name to its one line. The leaf is
-// free-form JSON, so without this the feed gate cannot catch a shape mistake a brief would swallow silently.
-func checkStrengths(v any) error {
-	m, ok := v.(map[string]any)
-	if !ok {
-		return fmt.Errorf("models.strengths must be a JSON object from a model to one line about it")
-	}
-	for model, line := range m {
-		if strings.TrimSpace(model) == "" {
-			return fmt.Errorf("models.strengths has an empty model name")
-		}
-		if s, ok := line.(string); !ok || strings.TrimSpace(s) == "" {
-			return fmt.Errorf("models.strengths[%q] must be a non-empty string", model)
-		}
-	}
-	return nil
-}
-
 // EffortJobs are the jobs `models.efforts` may name. They are the daemon's effort jobs, kept apart from
 // PlanJobs (the jobs a plan variant lets a CLI be picked for).
 var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review_small", "review_large", "review_risky", "research"}

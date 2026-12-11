@@ -3,10 +3,9 @@ package settings
 // PlanKinds are the CLIs a host may describe the plan of (`plans.<kind>`), in the order the brief lists them.
 var PlanKinds = []string{"claude", "agy", "opencode", "copilot"}
 
-// planLeaves are the host facts the root reads every run in `mesh brief`: what each CLI's plan is and what each
-// model is good and weak at. `models.strengths` defaults live in defaults/chains.json. The `plans.<kind>`
-// notes are host text (never feed-eligible: one account's words are not everyone's), except that a plan
-// variant's note supplies the default when the user wrote none (daemon/internal/daemon settings.go).
+// planLeaves are the host facts the root reads every run in `mesh brief`: what each CLI's plan is. The
+// `plans.<kind>` notes are host text (never feed-eligible: one account's words are not everyone's), except
+// that a plan variant's note supplies the default when the user wrote none (daemon/internal/daemon settings.go).
 func planLeaves() []Leaf {
 	var ls []Leaf
 	for _, k := range PlanKinds {
@@ -21,8 +20,6 @@ func planLeaves() []Leaf {
 				Summary: "which " + k + " plan this host has, by the id the maintainers' chains file names it by (for example `pro`, `max5`, `go`): the variant of that plan then supplies this CLI's chains and the jobs a default pick may use it for, and keeps following the maintainers' updates. Empty means not told: the base chains apply. This is a fact of your account, never taken from the feed; the choices are the ids in the applied chains file"})
 	}
 	return append(ls,
-		Leaf{Key: "models.strengths", Label: "What each model is good at", Group: GroupAgents, Advanced: true, Type: JSON, Feed: true, Validate: checkStrengths, Default: FeedDefault("models.strengths", map[string]any{}),
-			Summary: "one line per model, by the name a tier chain uses (`sonnet`, `neon`, `opencode/<free-model>`): what it is good and weak at, printed by `mesh brief` for the models this host's tiers name"},
 		Leaf{Key: "models.efforts", Label: "Effort per model and job", Group: GroupAgents, Advanced: true, Type: JSON, Feed: true, Validate: checkEfforts, Default: FeedDefault("models.efforts", map[string]any{}),
 			Summary: "the reasoning effort a picked model runs at for each job, by the name a chain uses it by (`sonnet`, `neon`, `opencode/<free-model>`, `opencode-go/<model>`): a model to a job (`plan`, `build`, `build_ui`, `trivial`, `review_small`, `review_large`, `review_risky`, `research`) to an effort (`low`, `medium`, `high`, `xhigh`, `max`), or `skip` to pass over that model for that job when walking a chain (a model named outright still runs). An effort a caller names wins over this map, and a model with no entry runs at the fallback (its tier's effort, `exec_effort` or `review_effort`); the result is fitted to the levels the model offers"},
 		Leaf{Key: "models.facts", Label: "Model facts", Group: GroupAgents, Advanced: true, Type: JSON, Feed: true, Default: FeedFacts(),

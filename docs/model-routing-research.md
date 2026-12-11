@@ -224,9 +224,10 @@ How to move a worker up:
    - Split large from risky PRs in the review rules.
    - Remove any Claude-only wording about frontend.
    - Fix the subagent rule: Haiku only for searches and summaries.
-2. **Host facts as settings, not protocol.** The protocol has to stay process-agnostic, so plan sizes and model strengths should live in settings:
-   - add a leaf per CLI for its plan (for example `plans.<kind>`) and a strengths line per model family;
-   - print both in `mesh brief`, where the root reads them every run.
+2. **Host facts as settings, not protocol.** The protocol has to stay process-agnostic, so plan sizes should live in settings:
+   - add a leaf per CLI for its plan (for example `plans.<kind>`);
+   - print it in `mesh brief`, where the root reads it every run.
+   *(The strengths line per model family proposed here was built as `models.strengths` and removed again 2026-12-11 on the user's call: it did more harm than good, and the lead follows the configured chains, not per-model prose. The per-model findings above stay as research; they are no longer a setting, and nothing in the brief prints them.)*
 3. **`mesh usage` should compare pools in one unit.** The daemon has each window's token counts and how far its percentage moved, so it can work out each plan's real size. It should show what's left as, say, "≈ 3% of a Claude week", and the pace (used vs. elapsed time): agy at 98% used with 6 days to go is a warning.
 4. **A model list per role for askers and peers** (done in PR 5: `roles.asker.*`, a fresh asker per ask, `--continue` by choice). Before it, today a peer ask always runs on the peer's registered CLI and tier list, and refuses `--model` and `--kind` (`daemon/internal/daemon/peers.go`, around line 796). All 40 peers are registered as Claude, and `edit-peer` changes only the description. This needs:
    - `roles.asker.<kind>.model` and `roles.peer.<kind>.model`, falling back to the tier list;

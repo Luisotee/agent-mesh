@@ -54,7 +54,7 @@ func (d *Daemon) execEffort(r store.Reader, kind, tier string) (string, error) {
 	return d.settingString(r, key)
 }
 
-// effortKey is the `models.efforts` key for a model on a CLI, as `models.strengths` keys it: the family
+// effortKey is the `models.efforts` key for a model on a CLI, by the name a chain uses it by: the family
 // for Claude and agy (`opus`, `neon`), the full id for OpenCode (`opencode-go/<model>`, `opencode/<model>`).
 func effortKey(kind, model string) string {
 	m := strings.TrimSpace(model)

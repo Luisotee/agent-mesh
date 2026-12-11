@@ -462,8 +462,7 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 }
 
 // routingFacts are the host's own facts the root weighs when it routes (settings, not protocol): which agent CLIs
-// this host can launch at all, each CLI's plan (`plans.<cli>`, the ones set) and a line on each model the tiers name
-// (`models.strengths`).
+// this host can launch at all and each CLI's plan (`plans.<cli>`, the ones set).
 func (d *Daemon) routingFacts(r store.Reader) []string {
 	var out []string
 	if line := d.installedCLIsLine(); line != "" {
@@ -475,56 +474,6 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 				out = append(out, "plan, "+k+" (`plans."+k+"`): "+strings.TrimSpace(s))
 			}
 		}
-	}
-	v, err := d.Setting(r, "models.strengths")
-	if err != nil {
-		return out
-	}
-	lines, _ := v.(map[string]any)
-	seen := map[string]bool{}
-	var strengths []string
-	add := func(name string) {
-		if line, _ := lines[name].(string); line != "" && !seen[name] {
-			seen[name] = true
-			strengths = append(strengths, fmt.Sprintf("  %s: %s", name, line))
-		}
-	}
-	for _, k := range settings.PlanKinds {
-		for _, key := range d.schema.Keys("tiers." + k + ".") {
-			if !strings.HasSuffix(key, ".model") {
-				continue
-			}
-			models, err := d.Setting(r, key)
-			if err != nil {
-				continue
-			}
-			list, _ := models.([]any)
-			for _, m := range list {
-				name, _ := m.(string)
-				add(name)
-			}
-		}
-	}
-	// A profile's own chain is a model the root weighs too.
-	profiles, err := d.allProfiles(r)
-	if err != nil {
-		return out
-	}
-	for _, row := range profiles {
-		if row.Source == profileSourceTier || row.Err != nil {
-			continue
-		}
-		rt, err := d.resolveRoute(r, row.Kind, "@"+profileRef(row))
-		if err != nil {
-			continue
-		}
-		for _, m := range rt.Chain {
-			add(m)
-		}
-	}
-	if len(strengths) > 0 {
-		out = append(out, "what each model in your tiers is good at (`models.strengths`):")
-		out = append(out, strengths...)
 	}
 	return out
 }

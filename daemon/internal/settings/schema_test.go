@@ -359,8 +359,8 @@ func TestAStringLeafWithAnEmptyDefaultTakesAnEmptyString(t *testing.T) {
 	if _, err := Check(note, ""); err == nil {
 		t.Error("a note with a default took an empty string")
 	}
-	if _, ok := s.Lookup("models.strengths"); !ok {
-		t.Error("no models.strengths leaf")
+	if _, ok := s.Lookup("models.strengths"); ok {
+		t.Error("models.strengths is gone: per-model prose notes were removed (2026-12-11); the chains are what a pick follows")
 	}
 }
 
