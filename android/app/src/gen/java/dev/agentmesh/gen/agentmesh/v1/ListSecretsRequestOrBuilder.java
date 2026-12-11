@@ -51,4 +51,26 @@ public interface ListSecretsRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @return The forwardedDevice.
+   */
+  java.lang.String getForwardedDevice();
+  /**
+   * <pre>
+   * A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
+   * which already checked the caller is a full device; the home trusts an owned link for this and nothing else.
+   * </pre>
+   *
+   * <code>string forwarded_device = 3 [json_name = "forwardedDevice"];</code>
+   * @return The bytes for forwardedDevice.
+   */
+  com.google.protobuf.ByteString
+      getForwardedDeviceBytes();
 }

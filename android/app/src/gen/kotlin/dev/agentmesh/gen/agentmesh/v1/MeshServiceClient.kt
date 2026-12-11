@@ -2174,6 +2174,69 @@ public class MeshServiceClient(
 
 
   /**
+   *  Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
+   */
+  override suspend fun releaseSecret(request: ReleaseSecretRequest, headers: Headers): ResponseMessage<ReleaseSecretResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ReleaseSecret",
+      dev.agentmesh.gen.agentmesh.v1.ReleaseSecretRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ReleaseSecretResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Ask the user to allow a program, on a host, in a directory, to use a secret.
+   */
+  override suspend fun requestSecretUse(request: RequestSecretUseRequest, headers: Headers): ResponseMessage<RequestSecretUseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RequestSecretUse",
+      dev.agentmesh.gen.agentmesh.v1.RequestSecretUseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RequestSecretUseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+   *  device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+   */
+  override suspend fun decideSecretUse(request: DecideSecretUseRequest, headers: Headers): ResponseMessage<DecideSecretUseResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DecideSecretUse",
+      dev.agentmesh.gen.agentmesh.v1.DecideSecretUseRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DecideSecretUseResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+   *  drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+   *  drop a pair whose program was never in allow.
+   */
+  override suspend fun revokeSecretGrant(request: RevokeSecretGrantRequest, headers: Headers): ResponseMessage<RevokeSecretGrantResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RevokeSecretGrant",
+      dev.agentmesh.gen.agentmesh.v1.RevokeSecretGrantRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RevokeSecretGrantResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

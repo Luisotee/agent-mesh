@@ -26,6 +26,7 @@ public  final class RunWithSecretRequest extends
     onBehalfOf_ = "";
     kind_ = "";
     inputs_ = emptyProtobufList();
+    dir_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -453,6 +454,73 @@ public  final class RunWithSecretRequest extends
   private void removeInputs(int index) {
     ensureInputsIsMutable();
     inputs_.remove(index);
+  }
+
+  public static final int DIR_FIELD_NUMBER = 6;
+  private java.lang.String dir_;
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The dir.
+   */
+  @java.lang.Override
+  public java.lang.String getDir() {
+    return dir_;
+  }
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @return The bytes for dir.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDirBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(dir_);
+  }
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The dir to set.
+   */
+  private void setDir(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    dir_ = value;
+  }
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   */
+  private void clearDir() {
+
+    dir_ = getDefaultInstance().getDir();
+  }
+  /**
+   * <pre>
+   * The working directory, used only when the program runs on the caller's own host, not the home.
+   * </pre>
+   *
+   * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+   * @param value The bytes for dir to set.
+   */
+  private void setDirBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    dir_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RunWithSecretRequest parseFrom(
@@ -1003,6 +1071,75 @@ public  final class RunWithSecretRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The working directory, used only when the program runs on the caller's own host, not the home.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The dir.
+     */
+    @java.lang.Override
+    public java.lang.String getDir() {
+      return instance.getDir();
+    }
+    /**
+     * <pre>
+     * The working directory, used only when the program runs on the caller's own host, not the home.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return The bytes for dir.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDirBytes() {
+      return instance.getDirBytes();
+    }
+    /**
+     * <pre>
+     * The working directory, used only when the program runs on the caller's own host, not the home.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDir(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDir(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory, used only when the program runs on the caller's own host, not the home.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDir() {
+      copyOnWrite();
+      instance.clearDir();
+      return this;
+    }
+    /**
+     * <pre>
+     * The working directory, used only when the program runs on the caller's own host, not the home.
+     * </pre>
+     *
+     * <code>string dir = 6 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
+     * @param value The bytes for dir to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDirBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RunWithSecretRequest)
   }
   @java.lang.Override
@@ -1025,10 +1162,11 @@ public  final class RunWithSecretRequest extends
             "kind_",
             "inputs_",
             dev.agentmesh.gen.agentmesh.v1.SecretInput.class,
+            "dir_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u0208\u0002\u021a" +
-              "\u0003\u0208\u0004\u0208\u0005\u001b";
+              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0002\u0000\u0001\u0208\u0002\u021a" +
+              "\u0003\u0208\u0004\u0208\u0005\u001b\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

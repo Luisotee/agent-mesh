@@ -58,6 +58,7 @@ import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeService
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var hosts by remember(runtime.hostId) { mutableStateOf<List<KnowledgeHost>>(emptyList()) }
     var notes by remember(runtime.hostId) { mutableStateOf<List<KnowledgeNote>>(emptyList()) }
     var secrets by remember(runtime.hostId) { mutableStateOf<List<SecretInfo>>(emptyList()) }
+    var requests by remember(runtime.hostId) { mutableStateOf<List<SecretUseRequest>>(emptyList()) }
     var guidance by remember(runtime.hostId) { mutableStateOf<List<GuidanceNote>>(emptyList()) }
     var guidanceScope by remember { mutableStateOf<String?>(null) }
     var loaded by remember(runtime.hostId) { mutableStateOf(false) }
@@ -128,6 +130,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var secretsError by remember(runtime.hostId) { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Editing?>(null) }
+    val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<AgentAction.DeleteKnowledge?>(null) }
     LaunchedEffect(runtime.hostId, again) {
         try {
@@ -148,6 +151,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             // The secrets are the home's: a home that does not answer has none to list, and a failure of theirs shows in their group only.
             secretsError = ""
             secrets = emptyList()
+            requests = emptyList()
             if (k.status.reachable) {
                 try {
                     secrets = api.listSecrets()
@@ -155,6 +159,16 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                     throw e
                 } catch (e: Exception) {
                     secretsError = say(e)
+                }
+                // Pending approvals only exist on the home itself.
+                if (k.status.isHome) {
+                    try {
+                        requests = api.listSecretRequests()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A refusal (not the home after all) leaves no requests to show.
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -223,20 +237,46 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 if (secretsError.isNotEmpty()) item(key = "secrets-error") {
                     Text(secretsError, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
-                items(secrets, key = { "s:${it.name}" }) { s ->
-                    Entry(
-                        "knowledge-secret-${s.name}", s.name, s.about,
-                        listOfNotNull(
-                            s.kind,
-                            s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
-                            s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                            s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
-                        ),
-                        // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
-                        canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
-                        // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
-                        onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
+                if (status?.isHome == true && requests.isNotEmpty()) {
+                    item(key = "secretreq-head") { Header("Waiting for your approval (${requests.size})", false, "") {} }
+                }
+                items(requests.filter { status?.isHome == true }, key = { "sq:${it.id}" }) { q ->
+                    RequestEntry(
+                        "knowledge-secret-request-${q.id}", q,
+                        onApprove = { scope.launch { try { runtime.awaitApi().decideSecretUse(q.id); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                        onDecline = { scope.launch { try { runtime.awaitApi().decideSecretUse(q.id, decline = true); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
                     )
+                }
+                secrets.forEach { s ->
+                    item(key = "s:${s.name}") {
+                        Entry(
+                            "knowledge-secret-${s.name}", s.name, s.about,
+                            listOfNotNull(
+                                s.kind,
+                                s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
+                                s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                s.runOnNamesList.takeIf { it.isNotEmpty() }?.let { "also on ${it.joinToString(", ")}" },
+                                // A home viewer revokes pairs one by one below; anyone else sees the summary here.
+                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> "approved: ${g.program} on ${if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId}${if (g.dir.isNotEmpty()) " in ${g.dir}" else ""}" },
+                                s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
+                            ),
+                            // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
+                            canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
+                            // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
+                            onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
+                        )
+                    }
+                    if (status?.isHome == true && canAct) {
+                        s.grantsList.forEach { g ->
+                            val where = (if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) + (if (g.dir.isNotEmpty()) " in ${g.dir}" else " in a scratch directory")
+                            item(key = "s:${s.name}:g:${g.program}:${g.hostDaemonId}:${g.dir}") {
+                                GrantRow(
+                                    "knowledge-grant-${s.name}", "${g.program} on $where",
+                                    onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g.program, g.hostDaemonId, g.dir); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -275,6 +315,30 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
         if (onEdit != null && (canAct || editAlways)) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
         if (onPolicy != null) TextButton(onClick = onPolicy, Modifier.heightIn(min = 44.dp).testTag("$tag-policy")) { Text("Policy") }
         if (canAct && onDelete != null) TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
+    }
+}
+
+/** A pending secret use request on the home host: what asks, where, and Approve / Decline. */
+@Composable
+private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit, onDecline: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
+            val dir = if (q.dir.isNotEmpty()) q.dir else "a scratch directory"
+            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + " in $dir" + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
+            Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
+        TextButton(onClick = onDecline, Modifier.heightIn(min = 44.dp).testTag("$tag-decline")) { Text("Decline") }
+    }
+}
+
+/** One approved (program, host, dir) pair of a secret, with Revoke, on the home host. */
+@Composable
+private fun GrantRow(tag: String, label: String, onRevoke: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 32.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text("Approved: $label", Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onRevoke, Modifier.heightIn(min = 44.dp).testTag("$tag-revoke")) { Text("Revoke") }
     }
 }
 

@@ -32,6 +32,9 @@ public  final class SecretInfo extends
     boundTo_ = "";
     lastUsedBy_ = "";
     publicKey_ = "";
+    runOn_ = emptyProtobufList();
+    runOnNames_ = emptyProtobufList();
+    grants_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int NAME_FIELD_NUMBER = 1;
@@ -400,7 +403,7 @@ public  final class SecretInfo extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> allow_;
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -412,7 +415,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -424,7 +427,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -437,7 +440,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -459,7 +462,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -474,7 +477,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -488,7 +491,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -502,7 +505,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -512,7 +515,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+   * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
    * </pre>
    *
    * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1211,6 +1214,440 @@ public  final class SecretInfo extends
 
   }
 
+  public static final int RUN_ON_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> runOn_;
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @return A list containing the runOn.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getRunOnList() {
+    return runOn_;
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @return The count of runOn.
+   */
+  @java.lang.Override
+  public int getRunOnCount() {
+    return runOn_.size();
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param index The index of the element to return.
+   * @return The runOn at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getRunOn(int index) {
+    return runOn_.get(index);
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the runOn at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunOnBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        runOn_.get(index));
+  }
+  private void ensureRunOnIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        runOn_;  if (!tmp.isModifiable()) {
+      runOn_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param index The index to set the value at.
+   * @param value The runOn to set.
+   */
+  private void setRunOn(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnIsMutable();
+    runOn_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param value The runOn to add.
+   */
+  private void addRunOn(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnIsMutable();
+    runOn_.add(value);
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param values The runOn to add.
+   */
+  private void addAllRunOn(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureRunOnIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, runOn_);
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   */
+  private void clearRunOn() {
+    runOn_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+   * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+   * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+   * exact (program, host, dir) pairs in `grants`.
+   * </pre>
+   *
+   * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+   * @param value The bytes of the runOn to add.
+   */
+  private void addRunOnBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureRunOnIsMutable();
+    runOn_.add(value.toStringUtf8());
+  }
+
+  public static final int RUN_ON_NAMES_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> runOnNames_;
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @return A list containing the runOnNames.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getRunOnNamesList() {
+    return runOnNames_;
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @return The count of runOnNames.
+   */
+  @java.lang.Override
+  public int getRunOnNamesCount() {
+    return runOnNames_.size();
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param index The index of the element to return.
+   * @return The runOnNames at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getRunOnNames(int index) {
+    return runOnNames_.get(index);
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the runOnNames at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunOnNamesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        runOnNames_.get(index));
+  }
+  private void ensureRunOnNamesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        runOnNames_;  if (!tmp.isModifiable()) {
+      runOnNames_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param index The index to set the value at.
+   * @param value The runOnNames to set.
+   */
+  private void setRunOnNames(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnNamesIsMutable();
+    runOnNames_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param value The runOnNames to add.
+   */
+  private void addRunOnNames(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRunOnNamesIsMutable();
+    runOnNames_.add(value);
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param values The runOnNames to add.
+   */
+  private void addAllRunOnNames(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureRunOnNamesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, runOnNames_);
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   */
+  private void clearRunOnNames() {
+    runOnNames_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The names of the run_on hosts, for display (view only, filled by secretView).
+   * </pre>
+   *
+   * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+   * @param value The bytes of the runOnNames to add.
+   */
+  private void addRunOnNamesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureRunOnNamesIsMutable();
+    runOnNames_.add(value.toStringUtf8());
+  }
+
+  public static final int GRANTS_FIELD_NUMBER = 20;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretGrant> grants_;
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretGrant> getGrantsList() {
+    return grants_;
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrantOrBuilder> 
+      getGrantsOrBuilderList() {
+    return grants_;
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public int getGrantsCount() {
+    return grants_.size();
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.SecretGrant getGrants(int index) {
+    return grants_.get(index);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.SecretGrantOrBuilder getGrantsOrBuilder(
+      int index) {
+    return grants_.get(index);
+  }
+  private void ensureGrantsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SecretGrant> tmp = grants_;
+    if (!tmp.isModifiable()) {
+      grants_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void setGrants(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addGrants(dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.add(value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addGrants(
+      int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGrantsIsMutable();
+    grants_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void addAllGrants(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrant> values) {
+    ensureGrantsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, grants_);
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void clearGrants() {
+    grants_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+   * a program in `allow` alone runs on the home host only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+   */
+  private void removeGrants(int index) {
+    ensureGrantsIsMutable();
+    grants_.remove(index);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SecretInfo parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1683,7 +2120,7 @@ public  final class SecretInfo extends
 
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1697,7 +2134,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1709,7 +2146,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1722,7 +2159,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1736,7 +2173,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1752,7 +2189,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1767,7 +2204,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1782,7 +2219,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -1795,7 +2232,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The absolute paths of the programs on the home host that may be run with it. None: nothing may.
+     * The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
      * </pre>
      *
      * <code>repeated string allow = 6 [json_name = "allow"];</code>
@@ -2510,6 +2947,451 @@ public  final class SecretInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @return A list containing the runOn.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getRunOnList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRunOnList());
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @return The count of runOn.
+     */
+    @java.lang.Override
+    public int getRunOnCount() {
+      return instance.getRunOnCount();
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param index The index of the element to return.
+     * @return The runOn at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getRunOn(int index) {
+      return instance.getRunOn(index);
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the runOn at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunOnBytes(int index) {
+      return instance.getRunOnBytes(index);
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param index The index to set the value at.
+     * @param value The runOn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunOn(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setRunOn(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param value The runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOn(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addRunOn(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param values The runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllRunOn(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllRunOn(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunOn() {
+      copyOnWrite();
+      instance.clearRunOn();
+      return this;
+    }
+    /**
+     * <pre>
+     * Peer daemon ids of owned host links where the allowed programs may also run with this secret (the value is
+     * released there per run, sealed to a one-run key; empty means the home host only). Never a lease.
+     * The user's own broad policy (`mesh secret policy --run-on`). Approvals no longer write it: they grant
+     * exact (program, host, dir) pairs in `grants`.
+     * </pre>
+     *
+     * <code>repeated string run_on = 18 [json_name = "runOn"];</code>
+     * @param value The bytes of the runOn to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOnBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addRunOnBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @return A list containing the runOnNames.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getRunOnNamesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRunOnNamesList());
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @return The count of runOnNames.
+     */
+    @java.lang.Override
+    public int getRunOnNamesCount() {
+      return instance.getRunOnNamesCount();
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param index The index of the element to return.
+     * @return The runOnNames at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getRunOnNames(int index) {
+      return instance.getRunOnNames(index);
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the runOnNames at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunOnNamesBytes(int index) {
+      return instance.getRunOnNamesBytes(index);
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param index The index to set the value at.
+     * @param value The runOnNames to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunOnNames(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setRunOnNames(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param value The runOnNames to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOnNames(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addRunOnNames(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param values The runOnNames to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllRunOnNames(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllRunOnNames(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunOnNames() {
+      copyOnWrite();
+      instance.clearRunOnNames();
+      return this;
+    }
+    /**
+     * <pre>
+     * The names of the run_on hosts, for display (view only, filled by secretView).
+     * </pre>
+     *
+     * <code>repeated string run_on_names = 19 [json_name = "runOnNames"];</code>
+     * @param value The bytes of the runOnNames to add.
+     * @return This builder for chaining.
+     */
+    public Builder addRunOnNamesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addRunOnNamesBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretGrant> getGrantsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getGrantsList());
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public int getGrantsCount() {
+      return instance.getGrantsCount();
+    }/**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.SecretGrant getGrants(int index) {
+      return instance.getGrants(index);
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder setGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.setGrants(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder setGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGrants(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.addGrants(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant value) {
+      copyOnWrite();
+      instance.addGrants(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGrants(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addGrants(
+        int index, dev.agentmesh.gen.agentmesh.v1.SecretGrant.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGrants(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder addAllGrants(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SecretGrant> values) {
+      copyOnWrite();
+      instance.addAllGrants(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder clearGrants() {
+      copyOnWrite();
+      instance.clearGrants();
+      return this;
+    }
+    /**
+     * <pre>
+     * Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
+     * a program in `allow` alone runs on the home host only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
+     */
+    public Builder removeGrants(int index) {
+      copyOnWrite();
+      instance.removeGrants(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SecretInfo)
   }
   @java.lang.Override
@@ -2544,12 +3426,16 @@ public  final class SecretInfo extends
             "lastUsedBy_",
             "size_",
             "publicKey_",
+            "runOn_",
+            "runOnNames_",
+            "grants_",
+            dev.agentmesh.gen.agentmesh.v1.SecretGrant.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0006\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u021a\b\u0208\t\u0208\n\u0208" +
               "\u000b\u0208\f\u0007\r\u1009\u0000\u000e\u1009\u0001\u000f\u0208\u0010\u0004\u0011" +
-              "\u0208";
+              "\u0208\u0012\u021a\u0013\u021a\u0014\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

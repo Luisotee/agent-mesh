@@ -1,6 +1,6 @@
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listGuidance, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
+import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, decideSecretUse, listGuidance, listKnowledge, listSecrets, revokeSecretGrant, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
@@ -14,7 +14,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import { KnowledgeOwner, type KnowledgeHost, type KnowledgeNote, type KnowledgeService, type KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
-import type { SecretInfo } from '@/gen/agentmesh/v1/secrets_pb'
+import type { SecretInfo, SecretUseRequest } from '@/gen/agentmesh/v1/secrets_pb'
 import type { HostRuntime } from '@/model'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -60,6 +60,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
   const [hosts, setHosts] = useState<KnowledgeHost[]>([])
   const [notes, setNotes] = useState<KnowledgeNote[]>([])
   const [secrets, setSecrets] = useState<SecretInfo[]>([])
+  const [requests, setRequests] = useState<SecretUseRequest[]>([])
   const [secretsError, setSecretsError] = useState('')
   const [topics, setTopics] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -86,10 +87,14 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
         // Its failure belongs to the Secrets group alone: the hosts and notes stay editable.
         setSecretsError('')
         try {
-          setSecrets(k.status?.reachable ? (await listSecrets(host.client)).secrets : [])
+          const s = k.status?.reachable ? await listSecrets(host.client) : undefined
+          if (!alive) return
+          setSecrets(s?.secrets ?? [])
+          setRequests(s?.requests ?? [])
         } catch (e) {
           if (!alive) return
           setSecrets([])
+          setRequests([])
           setSecretsError(say(e))
         }
       } catch (e) {
@@ -183,8 +188,20 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                     <Chip>{s.kind}</Chip>
                     {s.sshHost && <Chip>{`${s.kind === 'sudo' ? 'sudo on' : 'ssh to'} ${s.sshHost}${s.sshConfirmed ? '' : ': confirm again'}`}</Chip>}
                     {s.allow.length > 0 && <Chip>{s.allow.join(', ')}</Chip>}
+                    {s.runOnNames.length > 0 && <Chip>also on {s.runOnNames.join(', ')}</Chip>}
+                    {!(status?.isHome && !readOnly) && s.grants.length > 0 && <Chip>approved: {s.grants.map((g) => `${g.program} on ${g.hostName || g.hostDaemonId}${g.dir ? ` in ${g.dir}` : ''}`).join('; ')}</Chip>}
                     {s.fingerprint && <Chip>{s.fingerprint}</Chip>}
                   </Chips>
+                  {status?.isHome && !readOnly && s.grants.length > 0 && (
+                    <ul className="mt-1 space-y-1">
+                      {s.grants.map((g) => (
+                        <li key={`${g.program} ${g.hostDaemonId} ${g.dir}`} className="flex items-center gap-2" data-testid={`knowledge-grant-${s.name}-${g.program}`}>
+                          <span className="min-w-0 flex-1 truncate">Approved: {g.program} on {g.hostName || g.hostDaemonId}{g.dir ? ` in ${g.dir}` : ' in a scratch directory'}</span>
+                          <Button size="sm" variant="ghost" aria-label={`Revoke ${s.name} for ${g.program} on ${g.hostName || g.hostDaemonId}`} onClick={async () => { await revokeSecretGrant(host.client, { name: s.name, program: g.program, hostDaemonId: g.hostDaemonId, dir: g.dir }); reload() }}>Revoke</Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {s.lastUsedAt && <p className="mt-1 text-muted-foreground">Last used {when(s.lastUsedAt)}{s.lastUsedBy && ` by ${s.lastUsedBy}`}</p>}
                 </div>
                 {!readOnly && (
@@ -203,6 +220,24 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
               </li>
             ))}
           </Group>
+          {status?.isHome && requests.length > 0 && (
+            <Group title="Waiting for your approval" count={requests.length}>
+              {requests.map((q) => (
+                <li key={q.id} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-secret-request-${q.id}`}>
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="text-[13px] font-medium">{q.name}: {q.program}</p>
+                    <p className="text-muted-foreground">{q.by}{q.hostName ? ` on ${q.hostName}` : ''}{q.dir ? ` in ${q.dir}` : ' in a scratch directory'}{q.injectAs ? ` as ${q.injectAs}` : ''} — {q.why}</p>
+                  </div>
+                  {!readOnly && (
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="ghost" aria-label={`Approve ${q.name} for ${q.program}`} onClick={async () => { await decideSecretUse(host.client, { id: q.id }); reload() }}>Approve</Button>
+                      <Button size="sm" variant="ghost" aria-label={`Decline ${q.name} for ${q.program}`} onClick={async () => { await decideSecretUse(host.client, { id: q.id, decline: true }); reload() }}>Decline</Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </Group>
+          )}
         </>
       )}
       {edit?.kind === 'host' && <HostForm host={host} initial={edit.host} onClose={() => setEdit(undefined)} onSaved={reload} />}
@@ -470,6 +505,7 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
   const [allow, setAllow] = useState(secret.allow.join('\n'))
   const [env, setEnv] = useState(secret.env.join('\n'))
   const [injectAs, setInjectAs] = useState(secret.injectAs)
+  const [runOn, setRunOn] = useState(secret.runOn.join('\n'))
   const [reconfirm, setReconfirm] = useState(false)
   const [kinds, setKinds] = useState(secret.kinds.join(', '))
   // An ssh key and a sudo password are confirmed for a host instead of programs.
@@ -481,7 +517,7 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
       onClose={onClose}
       valid
       save={async () => {
-        await setSecretPolicy(host.client, { name: secret.name, about: about.trim(), allow: lines(allow), env: lines(env), injectAs: injectAs.trim(), sshHost: reconfirm ? secret.sshHost : '', kinds: splitKinds(kinds) })
+        await setSecretPolicy(host.client, { name: secret.name, about: about.trim(), allow: lines(allow), env: lines(env), injectAs: injectAs.trim(), runOn: lines(runOn), sshHost: reconfirm ? secret.sshHost : '', kinds: splitKinds(kinds) })
         onSaved()
       }}
     >
@@ -508,6 +544,9 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
           </Field>
           <Field label="Other environment" hint="One NAME=value per line; not secret.">
             <Textarea className="font-mono" value={env} onChange={(e) => setEnv(e.target.value)} />
+          </Field>
+          <Field label="Hosts it may also run on" hint="One owned host link per line (device id or name, as `mesh host list` shows); empty means the home host only. The program runs in the current directory there.">
+            <Textarea className="font-mono" value={runOn} onChange={(e) => setRunOn(e.target.value)} />
           </Field>
         </>
       )}

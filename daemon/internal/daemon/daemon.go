@@ -220,11 +220,13 @@ type Daemon struct {
 	breakGlassOpMu  sync.Mutex     // one break-glass add or remove at a time (breakglass.go)
 	breakGlassSetMu sync.Mutex     // on the home: one authorized_keys edit at a time (breakglass.go)
 	scans           scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
-	bugMu           sync.Mutex     // one bug report at a time (bugs.go)
-	recMu           sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)
-	recBusy         sync.Map       // recording id -> true: a worker transcribes it (recordings.go)
-	recAgain        sync.Map       // recording id -> true: a kick came while the worker ran
-	reopenMu        sync.Mutex     // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
+	secretReqMu     sync.Mutex     // the pending secret use requests on the home, in memory only (secrets_local.go)
+	secretReqs      map[string]*secretUseReq
+	bugMu           sync.Mutex // one bug report at a time (bugs.go)
+	recMu           sync.Mutex // a recording's meta.json and its segments' files (recordings.go)
+	recBusy         sync.Map   // recording id -> true: a worker transcribes it (recordings.go)
+	recAgain        sync.Map   // recording id -> true: a kick came while the worker ran
+	reopenMu        sync.Mutex // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
 	reopened        map[string]reopenedAnswer
 	bugLoginMu      sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
 	bugLoginV       string

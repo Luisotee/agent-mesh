@@ -811,6 +811,29 @@ public interface MeshServiceClientInterface {
   public suspend fun runWithSecret(headers: Headers = emptyMap()): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse>
 
   /**
+   *  Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
+   */
+  public suspend fun releaseSecret(request: ReleaseSecretRequest, headers: Headers = emptyMap()): ResponseMessage<ReleaseSecretResponse>
+
+  /**
+   *  Ask the user to allow a program, on a host, in a directory, to use a secret.
+   */
+  public suspend fun requestSecretUse(request: RequestSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<RequestSecretUseResponse>
+
+  /**
+   *  Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+   *  device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+   */
+  public suspend fun decideSecretUse(request: DecideSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<DecideSecretUseResponse>
+
+  /**
+   *  Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+   *  drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+   *  drop a pair whose program was never in allow.
+   */
+  public suspend fun revokeSecretGrant(request: RevokeSecretGrantRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeSecretGrantResponse>
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

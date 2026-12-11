@@ -229,11 +229,12 @@ func SecretGlobs(env map[string]string) []string {
 
 // SecretGlobsOf is SecretGlobs for a state dir (nil unless it is an absolute path).
 func SecretGlobsOf(dir string) []string {
+	out := []string{"/proc/*/environ"}
 	if !filepath.IsAbs(dir) {
-		return nil
+		return out
 	}
 	p := statedir.Paths{Dir: dir}
-	out := []string{p.AgentToken("*")}
+	out = append(out, p.AgentToken("*"))
 	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
 		out = append(out, statedir.Paths{Dir: real}.AgentToken("*"))
 	}

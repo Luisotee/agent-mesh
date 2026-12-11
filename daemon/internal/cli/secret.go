@@ -207,7 +207,7 @@ func SecretRun(env Env, state string, args []string) int {
 	var inputs inputsFlag
 	fs.Var(&inputs, "input", "a file to write into the program's input directory (paths in AGENT_MESH_INPUTS), by its base name (repeatable)")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment, in a scratch directory, with any --input files in an in/ directory under it (neither its HOME nor its working directory), their paths in AGENT_MESH_INPUTS; its output comes back with the value hidden.")
+		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> [--input <path>]... -- <absolute path of a program the secret allows> [args]\nThe program runs on this host, in the current directory, when the secret allows this host (see `mesh secret request`); else it runs on the home host in a scratch directory, with any --input files in an in/ directory under it (neither its HOME nor its working directory), their paths in AGENT_MESH_INPUTS; its output comes back with the value hidden.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, own, env); done {
@@ -234,6 +234,9 @@ func SecretRun(env Env, state string, args []string) int {
 		return ExitError
 	}
 	req := &v1.RunWithSecretRequest{Name: *name, Argv: prog}
+	if wd, werr := os.Getwd(); werr == nil && wd != "" {
+		req.Dir = wd
+	}
 	if len(inputs) > secretInputsCount {
 		fmt.Fprintf(env.Stderr, "mesh secret run: at most %d --input files, not %d\n", secretInputsCount, len(inputs))
 		return ExitUsage

@@ -27,6 +27,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -258,7 +259,9 @@ func boundTo(h *v1.KnowledgeHost) string {
 }
 
 // secretView is a secret's metadata as an RPC shows it: whether an ssh key is still confirmed for its host is read
-// from the host's entry now.
+// from the host's entry now, and the run_on and grant host names are filled in (an id no longer found shows as
+// "<id> (gone)").
+
 func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 	out := proto.Clone(info).(*v1.SecretInfo)
 	if info.SshHost != "" {
@@ -270,7 +273,37 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 			out.SshConfirmed = named == info.Name && boundTo(h) == info.BoundTo
 		}
 	}
+	out.RunOnNames = runOnNames(r, out.RunOn)
+	if len(out.Grants) > 0 {
+		names := runOnNames(r, grantHosts(out.Grants))
+		for i, g := range out.Grants {
+			if i < len(names) {
+				g.HostName = names[i]
+			}
+		}
+	}
 	return out
+}
+
+// secretViewHome is secretView with the home's own grants named: a grant for the home's own daemon id runs on
+// the home itself, never through run_on, so it shows the home's name instead of "<id> (gone)".
+func (d *Daemon) secretViewHome(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
+	out := secretView(r, info)
+	for _, g := range out.Grants {
+		if g.GetHostDaemonId() == d.daemonID {
+			g.HostName = d.hostName + " (the home itself)"
+		}
+	}
+	return out
+}
+
+// grantHosts is the peer daemon ids of the grants, in order, for runOnNames.
+func grantHosts(grants []*v1.SecretGrant) []string {
+	ids := make([]string, 0, len(grants))
+	for _, g := range grants {
+		ids = append(ids, g.GetHostDaemonId())
+	}
+	return ids
 }
 
 // secretCaller is knowledgeCaller for the secrets, and who the call is for in the home's record.
@@ -288,17 +321,25 @@ func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, f
 	return who, nil
 }
 
-// ListSecrets lists the secrets' metadata, here when this host is the home, else at the home.
+// ListSecrets lists the secrets' metadata: here when this host is the home, else at the home. A device behind a
+// linked owned host is forwarded with its name (forwarded_device), which the home trusts an owned link for and
+// nothing else. Pending requests are filled for a full device only: agents, leases and read-only devices never see
+// them on either end. Expired requests are never listed.
 func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error) {
 	r := d.store.Read(ctx)
 	who, err := d.secretCaller(ctx, r, false, req.Msg.Kind, "")
 	if err != nil {
 		return nil, err
 	}
+	a := auth.ActorFrom(ctx)
 	name := strings.TrimSpace(req.Msg.Name)
 	var out *v1.ListSecretsResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(&v1.ListSecretsRequest{Name: name, Kind: who.kind}))
+		fwd := &v1.ListSecretsRequest{Name: name, Kind: who.kind}
+		if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
+			fwd.ForwardedDevice = a.Name
+		}
+		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(fwd))
 		if err != nil {
 			return err
 		}
@@ -311,6 +352,21 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	if forwarded {
 		return connect.NewResponse(out), nil
 	}
+	// The home: a host link that forwards names the device it checked; anything else from a host is the host itself.
+	forwardedDevice := strings.TrimSpace(req.Msg.ForwardedDevice)
+	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+		if forwardedDevice != "" {
+			owned, _, _, perr := r.HostPeer(a.Id)
+			if perr != nil || !owned {
+				return nil, denied("host %s is not marked as owned, so it may not forward its device's secrets", a.Name)
+			}
+		} else {
+			forwardedDevice = ""
+		}
+	} else if forwardedDevice != "" {
+		// Only a linked host's meshd sets it; a direct caller never does.
+		return nil, denied("only a linked host's meshd forwards a device's secrets")
+	}
 	infos, err := r.ListSecretInfos()
 	if err != nil {
 		return nil, err
@@ -318,11 +374,45 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	out = &v1.ListSecretsResponse{}
 	for _, i := range infos {
 		if (name == "" || i.Name == name) && kindAllowed(i.Kinds, who.kind) {
-			out.Secrets = append(out.Secrets, secretView(r, i))
+			out.Secrets = append(out.Secrets, d.secretViewHome(r, i))
 		}
 	}
 	if name != "" && len(out.Secrets) == 0 {
 		return nil, notFound("no secret %q (`mesh secret list`)", name)
+	}
+	// Pending requests: a full device of the home, or the forwarded device an owned link checked.
+	showRequests := forwardedDevice != ""
+	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE {
+		if local, _, lerr := d.knowledgeHome(r); lerr == nil && local {
+			showRequests = true
+		}
+	}
+	if showRequests {
+		d.secretReqMu.Lock()
+		var expired []string
+		now := d.now()
+		for _, q := range d.secretReqs {
+			if now.Sub(q.at) > secretReqKeep {
+				expired = append(expired, q.id)
+				continue
+			}
+			if name != "" && q.name != name {
+				continue
+			}
+			out.Requests = append(out.Requests, &v1.SecretUseRequest{Id: q.id, Name: q.name,
+				Program: q.program, InjectAs: q.injectAs, Dir: q.dir, Why: q.why, By: q.by,
+				HostName: q.hostName, At: tsOf(q.at)})
+		}
+		for _, id := range expired {
+			delete(d.secretReqs, id)
+		}
+		d.secretReqMu.Unlock()
+		for _, id := range expired {
+			if _, rerr := d.record(ctx, "", notice.Resolved(secretReqTagPref+id,
+				"Secret request expired", "it was not approved in time")); rerr != nil {
+				d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
+			}
+		}
 	}
 	return connect.NewResponse(out), nil
 }
@@ -513,7 +603,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			// A replacement keeps what the user said may use it, unless it is another kind of secret, or another ssh
 			// key (the confirmation was for the old one).
 			if old.Kind == kind {
-				info.Env, info.InjectAs, info.Allow, info.Kinds = old.Env, old.InjectAs, old.Allow, old.Kinds
+				info.Env, info.InjectAs, info.Allow, info.Kinds, info.RunOn, info.Grants = old.Env, old.InjectAs, old.Allow, old.Kinds, old.RunOn, old.Grants
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
 				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home. It
 				// keeps the host it was for, unbound, so an app can offer to confirm it again in one step.
@@ -566,7 +656,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 	if err != nil {
 		return nil, err
 	}
-	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
 	return connect.NewResponse(out), nil
 }
 
@@ -684,6 +774,10 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 	if err := checkLine("about", m.About, 255); err != nil {
 		return nil, err
 	}
+	runOn, err := resolveRunOn(d.store.Read(ctx), m.RunOn)
+	if err != nil {
+		return nil, err
+	}
 	out := &v1.SetSecretPolicyResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetSecretPolicyProcedure, out, func(t *store.Tx) error {
 		info, err := t.Reader.GetSecretInfo(name)
@@ -699,11 +793,45 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		if info.Kind == "sudo" && (len(allow) > 0 || inject != "" || len(env) > 0) {
 			return invalid("a sudo password is used by `mesh ssh --sudo` on the host it is confirmed for: it has no programs, variables or inject_as")
 		}
+		if (info.Kind == "ssh_key" || info.Kind == "sudo") && (len(runOn) > 0 || len(m.RunOn) > 0) {
+			return invalid("an ssh key or a sudo password is used on the home host only: it has no run_on")
+		}
 		if (info.Kind == "ssh_key" || info.Kind == "sudo") && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
 			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds
 		}
-		info.Allow, info.Env, info.InjectAs, info.Kinds = allow, env, inject, kinds
+		// Policy edits drop grants the new policy no longer covers: a grant whose program was removed from
+		// allow (when it was there) or whose host left run_on. Grants whose program was never in allow stay:
+		// they can only go explicitly (`RevokeSecretGrant`). Home grants (the home's own daemon id) never run
+		// through run_on, so only a removed program drops them.
+		oldAllow, oldRunOn := append([]string(nil), info.Allow...), append([]string(nil), info.RunOn...)
+		info.Allow, info.Env, info.InjectAs, info.Kinds, info.RunOn = allow, env, inject, kinds, runOn
+		if len(info.Grants) > 0 {
+			var removedPrograms, removedHosts []string
+			for _, pr := range oldAllow {
+				if !secretContains(allow, pr) {
+					removedPrograms = append(removedPrograms, pr)
+				}
+			}
+			for _, h := range oldRunOn {
+				if !secretContains(runOn, h) {
+					removedHosts = append(removedHosts, h)
+				}
+			}
+			if len(removedPrograms) > 0 || len(removedHosts) > 0 {
+				kept := make([]*v1.SecretGrant, 0, len(info.Grants))
+				for _, g := range info.Grants {
+					if secretContains(removedPrograms, g.GetProgram()) {
+						continue
+					}
+					if g.GetHostDaemonId() != d.daemonID && secretContains(removedHosts, g.GetHostDaemonId()) {
+						continue
+					}
+					kept = append(kept, g)
+				}
+				info.Grants = kept
+			}
+		}
 		if m.About != "" {
 			info.About = strings.TrimSpace(m.About)
 		}
@@ -745,7 +873,7 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 	if err != nil {
 		return nil, err
 	}
-	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
 	d.breakGlassReconcileSoon() // a key confirmed for another host, or its kinds changed: its break-glass lines come off
 	return connect.NewResponse(out), nil
 }

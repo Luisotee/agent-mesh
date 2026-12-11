@@ -1829,6 +1829,52 @@ service MeshService {
     };
   }
 
+  // Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd).
+  rpc ReleaseSecret(ReleaseSecretRequest) returns (ReleaseSecretResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      cli: "secret-release"
+      summary: "Release a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd)"
+    };
+  }
+
+  // Ask the user to allow a program, on a host, in a directory, to use a secret.
+  rpc RequestSecretUse(RequestSecretUseRequest) returns (RequestSecretUseResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "secret-request"
+      summary: "Ask the user to allow a program on a host in a directory to use a secret"
+    };
+  }
+
+  // Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
+  // device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+  rpc DecideSecretUse(DecideSecretUseRequest) returns (DecideSecretUseResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "secret-approve"
+      summary: "Approve or decline a pending secret use request"
+    };
+  }
+
+  // Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+  // drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+  // drop a pair whose program was never in allow.
+  rpc RevokeSecretGrant(RevokeSecretGrantRequest) returns (RevokeSecretGrantResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "secret-revoke"
+      summary: "Revoke an approved program/host/directory pair for a secret (on the home host)"
+    };
+  }
+
   // Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
   // `mesh ssh` still gets in when the home or its relay is down.
   rpc AddBreakGlass(AddBreakGlassRequest) returns (AddBreakGlassResponse) {

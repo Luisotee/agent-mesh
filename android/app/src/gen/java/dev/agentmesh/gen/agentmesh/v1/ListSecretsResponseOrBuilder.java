@@ -23,4 +23,30 @@ public interface ListSecretsResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.SecretInfo secrets = 1 [json_name = "secrets"];</code>
    */
   int getSecretsCount();
+
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.SecretUseRequest> 
+      getRequestsList();
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.SecretUseRequest getRequests(int index);
+  /**
+   * <pre>
+   * The pending use requests, filled only for a device of the home host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SecretUseRequest requests = 2 [json_name = "requests"];</code>
+   */
+  int getRequestsCount();
 }

@@ -72,6 +72,13 @@ func Class(kind string) string {
 // Waiting reports whether the notice asks something of the user (a plan, a question, a prompt).
 func (n *Notice) Waiting() bool { return n.Kind == Input || n.Kind == Plan || n.Kind == Question }
 
+// Resolved replaces a pending notice that carries the same tag: the apps keep one
+// entry per tag, so recording this clears the pending one from the user's view.
+// It never notifies and is never for the user: it is history for the Activity list.
+func Resolved(tag, title, body string) *Notice {
+	return &Notice{Kind: Notify, Title: title, Body: body, Tab: TabOverview, Tag: tag}
+}
+
 const (
 	maxBody = 200
 	maxScan = 4000
