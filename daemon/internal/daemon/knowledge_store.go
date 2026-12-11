@@ -336,6 +336,9 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 			return kcaller{}, denied("only the user and the setup agent change what is the user's alone (secrets, secret policy, who owns a host): ask the user")
 		}
 		d.markTold(r, me)
+		if err := d.markStoreRead(r, me); err != nil { // what it reads or signs with from here on keeps it off free models
+			return kcaller{}, err
+		}
 		return kcaller{kind: me.Kind, name: me.Name, author: d.authorOfAgent(r, me)}, nil
 	}
 	return kcaller{}, denied("%s may not use the knowledge store", a.Class)

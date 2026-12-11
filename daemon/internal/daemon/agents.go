@@ -1979,6 +1979,9 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, toldKey(a.Id)); err != nil {
 			return err
 		}
+		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, storeReadKey(a.Id)); err != nil {
+			return err
+		}
 		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, browserMetaKey(a.Id)); err != nil {
 			return err
 		}

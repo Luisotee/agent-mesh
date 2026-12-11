@@ -627,6 +627,9 @@ func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHost
 		if a.Bridge || !d.storeTold(r, a) {
 			return nil, denied("only a device, or a root told of the user's knowledge store, may list paired hosts")
 		}
+		if err := d.markStoreRead(r, a); err != nil { // the hosts' names and routes are the user's server facts
+			return nil, err
+		}
 	} else if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
 		return nil, denied("only a device, or a root told of the user's knowledge store, may list paired hosts")
 	}
