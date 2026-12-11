@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -368,8 +369,8 @@ func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
 // knowledgeHint tells an agent where the user's servers and notes are.
 const knowledgeHint = "The user's servers and notes are in agent-mesh's knowledge store: `mesh knowledge` reads them (`mesh knowledge host <name>` one host). Read it when your task touches a server; never copy what it says into a message, a PR, a file of the repo or another agent's prompt."
 
-// knowledgeBriefLines are the root's brief lines for the same, so a root after a reset still knows.
-func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
+// knowledgeBriefLines are the brief's lines for the same, so an agent after a reset still knows.
+func (d *Daemon) knowledgeBriefLines(ctx context.Context, r store.Reader, root *v1.Agent) []string {
 	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record a lasting preference the user states with `mesh guidance set --scope all --append --body \"…\"` plainly, keeping their hedges and meaning (how they work only: one for a single kind of job goes in `--scope topic:<name>`, a project fact in `--scope repo` or `group:<name>`), or in the setting that holds it, never in your CLI's own memory (only it reads that; Claude Code's memory prompt does not apply here)"}
 	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
 		out = append(out, "tools: "+line)
@@ -377,6 +378,24 @@ func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)
 		out = append(out, "user's knowledge: "+knowledgeHint)
+	}
+	if d.knowledgeHolder(r, root) {
+		sctx, cancel := context.WithTimeout(ctx, guidanceWait)
+		defer cancel()
+		if infos, where, ok := d.storedSecrets(sctx, r, root.Kind); ok && len(infos) > 0 {
+			d.markTold(r, root)
+			const shown = 3
+			var names []string
+			for i, s := range infos {
+				if i == shown {
+					names = append(names, fmt.Sprintf("… and %d more", len(infos)-shown))
+					break
+				}
+				names = append(names, s.Name+" ("+s.Kind+")")
+			}
+			out = append(out, fmt.Sprintf("user's stored secrets: %d stored on %s (%s; `mesh secret list` shows each one's purpose — a value never reaches you, so check here before deciding a credential is missing; use one with `mesh secret run <name> -- /absolute/program ...`)",
+				len(infos), where, strings.Join(names, ", ")))
+		}
 	}
 	return out
 }

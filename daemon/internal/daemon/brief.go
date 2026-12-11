@@ -166,13 +166,14 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	}
 	out = append(out, "policy (tiers, reviewers, rounds, reserve): `mesh settings`")
 	if me != nil {
-		out = append(out, d.knowledgeBriefLines(r, me)...) // the user's guidance and, if this agent may see it, their knowledge store
+		out = append(out, d.knowledgeBriefLines(ctx, r, me)...) // the user's guidance and, if this agent may see it, their knowledge store
 	}
 	if isRoot {
 		out = append(out, d.modeLine(r, run.Id)...)
 		out = append(out, d.paceLines(ctx)...)
 		out = append(out, d.pickLines(ctx, r, run.Id)...)
 		out = append(out, d.routingFacts(r)...)
+		out = append(out, d.exclusiveHeldLines(r)...)
 		out = append(out, d.profileLines(r)...)
 		out = append(out, d.reviewerRecord(r)...)
 	} else { // a worker's (or a device's view of one) brief names the mode in one line; the root gets what it means above
@@ -460,10 +461,14 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 	return out
 }
 
-// routingFacts are the host's own facts the root weighs when it routes (settings, not protocol): each CLI's plan
-// (`plans.<cli>`, the ones set) and a line on each model the tiers name (`models.strengths`).
+// routingFacts are the host's own facts the root weighs when it routes (settings, not protocol): which agent CLIs
+// this host can launch at all, each CLI's plan (`plans.<cli>`, the ones set) and a line on each model the tiers name
+// (`models.strengths`).
 func (d *Daemon) routingFacts(r store.Reader) []string {
 	var out []string
+	if line := d.installedCLIsLine(); line != "" {
+		out = append(out, line)
+	}
 	for _, k := range settings.PlanKinds {
 		if v, err := d.Setting(r, "plans."+k); err == nil {
 			if s, _ := v.(string); strings.TrimSpace(s) != "" {
@@ -522,6 +527,55 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 		out = append(out, strengths...)
 	}
 	return out
+}
+
+// installedCLIsLine is the brief's one line on which agent CLIs this host can launch, and which of the four has no
+// binary here (a pick naming a missing CLI is skipped, with a notice at spawn; the root saying so here stops it
+// deciding the CLI — or the plan behind it — is broken). Bounded by the four kinds.
+func (d *Daemon) installedCLIsLine() string {
+	installed := d.installedCLIs()
+	here := map[string]bool{}
+	for _, k := range installed {
+		here[k] = true
+	}
+	var missing []string
+	for _, k := range settings.PlanKinds {
+		if !here[k] {
+			missing = append(missing, k)
+		}
+	}
+	if len(installed) == 0 {
+		return "no agent CLI binary found on this host (claude, agy, opencode, copilot): no agent can be started here"
+	}
+	line := "agent CLIs installed on this host: " + strings.Join(installed, ", ")
+	if len(missing) > 0 {
+		line += " (no " + strings.Join(missing, ", ") + " binary here: a pick naming one is skipped)"
+	}
+	return line
+}
+
+// exclusiveHeldLines is the brief's line on the shared MCP servers (`claude.mcp_exclusive`, e.g. the browser) a live
+// agent holds now, and who holds each: only when one is held, names only, the rest behind `mesh tools servers`.
+func (d *Daemon) exclusiveHeldLines(r store.Reader) []string {
+	holders, err := d.exclusiveHolders(r, "")
+	if err != nil || len(holders) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(holders))
+	for n := range holders {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	const shown = 4
+	var parts []string
+	for i, n := range names {
+		if i == shown {
+			parts = append(parts, fmt.Sprintf("… and %d more", len(names)-shown))
+			break
+		}
+		parts = append(parts, n+" held by "+holders[n].Name)
+	}
+	return []string{"exclusive MCP server(s) held now: " + strings.Join(parts, "; ") + " (`mesh tools servers` lists them)"}
 }
 
 // profileLines is the brief's list of the host's own and plugins' profiles (the tiers are its ORCHESTRATE table):
