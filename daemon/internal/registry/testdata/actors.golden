@@ -359,6 +359,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RevertKnowledge
   /agentmesh.v1.MeshService/RevokeDevice
   /agentmesh.v1.MeshService/RevokeLease
+  /agentmesh.v1.MeshService/RevokeSecretGrant
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent

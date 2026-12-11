@@ -247,20 +247,36 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                         onDecline = { scope.launch { try { runtime.awaitApi().decideSecretUse(q.id, decline = true); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
                     )
                 }
-                items(secrets, key = { "s:${it.name}" }) { s ->
-                    Entry(
-                        "knowledge-secret-${s.name}", s.name, s.about,
-                        listOfNotNull(
-                            s.kind,
-                            s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
-                            s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                            s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
-                        ),
-                        // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
-                        canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
-                        // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
-                        onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
-                    )
+                secrets.forEach { s ->
+                    item(key = "s:${s.name}") {
+                        Entry(
+                            "knowledge-secret-${s.name}", s.name, s.about,
+                            listOfNotNull(
+                                s.kind,
+                                s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
+                                s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                s.runOnNamesList.takeIf { it.isNotEmpty() }?.let { "also on ${it.joinToString(", ")}" },
+                                // A home viewer revokes pairs one by one below; anyone else sees the summary here.
+                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> "approved: ${g.program} on ${if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId}${if (g.dir.isNotEmpty()) " in ${g.dir}" else ""}" },
+                                s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
+                            ),
+                            // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
+                            canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
+                            // What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail.
+                            onPolicy = if (canAct && status?.isHome == true) ({ editing = Editing.Policy(s) }) else null,
+                        )
+                    }
+                    if (status?.isHome == true && canAct) {
+                        s.grantsList.forEach { g ->
+                            val where = (if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) + (if (g.dir.isNotEmpty()) " in ${g.dir}" else " in a scratch directory")
+                            item(key = "s:${s.name}:g:${g.program}:${g.hostDaemonId}:${g.dir}") {
+                                GrantRow(
+                                    "knowledge-grant-${s.name}", "${g.program} on $where",
+                                    onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g.program, g.hostDaemonId, g.dir); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -314,6 +330,15 @@ private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit
         }
         TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
         TextButton(onClick = onDecline, Modifier.heightIn(min = 44.dp).testTag("$tag-decline")) { Text("Decline") }
+    }
+}
+
+/** One approved (program, host, dir) pair of a secret, with Revoke, on the home host. */
+@Composable
+private fun GrantRow(tag: String, label: String, onRevoke: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 32.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text("Approved: $label", Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onRevoke, Modifier.heightIn(min = 44.dp).testTag("$tag-revoke")) { Text("Revoke") }
     }
 }
 

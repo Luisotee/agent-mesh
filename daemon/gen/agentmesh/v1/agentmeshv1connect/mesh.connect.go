@@ -388,6 +388,9 @@ const (
 	// MeshServiceDecideSecretUseProcedure is the fully-qualified name of the MeshService's
 	// DecideSecretUse RPC.
 	MeshServiceDecideSecretUseProcedure = "/agentmesh.v1.MeshService/DecideSecretUse"
+	// MeshServiceRevokeSecretGrantProcedure is the fully-qualified name of the MeshService's
+	// RevokeSecretGrant RPC.
+	MeshServiceRevokeSecretGrantProcedure = "/agentmesh.v1.MeshService/RevokeSecretGrant"
 	// MeshServiceAddBreakGlassProcedure is the fully-qualified name of the MeshService's AddBreakGlass
 	// RPC.
 	MeshServiceAddBreakGlassProcedure = "/agentmesh.v1.MeshService/AddBreakGlass"
@@ -898,6 +901,10 @@ type MeshServiceClient interface {
 	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
 	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
+	// Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+	// drop a pair whose program was never in allow.
+	RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -1853,6 +1860,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("DecideSecretUse")),
 			connect.WithClientOptions(opts...),
 		),
+		revokeSecretGrant: connect.NewClient[v1.RevokeSecretGrantRequest, v1.RevokeSecretGrantResponse](
+			httpClient,
+			baseURL+MeshServiceRevokeSecretGrantProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RevokeSecretGrant")),
+			connect.WithClientOptions(opts...),
+		),
 		addBreakGlass: connect.NewClient[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse](
 			httpClient,
 			baseURL+MeshServiceAddBreakGlassProcedure,
@@ -2231,6 +2244,7 @@ type meshServiceClient struct {
 	releaseSecret         *connect.Client[v1.ReleaseSecretRequest, v1.ReleaseSecretResponse]
 	requestSecretUse      *connect.Client[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse]
 	decideSecretUse       *connect.Client[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse]
+	revokeSecretGrant     *connect.Client[v1.RevokeSecretGrantRequest, v1.RevokeSecretGrantResponse]
 	addBreakGlass         *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
 	listBreakGlass        *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
 	checkBreakGlass       *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
@@ -2967,6 +2981,11 @@ func (c *meshServiceClient) DecideSecretUse(ctx context.Context, req *connect.Re
 	return c.decideSecretUse.CallUnary(ctx, req)
 }
 
+// RevokeSecretGrant calls agentmesh.v1.MeshService.RevokeSecretGrant.
+func (c *meshServiceClient) RevokeSecretGrant(ctx context.Context, req *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error) {
+	return c.revokeSecretGrant.CallUnary(ctx, req)
+}
+
 // AddBreakGlass calls agentmesh.v1.MeshService.AddBreakGlass.
 func (c *meshServiceClient) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {
 	return c.addBreakGlass.CallUnary(ctx, req)
@@ -3572,6 +3591,10 @@ type MeshServiceHandler interface {
 	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
 	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
+	// Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+	// drop a pair whose program was never in allow.
+	RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -4523,6 +4546,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("DecideSecretUse")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceRevokeSecretGrantHandler := connect.NewUnaryHandler(
+		MeshServiceRevokeSecretGrantProcedure,
+		svc.RevokeSecretGrant,
+		connect.WithSchema(meshServiceMethods.ByName("RevokeSecretGrant")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceAddBreakGlassHandler := connect.NewUnaryHandler(
 		MeshServiceAddBreakGlassProcedure,
 		svc.AddBreakGlass,
@@ -5037,6 +5066,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRequestSecretUseHandler.ServeHTTP(w, r)
 		case MeshServiceDecideSecretUseProcedure:
 			meshServiceDecideSecretUseHandler.ServeHTTP(w, r)
+		case MeshServiceRevokeSecretGrantProcedure:
+			meshServiceRevokeSecretGrantHandler.ServeHTTP(w, r)
 		case MeshServiceAddBreakGlassProcedure:
 			meshServiceAddBreakGlassHandler.ServeHTTP(w, r)
 		case MeshServiceListBreakGlassProcedure:
@@ -5678,6 +5709,10 @@ func (UnimplementedMeshServiceHandler) RequestSecretUse(context.Context, *connec
 
 func (UnimplementedMeshServiceHandler) DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DecideSecretUse is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RevokeSecretGrant is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {

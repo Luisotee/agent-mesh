@@ -214,12 +214,21 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	if !kindAllowed(info.Kinds, who.kind) {
 		return denied("the secret %s is not for this kind of agent", name)
 	}
-	if len(info.Allow) == 0 || info.InjectAs == "" {
+	if info.InjectAs == "" {
 		return failedPrecondition("nothing may use %s yet: a device on the home host sets the programs and the variable (`mesh secret policy --name %s --allow <absolute path> --inject-as <VARIABLE>`)", name, name)
 	}
-	// The program is named by its absolute path, never looked up on the caller's PATH or cwd, and must be listed.
+	// The program is named by its absolute path, never looked up on the caller's PATH or cwd, and must be listed
+	// or granted for the home itself (an approval grants the exact (program, home, scratch) pair).
 	prog := m.Argv[0]
-	if !filepath.IsAbs(prog) || !slices.Contains(info.Allow, prog) {
+	if !filepath.IsAbs(prog) {
+		return denied("%q may not be run with %s: write the absolute path", prog, name)
+	}
+	broad := slices.Contains(info.Allow, prog)
+	granted := grantMatches(info.Grants, prog, d.daemonID, "")
+	if !broad && !granted {
+		if len(info.Allow) == 0 && len(info.Grants) == 0 {
+			return failedPrecondition("nothing may use %s yet: a device on the home host sets the programs and the variable (`mesh secret policy --name %s --allow <absolute path> --inject-as <VARIABLE>`)", name, name)
+		}
 		return denied("%q may not be run with %s: the allowed programs are %s (write the absolute path)", prog, name, strings.Join(info.Allow, ", "))
 	}
 	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)

@@ -821,6 +821,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RevertGuidanceResponse.changed":           "False when the scope's text was already that version's: no version was made.",
 	"agentmesh.v1.RevertGuidanceResponse.unchanged":         "True when no version was made; see SetGuidanceResponse.unchanged.",
 	"agentmesh.v1.ReviewOutcomeSummary.declined_blocking":   "Of `needs_you`: a blocking finding the author declined, or a PR with no round of the worker's own. A line may count in both.",
+	"agentmesh.v1.RevokeSecretGrantRequest.dir":             "The working directory of the pair, absolute; empty means the scratch directory.",
+	"agentmesh.v1.RevokeSecretGrantRequest.host_daemon_id":  "The peer daemon id of the owned host link (or the home's own daemon id for a home approval).",
 	"agentmesh.v1.RewindAgentRequest.agent":                 "Agent id or name.",
 	"agentmesh.v1.RewindAgentRequest.entry_id":              "The transcript entry of the prompt to go back to before (`ReadTranscript`'s `id` of a USER entry).",
 	"agentmesh.v1.RewindAgentResponse.session_id":           "The conversation the agent reopens on (OpenCode keeps the one it had).",

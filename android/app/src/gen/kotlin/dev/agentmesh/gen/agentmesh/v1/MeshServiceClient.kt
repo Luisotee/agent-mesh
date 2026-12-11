@@ -2220,6 +2220,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+   *  drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+   *  drop a pair whose program was never in allow.
+   */
+  override suspend fun revokeSecretGrant(request: RevokeSecretGrantRequest, headers: Headers): ResponseMessage<RevokeSecretGrantResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RevokeSecretGrant",
+      dev.agentmesh.gen.agentmesh.v1.RevokeSecretGrantRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RevokeSecretGrantResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

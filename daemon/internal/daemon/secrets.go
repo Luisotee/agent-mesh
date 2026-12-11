@@ -285,6 +285,18 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 	return out
 }
 
+// secretViewHome is secretView with the home's own grants named: a grant for the home's own daemon id runs on
+// the home itself, never through run_on, so it shows the home's name instead of "<id> (gone)".
+func (d *Daemon) secretViewHome(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
+	out := secretView(r, info)
+	for _, g := range out.Grants {
+		if g.GetHostDaemonId() == d.daemonID {
+			g.HostName = d.hostName + " (the home itself)"
+		}
+	}
+	return out
+}
+
 // grantHosts is the peer daemon ids of the grants, in order, for runOnNames.
 func grantHosts(grants []*v1.SecretGrant) []string {
 	ids := make([]string, 0, len(grants))
@@ -348,6 +360,9 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 			if perr != nil || !owned {
 				return nil, denied("host %s is not marked as owned, so it may not forward its device's secrets", a.Name)
 			}
+			if !forwardedDeviceKnown(r, forwardedDevice) {
+				return nil, denied("device %q is not a live paired device of the home", forwardedDevice)
+			}
 		} else {
 			forwardedDevice = ""
 		}
@@ -362,7 +377,7 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 	out = &v1.ListSecretsResponse{}
 	for _, i := range infos {
 		if (name == "" || i.Name == name) && kindAllowed(i.Kinds, who.kind) {
-			out.Secrets = append(out.Secrets, secretView(r, i))
+			out.Secrets = append(out.Secrets, d.secretViewHome(r, i))
 		}
 	}
 	if name != "" && len(out.Secrets) == 0 {
@@ -644,7 +659,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 	if err != nil {
 		return nil, err
 	}
-	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
 	return connect.NewResponse(out), nil
 }
 
@@ -788,7 +803,38 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds
 		}
+		// Policy edits drop grants the new policy no longer covers: a grant whose program was removed from
+		// allow (when it was there) or whose host left run_on. Grants whose program was never in allow stay:
+		// they can only go explicitly (`RevokeSecretGrant`). Home grants (the home's own daemon id) never run
+		// through run_on, so only a removed program drops them.
+		oldAllow, oldRunOn := append([]string(nil), info.Allow...), append([]string(nil), info.RunOn...)
 		info.Allow, info.Env, info.InjectAs, info.Kinds, info.RunOn = allow, env, inject, kinds, runOn
+		if len(info.Grants) > 0 {
+			var removedPrograms, removedHosts []string
+			for _, pr := range oldAllow {
+				if !secretContains(allow, pr) {
+					removedPrograms = append(removedPrograms, pr)
+				}
+			}
+			for _, h := range oldRunOn {
+				if !secretContains(runOn, h) {
+					removedHosts = append(removedHosts, h)
+				}
+			}
+			if len(removedPrograms) > 0 || len(removedHosts) > 0 {
+				kept := make([]*v1.SecretGrant, 0, len(info.Grants))
+				for _, g := range info.Grants {
+					if secretContains(removedPrograms, g.GetProgram()) {
+						continue
+					}
+					if g.GetHostDaemonId() != d.daemonID && secretContains(removedHosts, g.GetHostDaemonId()) {
+						continue
+					}
+					kept = append(kept, g)
+				}
+				info.Grants = kept
+			}
+		}
 		if m.About != "" {
 			info.About = strings.TrimSpace(m.About)
 		}
@@ -830,7 +876,7 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 	if err != nil {
 		return nil, err
 	}
-	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
 	d.breakGlassReconcileSoon() // a key confirmed for another host, or its kinds changed: its break-glass lines come off
 	return connect.NewResponse(out), nil
 }

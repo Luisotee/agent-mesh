@@ -827,6 +827,13 @@ public interface MeshServiceClientInterface {
   public suspend fun decideSecretUse(request: DecideSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<DecideSecretUseResponse>
 
   /**
+   *  Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
+   *  drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
+   *  drop a pair whose program was never in allow.
+   */
+  public suspend fun revokeSecretGrant(request: RevokeSecretGrantRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeSecretGrantResponse>
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

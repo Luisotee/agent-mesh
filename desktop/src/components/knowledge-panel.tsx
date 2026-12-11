@@ -1,6 +1,6 @@
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, decideSecretUse, listGuidance, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
+import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, decideSecretUse, listGuidance, listKnowledge, listSecrets, revokeSecretGrant, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
@@ -189,9 +189,19 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                     {s.sshHost && <Chip>{`${s.kind === 'sudo' ? 'sudo on' : 'ssh to'} ${s.sshHost}${s.sshConfirmed ? '' : ': confirm again'}`}</Chip>}
                     {s.allow.length > 0 && <Chip>{s.allow.join(', ')}</Chip>}
                     {s.runOnNames.length > 0 && <Chip>also on {s.runOnNames.join(', ')}</Chip>}
-                    {s.grants.length > 0 && <Chip>approved: {s.grants.map((g) => `${g.program} on ${g.hostName || g.hostDaemonId}${g.dir ? ` in ${g.dir}` : ''}`).join('; ')}</Chip>}
+                    {!(status?.isHome && !readOnly) && s.grants.length > 0 && <Chip>approved: {s.grants.map((g) => `${g.program} on ${g.hostName || g.hostDaemonId}${g.dir ? ` in ${g.dir}` : ''}`).join('; ')}</Chip>}
                     {s.fingerprint && <Chip>{s.fingerprint}</Chip>}
                   </Chips>
+                  {status?.isHome && !readOnly && s.grants.length > 0 && (
+                    <ul className="mt-1 space-y-1">
+                      {s.grants.map((g) => (
+                        <li key={`${g.program} ${g.hostDaemonId} ${g.dir}`} className="flex items-center gap-2" data-testid={`knowledge-grant-${s.name}-${g.program}`}>
+                          <span className="min-w-0 flex-1 truncate">Approved: {g.program} on {g.hostName || g.hostDaemonId}{g.dir ? ` in ${g.dir}` : ' in a scratch directory'}</span>
+                          <Button size="sm" variant="ghost" aria-label={`Revoke ${s.name} for ${g.program} on ${g.hostName || g.hostDaemonId}`} onClick={async () => { await revokeSecretGrant(host.client, { name: s.name, program: g.program, hostDaemonId: g.hostDaemonId, dir: g.dir }); reload() }}>Revoke</Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {s.lastUsedAt && <p className="mt-1 text-muted-foreground">Last used {when(s.lastUsedAt)}{s.lastUsedBy && ` by ${s.lastUsedBy}`}</p>}
                 </div>
                 {!readOnly && (
