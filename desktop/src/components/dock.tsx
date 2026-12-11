@@ -92,7 +92,7 @@ export function Dock() {
             </ul>
           )}
         </div>
-        {open && <BackgroundAgents tiles={background} isSelected={(t) => t.hostId === hostId && t.agent.id === agentId} compact={compact} />}
+        {open && <BackgroundAgents tiles={background} isSelected={(t) => t.hostId === hostId && t.agent.id === agentId} compact={compact} runOpen={!!runId} />}
       </div>
     </section>
   )

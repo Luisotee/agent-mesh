@@ -57,20 +57,21 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected }: { tile: Ti
 
 /**
  * The helpers zone at the right of the Live dock (under the tiles on a narrow dock, behind a divider either way): the run's live
- * background agents as chips, four at most on a wide dock (a "+N more" chip opens the rest), ten in a phone's column. The zone,
- * its divider and its label are there with no helper too, saying so, so what is a worker and what is a helper reads the same
- * whatever runs. A container query on the dock decides the side, so a side panel counts.
+ * background agents as chips, four places on a wide dock (the last is a "+N more" chip that opens the rest when there are more),
+ * ten in a phone's column. The zone, its divider and its label are there with no helper too, saying so (or, with no run open,
+ * that helpers are a run's), so what is a worker and what is a helper reads the same whatever runs. A container query on the
+ * dock decides the side and the width, so a side panel counts.
  */
-export function BackgroundAgents({ tiles, isSelected, compact }: { tiles: Tile[]; isSelected: (t: Tile) => boolean; compact: boolean }) {
+export function BackgroundAgents({ tiles, isSelected, compact, runOpen }: { tiles: Tile[]; isSelected: (t: Tile) => boolean; compact: boolean; runOpen: boolean }) {
   const limit = compact ? PHONE_CHIPS : WIDE_CHIPS
   const shown = tiles.slice(0, tiles.length > limit && !compact ? limit - 1 : limit)
   const more = tiles.slice(shown.length)
   return (
-    <section aria-label="Helpers of this run" className={cn('flex min-w-0 flex-col border-t', !compact && '@3xl:w-80 @3xl:shrink-0 @3xl:border-t-0 @3xl:border-l')}>
-      <h3 className="flex h-7 items-center px-3 text-xs font-medium text-muted-foreground">Helpers · {tiles.length}</h3>
+    <section aria-label="Helpers of this run" className={cn('flex min-w-0 flex-col border-t', !compact && '@3xl:w-80 @3xl:shrink-0 @3xl:border-t-0 @3xl:border-l @5xl:w-96')}>
+      <h3 className="flex h-7 items-center px-3 text-xs font-medium text-muted-foreground">Helpers{runOpen && ` · ${tiles.length}`}</h3>
       <div className="px-3 pt-0.5 pb-2">
         {tiles.length === 0 ? (
-          <p className="flex h-6 items-center text-xs text-muted-foreground">No helpers running</p>
+          <p className="flex h-6 items-center text-xs text-muted-foreground">{runOpen ? 'No helpers running' : 'Open a run to see its helpers'}</p>
         ) : (
           <div className={cn('grid gap-1', compact ? 'grid-cols-1' : 'grid-cols-2')}>
             {shown.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
