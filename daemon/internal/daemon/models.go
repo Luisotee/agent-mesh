@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -38,6 +39,10 @@ type modelCheckState struct {
 	// fixed setting stops being reported at once.
 	Offered map[string]map[string][]string `json:"offered,omitempty"`
 	Efforts map[string][]string            `json:"-"`
+	// PlanTell are the CLIs this check first found installed with a named plan in the chains but none
+	// told (`plans.<kind>.id` empty): told once per CLI, remembered in PlanNudged so it never repeats.
+	PlanTell   []string        `json:"plan_tell,omitempty"`
+	PlanNudged map[string]bool `json:"plan_nudged,omitempty"`
 }
 
 // mergeOffered is the efforts each CLI offers: this listing's for the CLIs it read, the last good one's for the
@@ -340,6 +345,24 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 			next.Retired[kind] = gone
 		}
 	}
+	// Tell-your-plan nudge (once per CLI): an installed, listed CLI the maintainers describe plans for,
+	// with no plan id told here, gets one line in the model notice. PlanNudged is carried forward so a
+	// later check never repeats it, and telling the plan (`plans.<kind>.id`) stops it at once.
+	next.PlanNudged = map[string]bool{}
+	for k, v := range prev.PlanNudged {
+		next.PlanNudged[k] = v
+	}
+	for _, kind := range settings.PlanKinds {
+		if len(next.Listed[kind]) == 0 || len(d.appliedPlans()[kind]) == 0 {
+			continue
+		}
+		if d.planIDFrom(r, kind) != "" || next.PlanNudged[kind] {
+			continue
+		}
+		next.PlanNudged[kind] = true
+		next.PlanTell = append(next.PlanTell, kind)
+	}
+	sort.Strings(next.PlanTell)
 	if carried {
 		next.At = 0
 	}
@@ -374,6 +397,9 @@ func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 			kinds[k] = true
 		}
 	}
+	for _, k := range s.PlanTell {
+		kinds[k] = true
+	}
 	if len(kinds) == 0 {
 		return ""
 	}
@@ -398,6 +424,9 @@ func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 			}
 			parts = append(parts, fmt.Sprintf("%s settings name an effort a model doesn't offer: %s%s", k, strings.Join(shown, "; "), more))
 		}
+	}
+	for _, k := range sortedKeys(toSet(s.PlanTell)) {
+		parts = append(parts, fmt.Sprintf("tell agent-mesh your %s plan (Set up) so its chains fit it (`mesh set --key plans.%s.id …`)", k, k))
 	}
 	hasModels := false
 	for k := range kinds {

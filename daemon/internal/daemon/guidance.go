@@ -555,7 +555,8 @@ const noteIndexHeader = "## The user's notes: open one only when its job comes u
 // noteIndex lists the knowledge store's notes by name and `about`, never their text, for a caller that may read the
 // store: the user's own session on a model that is not free, and a root or worker on a paid one. `models.training`
 // `accept` does not widen this: the store stays paid-only, so a device session on a free model gets no index even
-// though it may read private guidance. A store that can't be read gives no list: the session still gets its guidance.
+// though it may read private guidance; `accept_all` does widen it, as knowledgeHolder does for agents. A store
+// that can't be read gives no list: the session still gets its guidance.
 func (d *Daemon) noteIndex(ctx context.Context, r store.Reader, who gcaller) string {
 	kind := who.kind
 	if who.agent != nil {
@@ -563,7 +564,7 @@ func (d *Daemon) noteIndex(ctx context.Context, r store.Reader, who gcaller) str
 			return ""
 		}
 		kind = who.agent.Kind
-	} else if !who.private || d.freeModel(who.kind, who.model) {
+	} else if !who.private || (d.freeModel(who.kind, who.model) && !d.trainingAcceptAll(r)) {
 		return ""
 	}
 	var notes []*v1.KnowledgeNote

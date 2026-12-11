@@ -188,6 +188,7 @@ type Daemon struct {
 	feedCheckMu   sync.Mutex   // one feed check at a time (defaults_feed.go): a concurrent caller waits, then sees the new serial and applies nothing twice
 	feedMu        sync.RWMutex // guards the fields below (defaults_feed.go)
 	feedValues    map[string]any
+	feedPlans     map[string]map[string]settings.PlanVariant
 	feedSerial    int64
 	feedNote      string
 	feedFetchedAt time.Time

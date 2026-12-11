@@ -29,6 +29,12 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 	if lean == "" {
 		lean = leanOf(d.modeFor(r, runID, repo))
 	}
+	// The job this default pick is for, for `agents.kind_jobs`/plan-variant jobs: a lookup asks, a question
+	// that needs the code understood researches.
+	askJob := "ask"
+	if role == "understand" {
+		askJob = "research"
+	}
 	if only == "" {
 		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
 			return "", "", "", err
@@ -37,11 +43,40 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		if lean == modeBudget {
 			kinds = budgetKinds(role, kinds)
 		}
-		// `agents.kinds_off` turns CLIs off for a default pick; naming one with --kind still runs it, and
-		// turning every CLI off falls back to the role's list rather than locking the host out. The fallback
-		// also holds when the kept list names only CLIs this host lacks and the turned-off one is the only
-		// installed CLI: the loop below then skips the missing ones and runs it.
-		if kept := withoutKindsOff(d.kindsOff(r), kinds); len(kept) > 0 {
+		// Everyone-safe base: when none of the role's listed kinds is installed (the maintainers' chains may
+		// name only OpenCode), fall back to the other installed kinds in setupKinds order rather than fail
+		// every default ask. A listed kind that is installed but at quota keeps today's behaviour. The
+		// reason is kept for the failure text below.
+		noneInstalled := true
+		for _, k := range kinds {
+			if d.installed(k) {
+				noneInstalled = false
+				break
+			}
+		}
+		if noneInstalled {
+			have := map[string]bool{}
+			for _, k := range kinds {
+				have[k] = true
+			}
+			for _, k := range setupKinds {
+				if !have[k] {
+					kinds = append(kinds, k)
+				}
+			}
+		}
+		// `agents.kinds_off` and plan jobs (`agents.kind_jobs`/variant) turn CLIs off for a default pick;
+		// naming one with --kind still runs it, and turning every CLI off falls back to the role's list
+		// rather than locking the host out. The fallback also holds when the kept list names only CLIs
+		// this host lacks and the turned-off one is the only installed CLI: the loop below then skips the
+		// missing ones and runs it.
+		var kept []string
+		for _, k := range kinds {
+			if !d.kindOffFor(r, k, askJob) {
+				kept = append(kept, k)
+			}
+		}
+		if len(kept) > 0 {
 			anyInstalled := false
 			for _, k := range kept {
 				if d.installed(k) {
@@ -179,15 +214,15 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	if lean == modeBudget {
 		pref = []string{opencode.Kind, "claude"}
 	}
-	// `agents.kinds_off` is skipped here; when every installed CLI is turned off the fallback below still
-	// returns one, rather than locking the host out.
+	// `agents.kinds_off` and plan jobs for a build are skipped here; when every installed CLI is turned
+	// off the fallback below still returns one, rather than locking the host out.
 	for _, k := range pref {
-		if d.installed(k) && !d.kindOff(r, k) {
+		if d.installed(k) && !d.kindOffFor(r, k, "build") {
 			return k
 		}
 	}
 	for _, k := range settings.AgentKinds {
-		if d.installed(k) && !d.kindOff(r, k) {
+		if d.installed(k) && !d.kindOffFor(r, k, "build") {
 			return k
 		}
 	}
@@ -229,7 +264,7 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		return kind
 	}
 	for _, k := range settings.AgentKinds {
-		if k == kind || !d.installed(k) || d.kindOff(r, k) {
+		if k == kind || !d.installed(k) || d.kindOffFor(r, k, "build") {
 			continue
 		}
 		if hasTiers(k) {

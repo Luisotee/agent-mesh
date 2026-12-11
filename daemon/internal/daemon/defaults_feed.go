@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -27,8 +28,15 @@ const defaultsPinsMeta = "defaults_equal_pins_dropped"
 // feedMu guards the feed fields below (declared on Daemon in daemon.go).
 // feedValues holds validated applied live values; feedSerial 0 means none applied beyond embedded.
 
-// effectiveDefault returns the default layer value and its source for a leaf.
+// effectiveDefault returns the default layer value and its source for a leaf. Resolution for a feed
+// key: the host's pin (applied by Setting, above this), then the variant of the host's plan for the
+// key's kind (`maintainers:<serial>:<kind>:<id>`), then the applied feed base, then the built-in leaf
+// default. The `plans.<kind>` note is not feed-eligible, but a variant's note supplies its default the
+// same way, so `mesh brief` describes the user's own plan until they write their own text.
 func (d *Daemon) effectiveDefault(l settings.Leaf) (any, string) {
+	if v, src, ok := d.variantDefault(l); ok {
+		return v, src
+	}
 	if !l.Feed {
 		return l.Default, ""
 	}
@@ -40,6 +48,80 @@ func (d *Daemon) effectiveDefault(l settings.Leaf) (any, string) {
 		}
 	}
 	return l.Default, "built-in"
+}
+
+// appliedPlans is the plan catalog in force: the applied live feed's when following a newer serial,
+// else the built-in one.
+func (d *Daemon) appliedPlans() map[string]map[string]settings.PlanVariant {
+	d.feedMu.RLock()
+	defer d.feedMu.RUnlock()
+	if d.feedFollow && d.feedSerial > settings.EmbeddedSerial() && d.feedPlans != nil {
+		return d.feedPlans
+	}
+	return settings.EmbeddedPlans()
+}
+
+// appliedSerial is the feed serial in force (the snapshot's, without the note).
+func (d *Daemon) appliedSerial() int64 {
+	serial, _, _, _, _ := d.feedSnapshot()
+	return serial
+}
+
+// planIDOf is the host's named plan id for a kind, read from the store record directly (no Setting
+// call, so effectiveDefault can ask it while holding feedMu and without recursing on the id leaf).
+func (d *Daemon) planIDOf(kind string) string {
+	if d.store == nil {
+		return ""
+	}
+	r := d.store.Read(context.Background())
+	return d.planIDFrom(r, kind)
+}
+
+// planIDFrom is planIDOf against a reader already held.
+func (d *Daemon) planIDFrom(r store.Reader, kind string) string {
+	rec, err := r.Setting("plans." + kind + ".id")
+	if err != nil {
+		return ""
+	}
+	var s string
+	if json.Unmarshal([]byte(rec.Value), &s) != nil {
+		return ""
+	}
+	return s
+}
+
+// hostVariant is the variant of the host's named plan for kind, or nil when the host named none (or
+// the catalog names none under that id: a feed update dropped it, and the base applies again).
+func (d *Daemon) hostVariant(kind string) (settings.PlanVariant, string, bool) {
+	id := d.planIDOf(kind)
+	if id == "" {
+		return settings.PlanVariant{}, "", false
+	}
+	v, ok := d.appliedPlans()[kind][id]
+	return v, id, ok
+}
+
+// variantDefault is the variant layer of effectiveDefault for one leaf.
+func (d *Daemon) variantDefault(l settings.Leaf) (any, string, bool) {
+	kind := settings.KeyKind(l.Key)
+	if kind == "" {
+		return nil, "", false
+	}
+	v, id, ok := d.hostVariant(kind)
+	if !ok {
+		return nil, "", false
+	}
+	src := fmt.Sprintf("maintainers:%d:%s:%s", d.appliedSerial(), kind, id)
+	if val, held := v.Settings[l.Key]; held {
+		if cv, err := settings.Check(l, val); err == nil {
+			return cv, src, true
+		}
+		return nil, "", false
+	}
+	if l.Key == "plans."+kind && strings.TrimSpace(v.Note) != "" {
+		return v.Note, src, true
+	}
+	return nil, "", false
 }
 
 func (d *Daemon) feedSnapshot() (serial int64, note string, fetched time.Time, lastErr string, follow bool) {
@@ -117,13 +199,13 @@ func (d *Daemon) loadPersistedFeed() {
 	if doc.Serial <= settings.EmbeddedSerial() || !feedVersionOK(doc.MinVersion) {
 		return
 	}
-	vals, err := settings.ValidateFeed(doc, d.schema, false)
+	vals, plans, err := settings.ValidateFeedFull(doc, d.schema, false)
 	if err != nil {
 		d.log.Warn("persisted defaults feed is invalid; ignoring it", "err", err)
 		return
 	}
 	d.feedMu.Lock()
-	d.feedValues, d.feedSerial, d.feedNote = vals, doc.Serial, doc.Note
+	d.feedValues, d.feedPlans, d.feedSerial, d.feedNote = vals, plans, doc.Serial, doc.Note
 	d.feedMu.Unlock()
 }
 
@@ -299,7 +381,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 		setErr(fmt.Errorf("chains serial %d needs daemon %s or newer (this is %s)", doc.Serial, doc.MinVersion, Version))
 		return
 	}
-	vals, err := settings.ValidateFeed(doc, d.schema, false)
+	vals, plans, err := settings.ValidateFeedFull(doc, d.schema, false)
 	if err != nil {
 		setErr(err)
 		return
@@ -377,10 +459,12 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	sort.Strings(pinnedChanged)
 	sort.Strings(dropped)
 	d.feedMu.Lock()
-	d.feedValues, d.feedSerial, d.feedNote = vals, doc.Serial, doc.Note
+	d.feedValues, d.feedPlans, d.feedSerial, d.feedNote = vals, plans, doc.Serial, doc.Note
 	d.feedFetchedAt = d.nowTime()
 	d.feedLastErr = ""
 	d.feedMu.Unlock()
+	// On the maintaining host, pins the applied serial now equals are dropped so they follow again.
+	d.dropNowEqualPins(ctx)
 	// SettingChanged per changed effective value. `changed` holds only unpinned keys, so each event is
 	// ToDefault: the value is the (new) default layer's, not a user pin — clients read toDefault=false as "Yours".
 	if len(changed) > 0 {
@@ -515,4 +599,264 @@ func (d *Daemon) defaultsFeedLoop(ctx context.Context) {
 			waited += slice
 		}
 	}
+}
+
+// tellMaintainerOfFeedChange tells each open root, once, that a feed-key pin on a maintaining host
+// should be proposed so every user gets it. Nothing on a host that does not maintain the chains.
+func (d *Daemon) tellMaintainerOfFeedChange(ctx context.Context, key string) {
+	if d.store == nil {
+		return
+	}
+	r := d.store.Read(ctx)
+	v, err := d.Setting(r, "defaults.maintain")
+	if err != nil {
+		return
+	}
+	if b, _ := v.(bool); !b {
+		return
+	}
+	body := "[mesh alert defaults] you changed a maintainers' chain (" + key + "): propose it (`mesh defaults propose`) so every user gets it"
+	runs, err := r.ListRuns(false)
+	if err != nil {
+		return
+	}
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return
+	}
+	open := map[string]bool{}
+	for _, run := range runs {
+		open[run.Id] = true
+	}
+	for _, a := range agents {
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
+			continue
+		}
+		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+			cur, err := tx.GetAgent(a.Id)
+			if err != nil || stopped(cur) {
+				return nil
+			}
+			_, _ = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body)
+			return nil
+		})
+	}
+}
+
+// dropNowEqualPins drops this host's pins that now equal the effective (maintainers') value, on a
+// maintaining host only: after the feed carrying the maintainer's own proposal applies, those pins
+// would otherwise stay pinned forever and stop following.
+func (d *Daemon) dropNowEqualPins(ctx context.Context) {
+	if d.store == nil {
+		return
+	}
+	r := d.store.Read(ctx)
+	v, err := d.Setting(r, "defaults.maintain")
+	if err != nil {
+		return
+	}
+	if b, _ := v.(bool); !b {
+		return
+	}
+	recs, err := r.Settings()
+	if err != nil {
+		return
+	}
+	var drops []string
+	for _, rec := range recs {
+		l, ok := d.schema.Lookup(rec.Key)
+		if !ok || !l.Feed {
+			continue
+		}
+		var pv any
+		if json.Unmarshal([]byte(rec.Value), &pv) != nil {
+			continue
+		}
+		cv, cerr := settings.Check(l, pv)
+		if cerr != nil {
+			continue
+		}
+		if eff, _ := d.effectiveDefault(l); jsonEqual(cv, eff) {
+			drops = append(drops, rec.Key)
+		}
+	}
+	if len(drops) == 0 {
+		return
+	}
+	sort.Strings(drops)
+	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		for _, k := range drops {
+			if err := tx.DeleteSetting(k); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		d.log.Warn("defaults: dropping now-equal pins on the maintaining host", "err", err)
+		return
+	}
+	d.tellFeed(ctx, "Model chains: pins dropped", []string{fmt.Sprintf("dropped %d pin(s) now equal to the maintainers' chains, so they follow again: %s", len(drops), strings.Join(drops, ", "))})
+}
+
+// isBaseVariant reports whether a variant changes nothing from the base (every held key already holds
+// the base value, and its jobs are every job): folding a pin into it would wrongly scope the pin to
+// that plan alone, so such a variant is treated as the base itself.
+func isBaseVariant(v settings.PlanVariant, base map[string]any) bool {
+	for key, val := range v.Settings {
+		bv, ok := base[key]
+		if !ok || !jsonEqual(val, bv) {
+			return false
+		}
+	}
+	if v.Jobs != nil && len(v.Jobs) != len(settings.PlanJobs) {
+		return false
+	}
+	return true
+}
+
+func mustJSONString(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	return string(b)
+}
+
+// ProposeDefaults builds the next maintainers' chains file from the applied feed with this host's
+// pins of feed keys folded into the base (or into the variant of this host's plan for that kind,
+// when that variant differs from the base), bumps the serial, validates it as the fetcher would,
+// and writes it, returning a key-by-key diff. Only a `defaults.maintain` host may call it: the
+// caller (the owner or their root) copies the file over chains.json, signs it, and opens the PR.
+func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.ProposeDefaultsRequest]) (*connect.Response[v1.ProposeDefaultsResponse], error) {
+	r := d.store.Read(ctx)
+	mv, err := d.Setting(r, "defaults.maintain")
+	if err != nil {
+		return nil, err
+	}
+	if b, _ := mv.(bool); !b {
+		return nil, denied("this host does not maintain the chains (`defaults.maintain` is off): only the maintainers' host proposes the maintainers' file")
+	}
+	emb, err := settings.EmbeddedFeed()
+	if err != nil {
+		return nil, err
+	}
+	doc := emb
+	doc.Settings = map[string]any{}
+	for k, v := range emb.Settings {
+		doc.Settings[k] = v
+	}
+	// The applied catalog, deep-copied so folding a pin into a variant never touches the live one.
+	doc.Plans = map[string]map[string]settings.PlanVariant{}
+	for kind, variants := range d.appliedPlans() {
+		vo := map[string]settings.PlanVariant{}
+		for id, v := range variants {
+			s := map[string]any{}
+			for k, val := range v.Settings {
+				s[k] = val
+			}
+			v.Settings = s
+			vo[id] = v
+		}
+		doc.Plans[kind] = vo
+	}
+	// The applied live layer, when this host follows a newer serial, is the base being proposed from.
+	d.feedMu.RLock()
+	live := d.feedFollow && d.feedSerial > settings.EmbeddedSerial()
+	vals := map[string]any{}
+	for k, v := range d.feedValues {
+		vals[k] = v
+	}
+	d.feedMu.RUnlock()
+	if live {
+		for k, v := range vals {
+			if k == "models.facts" {
+				if m, ok := v.(map[string]any); ok {
+					doc.Facts = m
+				}
+				continue
+			}
+			doc.Settings[k] = v
+		}
+	}
+	doc.Serial = d.appliedSerial() + 1
+	if note := strings.TrimSpace(req.Msg.Note); note != "" {
+		doc.Note = note
+	} else {
+		doc.Note = fmt.Sprintf("maintainers' chains as of %s (serial %d: this host's pins folded in)", d.nowTime().Format("2006-01-02"), doc.Serial)
+	}
+	oldBase := map[string]any{}
+	for k, v := range doc.Settings {
+		oldBase[k] = v
+	}
+	diffByLabel := map[string]string{}
+	for _, key := range d.pinnedFeedKeys(r) {
+		v, serr := d.Setting(r, key)
+		if serr != nil {
+			continue
+		}
+		l, _ := d.schema.Lookup(key)
+		folded := false
+		if kind := settings.KeyKind(key); kind != "" {
+			if id := d.planIDFrom(r, kind); id != "" {
+				if verbatim, ok := doc.Plans[kind][id]; ok && !isBaseVariant(verbatim, oldBase) {
+					old, held := verbatim.Settings[key]
+					if !held || !jsonEqual(old, v) {
+						if !held {
+							old = l.Default
+						}
+						label := "plans." + kind + "." + id + " " + key
+						diffByLabel[label] = label + ": " + mustJSONString(old) + " -> " + mustJSONString(v)
+					}
+					if verbatim.Settings == nil {
+						verbatim.Settings = map[string]any{}
+					}
+					verbatim.Settings[key] = v
+					doc.Plans[kind][id] = verbatim
+					folded = true
+				}
+			}
+		}
+		if folded {
+			continue
+		}
+		if old, held := oldBase[key]; !held || !jsonEqual(old, v) {
+			if !held {
+				old = l.Default
+			}
+			diffByLabel[key] = key + ": " + mustJSONString(old) + " -> " + mustJSONString(v)
+		}
+		doc.Settings[key] = v
+	}
+	if _, _, verr := settings.ValidateFeedFull(doc, d.schema, false); verr != nil {
+		return nil, invalid("the proposal does not validate as the fetcher would: %v", verr)
+	}
+	path := strings.TrimSpace(req.Msg.Path)
+	if path == "" {
+		path = filepath.Join(d.paths.Dir, "defaults-proposal.json")
+	}
+	body, merr := json.MarshalIndent(doc, "", "  ")
+	if merr != nil {
+		return nil, merr
+	}
+	body = append(body, '\n')
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	if err := fsutil.WriteAtomic(path, body, 0o644); err != nil {
+		return nil, err
+	}
+	labels := make([]string, 0, len(diffByLabel))
+	for label := range diffByLabel {
+		labels = append(labels, label)
+	}
+	sort.Strings(labels)
+	diff := make([]string, 0, len(labels))
+	for _, label := range labels {
+		diff = append(diff, diffByLabel[label])
+	}
+	if len(diff) == 0 {
+		diff = append(diff, "no pins differ from the applied chains: the proposal is the applied file at the next serial")
+	}
+	return connect.NewResponse(&v1.ProposeDefaultsResponse{Path: path, Serial: doc.Serial, Diff: diff}), nil
 }

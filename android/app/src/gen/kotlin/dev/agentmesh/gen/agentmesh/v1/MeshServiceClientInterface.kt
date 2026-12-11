@@ -241,6 +241,12 @@ public interface MeshServiceClientInterface {
   public suspend fun checkDefaultsFeed(request: CheckDefaultsFeedRequest, headers: Headers = emptyMap()): ResponseMessage<CheckDefaultsFeedResponse>
 
   /**
+   *  Build the next maintainers' chains file from the applied feed with this host's pins of feed keys
+   *  folded in, and write it (serial bumped). Only a host with `defaults.maintain` may call it.
+   */
+  public suspend fun proposeDefaults(request: ProposeDefaultsRequest, headers: Headers = emptyMap()): ResponseMessage<ProposeDefaultsResponse>
+
+  /**
    *  Put a setting back to its default.
    */
   public suspend fun resetSetting(request: ResetSettingRequest, headers: Headers = emptyMap()): ResponseMessage<ResetSettingResponse>

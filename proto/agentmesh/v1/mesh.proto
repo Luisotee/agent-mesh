@@ -595,6 +595,20 @@ service MeshService {
     };
   }
 
+  // Build the next maintainers' chains file from the applied feed with this host's pins of feed keys
+  // folded in, and write it (serial bumped). Only a host with `defaults.maintain` may call it.
+  rpc ProposeDefaults(ProposeDefaultsRequest) returns (ProposeDefaultsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "defaults-propose"
+      summary: "Propose the maintainers' chains file with this host's feed pins folded in"
+    };
+  }
+
   // Put a setting back to its default.
   rpc ResetSetting(ResetSettingRequest) returns (ResetSettingResponse) {
     option (action) = {
@@ -3532,6 +3546,23 @@ message CheckDefaultsFeedRequest {
 
 message CheckDefaultsFeedResponse {
   DefaultsFeed feed = 1;
+}
+
+message ProposeDefaultsRequest {
+  RequestMeta meta = 1;
+  // Why this serial exists (the file's `note`); a default is used when empty.
+  string note = 2;
+  // Where to write the proposal; the daemon's state dir's defaults-proposal.json when empty.
+  string path = 3 [(agentmesh.v1.path) = true];
+}
+
+message ProposeDefaultsResponse {
+  // The file written.
+  string path = 1;
+  // The proposal's serial (the applied serial plus one).
+  int64 serial = 2;
+  // What changed, one line per key folded in.
+  repeated string diff = 3;
 }
 
 // The maintainers' signed chains feed (daemon/internal/settings/defaults/chains.json) as this host sees it.

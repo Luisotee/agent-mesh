@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -59,8 +61,14 @@ func (d *Daemon) settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setti
 	if err != nil {
 		return nil, err
 	}
+	choices := l.Choices
+	// A `plans.<kind>.id` leaf's choices are the ids the applied catalog names for that kind, filled
+	// here (the leaves are built once, before any feed applies).
+	if kind, ok := planIDKey(l.Key); ok {
+		choices = d.planIDs(kind)
+	}
 	out := &v1.Setting{Key: l.Key, Value: def, Default: def, DefaultSource: src, Schema: &v1.SettingSchema{
-		Type: string(l.Type), Summary: l.Summary, Choices: l.Choices, Restart: l.Restart,
+		Type: string(l.Type), Summary: l.Summary, Choices: choices, Restart: l.Restart,
 		Label: l.Label, Group: l.Group, Advanced: l.Advanced}}
 	if rec == nil {
 		return out, nil
@@ -87,6 +95,51 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 		return nil, err
 	}
 	return d.settingOf(l, &rec)
+}
+
+// planIDKey reports whether key is a `plans.<kind>.id` leaf, and its kind.
+func planIDKey(key string) (string, bool) {
+	if !strings.HasPrefix(key, "plans.") || !strings.HasSuffix(key, ".id") {
+		return "", false
+	}
+	kind := strings.TrimSuffix(strings.TrimPrefix(key, "plans."), ".id")
+	for _, k := range settings.PlanKinds {
+		if k == kind {
+			return kind, true
+		}
+	}
+	return "", false
+}
+
+// planIDs is the sorted plan ids the applied catalog names for kind.
+func (d *Daemon) planIDs(kind string) []string {
+	var out []string
+	for id := range d.appliedPlans()[kind] {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// checkPlanID refuses a `plans.<kind>.id` value the applied catalog does not name (empty clears it):
+// naming a plan the maintainers have not published would silently keep the base chains.
+func (d *Daemon) checkPlanID(key string, v any) error {
+	kind, ok := planIDKey(key)
+	if !ok {
+		return nil
+	}
+	id, _ := v.(string)
+	if id == "" {
+		return nil
+	}
+	if _, held := d.appliedPlans()[kind][id]; held {
+		return nil
+	}
+	valid := d.planIDs(kind)
+	if len(valid) == 0 {
+		return invalid("%s: the maintainers' chains name no %s plan yet, so there is nothing to name", key, kind)
+	}
+	return invalid("%s: %q is not a %s plan the maintainers name: one of %s (empty clears it)", key, id, kind, strings.Join(valid, ", "))
 }
 
 // leaf finds a setting's definition; a key no setting has is NotFound.
@@ -193,6 +246,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if err := d.checkPlanID(l.Key, v); err != nil {
+		return nil, err
+	}
 	out := &v1.SetSettingResponse{}
 	var changed bool
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
@@ -219,6 +275,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		d.restartForSetting(l, changed, replayed)
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
+		}
+		if changed && l.Feed {
+			d.tellMaintainerOfFeedChange(ctx, l.Key)
 		}
 	}
 	if err == nil && l.Key == "knowledge.home" {

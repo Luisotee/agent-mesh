@@ -2,9 +2,11 @@ package daemon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -49,9 +51,17 @@ func (d *Daemon) trainingModeRead(r store.Reader) (string, bool) {
 }
 
 // trainingAccept reports whether the user accepted that a model may keep or train on prompts (`models.training`
-// `accept`): a free model may then read private project guidance and an agent may switch from a paid model to a
-// free one. The knowledge store, secrets and ssh stay paid-only (knowledgeHolder), whatever this says.
-func (d *Daemon) trainingAccept(r store.Reader) bool { return d.trainingMode(r) == "accept" }
+// `accept` or `accept_all`): a free model may then read private project guidance and an agent may switch from a
+// paid model to a free one. The knowledge store, secrets and ssh stay paid-only under `accept` (knowledgeHolder).
+func (d *Daemon) trainingAccept(r store.Reader) bool {
+	m := d.trainingMode(r)
+	return m == "accept" || m == "accept_all"
+}
+
+// trainingAcceptAll reports whether the user went further (`models.training` `accept_all`, asked separately
+// at setup): a free-model root or worker is then also told of the knowledge store and may use stored secrets
+// through agent-mesh (whose values it never sees). Askers, reviewers and guests are still never told.
+func (d *Daemon) trainingAcceptAll(r store.Reader) bool { return d.trainingMode(r) == "accept_all" }
 
 // avoidRules is the effective rule list: `models.avoid` plus the implicit `trains` of `models.training` `avoid`.
 func (d *Daemon) avoidRules(r store.Reader) []string {
@@ -240,6 +250,142 @@ func (d *Daemon) kindOff(r store.Reader, kind string) bool {
 		}
 	}
 	return false
+}
+
+// kindOffFor is kindOff for a job (`plan`, `build`, `review`, `ask`, `research`): off in `agents.kinds_off`,
+// or the job missing from the CLI's effective jobs (`agents.kind_jobs`, else the host's plan variant's
+// `jobs`, else every job). An empty job asks only kinds_off, as before. Default picks only: every caller
+// keeps a fallback to an installed CLI when this leaves none, so a host is never locked out.
+func (d *Daemon) kindOffFor(r store.Reader, kind, job string) bool {
+	off, _ := d.kindFiltered(r, kind, job)
+	return off
+}
+
+// kindFiltered is kindOffFor with the reason, for the notes a pick keeps. "" when the CLI may be picked.
+func (d *Daemon) kindFiltered(r store.Reader, kind, job string) (bool, string) {
+	if d.kindOff(r, kind) {
+		return true, kind + " is turned off for default picks (agents.kinds_off)"
+	}
+	if job == "" {
+		return false, ""
+	}
+	if jobs, named := d.effectiveJobs(r, kind); named {
+		for _, j := range jobs {
+			if j == job {
+				return false, ""
+			}
+		}
+		src := "agents.kind_jobs"
+		how := "this host allows"
+		if v, id, ok := d.hostVariant(kind); ok {
+			src = "plans." + kind + ".id=" + id
+			if _, cond, matched := d.conditionalJobs(v); matched {
+				src += ", with " + cond
+			}
+			how = kind + " on " + id + " is not used for " + job + " by default"
+			// agents.kind_jobs present beats the variant: say which one refused when it is the override.
+			if _, kj := d.kindJobsOverride(r, kind); kj {
+				src = "agents.kind_jobs"
+				how = "this host allows " + kind + " only for " + strings.Join(jobs, ", ")
+			}
+		}
+		_ = how
+		return true, fmt.Sprintf("%s is not used for %s by default (%s)", kind, job, src)
+	}
+	return false, ""
+}
+
+// kindJobsOverride is the host's `agents.kind_jobs` entry for kind, and whether it names one (an
+// empty list names it: no job by default).
+func (d *Daemon) kindJobsOverride(r store.Reader, kind string) ([]string, bool) {
+	v, read := d.rawSetting(r, "agents.kind_jobs")
+	if !read {
+		return nil, false
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	x, named := m[kind]
+	if !named {
+		return nil, false
+	}
+	var out []string
+	if l, ok := x.([]any); ok {
+		for _, e := range l {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+	}
+	return out, true
+}
+
+// effectiveJobs is the jobs a default pick may use kind for: the `agents.kind_jobs` override when it
+// names the CLI, else the jobs of the variant of the host's named plan for it (its `jobs_when` narrowing
+// when the host's plan for another CLI matches), else unnamed (all jobs).
+func (d *Daemon) effectiveJobs(r store.Reader, kind string) ([]string, bool) {
+	if jobs, named := d.kindJobsOverride(r, kind); named {
+		return jobs, true
+	}
+	v, _, ok := d.hostVariant(kind)
+	if !ok {
+		return nil, false
+	}
+	if jobs, _, matched := d.conditionalJobs(v); matched {
+		return jobs, true
+	}
+	if v.Jobs == nil {
+		return nil, false
+	}
+	return v.Jobs, true
+}
+
+// conditionalJobs is a variant's `jobs_when` narrowing against the plans this host named: the jobs that
+// apply, a description of the matching combination for pick notes ("plans.opencode.id=go"), and whether
+// any condition matched. Several matched conditions intersect, most restrictive first in PlanJobs order.
+func (d *Daemon) conditionalJobs(v settings.PlanVariant) ([]string, string, bool) {
+	if len(v.JobsWhen) == 0 {
+		return nil, "", false
+	}
+	kinds := make([]string, 0, len(v.JobsWhen))
+	for otherKind := range v.JobsWhen {
+		kinds = append(kinds, otherKind)
+	}
+	slices.Sort(kinds)
+	var matched [][]string
+	var conds []string
+	for _, otherKind := range kinds {
+		id := d.planIDOf(otherKind)
+		if id == "" {
+			continue
+		}
+		jobs, ok := v.JobsWhen[otherKind][id]
+		if !ok {
+			continue
+		}
+		matched = append(matched, jobs)
+		conds = append(conds, "plans."+otherKind+".id="+id)
+	}
+	if len(matched) == 0 {
+		return nil, "", false
+	}
+	if len(matched) == 1 {
+		return matched[0], conds[0], true
+	}
+	var out []string
+	for _, job := range settings.PlanJobs {
+		all := true
+		for _, jobs := range matched {
+			if !slices.Contains(jobs, job) {
+				all = false
+			}
+		}
+		if all {
+			out = append(out, job)
+		}
+	}
+	return out, strings.Join(conds, " with "), true
 }
 
 // withoutKindsOff drops the turned-off CLIs from a default pick's kind list.

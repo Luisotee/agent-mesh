@@ -330,7 +330,7 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 			return kcaller{}, denied("no agent %s", a.Id)
 		}
 		if !d.knowledgeHolder(r, me) && (write || d.leaseFor(r, me) == nil) {
-			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may (askers, reviewers and free models never)")
+			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may (askers and reviewers never; a free model only when `models.training` is `accept_all`)")
 		}
 		if write && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId)) {
 			return kcaller{}, denied("only the user and the setup agent change what is the user's alone (secrets, secret policy, who owns a host): ask the user")

@@ -635,6 +635,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  Build the next maintainers' chains file from the applied feed with this host's pins of feed keys
+   *  folded in, and write it (serial bumped). Only a host with `defaults.maintain` may call it.
+   */
+  override suspend fun proposeDefaults(request: ProposeDefaultsRequest, headers: Headers): ResponseMessage<ProposeDefaultsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ProposeDefaults",
+      dev.agentmesh.gen.agentmesh.v1.ProposeDefaultsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ProposeDefaultsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Put a setting back to its default.
    */
   override suspend fun resetSetting(request: ResetSettingRequest, headers: Headers): ResponseMessage<ResetSettingResponse> = client.unary(

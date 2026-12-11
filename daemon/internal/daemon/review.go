@@ -569,8 +569,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				// A slot is a default pick: a CLI turned off (`agents.kinds_off`) is skipped here, with the
 				// reason kept; naming it in a reviewer list still asks it.
-				if k != "" && d.kindOff(r, k) {
-					held = append(held, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off)", k))
+				if k != "" && d.kindOffFor(r, k, "review") {
+					_, whyOff := d.kindFiltered(r, k, "review")
+					held = append(held, whyOff)
 					continue
 				}
 				// A named model of the author's own family is deferred when the slot has another
@@ -645,8 +646,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			if !d.installed(k) {
 				continue
 			}
-			if d.kindOff(r, k) {
-				notes = append(notes, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off): not asked", k))
+			if off, whyOff := d.kindFiltered(r, k, "review"); off {
+				notes = append(notes, whyOff+": not asked")
 				continue
 			}
 			if ok, why := available(k); !ok {
@@ -716,8 +717,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			switch {
 			case has(skip, k) && !has(keep, k):
 				notes = append(notes, fmt.Sprintf("%s reviewed it once and is not asked again (review.re_review.skip)", k))
-			case d.kindOff(r, k) && !has(keep, k):
-				notes = append(notes, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off): not asked again", k))
+			case d.kindOffFor(r, k, "review") && !has(keep, k):
+				_, whyOff := d.kindFiltered(r, k, "review")
+				notes = append(notes, whyOff+": not asked again")
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
 			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
