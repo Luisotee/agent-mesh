@@ -115,6 +115,7 @@ class HostRuntime(
     private val refresher = HostRefresher(scope, { current }, { _state.value }, { f -> _state.update(f) }, ::log)
     private var watcher: Job? = null
     private var settingsReload: Job? = null
+    private val settingsGen = AtomicInteger(0)
 
     val host: Host? get() = repo.get(hostId)
 
@@ -378,8 +379,12 @@ class HostRuntime(
 
     private suspend fun loadSettings() {
         val api = current ?: return
+        // Only the latest list wins: a slower earlier list (say a reconnect's, answering before a feed
+        // update landed) must not overwrite a fresher reload's defaults and sources.
+        val gen = settingsGen.incrementAndGet()
         try {
             val list = api.listSettings()
+            if (gen != settingsGen.get()) return
             _state.update { withSettings(it, list) }
         } catch (e: ApiException) {
             log("couldn't load the host's settings: ${e.message}")

@@ -14,8 +14,17 @@ command -v "$minisign" >/dev/null 2>&1 || minisign=$(command -v minisign || true
 [ -f "$key" ] || { echo "sign-defaults: release key not found at $key (set MINISIGN_KEY)" >&2; exit 1; }
 
 want="${1:-}"
+# Find go before touching chains.json, so a missing go cannot leave it serial-bumped and unsigned.
+go_bin=$(command -v go || true)
+if [ -z "$go_bin" ] && [ -x "$HOME/.local/go/bin/go" ]; then
+  go_bin="$HOME/.local/go/bin/go"
+fi
+[ -n "$go_bin" ] || { echo "sign-defaults: go not found (looked in PATH and ~/.local/go/bin); cannot validate chains.json before signing" >&2; exit 1; }
+
 tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
+backup=$(mktemp)
+trap 'rm -f "$tmp" "$backup"' EXIT
+cp "$file" "$backup"
 python3 - "$file" "$want" >"$tmp" <<'PY'
 import json, sys
 path, want = sys.argv[1], sys.argv[2]
@@ -30,16 +39,16 @@ json.dump(doc, sys.stdout, indent=2, sort_keys=True, ensure_ascii=False)
 sys.stdout.write("\n")
 PY
 mv "$tmp" "$file"
-trap - EXIT
 
 # Hold the same gate check.sh holds before anything is signed: the edited file must validate whole
-# (every feed leaf present included), or it is not signed. `go run` embeds the file just written.
-go_bin=$(command -v go || true)
-if [ -z "$go_bin" ] && [ -x "$HOME/.local/go/bin/go" ]; then
-  go_bin="$HOME/.local/go/bin/go"
+# (every feed leaf present included), or it is not signed. `go run` embeds the file just written. On
+# failure the original file is restored, so the tree never holds a serial-bumped unsigned chains.json
+# (whose next run would skip a serial number).
+if ! (cd "$repo/daemon" && "$go_bin" run ./cmd/meshd --check-defaults); then
+  cp "$backup" "$file"
+  echo "sign-defaults: chains.json did not validate; the original file is restored (nothing signed)" >&2
+  exit 1
 fi
-[ -n "$go_bin" ] || { echo "sign-defaults: go not found (looked in PATH and ~/.local/go/bin); cannot validate chains.json before signing" >&2; exit 1; }
-(cd "$repo/daemon" && "$go_bin" run ./cmd/meshd --check-defaults)
 
 "$minisign" -S -s "$key" -m "$file" -x "$file.minisig"
 "$minisign" -Vm "$file" -p "$repo/release/minisign.pub" -x "$file.minisig"

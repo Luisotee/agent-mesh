@@ -244,6 +244,11 @@ func (d *Daemon) feedHTTP(ctx context.Context, url string) ([]byte, error) {
 func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 	d.feedCheckMu.Lock()
 	defer d.feedCheckMu.Unlock()
+	// A caller cancelled while waiting on the lock must not fetch with its dead context and write that
+	// failure over the running check's success.
+	if ctx.Err() != nil {
+		return
+	}
 	d.checkDefaultsFeedLocked(ctx)
 }
 

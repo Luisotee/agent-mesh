@@ -79,7 +79,19 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
         // event carries only the value, so list again (coalesced: a feed serial emits one event per key).
         if (f.value.payload.value.key === 'defaults.follow' || f.value.payload.value.toDefault) {
           if (settingsReload) clearTimeout(settingsReload)
-          settingsReload = setTimeout(() => void listSettings(client).then((r) => store.setState(setSettings(r.settings))).catch(() => {}), 250)
+          settingsReload = setTimeout(() => {
+            // Same generation discipline as the snapshot list below: bump the counter so a slower
+            // in-flight snapshot list cannot overwrite this fresher one, and replay queued events on top.
+            const mine = ++settingsLoad
+            void listSettings(client)
+              .then((r) => {
+                if (mine !== settingsLoad) return
+                store.setState(setSettings(r.settings))
+                for (const e of pendingSettings) store.setState((s) => applyFrame(s, e))
+                pendingSettings = []
+              })
+              .catch(() => {})
+          }, 250)
         }
       }
       if (f.case === 'view') hooks?.view(info.id, f.value, appPrefs(before.settings).openViews)
