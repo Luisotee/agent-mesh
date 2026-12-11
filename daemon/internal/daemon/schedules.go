@@ -112,6 +112,7 @@ type scheduleInput struct {
 	about      string
 	mcp        []string
 	reviews    string
+	risk       string
 	security   bool
 	dailyLimit int32
 	catchUp    bool
@@ -170,7 +171,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		Mode: in.mode, Repo: strings.TrimSpace(in.repo), Slug: strings.TrimSpace(in.slug), Cli: strings.TrimSpace(in.cli),
 		Tier: strings.TrimSpace(in.tier), Model: strings.TrimSpace(in.model), Effort: strings.TrimSpace(in.effort),
 		Task: strings.TrimSpace(in.task), Plan: in.plan, ExecTier: strings.TrimSpace(in.execTier),
-		About: strings.TrimSpace(in.about), Mcp: in.mcp, Reviews: strings.TrimSpace(in.reviews), Security: in.security,
+		About: strings.TrimSpace(in.about), Mcp: in.mcp, Reviews: strings.TrimSpace(in.reviews), Risk: strings.TrimSpace(in.risk), Security: in.security,
 	}
 	if t.Repo == "" {
 		return nil, invalid("give the repo the agent works in (--repo)")
@@ -187,6 +188,9 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		return nil, invalid("slug %q: lowercase letters, digits and dashes, at most 40", t.Slug)
 	}
 	if err := checkReviewBy(t.Reviews); err != nil {
+		return nil, err
+	}
+	if err := checkReviewRisk(t.Reviews, t.Risk); err != nil {
 		return nil, err
 	}
 	if t.Security && in.mode != v1.ScheduleMode_SCHEDULE_MODE_WORKER {
@@ -269,7 +273,7 @@ func scheduleInputOfCreate(m *v1.CreateScheduleRequest) scheduleInput {
 		name: m.Name, disabled: m.Disabled, cron: m.Cron, tz: m.Timezone, event: m.Event,
 		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
-		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, security: m.Security,
+		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, risk: m.Risk, security: m.Security,
 		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
 	}
 }
@@ -279,7 +283,7 @@ func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 		name: m.Name, disabled: m.Disabled, cron: m.Cron, tz: m.Timezone, event: m.Event,
 		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
-		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, security: m.Security,
+		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, risk: m.Risk, security: m.Security,
 		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
 	}
 }
@@ -753,7 +757,7 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	spawn := &v1.SpawnAgentRequest{
 		Meta: meta("agent"), RunId: runID, Repo: t.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
 		Kind: t.Cli, Model: t.Model, Effort: t.Effort, Task: t.Task, Tier: t.Tier, Plan: t.Plan,
-		ExecTier: t.ExecTier, About: t.About, Mcp: t.Mcp, Reviews: t.Reviews, Security: t.Security,
+		ExecTier: t.ExecTier, About: t.About, Mcp: t.Mcp, Reviews: t.Reviews, Risk: t.Risk, Security: t.Security,
 	}
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
 		spawn.Role = v1.AgentRole_AGENT_ROLE_WORKER

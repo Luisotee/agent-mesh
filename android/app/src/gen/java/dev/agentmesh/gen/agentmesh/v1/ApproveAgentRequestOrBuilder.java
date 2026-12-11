@@ -202,4 +202,26 @@ public interface ApproveAgentRequestOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  java.lang.String getRisk();
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  com.google.protobuf.ByteString
+      getRiskBytes();
 }

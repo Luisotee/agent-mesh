@@ -2402,7 +2402,10 @@ type SpawnAgentRequest struct {
 	// reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
 	AskerRole string `protobuf:"bytes,26,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	// How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
-	Items         int32 `protobuf:"varint,27,opt,name=items,proto3" json:"items,omitempty"`
+	Items int32 `protobuf:"varint,27,opt,name=items,proto3" json:"items,omitempty"`
+	// The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+	// deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
+	Risk          string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2624,6 +2627,13 @@ func (x *SpawnAgentRequest) GetItems() int32 {
 		return x.Items
 	}
 	return 0
+}
+
+func (x *SpawnAgentRequest) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -8806,7 +8816,10 @@ type ApproveAgentRequest struct {
 	// and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
 	Profile string `protobuf:"bytes,11,opt,name=profile,proto3" json:"profile,omitempty"`
 	// Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
-	Security      bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
+	Security bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
+	// The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+	// relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+	Risk          string `protobuf:"bytes,13,opt,name=risk,proto3" json:"risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8923,6 +8936,13 @@ func (x *ApproveAgentRequest) GetSecurity() bool {
 		return x.Security
 	}
 	return false
+}
+
+func (x *ApproveAgentRequest) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
 }
 
 type ApproveAgentResponse struct {
@@ -15203,7 +15223,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xd1\x05\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xe5\x05\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -15233,7 +15253,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03why\x18\x19 \x01(\tR\x03why\x12\x1d\n" +
 	"\n" +
 	"asker_role\x18\x1a \x01(\tR\taskerRole\x12\x14\n" +
-	"\x05items\x18\x1b \x01(\x05R\x05items\" \n" +
+	"\x05items\x18\x1b \x01(\x05R\x05items\x12\x12\n" +
+	"\x04risk\x18\x1c \x01(\tR\x04risk\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"\xbc\x02\n" +
@@ -15632,7 +15653,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x129\n" +
 	"\bimported\x18\x02 \x03(\v2\x1d.agentmesh.v1.ImportedSettingR\bimported\x12\x18\n" +
 	"\askipped\x18\x03 \x03(\tR\askipped\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xc5\x02\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xd9\x02\n" +
 	"\x13ApproveAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -15647,7 +15668,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x18\n" +
 	"\aprofile\x18\v \x01(\tR\aprofile\x12\x1a\n" +
-	"\bsecurity\x18\f \x01(\bR\bsecurity\"\xd1\x01\n" +
+	"\bsecurity\x18\f \x01(\bR\bsecurity\x12\x12\n" +
+	"\x04risk\x18\r \x01(\tR\x04risk\"\xd1\x01\n" +
 	"\x14ApproveAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +

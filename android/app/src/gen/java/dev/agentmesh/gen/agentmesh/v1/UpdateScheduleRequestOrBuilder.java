@@ -325,4 +325,24 @@ public interface UpdateScheduleRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEventHostBytes();
+
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+   * </pre>
+   *
+   * <code>string risk = 29 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  java.lang.String getRisk();
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+   * </pre>
+   *
+   * <code>string risk = 29 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  com.google.protobuf.ByteString
+      getRiskBytes();
 }

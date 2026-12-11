@@ -1582,7 +1582,8 @@ export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   mode: string;
 
   /**
-   * For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+   * For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
+   * `<kind>:<model>` from `--author`): the author's model family goes last in a slot.
    *
    * @generated from field: string size = 9;
    */

@@ -1183,4 +1183,26 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAtisBytes();
+
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @return The reviewRisk.
+   */
+  java.lang.String getReviewRisk();
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @return The bytes for reviewRisk.
+   */
+  com.google.protobuf.ByteString
+      getReviewRiskBytes();
 }

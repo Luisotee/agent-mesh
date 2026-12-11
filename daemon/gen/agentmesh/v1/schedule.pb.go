@@ -599,7 +599,10 @@ type ScheduleTarget struct {
 	Reviews string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	// The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
 	// security review. A WORKER schedule only.
-	Security      bool `protobuf:"varint,16,opt,name=security,proto3" json:"security,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
+	Security bool `protobuf:"varint,16,opt,name=security,proto3" json:"security,omitempty"`
+	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+	// is "relay".
+	Risk          string `protobuf:"bytes,17,opt,name=risk,proto3" json:"risk,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -744,6 +747,13 @@ func (x *ScheduleTarget) GetSecurity() bool {
 		return x.Security
 	}
 	return false
+}
+
+func (x *ScheduleTarget) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
 }
 
 // One firing of a schedule: the daemon's run history for it.
@@ -900,7 +910,9 @@ type CreateScheduleRequest struct {
 	// Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
 	Security bool `protobuf:"varint,26,opt,name=security,proto3" json:"security,omitempty"`
 	// Only events for this host name (a DEPLOYED event).
-	EventHost     string `protobuf:"bytes,27,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
+	EventHost string `protobuf:"bytes,27,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
+	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+	Risk          string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1124,6 +1136,13 @@ func (x *CreateScheduleRequest) GetEventHost() string {
 	return ""
 }
 
+func (x *CreateScheduleRequest) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
+}
+
 type CreateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -1171,35 +1190,37 @@ func (x *CreateScheduleResponse) GetSchedule() *Schedule {
 // Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
 // empty are stored as empty.
 type UpdateScheduleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Disabled      bool                   `protobuf:"varint,4,opt,name=disabled,proto3" json:"disabled,omitempty"`
-	Cron          string                 `protobuf:"bytes,5,opt,name=cron,proto3" json:"cron,omitempty"`
-	Timezone      string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Event         ScheduleEventKind      `protobuf:"varint,7,opt,name=event,proto3,enum=agentmesh.v1.ScheduleEventKind" json:"event,omitempty"`
-	EventRepo     string                 `protobuf:"bytes,8,opt,name=event_repo,json=eventRepo,proto3" json:"event_repo,omitempty"`
-	EventRunId    string                 `protobuf:"bytes,9,opt,name=event_run_id,json=eventRunId,proto3" json:"event_run_id,omitempty"`
-	Mode          ScheduleMode           `protobuf:"varint,10,opt,name=mode,proto3,enum=agentmesh.v1.ScheduleMode" json:"mode,omitempty"`
-	Title         string                 `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
-	RunId         string                 `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Repo          string                 `protobuf:"bytes,13,opt,name=repo,proto3" json:"repo,omitempty"`
-	Slug          string                 `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
-	Cli           string                 `protobuf:"bytes,15,opt,name=cli,proto3" json:"cli,omitempty"`
-	Tier          string                 `protobuf:"bytes,16,opt,name=tier,proto3" json:"tier,omitempty"`
-	Model         string                 `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
-	Effort        string                 `protobuf:"bytes,18,opt,name=effort,proto3" json:"effort,omitempty"`
-	Task          string                 `protobuf:"bytes,19,opt,name=task,proto3" json:"task,omitempty"`
-	Plan          bool                   `protobuf:"varint,20,opt,name=plan,proto3" json:"plan,omitempty"`
-	ExecTier      string                 `protobuf:"bytes,21,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
-	About         string                 `protobuf:"bytes,22,opt,name=about,proto3" json:"about,omitempty"`
-	Mcp           []string               `protobuf:"bytes,23,rep,name=mcp,proto3" json:"mcp,omitempty"`
-	Reviews       string                 `protobuf:"bytes,24,opt,name=reviews,proto3" json:"reviews,omitempty"`
-	DailyLimit    int32                  `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
-	CatchUp       bool                   `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
-	Security      bool                   `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
-	EventHost     string                 `protobuf:"bytes,28,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Meta       *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Id         string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Name       string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Disabled   bool                   `protobuf:"varint,4,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	Cron       string                 `protobuf:"bytes,5,opt,name=cron,proto3" json:"cron,omitempty"`
+	Timezone   string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Event      ScheduleEventKind      `protobuf:"varint,7,opt,name=event,proto3,enum=agentmesh.v1.ScheduleEventKind" json:"event,omitempty"`
+	EventRepo  string                 `protobuf:"bytes,8,opt,name=event_repo,json=eventRepo,proto3" json:"event_repo,omitempty"`
+	EventRunId string                 `protobuf:"bytes,9,opt,name=event_run_id,json=eventRunId,proto3" json:"event_run_id,omitempty"`
+	Mode       ScheduleMode           `protobuf:"varint,10,opt,name=mode,proto3,enum=agentmesh.v1.ScheduleMode" json:"mode,omitempty"`
+	Title      string                 `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
+	RunId      string                 `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repo       string                 `protobuf:"bytes,13,opt,name=repo,proto3" json:"repo,omitempty"`
+	Slug       string                 `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
+	Cli        string                 `protobuf:"bytes,15,opt,name=cli,proto3" json:"cli,omitempty"`
+	Tier       string                 `protobuf:"bytes,16,opt,name=tier,proto3" json:"tier,omitempty"`
+	Model      string                 `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
+	Effort     string                 `protobuf:"bytes,18,opt,name=effort,proto3" json:"effort,omitempty"`
+	Task       string                 `protobuf:"bytes,19,opt,name=task,proto3" json:"task,omitempty"`
+	Plan       bool                   `protobuf:"varint,20,opt,name=plan,proto3" json:"plan,omitempty"`
+	ExecTier   string                 `protobuf:"bytes,21,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
+	About      string                 `protobuf:"bytes,22,opt,name=about,proto3" json:"about,omitempty"`
+	Mcp        []string               `protobuf:"bytes,23,rep,name=mcp,proto3" json:"mcp,omitempty"`
+	Reviews    string                 `protobuf:"bytes,24,opt,name=reviews,proto3" json:"reviews,omitempty"`
+	DailyLimit int32                  `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
+	CatchUp    bool                   `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
+	Security   bool                   `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
+	EventHost  string                 `protobuf:"bytes,28,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
+	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+	Risk          string `protobuf:"bytes,29,opt,name=risk,proto3" json:"risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1426,6 +1447,13 @@ func (x *UpdateScheduleRequest) GetSecurity() bool {
 func (x *UpdateScheduleRequest) GetEventHost() string {
 	if x != nil {
 		return x.EventHost
+	}
+	return ""
+}
+
+func (x *UpdateScheduleRequest) GetRisk() string {
+	if x != nil {
+		return x.Risk
 	}
 	return ""
 }
@@ -2154,7 +2182,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x1c\n" +
 	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x12\n" +
-	"\x04host\x18\x04 \x01(\tR\x04host\"\x96\x03\n" +
+	"\x04host\x18\x04 \x01(\tR\x04host\"\xaa\x03\n" +
 	"\x0eScheduleTarget\x12.\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x15\n" +
@@ -2172,7 +2200,8 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x05about\x18\r \x01(\tR\x05about\x12\x10\n" +
 	"\x03mcp\x18\x0e \x03(\tR\x03mcp\x12\x18\n" +
 	"\areviews\x18\x0f \x01(\tR\areviews\x12\x1a\n" +
-	"\bsecurity\x18\x10 \x01(\bR\bsecurity\"\xa2\x02\n" +
+	"\bsecurity\x18\x10 \x01(\bR\bsecurity\x12\x12\n" +
+	"\x04risk\x18\x11 \x01(\tR\x04risk\"\xa2\x02\n" +
 	"\vScheduleRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vschedule_id\x18\x02 \x01(\tR\n" +
@@ -2183,7 +2212,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\a \x01(\tR\aagentId\x12\x18\n" +
 	"\atrigger\x18\b \x01(\tR\atrigger\x12\x19\n" +
-	"\bfire_key\x18\t \x01(\tR\afireKey\"\x89\x06\n" +
+	"\bfire_key\x18\t \x01(\tR\afireKey\"\x9d\x06\n" +
 	"\x15CreateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2216,9 +2245,10 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\bcatch_up\x18\x19 \x01(\bR\acatchUp\x12\x1a\n" +
 	"\bsecurity\x18\x1a \x01(\bR\bsecurity\x12\x1d\n" +
 	"\n" +
-	"event_host\x18\x1b \x01(\tR\teventHost\"L\n" +
+	"event_host\x18\x1b \x01(\tR\teventHost\x12\x12\n" +
+	"\x04risk\x18\x1c \x01(\tR\x04risk\"L\n" +
 	"\x16CreateScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x99\x06\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xad\x06\n" +
 	"\x15UpdateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -2252,7 +2282,8 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\bcatch_up\x18\x1a \x01(\bR\acatchUp\x12\x1a\n" +
 	"\bsecurity\x18\x1b \x01(\bR\bsecurity\x12\x1d\n" +
 	"\n" +
-	"event_host\x18\x1c \x01(\tR\teventHost\"L\n" +
+	"event_host\x18\x1c \x01(\tR\teventHost\x12\x12\n" +
+	"\x04risk\x18\x1d \x01(\tR\x04risk\"L\n" +
 	"\x16UpdateScheduleResponse\x122\n" +
 	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x16\n" +
 	"\x14ListSchedulesRequest\"M\n" +

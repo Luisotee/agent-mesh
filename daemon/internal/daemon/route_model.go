@@ -186,7 +186,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if m.Kind != "" || m.Model != "" {
 			return d.routeNamed(r, m, tier, runID, lean, "review")
 		}
-		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: m.Author}, nil, repo, lean)
+		ak, am := splitSlot(strings.TrimSpace(m.Author))
+		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: ak, Model: am}, nil, repo, lean)
 		if err != nil {
 			return routePick{}, err
 		}

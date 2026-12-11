@@ -24,6 +24,7 @@ public  final class ApproveAgentRequest extends
     reviews_ = "";
     kind_ = "";
     profile_ = "";
+    risk_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -705,6 +706,78 @@ public  final class ApproveAgentRequest extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int RISK_FIELD_NUMBER = 13;
+  private java.lang.String risk_;
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  @java.lang.Override
+  public java.lang.String getRisk() {
+    return risk_;
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRiskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(risk_);
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @param value The risk to set.
+   */
+  private void setRisk(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    risk_ = value;
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   */
+  private void clearRisk() {
+
+    risk_ = getDefaultInstance().getRisk();
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+   * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+   * </pre>
+   *
+   * <code>string risk = 13 [json_name = "risk"];</code>
+   * @param value The bytes for risk to set.
+   */
+  private void setRiskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    risk_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ApproveAgentRequest parseFrom(
@@ -1507,6 +1580,80 @@ public  final class ApproveAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+     * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+     * </pre>
+     *
+     * <code>string risk = 13 [json_name = "risk"];</code>
+     * @return The risk.
+     */
+    @java.lang.Override
+    public java.lang.String getRisk() {
+      return instance.getRisk();
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+     * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+     * </pre>
+     *
+     * <code>string risk = 13 [json_name = "risk"];</code>
+     * @return The bytes for risk.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRiskBytes() {
+      return instance.getRiskBytes();
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+     * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+     * </pre>
+     *
+     * <code>string risk = 13 [json_name = "risk"];</code>
+     * @param value The risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRisk(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRisk(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+     * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+     * </pre>
+     *
+     * <code>string risk = 13 [json_name = "risk"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRisk() {
+      copyOnWrite();
+      instance.clearRisk();
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+     * relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+     * </pre>
+     *
+     * <code>string risk = 13 [json_name = "risk"];</code>
+     * @param value The bytes for risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRiskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRiskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ApproveAgentRequest)
   }
   @java.lang.Override
@@ -1536,11 +1683,12 @@ public  final class ApproveAgentRequest extends
             "kind_",
             "profile_",
             "security_",
+            "risk_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
               "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
-              "\u0208\f\u0007";
+              "\u0208\f\u0007\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

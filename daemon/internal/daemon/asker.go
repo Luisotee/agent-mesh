@@ -181,7 +181,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
-		if until, _, err := r.ModelHold(kind, m, now); err != nil || !until.IsZero() {
+		if until, _, err := d.modelHoldFor(r, kind, m, now); err != nil || !until.IsZero() {
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, false) != nil {

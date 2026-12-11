@@ -54,6 +54,7 @@ public  final class Agent extends
     askerRole_ = "";
     hostName_ = "";
     atis_ = "";
+    reviewRisk_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4138,6 +4139,78 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     atis_ = value.toStringUtf8();
+
+  }
+
+  public static final int REVIEW_RISK_FIELD_NUMBER = 66;
+  private java.lang.String reviewRisk_;
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @return The reviewRisk.
+   */
+  @java.lang.Override
+  public java.lang.String getReviewRisk() {
+    return reviewRisk_;
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @return The bytes for reviewRisk.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReviewRiskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(reviewRisk_);
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @param value The reviewRisk to set.
+   */
+  private void setReviewRisk(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    reviewRisk_ = value;
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   */
+  private void clearReviewRisk() {
+
+    reviewRisk_ = getDefaultInstance().getReviewRisk();
+  }
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+   * </pre>
+   *
+   * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+   * @param value The bytes for reviewRisk to set.
+   */
+  private void setReviewRiskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    reviewRisk_ = value.toStringUtf8();
 
   }
 
@@ -8461,6 +8534,80 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+     * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+     * </pre>
+     *
+     * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+     * @return The reviewRisk.
+     */
+    @java.lang.Override
+    public java.lang.String getReviewRisk() {
+      return instance.getReviewRisk();
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+     * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+     * </pre>
+     *
+     * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+     * @return The bytes for reviewRisk.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReviewRiskBytes() {
+      return instance.getReviewRiskBytes();
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+     * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+     * </pre>
+     *
+     * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+     * @param value The reviewRisk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewRisk(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setReviewRisk(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+     * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+     * </pre>
+     *
+     * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewRisk() {
+      copyOnWrite();
+      instance.clearReviewRisk();
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+     * deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+     * </pre>
+     *
+     * <code>string review_risk = 66 [json_name = "reviewRisk"];</code>
+     * @param value The bytes for reviewRisk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewRiskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setReviewRiskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8544,16 +8691,18 @@ public  final class Agent extends
             "items_",
             "hostName_",
             "atis_",
+            "reviewRisk_",
           };
           java.lang.String info =
-              "\u0000A\u0000\u0001\u0001AA\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000B\u0000\u0001\u0001BB\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208B\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

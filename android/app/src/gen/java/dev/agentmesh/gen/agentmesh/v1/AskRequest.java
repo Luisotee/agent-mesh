@@ -33,6 +33,7 @@ public  final class AskRequest extends
     question_ = "";
     run_ = "";
     why_ = "";
+    risk_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -664,7 +665,7 @@ public  final class AskRequest extends
   private java.lang.String reviewers_;
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -677,7 +678,7 @@ public  final class AskRequest extends
   }
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -691,7 +692,7 @@ public  final class AskRequest extends
   }
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -706,7 +707,7 @@ public  final class AskRequest extends
   }
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -718,7 +719,7 @@ public  final class AskRequest extends
   }
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -1632,6 +1633,83 @@ public  final class AskRequest extends
     research_ = false;
   }
 
+  public static final int RISK_FIELD_NUMBER = 26;
+  private java.lang.String risk_;
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  @java.lang.Override
+  public java.lang.String getRisk() {
+    return risk_;
+  }
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRiskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(risk_);
+  }
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @param value The risk to set.
+   */
+  private void setRisk(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    risk_ = value;
+  }
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   */
+  private void clearRisk() {
+
+    risk_ = getDefaultInstance().getRisk();
+  }
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @param value The bytes for risk to set.
+   */
+  private void setRiskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    risk_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AskRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2374,7 +2452,7 @@ public  final class AskRequest extends
 
     /**
      * <pre>
-     * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+     * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
      * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
      * </pre>
      *
@@ -2387,7 +2465,7 @@ public  final class AskRequest extends
     }
     /**
      * <pre>
-     * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+     * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
      * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
      * </pre>
      *
@@ -2401,7 +2479,7 @@ public  final class AskRequest extends
     }
     /**
      * <pre>
-     * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+     * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
      * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
      * </pre>
      *
@@ -2417,7 +2495,7 @@ public  final class AskRequest extends
     }
     /**
      * <pre>
-     * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+     * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
      * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
      * </pre>
      *
@@ -2431,7 +2509,7 @@ public  final class AskRequest extends
     }
     /**
      * <pre>
-     * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+     * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
      * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
      * </pre>
      *
@@ -3371,6 +3449,85 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+     * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+     * relay steps, which pass on its stored `review_by`.
+     * </pre>
+     *
+     * <code>string risk = 26 [json_name = "risk"];</code>
+     * @return The risk.
+     */
+    @java.lang.Override
+    public java.lang.String getRisk() {
+      return instance.getRisk();
+    }
+    /**
+     * <pre>
+     * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+     * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+     * relay steps, which pass on its stored `review_by`.
+     * </pre>
+     *
+     * <code>string risk = 26 [json_name = "risk"];</code>
+     * @return The bytes for risk.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRiskBytes() {
+      return instance.getRiskBytes();
+    }
+    /**
+     * <pre>
+     * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+     * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+     * relay steps, which pass on its stored `review_by`.
+     * </pre>
+     *
+     * <code>string risk = 26 [json_name = "risk"];</code>
+     * @param value The risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRisk(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRisk(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+     * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+     * relay steps, which pass on its stored `review_by`.
+     * </pre>
+     *
+     * <code>string risk = 26 [json_name = "risk"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRisk() {
+      copyOnWrite();
+      instance.clearRisk();
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+     * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+     * relay steps, which pass on its stored `review_by`.
+     * </pre>
+     *
+     * <code>string risk = 26 [json_name = "risk"];</code>
+     * @param value The bytes for risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRiskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRiskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3413,13 +3570,14 @@ public  final class AskRequest extends
             "run_",
             "why_",
             "research_",
+            "risk_",
           };
           java.lang.String info =
-              "\u0000\u0019\u0000\u0001\u0001\u0019\u0019\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "\u0019\u0007";
+              "\u0019\u0007\u001a\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

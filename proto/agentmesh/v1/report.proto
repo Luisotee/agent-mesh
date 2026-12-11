@@ -409,7 +409,8 @@ message RouteModelRequest {
   string question = 7;
   // The mode to resolve under instead of the repo's or the host's: standard or budget.
   string mode = 8;
-  // For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+  // For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
+  // `<kind>:<model>` from `--author`): the author's model family goes last in a slot.
   string size = 9;
   string author = 10;
 }

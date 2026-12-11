@@ -266,6 +266,9 @@ message Agent {
   // read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
   // first appears or changes; it is never sent back to the CLI.
   string atis = 65;
+  // The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+  // deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+  string review_risk = 66;
 }
 
 // One arm of a measurement an agent is in.

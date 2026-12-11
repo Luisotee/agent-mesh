@@ -44,6 +44,48 @@ func checkReviewBy(s string) error {
 	return invalid("reviews %q: worker (it runs its PR's review rounds itself), relay (it runs them as a relay, for a risky PR), root (its parent does) or none (no round)", s)
 }
 
+// reviewRiskTypes are the risks a relay may review for, named in ORCHESTRATE.md ("Risky"): the one reason
+// a PR gets a relay instead of a round. A relay is chosen by naming the risk (`--risk`), so choosing one
+// without saying why is refused where the relay is chosen (spawn, approve, a schedule, a direct relay ask).
+var reviewRiskTypes = []string{"money", "data-loss", "exposure", "deploy", "security"}
+
+const reviewRiskList = "money, data-loss, exposure, deploy or security"
+
+// checkReviewRiskValue validates a `risk` request field's value, when given.
+func checkReviewRiskValue(s string) error {
+	if s = strings.TrimSpace(s); s == "" || slices.Contains(reviewRiskTypes, s) {
+		return nil
+	}
+	return invalid("risk %q: one of %s", s, reviewRiskList)
+}
+
+// checkReviewRisk validates a `reviews`/`risk` pair where a relay is chosen (spawn, a schedule): relay
+// needs the one risk named.
+func checkReviewRisk(reviews, risk string) error {
+	if err := checkReviewRiskValue(risk); err != nil {
+		return err
+	}
+	if reviews == reviewByRelay && strings.TrimSpace(risk) == "" {
+		return invalid("--reviews relay needs --risk <type>: name the one risk this relay reviews for (%s)", reviewRiskList)
+	}
+	return nil
+}
+
+// checkRelayRisk validates a direct relay ask (`mesh ask --relay`): the caller names the risk, unless it is
+// a worker whose own PR's reviews are a relay, whose relay steps pass on that stored choice.
+func (d *Daemon) checkRelayRisk(r store.Reader, actor *v1.Actor, risk string) error {
+	if err := checkReviewRiskValue(risk); err != nil {
+		return err
+	}
+	if strings.TrimSpace(risk) != "" {
+		return nil
+	}
+	if self := d.selfWorker(r, actor); self != nil && d.reviewByOf(r, self) == reviewByRelay {
+		return nil
+	}
+	return invalid("--relay needs --risk <type>: name the one risk this relay reviews for (%s)", reviewRiskList)
+}
+
 // reviewByOf is who runs a worker's PR's rounds: the worker's own choice, else the `review.by` setting.
 func (d *Daemon) reviewByOf(r store.Reader, a *v1.Agent) string {
 	if a.ReviewBy != "" {

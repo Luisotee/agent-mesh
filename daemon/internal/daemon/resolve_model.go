@@ -89,7 +89,7 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 	if ok, why := d.pickAllowed(r, kind, model); !ok {
 		return "refused by `models.avoid`/`models.training`: " + why
 	}
-	until, _, err := r.ModelHold(kind, model, now)
+	until, _, err := d.modelHoldFor(r, kind, model, now)
 	if goModel(kind, model) {
 		until, _, err = d.goEntryHold(r, kind, model, now)
 	}

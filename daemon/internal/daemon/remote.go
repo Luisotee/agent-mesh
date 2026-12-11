@@ -307,7 +307,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
-		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Security: m.Security, Title: capTitle(m.Title),
+		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Title: capTitle(m.Title),
 		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: m.Why, Items: m.Items, Task: m.Task, Meta: m.Meta,
 	}))
 	if err != nil {
@@ -371,7 +371,7 @@ func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.T
 		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, Plain: a.Plain,
 		Mcp: a.Mcp, McpAll: a.McpAll, McpConnectors: slices.Clone(a.McpConnectors),
 		About: a.About, AboutSource: a.AboutSource, Title: a.Title, HostId: h.Id, HostName: h.Name,
-		RemoteId: a.Id, Security: a.Security, Items: a.Items,
+		RemoteId: a.Id, Security: a.Security, Items: a.Items, ReviewBy: a.ReviewBy, ReviewRisk: a.ReviewRisk,
 		CreatedAt: a.CreatedAt, LastActivity: a.LastActivity}
 	if m.CreatedAt == nil {
 		m.CreatedAt = tsOf(now)
@@ -1020,7 +1020,7 @@ func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAg
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, KeepModel: m.KeepModel,
-		Kind: m.Kind, Reviews: m.Reviews, Security: m.Security, Body: m.Body, Why: m.Why, Meta: m.Meta,
+		Kind: m.Kind, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Body: m.Body, Why: m.Why, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -1064,6 +1064,7 @@ func mirrorView(mirror, ra *v1.Agent) *v1.Agent {
 	m := proto.Clone(mirror).(*v1.Agent)
 	m.Model, m.Effort, m.Tier, m.ExecTier = ra.Model, ra.Effort, ra.Tier, ra.ExecTier
 	m.Phase, m.State, m.StateDetail, m.NeedsInput = ra.Phase, ra.State, ra.StateDetail, ra.NeedsInput
+	m.ReviewBy, m.ReviewRisk = ra.ReviewBy, ra.ReviewRisk
 	m.LastActivity = ra.LastActivity
 	return m
 }

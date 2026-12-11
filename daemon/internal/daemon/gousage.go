@@ -396,8 +396,8 @@ type goReserveHit struct {
 // goModelAtReserveCached reads the cached meter (no network) and says whether a Go model is at its plan's reserve:
 // the rolling window at the short line, or the weekly or monthly window at the weekly line.
 func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewer bool) *goReserveHit {
-	if !strings.HasPrefix(model, opencodeGoPrefix) || lim.off() {
-		return nil
+	if !strings.HasPrefix(model, opencodeGoPrefix) || lim.off() || d.planFree(opencode.Kind, model) {
+		return nil // a model free on its plan draws nothing from the Go allowance, so its reserve never stops it
 	}
 	m, ok := readGoMeter(d.paths.GoUsage())
 	if !ok {

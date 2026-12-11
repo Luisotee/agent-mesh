@@ -806,8 +806,8 @@ func agyRowHit(rows []agy.UsageRow, lim reserveLimits, reviewer bool) (row agy.U
 }
 
 func (d *Daemon) agyModelAtReserveCached(model, effort string, lim reserveLimits, reviewer bool) *agyReserveHit {
-	if lim.off() || model == "" {
-		return nil
+	if lim.off() || model == "" || d.planFree("agy", model) {
+		return nil // a model free on its plan is outside agy's shared allowance, so its reserve never stops it
 	}
 	rows, fetchedAt := d.cachedAgyUsageRows(d.now())
 	if len(rows) == 0 {
@@ -818,8 +818,8 @@ func (d *Daemon) agyModelAtReserveCached(model, effort string, lim reserveLimits
 }
 
 func (d *Daemon) agyModelAtReserve(ctx context.Context, model, effort string, lim reserveLimits, reviewer, allowExec bool) *agyReserveHit {
-	if lim.off() || model == "" {
-		return nil
+	if lim.off() || model == "" || d.planFree("agy", model) {
+		return nil // a model free on its plan is outside agy's shared allowance, so its reserve never stops it
 	}
 	rows, fetchedAt := d.agyUsageRows(ctx, allowExec, false)
 	if len(rows) == 0 {
@@ -878,8 +878,8 @@ type claudeHit struct {
 // claudeAtReserve is the window of a Claude model's at its line for this sort of work: one at its reserve outranks
 // one only at the reviews-only line.
 func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveLimits, reviewer, network bool) (claudeHit, bool) {
-	if lim.off() {
-		return claudeHit{}, false
+	if lim.off() || d.planFree("claude", model) {
+		return claudeHit{}, false // a model free on its plan is outside Claude's shared allowance, so its reserve never stops it
 	}
 	lim = lim.forModel(model)
 	snap := d.claudeUsage(ctx, network, false)
@@ -1225,7 +1225,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			tp.Group, tp.Label = q.Group, q.Label
 		}
 		for _, m := range chain {
-			if until, _, err := r.ModelHold("agy", m, now); err == nil && !until.IsZero() {
+			if until, _, err := d.modelHoldFor(r, "agy", m, now); err == nil && !until.IsZero() {
 				tp.Notes = append(tp.Notes, fmt.Sprintf("%s held until %s", m, until.UTC().Format(time.RFC3339)))
 			} else if hit := d.agyModelAtReserveCached(m, effort, alimits, false); hit != nil {
 				if hit.reviewsOnly {

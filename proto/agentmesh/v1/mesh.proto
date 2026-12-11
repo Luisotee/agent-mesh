@@ -2823,6 +2823,9 @@ message SpawnAgentRequest {
   string asker_role = 26;
   // How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
   int32 items = 27;
+  // The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+  // deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
+  string risk = 28;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -3676,6 +3679,9 @@ message ApproveAgentRequest {
   string profile = 11;
   // Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
   bool security = 12;
+  // The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
+  // relay`; with no `reviews`, updates the stored risk of a worker already on relay.
+  string risk = 13;
 }
 
 message ApproveAgentResponse {

@@ -2730,7 +2730,8 @@ type RouteModelRequest struct {
 	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
 	// The mode to resolve under instead of the repo's or the host's: standard or budget.
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
-	// For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
+	// `<kind>:<model>` from `--author`): the author's model family goes last in a slot.
 	Size          string `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"`
 	Author        string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields

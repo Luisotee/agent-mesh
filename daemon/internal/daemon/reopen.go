@@ -590,6 +590,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	if err := checkReviewBy(m.Reviews); err != nil {
 		return nil, err
 	}
+	if err := checkReviewRiskValue(m.Risk); err != nil {
+		return nil, err
+	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
 	if m.Security {
@@ -605,6 +608,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			// A handover makes a new agent on the host; this run has no mirror of it, so the old mirror would
 			// stand in for an executor it does not track.
 			return nil, failedPrecondition("%s runs on another host: its kind cannot be changed by an approval", a.Name)
+		}
+		if err := checkReviewRisk(m.Reviews, orDefault(m.Risk, a.ReviewRisk)); err != nil {
+			return nil, err
 		}
 		return d.approveRemote(ctx, a, m)
 	}
@@ -772,8 +778,14 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 				return err
 			}
 		}
+		if err := checkReviewRisk(m.Reviews, orDefault(m.Risk, a.ReviewRisk)); err != nil {
+			return err
+		}
 		if m.Reviews != "" {
 			a.ReviewBy = m.Reviews
+		}
+		if strings.TrimSpace(m.Risk) != "" {
+			a.ReviewRisk = strings.TrimSpace(m.Risk)
 		}
 		if m.Security {
 			a.Security = true
