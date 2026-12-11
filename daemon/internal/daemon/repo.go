@@ -39,10 +39,13 @@ func (d *Daemon) repoTop(ctx context.Context, arg string) (string, error) {
 				continue
 			}
 			for _, en := range entries {
-				if !en.IsDir() || strings.HasPrefix(en.Name(), ".") {
+				if strings.HasPrefix(en.Name(), ".") {
 					continue
 				}
 				cand := filepath.Join(dir, en.Name())
+				if st, err := os.Stat(cand); err != nil || !st.IsDir() {
+					continue
+				}
 				for _, slug := range githubRepos(ctx, cand) {
 					if strings.EqualFold(slug, want) {
 						if top, err := git(ctx, cand, "rev-parse", "--show-toplevel"); err == nil && sameDir(top, cand) {

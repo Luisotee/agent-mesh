@@ -33,5 +33,5 @@ func IsOwnerName(arg string) bool {
 			}
 		}
 	}
-	return !strings.ContainsAny(arg, ":@")
+	return true
 }
