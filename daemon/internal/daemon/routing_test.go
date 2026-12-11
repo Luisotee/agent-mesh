@@ -114,22 +114,15 @@ func TestAReviewerSlotFallsThroughWhenAgyIsHeld(t *testing.T) {
 	if !strings.Contains(strings.Join(res.Notes, "\n"), "all agy strong models are held until") {
 		t.Errorf("no note on agy being held: %v", res.Notes)
 	}
-	// Named by hand it is still asked: the user's word is not the picker's.
+	// Named by hand a held agy is not asked either, and not swapped for claude silently: the pick refuses
+	// it up front, naming the hold, and starts nobody.
 	w.pr.push(t, "another head")
-	res = w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "strong", Reviewers: "agy"})
-	for _, a := range res.Agents {
-		if a.Kind == "claude" {
-			t.Errorf("a named agy was swapped for claude: %v", res.Agents)
-		}
+	_, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "strong", Reviewers: "agy"}))
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "all agy strong models are held") || !strings.Contains(err.Error(), "not asked") {
+		t.Errorf("a named held agy: %v, want FailedPrecondition naming the hold", err)
 	}
-	// A held agy named by hand is asked, or refused at its start by the guard (a note or a failed member): the
-	// picker doesn't leave it out silently.
-	asked := false
-	for _, a := range res.Agents {
-		asked = asked || a.Kind == "agy"
-	}
-	if !asked && len(res.Notes) == 0 && (res.Ask == nil || len(res.Ask.Members) == 0) {
-		t.Errorf("a named agy vanished: %v", res)
+	if n := reviewers(t, w); n != 1 {
+		t.Errorf("%d reviewers after the refused named agy, want the fall-through one only", n)
 	}
 }
 

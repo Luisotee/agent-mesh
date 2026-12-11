@@ -261,8 +261,8 @@ func TestApproveMarksOnlyAWorkerSecurity(t *testing.T) {
 	}
 }
 
-// A security review is no ordinary round: with only that, the line says no round was asked, not that the worker's
-// own security review was the round.
+// A security review is no ordinary round: with only that, the worker's `done` bounces for no round asked, not
+// counted as settled by the security review.
 func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	t.Parallel()
 	a := startSecAuthor(t, "", true, true)
@@ -271,9 +271,9 @@ func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true}); err != nil {
 		t.Fatal(err)
 	}
-	got := a.doneNaming7(t)
-	if !strings.Contains(got, "asked no review round: ask it why") || strings.Contains(got, "rounds of it were asked by") {
-		t.Fatalf("a security review counted as a round: %s", got)
+	if err := a.tryDone(t, "PR "+a.pr.url()+" done"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#7") || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Fatalf("a security review counted as a round: %v", err)
 	}
 }
 

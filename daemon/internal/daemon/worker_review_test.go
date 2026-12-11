@@ -640,6 +640,18 @@ func TestAWorkerIsNudgedOnceItsSingleReviewerHasHadAskTimeoutToAnswer(t *testing
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
 	a.taskRead()
 	a.seedAgent(a.run.Id, "a-r1", "repo-review-7-claude", "a-w1", v1.AgentRole_AGENT_ROLE_REVIEWER)
+	// The reviewer was spawned with that ask, two minutes ago: backdate it too, or the daemon reads a fresh
+	// helper still within its time and holds the nudge for it.
+	if err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		r, err := tx.GetAgent("a-r1")
+		if err != nil {
+			return err
+		}
+		r.CreatedAt = timestamppb.New(time.Now().Add(-2 * time.Minute))
+		return tx.PutAgent(r)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
 		return tx.PutAsk(&v1.Ask{Id: "k1", RunId: a.run.Id, CallerId: "a-w1", CallerName: "repo-one", Kind: v1.AskKind_ASK_KIND_REVIEW,
 			Status: v1.AskStatus_ASK_STATUS_FINISHED, CreatedAt: timestamppb.New(time.Now().Add(-2 * time.Minute)),

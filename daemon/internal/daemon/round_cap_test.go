@@ -64,8 +64,8 @@ func TestAReviewRoundOnAFullHostIsRefusedUpFront(t *testing.T) {
 	}
 }
 
-// With review.wait_room a round on a full host waits, its request open, for a place, and starts when one frees (the
-// cap raised here: a retire does the same), with a note on how long it waited.
+// With review.wait_room a round on a full host is stored QUEUED and its call returns at once; the daemon starts
+// it, as its caller, when a place frees (the cap raised here: a retire does the same), and tells the caller.
 func TestAReviewRoundOnAFullHostWaitsForRoom(t *testing.T) {
 	old := daemon.SetRoomPoll(100 * time.Millisecond)
 	t.Cleanup(func() { daemon.SetRoomPoll(old) })
@@ -74,37 +74,49 @@ func TestAReviewRoundOnAFullHostWaitsForRoom(t *testing.T) {
 	w.set(t, "caps.agents", 1)
 	w.set(t, "review.wait_room", 30)
 
-	type result struct {
-		res *connect.Response[v1.AskResponse]
-		err error
+	res, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	done := make(chan result, 1)
-	go func() {
-		res, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"}))
-		done <- result{res, err}
-	}()
-	select {
-	case r := <-done:
-		t.Fatalf("the round did not wait for room: %v", r.err)
-	case <-time.After(700 * time.Millisecond):
+	if res.Msg.Ask.Status != v1.AskStatus_ASK_STATUS_QUEUED {
+		t.Fatalf("a round on a full host: status %s, want queued (notes %v)", res.Msg.Ask.Status, res.Msg.Notes)
 	}
-	if asks, _ := w.asRoot.ListAsks(context.Background(), connect.NewRequest(&v1.ListAsksRequest{})); asks != nil && len(asks.Msg.Asks) != 0 {
-		t.Errorf("a round waiting for room is stored: %v", asks.Msg.Asks)
+	if !strings.Contains(strings.Join(res.Msg.Notes, "\n"), "queued: no room for a reviewer") {
+		t.Errorf("no queued note: %v", res.Msg.Notes)
+	}
+	if asks, _ := w.asRoot.ListAsks(context.Background(), connect.NewRequest(&v1.ListAsksRequest{})); asks == nil || len(asks.Msg.Asks) != 1 {
+		t.Errorf("the queued round is not stored: %v", asks)
+	}
+	if n := reviewers(t, w); n != 0 {
+		t.Errorf("%d reviewers started while queued", n)
 	}
 	w.set(t, "caps.agents", 3) // a place frees
-	r := <-done
-	if r.err != nil {
-		t.Fatalf("the round after room came: %v", r.err)
+	// The reviewers exist before their members are appended, and the caller is told last: wait on all three.
+	waitFor(t, "the queued round's reviewers started", func() bool { return reviewers(t, w) == 2 })
+	waitFor(t, "the round's two members stored", func() bool {
+		a, err := w.d.Store().Read(context.Background()).GetAsk(res.Msg.Ask.Id)
+		return err == nil && a.Status == v1.AskStatus_ASK_STATUS_OPEN && len(a.Members) == 2
+	})
+	waitFor(t, "the caller told its round started", func() bool {
+		in, err := w.d.Store().Read(context.Background()).Inbox(w.lead.Id, true)
+		if err != nil {
+			return false
+		}
+		for _, m := range in {
+			if strings.Contains(m.Body, "your queued review round of PR #7 started") {
+				return true
+			}
+		}
+		return false
+	})
+	ask, err := w.d.Store().Read(context.Background()).GetAsk(res.Msg.Ask.Id)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(r.res.Msg.Agents) != 2 {
-		t.Errorf("started %d reviewers: %v", len(r.res.Msg.Agents), r.res.Msg.Notes)
-	}
-	noted := false
-	for _, n := range r.res.Msg.Notes {
-		noted = noted || strings.Contains(n, "waited") && strings.Contains(n, "for room")
-	}
-	if !noted {
-		t.Errorf("no note that it waited for room: %v", r.res.Msg.Notes)
+	for _, m := range ask.Members {
+		if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+			t.Errorf("member %s is %s, want pending", m.Name, m.Status)
+		}
 	}
 }
 
@@ -153,7 +165,8 @@ func TestARetryOfAHalfStartedRoundDoesNotWaitForRoom(t *testing.T) {
 	}
 }
 
-// The wait ends: past review.wait_room the round is refused as before, with the cap named and nobody started.
+// The wait ends: past review.wait_room the queued round is given up, its caller told with the cap named, and
+// nobody started.
 func TestAReviewRoundThatNeverGetsRoomIsRefusedAfterWaitRoom(t *testing.T) {
 	old := daemon.SetRoomPoll(100 * time.Millisecond)
 	t.Cleanup(func() { daemon.SetRoomPoll(old) })
@@ -163,12 +176,33 @@ func TestAReviewRoundThatNeverGetsRoomIsRefusedAfterWaitRoom(t *testing.T) {
 	w.set(t, "review.wait_room", 1)
 
 	began := time.Now()
-	_, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"}))
-	if err == nil || !strings.Contains(err.Error(), "caps.agents 1") {
-		t.Fatalf("a round that never got room: %v, want the refusal naming caps.agents 1", err)
+	res, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"}))
+	if err != nil {
+		t.Fatal(err)
 	}
+	if res.Msg.Ask.Status != v1.AskStatus_ASK_STATUS_QUEUED {
+		t.Fatalf("a round that never got room: status %s, want queued", res.Msg.Ask.Status)
+	}
+	waitFor(t, "the queued round given up", func() bool {
+		a, err := w.d.Store().Read(context.Background()).GetAsk(res.Msg.Ask.Id)
+		return err == nil && a.Status == v1.AskStatus_ASK_STATUS_FINISHED
+	})
 	if waited := time.Since(began); waited < time.Second {
-		t.Errorf("refused after %s, before review.wait_room", waited)
+		t.Errorf("given up after %s, before review.wait_room", waited)
+	}
+	if n := reviewers(t, w); n != 0 {
+		t.Errorf("%d reviewers started past review.wait_room", n)
+	}
+	told := ""
+	if in, err := w.d.Store().Read(context.Background()).Inbox(w.lead.Id, true); err == nil {
+		for _, m := range in {
+			if strings.Contains(m.Body, "did not start") {
+				told = m.Body
+			}
+		}
+	}
+	if !strings.Contains(told, "caps.agents 1") {
+		t.Errorf("the caller was not told why (caps.agents 1): %q", told)
 	}
 }
 
