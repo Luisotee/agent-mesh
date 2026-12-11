@@ -1513,7 +1513,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		return nil, err
 	}
 	// The launch is planned before the agent is stored, so its conversation id is known before its first hook.
-	plan, err := d.planLaunch(ctx, ad, agent, token, "")
+	plan, browserMissing, err := d.planLaunch(ctx, ad, agent, token, "")
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -1582,6 +1582,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if spawnCommittedHook != nil {
 		spawnCommittedHook(agent.Id)
 	}
+	if browserMissing {
+		d.noteBrowserMissing(ctx, agent.Id)
+	}
 	if role == v1.AgentRole_AGENT_ROLE_WORKER {
 		d.claimLease(runID, m.Slug, agent.Id) // a knowledge lease its guest run's bridge root held for it (leases.go)
 	}
@@ -1641,10 +1644,10 @@ func (d *Daemon) inPlanMode(ctx context.Context, a *v1.Agent) bool {
 
 // planLaunch asks the adapter for an agent's command line: a fresh conversation, or (resume set) a reopen of
 // that one. The model, effort and deny list are the agent's.
-func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent, token, resume string) (*adapterv1.PlanLaunchResponse, error) {
+func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent, token, resume string) (*adapterv1.PlanLaunchResponse, bool, error) {
 	mesh := d.rt.cfg.Mesh
 	if mesh == "" {
-		return nil, errors.New("no mesh configured for the hooks")
+		return nil, false, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
 	d.compactEnv(d.store.Read(ctx), a, env)
@@ -1652,7 +1655,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	// model, capped at the agent's window.
 	if a.Kind == claude.Kind && goModel(a.Kind, a.Model) {
 		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
-			return nil, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)
+			return nil, false, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)
 		}
 	}
 	v2 := a.Kind == opencode.Kind && d.opencodeLine(ctx, env) == opencode.LineV2
@@ -1660,7 +1663,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
 		if dir, err := d.opencodeConfigDir(a, env, !v2); err != nil {
-			return nil, fmt.Errorf("preparing %s's OpenCode config: %w", a.Name, err)
+			return nil, false, fmt.Errorf("preparing %s's OpenCode config: %w", a.Name, err)
 		} else {
 			env["XDG_CONFIG_HOME"] = dir
 		}
@@ -1672,19 +1675,22 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	d.todoToolsEnv(ctx, a, env)
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
-		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
+		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
+	// `--chrome` is the user's browser on every CLI: claude keeps its native flag, while agy and OpenCode have
+	// none, so it is stripped here and added as the `browser` MCP server instead. Read-only roles get no browser.
+	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, env)
 	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
-		return nil, fmt.Errorf("%s's hooks: %w", a.Name, err)
+		return nil, false, fmt.Errorf("%s's hooks: %w", a.Name, err)
 	}
-	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: a.LaunchArgs, AgentId: a.Id, AgentName: a.Name,
+	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: extraArgs, AddedMcpServers: addedMCP, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
 		CompactAt: d.openCodeCompactAt(d.store.Read(ctx), a, a.Model)}))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if a.Kind == opencode.Kind {
 		d.markOpenCodeV2(a, v2) // OpenCode 2 installs no plugin package: its start is never held for one (opencodedeps.go)
@@ -1696,7 +1702,14 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 			plan.Msg.Argv[0] = path
 		}
 	}
-	return plan.Msg, nil
+	// The agent is already stored on a reopen (a spawn stores it after planning, and notes it there): a missing
+	// browse binary is told at once.
+	if browserMissing {
+		if _, gerr := d.store.Read(ctx).GetAgent(a.Id); gerr == nil {
+			d.noteBrowserMissing(ctx, a.Id)
+		}
+	}
+	return plan.Msg, browserMissing, nil
 }
 
 // startTerminal writes the token the hooks read and starts the planned command in a terminal labelled with the

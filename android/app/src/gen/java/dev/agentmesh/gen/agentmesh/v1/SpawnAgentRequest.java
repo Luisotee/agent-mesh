@@ -1433,7 +1433,7 @@ public  final class SpawnAgentRequest extends
   private dev.agentmesh.gen.agentmesh.v1.LaunchArgs launch_;
   /**
    * <pre>
-   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
    * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
    * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
    * permission, plugin and MCP flags).
@@ -1447,7 +1447,7 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
    * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
    * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
    * permission, plugin and MCP flags).
@@ -1461,7 +1461,7 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
    * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
    * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
    * permission, plugin and MCP flags).
@@ -1476,7 +1476,7 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
    * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
    * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
    * permission, plugin and MCP flags).
@@ -1498,7 +1498,7 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
    * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
    * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
    * permission, plugin and MCP flags).
@@ -3409,7 +3409,7 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).
@@ -3423,7 +3423,7 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).
@@ -3437,7 +3437,7 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).
@@ -3452,7 +3452,7 @@ public  final class SpawnAgentRequest extends
       }
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).
@@ -3468,7 +3468,7 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).
@@ -3483,7 +3483,7 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as `--chrome` for the user's browser), kept on the
      * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
      * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
      * permission, plugin and MCP flags).

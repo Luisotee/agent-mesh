@@ -1401,7 +1401,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		os.RemoveAll(d.paths.Agent(agent.Id))
 		return nil, false, err
 	}
-	plan, err := d.planLaunch(ctx, ad, agent, token, session)
+	plan, _, err := d.planLaunch(ctx, ad, agent, token, session)
 	if err != nil {
 		os.RemoveAll(d.paths.Agent(agent.Id))
 		return nil, false, err

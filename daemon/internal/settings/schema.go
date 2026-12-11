@@ -512,8 +512,15 @@ func DefaultLeaves() []Leaf {
 	}
 	for _, k := range AgentKinds {
 		kind := k
+		chromeNote := "`--chrome` is the user's browser (claude's own; the browse MCP server for agy and opencode)"
+		if kind == "claude" {
+			chromeNote = "`--chrome` is the user's browser (claude's own)"
+		}
+		if kind == "agy" || kind == "opencode" {
+			chromeNote = "`--chrome` is the user's browser (the browse MCP server)"
+		}
 		ls = append(ls, Leaf{Key: "launch.args." + kind, Label: "Launch arguments, " + kind, Group: GroupAgents, Type: Strings, Default: []any{},
-			Summary: "extra command-line arguments every " + kind + " agent starts with, kept on the agent so a resume and a reopen carry them (for example `--chrome` for claude); a project's `launch.projects` entry replaces them for its repo. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
+			Summary: "extra command-line arguments every " + kind + " agent starts with, kept on the agent so a resume and a reopen carry them (for example " + chromeNote + "); a project's `launch.projects` entry replaces them for its repo. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
 			Validate: func(v any) error {
 				args, err := LaunchArgsOf(v)
 				if err != nil {
@@ -522,6 +529,8 @@ func DefaultLeaves() []Leaf {
 				return CheckLaunchArgs(kind, args)
 			}})
 	}
+	ls = append(ls, Leaf{Key: "browser.mcp", Label: "Browser MCP server", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"browse", "mcp"},
+		Summary: "the argv of the user's browser MCP server for `--chrome` on agy and opencode (argv[0] resolved in ~/.local/bin first, then on the agent's PATH; a candidate that resolves to xdg-open is never accepted). The daemon strips `--chrome` and adds this as the `browser` server; when the binary is missing the agent starts without browser tools and is told how to install it"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
@@ -616,7 +625,7 @@ func DefaultLeaves() []Leaf {
 			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `standard` or `budget`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
 			Validate: checkModeProjects},
 		Leaf{Key: "launch.projects", Label: "Launch options by project", Group: GroupProjects, Type: JSON, Default: map[string]any{},
-			Summary:  "a repo's own extra command-line arguments per CLI: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to an object from a CLI to a list of arguments, for example `{\"~/web\": {\"claude\": [\"--chrome\"]}}`; it beats `launch.args.<cli>`, and a spawn's own `--launch` beats both. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
+			Summary:  "a repo's own extra command-line arguments per CLI: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to an object from a CLI to a list of arguments, for example `{\"~/web\": {\"claude\": [\"--chrome\"]}}` (`--chrome` is the user's browser on every CLI); it beats `launch.args.<cli>`, and a spawn's own `--launch` beats both. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
 			Validate: checkLaunchProjects},
 		Leaf{Key: "projects.groups", Label: "Super projects", Group: GroupProjects, Type: JSON, Default: map[string]any{},
 			Summary:  "super projects: a JSON object from a group's name to the repos it holds (absolute paths, at least two), shown as one tree in the apps; an agent started in a group runs in a folder of its own that names each repo and loads their rules, skills and subagents where its CLI can (`--add-dir`)",
