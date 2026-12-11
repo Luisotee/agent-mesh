@@ -86,9 +86,13 @@ func TestAnOpenCodeAgentAtAHeldPromptNeedsInputUntilItIsAnswered(t *testing.T) {
 		t.Fatalf("an unrelated request id ended the prompt: %v", r)
 	default:
 	}
-	// Send now never types into a dialog: refused while the prompt waits.
-	if _, err := promptNow(w.device.Mesh, worker.Id, "urgent", "now-held"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "waits at a prompt") {
-		t.Errorf("send-now to an agent at a prompt: %v", err)
+	// Send now never types into a dialog: while the prompt waits it queues, held at_prompt, instead of refusing.
+	queuedRes, qerr := promptNow(w.device.Mesh, worker.Id, "urgent", "now-held")
+	if qerr != nil || queuedRes.Queued == nil || queuedRes.Queued.Held != "at_prompt" || queuedRes.Queued.Text != "urgent" {
+		t.Fatalf("send-now to an agent at a prompt = %v, %v", queuedRes, qerr)
+	}
+	if _, err := w.device.Mesh.WithdrawPrompt(ctx, connect.NewRequest(&v1.WithdrawPromptRequest{Meta: meta("now-held-wd"), Agent: worker.Id, PromptId: queuedRes.Queued.Id})); err != nil {
+		t.Fatal(err)
 	}
 	// The root's answer ends the wait and the agent works on.
 	if _, err := asLead.DecidePermission(ctx, connect.NewRequest(&v1.DecidePermissionRequest{Meta: meta(""), Id: p.Id, Decision: "allow"})); err != nil {

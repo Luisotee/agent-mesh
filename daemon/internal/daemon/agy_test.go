@@ -681,6 +681,13 @@ func TestAgyPreToolUseFailureDoesNotBlockWritersAndFailsClosedForDeny(t *testing
 	script := `#!/bin/sh
 echo "$AGENT_MESH_AGENT:$*" >> ` + hookLog + `
 for arg in "$@"; do
+  if [ "$arg" = "--deny-only" ]; then
+    # mesh hook's own contract behind --deny-only (runHook always exits 0 and prints nothing but a refusal):
+    # a failure there never reaches agy, so this broken mesh emulates the binary's side of it.
+    exit 0
+  fi
+done
+for arg in "$@"; do
   if [ "$arg" = "PreToolUse" ]; then
     echo "not json"
     exit 2
