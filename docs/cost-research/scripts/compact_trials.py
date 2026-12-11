@@ -277,72 +277,55 @@ def free_row(agents):
                              else 'leave OpenCode\'s own compaction'))
 
 
+# Go's list prices ($/M: input, cache hit, output) and its monthly allowance per model on the $10 plan; the
+# five-hour window is 20% of the month (docs/cost-research/compaction.md, "Prices"). Free models cost nothing.
+GO_PRICE = {'deepseek-v4.1-flash': (0.15, 0.003, 0.60, 100), 'muse-spark-1.3-contributor': (0.10, 0.002, 0.20, 60)}
+
+
 def go_row(doc, run_cost):
+    """Compare each moving five-hour period's percent with two predictions from `mesh cost`: cache hits billed at
+    the hit price, or at the miss price. Decided 2026-12-11 (hit price); kept to re-check a pricing change."""
     samples = [s for s in doc.get('usageSamples', []) if s.get('pool') == 'opencode-go:rolling']
     periods = {}
     for s in samples:
         periods.setdefault(s.get('resets'), []).append(s)
-    rows = []
-    for ps in periods.values():
+    print('== Go cache-hit billing (opencode-go:rolling)')
+    if not run_cost:
+        print('  skipped (--no-go)')
+        return
+    near_hit = n = 0
+    for ps in sorted(periods.values(), key=lambda p: min(s['at'] for s in p)):
         ps.sort(key=lambda s: s['at'])
         first, last = ps[0], ps[-1]
         dp = float(last.get('used', 0)) - float(first.get('used', 0))
         if dp <= 0:
             continue
-        rows.append((first['at'], last['at'], dp))
-    print('== Go cache-hit billing (opencode-go:rolling)')
-    print('  %d five-hour periods with movement' % len(rows))
-    if len(rows) < 5 or not run_cost:
-        print('  VERDICT: not due: needs a busy week (>= 20 moving readings) %s' % ('' if run_cost else '(--no-go)'))
-        return
-    X, y = [], []
-    for since, until, dp in rows:
-        out = subprocess.run(['mesh', 'cost', '--since', since, '--until', until], capture_output=True, text=True)
+        out = subprocess.run(['mesh', 'cost', '--since', first['at'], '--until', last['at'], '--format', 'json'],
+                             capture_output=True, text=True)
         try:
             cost = json.loads(out.stdout)
         except ValueError:
             continue
-        hit = miss = outp = 0
+        hit = miss = 0.0
         for r in cost.get('byModel', []):
             m = r.get('model', '')
-            if m.startswith('opencode-go/') or m.startswith('deepseek'):
-                hit += num(r.get('read'))
-                miss += num(r.get('input')) + num(r.get('w1')) + num(r.get('w5'))
-                outp += num(r.get('output'))
-        X.append((hit / 1e6, miss / 1e6, outp / 1e6))
-        y.append(dp)
-    beta = ols(X, y)
-    if beta is None:
-        print('  VERDICT: not due: the periods don\'t separate hits, misses and output yet')
+            if 'phase' in r or not m.startswith('opencode-go/') or m.split('/', 1)[1] not in GO_PRICE:
+                continue  # phase rows repeat the model's total; other models are free or not priced here
+            pi, ph, po, cap = GO_PRICE[m.split('/', 1)[1]]
+            i, h, o = (num(r.get(k)) / 1e6 for k in ('input', 'read', 'output'))
+            hit += (i * pi + h * ph + o * po) / cap * 500  # % of a five-hour window (20% of the month)
+            miss += (i * pi + h * pi + o * po) / cap * 500
+        if hit <= 0:
+            continue
+        n += 1
+        near_hit += abs(dp - hit) < abs(dp - miss)
+        print('  %s %5.1f%% used; predicted %5.1f%% at the hit price, %6.1f%% at the miss price' % (first['at'][:16], dp, hit, miss))
+    if n < 5:
+        print('  VERDICT: not due: %d moving periods with Go tokens, needs 5' % n)
         return
-    print('  %% per 1M tokens: hit %.4f, miss %.4f, output %.4f (n %d)' % (beta[0], beta[1], beta[2], len(y)))
-    ratio = beta[0] / beta[1] if beta[1] > 0 else float('inf')
-    # DeepSeek's list prices: a hit is 0.02x a miss (compaction.md, "Prices").
-    print('  VERDICT: %s (hit/miss %.2f)' % ('hits billed near the hit price: keep opencode.compact_at' if ratio < 0.2
-                                             else 'hits billed nearer the miss price: revisit opencode.compact_at', ratio))
-
-
-def ols(X, y):
-    """Least squares through the origin for three regressors (normal equations, Cramer's rule)."""
-    if len(X) < 4:
-        return None
-    A = [[sum(r[i] * r[j] for r in X) for j in range(3)] for i in range(3)]
-    b = [sum(r[i] * v for r, v in zip(X, y)) for i in range(3)]
-
-    def det(m):
-        return (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
-
-    d = det(A)
-    if abs(d) < 1e-12:
-        return None
-    out = []
-    for k in range(3):
-        m = [row[:] for row in A]
-        for i in range(3):
-            m[i][k] = b[i]
-        out.append(det(m) / d)
-    return out
+    print('  VERDICT: %s (%d of %d periods nearer the hit price)' % (
+        'hits billed near the hit price: keep opencode.compact_at' if near_hit * 2 > n
+        else 'hits billed nearer the miss price: revisit opencode.compact_at', near_hit, n))
 
 
 def main():

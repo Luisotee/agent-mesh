@@ -328,7 +328,7 @@ func (d *Daemon) GetTrials(ctx context.Context, req *connect.Request[v1.GetTrial
 		return nil, err
 	}
 	out := &v1.GetTrialsResponse{Note: "The transcript side (the window trial's extra calls per compaction, the idle trial's " +
-		"cold re-writes, the Go regression) is docs/cost-research/scripts/compact_trials.py, reading `mesh trials --entries`."}
+		"cold re-writes, the Go billing check) is docs/cost-research/scripts/compact_trials.py, reading `mesh trials --entries`."}
 	var samples []*v1.TrialUsageSample
 	for _, pool := range []string{goRollingPool, goWeeklyPool} {
 		ss, err := r.UsageSamples(pool, since)
@@ -347,8 +347,7 @@ func (d *Daemon) GetTrials(ctx context.Context, req *connect.Request[v1.GetTrial
 		d.assignedSummary(r, trialWindow, entries, now, "the script's x (extra calls per compaction): its 95% CI top < 15 keeps 250k (then test 200k the same way), its bottom > 18 goes back to 400k; needs ~250 treated compactions and ~125 control crossings"),
 		d.assignedSummary(r, trialIdle, entries, now, "the script's net $/wk per arm over the roots' live gaps > 54 min at >= 100k: the 100k arm saving more than it costs sets it for roots; needs >= 30 such gaps per arm"),
 		freeSummary(d.trialArmsOf(r, trialOpenCodeFree), entries),
-		agySummary(entries),
-		goSummary(samples, now))
+		agySummary(entries))
 	if req.Msg.Entries {
 		out.Entries, out.UsageSamples = entries, samples
 	}
@@ -455,22 +454,4 @@ func agySummary(entries []*v1.TrialEntry) *v1.TrialSummary {
 	return &v1.TrialSummary{Trial: "compact.agy",
 		Due:      fmt.Sprintf(">= %d agy resumes with their size; decided by the script: resume compaction pays at the measured sizes and cold share -> set `compact.agy`, else keep 0", need),
 		Progress: fmt.Sprintf("%d agy resumes measured, %d at >= 100k", resumes, over), DueMet: resumes >= need}
-}
-
-// goSummary is the Go billing regression: due with >= 20 readings of the five-hour window that moved in the last week.
-func goSummary(samples []*v1.TrialUsageSample, now time.Time) *v1.TrialSummary {
-	moved, last := 0, -1.0
-	for _, s := range samples {
-		if s.Pool != goRollingPool || now.Sub(s.At.AsTime()) > 7*24*time.Hour {
-			continue
-		}
-		if last >= 0 && s.Used != last {
-			moved++
-		}
-		last = s.Used
-	}
-	const need = 20
-	return &v1.TrialSummary{Trial: "opencode-go billing",
-		Due:      fmt.Sprintf(">= %d moving readings of Go's five-hour window in a week; decided by the script's regression of the percent on hit, miss and output tokens: hits near the hit price keep `opencode.compact_at`, near the miss price revisit it (110k errs safe either way)", need),
-		Progress: fmt.Sprintf("%d moving five-hour readings in the last 7 days", moved), DueMet: moved >= need}
 }
