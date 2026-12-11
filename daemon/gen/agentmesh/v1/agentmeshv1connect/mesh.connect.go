@@ -123,6 +123,12 @@ const (
 	// MeshServiceImportSettingsProcedure is the fully-qualified name of the MeshService's
 	// ImportSettings RPC.
 	MeshServiceImportSettingsProcedure = "/agentmesh.v1.MeshService/ImportSettings"
+	// MeshServiceGetDefaultsFeedProcedure is the fully-qualified name of the MeshService's
+	// GetDefaultsFeed RPC.
+	MeshServiceGetDefaultsFeedProcedure = "/agentmesh.v1.MeshService/GetDefaultsFeed"
+	// MeshServiceCheckDefaultsFeedProcedure is the fully-qualified name of the MeshService's
+	// CheckDefaultsFeed RPC.
+	MeshServiceCheckDefaultsFeedProcedure = "/agentmesh.v1.MeshService/CheckDefaultsFeed"
 	// MeshServiceResetSettingProcedure is the fully-qualified name of the MeshService's ResetSetting
 	// RPC.
 	MeshServiceResetSettingProcedure = "/agentmesh.v1.MeshService/ResetSetting"
@@ -606,6 +612,11 @@ type MeshServiceClient interface {
 	// maps: `repos_dir`, `peers_dir`, `copilot_model`) is stored as a setting, except one already set unless
 	// `overwrite`. The file is only read; a key that can't be imported is reported and skipped.
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
+	// The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
+	// fetch and signature times, the last error, and the feed keys this host has pinned.
+	GetDefaultsFeed(context.Context, *connect.Request[v1.GetDefaultsFeedRequest]) (*connect.Response[v1.GetDefaultsFeedResponse], error)
+	// Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
+	CheckDefaultsFeed(context.Context, *connect.Request[v1.CheckDefaultsFeedRequest]) (*connect.Response[v1.CheckDefaultsFeedResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
 	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
@@ -1246,6 +1257,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceImportSettingsProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ImportSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getDefaultsFeed: connect.NewClient[v1.GetDefaultsFeedRequest, v1.GetDefaultsFeedResponse](
+			httpClient,
+			baseURL+MeshServiceGetDefaultsFeedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetDefaultsFeed")),
+			connect.WithClientOptions(opts...),
+		),
+		checkDefaultsFeed: connect.NewClient[v1.CheckDefaultsFeedRequest, v1.CheckDefaultsFeedResponse](
+			httpClient,
+			baseURL+MeshServiceCheckDefaultsFeedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CheckDefaultsFeed")),
 			connect.WithClientOptions(opts...),
 		),
 		resetSetting: connect.NewClient[v1.ResetSettingRequest, v1.ResetSettingResponse](
@@ -2142,6 +2165,8 @@ type meshServiceClient struct {
 	listSettings          *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
 	setSetting            *connect.Client[v1.SetSettingRequest, v1.SetSettingResponse]
 	importSettings        *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	getDefaultsFeed       *connect.Client[v1.GetDefaultsFeedRequest, v1.GetDefaultsFeedResponse]
+	checkDefaultsFeed     *connect.Client[v1.CheckDefaultsFeedRequest, v1.CheckDefaultsFeedResponse]
 	resetSetting          *connect.Client[v1.ResetSettingRequest, v1.ResetSettingResponse]
 	listProfiles          *connect.Client[v1.ListProfilesRequest, v1.ListProfilesResponse]
 	setProfile            *connect.Client[v1.SetProfileRequest, v1.SetProfileResponse]
@@ -2469,6 +2494,16 @@ func (c *meshServiceClient) SetSetting(ctx context.Context, req *connect.Request
 // ImportSettings calls agentmesh.v1.MeshService.ImportSettings.
 func (c *meshServiceClient) ImportSettings(ctx context.Context, req *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
 	return c.importSettings.CallUnary(ctx, req)
+}
+
+// GetDefaultsFeed calls agentmesh.v1.MeshService.GetDefaultsFeed.
+func (c *meshServiceClient) GetDefaultsFeed(ctx context.Context, req *connect.Request[v1.GetDefaultsFeedRequest]) (*connect.Response[v1.GetDefaultsFeedResponse], error) {
+	return c.getDefaultsFeed.CallUnary(ctx, req)
+}
+
+// CheckDefaultsFeed calls agentmesh.v1.MeshService.CheckDefaultsFeed.
+func (c *meshServiceClient) CheckDefaultsFeed(ctx context.Context, req *connect.Request[v1.CheckDefaultsFeedRequest]) (*connect.Response[v1.CheckDefaultsFeedResponse], error) {
+	return c.checkDefaultsFeed.CallUnary(ctx, req)
 }
 
 // ResetSetting calls agentmesh.v1.MeshService.ResetSetting.
@@ -3296,6 +3331,11 @@ type MeshServiceHandler interface {
 	// maps: `repos_dir`, `peers_dir`, `copilot_model`) is stored as a setting, except one already set unless
 	// `overwrite`. The file is only read; a key that can't be imported is reported and skipped.
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
+	// The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
+	// fetch and signature times, the last error, and the feed keys this host has pinned.
+	GetDefaultsFeed(context.Context, *connect.Request[v1.GetDefaultsFeedRequest]) (*connect.Response[v1.GetDefaultsFeedResponse], error)
+	// Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
+	CheckDefaultsFeed(context.Context, *connect.Request[v1.CheckDefaultsFeedRequest]) (*connect.Response[v1.CheckDefaultsFeedResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
 	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
@@ -3932,6 +3972,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceImportSettingsProcedure,
 		svc.ImportSettings,
 		connect.WithSchema(meshServiceMethods.ByName("ImportSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceGetDefaultsFeedHandler := connect.NewUnaryHandler(
+		MeshServiceGetDefaultsFeedProcedure,
+		svc.GetDefaultsFeed,
+		connect.WithSchema(meshServiceMethods.ByName("GetDefaultsFeed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCheckDefaultsFeedHandler := connect.NewUnaryHandler(
+		MeshServiceCheckDefaultsFeedProcedure,
+		svc.CheckDefaultsFeed,
+		connect.WithSchema(meshServiceMethods.ByName("CheckDefaultsFeed")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceResetSettingHandler := connect.NewUnaryHandler(
@@ -4862,6 +4914,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetSettingHandler.ServeHTTP(w, r)
 		case MeshServiceImportSettingsProcedure:
 			meshServiceImportSettingsHandler.ServeHTTP(w, r)
+		case MeshServiceGetDefaultsFeedProcedure:
+			meshServiceGetDefaultsFeedHandler.ServeHTTP(w, r)
+		case MeshServiceCheckDefaultsFeedProcedure:
+			meshServiceCheckDefaultsFeedHandler.ServeHTTP(w, r)
 		case MeshServiceResetSettingProcedure:
 			meshServiceResetSettingHandler.ServeHTTP(w, r)
 		case MeshServiceListProfilesProcedure:
@@ -5301,6 +5357,14 @@ func (UnimplementedMeshServiceHandler) SetSetting(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ImportSettings is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetDefaultsFeed(context.Context, *connect.Request[v1.GetDefaultsFeedRequest]) (*connect.Response[v1.GetDefaultsFeedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetDefaultsFeed is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CheckDefaultsFeed(context.Context, *connect.Request[v1.CheckDefaultsFeedRequest]) (*connect.Response[v1.CheckDefaultsFeedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CheckDefaultsFeed is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error) {

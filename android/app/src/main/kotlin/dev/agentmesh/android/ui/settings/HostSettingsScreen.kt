@@ -136,7 +136,11 @@ private fun SettingRow(s: Setting, modifier: Modifier = Modifier, onClick: () ->
         Text(labelOf(s), style = MaterialTheme.typography.bodyMedium)
         Text(s.schema.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            valueText(s) + if (s.isSet) "" else "  (default)",
+            valueText(s) + when {
+                s.isSet -> "  · Yours"
+                s.defaultSource.startsWith("maintainers:") -> "  · Maintainers' · serial " + s.defaultSource.removePrefix("maintainers:")
+                else -> "  (default)"
+            },
             style = MaterialTheme.typography.labelMedium, color = if (s.isSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -215,7 +219,7 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
         },
         dismissButton = {
             Row {
-                if (s.isSet) TextButton(enabled = !busy, onClick = { send { runtime.resetSetting(s.key) } }) { Text("Reset to default") }
+                if (s.isSet) TextButton(enabled = !busy, onClick = { send { runtime.resetSetting(s.key) } }) { Text(if (s.defaultSource.startsWith("maintainers:")) "Follow maintainers" else "Reset to default") }
                 TextButton(onClick = onClose) { Text("Cancel") }
             }
         },

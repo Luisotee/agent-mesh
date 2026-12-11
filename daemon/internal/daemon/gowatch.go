@@ -470,7 +470,13 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 
 // tellGoWatch tells the user (one notice) and the root of each open run (one info).
 func (d *Daemon) tellGoWatch(ctx context.Context, title string, lines []string) {
-	body := "[mesh alert go-models] " + strings.Join(lines, "; ") + ". Propose a research ask on them to the user (ORCHESTRATE \"New models\"), or add one to `opencode.go_models` once decided."
+	suffix := "The maintainers' chains will follow, nothing to do."
+	if v, err := d.Setting(d.store.Read(ctx), "defaults.maintain"); err == nil {
+		if on, _ := v.(bool); on {
+			suffix = "Propose a PR to the maintainers' chains file (bump `serial`, sign with scripts/sign-defaults.sh), or a research ask to the user (ORCHESTRATE \"New models\") once decided."
+		}
+	}
+	body := "[mesh alert go-models] " + strings.Join(lines, "; ") + ". " + suffix
 	r := d.store.Read(ctx)
 	runs, err := r.ListRuns(false)
 	if err != nil {

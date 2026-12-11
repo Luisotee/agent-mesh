@@ -20,6 +20,7 @@ public  final class Setting extends
     SettingOrBuilder {
   private Setting() {
     key_ = "";
+    defaultSource_ = "";
   }
   private int bitField0_;
   public static final int KEY_FIELD_NUMBER = 1;
@@ -400,6 +401,83 @@ public  final class Setting extends
   private void clearUpdatedBy() {
     updatedBy_ = null;
     bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
+  public static final int DEFAULT_SOURCE_FIELD_NUMBER = 8;
+  private java.lang.String defaultSource_;
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @return The defaultSource.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultSource() {
+    return defaultSource_;
+  }
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @return The bytes for defaultSource.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultSourceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultSource_);
+  }
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @param value The defaultSource to set.
+   */
+  private void setDefaultSource(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultSource_ = value;
+  }
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   */
+  private void clearDefaultSource() {
+
+    defaultSource_ = getDefaultInstance().getDefaultSource();
+  }
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @param value The bytes for defaultSource to set.
+   */
+  private void setDefaultSourceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultSource_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Setting parseFrom(
@@ -895,6 +973,85 @@ public  final class Setting extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+     * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+     * the user's pin ("Yours") regardless of this.
+     * </pre>
+     *
+     * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+     * @return The defaultSource.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultSource() {
+      return instance.getDefaultSource();
+    }
+    /**
+     * <pre>
+     * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+     * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+     * the user's pin ("Yours") regardless of this.
+     * </pre>
+     *
+     * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+     * @return The bytes for defaultSource.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultSourceBytes() {
+      return instance.getDefaultSourceBytes();
+    }
+    /**
+     * <pre>
+     * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+     * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+     * the user's pin ("Yours") regardless of this.
+     * </pre>
+     *
+     * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+     * @param value The defaultSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultSource(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultSource(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+     * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+     * the user's pin ("Yours") regardless of this.
+     * </pre>
+     *
+     * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultSource() {
+      copyOnWrite();
+      instance.clearDefaultSource();
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+     * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+     * the user's pin ("Yours") regardless of this.
+     * </pre>
+     *
+     * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+     * @param value The bytes for defaultSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultSourceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultSourceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Setting)
   }
   @java.lang.Override
@@ -919,11 +1076,12 @@ public  final class Setting extends
             "schema_",
             "updatedAt_",
             "updatedBy_",
+            "defaultSource_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u1009" +
-              "\u0000\u0003\u1009\u0001\u0004\u0007\u0005\u1009\u0002\u0006\u1009\u0003\u0007\u1009" +
-              "\u0004";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
+              "\u1009\u0001\u0004\u0007\u0005\u1009\u0002\u0006\u1009\u0003\u0007\u1009\u0004\b" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

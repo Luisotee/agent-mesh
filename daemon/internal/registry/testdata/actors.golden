@@ -10,6 +10,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CheckAgent
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/CheckDefaultsFeed
   /agentmesh.v1.MeshService/CheckModels
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateWorktree
@@ -25,6 +26,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GetAgentProgress
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
@@ -127,6 +129,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetTrials
@@ -183,6 +186,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetTrials
@@ -213,6 +217,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetTrials
@@ -254,6 +259,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CheckAgent
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/CheckDefaultsFeed
   /agentmesh.v1.MeshService/CheckModels
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
@@ -281,6 +287,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetAttachment
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
@@ -415,6 +422,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetAttachment
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview

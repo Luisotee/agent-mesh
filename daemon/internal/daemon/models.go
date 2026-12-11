@@ -346,8 +346,20 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 	return next
 }
 
+func (d *Daemon) formatModelNoticeFor(s modelCheckState) string {
+	maintain := false
+	if d != nil && d.store != nil {
+		if v, err := d.Setting(d.store.Read(context.Background()), "defaults.maintain"); err == nil {
+			maintain, _ = v.(bool)
+		}
+	}
+	return formatModelNoticeFor(s, maintain)
+}
+
 // formatModelNotice builds the one-line root notice when new or retired model families exist, or "".
-func formatModelNotice(s modelCheckState) string {
+func formatModelNotice(s modelCheckState) string { return formatModelNoticeFor(s, false) }
+
+func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 	kinds := map[string]bool{}
 	for k, v := range s.New {
 		if len(v) > 0 {
@@ -396,7 +408,10 @@ func formatModelNotice(s modelCheckState) string {
 	if !hasModels {
 		return "mesh: " + strings.Join(parts, "; ") + ". Fix the settings (`mesh settings`) or the tier's models"
 	}
-	return "mesh: " + strings.Join(parts, "; ") + `. Propose a research ask on them to the user (ORCHESTRATE "New models"), or ` + "`mesh models --ack <kind>:<name>` once decided"
+	if maintain {
+		return "mesh: " + strings.Join(parts, "; ") + `. Propose a PR to the maintainers' chains file (bump serial, sign), or a research ask to the user (ORCHESTRATE "New models") once decided`
+	}
+	return "mesh: " + strings.Join(parts, "; ") + ". The maintainers' chains will follow, nothing to do; only a model in your own pin needs you to look (`mesh models --ack <kind>:<name>` once decided)"
 }
 
 // ModelNotice returns the one-line notice for new/retired model families (reusing a result up to 24h old, or
@@ -408,11 +423,11 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 	saved := d.withEfforts(d.store.Read(ctx), loadModelCheckState(d.store.Read(ctx)))
 	now := d.nowTime()
 	if saved.At > 0 && now.Sub(time.Unix(saved.At, 0)) < modelCheckTTL {
-		return formatModelNotice(saved)
+		return d.formatModelNoticeFor(saved)
 	}
 	listed := d.listedFamilies(ctx, false)
 	if len(listed) == 0 {
-		return formatModelNotice(saved)
+		return d.formatModelNoticeFor(saved)
 	}
 	offered := d.offeredEfforts(ctx, false)
 	var out modelCheckState
@@ -427,9 +442,9 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 		return saveModelCheckState(tx, out)
 	})
 	if err != nil {
-		return formatModelNotice(saved)
+		return d.formatModelNoticeFor(saved)
 	}
-	return formatModelNotice(d.withEfforts(d.store.Read(ctx), out))
+	return d.formatModelNoticeFor(d.withEfforts(d.store.Read(ctx), out))
 }
 
 func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1.CheckModelsResponse {
@@ -451,7 +466,7 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1
 		kindsSet[k] = true
 	}
 	out := &v1.CheckModelsResponse{
-		Notice: formatModelNotice(s),
+		Notice: d.formatModelNoticeFor(s),
 	}
 	if s.At > 0 {
 		out.CheckedAt = timestamppb.New(time.Unix(s.At, 0))

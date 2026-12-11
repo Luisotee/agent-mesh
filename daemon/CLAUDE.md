@@ -11,7 +11,7 @@ An agent's shell carries `AGENT_MESH_TOKEN` and `AGENT_MESH_STATE`: `check.sh` u
 ## Commands
 
 ```bash
-daemon/scripts/check.sh                      # the check, about a minute: buf lint and breaking, gen current, migration numbers unique and gapless, gofmt, go build (linux, windows and darwin), go vet with a test-blanking overlay (no test, no test file compiled)
+daemon/scripts/check.sh                      # the check, about a minute: buf lint and breaking, gen current, the chains feed's signature and `meshd --check-defaults`, migration numbers unique and gapless, gofmt, go build (linux, windows and darwin), go vet with a test-blanking overlay (no test, no test file compiled)
 cd daemon && go test ./...                   # DEPRECATED old suite, by hand only (no check runs it; not kept passing)
 cd daemon && go test ./internal/daemon -run TestName   # one package, one test
 cd daemon && gofmt -w cmd internal e2e       # check.sh fails on unformatted code

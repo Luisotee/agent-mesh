@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tailnet"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termclient"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
@@ -42,6 +43,7 @@ func main() {
 	here := filepath.Dir(self)
 	state := flag.String("state", os.Getenv(client.StateEnv), "state dir (or $"+client.StateEnv+"); required")
 	applyUpdate := flag.String("apply-update", "", "internal: install the release in this plan file and restart the service (started by a running meshd; not for use by hand)")
+	checkDefaults := flag.Bool("check-defaults", false, "validate the embedded maintainers' chains (defaults/chains.json) against the settings schema and exit (used by check.sh)")
 	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
 	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal). Needs the build in --web-dir")
 	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, desktop/dist-web in a checkout; without it meshd serves no page")
@@ -74,6 +76,14 @@ func main() {
 	flag.Var(&bins, "cli", "kind=path of an agent CLI, e.g. claude=/usr/local/bin/claude (repeatable)")
 	flag.Var(&envs, "agent-env", "KEY=VALUE added to every agent's environment (repeatable)")
 	flag.Parse()
+	if *checkDefaults {
+		if err := settings.CheckEmbedded(settings.Default()); err != nil {
+			fmt.Fprintln(os.Stderr, "meshd --check-defaults:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("meshd --check-defaults: chains.json serial %d is valid\n", settings.EmbeddedSerial())
+		return
+	}
 	if *applyUpdate != "" {
 		// The update helper: download, verify, install, wait for the new daemon, roll back on failure. Started outside
 		// this service by a running meshd, so it survives the installer's restart.

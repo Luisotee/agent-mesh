@@ -5113,8 +5113,12 @@ type Setting struct {
 	IsSet  bool           `protobuf:"varint,4,opt,name=is_set,json=isSet,proto3" json:"is_set,omitempty"`
 	Schema *SettingSchema `protobuf:"bytes,5,opt,name=schema,proto3" json:"schema,omitempty"`
 	// When the override was set and by whom; unset while is_set is false.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	UpdatedBy     *Actor                 `protobuf:"bytes,7,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedBy *Actor                 `protobuf:"bytes,7,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	// Where the effective default (the `default` field) comes from: "built-in", or "maintainers:<serial>" when
+	// the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+	// the user's pin ("Yours") regardless of this.
+	DefaultSource string `protobuf:"bytes,8,opt,name=default_source,json=defaultSource,proto3" json:"default_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5196,6 +5200,13 @@ func (x *Setting) GetUpdatedBy() *Actor {
 		return x.UpdatedBy
 	}
 	return nil
+}
+
+func (x *Setting) GetDefaultSource() string {
+	if x != nil {
+		return x.DefaultSource
+	}
+	return ""
 }
 
 // A paired client device.
@@ -6364,7 +6375,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\arestart\x18\x04 \x01(\bR\arestart\x12\x14\n" +
 	"\x05label\x18\x05 \x01(\tR\x05label\x12\x14\n" +
 	"\x05group\x18\x06 \x01(\tR\x05group\x12\x1a\n" +
-	"\badvanced\x18\a \x01(\bR\badvanced\"\xb6\x02\n" +
+	"\badvanced\x18\a \x01(\bR\badvanced\"\xdd\x02\n" +
 	"\aSetting\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value\x120\n" +
@@ -6374,7 +6385,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x122\n" +
 	"\n" +
-	"updated_by\x18\a \x01(\v2\x13.agentmesh.v1.ActorR\tupdatedBy\"\x9c\x02\n" +
+	"updated_by\x18\a \x01(\v2\x13.agentmesh.v1.ActorR\tupdatedBy\x12%\n" +
+	"\x0edefault_source\x18\b \x01(\tR\rdefaultSource\"\x9c\x02\n" +
 	"\x06Device\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +

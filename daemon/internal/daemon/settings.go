@@ -29,7 +29,8 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 	rec, err := r.Setting(key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return l.Default, nil
+		v, _ := d.effectiveDefault(l)
+		return v, nil
 	case err != nil:
 		return nil, err
 	}
@@ -40,16 +41,25 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 		}
 	}
 	d.log.Warn("stored setting is invalid; using its default", "key", key, "value", rec.Value)
-	return l.Default, nil
+	vv, _ := d.effectiveDefault(l)
+	return vv, nil
 }
 
+// effectiveSettingValue is the effective value (override else effective default) for events.
+func (d *Daemon) effectiveSettingValue(r store.Reader, l settings.Leaf) (any, error) {
+	return d.Setting(r, l.Key)
+}
+
+func structpbValue(v any) (*structpb.Value, error) { return structpb.NewValue(v) }
+
 // settingOf is the API's view of a leaf, with its override (rec, when the setting was set).
-func settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
-	def, err := structpb.NewValue(l.Default)
+func (d *Daemon) settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
+	effDef, src := d.effectiveDefault(l)
+	def, err := structpb.NewValue(effDef)
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.Setting{Key: l.Key, Value: def, Default: def, Schema: &v1.SettingSchema{
+	out := &v1.Setting{Key: l.Key, Value: def, Default: def, DefaultSource: src, Schema: &v1.SettingSchema{
 		Type: string(l.Type), Summary: l.Summary, Choices: l.Choices, Restart: l.Restart,
 		Label: l.Label, Group: l.Group, Advanced: l.Advanced}}
 	if rec == nil {
@@ -72,11 +82,11 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 	rec, err := r.Setting(l.Key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return settingOf(l, nil)
+		return d.settingOf(l, nil)
 	case err != nil:
 		return nil, err
 	}
-	return settingOf(l, &rec)
+	return d.settingOf(l, &rec)
 }
 
 // leaf finds a setting's definition; a key no setting has is NotFound.
@@ -106,7 +116,7 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		for _, key := range d.schema.Keys(req.Msg.Prefix) {
 			l, _ := d.schema.Lookup(key)
 			rec := set[key]
-			s, err := settingOf(l, rec)
+			s, err := d.settingOf(l, rec)
 			if err != nil {
 				return err
 			}
@@ -207,6 +217,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err == nil {
 		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
 		d.restartForSetting(l, changed, replayed)
+		if l.Key == "defaults.follow" {
+			d.refreshFeedFollow(d.store.Read(ctx))
+		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		// The store moved: the saved copy is the old home's, and keeping it would leave another home's notes on disk.
@@ -248,6 +261,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	})
 	if err == nil {
 		d.restartForSetting(l, changed, replayed)
+		if l.Key == "defaults.follow" {
+			d.refreshFeedFollow(d.store.Read(ctx))
+		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()

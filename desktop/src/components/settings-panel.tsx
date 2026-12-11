@@ -282,7 +282,7 @@ function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium">{labelOf(s)}</span>
           {s.schema?.restart && <Badge>needs a restart</Badge>}
-          {s.isSet && <Badge className="border-primary text-primary">changed</Badge>}
+          {s.isSet ? <Badge className="border-primary text-primary">Yours</Badge> : s.defaultSource?.startsWith('maintainers:') ? <Badge>Maintainers' · serial {s.defaultSource.slice('maintainers:'.length)}</Badge> : null}
         </div>
         <Description text={s.schema?.summary ?? ''} />
         {labelOf(s) !== s.key && <KeyLine id={s.key} />}
@@ -292,7 +292,7 @@ function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting 
         <Field host={host} control={control} id={s.key} value={current} draft={draft} setDraft={setDraft} commit={commit} save={save} busy={busy} />
         {s.isSet && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset()} aria-label={`Reset ${s.key}`}>
-            <RotateCcw /> Reset to default
+            <RotateCcw /> {s.defaultSource?.startsWith('maintainers:') ? 'Follow maintainers' : 'Reset to default'}
           </Button>
         )}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

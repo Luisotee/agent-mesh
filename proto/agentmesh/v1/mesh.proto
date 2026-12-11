@@ -569,6 +569,36 @@ service MeshService {
     };
   }
 
+  // The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
+  // fetch and signature times, the last error, and the feed keys this host has pinned.
+  rpc GetDefaultsFeed(GetDefaultsFeedRequest) returns (GetDefaultsFeedResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "defaults"
+      summary: "Show the maintainers' model chains feed"
+    };
+  }
+
+  // Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
+  rpc CheckDefaultsFeed(CheckDefaultsFeedRequest) returns (CheckDefaultsFeedResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "defaults-check"
+      summary: "Check the maintainers' model chains now"
+    };
+  }
+
   // Put a setting back to its default.
   rpc ResetSetting(ResetSettingRequest) returns (ResetSettingResponse) {
     option (action) = {
@@ -3492,6 +3522,40 @@ message ResetSettingRequest {
 
 message ResetSettingResponse {
   Setting setting = 1;
+}
+
+message GetDefaultsFeedRequest {}
+
+message GetDefaultsFeedResponse {
+  DefaultsFeed feed = 1;
+}
+
+message CheckDefaultsFeedRequest {
+  RequestMeta meta = 1;
+}
+
+message CheckDefaultsFeedResponse {
+  DefaultsFeed feed = 1;
+}
+
+// The maintainers' signed chains feed (daemon/internal/settings/defaults/chains.json) as this host sees it.
+message DefaultsFeed {
+  // The serial currently in force: the applied live serial when it is above the embedded one, else the embedded.
+  int64 serial = 1;
+  // The serial embedded in this binary.
+  int64 embedded_serial = 2;
+  // Why this serial exists, from the feed document (empty for the embedded layer's own note when nothing newer applied).
+  string note = 3;
+  // Whether this host follows the feed (`defaults.follow`).
+  bool follow = 4;
+  // The URL fetched (`defaults.url`).
+  string url = 5;
+  // When the live layer was last fetched and its signature verified; unset when never.
+  google.protobuf.Timestamp fetched_at = 6;
+  // The last fetch/verify/apply error, if any; unset after a clean check.
+  string last_error = 7;
+  // Feed-eligible keys this host has pinned with its own value: the feed does not move them.
+  repeated string pinned_keys = 8;
 }
 
 message ListProfilesRequest {

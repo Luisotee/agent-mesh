@@ -185,6 +185,15 @@ type Daemon struct {
 	updateRel      *update.Release
 	statusMu       sync.Mutex // every load-modify-save of update/status.json
 
+	feedMu        sync.RWMutex // guards the fields below (defaults_feed.go)
+	feedValues    map[string]any
+	feedSerial    int64
+	feedNote      string
+	feedFetchedAt time.Time
+	feedLastErr   string
+	feedFollow    bool
+	feedLoaded    bool
+
 	setupMu      sync.Mutex // StartSetup, so two callers make one setup run
 	streamsMu    sync.Mutex
 	streams      map[string]map[uint64]context.CancelFunc
@@ -280,6 +289,9 @@ func New(cfg Config) (*Daemon, error) {
 	if d.schema = cfg.Settings; d.schema == nil {
 		d.schema = settings.Default()
 	}
+	d.feedFollow = true
+	d.loadPersistedFeed()
+	d.refreshFeedFollow(d.store.Read(context.Background()))
 	d.bus = events.New(d.store)
 	d.push = newPusher(d, cfg.Push)
 	// The key a browser's push service checks pushes against; without it browsers are refused and nothing else changes.

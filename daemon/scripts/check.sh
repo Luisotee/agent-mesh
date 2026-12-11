@@ -65,6 +65,15 @@ if ! cmp -s "$repo/release/minisign.pub" "$daemon_dir/internal/update/minisign.p
   exit 1
 fi
 
+step "maintainers' chains signature"
+if command -v minisign >/dev/null 2>&1; then
+  minisign -V -p "$repo/release/minisign.pub" -m "$daemon_dir/internal/settings/defaults/chains.json" -x "$daemon_dir/internal/settings/defaults/chains.json.minisig"
+elif [ -x "$HOME/.local/bin/minisign" ]; then
+  "$HOME/.local/bin/minisign" -V -p "$repo/release/minisign.pub" -m "$daemon_dir/internal/settings/defaults/chains.json" -x "$daemon_dir/internal/settings/defaults/chains.json.minisig"
+else
+  echo "skipped: minisign not installed (scripts/sign-defaults.sh / release signing needs it)"
+fi
+
 step "migration numbers"
 # Two branches that each add the next migration collide on the number (meshd then refuses to start): every file is
 # NNNN_name.sql, the numbers are unique and run from 0001 without a gap.
@@ -90,6 +99,9 @@ fi
 
 step "go build"
 (cd "$daemon_dir" && go build ./...)
+
+step "embedded maintainers' chains validate (meshd --check-defaults)"
+(cd "$daemon_dir" && go build -o "$scratch/meshd-check" ./cmd/meshd && "$scratch/meshd-check" --check-defaults)
 
 step "go build (windows)"
 # The daemon runs natively on Windows too: keep it compiling there (product code only: go build compiles no test file).
