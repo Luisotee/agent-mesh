@@ -10,6 +10,22 @@ export interface Updater {
   install?(isSilent?: boolean, isForceRunAfter?: boolean): boolean
 }
 
+/** What a manual check reports: the version found, and the one downloaded and verified (installs on quit). */
+export interface UpdateCheck {
+  checking: boolean
+  available?: string
+  downloaded?: string
+  /** The last check's failure (offline, no release, a failed verification): a manual check shows it instead of saying up to date. */
+  error?: string
+}
+
+export type UpdateHandle = (() => void) & {
+  /** Runs one check now (the timer's check, on demand): what it found, once settled. */
+  checkNow: () => Promise<UpdateCheck>
+  /** What is known now, without starting a check. */
+  status: () => UpdateCheck
+}
+
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 
 /** The NSIS installer's uninstaller (`Uninstall ${productFilename}.exe`, electron-builder's NSIS template) sits beside the exe of an installed app, and of nothing else. */
@@ -57,57 +73,88 @@ export function startUpdates(o: {
   /** Runs fn once as the app quits, with its exit code (Electron's `quit` event). */
   onQuit: (fn: (exitCode: number) => void) => void
   everyMs?: number
-}): () => void {
-  if (!o.packaged || o.isolated || !canSelfUpdate(o.platform, o.env, o.nsis)) return () => {}
+}): UpdateHandle {
+  const idle: UpdateHandle = Object.assign(() => {}, {
+    checkNow: async (): Promise<UpdateCheck> => ({ checking: false }),
+    status: (): UpdateCheck => ({ checking: false }),
+  })
+  if (!o.packaged || o.isolated || !canSelfUpdate(o.platform, o.env, o.nsis)) return idle
   let stopped = false
   let checking = false
+  // The check running now, if one is: a manual check while it runs awaits it instead of starting over, so the
+  // button reads what the check found once settled, and the timer never stacks a second check on the first.
+  let inFlight: Promise<UpdateCheck> | undefined
   let told: string | undefined
   // The file that passed verification, and the updater that downloaded it: what the quit handler may install.
   let verified: { updater: Updater; file: string; sha256: string } | undefined
   let armed = false
-  const check = async () => {
-    // A slow check or download is not started over by the next tick.
-    if (checking) return
+  let lastError: string | undefined
+  const status = (): UpdateCheck => ({
+    checking,
+    ...(told ? { available: told } : {}),
+    ...(verified ? { downloaded: told } : {}),
+    ...(lastError ? { error: lastError } : {}),
+  })
+  const run = async (): Promise<UpdateCheck> => {
     checking = true
     try {
       const updater = await o.load()
-      if (stopped) return
-      updater.autoInstallOnAppQuit = false
-      const found = await updater.checkForUpdates()
-      if (found?.downloadPromise) {
-        // A verified file stays installable while a later check runs (a failed re-check, offline say, doesn't
-        // undo it): the quit handler installs it only if it is still the downloaded file, with the same bytes.
-        const got = await found.downloadPromise
-        if (stopped) return
-        const files = Array.isArray(got) ? got.filter((f): f is string => typeof f === 'string') : []
-        const version = found.updateInfo?.version ?? ''
-        const sha256 = await o.verify(version, files)
-        if (stopped) return
-        verified = { updater, file: files[0]!, sha256 }
-        if (!armed) {
-          armed = true
-          o.onQuit((code) => {
-            const v = verified
-            // electron-updater's own rule: install on a clean quit only, and only the file that was verified.
-            if (code !== 0 || !v || v.updater.installerPath !== v.file || !o.unchanged(v.file, v.sha256)) return
-            v.updater.install?.(true, false)
-          })
+      if (!stopped) {
+        updater.autoInstallOnAppQuit = false
+        const found = await updater.checkForUpdates()
+        if (found?.downloadPromise && !stopped) {
+          // A verified file stays installable while a later check runs (a failed re-check, offline say, doesn't
+          // undo it): the quit handler installs it only if it is still the downloaded file, with the same bytes.
+          const got = await found.downloadPromise
+          if (!stopped) {
+            const files = Array.isArray(got) ? got.filter((f): f is string => typeof f === 'string') : []
+            const version = found.updateInfo?.version ?? ''
+            const sha256 = await o.verify(version, files)
+            if (!stopped) {
+              verified = { updater, file: files[0]!, sha256 }
+              if (!armed) {
+                armed = true
+                o.onQuit((code) => {
+                  const v = verified
+                  // electron-updater's own rule: install on a clean quit only, and only the file that was verified.
+                  if (code !== 0 || !v || v.updater.installerPath !== v.file || !o.unchanged(v.file, v.sha256)) return
+                  v.updater.install?.(true, false)
+                })
+              }
+              // A later check finds the same cached download again: say it once.
+              if (version !== told) o.notify?.(version)
+              told = version
+            }
+          }
         }
-        // A later check finds the same cached download again: say it once.
-        if (version !== told) o.notify?.(version)
-        told = version
       }
+      lastError = undefined
     } catch (e) {
-      o.log(`update check failed: ${e instanceof Error ? e.message : String(e)}`)
+      lastError = e instanceof Error ? e.message : String(e)
+      o.log(`update check failed: ${lastError}`)
     } finally {
       checking = false
     }
+    // Read after the finally: a return above would have said checking still.
+    return status()
+  }
+  // Shares the running check: every early return above stays inside the try, so this resolves settled.
+  const check = (): Promise<UpdateCheck> => {
+    if (inFlight) return inFlight
+    const p = run()
+    inFlight = p
+    const clear = () => {
+      if (inFlight === p) inFlight = undefined
+    }
+    p.then(clear, clear)
+    return p
   }
   void check()
   const timer = setInterval(() => void check(), o.everyMs ?? CHECK_EVERY_MS)
   timer.unref()
-  return () => {
+  const stop = () => {
     stopped = true
     clearInterval(timer)
   }
+  return Object.assign(stop, { checkNow: check, status })
 }

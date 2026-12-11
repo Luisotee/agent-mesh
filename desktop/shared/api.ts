@@ -155,9 +155,39 @@ export interface OpenedLink {
   hostName: string
 }
 
+/** What the app itself can say about its own update: the version running, and what a check found. */
+export interface UpdateStatus {
+  /** The app's own version (`app.getVersion()`); empty when the platform doesn't know it (the browser). */
+  version: string
+  /** Whether this install can download and install its own update (an installed NSIS/AppImage app, never the browser). */
+  canSelfUpdate: boolean
+  /** Whether Check for updates does a real check (a packaged app: the self-updater or the release watch; never a dev or test run, or the browser). */
+  canCheck: boolean
+  checking: boolean
+  /** A newer version found (the self-updater's, or the release watch's newest release). */
+  available?: string
+  /** A verified download waiting for a restart (self-updating platforms only). */
+  downloaded?: string
+  /** Where to get the newer version when this platform can't install it itself (the release page). */
+  url?: string
+  /** The last check's failure (offline, an unverifiable download): shown instead of saying up to date. */
+  error?: string
+}
+
+export interface UpdateApi {
+  /** What a check knows now, without starting one. */
+  status(): Promise<UpdateStatus>
+  /** Checks now (verified the same way as the automatic check); says up to date, or what it found. */
+  check(): Promise<UpdateStatus>
+  /** Quits into the verified download (self-updating platforms, once one is ready). */
+  restart(): Promise<void>
+}
+
 export interface DesktopApi {
   /** Who implements this: Electron's main process, or the browser (`src/web/api.ts`, the page meshd serves). The UI hides what the platform can't do. */
   platform: 'electron' | 'web'
+  /** The app's own version and update: Electron's main process; the browser has no updater (its version is empty). */
+  update: UpdateApi
   hosts: {
     list(): Promise<HostInfo[]>
     add(host: NewHost): Promise<HostInfo>

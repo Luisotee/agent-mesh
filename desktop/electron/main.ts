@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { allowsPermission } from './permissions.js'
 import { BrowserWindow, Menu, app, clipboard, ipcMain, net, session, shell, type MenuItemConstructorOptions } from 'electron'
-import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RecorderState, RendererMetrics, SocketEvent } from '../shared/api.js'
+import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RecorderState, RendererMetrics, SocketEvent, UpdateStatus } from '../shared/api.js'
 import { forward } from './bridge.js'
 import { Hosts } from './hosts.js'
 import { LinkInbox, PROTOCOL, linkIn, openedLink } from './links.js'
@@ -16,10 +16,10 @@ import { validNotice } from './shell-rules.js'
 import { Recorder } from './recorder.js'
 import { systemAudioSupport } from './system-audio.js'
 import { openSocket, type Socket } from './socket.js'
-import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
+import { NSIS_UNINSTALLER, canSelfUpdate, startUpdates, type UpdateHandle } from './updates.js'
 import { fetchLimited, sha256FileIs, verifyRelease } from './releasesig.js'
 import { macMenuTemplate } from './app-menu.js'
-import { startReleaseWatch } from './macupdate.js'
+import { startReleaseWatch, type ReleaseHandle } from './macupdate.js'
 import { followRelays } from './relay-follow.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
 import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
@@ -81,6 +81,45 @@ function offerLink(link: ReturnType<typeof openedLink>): void {
 
 const aborts = new Map<string, () => void>()
 const sockets = new Map<string, Socket>()
+
+// What the app's own update says: the self-updater on Windows/Linux, the release watch on macOS. Kept so the
+// renderer's Check for updates button reads and runs the same verified check the automatic one does.
+let updateHandle: UpdateHandle | undefined
+let releaseHandle: ReleaseHandle | undefined
+const nsisInstall = () => existsSync(path.join(path.dirname(process.execPath), NSIS_UNINSTALLER))
+
+function updateStatus(): UpdateStatus {
+  const version = app.getVersion()
+  // A dev or test run (not packaged, or its own user-data dir) never checks: the button hides there.
+  const packaged = app.isPackaged && !userData
+  if (process.platform === 'darwin') {
+    const s = releaseHandle?.status() ?? { checking: false }
+    return {
+      version,
+      canSelfUpdate: false,
+      canCheck: packaged,
+      checking: s.checking,
+      ...(s.latest ? { available: s.latest.version, url: s.latest.url } : {}),
+      ...(s.error && !s.latest ? { error: s.error } : {}),
+    }
+  }
+  const selfUpdating = canSelfUpdate(process.platform, process.env, nsisInstall())
+  const s = updateHandle?.status() ?? { checking: false }
+  // An installed app with no self-update (a deb, the Windows zip) watches the releases instead and links to the page.
+  const r = selfUpdating ? undefined : releaseHandle?.status()
+  const found = s.downloaded ?? s.available ?? r?.latest?.version
+  const error = !found ? (s.error ?? r?.error) : undefined
+  return {
+    version,
+    canSelfUpdate: selfUpdating,
+    canCheck: packaged,
+    checking: s.checking || !!r?.checking,
+    ...(s.available ? { available: s.available } : {}),
+    ...(s.downloaded ? { downloaded: s.downloaded } : {}),
+    ...(!s.downloaded && r?.latest ? { available: r.latest.version, url: r.latest.url } : {}),
+    ...(error ? { error } : {}),
+  }
+}
 
 // The memory journal (`metrics.ts`): main asks the page for its figures once, then writes the line; a page that doesn't
 // answer in two seconds is written as gone rather than holding the sample.
@@ -208,6 +247,22 @@ function wire(): void {
     const key = `${e.sender.id}:${id}`
     aborts.get(key)?.()
     aborts.delete(key)
+  })
+  ipcMain.handle('update:status', (): UpdateStatus => updateStatus())
+  ipcMain.handle('update:check', async (): Promise<UpdateStatus> => {
+    if (process.platform === 'darwin') await releaseHandle?.checkNow()
+    else {
+      // The self-updater where one runs (idle elsewhere), and the release watch where it does.
+      await updateHandle?.checkNow()
+      await releaseHandle?.checkNow()
+    }
+    return updateStatus()
+  })
+  ipcMain.handle('update:restart', async (): Promise<void> => {
+    const s = updateStatus()
+    if (!s.downloaded) throw new Error('no update is ready to install')
+    // The quit handler installs the verified file on a clean quit.
+    app.quit()
   })
 }
 
@@ -357,12 +412,12 @@ if (!app.requestSingleInstanceLock()) {
     offerLink(linkIn(process.argv))
     // An installed app looks for a newer release on GitHub (electron-builder.json, "publish"): the installer downloads it
     // and applies it when the app quits. electron-updater is loaded only here, so dev and test runs never read it.
-    startUpdates({
+    updateHandle = startUpdates({
       packaged: app.isPackaged,
       isolated: !!userData,
       platform: process.platform,
       env: process.env,
-      nsis: existsSync(path.join(path.dirname(process.execPath), NSIS_UNINSTALLER)),
+      nsis: nsisInstall(),
       load: async () => {
         const updater = (await import('electron-updater')).default.autoUpdater
         // Every release so far is a GitHub pre-release, which electron-updater skips unless this is on: without it an
@@ -385,8 +440,11 @@ if (!app.requestSingleInstanceLock()) {
       onQuit: (fn) => app.once('quit', (_e, code) => fn(code)),
     })
     // macOS can't install an update itself (the app is not Developer ID signed): it says a release exists and opens its page.
-    startReleaseWatch({
-      packaged: app.isPackaged,
+    // The same watch covers an installed app with no self-update (a deb, the Windows zip). Dev and test runs start
+    // neither: they must never fetch an update.
+    const selfUpdating = canSelfUpdate(process.platform, process.env, nsisInstall())
+    releaseHandle = startReleaseWatch({
+      packaged: app.isPackaged && (process.platform === 'darwin' || !selfUpdating),
       isolated: !!userData,
       platform: process.platform,
       current: app.getVersion(),

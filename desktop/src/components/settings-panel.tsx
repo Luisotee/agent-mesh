@@ -11,6 +11,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import type { Setting } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { KnowledgePanel } from './knowledge-panel'
+import { AppUpdate } from './app-update'
 import { BrowserNotify } from './browser-notify'
 import { PluginsPanel } from './plugins-panel'
 import { ShortcutField } from './shortcut-field'
@@ -109,9 +110,12 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
             {!onScreen && shown.map((x) => (
               <GroupSection key={x.group} host={host} section={x} repos={knownRepos(agents)} settings={settings} />
             ))}
+            {!onScreen && <AppUpdate />}
           </div>
         </div>
       )}
+      {/* The app's own version stays visible when the host's settings can't show (not loaded yet, or the filter matches none). */}
+      {sections.length === 0 && !onScreen && <AppUpdate />}
     </section>
   )
 }

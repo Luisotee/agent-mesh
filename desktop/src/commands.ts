@@ -198,6 +198,45 @@ export function buildCommands(app: AppModel): Command[] {
   if (offer === 'prompt') out.push({ id: 'install-app', title: 'Install as an app', group: 'View', detail: 'pwa home screen desktop', run: () => install() })
   if (offer === 'ios') out.push({ id: 'install-app', title: 'Add to the Home Screen…', group: 'View', detail: 'pwa install app', run: () => app.notify('In Safari, tap Share, then Add to Home Screen. The app opens without the browser bars.') })
   out.push({ id: 'shortcuts', title: 'Keyboard shortcuts…', group: 'View', detail: 'rebind keys', run: () => app.openSettings(true, 'app.keys') })
+  if (app.api.platform === 'electron' && app.api.update) {
+    out.push({
+      id: 'check-updates',
+      title: 'Check for updates',
+      group: 'Actions',
+      detail: 'app version verified download',
+      run: async () => {
+        try {
+          const s = await app.api.update.check()
+          if (!s.canCheck) {
+            app.notify("This copy doesn't check for updates.")
+            return
+          }
+          const found = s.downloaded ?? s.available
+          app.notify(found ? (s.downloaded ? `Version ${found} is downloaded: restart to install it.` : s.url ? `Version ${found} is out: open Settings to download it.` : `Version ${found} is available.`) : (s.error ?? 'The app is up to date.'))
+        } catch (e) {
+          app.notify(e instanceof Error ? e.message : String(e), 'error')
+        }
+      },
+    })
+    out.push({
+      id: 'restart-update',
+      title: 'Restart to install the update',
+      group: 'Actions',
+      detail: 'app version verified download',
+      run: async () => {
+        try {
+          const s = await app.api.update.status()
+          if (!s.downloaded) {
+            app.notify(s.url && s.available ? `Version ${s.available} is out: open Settings to download it.` : 'No update is downloaded yet. Check for updates first.')
+            return
+          }
+          await app.api.update.restart()
+        } catch (e) {
+          app.notify(e instanceof Error ? e.message : String(e), 'error')
+        }
+      },
+    })
+  }
   if (selected) {
     for (const [title, query, detail] of SETTINGS_SECTIONS) {
       out.push({ id: `settings:${query}`, title: `Settings: ${title}`, group: 'View', detail: `${detail} host settings`, run: () => app.openSettings(true, query) })

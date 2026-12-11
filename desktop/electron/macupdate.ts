@@ -1,9 +1,9 @@
 /**
- * macOS tells the user a newer release exists and links to its page; it never downloads or installs one. Squirrel.Mac,
- * which electron-updater uses there, only applies an update to an app signed with a Developer ID (electron-builder:
- * "macOS application must be signed in order for auto updating to work"), and the macOS zips carry only an ad-hoc
- * signature (no paid Apple account), so a new version is a new download. The check reads GitHub's public releases list
- * (pre-releases included, as the updater of the other platforms does) and runs every `CHECK_EVERY_MS`.
+ * Platforms that can't install an update themselves tell the user a newer release exists and link to its page; they
+ * never download or install one. That is macOS (Squirrel.Mac, which electron-updater uses there, only applies an
+ * update to an app signed with a Developer ID, and the macOS zips carry only an ad-hoc signature), and an install
+ * with no self-update (`updates.ts` `canSelfUpdate`: a Linux deb, the Windows zip). The check reads GitHub's public
+ * releases list (pre-releases included, as the updater of the other platforms does) and runs every `CHECK_EVERY_MS`.
  */
 import { CHECK_EVERY_MS } from './updates.js'
 
@@ -52,7 +52,27 @@ export function newestRelease(list: unknown): Release | undefined {
   return best
 }
 
-/** Looks for a newer release at start and every few hours on a packaged, non-isolated macOS app; tells once per version. Returns the stop function. */
+/** What a manual release check reports: the newest release seen, if newer than this app. */
+export interface ReleaseCheck {
+  checking: boolean
+  latest?: Release
+  /** The last check's failure (offline, an unreadable answer): a manual check shows it instead of saying up to date. */
+  error?: string
+}
+
+export type ReleaseHandle = (() => void) & {
+  /** Runs one check now (the timer's check, on demand): what it found, once settled. */
+  checkNow: () => Promise<ReleaseCheck>
+  /** What is known now, without starting a check. */
+  status: () => ReleaseCheck
+}
+
+/**
+ * Looks for a newer release at start and every few hours in a packaged, non-isolated app (never a dev or test run,
+ * which must not fetch): on platforms that can't install an update themselves (macOS, which is not Developer ID
+ * signed; an install with no self-update, a Linux deb or the Windows zip) it says a release exists and links to its
+ * page. The caller starts it only where it applies; tells once per version. Returns the stop function.
+ */
 export function startReleaseWatch(o: {
   packaged: boolean
   isolated: boolean
@@ -62,25 +82,58 @@ export function startReleaseWatch(o: {
   notify: (release: Release) => void
   log: (message: string) => void
   everyMs?: number
-}): () => void {
-  if (o.platform !== 'darwin' || !o.packaged || o.isolated) return () => {}
+}): ReleaseHandle {
+  const idle: ReleaseHandle = Object.assign(() => {}, {
+    checkNow: async (): Promise<ReleaseCheck> => ({ checking: false }),
+    status: (): ReleaseCheck => ({ checking: false }),
+  })
+  if (!o.packaged || o.isolated) return idle
   let told: string | undefined
   let stopped = false
-  const check = async () => {
+  let checking = false
+  // The check running now, if one is: a manual check while it runs awaits it instead of starting over.
+  let inFlight: Promise<ReleaseCheck> | undefined
+  let latest: Release | undefined
+  let lastError: string | undefined
+  const status = (): ReleaseCheck => ({ checking, ...(latest ? { latest } : {}), ...(lastError ? { error: lastError } : {}) })
+  const run = async (): Promise<ReleaseCheck> => {
+    checking = true
     try {
-      const latest = newestRelease(await o.fetchJson(RELEASES_API))
-      if (stopped || !latest || !isNewer(latest.version, o.current) || latest.version === told) return
-      told = latest.version
-      o.notify(latest)
+      const found = newestRelease(await o.fetchJson(RELEASES_API))
+      if (!stopped && found && isNewer(found.version, o.current)) {
+        latest = found
+        if (found.version !== told) {
+          told = found.version
+          o.notify(found)
+        }
+      }
+      lastError = undefined
     } catch (e) {
-      o.log(`release check failed: ${e instanceof Error ? e.message : String(e)}`)
+      lastError = e instanceof Error ? e.message : String(e)
+      o.log(`release check failed: ${lastError}`)
+    } finally {
+      checking = false
     }
+    // Read after the finally: a return above would have said checking still.
+    return status()
+  }
+  // Shares the running check, so concurrent checks resolve settled.
+  const check = (): Promise<ReleaseCheck> => {
+    if (inFlight) return inFlight
+    const p = run()
+    inFlight = p
+    const clear = () => {
+      if (inFlight === p) inFlight = undefined
+    }
+    p.then(clear, clear)
+    return p
   }
   void check()
   const timer = setInterval(() => void check(), o.everyMs ?? CHECK_EVERY_MS)
   timer.unref()
-  return () => {
+  const stop = () => {
     stopped = true
     clearInterval(timer)
   }
+  return Object.assign(stop, { checkNow: check, status })
 }
