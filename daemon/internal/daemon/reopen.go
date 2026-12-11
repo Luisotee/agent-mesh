@@ -1243,7 +1243,12 @@ func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID strin
 
 func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, error) {
 	model, effort, _ := target(a)
-	kept := func() (string, string, error) { return model, effort, d.checkKept(r, a, model) }
+	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
+	// reserve check this preview feeds judges the effort the agent will actually run at.
+	kept := func() (string, string, error) {
+		fitted, _ := d.fitEffort(context.Background(), r, a.Kind, model, effort)
+		return model, fitted, d.checkKept(r, a, model)
+	}
 	switch {
 	case spec.plan:
 		m, e, _, err := d.replanTarget(r, a, spec.tier, spec.model, spec.effort)
@@ -1830,7 +1835,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 				a.Tier, a.Profile = "", ""
 			}
 		} else if spec.effort != "" {
-			effort = spec.effort
+			effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
@@ -1858,8 +1863,11 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			a.Tier, a.Profile = tier, prof
 		}
 	case spec.effort != "":
-		effort = spec.effort
+		effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
 	}
+	// No level the model would silently drop is sent, whichever path above set the effort
+	// (the fitted paths are no-ops), as in SwitchAgent.
+	effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, effort)
 	// An executor executes without the planning deny list: a retire that dropped approve's reopen leaves the stored
 	// deny stale true, so a resume that does not go back to planning comes back with the role's own list (false for a
 	// worker). A planner resumed without a new task keeps its list.
