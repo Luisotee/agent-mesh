@@ -74,6 +74,7 @@ public  final class Event extends
     DEPLOYED(51),
     AGENTS_DELETED(52),
     LANGUAGE_CHANGED(53),
+    AGENT_ATIS_CHANGED(54),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -133,6 +134,7 @@ public  final class Event extends
         case 51: return DEPLOYED;
         case 52: return AGENTS_DELETED;
         case 53: return LANGUAGE_CHANGED;
+        case 54: return AGENT_ATIS_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2697,6 +2699,56 @@ public  final class Event extends
    */
   private void clearLanguageChanged() {
     if (payloadCase_ == 53) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int AGENT_ATIS_CHANGED_FIELD_NUMBER = 54;
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAgentAtisChanged() {
+    return payloadCase_ == 54;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged getAgentAtisChanged() {
+    if (payloadCase_ == 54) {
+       return (dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   */
+  private void setAgentAtisChanged(dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 54;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   */
+  private void mergeAgentAtisChanged(dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 54 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 54;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   */
+  private void clearAgentAtisChanged() {
+    if (payloadCase_ == 54) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5290,6 +5342,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAgentAtisChanged() {
+      return instance.hasAgentAtisChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged getAgentAtisChanged() {
+      return instance.getAgentAtisChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    public Builder setAgentAtisChanged(dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged value) {
+      copyOnWrite();
+      instance.setAgentAtisChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    public Builder setAgentAtisChanged(
+        dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAgentAtisChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    public Builder mergeAgentAtisChanged(dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged value) {
+      copyOnWrite();
+      instance.mergeAgentAtisChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+     */
+    public Builder clearAgentAtisChanged() {
+      copyOnWrite();
+      instance.clearAgentAtisChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5360,16 +5460,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.Deployed.class,
             dev.agentmesh.gen.agentmesh.v1.AgentsDeleted.class,
             dev.agentmesh.gen.agentmesh.v1.LanguageChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.class,
           };
           java.lang.String info =
-              "\u00003\u0001\u0001\u000153\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00004\u0001\u0001\u000164\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u0000";
+              "4<\u00005<\u00006<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

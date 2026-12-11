@@ -877,12 +877,22 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	if err := d.noteTrialSession(tx, a, before.SessionID); err != nil { // a new conversation of an agent in a trial
 		return err
 	}
+	prevAtis := a.Atis
 	noteHookEvents(a, evs, tx.Now())
 	if !s.LastActivity.IsZero() {
 		a.LastActivity = timestamppb.New(s.LastActivity)
 	}
 	if err := tx.PutAgent(a); err != nil {
 		return err
+	}
+	// The server-side experiment this session latched appeared or changed (watch-only): one committed event
+	// in the same transaction, before the no-state-change return below, so the user is told once and the
+	// apps patch the marker at once. The persisted value is the dedup state: a rollback discards both.
+	if a.Atis != prevAtis {
+		if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_AgentAtisChanged{
+			AgentAtisChanged: &v1.AgentAtisChanged{From: prevAtis, To: a.Atis}}}); err != nil {
+			return err
+		}
 	}
 	if before.State == v1.AgentState_AGENT_STATE_LIMITED && s.State != v1.AgentState_AGENT_STATE_LIMITED {
 		d.clearOpenCodeEvidence(a.Id)

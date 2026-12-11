@@ -939,12 +939,12 @@ func checkClock(v any) error {
 // `stuck` is a prompt, plan or question only the user can answer, or a lead or plain agent in error or gone; `answered` is
 // an agent's turn that ended after the user's own prompt from an app; `notify` is a one-way notification an agent sent the
 // user (`mesh send user --type notify`). The rest are Activity-only until chosen.
-var NotifyEvents = []string{"stuck", "answered", "notify", "report", "exited", "limited", "finished", "ready", "guidance"}
+var NotifyEvents = []string{"stuck", "answered", "notify", "report", "exited", "limited", "finished", "ready", "guidance", "experiments"}
 
 // DefaultNotifyEvents are the ones that notify until the user chooses (docs/apps.md, "Notifications"): the two the user
 // asked for, 2026-12-02, and `notify`, a push an agent asks for on purpose (2026-12-07). Every client follows the host's
 // `notify` mark on a notice (UserNotice.notify), so no app keeps a copy.
-var DefaultNotifyEvents = []string{"stuck", "answered", "notify"}
+var DefaultNotifyEvents = []string{"stuck", "answered", "notify", "experiments"}
 
 // shortcutModifiers are the modifiers a chord may hold; Mod is Ctrl on Linux and Windows and Cmd on macOS.
 var shortcutModifiers = []string{"Mod", "Ctrl", "Alt", "Shift", "Meta"}

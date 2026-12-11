@@ -169,7 +169,7 @@ function Row({ host, row, current }: { host: HostRuntime; row: PipelineRow; curr
         <RowTodo host={host} row={row} />
         {agent && (
           <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} className="text-xs" iconClassName="size-3" />
+            <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} className="text-xs" iconClassName="size-3" />
             {agent.hostName && <span className="min-w-0 truncate" title={`Runs on the paired host ${agent.hostName}`}>· on {agent.hostName}</span>}
           </span>
         )}

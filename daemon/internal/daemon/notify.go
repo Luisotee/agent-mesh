@@ -269,6 +269,22 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
 		}
 		return []*notice.Notice{n}
+	case *v1.Event_AgentAtisChanged:
+		a := lookup(e.AgentId)
+		ch := pl.AgentAtisChanged
+		if a == nil || ch == nil || ch.To == "" || ch.To == ch.From {
+			return nil
+		}
+		body := "atis " + ch.To
+		if ch.From != "" {
+			body += " (was " + ch.From + ")"
+		} else {
+			body += " (first seen)"
+		}
+		return []*notice.Notice{{
+			Kind: notice.Experiments, Title: a.Name + "'s Claude experiment", Body: body,
+			AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: "atis:" + a.Id,
+		}}
 	case *v1.Event_DevicePaired:
 		// A new device can drive every agent here: the user hears of each one, wherever it was signed in from
 		// (a browser a phone let in through the relay included).

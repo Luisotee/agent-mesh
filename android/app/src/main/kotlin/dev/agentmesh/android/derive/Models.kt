@@ -7,8 +7,8 @@ import dev.agentmesh.gen.agentmesh.v1.Setting
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
 
-/** "claude · sonnet · high": the CLI, model and effort an agent runs on, as far as the host says. */
-fun runsOn(a: Agent): String = listOf(a.kind, a.model, a.effort).filter { it.isNotEmpty() }.joinToString(" · ")
+/** "claude · sonnet · high · atis <value>": the CLI, model, effort and latched Claude experiment an agent runs on, as far as the host says. */
+fun runsOn(a: Agent): String = listOf(a.kind, a.model, a.effort, if (a.atis.isNotEmpty()) "atis ${a.atis}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** What a reopen under way will run on, for "Switching to …" (the host fills the model and effort it resolved). */
 fun pendingText(a: Agent): String {
@@ -68,14 +68,15 @@ fun modelLabel(model: String): String {
 }
 
 /**
- * "Opus 5.5 · high" for a card: the model's label and the effort: the ones the agent names, else the ones its CLI said it
+ * "Opus 5.5 · high · atis <value>" for a card: the model's label, the effort and the latched Claude experiment (`atis`)
+ * when it has one: the model and effort are the ones the agent names, else the ones its CLI said it
  * runs on (`observed_model`, `observed_effort`, for an agent on "the CLI's default"); "claude default" when neither has
  * said which model.
  */
 fun modelLine(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
     val effort = a.effort.ifEmpty { a.observedEffort }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · ")
+    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort, if (a.atis.isNotEmpty()) "atis ${a.atis}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /**

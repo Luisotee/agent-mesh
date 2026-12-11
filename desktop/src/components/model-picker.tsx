@@ -79,7 +79,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
                 <span className="text-state-needs">{pendingLabel(agent)}</span>
               </span>
             ) : (
-              <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} />
+              <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} />
             )}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />

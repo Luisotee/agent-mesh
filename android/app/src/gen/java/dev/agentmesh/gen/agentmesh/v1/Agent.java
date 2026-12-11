@@ -53,6 +53,7 @@ public  final class Agent extends
     trials_ = emptyProtobufList();
     askerRole_ = "";
     hostName_ = "";
+    atis_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4055,6 +4056,88 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     hostName_ = value.toStringUtf8();
+
+  }
+
+  public static final int ATIS_FIELD_NUMBER = 65;
+  private java.lang.String atis_;
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @return The atis.
+   */
+  @java.lang.Override
+  public java.lang.String getAtis() {
+    return atis_;
+  }
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @return The bytes for atis.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAtisBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(atis_);
+  }
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @param value The atis to set.
+   */
+  private void setAtis(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    atis_ = value;
+  }
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   */
+  private void clearAtis() {
+
+    atis_ = getDefaultInstance().getAtis();
+  }
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @param value The bytes for atis to set.
+   */
+  private void setAtisBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    atis_ = value.toStringUtf8();
 
   }
 
@@ -8294,6 +8377,90 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+     * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+     * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+     * first appears or changes; it is never sent back to the CLI.
+     * </pre>
+     *
+     * <code>string atis = 65 [json_name = "atis"];</code>
+     * @return The atis.
+     */
+    @java.lang.Override
+    public java.lang.String getAtis() {
+      return instance.getAtis();
+    }
+    /**
+     * <pre>
+     * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+     * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+     * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+     * first appears or changes; it is never sent back to the CLI.
+     * </pre>
+     *
+     * <code>string atis = 65 [json_name = "atis"];</code>
+     * @return The bytes for atis.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAtisBytes() {
+      return instance.getAtisBytes();
+    }
+    /**
+     * <pre>
+     * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+     * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+     * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+     * first appears or changes; it is never sent back to the CLI.
+     * </pre>
+     *
+     * <code>string atis = 65 [json_name = "atis"];</code>
+     * @param value The atis to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAtis(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAtis(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+     * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+     * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+     * first appears or changes; it is never sent back to the CLI.
+     * </pre>
+     *
+     * <code>string atis = 65 [json_name = "atis"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAtis() {
+      copyOnWrite();
+      instance.clearAtis();
+      return this;
+    }
+    /**
+     * <pre>
+     * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+     * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+     * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+     * first appears or changes; it is never sent back to the CLI.
+     * </pre>
+     *
+     * <code>string atis = 65 [json_name = "atis"];</code>
+     * @param value The bytes for atis to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAtisBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAtisBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8376,16 +8543,17 @@ public  final class Agent extends
             "askerRole_",
             "items_",
             "hostName_",
+            "atis_",
           };
           java.lang.String info =
-              "\u0000@\u0000\u0001\u0001@@\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000A\u0000\u0001\u0001AA\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

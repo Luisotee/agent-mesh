@@ -490,10 +490,10 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	switch name {
 	case "SessionStart":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionStarted{SessionStarted: &adapterv1.SessionStarted{
-			SessionId: p.SessionID, Source: p.Source, Model: p.Model, Effort: p.Effort.Level}}})
+			SessionId: p.SessionID, Source: p.Source, Model: p.Model, Effort: p.Effort.Level, Atis: lastAtis(p.TranscriptPath)}}})
 	case "UserPromptSubmit":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnStarted{TurnStarted: &adapterv1.TurnStarted{
-			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix), Effort: p.Effort.Level}}})
+			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix), Effort: p.Effort.Level, Atis: lastAtis(p.TranscriptPath)}}})
 	case "PreToolUse", "PostToolUse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: p.ToolName}}})
 	case "Notification":
@@ -501,7 +501,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}})
 		}
 	case "Stop":
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: lastModel(p.TranscriptPath)}}})
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: lastModel(p.TranscriptPath), Atis: lastAtis(p.TranscriptPath)}}})
 	case "StopFailure":
 		fired := time.Now()
 		if m.FiredAt != nil {

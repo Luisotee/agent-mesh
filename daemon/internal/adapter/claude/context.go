@@ -276,8 +276,51 @@ func (a *Adapter) ReadTranscript(_ context.Context, req *connect.Request[adapter
 	return connect.NewResponse(&adapterv1.ReadTranscriptResponse{Entries: entries, StartOffset: start, EndOffset: end, AtStart: atStart}), nil
 }
 
-// lastModelTail is how much of a transcript's end lastModel reads: a turn's last replies are well inside it.
+// lastModelTail is how much of a transcript's end lastModel and lastAtis read: a turn's last replies and the
+// newest `atis-latch` line are well inside it.
 const lastModelTail = 256 << 10
+
+// lastAtis is the newest `atis-latch` value in a transcript: the server-side experiment Claude Code latched
+// for the session ("" when the newest latch is the control arm, the file has none, or it can't be read). It
+// reads the file's end only, like lastModel.
+func lastAtis(path string) string {
+	if path == "" {
+		return ""
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return ""
+	}
+	start := max(0, st.Size()-lastModelTail)
+	buf := make([]byte, st.Size()-start)
+	if _, err := f.ReadAt(buf, start); err != nil && err != io.EOF {
+		return ""
+	}
+	lines := bytes.Split(buf, []byte{'\n'})
+	for i := len(lines) - 1; i >= 0; i-- {
+		if i == 0 && start > 0 {
+			break // the first line of a tail may be cut
+		}
+		line := lines[i]
+		if !bytes.Contains(line, []byte(`"atis-latch"`)) {
+			continue
+		}
+		var l struct {
+			Type string `json:"type"`
+			Atis string `json:"atis"`
+		}
+		if json.Unmarshal(line, &l) != nil || l.Type != "atis-latch" {
+			continue
+		}
+		return l.Atis
+	}
+	return ""
+}
 
 // lastModel is the model of the main conversation's newest assistant reply in a transcript ("" when the file has none,
 // can't be read, or the newest reply is Claude Code's synthetic one for an API error, which names no model). It reads

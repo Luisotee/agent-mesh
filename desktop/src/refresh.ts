@@ -260,6 +260,7 @@ export function hostRefresher(
         case 'agentReopenDropped':
         case 'agentReopened':
         case 'agentPhaseChanged':
+        case 'agentAtisChanged':
         case 'agentRoleChanged':
         case 'agentAdopted':
           agentTouches++

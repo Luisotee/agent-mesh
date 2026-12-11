@@ -306,7 +306,7 @@ class HostRefresher(
             }
             // These change an agent the state holds too, so a list of the agents that was on its way is older than them.
             Event.PayloadCase.AGENT_REOPEN_REQUESTED, Event.PayloadCase.AGENT_REOPEN_DROPPED, Event.PayloadCase.AGENT_REOPENED,
-            Event.PayloadCase.AGENT_PHASE_CHANGED, Event.PayloadCase.AGENT_ROLE_CHANGED, Event.PayloadCase.AGENT_ADOPTED -> agentTouches.incrementAndGet()
+            Event.PayloadCase.AGENT_PHASE_CHANGED, Event.PayloadCase.AGENT_ATIS_CHANGED, Event.PayloadCase.AGENT_ROLE_CHANGED, Event.PayloadCase.AGENT_ADOPTED -> agentTouches.incrementAndGet()
             Event.PayloadCase.PULL_REQUEST_CHANGED -> prTouches.incrementAndGet()
             Event.PayloadCase.PERMISSION_CHANGED -> launch { loadPermissions() }
             Event.PayloadCase.RUN_STOPPED, Event.PayloadCase.RUN_DELETED -> {
