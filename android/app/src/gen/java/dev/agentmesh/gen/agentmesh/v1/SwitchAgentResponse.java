@@ -158,6 +158,122 @@ public  final class SwitchAgentResponse extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int CACHE_LOST_FIELD_NUMBER = 4;
+  private boolean cacheLost_;
+  /**
+   * <pre>
+   * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+   * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+   * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+   * </pre>
+   *
+   * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+   * @return The cacheLost.
+   */
+  @java.lang.Override
+  public boolean getCacheLost() {
+    return cacheLost_;
+  }
+  /**
+   * <pre>
+   * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+   * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+   * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+   * </pre>
+   *
+   * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+   * @param value The cacheLost to set.
+   */
+  private void setCacheLost(boolean value) {
+    
+    cacheLost_ = value;
+  }
+  /**
+   * <pre>
+   * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+   * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+   * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+   * </pre>
+   *
+   * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+   */
+  private void clearCacheLost() {
+
+    cacheLost_ = false;
+  }
+
+  public static final int EXECUTOR_FIELD_NUMBER = 5;
+  private dev.agentmesh.gen.agentmesh.v1.Agent executor_;
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   */
+  @java.lang.Override
+  public boolean hasExecutor() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Agent getExecutor() {
+    return executor_ == null ? dev.agentmesh.gen.agentmesh.v1.Agent.getDefaultInstance() : executor_;
+  }
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   */
+  private void setExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+    java.util.Objects.requireNonNull(value);
+    executor_ = value;
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+    java.util.Objects.requireNonNull(value);
+    if (executor_ != null &&
+        executor_ != dev.agentmesh.gen.agentmesh.v1.Agent.getDefaultInstance()) {
+      executor_ =
+        dev.agentmesh.gen.agentmesh.v1.Agent.newBuilder(executor_).mergeFrom(value).buildPartial();
+    } else {
+      executor_ = value;
+    }
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   */
+  private void clearExecutor() {
+    executor_ = null;
+    bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -396,6 +512,129 @@ public  final class SwitchAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+     * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+     * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+     * </pre>
+     *
+     * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+     * @return The cacheLost.
+     */
+    @java.lang.Override
+    public boolean getCacheLost() {
+      return instance.getCacheLost();
+    }
+    /**
+     * <pre>
+     * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+     * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+     * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+     * </pre>
+     *
+     * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+     * @param value The cacheLost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCacheLost(boolean value) {
+      copyOnWrite();
+      instance.setCacheLost(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+     * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+     * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+     * </pre>
+     *
+     * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCacheLost() {
+      copyOnWrite();
+      instance.clearCacheLost();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    @java.lang.Override
+    public boolean hasExecutor() {
+      return instance.hasExecutor();
+    }
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Agent getExecutor() {
+      return instance.getExecutor();
+    }
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    public Builder setExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+      copyOnWrite();
+      instance.setExecutor(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    public Builder setExecutor(
+        dev.agentmesh.gen.agentmesh.v1.Agent.Builder builderForValue) {
+      copyOnWrite();
+      instance.setExecutor(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    public Builder mergeExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+      copyOnWrite();
+      instance.mergeExecutor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+     * same-CLI switch, which reopens `agent` in its own conversation.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+     */
+    public Builder clearExecutor() {  copyOnWrite();
+      instance.clearExecutor();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentResponse)
   }
   @java.lang.Override
@@ -416,10 +655,12 @@ public  final class SwitchAgentResponse extends
             "agent_",
             "message_",
             "reopen_",
+            "cacheLost_",
+            "executor_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u1009\u0002";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u1009\u0002\u0004\u0007\u0005\u1009\u0003";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

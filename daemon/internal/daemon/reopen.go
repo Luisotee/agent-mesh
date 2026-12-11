@@ -534,6 +534,44 @@ func mayMove(actor *v1.Actor, a *v1.Agent, what string) error {
 	return nil
 }
 
+// switchTargetKind is the CLI a switch moves an agent to, and whether that is another CLI: the kind named, or
+// the one a model id's prefix names (`opencode/…` on a non-OpenCode agent is OpenCode, the askKind precedent).
+// `opencode-go/…` is also a Claude model id, so on an agent of another CLI it names no CLI and is refused:
+// name --kind. A kind that contradicts the model's prefix is refused, as askKind refuses it.
+func switchTargetKind(a *v1.Agent, m *v1.SwitchAgentRequest) (string, bool, error) {
+	if m.Kind != "" {
+		if _, err := askKind(m.Kind, m.Model); err != nil {
+			return "", false, err
+		}
+		return m.Kind, m.Kind != a.Kind, nil
+	}
+	if m.Model != "" && a.Kind != opencode.Kind && strings.HasPrefix(m.Model, "opencode/") {
+		return opencode.Kind, true, nil
+	}
+	if strings.HasPrefix(m.Model, "opencode-go/") && a.Kind != opencode.Kind && a.Kind != "claude" {
+		return "", false, invalid("--model %q is an OpenCode Go model id: name --kind opencode or claude, or give a model of %s's own", m.Model, a.Kind)
+	}
+	return a.Kind, false, nil
+}
+
+// switchKindRefusal refuses a cross-CLI switch of an agent that has no worker task to hand over: the root, a
+// plain agent (the user's own conversation), a peer's agent, and the short-lived read-only roles (they start
+// fresh anyway). Same-CLI switching is unaffected for all of them.
+func switchKindRefusal(a *v1.Agent) error {
+	switch {
+	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+		return failedPrecondition("%s is the root: it cannot be switched to another CLI", a.Name)
+	case a.Plain:
+		return failedPrecondition("%s is a plain agent (your own conversation): it cannot be switched to another CLI", a.Name)
+	case a.Peer:
+		return failedPrecondition("%s is a peer's agent: it cannot be switched to another CLI", a.Name)
+	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
+		return failedPrecondition("%s is a %s: only a worker can be switched to another CLI, as its successor takes its work over",
+			a.Name, strings.ToLower(strings.TrimPrefix(a.Role.String(), "AGENT_ROLE_")))
+	}
+	return nil
+}
+
 // ── the actions ──
 
 // ApproveAgent approves an agent's plan: the answer is stored, the agent executes, and it is reopened on its
@@ -756,7 +794,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 }
 
 // SwitchAgent moves an agent to another tier, model or effort, or to the next model of its chain, in its own
-// conversation, and tells it to carry on.
+// conversation. A move to another CLI (--kind, or a model whose prefix names one) hands the work to a linked
+// successor there instead: a planning agent's plan goes as an approve hand-over does, an executing worker's
+// committed work is its successor's base and it is retired. The response says whether the prompt cache was lost.
 func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.SwitchAgentRequest]) (*connect.Response[v1.SwitchAgentResponse], error) {
 	m := req.Msg
 	picks := 0
@@ -768,8 +808,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if picks > 1 {
 		return nil, invalid("give one of a tier, a model, a profile or next")
 	}
-	if picks == 0 && m.Effort == "" && m.Launch == nil {
-		return nil, invalid("give a tier, a model, an effort, launch arguments, or next (the next model of its chain)")
+	if m.Kind != "" && (m.Profile != "" || m.Next || m.Launch != nil) {
+		return nil, invalid("a --kind switch takes a tier, a model or an effort, not a profile, next or launch arguments")
+	}
+	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" {
+		return nil, invalid("give a tier, a model, an effort, launch arguments, a kind, or next (the next model of its chain)")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
 		return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
@@ -779,11 +822,49 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
+			target, cross, terr := switchTargetKind(a, m)
+			if terr != nil {
+				return nil, terr
+			}
+			if cross && m.Launch != nil {
+				return nil, invalid("a switch to another CLI takes no launch arguments: they are %s flags and do not carry to %s (the successor starts with its own)", a.Kind, target)
+			}
+			if !cross && m.Kind != "" && m.Tier == "" && m.Model == "" && m.Effort == "" {
+				return nil, invalid("%s is already on %s: give a tier, a model or an effort with --kind %s", a.Name, a.Kind, m.Kind)
+			}
 			if a.RemoteId != "" {
 				if err := mayMove(actor, a, "switch"); err != nil {
 					return nil, err
 				}
+				if cross {
+					// A cross-CLI move makes a new agent on the host; this run has no mirror of it, so the old
+					// mirror would stand in for a successor it does not track (the approve precedent).
+					return nil, failedPrecondition("%s runs on another host: it cannot be switched to another CLI from here; switch it in its host's own run instead", a.Name)
+				}
 				return d.switchRemote(ctx, a, m)
+			}
+			if cross {
+				if err := mayMove(actor, a, "switch"); err != nil {
+					return nil, err
+				}
+				if err := switchKindRefusal(a); err != nil {
+					return nil, err
+				}
+				if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+					// A planning agent with a plan is handed over exactly as an approve is (it stays read-only
+					// and answers the executor); handOver refuses one with no plan.
+					res, err := d.handOver(ctx, actor, a, &v1.ApproveAgentRequest{
+						Meta: m.Meta, Agent: m.Agent, Kind: target, Tier: m.Tier, Model: m.Model,
+						Effort: m.Effort, Reviews: a.ReviewBy, Security: a.Security, Why: m.Why,
+					})
+					if err != nil {
+						return nil, err
+					}
+					return connect.NewResponse(&v1.SwitchAgentResponse{
+						Agent: res.Msg.Agent, Message: res.Msg.Message, Executor: res.Msg.Executor, CacheLost: true,
+					}), nil
+				}
+				return d.switchExecuting(ctx, actor, a, target, m)
 			}
 			d.warmUsage(ctx, r, a.Kind, agyResolveKey{model: m.Model, effort: m.Effort})
 			d.warmOpenCodeModels(ctx, a.Kind)
@@ -977,6 +1058,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if launchChanged && model == was && effort == wasEffort {
 			why = "launch"
 		}
+		// The cache verdict, by the model-change rule: a new model re-reads the prefix cold even though the
+		// conversation survives; the same model (an effort-only or launch-only switch) keeps it.
+		out.CacheLost = model != was
 		// No info is stored: the switch is silent. The reopen moves the agent in its own conversation and the
 		// run's events plus this call's response say where it went; a doorbell would force a turn of its own
 		// for what needs no reply.

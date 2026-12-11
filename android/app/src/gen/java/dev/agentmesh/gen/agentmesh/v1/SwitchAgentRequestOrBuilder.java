@@ -141,4 +141,32 @@ public interface SwitchAgentRequestOrBuilder extends
    * @return The launch.
    */
   dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch();
+
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
 }

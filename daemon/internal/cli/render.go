@@ -45,6 +45,7 @@ var renderers = map[string]struct {
 	"permissions":      {func() proto.Message { return &v1.ListPermissionsResponse{} }, renderPermissions},
 	"permission":       {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
 	"check":            {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
+	"switch":           {func() proto.Message { return &v1.SwitchAgentResponse{} }, renderSwitch},
 	"pair":             {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
 	"pair-browser":     {func() proto.Message { return &v1.PairBrowserResponse{} }, renderPairBrowser},
 	"ask":              {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
@@ -961,6 +962,34 @@ func renderPairBrowser(m proto.Message, w io.Writer) {
 // renderCheck prints a worker's check report as it is.
 func renderCheck(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w, strings.TrimRight(m.(*v1.CheckAgentResponse).Text, "\n"))
+}
+
+// renderSwitch prints where an agent was moved to and whether the move lost its prompt cache. `--format json`
+// prints the whole response. On a move to another CLI the successor that took the work over is named.
+func renderSwitch(m proto.Message, w io.Writer) {
+	r := m.(*v1.SwitchAgentResponse)
+	cache := "prompt cache kept"
+	if r.CacheLost {
+		cache = "prompt cache lost"
+	}
+	name := r.Agent.GetName()
+	if name == "" {
+		name = r.Agent.GetId()
+	}
+	if r.Executor != nil {
+		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s\n",
+			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache)
+		return
+	}
+	model, effort := r.Agent.GetModel(), r.Agent.GetEffort()
+	if r.Reopen != nil {
+		model, effort = r.Reopen.Model, r.Reopen.Effort
+	}
+	where := r.Agent.GetKind() + "/" + dash(model)
+	if effort != "" {
+		where += " at " + effort + " effort"
+	}
+	fmt.Fprintf(w, "%s switched to %s: %s\n", name, where, cache)
 }
 
 // askHead is an ask's one line: id, kind, status and what it is about (the PR and round, or the size).
