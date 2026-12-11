@@ -356,9 +356,7 @@ func (d *Daemon) formatModelNoticeFor(s modelCheckState) string {
 	return formatModelNoticeFor(s, maintain)
 }
 
-// formatModelNotice builds the one-line root notice when new or retired model families exist, or "".
-func formatModelNotice(s modelCheckState) string { return formatModelNoticeFor(s, false) }
-
+// formatModelNoticeFor builds the one-line root notice when new or retired model families exist, or "".
 func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 	kinds := map[string]bool{}
 	for k, v := range s.New {

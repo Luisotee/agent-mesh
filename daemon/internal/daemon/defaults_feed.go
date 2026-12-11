@@ -294,7 +294,6 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 	for _, k := range d.pinnedFeedKeys(r) {
 		pinned[k] = true
 	}
-	type change struct{ key string }
 	var changed, pinnedChanged []string
 	oldVals := map[string]any{}
 	d.feedMu.RLock()
@@ -354,7 +353,6 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 		d.tellFeed(ctx, fmt.Sprintf("Model chains updated (serial %d: %s)", doc.Serial, doc.Note),
 			[]string{fmt.Sprintf("pinned by you, not applied: %s", strings.Join(pinnedChanged, ", "))})
 	}
-	_ = change{}
 }
 
 func (d *Daemon) tellFeed(ctx context.Context, title string, lines []string) {

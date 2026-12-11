@@ -162,22 +162,3 @@ func checkModelFacts(v any) (any, error) {
 	}
 	return v, nil
 }
-
-// checkAvoid validates models.avoid entries.
-func checkAvoid(v any) error {
-	l, _ := v.([]any)
-	for _, e := range l {
-		s, _ := e.(string)
-		if s == "trains" {
-			continue
-		}
-		if strings.HasPrefix(s, "hosted:") && len(strings.TrimSpace(s[7:])) >= 2 {
-			continue
-		}
-		if strings.HasPrefix(s, "vendor:") && strings.TrimSpace(s[7:]) != "" {
-			continue
-		}
-		return fmt.Errorf("models.avoid entry %q: one of trains, hosted:<CC>, vendor:<name>", s)
-	}
-	return nil
-}
