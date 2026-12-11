@@ -10,14 +10,15 @@ import (
 )
 
 // A repo named bare (`mesh ask --repo agent-mesh`) is a folder of the `repos.dir` setting that is a repo's own
-// top, as in bin/mesh's `resolve_repo`. The CLI sends a bare name as it is only when no folder of that name is in
-// its working directory (the `repo_name` option in options.proto), so a repo in the caller's directory never needs
-// the setting. Anything with a slash, `.`, `..` or a leading `~` is a path, resolved as before.
+// top, as in bin/mesh's `resolve_repo`, and an `owner/repo` shape is a folder of it whose GitHub remote matches.
+// The CLI sends either as it is only when no folder of that name is in its working directory (the `repo_name`
+// option in options.proto), so a repo in the caller's directory never needs the setting. Anything else with a
+// slash, `.`, `..` or a leading `~` is a path, resolved as before.
 
-// repoTop is the top folder of the git repository `arg` names: a path as topOf takes it, or a bare name looked up
-// in `repos.dir`.
+// repoTop is the top folder of the git repository `arg` names: a path as topOf takes it, a bare name looked up
+// in `repos.dir`, or an `owner/repo` shape matched against the remotes of the repos.dir folders.
 func (d *Daemon) repoTop(ctx context.Context, arg string) (string, error) {
-	if !repoarg.IsBareName(arg) {
+	if !repoarg.IsBareName(arg) && !repoarg.IsOwnerName(arg) {
 		return topOf(ctx, arg)
 	}
 	dirs, err := d.Setting(d.store.Read(ctx), "repos.dir")
@@ -29,6 +30,34 @@ func (d *Daemon) repoTop(ctx context.Context, arg string) (string, error) {
 	for _, e := range dirs.([]any) {
 		dir := expandHome(e.(string))
 		where = append(where, dir)
+	}
+	if repoarg.IsOwnerName(arg) {
+		want := strings.ToLower(arg)
+		for _, dir := range where {
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				continue
+			}
+			for _, en := range entries {
+				if !en.IsDir() || strings.HasPrefix(en.Name(), ".") {
+					continue
+				}
+				cand := filepath.Join(dir, en.Name())
+				for _, slug := range githubRepos(ctx, cand) {
+					if strings.EqualFold(slug, want) {
+						if top, err := git(ctx, cand, "rev-parse", "--show-toplevel"); err == nil && sameDir(top, cand) {
+							return top, nil
+						}
+					}
+				}
+			}
+		}
+		if len(where) == 0 {
+			return "", invalid("--repo %s: an owner/repo shape is matched against the remotes of the `repos.dir` setting, which is empty: give a path, or `mesh set --key repos.dir --value '[\"~/projects\"]'`", arg)
+		}
+		return "", invalid("--repo %s: no repo with that remote in %s (the `repos.dir` setting); give a path", arg, strings.Join(where, ", "))
+	}
+	for _, dir := range where {
 		cand := filepath.Join(dir, arg)
 		if st, err := os.Stat(cand); err != nil || !st.IsDir() {
 			continue
