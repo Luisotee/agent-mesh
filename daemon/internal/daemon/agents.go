@@ -535,6 +535,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	if realExit {
 		d.rt.guard.release(owner) // it launched, or failed to, and holds no more of the host's memory
 		d.removeAgentTemp(ctx, owner)
+		d.closeAgentBrowserTabs(ctx, owner) // an exit frees the shared browser; its leftover tabs go with it
 	}
 	if replaced {
 		// Its reopen goes on (a process that died mid-turn with one pending needn't wait for an IDLE).
@@ -570,6 +571,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
 	d.goBG(func() { d.outboxLoop(ctx) })          // messages kept for a paired host that did not answer (outbox.go)
 	d.goBG(func() { d.guestReaperLoop(ctx) })     // guest runs nobody leads any more (guest_reaper.go)
+	d.goBG(func() { d.browserTabsLoop(ctx) })     // retrying a failed shared-browser tab cleanup, which holds its lease meanwhile (browsertabs.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
 	d.goBG(func() { d.updateLoop(ctx) })          // GitHub releases and the quiet-hour self-update (update.go)
 	if d.rt.cfg.SeedOpenCodeDeps {
@@ -1602,6 +1604,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	mu.Lock()
 	defer mu.Unlock()
 	cleanup := func() {
+		d.forgetBrowserBaselines(context.Background(), agent.Id) // a launch abandoned before it held the browser records no tabs
 		_, _ = git(context.Background(), top, "worktree", "remove", "--force", worktree)
 		_, _ = git(context.Background(), top, "branch", "-D", branch)
 		// The lean launch's MCP file (planLaunch writes it) may hold servers' secrets.
@@ -1780,6 +1783,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if err != nil {
 		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
+	d.noteBrowserHold(ctx, a) // the tabs open before an exclusive (shared-browser) server's first holder opens any
 	// `--chrome` is the user's browser on every CLI: claude keeps its native flag, while agy and OpenCode have
 	// none, so it is stripped here and added as the `browser` MCP server instead. Read-only roles get no browser.
 	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, env)
@@ -1946,6 +1950,9 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 			}
 		}
 		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, toldKey(a.Id)); err != nil {
+			return err
+		}
+		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, browserMetaKey(a.Id)); err != nil {
 			return err
 		}
 		return tx.DeleteAgent(a.Id)

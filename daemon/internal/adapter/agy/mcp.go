@@ -3,6 +3,7 @@ package agy
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 )
 
@@ -92,6 +93,49 @@ func addedMCPServers(added []byte, env map[string]string) (map[string]any, error
 		return nil, err
 	}
 	return translateMCPServers(entries, env), nil
+}
+
+// GlobalMCPServers are the MCP servers the user's global agy config declares (`~/.gemini/config/mcp_config.json`),
+// name to remote url ("" for a stdio server). agy loads them in every launch: it has no config isolation to hold
+// them out (see the daemon's lean launch), so a lease over a shared server must count them.
+func GlobalMCPServers(env map[string]string) map[string]string {
+	home := env["HOME"]
+	if home == "" {
+		return nil
+	}
+	return mcpsInFile(filepath.Join(home, ".gemini", "config", "mcp_config.json"))
+}
+
+// RepoMCPServers are the MCP servers a repo's committed `.agents/mcp_config.json` declares, name to remote url.
+func RepoMCPServers(dir string) map[string]string {
+	if dir == "" {
+		return nil
+	}
+	return mcpsInFile(filepath.Join(dir, ".agents", "mcp_config.json"))
+}
+
+func mcpsInFile(path string) map[string]string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		McpServers map[string]struct {
+			ServerURL string `json:"serverUrl"`
+			URL       string `json:"url"`
+		} `json:"mcpServers"`
+	}
+	if json.Unmarshal(b, &doc) != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for name, s := range doc.McpServers {
+		out[name] = s.ServerURL
+		if out[name] == "" {
+			out[name] = s.URL
+		}
+	}
+	return out
 }
 
 // envRef matches `${NAME}` and `${NAME:-default}` (Claude Code's MCP config substitution).

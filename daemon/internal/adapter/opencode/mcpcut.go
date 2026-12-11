@@ -12,31 +12,128 @@ import (
 // the file did not choose, which the merge turns into a disabled one (checked with
 // `opencode debug config` on 1.19.6: the entry keeps its type and url and loads nothing).
 
+// userMCPFiles are the user's own OpenCode config files (`~/.config/opencode` and OPENCODE_CONFIG).
+func (a *Adapter) userMCPFiles(env map[string]string) []string {
+	var files []string
+	cfgHome := env["XDG_CONFIG_HOME"]
+	if cfgHome == "" {
+		if home := env["HOME"]; home != "" {
+			cfgHome = filepath.Join(home, ".config")
+		} else if home := a.userHome(); home != "" {
+			cfgHome = filepath.Join(home, ".config")
+		}
+	}
+	if cfgHome != "" {
+		dir := filepath.Join(cfgHome, "opencode")
+		files = append(files, filepath.Join(dir, "opencode.jsonc"), filepath.Join(dir, "opencode.json"), filepath.Join(dir, "config.json"))
+	}
+	if p := env["OPENCODE_CONFIG"]; p != "" {
+		files = append(files, p)
+	}
+	return files
+}
+
+// repoMCPFiles are a repo's own OpenCode config files, which load in every launch mode.
+func repoMCPFiles(dir string) []string {
+	if dir == "" {
+		return nil
+	}
+	return []string{filepath.Join(dir, "opencode.jsonc"), filepath.Join(dir, "opencode.json")}
+}
+
+// mcpEntriesInFiles reads the `mcp` map of each file that parses: name to its remote url ("" for a local server).
+// The first file naming a server wins, switched off (`"enabled": false`) included: a name whose winning entry is
+// off loads nothing and blocks a later file's entry. An unreadable file is skipped: it is the user's, OpenCode
+// reports it, and the servers it names are left alone.
+func mcpEntriesInFiles(files []string) map[string]string {
+	entries := map[string]string{}
+	seen := map[string]bool{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			MCP map[string]struct {
+				URL     string `json:"url"`
+				Enabled *bool  `json:"enabled"`
+			} `json:"mcp"`
+		}
+		if json.Unmarshal(stripJSONC(b), &doc) != nil {
+			continue
+		}
+		for name, e := range doc.MCP {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if e.Enabled != nil && !*e.Enabled {
+				continue
+			}
+			entries[name] = e.URL
+		}
+	}
+	return entries
+}
+
+// UserMCPServers are the enabled MCP servers the user's own OpenCode config declares, name to remote url.
+func UserMCPServers(env map[string]string) map[string]string {
+	return (&Adapter{}).userMCPServers(env)
+}
+
+func (a *Adapter) userMCPServers(env map[string]string) map[string]string {
+	return mcpEntriesInFiles(a.userMCPFiles(env))
+}
+
+// RepoMCPServers are the enabled MCP servers a repo's own `opencode.json(c)` declares, name to remote url.
+func RepoMCPServers(dir string) map[string]string {
+	return mcpEntriesInFiles(repoMCPFiles(dir))
+}
+
+// RepoDisabledMCPServers are the MCP server names a repo's own `opencode.json(c)` switches off
+// (`"enabled": false` in the first file naming the name). OpenCode merges config layers per name with the
+// repo's over the user's, so a repo-disabled name loads nothing whatever the user's config enables.
+func RepoDisabledMCPServers(dir string) map[string]bool {
+	return mcpDisabledInFiles(repoMCPFiles(dir))
+}
+
+// mcpDisabledInFiles is mcpEntriesInFiles' switched-off names: the first file naming a name wins.
+func mcpDisabledInFiles(files []string) map[string]bool {
+	off := map[string]bool{}
+	seen := map[string]bool{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			MCP map[string]struct {
+				Enabled *bool `json:"enabled"`
+			} `json:"mcp"`
+		}
+		if json.Unmarshal(stripJSONC(b), &doc) != nil {
+			continue
+		}
+		for name, e := range doc.MCP {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if e.Enabled != nil && !*e.Enabled {
+				off[name] = true
+			}
+		}
+	}
+	return off
+}
+
 // userMCPNames are the MCP server names the user's own OpenCode config declares (`~/.config/opencode` and
 // OPENCODE_CONFIG), which load unless the launch has an isolated XDG_CONFIG_HOME (`opencode.lean`). A project's own
 // `opencode.json` is the repo's servers: the policy's `repo` choice keeps them, so they are left alone.
 func (a *Adapter) userMCPNames(env map[string]string) []string {
-	var files []string
-	{
-		cfgHome := env["XDG_CONFIG_HOME"]
-		if cfgHome == "" {
-			if home := env["HOME"]; home != "" {
-				cfgHome = filepath.Join(home, ".config")
-			} else if home := a.userHome(); home != "" {
-				cfgHome = filepath.Join(home, ".config")
-			}
-		}
-		if cfgHome != "" {
-			dir := filepath.Join(cfgHome, "opencode")
-			files = append(files, filepath.Join(dir, "opencode.jsonc"), filepath.Join(dir, "opencode.json"), filepath.Join(dir, "config.json"))
-		}
-		if p := env["OPENCODE_CONFIG"]; p != "" {
-			files = append(files, p)
-		}
-	}
 	seen := map[string]bool{}
 	var names []string
-	for _, f := range files {
+	for _, f := range a.userMCPFiles(env) {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			continue
