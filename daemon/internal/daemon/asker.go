@@ -284,9 +284,13 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 	return kind
 }
 
-// spawnJobOf is the job a spawn's default pick is for: a plan-phase spawn plans (`plan`), any other builds.
-func spawnJobOf(plan bool) string {
-	if plan {
+// spawnJobOf is the job a spawn's default pick is for, by the spawn's role name (`roleEnvName`): a root
+// (`root`) or a plan-phase spawn plans (`plan`), a researcher researches (`research`), any other builds.
+func spawnJobOf(role string, plan bool) string {
+	switch {
+	case role == "researcher":
+		return "research"
+	case role == "root" || plan:
 		return "plan"
 	}
 	return "build"

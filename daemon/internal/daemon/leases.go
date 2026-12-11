@@ -887,7 +887,7 @@ func (d *Daemon) leaseSpawnKind(r store.Reader, runID string, m *v1.SpawnAgentRe
 		kind = row.Kind
 	}
 	if kind == "" {
-		kind = d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnJobOf(m.Plan), m.Tier, m.ExecTier)
+		kind = d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnJobOf(roleEnvName(m.Role), m.Plan), m.Tier, m.ExecTier)
 	}
 	if k, err := leaseKind(kind); err != nil || k == "" {
 		return "", "this host cannot resolve the worker's CLI (give --kind)"

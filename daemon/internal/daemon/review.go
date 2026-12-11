@@ -557,7 +557,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			}
 			chain = authorLast(modeSlot(lean, chain), author.Kind)
 			picked := false
-			var missing, held, deferred []string
+			var missing, held, deferred, offEntries []string
+			otherTried := false
 			for _, e := range chain {
 				k, model := splitSlot(e)
 				prof := profileEntry(k, model)
@@ -572,8 +573,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				if k != "" && d.kindOffFor(r, k, "review") {
 					_, whyOff := d.kindFiltered(r, k, "review")
 					held = append(held, whyOff)
+					offEntries = append(offEntries, e)
 					continue
 				}
+				otherTried = true
 				// A named model of the author's own family is deferred when the slot has another
 				// entry: the reviewer must be an independent opinion, but the deferred entry
 				// still reviews when nothing else of the slot is available. A one-entry slot
@@ -633,6 +636,29 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 				}
 			}
+			// Never lock the host out: when every installed entry of the slot was skipped only because
+			// its CLI is off for reviews by default, fall back to the first such entry anyway (the
+			// same fallback `defaultKindJob` makes), with the reason kept in the note.
+			if !picked && !otherTried {
+				for _, e := range offEntries {
+					k, _ := splitSlot(e)
+					if k != "" && has(left, k) {
+						continue
+					}
+					p, ok, why := entry(e)
+					if why != "" {
+						held = append(held, why)
+					}
+					if ok && add(p) {
+						picked = true
+						notes = append(notes, fmt.Sprintf("%s is not used for review by default, and nothing else of slot %d is available: slot %d takes %s anyway", k, i+1, i+1, e))
+						if p.note != "" {
+							notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
+						}
+						break
+					}
+				}
+			}
 			if !picked {
 				notes = append(notes, held...)
 				notes = append(notes, fmt.Sprintf("slot %d (%s): no kind of it is installed or free: no reviewer for it", i+1, strings.Join(chain, ", ")))
@@ -642,12 +668,15 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	}
 	switch {
 	case mode == "all":
+		var offKinds []string
+		var offNotes []string
 		for _, k := range d.rt.adapters.Kinds() {
 			if !d.installed(k) {
 				continue
 			}
 			if off, whyOff := d.kindFiltered(r, k, "review"); off {
-				notes = append(notes, whyOff+": not asked")
+				offKinds = append(offKinds, k)
+				offNotes = append(offNotes, whyOff+": not asked")
 				continue
 			}
 			if ok, why := available(k); !ok {
@@ -659,6 +688,28 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok {
 				add(p)
 			}
+		}
+		// Never lock the host out: `all` asked nobody only because every installed CLI is off for
+		// reviews by default, so ask the off ones anyway rather than failing the review outright.
+		if len(picks) == 0 && len(offKinds) > 0 {
+			asked := false
+			for _, k := range offKinds {
+				if ok, why := available(k); !ok {
+					if why != "" {
+						notes = append(notes, why+": not asked")
+					}
+					continue
+				}
+				if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok && add(p) {
+					asked = true
+					notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other installed CLI can review: asked anyway", k))
+				}
+			}
+			if !asked {
+				notes = append(notes, offNotes...)
+			}
+		} else {
+			notes = append(notes, offNotes...)
 		}
 	case mode != "auto" && mode != "":
 		for _, e := range strings.Split(mode, ",") {

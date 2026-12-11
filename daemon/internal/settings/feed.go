@@ -31,7 +31,7 @@ type PlanVariant struct {
 	Label    string         `json:"label"`
 	Note     string         `json:"note,omitempty"`
 	Settings map[string]any `json:"settings,omitempty"`
-	Jobs     []string       `json:"jobs,omitempty"`
+	Jobs     []string       `json:"jobs,omitzero"`
 	// JobsWhen narrows Jobs when the host's plan for another CLI is a named one: other kind -> that
 	// kind's plan id -> the jobs that then apply instead of Jobs. Several matches intersect. It exists
 	// for a combination of plans, such as a small agy plan kept for the lead while OpenCode Go (which

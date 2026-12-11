@@ -60,6 +60,16 @@ func mergeOffered(prev, now map[string]map[string][]string) map[string]map[strin
 
 func (d *Daemon) withEfforts(r store.Reader, s modelCheckState) modelCheckState {
 	s.Efforts = d.effortProblems(r, s.Offered)
+	// Telling the plan (`plans.<kind>.id`) stops the nudge at once, even inside the cached check's TTL.
+	if len(s.PlanTell) > 0 {
+		tell := s.PlanTell[:0]
+		for _, k := range s.PlanTell {
+			if d.planIDFrom(r, k) == "" {
+				tell = append(tell, k)
+			}
+		}
+		s.PlanTell = tell
+	}
 	return s
 }
 
@@ -353,7 +363,9 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 		next.PlanNudged[k] = v
 	}
 	for _, kind := range settings.PlanKinds {
-		if len(next.Listed[kind]) == 0 || len(d.appliedPlans()[kind]) == 0 {
+		// `listedFamilies` names only agy and opencode, so a kind it never lists (claude, copilot) is told
+		// from its being installed instead: an installed CLI with a named plan in the chains gets the nudge.
+		if (len(next.Listed[kind]) == 0 && !d.modelKindInstalled(kind) && (d.rt == nil || d.rt.adapters == nil || !d.installed(kind))) || len(d.appliedPlans()[kind]) == 0 {
 			continue
 		}
 		if d.planIDFrom(r, kind) != "" || next.PlanNudged[kind] {

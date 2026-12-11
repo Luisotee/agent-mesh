@@ -416,12 +416,16 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	}
 	var changed, pinnedChanged, dropped []string
 	oldVals := map[string]any{}
+	hadLive := last > settings.EmbeddedSerial()
+	oldPlans := settings.EmbeddedPlans()
 	d.feedMu.RLock()
 	for k, v := range d.feedValues {
 		oldVals[k] = v
 	}
+	if hadLive && d.feedPlans != nil {
+		oldPlans = d.feedPlans
+	}
 	d.feedMu.RUnlock()
-	hadLive := last > settings.EmbeddedSerial()
 	effective := func(k string, from map[string]any, live bool) any {
 		l, _ := d.schema.Lookup(k)
 		if live {
@@ -430,6 +434,51 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 			}
 		}
 		return l.Default
+	}
+	// The plan variants in force on this host (old catalog and new one alike): a serial that changes
+	// only a variant of the host's named plan changes that key's effective default here, so the diff
+	// runs over effective values (variant > base > leaf), not the base documents alone.
+	planIDs := map[string]string{}
+	rNow := d.store.Read(ctx)
+	for _, kind := range settings.PlanKinds {
+		if id := d.planIDFrom(rNow, kind); id != "" {
+			planIDs[kind] = id
+		}
+	}
+	variantVal := func(catalog map[string]map[string]settings.PlanVariant, k string) (any, bool) {
+		kind := settings.KeyKind(k)
+		id, named := planIDs[kind]
+		if kind == "" || !named {
+			return nil, false
+		}
+		v, ok := catalog[kind][id]
+		if !ok {
+			return nil, false
+		}
+		if val, held := v.Settings[k]; held {
+			if l, lok := d.schema.Lookup(k); lok {
+				if cv, err := settings.Check(l, val); err == nil {
+					return cv, true
+				}
+			}
+			return val, true
+		}
+		if k == "plans."+kind && strings.TrimSpace(v.Note) != "" {
+			return v.Note, true
+		}
+		return nil, false
+	}
+	effOld := func(k string) any {
+		if v, ok := variantVal(oldPlans, k); ok {
+			return v
+		}
+		return effective(k, oldVals, hadLive)
+	}
+	effNew := func(k string) any {
+		if v, ok := variantVal(plans, k); ok {
+			return v
+		}
+		return effective(k, vals, true)
 	}
 	union := map[string]bool{}
 	for k := range vals {
@@ -440,14 +489,32 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 			union[k] = true
 		}
 	}
+	for kind, id := range planIDs {
+		for _, catalog := range []map[string]map[string]settings.PlanVariant{oldPlans, plans} {
+			v, ok := catalog[kind][id]
+			if !ok {
+				continue
+			}
+			for k := range v.Settings {
+				union[k] = true
+			}
+			if strings.TrimSpace(v.Note) != "" {
+				union["plans."+kind] = true
+			}
+		}
+	}
 	for k := range union {
-		ov := effective(k, oldVals, hadLive)
-		nv := effective(k, vals, true)
+		ov := effOld(k)
+		nv := effNew(k)
 		if jsonEqual(ov, nv) {
 			continue
 		}
-		if _, ok := vals[k]; !ok && !pinned[k] {
-			dropped = append(dropped, k)
+		if _, inNew := variantVal(plans, k); !inNew {
+			if _, ok := vals[k]; !ok && !pinned[k] {
+				if _, wasLive := oldVals[k]; wasLive {
+					dropped = append(dropped, k)
+				}
+			}
 		}
 		if pinned[k] {
 			pinnedChanged = append(pinnedChanged, k)
@@ -470,8 +537,8 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	if len(changed) > 0 {
 		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 			for _, k := range changed {
-				nv := effective(k, vals, true)
-				ov := effective(k, oldVals, hadLive)
+				nv := effNew(k)
+				ov := effOld(k)
 				av, _ := structpbValue(nv)
 				pv, _ := structpbValue(ov)
 				_, _ = tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: k, Value: av, Previous: pv, ToDefault: true}}})
@@ -799,15 +866,36 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 			continue
 		}
 		l, _ := d.schema.Lookup(key)
+		if key == "models.facts" {
+			// `models.facts` lives in the document's `facts` block, not its settings (as the live
+			// layer above folds it): a pin here replaces `doc.Facts`, diffed against the applied one.
+			var old any = doc.Facts
+			if doc.Facts == nil {
+				old = l.Default
+			}
+			if !jsonEqual(old, v) {
+				diffByLabel[key] = key + ": " + mustJSONString(old) + " -> " + mustJSONString(v)
+			}
+			if m, ok := v.(map[string]any); ok {
+				doc.Facts = m
+			}
+			continue
+		}
 		folded := false
 		if kind := settings.KeyKind(key); kind != "" {
 			if id := d.planIDFrom(r, kind); id != "" {
 				if verbatim, ok := doc.Plans[kind][id]; ok && !isBaseVariant(verbatim, oldBase) {
 					old, held := verbatim.Settings[key]
-					if !held || !jsonEqual(old, v) {
-						if !held {
+					if !held {
+						// The variant does not hold the key, so the prior value is the base's
+						// applied one (`oldBase`), falling back to the leaf default.
+						if bv, bok := oldBase[key]; bok {
+							old = bv
+						} else {
 							old = l.Default
 						}
+					}
+					if !jsonEqual(old, v) {
 						label := "plans." + kind + "." + id + " " + key
 						diffByLabel[label] = label + ": " + mustJSONString(old) + " -> " + mustJSONString(v)
 					}

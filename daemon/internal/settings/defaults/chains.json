@@ -2,7 +2,7 @@
   "facts": {},
   "format": 1,
   "min_version": "0.1.0",
-  "note": "maintainers' chains as of 2026-12-11 (serial 3: per-plan variants and the researcher role)",
+  "note": "maintainers' chains as of 2026-12-11 (serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -161,6 +161,10 @@
             "opencode/deepseek-v4.1-flash-free",
             "opencode/hy4-flash-free"
           ],
+          "roles.researcher.opencode.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ],
           "roles.understand.opencode.model": [
             "opencode/deepseek-v4.1-flash-free",
             "opencode/hy4-flash-free"
@@ -192,7 +196,7 @@
       }
     }
   },
-  "serial": 3,
+  "serial": 4,
   "settings": {
     "models.strengths": {
       "argon": "deprecated: requests route to Carbon from 2026-12-15",
