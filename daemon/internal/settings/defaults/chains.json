@@ -2,7 +2,7 @@
   "facts": {},
   "format": 1,
   "min_version": "0.1.0",
-  "note": "maintainers' chains as of 2026-12-11 (serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "maintainers' chains as of 2026-12-11 (serial 6: researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -196,7 +196,7 @@
       }
     }
   },
-  "serial": 5,
+  "serial": 6,
   "settings": {
     "models.strengths": {
       "argon": "deprecated: requests route to Carbon from 2026-12-15",
@@ -308,8 +308,8 @@
     ],
     "roles.researcher.agy.effort": "high",
     "roles.researcher.agy.model": [
-      "neon",
-      "hydrogen"
+      "hydrogen",
+      "neon"
     ],
     "roles.researcher.claude.effort": "high",
     "roles.researcher.claude.model": [
@@ -320,9 +320,9 @@
       "auto"
     ],
     "roles.researcher.kinds": [
+      "opencode",
       "agy",
-      "claude",
-      "opencode"
+      "claude"
     ],
     "roles.researcher.opencode.effort": "high",
     "roles.researcher.opencode.model": [
