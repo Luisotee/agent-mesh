@@ -207,8 +207,12 @@ export function buildCommands(app: AppModel): Command[] {
       run: async () => {
         try {
           const s = await app.api.update.check()
+          if (!s.canCheck) {
+            app.notify("This copy doesn't check for updates.")
+            return
+          }
           const found = s.downloaded ?? s.available
-          app.notify(found ? (s.downloaded ? `Version ${found} is downloaded: restart to install it.` : s.url ? `Version ${found} is out: open Settings to download it.` : `Version ${found} is available.`) : 'The app is up to date.')
+          app.notify(found ? (s.downloaded ? `Version ${found} is downloaded: restart to install it.` : s.url ? `Version ${found} is out: open Settings to download it.` : `Version ${found} is available.`) : (s.error ?? 'The app is up to date.'))
         } catch (e) {
           app.notify(e instanceof Error ? e.message : String(e), 'error')
         }
@@ -221,6 +225,11 @@ export function buildCommands(app: AppModel): Command[] {
       detail: 'app version verified download',
       run: async () => {
         try {
+          const s = await app.api.update.status()
+          if (!s.downloaded) {
+            app.notify(s.url && s.available ? `Version ${s.available} is out: open Settings to download it.` : 'No update is downloaded yet. Check for updates first.')
+            return
+          }
           await app.api.update.restart()
         } catch (e) {
           app.notify(e instanceof Error ? e.message : String(e), 'error')

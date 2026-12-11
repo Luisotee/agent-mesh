@@ -90,22 +90,34 @@ const nsisInstall = () => existsSync(path.join(path.dirname(process.execPath), N
 
 function updateStatus(): UpdateStatus {
   const version = app.getVersion()
+  // A dev or test run (not packaged, or its own user-data dir) never checks: the button hides there.
+  const packaged = app.isPackaged && !userData
   if (process.platform === 'darwin') {
     const s = releaseHandle?.status() ?? { checking: false }
     return {
       version,
       canSelfUpdate: false,
+      canCheck: packaged,
       checking: s.checking,
       ...(s.latest ? { available: s.latest.version, url: s.latest.url } : {}),
+      ...(s.error && !s.latest ? { error: s.error } : {}),
     }
   }
+  const selfUpdating = canSelfUpdate(process.platform, process.env, nsisInstall())
   const s = updateHandle?.status() ?? { checking: false }
+  // An installed app with no self-update (a deb, the Windows zip) watches the releases instead and links to the page.
+  const r = selfUpdating ? undefined : releaseHandle?.status()
+  const found = s.downloaded ?? s.available ?? r?.latest?.version
+  const error = !found ? (s.error ?? r?.error) : undefined
   return {
     version,
-    canSelfUpdate: canSelfUpdate(process.platform, process.env, nsisInstall()),
-    checking: s.checking,
+    canSelfUpdate: selfUpdating,
+    canCheck: packaged,
+    checking: s.checking || !!r?.checking,
     ...(s.available ? { available: s.available } : {}),
     ...(s.downloaded ? { downloaded: s.downloaded } : {}),
+    ...(!s.downloaded && r?.latest ? { available: r.latest.version, url: r.latest.url } : {}),
+    ...(error ? { error } : {}),
   }
 }
 
@@ -239,7 +251,11 @@ function wire(): void {
   ipcMain.handle('update:status', (): UpdateStatus => updateStatus())
   ipcMain.handle('update:check', async (): Promise<UpdateStatus> => {
     if (process.platform === 'darwin') await releaseHandle?.checkNow()
-    else await updateHandle?.checkNow()
+    else {
+      // The self-updater where one runs (idle elsewhere), and the release watch where it does.
+      await updateHandle?.checkNow()
+      await releaseHandle?.checkNow()
+    }
     return updateStatus()
   })
   ipcMain.handle('update:restart', async (): Promise<void> => {
@@ -424,8 +440,11 @@ if (!app.requestSingleInstanceLock()) {
       onQuit: (fn) => app.once('quit', (_e, code) => fn(code)),
     })
     // macOS can't install an update itself (the app is not Developer ID signed): it says a release exists and opens its page.
+    // The same watch covers an installed app with no self-update (a deb, the Windows zip). Dev and test runs start
+    // neither: they must never fetch an update.
+    const selfUpdating = canSelfUpdate(process.platform, process.env, nsisInstall())
     releaseHandle = startReleaseWatch({
-      packaged: app.isPackaged,
+      packaged: app.isPackaged && (process.platform === 'darwin' || !selfUpdating),
       isolated: !!userData,
       platform: process.platform,
       current: app.getVersion(),

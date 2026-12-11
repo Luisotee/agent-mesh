@@ -114,6 +114,8 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
           </div>
         </div>
       )}
+      {/* The app's own version stays visible when the host's settings can't show (not loaded yet, or the filter matches none). */}
+      {sections.length === 0 && !onScreen && <AppUpdate />}
     </section>
   )
 }

@@ -161,13 +161,17 @@ export interface UpdateStatus {
   version: string
   /** Whether this install can download and install its own update (an installed NSIS/AppImage app, never the browser). */
   canSelfUpdate: boolean
+  /** Whether Check for updates does a real check (a packaged app: the self-updater or the release watch; never a dev or test run, or the browser). */
+  canCheck: boolean
   checking: boolean
-  /** A newer version found (the self-updater's, or macOS's newest release). */
+  /** A newer version found (the self-updater's, or the release watch's newest release). */
   available?: string
   /** A verified download waiting for a restart (self-updating platforms only). */
   downloaded?: string
-  /** Where to get the newer version when this platform can't install it itself (macOS's release page). */
+  /** Where to get the newer version when this platform can't install it itself (the release page). */
   url?: string
+  /** The last check's failure (offline, an unverifiable download): shown instead of saying up to date. */
+  error?: string
 }
 
 export interface UpdateApi {

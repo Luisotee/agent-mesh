@@ -119,8 +119,8 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
     // A browser has no updater of its own: no check to run, no install to restart into. The version stays empty:
     // the UI shows it only when it knows it.
     update: {
-      status: async () => ({ version: '', canSelfUpdate: false, checking: false }),
-      check: async () => ({ version: '', canSelfUpdate: false, checking: false }),
+      status: async () => ({ version: '', canSelfUpdate: false, canCheck: false, checking: false }),
+      check: async () => ({ version: '', canSelfUpdate: false, canCheck: false, checking: false }),
       restart: async () => {
         throw new Error('a browser has no update to install')
       },

@@ -54,12 +54,14 @@ export function AppUpdate() {
 
   const version = status?.version ?? ''
   if (!electron && !version) return null
+  // The browser and a dev copy have no check to run: a version line only, and no "up to date" they can't know.
+  const canCheck = electron && (status?.canCheck ?? false)
   const found = status?.downloaded ?? status?.available
   return (
     <div className="rounded-lg border bg-card px-4 py-3" data-setting="app.version">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-[13px] font-medium">App {version ? `version ${version}` : 'version unknown'}</span>
-        {electron && (
+        {canCheck && (
           <Button size="sm" variant="outline" disabled={busy || status?.checking} onClick={() => void check()}>
             {busy || status?.checking ? 'Checking…' : 'Check for updates'}
           </Button>
@@ -75,17 +77,19 @@ export function AppUpdate() {
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground" role="status">
-        {error || (status?.downloaded
-          ? `${status.downloaded} is downloaded and installs when the app quits.`
-          : status?.available
-            ? status.url
-              ? `Version ${status.available} is out.`
-              : `Version ${status.available} is available.`
-            : status
-              ? 'Up to date.'
-              : 'Reading the version…')}
-      </p>
+      {(electron || error || status?.error) && (
+        <p className="mt-1 text-xs text-muted-foreground" role="status">
+          {error || status?.error || (status?.downloaded
+            ? `${status.downloaded} is downloaded and installs when the app quits.`
+            : status?.available
+              ? status.url
+                ? `Version ${status.available} is out.`
+                : `Version ${status.available} is available.`
+              : status
+                ? status.canCheck ? 'Up to date.' : "This copy doesn't check for updates."
+                : 'Reading the version…')}
+        </p>
+      )}
     </div>
   )
 }
