@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import { useApp } from '@/context'
 import { backgroundLabel, backgroundSubject, statusSentence } from '@/derive'
 import type { Tile } from '@/dock'
-import { modelLine, shownEffort, shownModel } from '@/models'
+import { modelLine, shownModel } from '@/models'
 import { modelVendor } from '@/vendor'
 import { cn } from '@/lib/utils'
 import { Popover } from '@/components/ui/popover'
@@ -81,7 +81,7 @@ export function BackgroundAgents({ tiles, isSelected, compact }: { tiles: Tile[]
   if (tiles.length === 0) return null
   const shown = tiles.slice(0, compact ? FLOOR : perColumn * 2)
   const more = tiles.slice(shown.length)
-  // Short lists fill one column first; two columns only once the first is full.
+  // A short list is split evenly over the two columns, a long one fills a column to the window's row count first.
   const rows = compact ? undefined : Math.min(perColumn, Math.max(1, Math.ceil(shown.length / 2)))
   return (
     <section aria-label="Background agents of this run" className={cn('flex min-w-0 flex-col gap-1', !compact && '@3xl:w-[25rem] @3xl:shrink-0')}>
