@@ -45,7 +45,10 @@ var gitTemplate string
 func TestMain(m *testing.M) {
 	cleanenv.Agent()
 	os.Setenv("SHELL", "/bin/bash") // the shell tests type bash syntax, whatever shell the developer uses; set once here, since t.Setenv blocks t.Parallel
-	shortdir.Sweep(3 * time.Hour)   // what a killed or timed-out run left: its cleanups never ran
+	// An agent session's own XDG_CONFIG_HOME (its opencode-xdg) must not leak in: agentEnv inherits it over the
+	// test HOME, so a lean OpenCode launch would copy the real session's AGENTS.md instead of the test home's.
+	os.Unsetenv("XDG_CONFIG_HOME")
+	shortdir.Sweep(3 * time.Hour) // what a killed or timed-out run left: its cleanups never ran
 	dir, err := os.MkdirTemp("", "meshd-bins-")
 	if err != nil {
 		panic(err)

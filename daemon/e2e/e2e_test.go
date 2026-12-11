@@ -314,7 +314,7 @@ func TestPolicyFileAndModelEndToEnd(t *testing.T) {
 	os.MkdirAll(w.home, 0o700)
 	t.Cleanup(w.stopAll)
 	policy := filepath.Join(w.home, "agent-mesh.json")
-	body := `{"repos_dir": ["~/projects"], "compact": {"claude": 250000}, "side_panes": 3,
+	body := `{"repos_dir": ["~/projects"], "compact": {"claude_cold": 250000}, "side_panes": 3,
 		"tiers": {"agy": {"mid": {"model": ["flash"], "effort": "low"}}}}`
 	if err := os.WriteFile(policy, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
@@ -322,7 +322,7 @@ func TestPolicyFileAndModelEndToEnd(t *testing.T) {
 	w.extra = []string{"--policy-file", policy}
 	w.startMeshd()
 	got := w.text("settings", "--prefix", "compact.claude")
-	if !strings.Contains(got, "compact.claude = 250000   (set; default 300000)") {
+	if !strings.Contains(got, "compact.claude_cold = 250000   (set; default 150000)") {
 		t.Errorf("settings: %s", got)
 	}
 	if got := w.text("settings", "--prefix", "repos.dir"); !strings.Contains(got, `repos.dir = ["~/projects"]`) {
@@ -338,12 +338,12 @@ func TestPolicyFileAndModelEndToEnd(t *testing.T) {
 	if got := w.text("import-settings"); !strings.Contains(got, "imported 0 setting(s)") || !strings.Contains(got, "left alone: side_panes: not used by the daemon") {
 		t.Errorf("import-settings: %s", got)
 	}
-	os.WriteFile(policy, []byte(`{"compact": {"claude": 1, "agy": 5}}`), 0o644)
+	os.WriteFile(policy, []byte(`{"compact": {"claude_cold": 1, "agy": 5}}`), 0o644)
 	got = w.text("import-settings", "--from", policy)
-	if !strings.Contains(got, "imported 1 setting(s)") || !strings.Contains(got, "compact.agy = 5") || !strings.Contains(got, "compact.claude: already set") {
+	if !strings.Contains(got, "imported 1 setting(s)") || !strings.Contains(got, "compact.agy = 5") || !strings.Contains(got, "compact.claude_cold: already set") {
 		t.Errorf("import-settings --from: %s", got)
 	}
-	if got := w.text("import-settings", "--from", policy, "--overwrite", "--dry-run"); !strings.Contains(got, "would import 1 setting(s)") || !strings.Contains(got, "compact.claude = 1") {
+	if got := w.text("import-settings", "--from", policy, "--overwrite", "--dry-run"); !strings.Contains(got, "would import 1 setting(s)") || !strings.Contains(got, "compact.claude_cold = 1") {
 		t.Errorf("dry run: %s", got)
 	}
 }
@@ -577,7 +577,7 @@ func TestEndToEnd(t *testing.T) {
 	// A model change reopens the same conversation: a switch to another tier, then a stop and a resume for a
 	// task it plans (the strong tier, under the deny list).
 	session := str(after, "agent", "sessionId")
-	w.ctl("switch", "--agent", agent, "--tier", "light", "--why", "e2e")
+	w.text("switch", "--agent", agent, "--tier", "light", "--why", "e2e") // switch renders text, not JSON
 	var moved map[string]any
 	w.waitFor("the switch's reopen", func() bool {
 		moved = w.ctl("agent", "--agent", agent)
@@ -652,7 +652,7 @@ func TestAgyEndToEnd(t *testing.T) {
 	}
 
 	// Switch to the strong tier reopens the same conversation on neon.
-	w.ctl("switch", "--agent", agent, "--tier", "strong", "--why", "e2e")
+	w.text("switch", "--agent", agent, "--tier", "strong", "--why", "e2e") // switch renders text, not JSON
 	w.waitFor("agy switch reopen", func() bool {
 		a := w.ctl("agent", "--agent", agent)
 		return str(a, "agent", "model") == "neon" && str(a, "agent", "terminalId") != terminal &&

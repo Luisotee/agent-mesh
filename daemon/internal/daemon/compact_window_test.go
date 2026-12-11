@@ -53,11 +53,11 @@ func TestClaudeWorkersAndTheRootCarryTheAutoCompactWindow(t *testing.T) {
 	root, asRoot := w.root(t, run.Id)
 	worker := w.spawnUnder(t, asRoot, "newcomer", &v1.SpawnAgentRequest{About: "test worker", Task: "do the thing"})
 
-	if got := envOf(t, envLog, worker.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; got != "200000" {
-		t.Errorf("a worker's window = %q, want 200000", got)
+	if got := envOf(t, envLog, worker.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; got != "250000" {
+		t.Errorf("a worker's window = %q, want 250000", got)
 	}
-	if got := envOf(t, envLog, root.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; got != "200000" {
-		t.Errorf("the root's window = %q, want 200000", got)
+	if got := envOf(t, envLog, root.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; got != "250000" {
+		t.Errorf("the root's window = %q, want 250000", got)
 	}
 
 	reviewer := w.spawnUnder(t, asRoot, "review", &v1.SpawnAgentRequest{About: "test reviewer",

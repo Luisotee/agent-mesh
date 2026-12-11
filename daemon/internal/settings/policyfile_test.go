@@ -9,7 +9,7 @@ import (
 // userFile is the shape of the owner's real ~/.config/agent-mesh.json.
 const userFile = `{
   "repos_dir": ["~/projects"],
-  "compact": {"claude": 250000},
+  "compact": {"claude_cold": 250000},
   "root_reset": {"relaunch": false},
   "review": {"reviewers": {"small": [["opencode","agy","claude"]], "large": [["agy","claude"]]}},
   "tiers": {"opencode": {"light": {"model": ["opencode/deepseek-v4.1-flash-free"]},
@@ -42,7 +42,7 @@ func TestThePolicyFileOfTheOwnerImportsWholly(t *testing.T) {
 	}
 	want := map[string]any{
 		"repos.dir":                   []any{"~/projects"},
-		"compact.claude":              250000.0,
+		"compact.claude_cold":         250000.0,
 		"root_reset.relaunch":         false,
 		"review.reviewers.small":      []any{[]any{"opencode", "agy", "claude"}},
 		"review.reviewers.large":      []any{[]any{"agy", "claude"}},
@@ -83,8 +83,9 @@ func TestBadKeysAndValuesAreSkippedAndTheRestImports(t *testing.T) {
 			t.Errorf("%s was not skipped: %v", k, skips)
 		}
 	}
-	if !strings.Contains(skips["compact.claude"], "whole number") {
-		t.Errorf("the rule is named: %q", skips["compact.claude"])
+	// compact.claude is retired outright (a warm resume is no longer compacted), whatever its value.
+	if !strings.Contains(skips["compact.claude"], "retired") {
+		t.Errorf("the reason is named: %q", skips["compact.claude"])
 	}
 }
 

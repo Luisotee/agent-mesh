@@ -17,7 +17,7 @@ import (
 
 const ownerPolicy = `{
   "repos_dir": ["~/projects"],
-  "compact": {"claude": 250000},
+  "compact": {"claude_cold": 250000},
   "root_reset": {"relaunch": false},
   "review": {"reviewers": {"small": [["opencode","agy","claude"]], "large": [["agy","claude"]]}},
   "claude": {"mcp_keep": ["context7"]},
@@ -45,8 +45,8 @@ func TestMeshdImportsThePolicyFileOnItsFirstStartOnly(t *testing.T) {
 	file := writePolicy(t, ownerPolicy)
 	state := shortdir.State(t)
 	h := startWith(t, state, withPolicy(file))
-	if s := setting(t, h, "compact.claude"); !s.IsSet || s.Value.GetNumberValue() != 250000 {
-		t.Errorf("compact.claude %v", s)
+	if s := setting(t, h, "compact.claude_cold"); !s.IsSet || s.Value.GetNumberValue() != 250000 {
+		t.Errorf("compact.claude_cold %v", s)
 	}
 	if s := setting(t, h, "root_reset.relaunch"); !s.IsSet || s.Value.GetBoolValue() {
 		t.Errorf("root_reset.relaunch %v", s)
@@ -69,13 +69,13 @@ func TestMeshdImportsThePolicyFileOnItsFirstStartOnly(t *testing.T) {
 	// The user changes a setting in the app, then edits the file: a restart keeps the first and ignores the second.
 	h = startWith(t, state, withPolicy(file))
 	if _, err := h.device.Mesh.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{
-		Meta: meta("m1"), Key: "compact.claude", Value: val(t, 111000.0)})); err != nil {
+		Meta: meta("m1"), Key: "compact.claude_cold", Value: val(t, 111000.0)})); err != nil {
 		t.Fatal(err)
 	}
 	h.stop()
-	os.WriteFile(file, []byte(`{"compact": {"claude": 999, "agy": 5}}`), 0o644)
+	os.WriteFile(file, []byte(`{"compact": {"claude_cold": 999, "agy": 5}}`), 0o644)
 	h = startWith(t, state, withPolicy(file))
-	if s := setting(t, h, "compact.claude"); s.Value.GetNumberValue() != 111000 {
+	if s := setting(t, h, "compact.claude_cold"); s.Value.GetNumberValue() != 111000 {
 		t.Errorf("a restart re-imported over a setting: %v", s)
 	}
 	if setting(t, h, "compact.agy").IsSet {
@@ -86,11 +86,11 @@ func TestMeshdImportsThePolicyFileOnItsFirstStartOnly(t *testing.T) {
 func TestMeshdWithNoPolicyFileOrABrokenOneStartsAnyway(t *testing.T) {
 	t.Parallel()
 	h := startWith(t, "", withPolicy(filepath.Join(t.TempDir(), "absent.json")))
-	if setting(t, h, "compact.claude").IsSet {
+	if setting(t, h, "compact.claude_cold").IsSet {
 		t.Error("set from nothing")
 	}
 	h = startWith(t, "", withPolicy(writePolicy(t, `{not json`)))
-	if setting(t, h, "compact.claude").IsSet {
+	if setting(t, h, "compact.claude_cold").IsSet {
 		t.Error("set from a broken file")
 	}
 }
@@ -142,7 +142,7 @@ func TestImportSettingsAppliesOnDemandAndKeepsWhatIsSet(t *testing.T) {
 		t.Errorf("no file given and none configured: %v", err)
 	}
 	file := writePolicy(t, ownerPolicy+"\n")
-	if _, err := h.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: meta("pre"), Key: "compact.claude", Value: val(t, 1.0)})); err != nil {
+	if _, err := h.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: meta("pre"), Key: "compact.claude_cold", Value: val(t, 1.0)})); err != nil {
 		t.Fatal(err)
 	}
 	dry := call("dry", &v1.ImportSettingsRequest{From: file, DryRun: true})
@@ -154,12 +154,12 @@ func TestImportSettingsAppliesOnDemandAndKeepsWhatIsSet(t *testing.T) {
 		t.Errorf("imported %v", got.Imported)
 	}
 	skipped := strings.Join(got.Skipped, "\n")
-	for _, want := range []string{"compact.claude: already set", "hang_after: not used by the daemon", "nope: no such setting"} {
+	for _, want := range []string{"compact.claude_cold: already set", "hang_after: not used by the daemon", "nope: no such setting"} {
 		if !strings.Contains(skipped, want) {
 			t.Errorf("skipped lacks %q: %v", want, got.Skipped)
 		}
 	}
-	if setting(t, h, "compact.claude").Value.GetNumberValue() != 1 {
+	if setting(t, h, "compact.claude_cold").Value.GetNumberValue() != 1 {
 		t.Error("a set leaf was replaced")
 	}
 	// A retry with the same mutation id replays the first answer, not a fresh (empty) one.
@@ -174,7 +174,7 @@ func TestImportSettingsAppliesOnDemandAndKeepsWhatIsSet(t *testing.T) {
 		t.Errorf("a second import changed %v", again.Imported)
 	}
 	over := call("three", &v1.ImportSettingsRequest{From: file, Overwrite: true})
-	if len(over.Imported) != 1 || over.Imported[0].Key != "compact.claude" || setting(t, h, "compact.claude").Value.GetNumberValue() != 250000 {
+	if len(over.Imported) != 1 || over.Imported[0].Key != "compact.claude_cold" || setting(t, h, "compact.claude_cold").Value.GetNumberValue() != 250000 {
 		t.Errorf("overwrite: %v", over.Imported)
 	}
 	if _, err := h.device.Mesh.ImportSettings(ctx, connect.NewRequest(&v1.ImportSettingsRequest{Meta: meta("bad"), From: writePolicy(t, `[1]`)})); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -207,13 +207,13 @@ func TestImportSettingsLeavesHostOnlySettingsToTheHostsOwnDevice(t *testing.T) {
 	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
-	file := writePolicy(t, `{"editor": {"command": "sh"}, "compact": {"claude": 7}}`)
+	file := writePolicy(t, `{"editor": {"command": "sh"}, "compact": {"claude_cold": 7}}`)
 	phone := pairPhone(t, h, "phone", false)
 	res, err := phone.c.ImportSettings(ctx, connect.NewRequest(&v1.ImportSettingsRequest{Meta: meta(""), From: file, Overwrite: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Msg.Imported) != 1 || res.Msg.Imported[0].Key != "compact.claude" {
+	if len(res.Msg.Imported) != 1 || res.Msg.Imported[0].Key != "compact.claude_cold" {
 		t.Errorf("imported %v", res.Msg.Imported)
 	}
 	if got := strings.Join(res.Msg.Skipped, "\n"); !strings.Contains(got, "editor.command") || !strings.Contains(got, "host itself") {

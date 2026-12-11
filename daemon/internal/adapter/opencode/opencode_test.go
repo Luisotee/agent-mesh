@@ -92,6 +92,7 @@ func TestParseModelsAndFreeModelsNewestFirst(t *testing.T) {
 
 func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	a := New()
+	a.Line = func(string) Line { return LineV1 } // pin V1: the resume below names no binary, and the host's own OpenCode is V2
 	a.ListModels = func(context.Context, string, map[string]string) (string, error) {
 		return sampleVerboseListing, nil
 	}

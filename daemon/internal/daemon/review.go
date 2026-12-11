@@ -226,8 +226,14 @@ func (d *Daemon) freeSlug(r store.Reader, runID, repoTop, slug string) (string, 
 
 var sizes = map[string]string{"trivial": "small", "small": "small", "large": "large"}
 
-// sizeKey is the settings key a size reads its slots and rounds from: a trivial PR has a small one's.
-func sizeKey(size string) string { return sizes[size] }
+// sizeKey is the settings key a size reads its slots and rounds from: a trivial PR has a small one's,
+// and so does a size nobody set (an ask's Size is empty until a round names one), so the key is never "".
+func sizeKey(size string) string {
+	if k, ok := sizes[size]; ok {
+		return k
+	}
+	return "small"
+}
 
 func (d *Daemon) settingStrings(r store.Reader, key string) ([]string, error) {
 	v, err := d.Setting(r, key)

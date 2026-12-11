@@ -372,8 +372,9 @@ func TestTheRedirectGuardsOfAFencedAndAnUnfencedBash(t *testing.T) {
 	share := filepath.Join(shortdir.New(t), "share")
 	mesh := "file://" + share + "/opencode/mesh-plugin.js"
 	kill := "file://" + share + "/opencode/kill-guard.js"
-	readonly := []string{mesh, kill, "file://" + share + "/opencode/readonly-guard.js"}
-	edit := []string{mesh, kill, "file://" + share + "/opencode/edit-guard.js"}
+	guidance := "file://" + share + "/opencode/guidance-plugin.js"
+	readonly := []string{mesh, kill, guidance, "file://" + share + "/opencode/readonly-guard.js"}
+	edit := []string{mesh, kill, guidance, "file://" + share + "/opencode/edit-guard.js"}
 	for _, c := range []struct {
 		name       string
 		role       agentmeshv1.AgentRole

@@ -45,7 +45,7 @@ func TestResolveModelShowsWhatASpawnWouldRun(t *testing.T) {
 		t.Fatalf("%v %v", r, err)
 	}
 	r, _ = resolve(h, &v1.ResolveModelRequest{Kind: "agy", Tier: "strong"})
-	if r.Model != "neon" || r.Effort != "high" || chainText(r) != "neon,opus,carbon,hydrogen" {
+	if r.Model != "neon" || r.Effort != "high" || chainText(r) != "neon,opus,hydrogen" {
 		t.Errorf("agy strong: %v", r)
 	}
 	r, _ = resolve(h, &v1.ResolveModelRequest{Kind: "claude", Tier: "light", Effort: "low"})

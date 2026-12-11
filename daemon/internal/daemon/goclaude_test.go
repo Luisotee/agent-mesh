@@ -171,7 +171,7 @@ func TestAGoTurnOnAClaudeWorkerIsProviderPriced(t *testing.T) {
 		return goPrice{}, false
 	}
 	ct.learnGo(map[string][]*costSegment{
-		"s": {{kind: claude.Kind, models: []modelMark{{at: now, model: canaryModel}}}},
+		"s": {{cli: claude.Kind, models: []modelMark{{at: now, model: canaryModel}}}},
 	})
 	// 1M input and 100k output: $0.15 + $0.06.
 	ct.add("s", costCall{t: now, model: "deepseek-v4.1-flash", cli: "", input: 1_000_000, output: 100_000},

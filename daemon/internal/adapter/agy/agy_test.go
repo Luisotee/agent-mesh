@@ -105,7 +105,7 @@ func TestPlanLaunchFreshResumeDenyAndEnv(t *testing.T) {
 		t.Errorf("resume argv: %q", argv2)
 	}
 	hooksText := string(res2.Msg.WorktreeFiles[0].Content)
-	if !strings.Contains(hooksText, "--deny-path") || !strings.Contains(hooksText, "--deny-publish") || !strings.Contains(hooksText, `AGENT_MESH_AGENT`) {
+	if !strings.Contains(hooksText, "--deny-path") || !strings.Contains(hooksText, "--deny-publish") || !strings.Contains(hooksText, "--own") {
 		t.Errorf("reviewer hooks.json missing deny/guard: %s", hooksText)
 	}
 }
@@ -295,17 +295,20 @@ func TestHooksGuardKeepsDenyRulesForAnotherSession(t *testing.T) {
 	if got := run(pre, "a1"); strings.Contains(got, "--check-only") || !strings.HasSuffix(got, "--deny-publish PreToolUse") {
 		t.Errorf("the agent's PreToolUse ran %q", got)
 	}
-	if got := run(pre, ""); !strings.Contains(got, "--deny-publish --check-only PreToolUse") {
-		t.Errorf("another session's PreToolUse ran %q: the deny rules must still be checked", got)
+	// The guard is mesh's --own flag, not shell: the command is the same whoever runs it, and mesh turns it into
+	// a check-only denial (or silence for Stop) when $AGENT_MESH_AGENT is another session's.
+	if got := run(pre, ""); !strings.Contains(got, "--own") || !strings.HasSuffix(got, "--deny-publish PreToolUse") {
+		t.Errorf("another session's PreToolUse ran %q: the deny rules must still be checked (by mesh's --own)", got)
 	}
-	if got := run(stop, "someone-else"); got != "" {
-		t.Errorf("another session's Stop reported: %q", got)
+	if got := run(stop, "someone-else"); !strings.Contains(got, "--own Stop") {
+		t.Errorf("another session's Stop ran %q: mesh's --own must silence it", got)
 	}
 }
 
 func TestHooksJSONPreToolUseFailOpenForWritersAndFailClosedForDeny(t *testing.T) {
-	// Without deny rules: PreToolUse matches "*", runs without GNU timeout, and exits 0 silently even when
-	// mesh is missing, exits non-zero, or prints non-JSON.
+	// Without deny rules: PreToolUse matches "*" under the quick timeout, and carries mesh's --deny-only and
+	// --own flags: mesh prints nothing but a refusal (a kill by pattern) and exits 0 whatever the daemon says,
+	// so a bad, missing or noisy mesh lets the tool run (agy's own fail-open).
 	dir := t.TempDir()
 	bad := filepath.Join(dir, "bad-mesh")
 	if err := os.WriteFile(bad, []byte("#!/bin/sh\necho 'not json!'\nexit 2\n"), 0o755); err != nil {
@@ -327,11 +330,10 @@ func TestHooksJSONPreToolUseFailOpenForWritersAndFailClosedForDeny(t *testing.T)
 		if strings.Contains(pre[0].Hooks[0].Command, "timeout ") {
 			t.Errorf("writer PreToolUse should not depend on GNU timeout: %q", pre[0].Hooks[0].Command)
 		}
-		c := exec.Command("sh", "-c", pre[0].Hooks[0].Command)
-		c.Env = []string{"PATH=/usr/bin:/bin", "AGENT_MESH_AGENT=a1"}
-		out, err := c.CombinedOutput()
-		if err != nil || len(out) != 0 {
-			t.Errorf("%s: err=%v out=%q, want exit 0 with empty output", bin, err, out)
+		// The filtering is mesh's, not shell's: the command carries --deny-only (nothing but a refusal passes)
+		// and --own (another session exits silently). A fake mesh bypasses both, so only the flags are pinned.
+		if cmd := pre[0].Hooks[0].Command; !strings.Contains(cmd, "--deny-only") || !strings.Contains(cmd, "--own") {
+			t.Errorf("%s: writer PreToolUse %q lacks mesh's --deny-only/--own flags", bin, cmd)
 		}
 	}
 
@@ -349,12 +351,12 @@ func TestHooksJSONPreToolUseFailOpenForWritersAndFailClosedForDeny(t *testing.T)
 	if err := json.Unmarshal(wb, &wspec); err != nil {
 		t.Fatal(err)
 	}
-	for agent, want := range map[string]string{"a1": `{"decision":"deny","reason":"no pkill"}` + "\n", "someone-else": ""} {
-		c := exec.Command("sh", "-c", wspec["agent-mesh"].PreToolUse[0].Hooks[0].Command)
-		c.Env = []string{"PATH=/usr/bin:/bin", "AGENT_MESH_AGENT=" + agent}
-		if out, err := c.Output(); err != nil || string(out) != want {
-			t.Errorf("agent %q: err=%v out=%q, want %q", agent, err, out, want)
-		}
+	// The agent's own session: mesh's refusal passes through --deny-only. Another session's silence is mesh's
+	// --own doing, which a fake mesh cannot show; the flag is pinned above.
+	c := exec.Command("sh", "-c", wspec["agent-mesh"].PreToolUse[0].Hooks[0].Command)
+	c.Env = []string{"PATH=/usr/bin:/bin", "AGENT_MESH_AGENT=a1"}
+	if out, err := c.Output(); err != nil || string(out) != `{"decision":"deny","reason":"no pkill"}`+"\n" {
+		t.Errorf("err=%v out=%q, want the refusal", err, out)
 	}
 
 	// With deny rules: PreToolUse keeps Matcher "*" so every tool fails closed on hook failure.

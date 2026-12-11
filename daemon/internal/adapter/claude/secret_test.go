@@ -36,8 +36,9 @@ func TestEveryLaunchDeniesTheFileToolsTheSecretPaths(t *testing.T) {
 			}
 		}
 	}
-	// A launch with no state dir (a test, a standalone one) adds nothing.
-	if r := SecretReadRules(nil); len(r) != 0 {
+	// A launch with no state dir (a test, a standalone one) still keeps the file tools off every process's
+	// environment, whose /proc/<pid>/environ carries brokered secrets: those two rules, and no state paths.
+	if r := SecretReadRules(nil); len(r) != 2 || !strings.Contains(strings.Join(r, " "), "Read(//proc/*/environ)") || !strings.Contains(strings.Join(r, " "), "Edit(//proc/*/environ)") {
 		t.Errorf("rules with no state dir: %v", r)
 	}
 }
