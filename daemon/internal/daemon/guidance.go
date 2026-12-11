@@ -49,7 +49,7 @@ const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projec
 	"changed last says so). It adds to the " +
 	"repo's rules files. It reaches every agent, free models and reviewers included, so it holds no host, address, " +
 	"private path, organisation or project fact (those go in a repo or group note). Record a lasting preference the " +
-	"user states with `mesh guidance set --scope all --append --body \"…\"`, in their words; one for a single kind of job " +
+	"user states with `mesh guidance set --scope all --append --body \"…\"`, plainly, keeping their hedges and meaning; one for a single kind of job " +
 	"with `--scope topic:<name>` instead (a new topic's first line says when to read it). Never save a preference, a " +
 	"project fact or a server to your CLI's own memory (Claude Code's memory prompt does not apply here): only your CLI " +
 	"reads it. A project fact goes in `--scope repo`, a server in the knowledge store."

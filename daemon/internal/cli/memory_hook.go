@@ -13,7 +13,7 @@ import (
 // memory.
 const memoryDenyReason = "agent-mesh: not saved. A preference of the user's, or a fact about a project, does not go in Claude's own memory: " +
 	"only Claude reads it, so every other agent (free models included) never sees it. Record how the user works with " +
-	"`mesh guidance set --scope all --append --body \"…\"` in their words, one for a single kind of job with `--scope topic:<name>`, a project fact with `--scope repo` or " +
+	"`mesh guidance set --scope all --append --body \"…\"` plainly, keeping their hedges and meaning, one for a single kind of job with `--scope topic:<name>`, a project fact with `--scope repo` or " +
 	"`--scope group:<name>`, a server in the knowledge store (`mesh knowledge`), or the setting that holds it. If the " +
 	"daemon is down, tell the user instead."
 

@@ -21,7 +21,7 @@ type Prompt = Extract<Block, { kind: 'user' }>
  * what a rewind leaves alone (files, commits, and the mesh messages it sent since, listed), then `RewindAgent` takes
  * the conversation back to before it and its text comes back into the composer, to edit and send again.
  */
-export function RewindDialog({ host, agentId, blocks, messages }: { host: HostRuntime; agentId: string; blocks: Block[]; messages: Message[] }) {
+export function RewindDialog({ host, agentId, blocks, messages, canLoadEarlier, loadingEarlier, onLoadEarlier }: { host: HostRuntime; agentId: string; blocks: Block[]; messages: Message[]; /** More of the conversation is still on the host: read it into the list. */ canLoadEarlier?: boolean; loadingEarlier?: boolean; onLoadEarlier?: () => void }) {
   const app = useApp()
   const of = useAppState((s) => s.rewindFor)
   const open = of?.hostId === host.info.id && of.agentId === agentId
@@ -60,18 +60,34 @@ export function RewindDialog({ host, agentId, blocks, messages }: { host: HostRu
         <DialogContent title={`Rewind ${name}`} description={picked ? undefined : 'Take the conversation back to before one of its prompts. The prompt comes back into the box to edit and send again.'}>
           {!picked ? (
             prompts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No prompts in the conversation shown. Load earlier entries in the chat to go further back.</p>
+              canLoadEarlier || loadingEarlier ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm text-muted-foreground">No prompts in the conversation shown yet.</p>
+                  <Button type="button" variant="outline" size="sm" className="self-start" disabled={loadingEarlier} onClick={() => onLoadEarlier?.()}>
+                    {loadingEarlier ? 'Loading…' : 'Load earlier prompts'}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No prompts in the conversation shown. Load earlier entries in the chat to go further back.</p>
+              )
             ) : (
-              <ul aria-label="Prompts" className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
-                {prompts.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => setPicked(p)} className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                      <span className="min-w-0 flex-1 truncate">{splitImages(p.entry.text).text.split('\n')[0] || 'An image'}</span>
-                      {p.at > 0 && <time className="shrink-0 text-xs text-muted-foreground">{ago(p.at, now)}</time>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex min-h-0 flex-col gap-2">
+                <ul aria-label="Prompts" className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
+                  {prompts.map((p) => (
+                    <li key={p.id}>
+                      <button type="button" onClick={() => setPicked(p)} className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+                        <span className="min-w-0 flex-1 truncate">{splitImages(p.entry.text).text.split('\n')[0] || 'An image'}</span>
+                        {p.at > 0 && <time className="shrink-0 text-xs text-muted-foreground">{ago(p.at, now)}</time>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {(canLoadEarlier || loadingEarlier) && (
+                  <Button type="button" variant="outline" size="sm" className="self-start" disabled={loadingEarlier} onClick={() => onLoadEarlier?.()}>
+                    {loadingEarlier ? 'Loading…' : 'Load earlier prompts'}
+                  </Button>
+                )}
+              </div>
             )
           ) : (
             <div className="flex flex-col gap-3 text-sm">

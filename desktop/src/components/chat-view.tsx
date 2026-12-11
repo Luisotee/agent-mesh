@@ -524,7 +524,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
         {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait, workers)}
       </p>
       <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onHold={holdPrompt} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
-      {!readOnly && agent.adoptedPid === 0 && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}
+      {!readOnly && agent.adoptedPid === 0 && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} canLoadEarlier={transcript.supported && !transcript.atStart} loadingEarlier={earlierBusy} onLoadEarlier={() => void loadEarlier()} />}
     </section>
   )
 }
