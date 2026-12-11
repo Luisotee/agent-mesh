@@ -123,12 +123,17 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   // The first reading can take a while (agy's is read from its CLI): rings in its place, so the footer does not jump when it lands.
   if (!q && !usage.error) {
     return up ? (
-      <div role="status" aria-label={`Reading the quota${many ? ` of ${host.info.name}` : ''}`} className="mb-1 flex items-center gap-2 px-1.5 py-1">
+      <div role="status" aria-label={`Reading the quota${many ? ` of ${host.info.name}` : ''}`} className="mb-1 flex items-center gap-1.5 px-1.5 py-1">
         <Skeleton className="size-3.5 shrink-0 rounded-full" />
         <Skeleton className="h-3 w-11 shrink-0" />
-        <Skeleton className="size-5 shrink-0 rounded-full" />
-        <Skeleton className="size-5 shrink-0 rounded-full" />
-        <Skeleton className="size-5 shrink-0 rounded-full" />
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-2">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="flex items-center gap-1">
+              <Skeleton className="size-5 shrink-0 rounded-full" />
+              <Skeleton className="h-3 w-7" />
+            </span>
+          ))}
+        </div>
       </div>
     ) : null
   }

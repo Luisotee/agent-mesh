@@ -831,6 +831,11 @@ private fun QuotaSkeleton() {
     ) {
         Skeleton(Modifier.width(14.dp), height = 14.dp, radius = 7.dp)
         Skeleton(Modifier.width(QUOTA_NAME))
-        repeat(3) { Skeleton(Modifier.size(QUOTA_RING), height = QUOTA_RING, radius = QUOTA_RING / 2); Spacer(Modifier.weight(1f)) }
+        repeat(3) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Skeleton(Modifier.size(QUOTA_RING), height = QUOTA_RING, radius = QUOTA_RING / 2)
+                Skeleton(Modifier.width(28.dp), height = 10.dp)
+            }
+        }
     }
 }

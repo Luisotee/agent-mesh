@@ -14,7 +14,7 @@ import { VendorIcon } from './vendor-icon'
 const FLOOR = 10
 /** The rows in each of the two columns of a wide dock: five, and more where the window is tall enough that the dock keeps its share. */
 const MAX_PER_COLUMN = 8
-const ROW_PX = 26
+const ROW_PX = 28 // a 24 px row and its gap
 
 /** How many rows go in a column: a fifth of the window's height, between 5 and `MAX_PER_COLUMN`. */
 function useRowsPerColumn(): number {
@@ -53,7 +53,7 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected }: { tile: Ti
     >
       <button
         type="button"
-        aria-label={`Open ${label}${subject ? `: ${subject}` : ''}`}
+        aria-label={`Open ${label}${subject ? `: ${subject}` : ''}, ${modelLine(a)}, ${state}`}
         onClick={() => app.selectAgent(tile.hostId, a.id)}
         className={cn(
           'flex h-6 min-w-0 items-center gap-1.5 rounded-md border bg-card px-1.5 text-left text-xs outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring coarse:h-11',
@@ -61,7 +61,7 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected }: { tile: Ti
         )}
       >
         <AgentStateIcon hostId={tile.hostId} agent={a} />
-        <VendorIcon kind={a.kind} vendor={modelVendor(a.kind, model)} />
+        <VendorIcon kind={a.kind} vendor={modelVendor(a.kind, model)} decorative />
         <span className="shrink-0 font-medium">{label}</span>
         {subject && <span className="min-w-0 truncate text-muted-foreground">{subject}</span>}
       </button>
@@ -87,7 +87,7 @@ export function BackgroundAgents({ tiles, isSelected, compact }: { tiles: Tile[]
     <section aria-label="Background agents of this run" className={cn('flex min-w-0 flex-col gap-1', !compact && '@3xl:w-[25rem] @3xl:shrink-0')}>
       <h3 className="sr-only">Background · {tiles.length}</h3>
       <div
-        className={cn('grid gap-1', compact ? 'grid-cols-1' : 'grid-cols-2 @3xl:auto-cols-[minmax(0,1fr)] @3xl:grid-flow-col @3xl:grid-cols-none @3xl:[grid-template-rows:repeat(var(--rows),1.5rem)]')}
+        className={cn('grid gap-1', compact ? 'grid-cols-1' : 'grid-cols-2 @3xl:auto-cols-[minmax(0,1fr)] @3xl:grid-flow-col @3xl:grid-cols-none @3xl:[grid-template-rows:repeat(var(--rows),auto)]')}
         style={rows ? ({ '--rows': rows } as React.CSSProperties) : undefined}
       >
         {shown.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
