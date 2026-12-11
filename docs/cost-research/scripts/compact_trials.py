@@ -277,8 +277,9 @@ def free_row(agents):
                              else 'leave OpenCode\'s own compaction'))
 
 
-# Go's list prices ($/M: input, cache hit, output) and its monthly allowance per model on the $10 plan; the
-# five-hour window is 20% of the month (docs/cost-research/compaction.md, "Prices"). Free models cost nothing.
+# Go's list prices ($/M: input, cache hit, output) and its monthly allowance per model on the $10 plan, as of
+# 2026-12-11 (opencode.ai/inference/go/v1/models and the Go plan page; compaction.md, Go billing row); the five-hour
+# window is 20% of the month (plans.opencode). Free models cost nothing.
 GO_PRICE = {'deepseek-v4.1-flash': (0.15, 0.003, 0.60, 100), 'muse-spark-1.3-contributor': (0.10, 0.002, 0.20, 60)}
 
 
@@ -309,10 +310,11 @@ def go_row(doc, run_cost):
         hit = miss = 0.0
         for r in cost.get('byModel', []):
             m = r.get('model', '')
-            if 'phase' in r or not m.startswith('opencode-go/') or m.split('/', 1)[1] not in GO_PRICE:
-                continue  # phase rows repeat the model's total; other models are free or not priced here
+            if not m.startswith('opencode-go/') or m.split('/', 1)[1] not in GO_PRICE:
+                continue  # free or not priced here; rows are disjoint by model, phase and effort
             pi, ph, po, cap = GO_PRICE[m.split('/', 1)[1]]
-            i, h, o = (num(r.get(k)) / 1e6 for k in ('input', 'read', 'output'))
+            i = (num(r.get('input')) + num(r.get('w1')) + num(r.get('w5'))) / 1e6  # writes, if any, at the input price
+            h, o = num(r.get('read')) / 1e6, num(r.get('output')) / 1e6
             hit += (i * pi + h * ph + o * po) / cap * 500  # % of a five-hour window (20% of the month)
             miss += (i * pi + h * pi + o * po) / cap * 500
         if hit <= 0:
