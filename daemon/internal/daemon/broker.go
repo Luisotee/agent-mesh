@@ -245,9 +245,10 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 // localSecretRun fetches the secret's policy and value from the home and builds a local run, when the secret's
 // exact (program, host, dir) pair is approved for this host (or the user's own broad allow+run_on policy covers it).
 // It returns ok=false when the run must be forwarded to the home instead. A lease never runs locally: its host is
-// not owned and could never receive the value. The program keeps the default PATH: the program's own directory is
-// never prepended, and files in the working directory may configure the program (a wrapper running git, for
-// example), so the user approves the directory with the request.
+// not owned and could never receive the value. The program gets this host's own PATH (an --agent-env PATH when
+// set, else the login PATH meshd resolved at startup): the program's own directory is never prepended to it, and
+// files in the working directory may configure the program (a wrapper running git, for example), so the user
+// approves the directory with the request. A policy env still may not set PATH or HOME.
 func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller, name string, m *v1.RunWithSecretRequest) (*brokerRun, bool, error) {
 	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
 		return nil, false, invalid("give the program and its arguments after --")
@@ -320,7 +321,37 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	d.leaseUsedBy(ctx, who, "secret run "+name+": "+prog)
 	return &brokerRun{name: name, prog: prog, argv: m.Argv, inputs: m.Inputs,
 		kind: rel.Kind, injectAs: rel.InjectAs, env: rel.Env, value: secretValue{b: plain},
-		dir: dir, timeout: d.runTimeout(r), remote: true}, true, nil
+		dir: dir, timeout: d.runTimeout(r), path: d.secretHostPath(), remote: true}, true, nil
+}
+
+// secretHostPath is the PATH a program run with a secret on this host gets: the explicit --agent-env PATH when
+// set, else the login PATH meshd resolved at startup (Config.LoginPath), else the fixed system PATH. It is the
+// daemon's own configuration, never the secret's policy env (PATH is in envForbidden) or the caller's env.
+// Relative entries are dropped, so a file in the approved working directory (a `.` or `bin` entry would name
+// it) cannot shadow a tool the approved program runs and receive the secret.
+func (d *Daemon) secretHostPath() string {
+	if p := cleanSecretPath(d.cfg.Agents.Env["PATH"]); p != "" {
+		return p
+	}
+	if p := cleanSecretPath(d.cfg.LoginPath); p != "" {
+		return p
+	}
+	return "/usr/local/bin:/usr/bin:/bin"
+}
+
+// cleanSecretPath keeps only the absolute entries of a PATH, de-duplicated; empty when none remain.
+func cleanSecretPath(p string) string {
+	var out []string
+	seen := map[string]bool{}
+	for _, e := range filepath.SplitList(p) {
+		e = strings.TrimSpace(e)
+		if e == "" || !filepath.IsAbs(e) || seen[e] {
+			continue
+		}
+		seen[e] = true
+		out = append(out, e)
+	}
+	return strings.Join(out, string(os.PathListSeparator))
 }
 
 // brokerRun is one program run with a secret: the value stays in the run's goroutine and is wiped at the end.

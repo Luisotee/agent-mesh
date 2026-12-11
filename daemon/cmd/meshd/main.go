@@ -159,11 +159,14 @@ func main() {
 		}
 		agents.Env[k] = v
 	}
+	var loginPath string
 	if !*noLoginPath && agents.Env["PATH"] == "" {
 		if resolved, err := daemon.ResolveLoginPath(ctx, os.Getenv("SHELL"), os.Getenv("HOME"), os.Getenv("PATH")); err != nil {
 			log.Warn("login shell PATH resolution failed; using fallback PATH", "err", err)
+			loginPath = resolved
 			_ = os.Setenv("PATH", resolved)
 		} else if resolved != "" {
+			loginPath = resolved
 			_ = os.Setenv("PATH", resolved)
 		}
 	}
@@ -245,6 +248,7 @@ func main() {
 		Logger:          log,
 		Now:             time.Now,
 		Agents:          agents,
+		LoginPath:       loginPath,
 	})
 	if err != nil {
 		if tn != nil {

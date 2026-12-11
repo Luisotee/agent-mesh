@@ -402,7 +402,9 @@ public  final class RequestSecretUseRequest extends
   private java.lang.String dir_;
   /**
    * <pre>
-   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+   * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+   * the scratch directory).
    * </pre>
    *
    * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -414,7 +416,9 @@ public  final class RequestSecretUseRequest extends
   }
   /**
    * <pre>
-   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+   * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+   * the scratch directory).
    * </pre>
    *
    * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -427,7 +431,9 @@ public  final class RequestSecretUseRequest extends
   }
   /**
    * <pre>
-   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+   * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+   * the scratch directory).
    * </pre>
    *
    * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -441,7 +447,9 @@ public  final class RequestSecretUseRequest extends
   }
   /**
    * <pre>
-   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+   * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+   * the scratch directory).
    * </pre>
    *
    * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -452,7 +460,9 @@ public  final class RequestSecretUseRequest extends
   }
   /**
    * <pre>
-   * The working directory the program will run in, absolute; empty means the scratch directory.
+   * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+   * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+   * the scratch directory).
    * </pre>
    *
    * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -952,7 +962,9 @@ public  final class RequestSecretUseRequest extends
 
     /**
      * <pre>
-     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+     * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+     * the scratch directory).
      * </pre>
      *
      * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -964,7 +976,9 @@ public  final class RequestSecretUseRequest extends
     }
     /**
      * <pre>
-     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+     * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+     * the scratch directory).
      * </pre>
      *
      * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -977,7 +991,9 @@ public  final class RequestSecretUseRequest extends
     }
     /**
      * <pre>
-     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+     * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+     * the scratch directory).
      * </pre>
      *
      * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -992,7 +1008,9 @@ public  final class RequestSecretUseRequest extends
     }
     /**
      * <pre>
-     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+     * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+     * the scratch directory).
      * </pre>
      *
      * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
@@ -1005,7 +1023,9 @@ public  final class RequestSecretUseRequest extends
     }
     /**
      * <pre>
-     * The working directory the program will run in, absolute; empty means the scratch directory.
+     * The working directory the program will run in, absolute; the CLI defaults it to its own working directory
+     * when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+     * the scratch directory).
      * </pre>
      *
      * <code>string dir = 9 [json_name = "dir", (.agentmesh.v1.path) = true];</code>
