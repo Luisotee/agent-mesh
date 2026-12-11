@@ -50,11 +50,32 @@ func (d *Daemon) ghBinary() string {
 
 // resolvePR reads a pull request (its number in the repo, or its URL) and makes its head commit local, so a
 // reviewer's worktree can start on it and a re-review can diff against an earlier head. A fetch that fails
-// is an error: a reviewer on another commit would review the wrong code.
+// is an error: a reviewer on another commit would review the wrong code. A bare number resolves against the
+// checkout's own GitHub remote (its branch's, else origin), not gh's default remote detection, so a fork
+// checkout with origin (the fork) and upstream (the mirror) reviews the PR of the remote it works on.
 func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, d.ghBinary(), "pr", "view", ref, "--json", "number,url,headRefOid,headRefName,baseRefName,title,body")
+	trim := strings.TrimSpace(ref)
+	bare := false
+	if n, err := strconv.Atoi(trim); err == nil && n > 0 && strconv.Itoa(n) == trim {
+		bare = true
+	}
+	remotes := githubRepos(ctx, repo)
+	fetchRemote := ""
+	ghRepo := ""
+	if bare && len(remotes) > 0 {
+		branch, _ := git(ctx, repo, "branch", "--show-current")
+		if rn := prRemote(ctx, repo, branch, remotes); rn != "" {
+			fetchRemote = rn
+			ghRepo = remotes[rn]
+		}
+	}
+	args := []string{"pr", "view", ref, "--json", "number,url,headRefOid,headRefName,baseRefName,title,body"}
+	if ghRepo != "" {
+		args = append(args[:2], append([]string{"--repo", ghRepo}, args[2:]...)...)
+	}
+	cmd := exec.CommandContext(ctx, d.ghBinary(), args...)
 	cmd.Dir = repo
 	out, err := cmd.Output()
 	if err != nil {
@@ -81,13 +102,24 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	if pr.URL == "" {
 		pr.URL = "#" + strconv.Itoa(int(pr.Number))
 	}
-	if err := fetchCommit(ctx, repo, pr.Head, pr.Number); err != nil {
+	if slug := githubRepoOf(pr.URL); slug != "" {
+		for name, have := range remotes {
+			if strings.EqualFold(have, slug) {
+				fetchRemote = name
+				break
+			}
+		}
+	}
+	if fetchRemote == "" {
+		fetchRemote = "origin"
+	}
+	if err := fetchCommit(ctx, repo, pr.Head, fetchRemote, pr.Number); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	pr.Show = "gh pr diff " + strconv.Itoa(int(pr.Number))
 	if pr.BaseRef != "" {
-		_, _ = git(ctx, repo, "fetch", "--quiet", "origin", pr.BaseRef) // best effort: the merge base needs it
-		if mb, err := git(ctx, repo, "merge-base", pr.Head, "origin/"+pr.BaseRef); err == nil && mb != "" {
+		_, _ = git(ctx, repo, "fetch", "--quiet", fetchRemote, pr.BaseRef) // best effort: the merge base needs it
+		if mb, err := git(ctx, repo, "merge-base", pr.Head, fetchRemote+"/"+pr.BaseRef); err == nil && mb != "" {
 			pr.Base = mb
 			pr.Show = "git diff " + short(mb) + ".." + short(pr.Head)
 		}
@@ -109,17 +141,19 @@ func ensureOriginHead(ctx context.Context, repo string, pr *prInfo) {
 	_, _ = git(ctx, repo, "remote", "set-head", "origin", pr.BaseRef)
 }
 
-// fetchCommit makes a commit available in the repo: by its id, else by the PR's head ref.
-func fetchCommit(ctx context.Context, repo, sha string, number int32) error {
+// fetchCommit makes a commit available in the repo: by its id, else by the PR's head ref, fetched from the
+// remote the PR belongs to (its URL's slug matched against the checkout's GitHub remotes, else the bare-number
+// remote, else origin).
+func fetchCommit(ctx context.Context, repo, sha, remote string, number int32) error {
 	have := func() bool { _, err := git(ctx, repo, "cat-file", "-e", sha+"^{commit}"); return err == nil }
 	if have() {
 		return nil
 	}
-	_, _ = git(ctx, repo, "fetch", "--quiet", "origin", sha)
+	_, _ = git(ctx, repo, "fetch", "--quiet", remote, sha)
 	if have() {
 		return nil
 	}
-	if _, err := git(ctx, repo, "fetch", "--quiet", "origin", fmt.Sprintf("pull/%d/head", number)); err != nil {
+	if _, err := git(ctx, repo, "fetch", "--quiet", remote, fmt.Sprintf("pull/%d/head", number)); err != nil {
 		return fmt.Errorf("the PR's head %s is not in %s and could not be fetched: %v", short(sha), repo, err)
 	}
 	if !have() {

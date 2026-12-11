@@ -104,9 +104,30 @@ step "go build (darwin)"
 step "go build and vet (js/wasm: cmd/mesh-web)"
 (cd "$daemon_dir" && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/mesh-web && GOOS=js GOARCH=wasm go vet ./cmd/mesh-web ./internal/webdial)
 
-# Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only.
+# Test files are not compiled (the old tests are left as they are, not kept compiling): vet the product code only,
+# through an overlay that blanks every _test.go to its package clause (Go 1.27's -tests flag is now the tests
+# analyzer, so -tests=false no longer skips them).
 step "go vet (no test files)"
-(cd "$daemon_dir" && go vet -tests=false ./...)
+overlay_dir=$(mktemp -d "$scratch/vet-overlay.XXXXXX")
+overlay_json="$overlay_dir/overlay.json"
+{
+  echo "{"
+  echo '  "Replace": {'
+  first=1
+  while IFS= read -r f; do
+    abs="$daemon_dir/$f"
+    pkg=$(awk '/^package /{print $2; exit}' "$abs")
+    [ -n "$pkg" ] || pkg="main"
+    stub="$overlay_dir/$(echo "$f" | tr '/.' '__')"
+    printf 'package %s\n' "$pkg" >"$stub"
+    if [ "$first" -eq 1 ]; then first=0; else echo ","; fi
+    printf '    "%s": "%s"' "$abs" "$stub"
+  done < <(cd "$daemon_dir" && find cmd internal e2e -name '*_test.go')
+  echo ""
+  echo "  }"
+  echo "}"
+} >"$overlay_json"
+(cd "$daemon_dir" && go vet -overlay="$overlay_json" ./...)
 
 step "golangci-lint (standard set + gosec: daemon/.golangci.yml)"
 if need_tool golangci-lint "Go lint"; then (cd "$daemon_dir" && golangci-lint run ./...); fi

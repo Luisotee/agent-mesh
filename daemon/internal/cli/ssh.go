@@ -289,6 +289,15 @@ func envOf(env Env) []string {
 	return os.Environ()
 }
 
+// helpOfSSHHand turns `help ssh`, `help with-host` and `help ssh-sudo` into the hand-written command asked for
+// its usage.
+func helpOfSSHHand(args []string) []string {
+	if len(args) >= 1 && (args[0] == "ssh" || args[0] == "with-host" || args[0] == "ssh-sudo") {
+		return []string{args[0], "-h"}
+	}
+	return nil
+}
+
 // SSH is `mesh ssh`.
 func SSH(env Env, args []string) int {
 	state, host, sudo, breakGlass, rest, code, done := hostFlagsBoth("ssh", env, args)

@@ -193,6 +193,12 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 					return code
 				}
 			}
+			// The hand-written ssh commands have a usage of their own: without this they get the generic line.
+			if h := helpOfSSHHand(rest[1:]); h != nil {
+				if fn, ok := hand[h[0]]; ok {
+					return fn(env, h[1:])
+				}
+			}
 			if len(rest) > 2 && commandGroups[rest[1]] && !strings.HasPrefix(rest[2], "-") {
 				if a := find(reg, rest[1]+"-"+rest[2]); a != nil {
 					newCommand(a, env, *state).usage(env.Stdout)
@@ -656,6 +662,9 @@ func (c *command) parse(args []string) (*dynamicpb.Message, error) {
 			val := c.req.Get(f).String()
 			if isRepoNameField(f) && repoarg.IsBareName(val) && !localRepo(val, c.env) {
 				continue // a name for the daemon to look up in its `repos.dir` setting
+			}
+			if isRepoNameField(f) && repoarg.IsOwnerName(val) && !localRepo(val, c.env) {
+				continue // an owner/repo shape for the daemon to match against its repos.dir remotes
 			}
 			c.req.Set(f, protoreflect.ValueOfString(resolveCLIPath(val, c.env)))
 		}
