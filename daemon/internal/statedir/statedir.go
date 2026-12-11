@@ -41,6 +41,13 @@ func (p Paths) GoUsageFailed() string  { return filepath.Join(p.Dir, "go-usage.f
 // daily watch can tell what changed.
 func (p Paths) GoModels() string { return filepath.Join(p.Dir, "go-models.json") }
 
+// DefaultsFeed is the last verified maintainers' chains copy (`defaults-feed.json`), kept so a restart offline keeps it.
+func (p Paths) DefaultsFeed() string { return filepath.Join(p.Dir, "defaults-feed.json") }
+
+// DefaultsFeedSig is the minisign signature of DefaultsFeed (`defaults-feed.json.minisig`), kept beside it
+// so the persisted copy is re-verified on load, never trusted because it is on disk.
+func (p Paths) DefaultsFeedSig() string { return p.DefaultsFeed() + ".minisig" }
+
 // AgyLoginNeeded records that a probe of agy tried to open a login (its time, and a signature of the token file).
 func (p Paths) AgyLoginNeeded() string { return filepath.Join(p.Dir, "agy-login-needed") }
 

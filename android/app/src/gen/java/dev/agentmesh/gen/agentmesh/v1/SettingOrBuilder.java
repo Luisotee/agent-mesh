@@ -110,4 +110,28 @@ public interface SettingOrBuilder extends
    * @return The updatedBy.
    */
   dev.agentmesh.gen.agentmesh.v1.Actor getUpdatedBy();
+
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @return The defaultSource.
+   */
+  java.lang.String getDefaultSource();
+  /**
+   * <pre>
+   * Where the effective default (the `default` field) comes from: "built-in", or "maintainers:&lt;serial&gt;" when
+   * the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+   * the user's pin ("Yours") regardless of this.
+   * </pre>
+   *
+   * <code>string default_source = 8 [json_name = "defaultSource"];</code>
+   * @return The bytes for defaultSource.
+   */
+  com.google.protobuf.ByteString
+      getDefaultSourceBytes();
 }

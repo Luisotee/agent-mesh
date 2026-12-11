@@ -14,6 +14,7 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
@@ -113,6 +114,8 @@ class HostRuntime(
     /** What the stream doesn't carry (who waits on the user, the pull requests, quiet agents), read again when it may have changed. */
     private val refresher = HostRefresher(scope, { current }, { _state.value }, { f -> _state.update(f) }, ::log)
     private var watcher: Job? = null
+    private var settingsReload: Job? = null
+    private val settingsGen = AtomicInteger(0)
 
     val host: Host? get() = repo.get(hostId)
 
@@ -376,8 +379,12 @@ class HostRuntime(
 
     private suspend fun loadSettings() {
         val api = current ?: return
+        // Only the latest list wins: a slower earlier list (say a reconnect's, answering before a feed
+        // update landed) must not overwrite a fresher reload's defaults and sources.
+        val gen = settingsGen.incrementAndGet()
         try {
             val list = api.listSettings()
+            if (gen != settingsGen.get()) return
             _state.update { withSettings(it, list) }
         } catch (e: ApiException) {
             log("couldn't load the host's settings: ${e.message}")
@@ -629,6 +636,12 @@ class HostRuntime(
         if (frame.hasEvent()) {
             refresher.event(frame.event)
             if (frame.event.hasSettingChanged() && frame.event.settingChanged.key == "profiles") scope.launch { loadProfiles() }
+            // A feed update or a defaults.follow switch changes many settings' defaults and sources at once; the
+            // event carries only the value, so list again (coalesced: a feed serial emits one event per key).
+            if (frame.event.hasSettingChanged() && (frame.event.settingChanged.key == "defaults.follow" || frame.event.settingChanged.toDefault)) {
+                settingsReload?.cancel()
+                settingsReload = scope.launch { delay(250); loadSettings() }
+            }
         }
         // Straight from the frame, as the desktop does: a quick reconnect would be folded away in a state flow.
         if (frame.hasSnapshot() || frame.hasResumed()) {

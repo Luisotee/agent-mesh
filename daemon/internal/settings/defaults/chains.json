@@ -1,0 +1,265 @@
+{
+  "facts": {},
+  "format": 1,
+  "min_version": "0.1.0",
+  "note": "maintainers' chains as of 2026-12-11 (serial 2; the researcher role, with the defaults #542 shipped)",
+  "serial": 2,
+  "settings": {
+    "models.strengths": {
+      "argon": "deprecated: requests route to Carbon from 2026-12-15",
+      "carbon": "dearer than Neon ($4/$20 vs $3/$15 per 1M tokens) and slower, with no benchmark lead; Google warns of slowness and timeouts; in no chain",
+      "fable": "the hardest planning and must-be-right work; the most expensive per task: only when the user names it",
+      "haiku": "searches, summaries, mechanical edits; weak in agent loops and at codebase questions; low skips checks",
+      "hydrogen": "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh",
+      "neon": "best value per task and our best reviewer (Terminal-Bench 4.1 within a point of Opus 5.5); low or medium effort is enough, high is about 3x slower; a Claude model should review its work (it codes against retired APIs and rigs tests)",
+      "opencode-go/deepseek-v4.1-flash": "a cheap paid Go model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker; about $0.25 for 128 calls from Go's shared allowance. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused unless added to `opencode.go_models`",
+      "opencode-go/muse-ember-1.1-free": "free; a quick asker and a routine reviewer, little data yet",
+      "opencode-go/muse-spark-1.3-contributor": "the Go builder in this run's experience: plans and builds daemon, docs and release work well at high effort; misses a second code path or overstates advice now and then, so its PR's one review round matters; not for substantial frontend",
+      "opencode/beam-free": "high vendor scores but 3.0 independent and weak in our reviews, so last resort",
+      "opencode/deepseek-v4.1-flash-free": "the strongest free model, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
+      "opencode/flint-40b-free": "last resort, little data",
+      "opencode/flint-v1.1-free": "last resort, little data",
+      "opencode/hy4-flash-free": "fast, 1M context; weak in long tool loops; good in reviews",
+      "opencode/mimo-v2.6-flash-free": "a reasonable executor below DeepSeek",
+      "opencode/muse-ember-1.1-free": "free; a quick asker and a routine reviewer, little data yet",
+      "opencode/seaglass-alpha-free": "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",
+      "opus": "the best all-rounder: planning, review (best precision), frontend; overthinks at max",
+      "sonnet": "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest; never medium"
+    },
+    "opencode.go_cheap": [
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
+    ],
+    "opencode.go_models": [
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/muse-ember-1.1-free",
+      "opencode-go/subq-savant-1.4-free"
+    ],
+    "plans.opencode": "Free models plus OpenCode Go $10 (since 2026-11-29): one shared allowance (5h = 20% of the month, week = 50%); DeepSeek V4.1 Flash is cheap ($100/month limit), Kimi K3.1 Pro scarce (~$30/week): open plans and risky reviews; GLM-5.3 $200 promo. Free models still work at the Go limit; code may be logged or trained on, which the user accepts",
+    "review.relay": [
+      [
+        "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode/deepseek-v4.1-flash-free",
+        "opencode",
+        "agy:hydrogen",
+        "claude:sonnet"
+      ],
+      [
+        "agy:hydrogen",
+        "claude:sonnet"
+      ],
+      [
+        "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode/deepseek-v4.1-flash-free",
+        "opencode",
+        "agy:hydrogen",
+        "claude:sonnet"
+      ]
+    ],
+    "review.relay.security": [
+      [
+        "claude:opus",
+        "agy:neon"
+      ],
+      [
+        "opencode:opencode-go/muse-spark-1.3-contributor",
+        "opencode:opencode-go/deepseek-v4.1-flash",
+        "opencode"
+      ],
+      [
+        "claude:sonnet",
+        "agy:hydrogen"
+      ]
+    ],
+    "review.reviewers.large": [
+      [
+        "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode-go/subq-savant-1.4-free",
+        "opencode",
+        "agy",
+        "claude"
+      ]
+    ],
+    "review.reviewers.small": [
+      [
+        "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode-go/subq-savant-1.4-free",
+        "opencode",
+        "agy",
+        "claude"
+      ]
+    ],
+    "roles.asker.agy.effort": "high",
+    "roles.asker.agy.model": [
+      "hydrogen"
+    ],
+    "roles.asker.claude.effort": "medium",
+    "roles.asker.claude.model": [
+      "sonnet"
+    ],
+    "roles.asker.copilot.effort": "medium",
+    "roles.asker.copilot.model": [
+      "auto"
+    ],
+    "roles.asker.kinds": [
+      "opencode"
+    ],
+    "roles.asker.opencode.effort": "high",
+    "roles.asker.opencode.model": [
+      "opencode-go/muse-ember-1.1-free",
+      "opencode-go/subq-savant-1.4-free",
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/hy4-flash-free",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "roles.researcher.agy.effort": "high",
+    "roles.researcher.agy.model": [
+      "neon",
+      "hydrogen"
+    ],
+    "roles.researcher.claude.effort": "high",
+    "roles.researcher.claude.model": [
+      "sonnet"
+    ],
+    "roles.researcher.copilot.effort": "high",
+    "roles.researcher.copilot.model": [
+      "auto"
+    ],
+    "roles.researcher.kinds": [
+      "agy",
+      "claude",
+      "opencode"
+    ],
+    "roles.researcher.opencode.effort": "high",
+    "roles.researcher.opencode.model": [
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "roles.understand.agy.effort": "high",
+    "roles.understand.agy.model": [
+      "hydrogen"
+    ],
+    "roles.understand.claude.effort": "medium",
+    "roles.understand.claude.model": [
+      "sonnet"
+    ],
+    "roles.understand.copilot.effort": "medium",
+    "roles.understand.copilot.model": [
+      "auto"
+    ],
+    "roles.understand.kinds": [
+      "agy",
+      "claude"
+    ],
+    "roles.understand.opencode.effort": "high",
+    "roles.understand.opencode.model": [
+      "opencode-go/muse-ember-1.1-free",
+      "opencode-go/subq-savant-1.4-free",
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/hy4-flash-free",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "tiers.agy.light.effort": "medium",
+    "tiers.agy.light.exec_effort": "medium",
+    "tiers.agy.light.model": [
+      "hydrogen"
+    ],
+    "tiers.agy.light.note": "trivial work, when the other CLIs are out: the small plan stays off trivial work otherwise, kept for a second family and for relieving the big pool",
+    "tiers.agy.light.review_effort": "medium",
+    "tiers.agy.mid.effort": "high",
+    "tiers.agy.mid.exec_effort": "high",
+    "tiers.agy.mid.model": [
+      "hydrogen"
+    ],
+    "tiers.agy.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.agy.mid.review_effort": "medium",
+    "tiers.agy.strong.effort": "high",
+    "tiers.agy.strong.exec_effort": "high",
+    "tiers.agy.strong.model": [
+      "neon",
+      "opus",
+      "hydrogen"
+    ],
+    "tiers.agy.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
+    "tiers.agy.strong.review_effort": "medium",
+    "tiers.claude.light.effort": "medium",
+    "tiers.claude.light.exec_effort": "medium",
+    "tiers.claude.light.model": [
+      "haiku"
+    ],
+    "tiers.claude.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
+    "tiers.claude.light.review_effort": "medium",
+    "tiers.claude.mid.effort": "high",
+    "tiers.claude.mid.exec_effort": "high",
+    "tiers.claude.mid.model": [
+      "sonnet"
+    ],
+    "tiers.claude.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.claude.mid.review_effort": "high",
+    "tiers.claude.strong.effort": "high",
+    "tiers.claude.strong.exec_effort": "medium",
+    "tiers.claude.strong.model": [
+      "opus"
+    ],
+    "tiers.claude.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
+    "tiers.claude.strong.review_effort": "medium",
+    "tiers.claude.top.effort": "medium",
+    "tiers.claude.top.exec_effort": "high",
+    "tiers.claude.top.model": [
+      "fable"
+    ],
+    "tiers.claude.top.note": "only when the user names it",
+    "tiers.claude.top.review_effort": "medium",
+    "tiers.copilot.light.effort": "low",
+    "tiers.copilot.light.exec_effort": "low",
+    "tiers.copilot.light.model": [
+      "auto"
+    ],
+    "tiers.copilot.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
+    "tiers.copilot.light.review_effort": "low",
+    "tiers.copilot.mid.effort": "medium",
+    "tiers.copilot.mid.exec_effort": "medium",
+    "tiers.copilot.mid.model": [
+      "auto"
+    ],
+    "tiers.copilot.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.copilot.mid.review_effort": "medium",
+    "tiers.copilot.strong.effort": "high",
+    "tiers.copilot.strong.exec_effort": "high",
+    "tiers.copilot.strong.model": [
+      "auto"
+    ],
+    "tiers.copilot.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
+    "tiers.copilot.strong.review_effort": "high",
+    "tiers.opencode.light.effort": "low",
+    "tiers.opencode.light.exec_effort": "low",
+    "tiers.opencode.light.model": [
+      "opencode-go/muse-ember-1.1-free",
+      "opencode/hy4-flash-free",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "tiers.opencode.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
+    "tiers.opencode.light.review_effort": "high",
+    "tiers.opencode.mid.effort": "high",
+    "tiers.opencode.mid.exec_effort": "high",
+    "tiers.opencode.mid.model": [
+      "opencode-go/muse-ember-1.1-free",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "tiers.opencode.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.opencode.mid.review_effort": "high",
+    "tiers.opencode.strong.effort": "high",
+    "tiers.opencode.strong.exec_effort": "high",
+    "tiers.opencode.strong.model": [
+      "opencode-go/muse-ember-1.1-free",
+      "opencode-go/muse-spark-1.3-contributor",
+      "opencode-go/deepseek-v4.1-flash"
+    ],
+    "tiers.opencode.strong.note": "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). The chain holds only Go models at or below the cheap line (`opencode.go_cheap`); the dearer Go models eat the shared allowance and run only when the root names one on `opencode.go_models`",
+    "tiers.opencode.strong.review_effort": "high"
+  }
+}

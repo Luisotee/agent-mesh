@@ -65,6 +65,7 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
   // list of an older connection is dropped).
   let settingsLoad = 0
   let pendingSettings: Frame[] = []
+  let settingsReload: ReturnType<typeof setTimeout> | undefined
   const connection = new HostConnection({
     client,
     ...sink,
@@ -74,6 +75,24 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
       if (f.case === 'event' && f.value.payload.case === 'settingChanged') {
         pendingSettings.push(f)
         if (f.value.payload.value.key === 'profiles') void listProfiles(client).then((r) => store.setState(setProfiles(r.profiles))).catch(() => {})
+        // A feed update or a defaults.follow switch changes many settings' defaults and sources at once; the
+        // event carries only the value, so list again (coalesced: a feed serial emits one event per key).
+        if (f.value.payload.value.key === 'defaults.follow' || f.value.payload.value.toDefault) {
+          if (settingsReload) clearTimeout(settingsReload)
+          settingsReload = setTimeout(() => {
+            // Same generation discipline as the snapshot list below: bump the counter so a slower
+            // in-flight snapshot list cannot overwrite this fresher one, and replay queued events on top.
+            const mine = ++settingsLoad
+            void listSettings(client)
+              .then((r) => {
+                if (mine !== settingsLoad) return
+                store.setState(setSettings(r.settings))
+                for (const e of pendingSettings) store.setState((s) => applyFrame(s, e))
+                pendingSettings = []
+              })
+              .catch(() => {})
+          }, 250)
+        }
       }
       if (f.case === 'view') hooks?.view(info.id, f.value, appPrefs(before.settings).openViews)
       if (f.case === 'shell') hooks?.shell(info.id, f.value)
@@ -118,6 +137,7 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
     client,
     connection,
     stop: () => {
+      if (settingsReload) clearTimeout(settingsReload)
       refresher.stop()
       loader.stop()
     },

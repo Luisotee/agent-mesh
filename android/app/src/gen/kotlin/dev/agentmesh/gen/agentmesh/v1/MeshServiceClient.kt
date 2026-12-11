@@ -604,6 +604,37 @@ public class MeshServiceClient(
 
 
   /**
+   *  The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
+   *  fetch and signature times, the last error, and the feed keys this host has pinned.
+   */
+  override suspend fun getDefaultsFeed(request: GetDefaultsFeedRequest, headers: Headers): ResponseMessage<GetDefaultsFeedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetDefaultsFeed",
+      dev.agentmesh.gen.agentmesh.v1.GetDefaultsFeedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetDefaultsFeedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
+   */
+  override suspend fun checkDefaultsFeed(request: CheckDefaultsFeedRequest, headers: Headers): ResponseMessage<CheckDefaultsFeedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CheckDefaultsFeed",
+      dev.agentmesh.gen.agentmesh.v1.CheckDefaultsFeedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CheckDefaultsFeedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Put a setting back to its default.
    */
   override suspend fun resetSetting(request: ResetSettingRequest, headers: Headers): ResponseMessage<ResetSettingResponse> = client.unary(

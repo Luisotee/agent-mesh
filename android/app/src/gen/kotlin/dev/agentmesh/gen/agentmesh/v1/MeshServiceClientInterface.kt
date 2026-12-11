@@ -230,6 +230,17 @@ public interface MeshServiceClientInterface {
   public suspend fun importSettings(request: ImportSettingsRequest, headers: Headers = emptyMap()): ResponseMessage<ImportSettingsResponse>
 
   /**
+   *  The maintainers' signed model-chains feed as this host sees it: applied and embedded serials, the note,
+   *  fetch and signature times, the last error, and the feed keys this host has pinned.
+   */
+  public suspend fun getDefaultsFeed(request: GetDefaultsFeedRequest, headers: Headers = emptyMap()): ResponseMessage<GetDefaultsFeedResponse>
+
+  /**
+   *  Fetch the maintainers' chains now, verify the signature, and apply a newer serial.
+   */
+  public suspend fun checkDefaultsFeed(request: CheckDefaultsFeedRequest, headers: Headers = emptyMap()): ResponseMessage<CheckDefaultsFeedResponse>
+
+  /**
    *  Put a setting back to its default.
    */
   public suspend fun resetSetting(request: ResetSettingRequest, headers: Headers = emptyMap()): ResponseMessage<ResetSettingResponse>

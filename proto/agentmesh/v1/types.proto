@@ -798,6 +798,10 @@ message Setting {
   // When the override was set and by whom; unset while is_set is false.
   google.protobuf.Timestamp updated_at = 6;
   Actor updated_by = 7;
+  // Where the effective default (the `default` field) comes from: "built-in", or "maintainers:<serial>" when
+  // the signed chains feed layer applies. Empty for a setting the feed never touches. When is_set, the value is
+  // the user's pin ("Yours") regardless of this.
+  string default_source = 8;
 }
 
 // A paired client device.

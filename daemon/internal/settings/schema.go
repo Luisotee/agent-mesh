@@ -66,6 +66,7 @@ type Leaf struct {
 	Choices []string
 	// Restart marks a leaf the daemon reads only at start.
 	Restart bool
+	Feed    bool
 	// Validate, when set, is an extra check after the type's, for a leaf whose value carries a structure the type
 	// can't express (the profiles in a json leaf). Its error names what is wrong as the type's does.
 	Validate func(any) error
@@ -379,7 +380,7 @@ func checkProfiles(v any) error {
 		return err
 	}
 	builtins := map[string]struct{ kind, tier string }{}
-	for _, t := range tierDefaults {
+	for _, t := range tierOrder {
 		builtins[t.kind+"-"+t.tier] = struct{ kind, tier string }{t.kind, t.tier}
 	}
 	for _, s := range specs {
@@ -393,21 +394,14 @@ func checkProfiles(v any) error {
 	return nil
 }
 
-// tierNotes say when to pick a tier; the tiers are what the root picks per agent and phase (design §9): a model chain and an effort per CLI, and a note
-// on when to pick it. Only Claude has `top`, used when the user names it.
-var tierNotes = map[string]string{
-	"light":  "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
-	"mid":    "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
-	"strong": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
-	"top":    "only when the user names it",
-}
-
-// noteOf is a tier's note: its own when the row sets one, else the tier's shared one.
-func noteOf(tier, own string) string {
-	if own != "" {
-		return own
-	}
-	return tierNotes[tier]
+// tierOrder are the shipped tiers, in display order: kind and tier only. Their model, efforts and note
+// defaults live in defaults/chains.json (the embedded maintainers' feed), so there is one source and a
+// release cannot regress below the feed.
+var tierOrder = []struct{ kind, tier string }{
+	{"claude", "light"}, {"claude", "mid"}, {"claude", "strong"}, {"claude", "top"},
+	{"agy", "light"}, {"agy", "mid"}, {"agy", "strong"},
+	{"copilot", "light"}, {"copilot", "mid"}, {"copilot", "strong"},
+	{"opencode", "light"}, {"opencode", "mid"}, {"opencode", "strong"},
 }
 
 func chain(models ...string) []any {
@@ -417,60 +411,6 @@ func chain(models ...string) []any {
 	}
 	return out
 }
-
-// opencodeLight is trivial work: the cheap paid pool's model. Free models never build (they are for askers and reviewers only): a
-// host without the cheap paid pool has no OpenCode build model, and a spawn says so.
-var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}
-
-// opencodeGoFirst is the model a build tier uses: the cheap paid one. expandChain drops a
-// model OpenCode doesn't list, so a host without it has no OpenCode build model at all.
-var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
-
-// opencodeGoAllowed is the shipped reading of the user's rule for Go: the cheap paid pool's model or cheaper, meaning at
-// least as many requests per five hours as the cheap line (or free). Dearer models spend the shared allowance many
-// times faster and are refused unless a host adds one here. Zen `opencode/*-free` models are outside this list's scope.
-var opencodeGoAllowed = []string{
-	"opencode-go/deepseek-v4.1-flash",
-	"opencode-go/muse-spark-1.2-contributor",
-	"opencode-go/muse-spark-1.3-contributor",
-	"opencode-go/beam-free",
-	"opencode-go/hungerg-free",
-	"opencode-go/hy4-flash-free",
-	"opencode-go/iceman-contributor-free",
-}
-
-// opencodeStrongNote: OpenCode's strong tier plans well-scoped work it then executes; open design and the
-// hardest parts still plan on the strong tier of the big pool, and the root picks per task.
-const opencodeStrongNote = "a well-scoped plan the worker then executes, reviews of risky PRs, a bug of unknown cause inside the worker; open design and the hardest parts plan on the strong tier of the big pool (the root picks per task)"
-
-// tierDefaults are the shipped tiers. effort is what the tier plans and works at; exec is what a planned
-// task executes at once `mesh approve` picks the tier without an effort (the strong tier's exec is a step
-// below its plan effort, since a plan needs more than its execution); review is a fresh reviewer's effort on
-// the tier (a step from the author's: the effort of one review is not the author's).
-// note, when set, replaces the tier's shared note (tierNotes).
-var tierDefaults = []struct {
-	kind, tier         string
-	models             []string
-	effort, exec, revw string
-	note               string
-}{
-	{"claude", "light", []string{"haiku"}, "medium", "medium", "medium", ""},
-	{"claude", "mid", []string{"sonnet"}, "high", "high", "high", ""},
-	{"claude", "strong", []string{"opus"}, "high", "medium", "medium", ""},
-	{"claude", "top", []string{"fable"}, "medium", "high", "medium", ""},
-	{"agy", "light", []string{"hydrogen"}, "medium", "medium", "medium", agyLightNote},
-	{"agy", "mid", []string{"hydrogen"}, "high", "high", "medium", ""},
-	{"agy", "strong", []string{"neon", "opus", "carbon", "hydrogen"}, "high", "high", "medium", ""},
-	{"copilot", "light", []string{"auto"}, "low", "low", "low", ""},
-	{"copilot", "mid", []string{"auto"}, "medium", "medium", "medium", ""},
-	{"copilot", "strong", []string{"auto"}, "high", "high", "high", ""},
-	{"opencode", "light", opencodeLight, "low", "low", "high", ""},
-	{"opencode", "mid", opencodeGoFirst, "high", "high", "high", ""},
-	{"opencode", "strong", opencodeGoFirst, "high", "high", "high", opencodeStrongNote},
-}
-
-// agyLightNote: agy's plan is small, so trivial work goes elsewhere first.
-const agyLightNote = "trivial work, when the other CLIs are out: the small plan stays off trivial work otherwise, kept for a second family and for relieving the big pool"
 
 // The lean Claude defaults (bin/mesh's LEAN_*; design §11). Tools by name; bundled skills; plugins nothing in a
 // mesh uses. A worker's skills are the share plugin's, bare and namespaced (`agent-mesh:`), because
@@ -496,19 +436,19 @@ var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot
 // DefaultLeaves is the host's table. An app's own rows (`app.*`) are appended here.
 func DefaultLeaves() []Leaf {
 	var ls []Leaf
-	for _, t := range tierDefaults {
+	for _, t := range tierOrder {
 		p := "tiers." + t.kind + "." + t.tier + "."
 		who := t.kind + " " + t.tier + " tier: "
 		name := tierKindNames[t.kind] + ", " + t.tier + " tier: "
 		ls = append(ls,
-			Leaf{Key: p + "model", Label: name + "models", Group: GroupAgents, Type: Chain, Default: chain(t.models...),
+			Leaf{Key: p + "model", Label: name + "models", Group: GroupAgents, Type: Chain, Feed: true, Default: FeedDefault(p+"model", []any{}),
 				Summary: who + "the models to try in order (the next when one is at its quota)"},
-			Leaf{Key: p + "effort", Label: name + "effort", Group: GroupAgents, Type: Effort, Default: t.effort, Choices: Efforts, Summary: who + "reasoning effort"},
-			Leaf{Key: p + "exec_effort", Label: name + "execution effort", Group: GroupAgents, Advanced: true, Type: Effort, Default: t.exec, Choices: Efforts,
+			Leaf{Key: p + "effort", Label: name + "effort", Group: GroupAgents, Type: Effort, Feed: true, Default: FeedDefault(p+"effort", "medium"), Choices: Efforts, Summary: who + "reasoning effort"},
+			Leaf{Key: p + "exec_effort", Label: name + "execution effort", Group: GroupAgents, Advanced: true, Type: Effort, Feed: true, Default: FeedDefault(p+"exec_effort", "medium"), Choices: Efforts,
 				Summary: who + "the effort a planned task executes at when `mesh approve` picks this tier and names no effort (`--effort` wins; `--keep-model` keeps the planning one)"},
-			Leaf{Key: p + "review_effort", Label: name + "review effort", Group: GroupReviews, Advanced: true, Type: Effort, Default: t.revw, Choices: Efforts,
+			Leaf{Key: p + "review_effort", Label: name + "review effort", Group: GroupReviews, Advanced: true, Type: Effort, Feed: true, Default: FeedDefault(p+"review_effort", "medium"), Choices: Efforts,
 				Summary: who + "the effort of a fresh reviewer on this tier, unless the review names one (a relay step takes `review.effort.relay`)"},
-			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
+			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Feed: true, Default: FeedDefault(p+"note", ""), Summary: who + "when the root should pick it"})
 	}
 	for _, k := range AgentKinds {
 		kind := k
@@ -548,16 +488,16 @@ func DefaultLeaves() []Leaf {
 				Summary: "the /code-review level of a worker's self-review of a " + sz + " PR, before its done"})
 	}
 	ls = append(ls,
-		Leaf{Key: "review.reviewers.small", Label: "Reviewers of a small PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")}, Choices: AgentKinds,
+		Leaf{Key: "review.reviewers.small", Label: "Reviewers of a small PR", Group: GroupReviews, Type: Slots, Feed: true, Default: FeedDefault("review.reviewers.small", []any{chain("opencode", "claude", "agy")}), Choices: AgentKinds,
 			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available entry whose model family is not in the round yet: a kind, or `kind:model` to name a model (one slot: the free pool first, then the big pool, then the small plan)"},
-		Leaf{Key: "review.reviewers.large", Label: "Reviewers of a large PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")},
+		Leaf{Key: "review.reviewers.large", Label: "Reviewers of a large PR", Group: GroupReviews, Type: Slots, Feed: true, Default: FeedDefault("review.reviewers.large", []any{chain("opencode", "claude", "agy")}),
 			Choices: AgentKinds,
 			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family; a risky PR gets a relay instead, which is where a second family comes in"},
-		Leaf{Key: "review.relay", Label: "Reviewers of a risky PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
-			Default: []any{chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet"), chain("agy:hydrogen", "claude:sonnet"), chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet")},
+		Leaf{Key: "review.relay", Label: "Reviewers of a risky PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds, Feed: true,
+			Default: FeedDefault("review.relay", []any{chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet"), chain("agy:hydrogen", "claude:sonnet"), chain("opencode:opencode/deepseek-v4.1-flash-free", "opencode", "agy:hydrogen", "claude:sonnet")}),
 			Summary: "the three steps of a risky PR's relay (one that is not security-sensitive: see `review.relay.security`), one slot each, each taking its first entry that is installed, free and has not failed in this step (a kind, or `kind:model`): the free pool (else the cheap paid pool, else the small plan, else the big pool's mid tier) reviews, the author fixes, the small plan (else the big pool's mid tier) reviews, the author fixes, the cheap paid pool reviews the fix commits (step 3 resumes step 1's reviewer when it is the same CLI and family). A model a slot names is used even when it is the author's own family, and the answer says so"},
-		Leaf{Key: "review.relay.security", Label: "Reviewers of a security-sensitive PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds,
-			Default: []any{chain("claude:opus", "agy:neon"), chain("opencode:opencode-go/deepseek-v4.1-flash", "opencode"), chain("claude:sonnet", "agy:hydrogen")},
+		Leaf{Key: "review.relay.security", Label: "Reviewers of a security-sensitive PR's relay", Group: GroupReviews, Type: Slots, Choices: AgentKinds, Feed: true,
+			Default: FeedDefault("review.relay.security", []any{chain("claude:opus", "agy:neon"), chain("opencode:opencode-go/deepseek-v4.1-flash", "opencode"), chain("claude:sonnet", "agy:hydrogen")}),
 			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is in `review.security.repos`), shaped like `review.relay`: the strong tier of the big pool (else the strong tier of the small plan) reviews, the author fixes, the cheap paid pool reviews, the author fixes, the mid tier of the big pool (else of the small plan) reviews the fix commits. Its security review runs before step 1, as for any such PR. A step that cannot run because its pool is at a limit or its reserve (and its fallback cannot either) is held and the user is asked, never given to another pool; a host with no big pool installed is not held: the review line says `no Claude: security review not run` and the relay runs on what the chains name. Every other risky PR uses `review.relay`"},
 		Leaf{Key: "review.security.repos", Label: "Repos with a security review", Group: GroupReviews, Type: Strings, Default: []any{},
 			Summary: "repos (a path, or a bare name of a repo's folder) that opted in to the security review of security-sensitive PRs: a PR marked security-sensitive there (`mesh spawn --security`, `mesh approve --security`, or the worker's own `mesh ask --review <PR> --security`) is reviewed by a fresh Claude reviewer on the strong tier with the installed scanners (gitleaks, osv-scanner, govulncheck) and `/security-review`, and its review outcome stays NEEDS YOU until that is judged. Empty by default: no repo is in it, and agent-mesh's own is not meant to be. The scanners read the public vulnerability databases (api.osv.dev, vuln.go.dev), the one network use; a root may ask the review of any PR by hand"},
@@ -709,8 +649,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "a soft target: `mesh disk` and the apps show what agent-mesh keeps against it, and the user gets one info when it is still over after a daily pass. It decides nothing: every rule removes by age or state, whatever the total; 0 shows no target"},
 		Leaf{Key: "housekeeping.disk_alert_percent", Label: "Warn when the disk is this full (%)", Group: GroupLimits, Type: Percent, Default: 80.0,
 			Summary: "when the disk that holds the daemon's state passes this share used, the root of each open run and the user are told once (not again until it drops below and passes it again); 0 never warns"},
-		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
-			Default: chain(opencodeGoFirst...),
+		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings, Feed: true,
+			Default: FeedDefault("opencode.go_cheap", []any{}),
 			Summary: "the OpenCode Go models the host treats as the cheap line (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below the cheap line's): today's shipped reading of the user's cheap-or-cheaper rule, with `opencode.go_models`"},
 		Leaf{Key: "opencode.go_watch_every", Label: "Check OpenCode Go models every", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 86400.0,
 			Summary: "seconds between the daemon's checks of OpenCode's Go model catalog (`GET .../go/v1/models`) and the free `opencode/` models: added or removed models, price, cap (context, output, monthly usage) or peak-multiplier changes, a free promo that ended, and training or retention changes are told to the user and the roots once; 0 never checks (the at-start check still runs once per start)"},
@@ -788,8 +728,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an OpenCode agent's open reply may go with no new part or token (a stalled stream) before its parent is told once, when no tool call is running; a declared wait holds the alert; 0 never tells"},
 		Leaf{Key: "opencode.stall_after_tool", Label: "OpenCode stall alert after, in a tool call", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 3600.0,
 			Summary: "seconds an OpenCode agent's open reply may go with no new part while a tool call is running (a long gate, a test suite, a build) before its parent is told once; `opencode.stall_after` applies when no tool is running, and a declared wait holds either; 0 never tells"},
-		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
-			Default: chain(opencodeGoAllowed...),
+		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings, Feed: true,
+			Default: FeedDefault("opencode.go_models", []any{}),
 			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
@@ -941,6 +881,14 @@ func DefaultLeaves() []Leaf {
 				"relay.hosted is on, and set relay.tcp too so native apps can reach it"},
 		Leaf{Key: "relay.tcp", Label: "Relay TCP address", Group: GroupRemote, Type: String, Default: "", Restart: true,
 			Summary: "your relay's raw TCP client address that paired apps use, for example relay.example.com:8443"},
+		Leaf{Key: "defaults.follow", Label: "Follow maintainers' model chains", Group: GroupUpdates, Type: Bool, Default: true,
+			Summary: "follow the maintainers' signed model-chains feed (defaults/chains.json at the `defaults.url`) over the built-in chains: a host that never pinned a chain gets new models within hours, no release needed. Off is the kill switch: embedded chains only. Your own pins (a setting you set) always win either way"},
+		Leaf{Key: "defaults.check_every", Label: "Check maintainers' chains every", Group: GroupUpdates, Advanced: true, Type: Seconds, Default: 21600.0,
+			Summary: "seconds between checks of the maintainers' chains feed (at least 300 in practice); 0 stops the automatic check (the at-start check still runs once per start)"},
+		Leaf{Key: "defaults.url", Label: "Maintainers' chains URL", Group: GroupUpdates, Advanced: true, Type: String, Default: "https://raw.githubusercontent.com/Luisotee/agent-mesh/main/daemon/internal/settings/defaults/chains.json",
+			Summary: "where meshd fetches the maintainers' signed chains (and its .minisig beside it) from: a mirror may serve it, but the signature must still verify against the pinned release key"},
+		Leaf{Key: "defaults.maintain", Label: "This host maintains the chains", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
+			Summary: "on: model-catalog alerts on this host tell the root to propose a PR to the maintainers' chains file (bump serial, sign). Off (a following host): a change to a model the maintainers name says the maintainers' chains will follow, nothing to do; only a change to a model in your own pin asks you to look"},
 		Leaf{Key: "update.auto", Label: "Update automatically", Group: GroupUpdates, Type: Bool, Default: true,
 			Summary: "install a newer signed release on this host by itself, once a day in the two hours after the quiet hour and only while no agent works (`mesh update` installs on demand whatever this says; a dev or unmanaged build never updates)"},
 		Leaf{Key: "update.check_every", Label: "Check for a new release every", Group: GroupUpdates, Advanced: true, Type: Seconds, Default: 21600.0,
