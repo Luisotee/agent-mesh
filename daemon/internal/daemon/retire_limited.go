@@ -234,6 +234,7 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 		}
 		if next != "" {
 			w.ok, w.why, w.model = true, "quota", next
+			w.effort = d.effortForModel(context.Background(), r, a.Kind, next, a.Job, effort)
 			w.body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
 				"conversation. Continue exactly where you stopped.", model, next)
 		}

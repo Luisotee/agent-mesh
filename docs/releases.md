@@ -92,6 +92,7 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 
 ## Publish (the maintainer)
 
+0. Run `scripts/stale-research.sh` and re-check any research doc it flags (it never runs from `scripts/check.sh`, so a calendar date cannot fail a check).
 1. Verify `dist` as above, on the machine that built it.
 2. Write the release notes from the PR titles since the last tag.
 3. Create the release with every file of the folder: `gh release create v0.2.0 --target <the commit on main> --draft --title v0.2.0 --notes-file notes.md <dir>/*` (add `--prerelease` for one), check the draft's assets, then publish it (`gh release edit v0.2.0 --draft=false`), which creates the tag. Publishing is public. An app of v0.1.2 or later looks at pre-releases too (`allowPrerelease`), so a pre-release updates it. An app of v0.1.1 or older asks GitHub for the latest release, which skips pre-releases, so only a full release (not `--prerelease`) updates it: `v0.1.2` is published as a full release (no `--prerelease`) so that installed v0.1.1 apps update to it, and once an installed app is v0.1.2 or later a release may be a pre-release again. The Android app has no updater: users install the new APK over the old one (same release key, higher `versionCode`).

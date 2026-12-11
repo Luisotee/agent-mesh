@@ -1205,4 +1205,28 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReviewRiskBytes();
+
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @return The job.
+   */
+  java.lang.String getJob();
+  /**
+   * <pre>
+   * The job this agent runs for (`models.efforts`): `plan`, `build`, `build_ui`, `trivial`, `review_small`,
+   * `review_large`, `review_risky` or `research`. Set at spawn and rewritten when an approval moves a planner
+   * to execution, so reopens and limit switches derive the effort for the same job. Empty on older agents.
+   * </pre>
+   *
+   * <code>string job = 67 [json_name = "job"];</code>
+   * @return The bytes for job.
+   */
+  com.google.protobuf.ByteString
+      getJobBytes();
 }

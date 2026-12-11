@@ -395,14 +395,14 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 				continue
 			}
 		} else {
-			if ok, w := d.kindAvailable(r, k, tier, top, off); !ok {
+			if ok, w := d.kindAvailableJob(r, k, tier, top, off, "review_risky"); !ok {
 				if w != "" {
 					why = append(why, w)
 				}
 				continue
 			}
 			var ok bool
-			if p, ok = d.resolvePick(r, k, tier, top, off, map[string]bool{}, reviewerAuthor{}); !ok {
+			if p, ok = d.resolvePick(r, k, tier, top, off, "review_risky", map[string]bool{}, reviewerAuthor{}); !ok {
 				continue
 			}
 		}

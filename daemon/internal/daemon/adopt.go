@@ -317,7 +317,7 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 		} else if len(same) > 0 {
 			name += "-here"
 		}
-		agent = &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: target.kind,
+		agent = &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: target.kind, Job: "plan",
 			Repo: top, SessionId: target.session, State: v1.AgentState_AGENT_STATE_IDLE, AdoptedPid: m.Pid, AdoptedPidStart: m.PidStartTicks,
 			LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now)}
 		if err := tx.PutAgent(agent); err != nil {

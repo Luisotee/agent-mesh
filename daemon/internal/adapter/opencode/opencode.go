@@ -907,19 +907,43 @@ var readOnlyBash = func() []orderedKV {
 }()
 
 // PermissionJSON builds `OPENCODE_PERMISSION` for a read-only or planning agent. Edits: denied everywhere (`*`)
-// but the run folder's `reports/` (and `plans/` for a planner), which OpenCode matches as paths relative to the
-// worktree; and the main checkout, denied after. Bash: only the read-only commands of readOnlyBash, then the
-// publish commands denied.
+// but the run folder's `reports/` (and `plans/` for a planner); and the main checkout, denied after. Each folder
+// is allowed and denied twice: as a path relative to the worktree, which OpenCode 1.x matches, and by its
+// absolute path (the cleaned one and the symlink-resolved one), which OpenCode 2.x matches for a file outside
+// the project, so the relative rule alone left the leading `*` deny winning there. Bash: only the read-only
+// commands of readOnlyBash, then the publish commands denied.
 func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 	editPairs := []orderedKV{{key: "*", val: "deny"}}
+	// absForms is a folder's absolute patterns: the cleaned path and, when it differs, the symlink-resolved one
+	// (a state dir under a symlinked home reaches OpenCode by either spelling).
+	absForms := func(p string) []string {
+		if !filepath.IsAbs(p) {
+			return nil
+		}
+		clean := filepath.ToSlash(filepath.Clean(p))
+		forms := []string{clean}
+		if resolved := filepath.ToSlash(resolvePathIncludingMissing(p)); resolved != clean {
+			forms = append(forms, resolved)
+		}
+		return forms
+	}
 	if rel, ok := relFrom(cwd, runDir); ok && filepath.IsAbs(runDir) {
 		editPairs = append(editPairs, orderedKV{key: rel + "/reports/*", val: "allow"})
 		if planner {
 			editPairs = append(editPairs, orderedKV{key: rel + "/plans/*", val: "allow"})
 		}
 	}
+	for _, base := range absForms(runDir) {
+		editPairs = append(editPairs, orderedKV{key: base + "/reports/*", val: "allow"})
+		if planner {
+			editPairs = append(editPairs, orderedKV{key: base + "/plans/*", val: "allow"})
+		}
+	}
 	if rel, ok := relFrom(cwd, repo); ok && rel != "." {
 		editPairs = append(editPairs, orderedKV{key: rel + "/*", val: "deny"})
+	}
+	for _, base := range absForms(repo) {
+		editPairs = append(editPairs, orderedKV{key: base + "/*", val: "deny"})
 	}
 	editRaw, err := marshalOrderedStringMap(editPairs)
 	if err != nil {

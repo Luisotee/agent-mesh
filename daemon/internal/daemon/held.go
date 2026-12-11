@@ -183,7 +183,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			case adapter.ReadOnly(to.Role):
 				return invalid("%s is read-only (an asker, reviewer or researcher): it has no plan phase", to.Name)
 			}
-			if _, _, err := d.pickFor(t.Reader, to, m.Tier, "", m.Effort, "the re-plan for "+to.Name); err != nil {
+			if _, _, err := d.pickForJob(t.Reader, to, m.Tier, "", m.Effort, "", "the re-plan for "+to.Name, "plan"); err != nil {
 				return err
 			}
 		}

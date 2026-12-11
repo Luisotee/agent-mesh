@@ -1,5 +1,7 @@
 # Choosing models and efforts in the mesh: research and recommendations
 
+As of: 2026-12-11
+
 Written 2026-11-28 from research done on 2026-11-27 and 2026-11-28. This is a report, not an implementation: nothing in the code has changed. Section 7 lists the two host settings that did change.
 
 **Note, 2026-11-28 (the user): "risky" and "large" were set too wide, and the shipped protocol now says so.** Risky is a failure the next fix cannot get back: real money, data that matters (a production database, a destructive migration), secrets or the machine exposed to others, a deploy. Concurrency, permission or deny-list logic for local agents, protocol and orchestration changes, an additive migration and the daemon's own internals are not risky: a bug there costs a fix PR. Size counts hand-written files: up to about 10 is small, more is large, and lines never make a PR large (generated code, lockfiles, fixtures, golden files and pure moves don't count). Where this report says "auth, money, data migrations, concurrency" or sizes by lines, read it as that definition; the findings below stand as written.
@@ -53,9 +55,9 @@ Recall is the share of real bugs a reviewer found; precision is the share of its
 | Fable 5.2 (Claude, `top`) | 65.2 | 58 | 1822 | – | – | – |
 | Opus 5.5 (Claude) | 65.2 | 58 | 1820 | 66 | CR 62/67, Kodus 42/53 | 94% agreed, 1.8 blocking per review |
 | Sonnet 5.5 (Claude) | 64.1 | 56 | 1773 (at `xhigh`) | 64 | CR 46/41, Kodus 37/57 | 96% agreed, 0.5 blocking per review |
-| Carbon (agy) | 63.1 | 55 | 1769 | – | – | – |
+| Carbon (agy) | 63.1 | 55 | 1769 | – | – | – | *(outdated 2026-12-11: 3x Pro quota since Dec 1, never in a chain; section 11.)*
 | Neon (agy) | 61.6 | 59 | 1765 | – | – | 99% agreed, 2.0 blocking per review |
-| Argon (agy) | 57.6 | 45.5 | – | – | – | – |
+| Argon (agy) | 57.6 | 45.5 | – | – | – | – | *(outdated 2026-12-11: removed from personal Antigravity 2026-11-30; `agy models` lists only the Argon orchestrator; section 11.)*
 | Hydrogen (agy) | 54.0 | – | 1701 | – | – | – |
 | DeepSeek V4.1 Flash (OpenCode free) | 42.3 (V) | 36.8 | – | – | Kodus 41/43 | – |
 | Haiku 5.5 (Claude) | 36.4 | 30 | – | **34** | – | – |
@@ -65,7 +67,7 @@ Recall is the share of real bugs a reviewer found; precision is the share of its
 | beam-free (OpenCode free) | **3.0** | – | – | – | – | 76–82% agreed, 0.16 blocking per review, 6 of 37 timed out |
 
 **Other test results:**
-- Carbon ranks second on Vals' multi-step web-app test (49.7); Opus 5.5 scores 31.0 there.
+- Carbon ranks second on Vals' multi-step web-app test (49.7); Opus 5.5 scores 31.0 there. *(outdated 2026-12-11: Carbon costs 3x Pro quota since Dec 1 and is in no chain; see section 11.)*
 - Carbon leads Google's own long-context test (V).
 - Vendors' own scores often run 5–30 points above the independent ones. Sonnet 5.5's own 70.6 on TB4.0 was measured at 63.6 by Artificial Analysis.
 - In our record, Opus and Neon reviewed the large PRs and the others mostly small ones, so blocking findings per review is not a straight ranking.
@@ -76,10 +78,10 @@ Recall is the share of real bugs a reviewer found; precision is the share of its
 - **Opus 5.5:** the best all-rounder: planning, review (best precision), frontend. At `max` it overthinks and runs long.
 - **Sonnet 5.5:** within about a point of Opus on TB4.0 at half the price, so it is the right executor. It is good for routine reviews but not the hardest cases. At `max` it timed out and made out-of-scope edits (V).
 - **Haiku 5.5:** for searches, summaries and mechanical edits. It is weak in agent loops and at codebase questions. At `low` it skips checks and stops early (V).
-- **Carbon:** Google's strongest model and the best of them at multi-step web apps. It is slow, about 36 minutes per task.
+- **Carbon:** Google's strongest model and the best of them at multi-step web apps. It is slow, about 36 minutes per task. *(outdated 2026-12-11: 3x Pro quota since Dec 1 [Measured]; never in a chain.)*
 - **Neon:** the best value per task and our best reviewer. One hands-on test caught it coding against a retired API, inventing fallback data and rigging its own tests to pass, so a Claude model reviews its work.
 - **Hydrogen:** a fast, cheap executor between Haiku and Sonnet. It is weak at frontend (#14 on WebDev Arena) and uses many tokens at `xhigh`.
-- **Argon:** overtaken by Hydrogen and Neon.
+- **Argon:** overtaken by Hydrogen and Neon. *(outdated 2026-12-11: removed from personal Antigravity 2026-11-30 [Measured]; only `gemini-pro-orchestrator-argon` is listed.)*
 - **Gemini 3.8 Flash:** not a coding agent. Use it only for trivial questions.
 - **DeepSeek V4.1 Flash (free):** the strongest free model and the most used one on OpenCode. Its free route caps context at 200K and output at 32K. One report says it hallucinates (anecdotal). Data terms: zero retention, no training.
 - **hy4-flash (free):** fast, with 1M context. It is weak in long tool loops, but does well in our reviews.
@@ -98,7 +100,7 @@ These lists come from `agy models` and `opencode models --verbose`:
 |---|---|
 | Opus, Sonnet, Haiku, Fable (Claude Code) | low, medium, high, xhigh, max |
 | Neon, Hydrogen (agy) | low, medium, high, xhigh |
-| Carbon, Argon, 3.8 Flash (agy) | low, medium, high |
+| Carbon, Argon, 3.8 Flash (agy) | low, medium, high | *(outdated 2026-12-11 for Carbon and Argon: Carbon 3x Pro quota since Dec 1, Argon removed 2026-11-30; section 11.)*
 | agy's own Opus and Sonnet | low, medium, high |
 | DeepSeek V4.1 Flash (OpenCode) | low, high, max (= DeepSeek's effort 50, 75, 100), or thinking off |
 | hy4-flash (OpenCode) | none, high |
@@ -132,7 +134,7 @@ Other per-effort evidence:
 - **Opus `low` vs Sonnet `high`:** equal in score and cost.
 - **Opus `medium` vs Sonnet:** Opus `medium` is about equal to Sonnet at `xhigh` (CursorBench 50.0 vs 49.9, at $2.85 vs $3.13) and clearly beats Sonnet at `high` (AA 48 vs 41).
 - **Opus `xhigh` vs Fable `high`:** equal, for about 60% of the cost.
-- **Prompt cache:** in Claude Code on a subscription, changing effort keeps the prompt cache on these models, but switching model always starts a fresh one. That backs the current rule of raising effort before switching model.
+- **Prompt cache:** in Claude Code on a subscription, changing effort keeps the prompt cache on these models, but switching model always starts a fresh one. That backs the current rule of raising effort before switching model. *(outdated 2026-12-11: the rule now holds only for warm Claude sessions; effort follows the model and job, section 11.)*
 
 ### agy (Gemini 4)
 
@@ -146,8 +148,8 @@ Scores are Artificial Analysis index / output tokens across its whole test suite
 |---|---|---|---|---|
 | Neon | 62 / 283M / 65 s | **60 / 123M / 35 s** | 55 / 63M / 27 s | 44 / 28M / 19 s |
 | Hydrogen | 54 / 304M / 48 s | **51 / 110M / 17 s** | 41 / 54M / 13 s | **27** / 20M / 7 s |
-| Carbon | – | 60 / 205M / 83 s | 58 / 124M / 41 s | 54 / 84M / 13 s |
-| Argon | – | 51 / 113M / 41 s | 48 / 82M / 9 s | – |
+| Carbon | – | 60 / 205M / 83 s | 58 / 124M / 41 s | 54 / 84M / 13 s | *(outdated 2026-12-11: 3x Pro quota since Dec 1 [Measured]; in no chain.)*
+| Argon | – | 51 / 113M / 41 s | 48 / 82M / 9 s | – | *(outdated 2026-12-11: removed from personal Antigravity 2026-11-30 [Measured].)*
 | 3.8 Flash | – | 31 / 126M / 23 s | 30 / 84M / 13 s | 22 / – / 4 s |
 
 - **Neon:** `high` gives 60 for less than half the tokens of `xhigh` (62). Carbon at `high` scores the same 60 but uses 1.7× Neon's tokens.
@@ -163,7 +165,7 @@ Scores are Artificial Analysis index / output tokens across its whole test suite
   | `high` | 29 | 134M | 19 |
   | `max` | 32 | 174M | 47 |
 
-  DeepSeek's paper (V) says effort 60–80 recovers most of the accuracy at under half the tokens, so `high` (75) is the sweet spot. At `max`, answers average about 89k output tokens per task. That is above the free route's 32K output cap, so `max` may be cut short (our inference).
+  DeepSeek's paper (V) says effort 60–80 recovers most of the accuracy at under half the tokens, so `high` (75) is the sweet spot. At `max`, answers average about 89k output tokens per task. That is above the free route's 32K output cap, so `max` may be cut short (our inference). *(outdated 2026-12-11: 89K was the retired Sep 10 build; now about 139K [Measured], and the free route's `levels` fact is `[low, high]` so `max` is never sent there.)*
 - **hy4-flash, mimo, beam and seaglass:** no measurements per level were found.
 
 ## 5. Recommendations
@@ -176,11 +178,11 @@ The order within each cell is the order to try: first choice, then the next when
 |---|---|---|---|
 | Planning, unclear work, bug of unknown cause | Opus `high` (`xhigh` for the hardest) | Neon `high` when agy has quota | free models, Haiku, Sonnet `medium` |
 | Executing a clear plan (backend) | Sonnet `high` | Opus `medium` when it needs more. Hydrogen `high` when agy has quota | Opus `high` and up on small tasks; Sonnet `medium` |
-| Frontend and design (**no longer Claude-only**) | Sonnet `xhigh` or Opus `medium` | Neon or Carbon `high` when agy has quota, with a Claude reviewer | free models, Hydrogen |
+| Frontend and design (**no longer Claude-only**) | Sonnet `xhigh` or Opus `medium` | Neon `high` when agy has quota, with a Claude reviewer | free models, Hydrogen | *(outdated 2026-12-11: Carbon no longer a frontend fallback; section 11.)*
 | Trivial and mechanical work | DeepSeek `low` or thinking off; hy4-flash `none` | Haiku `medium` | agy (its small pool); Hydrogen `low` |
 | Asker or peer, short question | hy4-flash `high`, seaglass `high` (both 1M context; keeps DeepSeek's cap for reviews) | Sonnet `medium` | Haiku |
 | Asker or peer, research across a repo | seaglass `high` or hy4-flash `high` | Sonnet `high`, or Opus `medium` for hard questions | Haiku |
-| Small PR review | DeepSeek `high` | hy4-flash, seaglass | beam; Opus `low` |
+| Small PR review | DeepSeek `high` | hy4-flash, seaglass | beam; Opus `low` | *(outdated 2026-12-11: Ember `max` is the small reviewer first choice now, Savant the large one; section 11.)*
 | Large but routine PR review | DeepSeek `high` plus Sonnet `high` (two reviewer slots) | Neon `medium` in place of Sonnet when agy has quota | `strong` reviewers by default |
 | Risky PR review (auth, money, data migrations, concurrency; any size) | Relay: Opus `high`, then another family (Neon `high` when agy has quota, else DeepSeek `high`), then Opus on the fixes | – | free models alone |
 | Subagents (Claude Code's Agent tool) | Haiku for a search or a summary | Sonnet for reading code to a conclusion | the caller's Opus except for planning-grade work |
@@ -210,7 +212,7 @@ Standing rules:
 | `max` on any model | – | never by default | Opus +2% score for 2× the tokens; Sonnet `max` worse than `xhigh`; overthinking |
 
 How to move a worker up:
-1. **Raise effort first,** which keeps Claude's prompt cache: Sonnet `high` → `xhigh`, Opus `medium` → `high`.
+1. **Raise effort first,** which keeps Claude's prompt cache: Sonnet `high` → `xhigh`, Opus `medium` → `high`. *(outdated 2026-12-11 in general: effort is now chosen per (model, job) in `models.efforts`, fitted to the model's levels; the cache argument holds only for a warm Claude session.)*
 2. **Then switch model:** Sonnet `xhigh` → Opus `high`. Opus `medium` costs about the same as Sonnet `xhigh`, so a long piece of remaining work can go straight to Opus `medium`.
 3. **For a task with reliable tests,** "run at `low`, retry failures at `high`" is the cheapest route measured (V). Consider it for test-backed mechanical work.
 
@@ -327,3 +329,40 @@ So Go doesn't noticeably lengthen app-building weeks.
   - https://www.morphllm.com/deepseek-v4-1-flash
   - https://artificialwatch.com/stealth-models
 - **Our own data on this host:** `mesh cost --since 2026-11-21T06:00 --until 2026-11-28T06:00 --agents`, `mesh usage`, `mesh asks`, `agy models`, `opencode models --verbose`.
+
+## 11. December update (2026-12-11)
+
+As of: 2026-12-11. Source: the December effort page (share dated 2026-12-11) and a live check of `agy models` and OpenCode's cached model listing on this host. Its central recommendation, an effort per (model, job) instead of one effort per tier, is its own inference, not a measurement [Inference]; the daemon now ships it as `models.efforts` (serial 7), fitted to each model's `levels` fact. Tags: [Measured] independent benchmark or telemetry, [Vendor-stated] lab documentation, [Inference] reasoned from the numbers.
+
+**The effort map (`models.efforts`).** Jobs are `plan`, `build`, `build_ui`, `trivial`, `review_small`, `review_large`, `review_risky` and `research`. `skip` passes a model over in a chain walk for that job (Hydrogen planning); a model the caller names still runs. Claude `max` is never in the map [Inference: the page says to ban it; a named `max` still runs]. Tier, execution and review efforts stay as fallbacks for models with no entry.
+
+| Model | plan | build | build_ui | trivial | review_small | review_large | review_risky | research |
+|---|---|---|---|---|---|---|---|---|
+| opus | high | medium | high | low | medium | medium | high | medium |
+| sonnet | high | high | xhigh | low | medium | high | high | medium |
+| haiku | high | high | high | medium | high | high | high | high |
+| fable | high | medium | high | medium | medium | high | high | medium |
+| neon | high | medium | high | low | medium | high | high | medium |
+| hydrogen | skip | high | high | medium | high | high | high | high |
+| Ember 1.1 (free) | max | max | max | max | max | max | max | max |
+| Savant 1.4 (free) | high | high | high | high | high | high | high | high |
+| DeepSeek V4.1 Flash (paid) | high | high | high | low | high | max | max | high |
+| DeepSeek V4.1 Flash (free) | high | high | high | low | high | high | high | high |
+| Spark 1.3 Contributor | xhigh | xhigh | xhigh | low | high | xhigh | xhigh | xhigh |
+| Hy4 Flash (free) | high | high | high | high | high | high | high | high |
+
+Why, briefly: Ember runs at `high` under the old tier rule, two rungs below its free `max`, and its free route takes the full range to `max` [Measured]; Spark's ceiling is `xhigh`, so it never gets `max` [Measured]; Savant offers only low, high and max, and `medium` aliases up to `high` [Inference]; DeepSeek free must never get `max` because of its 32K output cap, enforced by a `levels` fact of `[low, high]` even though the listing still offers `max` there [Measured]; Hy4 offers only `high`, so `low` silently became `high` before [Measured]; Sonnet `review_small` is `medium` (IronBee: more thinking lowered precision; `low` stayed barred) [Measured]. Paid DeepSeek is ahead of Spark in the Go tiers, the asker/understand roles and the security relay step [Inference: cheaper per task off-peak]; on the free plan Ember and Savant now lead the asker, understand and researcher roles.
+
+**Three models the November sections do not cover.**
+- **Muse Ember 1.1** (free preview): levels minimal to max [Measured]; free until 2026-12-15 23:59 PT, then $0.07/$0.35 per 1M tokens [Vendor-stated], to re-check on 2026-12-16 (see `TODO.md`). Poor on ungrounded questions [Measured]. Its catalog output limit is 270000 and no lower launch cap was found in the daemon's OpenCode launch code, so no `min_output` enforcement was added; the `min_output` fact exists if a cap appears.
+- **Muse Spark 1.3 Contributor**: levels minimal to xhigh [Measured]; sits behind paid DeepSeek, as peak-hour overflow [Inference].
+- **SubQ Savant 1.4** (free preview): levels low, high, max [Measured]; never `max` (null replies) [Measured]; best free large reviewer and whole-repo asker [Measured], but completes only about 36% of requests in preview [Measured], so small reviews keep Ember first.
+
+**Quota facts that change the November numbers.**
+- Claude Max: output and thinking count about 4-7x input, cache reads about 0, Opus about 0.6x [Measured]. The weekly pool, not the 5-hour window, is the binding limit on a heavy week [Inference].
+- Carbon: 3x Pro quota since Dec 1 [Measured]; dearer than Neon and slower, with no benchmark lead, so it is in no chain.
+- Argon: removed from personal Antigravity on 2026-11-30 [Measured]; `agy models` lists only the Argon orchestrator.
+- DeepSeek paid: 2x cost at peak hours [Measured, Wokey telemetry; the window Mon-Fri 01:00-04:00 and 06:00-10:00 UTC in `models.facts` is unconfirmed by a primary source]. The daemon keeps the window, marked unconfirmed, and moves that model last in a chain walk while it holds; it is never dropped.
+- The cache rule is narrowed: raising effort before switching model keeps the prompt cache only in a warm Claude session [Measured]; elsewhere effort follows the model's entry for the job.
+
+`review.level.small` (medium) and `review.level.large` (high) are unchanged: they are the `/code-review` level, not agent effort. Savant is now the large reviewer (`review.reviewers.large`: Savant, then Ember) and Ember the small one; relay steps 1 and 3 gain Savant after Ember ahead of DeepSeek free.

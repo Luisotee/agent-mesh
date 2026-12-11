@@ -104,7 +104,7 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		}
 		d.warmOpenCodeModels(ctx, k)
 		freeOff := d.freeOffFor(r, k, repo)
-		if ok, note := d.kindAvailable(r, k, "", repo, freeOff); !ok {
+		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, "research"); !ok {
 			if note == "" {
 				note = "not available"
 			}
@@ -140,6 +140,16 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 				continue
 			}
 		}
+		// A model the effort map passes over for research is skipped while another of the list is not.
+		var kept []string
+		for _, m := range models {
+			if !d.skipForJob(r, k, m, "research") {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) > 0 {
+			models = kept
+		}
 		cands := d.modelsWithQuota(r, k, e, models)
 		if len(cands) == 0 {
 			why = append(why, k+": every model of its "+role+" list is at its limit")
@@ -147,8 +157,10 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		}
 		var rerr error
 		for _, m := range cands {
-			if rerr = d.reserveCheck(r, runID, k, m, e, what, false); rerr == nil {
-				return k, m, e, nil
+			// The effort is the picked model's for research (a named effort wins, else the map's, else the role's).
+			eff, _ := d.jobEffort(ctx, r, k, m, "research", effort, e)
+			if rerr = d.reserveCheck(r, runID, k, m, eff, what, false); rerr == nil {
+				return k, m, eff, nil
 			}
 		}
 		why = append(why, k+": "+lineOf(rerr.Error()))
@@ -323,6 +335,6 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		k = d.defaultKindJob(r, runID, repo, "", job)
 	}
 	d.warmOpenCodeModels(ctx, k)
-	m, e, err = d.pickIn(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, what, false)
+	m, e, err = d.pickInJob(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research")
 	return k, m, e, err
 }

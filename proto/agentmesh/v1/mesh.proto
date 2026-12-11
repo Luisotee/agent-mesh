@@ -2826,6 +2826,13 @@ message SpawnAgentRequest {
   // The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
   // deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
   string risk = 28;
+  // Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
+  // execution tier's pick use the UI effort for its model.
+  bool ui = 29;
+  // The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
+  // review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+  // the plan phase and the tier.
+  string job = 30;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2855,6 +2862,8 @@ message SpawnAgentResponse {
   // Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
   // Empty with `mode`.
   string mode_source = 9;
+  // Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+  string note = 10;
 }
 
 message ListAgentsRequest {
@@ -3682,6 +3691,9 @@ message ApproveAgentRequest {
   // The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
   // relay`; with no `reviews`, updates the stored risk of a worker already on relay.
   string risk = 13;
+  // Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
+  // `models.efforts` for UI work.
+  bool ui = 14;
 }
 
 message ApproveAgentResponse {

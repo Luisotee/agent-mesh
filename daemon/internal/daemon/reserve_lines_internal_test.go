@@ -106,23 +106,23 @@ func TestATierPickSkipsAnAgyModelAtTheReviewsOnlyLineForATaskNotForAReviewer(t *
 	d.resolveAgyModelDisplay(ctx, "hydrogen", "high", true)
 	chain := []string{"neon", "hydrogen"}
 	r := st.Read(ctx)
-	if got := d.firstFree(r, "agy", "high", chain, false); got != "neon" {
+	if got := d.firstFreeJob(r, "agy", "high", chain, false, ""); got != "neon" {
 		t.Fatalf("with no reviews-only line a task takes neon (80%% used, under the reserve): %q", got)
 	}
 	if err := st.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutSetting("quota_reviews_only.agy", "70") }); err != nil {
 		t.Fatal(err)
 	}
 	r = st.Read(ctx)
-	if got := d.firstFree(r, "agy", "high", chain, false); got != "hydrogen" {
+	if got := d.firstFreeJob(r, "agy", "high", chain, false, ""); got != "hydrogen" {
 		t.Errorf("a task's pick = %q, want hydrogen (neon takes only reviews)", got)
 	}
-	if got := d.firstFree(r, "agy", "high", chain, true); got != "neon" {
+	if got := d.firstFreeJob(r, "agy", "high", chain, true, ""); got != "neon" {
 		t.Errorf("a reviewer's pick = %q, want neon", got)
 	}
-	if got := d.nextFree(r, "agy", "high", []string{"x", "neon", "hydrogen"}, 0, false); got != "hydrogen" {
+	if got := d.nextFreeJob(r, "agy", "high", []string{"x", "neon", "hydrogen"}, 0, false, ""); got != "hydrogen" {
 		t.Errorf("a task's next = %q, want hydrogen", got)
 	}
-	if got := d.nextFree(r, "agy", "high", []string{"x", "neon", "hydrogen"}, 0, true); got != "neon" {
+	if got := d.nextFreeJob(r, "agy", "high", []string{"x", "neon", "hydrogen"}, 0, true, ""); got != "neon" {
 		t.Errorf("a reviewer's next = %q, want neon", got)
 	}
 	_ = agy.UsageRow{}

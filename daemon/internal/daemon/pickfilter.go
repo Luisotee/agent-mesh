@@ -94,6 +94,10 @@ type modelFacts struct {
 	hasHost    bool
 	vendor     string
 	hasVend    bool
+	levels     []string
+	peakUTC    []string
+	minOutput  float64
+	hasMinOut  bool
 }
 
 // factsFor is what is known about `model`: its `models.facts` entry (the maintainers' feed, or a user pin),
@@ -123,6 +127,23 @@ func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 			}
 			if s, ok := e["vendor"].(string); ok {
 				f.vendor, f.hasVend = s, true
+			}
+			if l, ok := e["levels"].([]any); ok {
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						f.levels = append(f.levels, s)
+					}
+				}
+			}
+			if l, ok := e["peak_utc"].([]any); ok {
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						f.peakUTC = append(f.peakUTC, s)
+					}
+				}
+			}
+			if n, ok := e["min_output"].(float64); ok {
+				f.minOutput, f.hasMinOut = n, true
 			}
 		}
 	}
@@ -221,6 +242,23 @@ func (d *Daemon) filterChain(r store.Reader, kind string, chain []string) ([]str
 			kept = append(kept, m)
 		} else {
 			skipped = append(skipped, why)
+		}
+	}
+	if len(kept) > 1 {
+		moved := d.movePeakLast(r, kind, kept)
+		if len(moved) != len(kept) || len(moved) > 0 {
+			// note appended only when order changed
+			changed := false
+			for i := range moved {
+				if moved[i] != kept[i] {
+					changed = true
+					break
+				}
+			}
+			if changed {
+				skipped = append(skipped, "(peak hour: moved last)")
+				kept = moved
+			}
 		}
 	}
 	return kept, skipped

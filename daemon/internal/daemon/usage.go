@@ -1216,9 +1216,11 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		for _, m := range chain {
 			d.resolveAgyModelDisplay(ctx, m, effort, true)
 		}
-		picked := d.firstFree(r, "agy", effort, chain, false)
+		job := effortJobOf("worker", false, tier, false, "")
+		picked := d.firstFreeJob(r, "agy", effort, chain, false, job)
 		tp := &v1.AgyTierPick{Tier: tier, Model: picked}
-		id, disp := d.resolveAgyModelDisplay(ctx, picked, effort, false)
+		pickedEffort := d.effortForModel(ctx, r, "agy", picked, job, effort)
+		id, disp := d.resolveAgyModelDisplay(ctx, picked, pickedEffort, false)
 		if q, ok := agy.ModelQuota(id, disp, rows); ok {
 			tp.Left = int32Clamped(q.Left)
 			tp.HasLeft = true
@@ -1227,7 +1229,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		for _, m := range chain {
 			if until, _, err := d.modelHoldFor(r, "agy", m, now); err == nil && !until.IsZero() {
 				tp.Notes = append(tp.Notes, fmt.Sprintf("%s held until %s", m, until.UTC().Format(time.RFC3339)))
-			} else if hit := d.agyModelAtReserveCached(m, effort, alimits, false); hit != nil {
+			} else if hit := d.agyModelAtReserveCached(m, d.effortForModel(ctx, r, "agy", m, job, effort), alimits, false); hit != nil {
 				if hit.reviewsOnly {
 					tp.Notes = append(tp.Notes, fmt.Sprintf("%s takes only PR reviews (%d%% left)", m, hit.left))
 				} else {

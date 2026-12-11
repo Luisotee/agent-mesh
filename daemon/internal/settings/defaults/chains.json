@@ -1,8 +1,71 @@
 {
-  "facts": {},
+  "facts": {
+    "opencode-go/deepseek-v4.1-flash": {
+      "levels": [
+        "low",
+        "high",
+        "max"
+      ],
+      "peak_utc": [
+        "Mon-Fri 01:00-04:00",
+        "Mon-Fri 06:00-10:00"
+      ]
+    },
+    "opencode-go/muse-ember-1.1-free": {
+      "levels": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "opencode-go/muse-spark-1.3-contributor": {
+      "levels": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ]
+    },
+    "opencode-go/subq-savant-1.4-free": {
+      "levels": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "opencode/deepseek-v4.1-flash-free": {
+      "levels": [
+        "low",
+        "high"
+      ]
+    },
+    "opencode/hy4-flash-free": {
+      "levels": [
+        "high"
+      ]
+    },
+    "opencode/muse-ember-1.1-free": {
+      "levels": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "opencode/subq-savant-1.4-free": {
+      "levels": [
+        "low",
+        "high",
+        "max"
+      ]
+    }
+  },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "maintainers' chains as of 2026-12-11 (serial 6: researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -158,14 +221,20 @@
         "note": "OpenCode on the free models only (no OpenCode Go subscription): reviews and lookups by default.",
         "settings": {
           "roles.asker.opencode.model": [
+            "opencode/muse-ember-1.1-free",
+            "opencode/subq-savant-1.4-free",
             "opencode/deepseek-v4.1-flash-free",
             "opencode/hy4-flash-free"
           ],
           "roles.researcher.opencode.model": [
+            "opencode/muse-ember-1.1-free",
+            "opencode/subq-savant-1.4-free",
             "opencode/deepseek-v4.1-flash-free",
             "opencode/hy4-flash-free"
           ],
           "roles.understand.opencode.model": [
+            "opencode/muse-ember-1.1-free",
+            "opencode/subq-savant-1.4-free",
             "opencode/deepseek-v4.1-flash-free",
             "opencode/hy4-flash-free"
           ],
@@ -196,28 +265,172 @@
       }
     }
   },
-  "serial": 6,
+  "serial": 7,
   "settings": {
+    "models.efforts": {
+      "fable": {
+        "build": "medium",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "medium",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "medium"
+      },
+      "haiku": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "medium"
+      },
+      "hydrogen": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "skip",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "medium"
+      },
+      "neon": {
+        "build": "medium",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "medium",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "low"
+      },
+      "opencode-go/deepseek-v4.1-flash": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "max",
+        "review_risky": "max",
+        "review_small": "high",
+        "trivial": "low"
+      },
+      "opencode-go/muse-ember-1.1-free": {
+        "build": "max",
+        "build_ui": "max",
+        "plan": "max",
+        "research": "max",
+        "review_large": "max",
+        "review_risky": "max",
+        "review_small": "max",
+        "trivial": "max"
+      },
+      "opencode-go/muse-spark-1.3-contributor": {
+        "build": "xhigh",
+        "build_ui": "xhigh",
+        "plan": "xhigh",
+        "research": "xhigh",
+        "review_large": "xhigh",
+        "review_risky": "xhigh",
+        "review_small": "high",
+        "trivial": "low"
+      },
+      "opencode-go/subq-savant-1.4-free": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "high"
+      },
+      "opencode/deepseek-v4.1-flash-free": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "low"
+      },
+      "opencode/hy4-flash-free": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "high"
+      },
+      "opencode/muse-ember-1.1-free": {
+        "build": "max",
+        "build_ui": "max",
+        "plan": "max",
+        "research": "max",
+        "review_large": "max",
+        "review_risky": "max",
+        "review_small": "max",
+        "trivial": "max"
+      },
+      "opencode/subq-savant-1.4-free": {
+        "build": "high",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "high",
+        "trivial": "high"
+      },
+      "opus": {
+        "build": "medium",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "medium",
+        "review_large": "medium",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "low"
+      },
+      "sonnet": {
+        "build": "high",
+        "build_ui": "xhigh",
+        "plan": "high",
+        "research": "medium",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "low"
+      }
+    },
     "models.strengths": {
-      "argon": "deprecated: requests route to Carbon from 2026-12-15",
-      "carbon": "dearer than Neon ($4/$20 vs $3/$15 per 1M tokens) and slower, with no benchmark lead; Google warns of slowness and timeouts; in no chain",
+      "argon": "removed from personal Antigravity on 2026-11-30; `agy models` lists only the Argon orchestrator (`gemini-pro-orchestrator-argon`)",
+      "carbon": "3x Pro quota since Dec 1; dearer than Neon ($4/$20 vs $3/$15 per 1M tokens) and slower, with no benchmark lead; Google warns of slowness and timeouts; in no chain",
       "fable": "the hardest planning and must-be-right work; the most expensive per task: only when the user names it",
       "haiku": "searches, summaries, mechanical edits; weak in agent loops and at codebase questions; low skips checks",
-      "hydrogen": "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh",
+      "hydrogen": "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh; never plans (its `models.efforts` plan entry is skip)",
       "neon": "best value per task and our best reviewer (Terminal-Bench 4.1 within a point of Opus 5.5); low or medium effort is enough, high is about 3x slower; a Claude model should review its work (it codes against retired APIs and rigs tests)",
-      "opencode-go/deepseek-v4.1-flash": "a cheap paid Go model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker; about $0.25 for 128 calls from Go's shared allowance. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused unless added to `opencode.go_models`",
-      "opencode-go/muse-ember-1.1-free": "free; a quick asker and a routine reviewer, little data yet",
-      "opencode-go/muse-spark-1.3-contributor": "the Go builder in this run's experience: plans and builds daemon, docs and release work well at high effort; misses a second code path or overstates advice now and then, so its PR's one review round matters; not for substantial frontend",
+      "opencode-go/deepseek-v4.1-flash": "a cheap paid Go model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker; about $0.25 for 128 calls from Go's shared allowance. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused unless added to `opencode.go_models`; 2x cost at peak hours (unconfirmed window in `models.facts`)",
+      "opencode-go/muse-ember-1.1-free": "max; free until 2026-12-15 23:59 PT, then $0.07/$0.35; poor on ungrounded questions",
+      "opencode-go/muse-spark-1.3-contributor": "xhigh, behind DeepSeek; peak-hour overflow; the Go builder in this run's experience: plans and builds daemon, docs and release work well; misses a second code path or overstates advice now and then, so its PR's one review round matters; not for substantial frontend",
+      "opencode-go/subq-savant-1.4-free": "high, never max (null replies); best free large reviewer and whole-repo asker",
       "opencode/beam-free": "high vendor scores but 3.0 independent and weak in our reviews, so last resort",
       "opencode/deepseek-v4.1-flash-free": "the strongest free model, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
       "opencode/flint-40b-free": "last resort, little data",
       "opencode/flint-v1.1-free": "last resort, little data",
       "opencode/hy4-flash-free": "fast, 1M context; weak in long tool loops; good in reviews",
       "opencode/mimo-v2.6-flash-free": "a reasonable executor below DeepSeek",
-      "opencode/muse-ember-1.1-free": "free; a quick asker and a routine reviewer, little data yet",
+      "opencode/muse-ember-1.1-free": "max; free until 2026-12-15 23:59 PT, then $0.07/$0.35; poor on ungrounded questions",
       "opencode/seaglass-alpha-free": "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",
+      "opencode/subq-savant-1.4-free": "high, never max (null replies); best free large reviewer and whole-repo asker",
       "opus": "the best all-rounder: planning, review (best precision), frontend; overthinks at max",
-      "sonnet": "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest; never medium"
+      "sonnet": "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest"
     },
     "opencode.go_cheap": [
       "opencode-go/deepseek-v4.1-flash",
@@ -232,6 +445,7 @@
     "review.relay": [
       [
         "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode-go/subq-savant-1.4-free",
         "opencode:opencode/deepseek-v4.1-flash-free",
         "opencode",
         "agy:hydrogen",
@@ -243,6 +457,7 @@
       ],
       [
         "opencode:opencode-go/muse-ember-1.1-free",
+        "opencode:opencode-go/subq-savant-1.4-free",
         "opencode:opencode/deepseek-v4.1-flash-free",
         "opencode",
         "agy:hydrogen",
@@ -255,8 +470,8 @@
         "agy:neon"
       ],
       [
-        "opencode:opencode-go/muse-spark-1.3-contributor",
         "opencode:opencode-go/deepseek-v4.1-flash",
+        "opencode:opencode-go/muse-spark-1.3-contributor",
         "opencode"
       ],
       [
@@ -266,8 +481,8 @@
     ],
     "review.reviewers.large": [
       [
-        "opencode:opencode-go/muse-ember-1.1-free",
         "opencode:opencode-go/subq-savant-1.4-free",
+        "opencode:opencode-go/muse-ember-1.1-free",
         "opencode",
         "agy",
         "claude"
@@ -303,8 +518,8 @@
       "opencode-go/subq-savant-1.4-free",
       "opencode/deepseek-v4.1-flash-free",
       "opencode/hy4-flash-free",
-      "opencode-go/muse-spark-1.3-contributor",
-      "opencode-go/deepseek-v4.1-flash"
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
     ],
     "roles.researcher.agy.effort": "high",
     "roles.researcher.agy.model": [
@@ -327,6 +542,7 @@
     "roles.researcher.opencode.effort": "high",
     "roles.researcher.opencode.model": [
       "opencode-go/muse-ember-1.1-free",
+      "opencode-go/subq-savant-1.4-free",
       "opencode-go/deepseek-v4.1-flash"
     ],
     "roles.understand.agy.effort": "high",
@@ -351,8 +567,8 @@
       "opencode-go/subq-savant-1.4-free",
       "opencode/deepseek-v4.1-flash-free",
       "opencode/hy4-flash-free",
-      "opencode-go/muse-spark-1.3-contributor",
-      "opencode-go/deepseek-v4.1-flash"
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
     ],
     "tiers.agy.light.effort": "medium",
     "tiers.agy.light.exec_effort": "medium",
@@ -431,8 +647,8 @@
     "tiers.opencode.light.model": [
       "opencode-go/muse-ember-1.1-free",
       "opencode/hy4-flash-free",
-      "opencode-go/muse-spark-1.3-contributor",
-      "opencode-go/deepseek-v4.1-flash"
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
     ],
     "tiers.opencode.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
     "tiers.opencode.light.review_effort": "high",
@@ -440,8 +656,8 @@
     "tiers.opencode.mid.exec_effort": "high",
     "tiers.opencode.mid.model": [
       "opencode-go/muse-ember-1.1-free",
-      "opencode-go/muse-spark-1.3-contributor",
-      "opencode-go/deepseek-v4.1-flash"
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
     ],
     "tiers.opencode.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
     "tiers.opencode.mid.review_effort": "high",
@@ -449,8 +665,8 @@
     "tiers.opencode.strong.exec_effort": "high",
     "tiers.opencode.strong.model": [
       "opencode-go/muse-ember-1.1-free",
-      "opencode-go/muse-spark-1.3-contributor",
-      "opencode-go/deepseek-v4.1-flash"
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/muse-spark-1.3-contributor"
     ],
     "tiers.opencode.strong.note": "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). The chain holds only Go models at or below the cheap line (`opencode.go_cheap`); the dearer Go models eat the shared allowance and run only when the root names one on `opencode.go_models`",
     "tiers.opencode.strong.review_effort": "high"

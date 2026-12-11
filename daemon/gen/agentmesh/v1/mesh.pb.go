@@ -2405,7 +2405,14 @@ type SpawnAgentRequest struct {
 	Items int32 `protobuf:"varint,27,opt,name=items,proto3" json:"items,omitempty"`
 	// The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
 	// deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
-	Risk          string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
+	Risk string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
+	// Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
+	// execution tier's pick use the UI effort for its model.
+	Ui bool `protobuf:"varint,29,opt,name=ui,proto3" json:"ui,omitempty"`
+	// The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
+	// review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
+	// the plan phase and the tier.
+	Job           string `protobuf:"bytes,30,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2636,6 +2643,20 @@ func (x *SpawnAgentRequest) GetRisk() string {
 	return ""
 }
 
+func (x *SpawnAgentRequest) GetUi() bool {
+	if x != nil {
+		return x.Ui
+	}
+	return false
+}
+
+func (x *SpawnAgentRequest) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
 type LaunchArgs struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2703,7 +2724,9 @@ type SpawnAgentResponse struct {
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
 	// Empty with `mode`.
-	ModeSource    string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
+	ModeSource string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
+	// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+	Note          string `protobuf:"bytes,10,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2797,6 +2820,13 @@ func (x *SpawnAgentResponse) GetMode() string {
 func (x *SpawnAgentResponse) GetModeSource() string {
 	if x != nil {
 		return x.ModeSource
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetNote() string {
+	if x != nil {
+		return x.Note
 	}
 	return ""
 }
@@ -8819,7 +8849,10 @@ type ApproveAgentRequest struct {
 	Security bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
 	// The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
 	// relay`; with no `reviews`, updates the stored risk of a worker already on relay.
-	Risk          string `protobuf:"bytes,13,opt,name=risk,proto3" json:"risk,omitempty"`
+	Risk string `protobuf:"bytes,13,opt,name=risk,proto3" json:"risk,omitempty"`
+	// Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
+	// `models.efforts` for UI work.
+	Ui            bool `protobuf:"varint,14,opt,name=ui,proto3" json:"ui,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8943,6 +8976,13 @@ func (x *ApproveAgentRequest) GetRisk() string {
 		return x.Risk
 	}
 	return ""
+}
+
+func (x *ApproveAgentRequest) GetUi() bool {
+	if x != nil {
+		return x.Ui
+	}
+	return false
 }
 
 type ApproveAgentResponse struct {
@@ -15223,7 +15263,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xe5\x05\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\x87\x06\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -15254,10 +15294,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"asker_role\x18\x1a \x01(\tR\taskerRole\x12\x14\n" +
 	"\x05items\x18\x1b \x01(\x05R\x05items\x12\x12\n" +
-	"\x04risk\x18\x1c \x01(\tR\x04risk\" \n" +
+	"\x04risk\x18\x1c \x01(\tR\x04risk\x12\x0e\n" +
+	"\x02ui\x18\x1d \x01(\bR\x02ui\x12\x10\n" +
+	"\x03job\x18\x1e \x01(\tR\x03job\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
-	"\x04args\x18\x01 \x03(\tR\x04args\"\xbc\x02\n" +
+	"\x04args\x18\x01 \x03(\tR\x04args\"\xd0\x02\n" +
 	"\x12SpawnAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\tR\bcapacity\x12!\n" +
@@ -15268,7 +15310,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05lease\x18\a \x01(\tR\x05lease\x12\x12\n" +
 	"\x04mode\x18\b \x01(\tR\x04mode\x12\x1f\n" +
 	"\vmode_source\x18\t \x01(\tR\n" +
-	"modeSource\"*\n" +
+	"modeSource\x12\x12\n" +
+	"\x04note\x18\n" +
+	" \x01(\tR\x04note\"*\n" +
 	"\x11ListAgentsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"A\n" +
 	"\x12ListAgentsResponse\x12+\n" +
@@ -15653,7 +15697,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x129\n" +
 	"\bimported\x18\x02 \x03(\v2\x1d.agentmesh.v1.ImportedSettingR\bimported\x12\x18\n" +
 	"\askipped\x18\x03 \x03(\tR\askipped\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xd9\x02\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xe9\x02\n" +
 	"\x13ApproveAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -15669,7 +15713,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\tR\x04kind\x12\x18\n" +
 	"\aprofile\x18\v \x01(\tR\aprofile\x12\x1a\n" +
 	"\bsecurity\x18\f \x01(\bR\bsecurity\x12\x12\n" +
-	"\x04risk\x18\r \x01(\tR\x04risk\"\xd1\x01\n" +
+	"\x04risk\x18\r \x01(\tR\x04risk\x12\x0e\n" +
+	"\x02ui\x18\x0e \x01(\bR\x02ui\"\xd1\x01\n" +
 	"\x14ApproveAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +

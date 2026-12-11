@@ -1415,6 +1415,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		tierForPick = profileTier
 	}
 	route := routeKey(tierForPick, profileName)
+	// The job (`models.efforts`) this agent runs for its whole life: the effort is picked per model for it, and a
+	// reviewer falls back to its review effort (the map sits between a named effort and that fallback).
+	spawnJob := effortJobOf(roleEnvName(role), m.Plan, tierForPick, m.Ui, m.Job)
+	revFallback := spawnFallback(ctx)
+	if role == v1.AgentRole_AGENT_ROLE_REVIEWER && revFallback == "" {
+		revFallback, _ = d.reviewEffort(r, kind, route, false)
+	}
 	if freeOff != "" && role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" && m.Effort == "" {
 		// Nothing named, so the CLI's default model, which may be a free one: a root here names a paid model.
 		return nil, freeRootRefusal(freeRepo, freeOff)
@@ -1431,8 +1438,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			effort = m.Effort
 		} else if rolePicked {
 			model, effort = researcherModel, researcherEffort
-		} else if model, effort, err = d.pickIn(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
+		} else if model, effort, err = d.pickInJob(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob); err != nil {
 			return nil, err
+		}
+	}
+	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
+	var effortNote string
+	if model != "" && effort != "" {
+		if fitted, note := d.fitEffort(ctx, r, kind, model, effort); note != "" {
+			effort, effortNote = fitted, note
 		}
 	}
 	execTier, execProfile := m.ExecTier, ""
@@ -1588,7 +1602,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	now := d.now()
 	tier, profileField := spawnTier(m, profileTier, profileName)
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind,
-		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier,
+		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
@@ -1661,6 +1675,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			Payload: &v1.Event_AgentSpawned{AgentSpawned: &v1.AgentSpawned{Agent: agent}}}); err != nil {
 			return err
 		}
+		if effortNote != "" {
+			if _, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: agent.Id,
+				Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{
+					Decision: &v1.RunDecision{By: tx.Actor, Text: effortNote}}}}); err != nil {
+				return err
+			}
+		}
 		if strings.TrimSpace(m.Task) != "" {
 			task := withOpenCodeBodyNote(kind, m.Task)
 			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: tx.Actor, ToId: agent.Id, ToName: name,
@@ -1678,6 +1699,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return err
 		}
 		out.Agent = agent
+		out.Note = effortNote
 		return nil
 	})
 	if err != nil {

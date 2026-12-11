@@ -1,6 +1,10 @@
 # Model tiers per role, reviewers, and the root's weight (2026-11-26)
 
+As of: 2026-12-11
+
 *Note, 2026-11-28: where this report calls a PR risky for "security, money, data migrations, concurrency" or a very large diff, the shipped definition is now narrower (ORCHESTRATE "Tiers": money, data that matters, exposure to others, a deploy), and a PR's size counts hand-written files, never lines.*
+
+*Note, 2026-12-11: the December effort page supersedes the small-PR reviewer pick and the pool sizes below. Ember at `max` is now the small reviewer first choice and Savant (`high`, never `max`) the large one; paid DeepSeek runs ahead of Spark off-peak and moves last in a chain walk at its (unconfirmed) peak hours; Carbon costs 3x Pro quota since Dec 1 and is in no chain, and Argon left personal Antigravity on 2026-11-30. Effort is now per (model, job) in `models.efforts`, not one value per tier or reviewer slot; see `docs/model-routing-research.md` section 11 and [`effort-2026-12.md`](effort-2026-12.md).*
 
 A research round on three questions: which model tier each role (orchestrator, planner, executor, reviewer) should run on to be good while cheap; whether the reviewer setup (the other CLI plus one OpenCode free model per PR) is the right one; and where the root's tokens go. It builds on `README.md` in this folder (ledger #4, #11, #12 and "Settled"): don't re-propose what is settled there without new evidence.
 

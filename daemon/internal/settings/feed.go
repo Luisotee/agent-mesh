@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -301,6 +302,90 @@ func checkStrengths(v any) error {
 	return nil
 }
 
+// EffortJobs are the jobs `models.efforts` may name. They are the daemon's effort jobs, kept apart from
+// PlanJobs (the jobs a plan variant lets a CLI be picked for).
+var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review_small", "review_large", "review_risky", "research"}
+
+// ValidEffortJob reports whether job is one `models.efforts` may name.
+func ValidEffortJob(job string) bool {
+	for _, j := range EffortJobs {
+		if j == job {
+			return true
+		}
+	}
+	return false
+}
+
+// checkEfforts validates `models.efforts`: an object from a model to an object from a job to an effort
+// (or `skip`). A level outside the model's `levels` fact (the built-in feed's) is rejected when it has one.
+func checkEfforts(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("models.efforts must be a JSON object from a model to its effort per job")
+	}
+	for model, jv := range m {
+		if strings.TrimSpace(model) == "" {
+			return fmt.Errorf("models.efforts has an empty model name")
+		}
+		jobs, ok := jv.(map[string]any)
+		if !ok {
+			return fmt.Errorf("models.efforts[%q] must be an object from a job to an effort", model)
+		}
+		var levels []string
+		if f, ok := FeedFacts()[model].(map[string]any); ok {
+			if l, ok := f["levels"].([]any); ok {
+				for _, c := range l {
+					if s, ok := c.(string); ok {
+						levels = append(levels, s)
+					}
+				}
+			}
+		}
+		for job, ev := range jobs {
+			if !ValidEffortJob(job) {
+				return fmt.Errorf("models.efforts[%q] names job %q: one of %s", model, job, strings.Join(EffortJobs, ", "))
+			}
+			s, ok := ev.(string)
+			if !ok || (s != "skip" && !slices.Contains(Efforts, s)) {
+				return fmt.Errorf("models.efforts[%q][%q] names %v: one of %s, or skip", model, job, ev, strings.Join(Efforts, ", "))
+			}
+			if s != "skip" && len(levels) > 0 && !slices.Contains(levels, s) {
+				return fmt.Errorf("models.efforts[%q][%q] = %s: the model offers only %s (`models.facts` levels)", model, job, s, strings.Join(levels, ", "))
+			}
+		}
+	}
+	return nil
+}
+
+var peakDays = map[string]int{"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
+
+// validPeakWindow reports whether s is a window like "Mon-Fri 01:00-04:00" (or a single day, "Wed 01:00-04:00").
+func validPeakWindow(s string) bool {
+	day, rest, ok := strings.Cut(s, " ")
+	if !ok || rest == "" {
+		return false
+	}
+	lo, hi, ok := strings.Cut(rest, "-")
+	if !ok {
+		return false
+	}
+	parse := func(t string) bool {
+		p, err := fmt.Sscanf(t, "%d:%d", new(int), new(int))
+		return err == nil && p == 2 && len(t) == 5 && t[2] == ':'
+	}
+	if !parse(lo) || !parse(hi) {
+		return false
+	}
+	start, end, ok := strings.Cut(day, "-")
+	if !ok {
+		_, isDay := peakDays[day]
+		return isDay
+	}
+	_, a := peakDays[start]
+	_, b := peakDays[end]
+	return a && b
+}
+
 // checkAvoid validates a `models.avoid` rule list: `trains`, `hosted:<CC>` or `vendor:<name>`.
 func checkAvoid(v any) error {
 	l, _ := v.([]any)
@@ -395,8 +480,39 @@ func checkModelFacts(v any) (any, error) {
 				if s, ok := x.(string); !ok || s == "" {
 					return nil, fmt.Errorf("models.facts[%q][\"vendor\"] must be a non-empty string", model)
 				}
+			case "levels":
+				l, ok := x.([]any)
+				if !ok || len(l) == 0 {
+					return nil, fmt.Errorf("models.facts[%q][\"levels\"] must be a non-empty list of efforts", model)
+				}
+				for _, c := range l {
+					s, ok := c.(string)
+					if !ok || !slices.Contains(Efforts, s) {
+						return nil, fmt.Errorf("models.facts[%q][\"levels\"] names %v: one of %s", model, c, strings.Join(Efforts, ", "))
+					}
+				}
+			case "peak_utc":
+				l, ok := x.([]any)
+				if !ok {
+					return nil, fmt.Errorf("models.facts[%q][\"peak_utc\"] must be a list of \"Mon-Fri 01:00-04:00\" windows", model)
+				}
+				for _, c := range l {
+					s, ok := c.(string)
+					if !ok || !validPeakWindow(s) {
+						return nil, fmt.Errorf("models.facts[%q][\"peak_utc\"] names %v: a window like \"Mon-Fri 01:00-04:00\"", model, c)
+					}
+				}
+			case "min_output":
+				switch n := x.(type) {
+				case float64:
+					if n <= 0 {
+						return nil, fmt.Errorf("models.facts[%q][\"min_output\"] must be positive", model)
+					}
+				default:
+					return nil, fmt.Errorf("models.facts[%q][\"min_output\"] must be a number", model)
+				}
 			default:
-				return nil, fmt.Errorf("models.facts[%q] names %q: one of trains, zdr, hosted_in, vendor", model, k)
+				return nil, fmt.Errorf("models.facts[%q] names %q: one of trains, zdr, hosted_in, vendor, levels, peak_utc, min_output", model, k)
 			}
 		}
 	}

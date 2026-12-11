@@ -298,7 +298,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		tier, effort = pick.Tier, pick.Effort // a slot's `@profile` names both
 	}
 	member, agent, _ := d.startReviewer(withCapShared(actx, shared), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family, pin: pick.pinned,
-		tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: tier, effort: effort, profile: pick.Profile, body: a.Body, relay: a.RelayStep > 0,
+		tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: tier, fallback: effort, job: reviewJobOf(a.Size, tier, a.RelayStep > 0, false), profile: pick.Profile, body: a.Body, relay: a.RelayStep > 0,
 		since: a.Since, narrow: a.Since != "" && narrowSince(ctx, a.Repo, a.Since, pr.Head), // a round on the fix commits stays one
 		meta: &v1.RequestMeta{MutationId: why + ":" + a.Id + ":" + stuckID}})
 	if agent == nil {

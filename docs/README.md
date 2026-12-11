@@ -20,6 +20,6 @@
 - [`apps.md`](apps.md): the plan and decisions for the daemon and the apps.
 - [Protocol](../daemon/share/protocol/PROTOCOL.md) and [`ORCHESTRATE.md`](../daemon/share/protocol/ORCHESTRATE.md): the rules every agent follows, and the root's procedure.
 - [`../daemon/README.md`](../daemon/README.md): the daemon's reference (layout, behaviour, settings).
-- [Cost research](cost-research/README.md), [model routing](model-routing-research.md), [Claude offload](claude-offload.md): the studies behind the defaults.
+- [Cost research](cost-research/README.md), [model routing](model-routing-research.md), [Claude offload](claude-offload.md): the studies behind the defaults. The research docs carry an `As of: YYYY-MM-DD` line; `scripts/stale-research.sh` lists any older than 30 days, and a flagged doc must be re-checked before it is relied on again.
 
 **Contribute:** [`../CONTRIBUTING.md`](../CONTRIBUTING.md).

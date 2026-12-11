@@ -868,7 +868,7 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 		}
 		now := t.Now()
 		agent := &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name,
-			Role: v1.AgentRole_AGENT_ROLE_ROOT, Bridge: true, State: v1.AgentState_AGENT_STATE_IDLE,
+			Role: v1.AgentRole_AGENT_ROLE_ROOT, Bridge: true, Job: "plan", State: v1.AgentState_AGENT_STATE_IDLE,
 			About: strings.TrimSpace(req.Msg.About), AboutSource: "host", CreatedAt: tsOf(now), LastActivity: tsOf(now)}
 		if err := t.PutAgent(agent); err != nil {
 			return err

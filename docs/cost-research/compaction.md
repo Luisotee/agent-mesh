@@ -1,5 +1,7 @@
 # When to compact, when to clear, and what to do before the cache expires
 
+As of: 2026-12-11
+
 The third cost round (run `rygbwjy`, 2026-12-08; approved by the user that day), for every CLI the mesh runs: Claude Code, agy and OpenCode.
 
 - **Data window:** 2026-11-26 → 12-08, 12.8 days of the daemon era, Claude Code 2.1.340.
