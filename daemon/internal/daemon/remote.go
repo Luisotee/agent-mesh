@@ -1032,7 +1032,9 @@ func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAg
 	return connect.NewResponse(out), nil
 }
 
-// switchRemote sends a tier, model or effort change to the host that runs the mirror's worker.
+// switchRemote sends a tier, model or effort change to the host that runs the mirror's worker. A cross-CLI move
+// is refused before this is called (SwitchAgent); the kind, launch arguments and why still go with a same-CLI
+// switch, and the host's cache verdict comes back.
 func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	_, c, err := d.clientForMirror(ctx, a)
 	if err != nil {
@@ -1041,14 +1043,17 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
-		Meta: m.Meta,
+		Kind: m.Kind, Launch: m.Launch, Why: m.Why, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.SwitchAgentResponse{Agent: a}
+	out := &v1.SwitchAgentResponse{Agent: a, CacheLost: res.Msg.CacheLost, Reopen: res.Msg.Reopen}
 	if res.Msg.Agent != nil {
 		out.Agent = mirrorView(a, res.Msg.Agent)
+	}
+	if res.Msg.Executor != nil {
+		out.Executor = res.Msg.Executor
 	}
 	return connect.NewResponse(out), nil
 }

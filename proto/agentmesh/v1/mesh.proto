@@ -3703,12 +3703,25 @@ message SwitchAgentRequest {
   // Replace the agent's launch arguments (see `SpawnAgentRequest.launch`): the agent restarts in its own
   // conversation with them. Alone (no tier, model, effort or profile) it changes nothing else.
   LaunchArgs launch = 9;
+  // Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+  // same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+  // and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+  // hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+  // launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+  string kind = 10;
 }
 
 message SwitchAgentResponse {
   Agent agent = 1;
   Message message = 2;
   Reopen reopen = 3;
+  // Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+  // always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+  // same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+  bool cache_lost = 4;
+  // The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+  // same-CLI switch, which reopens `agent` in its own conversation.
+  Agent executor = 5;
 }
 
 message ResumeAgentRequest {

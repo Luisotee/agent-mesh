@@ -21,6 +21,7 @@ public  final class SwitchAgentRequest extends
     effort_ = "";
     why_ = "";
     profile_ = "";
+    kind_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -505,6 +506,93 @@ public  final class SwitchAgentRequest extends
   private void clearLaunch() {
     launch_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int KIND_FIELD_NUMBER = 10;
+  private java.lang.String kind_;
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  @java.lang.Override
+  public java.lang.String getKind() {
+    return kind_;
+  }
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKindBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(kind_);
+  }
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The kind to set.
+   */
+  private void setKind(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    kind_ = value;
+  }
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   */
+  private void clearKind() {
+
+    kind_ = getDefaultInstance().getKind();
+  }
+  /**
+   * <pre>
+   * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+   * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+   * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+   * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+   * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The bytes for kind to set.
+   */
+  private void setKindBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    kind_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentRequest parseFrom(
@@ -1107,6 +1195,95 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+     * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+     * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+     * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+     * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The kind.
+     */
+    @java.lang.Override
+    public java.lang.String getKind() {
+      return instance.getKind();
+    }
+    /**
+     * <pre>
+     * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+     * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+     * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+     * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+     * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The bytes for kind.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKindBytes() {
+      return instance.getKindBytes();
+    }
+    /**
+     * <pre>
+     * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+     * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+     * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+     * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+     * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKind(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+     * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+     * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+     * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+     * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKind() {
+      copyOnWrite();
+      instance.clearKind();
+      return this;
+    }
+    /**
+     * <pre>
+     * Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
+     * same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
+     * and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
+     * hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
+     * launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The bytes for kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKindBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKindBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -1133,10 +1310,12 @@ public  final class SwitchAgentRequest extends
             "why_",
             "profile_",
             "launch_",
+            "kind_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001\n\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -42,4 +42,37 @@ public interface SwitchAgentResponseOrBuilder extends
    * @return The reopen.
    */
   dev.agentmesh.gen.agentmesh.v1.Reopen getReopen();
+
+  /**
+   * <pre>
+   * Whether the move lost the prompt cache: true when the resolved model differs from the one it ran on, and
+   * always on a move to another CLI (a successor starts a new conversation there). False for an effort-only,
+   * same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
+   * </pre>
+   *
+   * <code>bool cache_lost = 4 [json_name = "cacheLost"];</code>
+   * @return The cacheLost.
+   */
+  boolean getCacheLost();
+
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   * @return Whether the executor field is set.
+   */
+  boolean hasExecutor();
+  /**
+   * <pre>
+   * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
+   * same-CLI switch, which reopens `agent` in its own conversation.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
+   * @return The executor.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Agent getExecutor();
 }
