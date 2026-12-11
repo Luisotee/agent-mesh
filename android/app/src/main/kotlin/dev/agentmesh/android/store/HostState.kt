@@ -305,6 +305,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         Event.PayloadCase.PROMPT_TYPED -> next.promptGone(e.agentId, e.promptTyped.promptId)
         Event.PayloadCase.PROMPT_WITHDRAWN -> next.promptGone(e.agentId, e.promptWithdrawn.promptId)
         Event.PayloadCase.AGENT_PHASE_CHANGED -> next.withAgent(e.agentId) { it.setPhase(e.agentPhaseChanged.to) }
+        Event.PayloadCase.AGENT_ATIS_CHANGED -> next.withAgent(e.agentId) { it.setAtis(e.agentAtisChanged.to) }
         // An asker or reviewer given a change task is a worker from now on (daemon takeChange).
         Event.PayloadCase.AGENT_ROLE_CHANGED -> next.withAgent(e.agentId) { it.setRole(e.agentRoleChanged.to) }
         else -> next

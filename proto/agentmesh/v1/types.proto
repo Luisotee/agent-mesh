@@ -261,6 +261,11 @@ message Agent {
   // The paired host this agent runs on, when it is a mirror of a remote worker (its name as the host there is
   // known here, `Host.name`); empty for an agent that runs on this host. The apps show it as "on <host_name>".
   string host_name = 64;
+  // The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+  // records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+  // read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+  // first appears or changes; it is never sent back to the CLI.
+  string atis = 65;
 }
 
 // One arm of a measurement an agent is in.
@@ -479,6 +484,7 @@ message Event {
     Deployed deployed = 51;
     AgentsDeleted agents_deleted = 52;
     LanguageChanged language_changed = 53;
+    AgentAtisChanged agent_atis_changed = 54;
   }
 }
 
@@ -582,7 +588,8 @@ message PermissionChanged {
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
 message UserNotice {
   // What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-  // changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+  // changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+  // changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
   // `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
   // they are): the apps follow `notify`, not the kind.
   string kind = 1;
@@ -723,6 +730,14 @@ message AgentPhaseChanged {
   AgentPhase to = 2;
   // "planned task", "plan sent", "plan approved", "direct task".
   string why = 3;
+}
+
+// The server-side experiment Claude Code latched for this agent's session appeared or changed (the `atis`
+// in its transcript; `from` empty on first appear). Watch-only: the daemon tells the user once and the
+// apps patch the agent's marker from this event.
+message AgentAtisChanged {
+  string from = 1;
+  string to = 2;
 }
 
 // An asker or reviewer was given a change to make and became a worker, in the same conversation. Its live

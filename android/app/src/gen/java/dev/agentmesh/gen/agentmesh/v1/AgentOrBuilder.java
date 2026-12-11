@@ -1157,4 +1157,30 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHostNameBytes();
+
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @return The atis.
+   */
+  java.lang.String getAtis();
+  /**
+   * <pre>
+   * The server-side experiment Claude Code latched for this agent's session (the `atis` its transcript
+   * records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
+   * read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
+   * first appears or changes; it is never sent back to the CLI.
+   * </pre>
+   *
+   * <code>string atis = 65 [json_name = "atis"];</code>
+   * @return The bytes for atis.
+   */
+  com.google.protobuf.ByteString
+      getAtisBytes();
 }

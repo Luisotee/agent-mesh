@@ -586,5 +586,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.LanguageChanged getLanguageChanged();
 
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   * @return Whether the agentAtisChanged field is set.
+   */
+  boolean hasAgentAtisChanged();
+  /**
+   * <code>.agentmesh.v1.AgentAtisChanged agent_atis_changed = 54 [json_name = "agentAtisChanged"];</code>
+   * @return The agentAtisChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged getAgentAtisChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

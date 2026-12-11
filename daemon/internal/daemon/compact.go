@@ -274,12 +274,15 @@ func noteHookEvents(a *v1.Agent, evs []*adapterv1.AgentEvent, now time.Time) {
 		// What the CLI says it runs on (observed_model, observed_effort): the newest word of any event that has one.
 		if ss := ev.GetSessionStarted(); ss != nil {
 			a.ObservedModel, a.ObservedEffort = orKeep(ss.Model, a.ObservedModel), orKeep(ss.Effort, a.ObservedEffort)
+			a.Atis = orKeep(ss.Atis, a.Atis)
 		}
 		if ts := ev.GetTurnStarted(); ts != nil {
 			a.ObservedEffort = orKeep(ts.Effort, a.ObservedEffort)
+			a.Atis = orKeep(ts.Atis, a.Atis)
 		}
 		if te := ev.GetTurnEnded(); te != nil {
 			a.ObservedModel = orKeep(te.Model, a.ObservedModel)
+			a.Atis = orKeep(te.Atis, a.Atis)
 		}
 		if ts := ev.GetTurnStarted(); ts != nil {
 			a.LastTurnByMesh = ts.ByMesh

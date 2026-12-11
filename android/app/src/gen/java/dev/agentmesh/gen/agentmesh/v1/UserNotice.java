@@ -33,7 +33,8 @@ public  final class UserNotice extends
   /**
    * <pre>
    * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+   * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
    * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
    * they are): the apps follow `notify`, not the kind.
    * </pre>
@@ -48,7 +49,8 @@ public  final class UserNotice extends
   /**
    * <pre>
    * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+   * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
    * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
    * they are): the apps follow `notify`, not the kind.
    * </pre>
@@ -64,7 +66,8 @@ public  final class UserNotice extends
   /**
    * <pre>
    * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+   * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
    * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
    * they are): the apps follow `notify`, not the kind.
    * </pre>
@@ -81,7 +84,8 @@ public  final class UserNotice extends
   /**
    * <pre>
    * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+   * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
    * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
    * they are): the apps follow `notify`, not the kind.
    * </pre>
@@ -95,7 +99,8 @@ public  final class UserNotice extends
   /**
    * <pre>
    * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+   * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
    * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
    * they are): the apps follow `notify`, not the kind.
    * </pre>
@@ -613,7 +618,8 @@ public  final class UserNotice extends
     /**
      * <pre>
      * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+     * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
      * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
      * they are): the apps follow `notify`, not the kind.
      * </pre>
@@ -628,7 +634,8 @@ public  final class UserNotice extends
     /**
      * <pre>
      * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+     * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
      * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
      * they are): the apps follow `notify`, not the kind.
      * </pre>
@@ -644,7 +651,8 @@ public  final class UserNotice extends
     /**
      * <pre>
      * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+     * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
      * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
      * they are): the apps follow `notify`, not the kind.
      * </pre>
@@ -662,7 +670,8 @@ public  final class UserNotice extends
     /**
      * <pre>
      * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+     * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
      * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
      * they are): the apps follow `notify`, not the kind.
      * </pre>
@@ -678,7 +687,8 @@ public  final class UserNotice extends
     /**
      * <pre>
      * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
-     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * changed the user's guidance), experiments (the Claude experiment an agent's session latched first appeared or
+     * changed), or answered (an agent's turn ended after the user's own prompt from an app). The host's
      * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
      * they are): the apps follow `notify`, not the kind.
      * </pre>

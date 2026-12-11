@@ -333,6 +333,9 @@ message SessionStarted {
   // `effort.level`): what an agent started on "the CLI's default" really runs on.
   string model = 3;
   string effort = 4;
+  // The server-side experiment Claude Code latched for the session (the `atis` in its transcript), when the
+  // adapter can read one; empty when the CLI has none or the adapter doesn't read it. Watch-only.
+  string atis = 5;
 }
 
 message TurnStarted {
@@ -340,6 +343,8 @@ message TurnStarted {
   bool by_mesh = 1;
   // The effort the CLI says the turn runs at, when it says (a `/effort` change shows here).
   string effort = 2;
+  // The `atis` the CLI's transcript latches now, when the adapter can read it (Claude Code); empty otherwise.
+  string atis = 3;
 }
 
 // Something happened in a turn (a tool ran); keeps the agent from reading as unknown.
@@ -356,6 +361,8 @@ message TurnEnded {
   // The model that wrote the turn's last reply, when the adapter can read it (Claude's transcript): a `/model` change
   // shows here, not in the session's start.
   string model = 1;
+  // The `atis` the transcript latches now, when the adapter can read it (Claude Code); empty otherwise.
+  string atis = 2;
 }
 
 message Compacting {}

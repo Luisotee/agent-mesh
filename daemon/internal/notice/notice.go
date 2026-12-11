@@ -32,6 +32,9 @@ const (
 	Answered = "answered"
 	// Guidance: an agent changed the user's guidance (`mesh guidance log` shows it, `mesh guidance revert` undoes it).
 	Guidance = "guidance"
+	// Experiments: the server-side experiment Claude Code latched for an agent's session (`atis`) first
+	// appeared or changed. Watch-only.
+	Experiments = "experiments"
 )
 
 // The screen a notification opens, as the apps name their tabs.

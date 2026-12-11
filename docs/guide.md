@@ -148,7 +148,7 @@ By default `mesh secret run` runs the program on the home host that holds your s
 
 ## Notifications
 
-The host decides what is worth a ping, once, for every app: an agent **stuck** on something only you can answer (a plan, a question, a permission, a lead in error), and an agent that **answered** a question you asked. The desktop shows a native notification and a tray badge; the Android app gets a push even when it is closed, through UnifiedPush (an ntfy app pointed at your own ntfy server or ntfy.sh). Which events notify is a host setting (`app.notify.events`).
+The host decides what is worth a ping, once, for every app: an agent **stuck** on something only you can answer (a plan, a question, a permission, a lead in error), an agent that **answered** a question you asked, and a Claude agent whose server-side **experiment** (`atis`, in its transcript) first appeared or changed — shown as `atis <value>` on its model line in `mesh agents` and both apps, watch-only. The desktop shows a native notification and a tray badge; the Android app gets a push even when it is closed, through UnifiedPush (an ntfy app pointed at your own ntfy server or ntfy.sh). Which events notify is a host setting (`app.notify.events`).
 
 **In a browser**, Settings › Notifications has "Notify this browser": your browser's own push service (Google's, Apple's or Mozilla's, whichever the browser uses) then carries each notification from your host to that browser while the page is closed. That service sees when a push is sent and how big it is, never what it says (it is encrypted for that browser). It is off until you turn it on there, one browser at a time, and "Turn off" removes it. On an iPhone it needs the app added to the Home Screen and the page served over HTTPS.
 

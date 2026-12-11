@@ -228,7 +228,7 @@ func (p *pusher) dispatch(ctx context.Context, evs []*v1.Event) {
 // relevant reports whether decide may make a notice of this event.
 func relevant(e *v1.Event) bool {
 	switch e.Payload.(type) {
-	case *v1.Event_AgentStateChanged, *v1.Event_MessageSent, *v1.Event_AgentExited, *v1.Event_PullRequestChanged:
+	case *v1.Event_AgentStateChanged, *v1.Event_MessageSent, *v1.Event_AgentExited, *v1.Event_PullRequestChanged, *v1.Event_AgentAtisChanged:
 		return true
 	}
 	return false

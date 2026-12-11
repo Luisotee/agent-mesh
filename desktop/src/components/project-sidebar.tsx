@@ -720,7 +720,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <Chips className="mt-0.5 flex-wrap">
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
-          <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} effortInTip iconClassName="size-3" />
+          <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} atis={a.atis} effortInTip iconClassName="size-3" />
           {a.hostName && <Chip title={`Runs on the paired host ${a.hostName}`}>on {a.hostName}</Chip>}
         </Chips>
       </span>
