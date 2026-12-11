@@ -37,8 +37,14 @@ const (
 	CapRewind = "rewind"
 )
 
-// ReadOnly reports whether a role may not change code: an asker or a reviewer.
+// ReadOnly reports whether a role may not change code: an asker, a reviewer, or a researcher.
 func ReadOnly(role agentmeshv1.AgentRole) bool {
+	return role == agentmeshv1.AgentRole_AGENT_ROLE_ASKER || role == agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER || role == agentmeshv1.AgentRole_AGENT_ROLE_RESEARCHER
+}
+
+// Fenced reports whether a role reads code nobody trusted: an asker or a reviewer on a PR head or a peer
+// repo. A researcher runs on the run's own repo, so it keeps the repo's rules and context.
+func Fenced(role agentmeshv1.AgentRole) bool {
 	return role == agentmeshv1.AgentRole_AGENT_ROLE_ASKER || role == agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER
 }
 

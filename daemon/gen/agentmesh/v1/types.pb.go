@@ -81,6 +81,7 @@ const (
 	AgentRole_AGENT_ROLE_WORKER      AgentRole = 2
 	AgentRole_AGENT_ROLE_ASKER       AgentRole = 3
 	AgentRole_AGENT_ROLE_REVIEWER    AgentRole = 4
+	AgentRole_AGENT_ROLE_RESEARCHER  AgentRole = 5
 )
 
 // Enum value maps for AgentRole.
@@ -91,6 +92,7 @@ var (
 		2: "AGENT_ROLE_WORKER",
 		3: "AGENT_ROLE_ASKER",
 		4: "AGENT_ROLE_REVIEWER",
+		5: "AGENT_ROLE_RESEARCHER",
 	}
 	AgentRole_value = map[string]int32{
 		"AGENT_ROLE_UNSPECIFIED": 0,
@@ -98,6 +100,7 @@ var (
 		"AGENT_ROLE_WORKER":      2,
 		"AGENT_ROLE_ASKER":       3,
 		"AGENT_ROLE_REVIEWER":    4,
+		"AGENT_ROLE_RESEARCHER":  5,
 	}
 )
 
@@ -912,7 +915,8 @@ type Agent struct {
 	// resumes and reopens included (docs/cost-research/compaction.md).
 	Trials []*TrialArm `protobuf:"bytes,61,rep,name=trials,proto3" json:"trials,omitempty"`
 	// The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
-	// `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+	// `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
+	// (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
 	// reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
 	AskerRole string `protobuf:"bytes,62,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	// The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
@@ -6442,13 +6446,14 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\tRunStatus\x12\x1a\n" +
 	"\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fRUN_STATUS_OPEN\x10\x01\x12\x15\n" +
-	"\x11RUN_STATUS_CLOSED\x10\x02*\x82\x01\n" +
+	"\x11RUN_STATUS_CLOSED\x10\x02*\x9d\x01\n" +
 	"\tAgentRole\x12\x1a\n" +
 	"\x16AGENT_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fAGENT_ROLE_ROOT\x10\x01\x12\x15\n" +
 	"\x11AGENT_ROLE_WORKER\x10\x02\x12\x14\n" +
 	"\x10AGENT_ROLE_ASKER\x10\x03\x12\x17\n" +
-	"\x13AGENT_ROLE_REVIEWER\x10\x04*\x89\x02\n" +
+	"\x13AGENT_ROLE_REVIEWER\x10\x04\x12\x19\n" +
+	"\x15AGENT_ROLE_RESEARCHER\x10\x05*\x89\x02\n" +
 	"\n" +
 	"AgentState\x12\x1b\n" +
 	"\x17AGENT_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +

@@ -164,7 +164,7 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
   )
 }
 
-const ROLE_BAR: Record<string, string> = { root: 'bg-primary', worker: 'bg-state-done', reviewer: 'bg-state-needs', asker: 'bg-glow', peer: 'bg-muted-foreground', other: 'bg-border' }
+const ROLE_BAR: Record<string, string> = { root: 'bg-primary', worker: 'bg-state-done', reviewer: 'bg-state-needs', researcher: 'bg-state-working', asker: 'bg-glow', peer: 'bg-muted-foreground', other: 'bg-border' }
 
 /** The run's cost read again (debounced) when its events move it: the daemon tallies calls, so it is not free to ask on each. */
 function useRunCost(host: HostRuntime, runId: string) {

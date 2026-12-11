@@ -312,7 +312,7 @@ var directStartRe = regexp.MustCompile(`^Direct task(?:\s*\(no plan\)|:|\.(?:\s|
 func isDirectTask(body string) bool { return directStartRe.MatchString(strings.TrimSpace(body)) }
 
 // readOnlyStartRe is how a read-only task begins (bin/mesh's ASK_PREFIX and REVIEW_PREFIX): PROTOCOL.md rule 6.
-var readOnlyStartRe = regexp.MustCompile(`^(?:Question|Review) \(read-only\)`)
+var readOnlyStartRe = regexp.MustCompile(`^(?:Question|Review|Research) \(read-only\)`)
 
 func isReadOnlyTask(body string) bool { return readOnlyStartRe.MatchString(strings.TrimSpace(body)) }
 
@@ -1508,10 +1508,10 @@ type reviveSpec struct {
 	capShared []string
 }
 
-// parentRetired reports whether a is an asker or reviewer whose parent was retired: nothing is waiting on its
+// parentRetired reports whether a is a read-only agent whose parent was retired: nothing is waiting on its
 // answer, so it is never revived (not by hand and not by a machine restart). The parent's name is returned with it.
 func parentRetired(r store.Reader, a *v1.Agent) (string, bool, error) {
-	if a.ParentId == "" || (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+	if a.ParentId == "" || !adapter.ReadOnly(a.Role) {
 		return "", false, nil
 	}
 	p, err := r.GetAgent(a.ParentId)
@@ -1533,7 +1533,7 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 	if name, gone, err := parentRetired(tx.Reader, a); err != nil {
 		return nil, err
 	} else if gone {
-		return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
+		return nil, failedPrecondition("%s's parent %s was retired: an asker, reviewer or researcher does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
 	}
 	if isAdopted(a) {
 		if a.Kind == agy.Kind {

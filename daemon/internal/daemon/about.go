@@ -57,7 +57,7 @@ func capAbout(s string) string { return capLine(s, maxAbout) }
 var markdownNoise = regexp.MustCompile("^(?:[#>]+\\s*)+|^[-*+]\\s+|\\*\\*|`")
 
 // directMarker is the protocol's marker a task may start with.
-var directMarker = regexp.MustCompile(`(?i)^(?:(?:direct task(?: \(no plan\)|\b)|question \(read-only\)|review \(read-only\))(?:\s*[:.-](?:\s+|$)|\s+|$)|task\s*[:.-](?:\s+|$))`)
+var directMarker = regexp.MustCompile(`(?i)^(?:(?:direct task(?: \(no plan\)|\b)|question \(read-only\)|review \(read-only\)|research \(read-only\))(?:\s*[:.-](?:\s+|$)|\s+|$)|task\s*[:.-](?:\s+|$))`)
 
 // headingOf is the text of a Markdown heading line, "" when the line is none.
 func headingOf(line string) string {
@@ -354,6 +354,15 @@ func spawnAbout(m *v1.SpawnAgentRequest, role v1.AgentRole, run *v1.Run) (string
 func askAbout(body string) string {
 	if t := taskAbout(body); t != "" {
 		return capAbout("Question: " + t)
+	}
+	return ""
+}
+
+// researchAbout is what a researcher is for: the research question's first line. The `Research: ` opening is
+// what the apps read to name the role (`backgroundLabel`): keep it as it is.
+func researchAbout(body string) string {
+	if t := taskAbout(body); t != "" {
+		return capAbout("Research: " + t)
 	}
 	return ""
 }

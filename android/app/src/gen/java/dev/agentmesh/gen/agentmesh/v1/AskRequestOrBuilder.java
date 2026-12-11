@@ -469,4 +469,15 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWhyBytes();
+
+  /**
+   * <pre>
+   * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+   * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+   * </pre>
+   *
+   * <code>bool research = 25 [json_name = "research"];</code>
+   * @return The research.
+   */
+  boolean getResearch();
 }

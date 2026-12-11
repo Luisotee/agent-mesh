@@ -31,7 +31,8 @@ import (
 func IsAgent(c v1.ActorClass) bool {
 	switch c {
 	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER,
-		v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
+		v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER,
+		v1.ActorClass_ACTOR_CLASS_RESEARCHER:
 		return true
 	}
 	return false
@@ -48,6 +49,8 @@ func ClassOf(role v1.AgentRole) v1.ActorClass {
 		return v1.ActorClass_ACTOR_CLASS_ASKER
 	case v1.AgentRole_AGENT_ROLE_REVIEWER:
 		return v1.ActorClass_ACTOR_CLASS_REVIEWER
+	case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		return v1.ActorClass_ACTOR_CLASS_RESEARCHER
 	}
 	return v1.ActorClass_ACTOR_CLASS_UNSPECIFIED
 }
@@ -59,7 +62,7 @@ func ClassOf(role v1.AgentRole) v1.ActorClass {
 // starts. Empty: the actor sees the run's events whole.
 func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 	switch actor.GetClass() {
-	case v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
+	case v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER, v1.ActorClass_ACTOR_CLASS_RESEARCHER:
 		return actor.Id
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
 		if a, err := d.store.Read(ctx).GetAgent(actor.Id); err != nil || d.freeModel(a.Kind, a.Model) {
@@ -775,7 +778,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			case to.Role == v1.AgentRole_AGENT_ROLE_ROOT:
 				return invalid("%s is a run's root: it has no plan phase to go back to", to.Name)
 			case adapter.ReadOnly(to.Role):
-				return invalid("%s is read-only (an asker or reviewer): it has no plan phase", to.Name)
+				return invalid("%s is read-only (an asker, reviewer or researcher): it has no plan phase", to.Name)
 			}
 		}
 		if direct {

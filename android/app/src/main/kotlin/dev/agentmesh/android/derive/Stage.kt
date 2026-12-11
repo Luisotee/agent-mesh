@@ -89,9 +89,9 @@ fun stageTab(stage: Stage?, f: StageFacts): Tab? = when (stage) {
     else -> null
 }
 
-/** The live reviewers and askers that work for an agent. */
+/** The live reviewers, askers and researchers that work for an agent. */
 fun helpersOf(a: Agent, agents: Collection<Agent>): List<Agent> = agents.filter {
-    (it.role == AgentRole.AGENT_ROLE_REVIEWER || it.role == AgentRole.AGENT_ROLE_ASKER) && it.parentId == a.id &&
+    (it.role == AgentRole.AGENT_ROLE_REVIEWER || it.role == AgentRole.AGENT_ROLE_ASKER || it.role == AgentRole.AGENT_ROLE_RESEARCHER) && it.parentId == a.id &&
         it.state != AgentState.AGENT_STATE_EXITED && it.state != AgentState.AGENT_STATE_RETIRED && it.state != AgentState.AGENT_STATE_IDLE
 }
 

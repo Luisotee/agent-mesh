@@ -17,6 +17,8 @@ enum AskKind {
   ASK_KIND_REVIEW = 2;
   // A question for peers (`mesh ask --peers`): one answers file, one message.
   ASK_KIND_PEERS = 3;
+  // Research on the run's own repo (`mesh ask --research`): one answers file, one message.
+  ASK_KIND_RESEARCH = 4;
 }
 
 enum AskStatus {
@@ -224,6 +226,9 @@ message AskRequest {
   // One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
   // decision. Optional: the daemon never refuses a named pick.
   string why = 24;
+  // Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+  // (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+  bool research = 25;
 }
 
 message AskResponse {
@@ -258,7 +263,7 @@ message RecordVerdictRequest {
   // Of the reviewer's blocking findings, how many you declined rather than fixed: at most disagree + other. Any
   // makes the PR's review outcome NEEDS YOU: the root settles it.
   int32 declined_blocking = 8;
-  // Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask <name> --body …`
+  // Instead of `pr` and `reviewer`: the asker or researcher, by name, whose answer to a plain question or research (`mesh ask <name> --body …`
   // or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
   // other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
   // `mesh cost` under the askers' own table.

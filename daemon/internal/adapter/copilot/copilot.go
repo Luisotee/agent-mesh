@@ -178,7 +178,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	// An asker or a reviewer can sit on a PR head nobody trusted. Copilot has no flag for the project's settings, hooks,
 	// MCP and LSP servers (checked live on 1.0.117): the flags drop what they can, and `readOnlyFiles` neutralizes the rest.
-	if adapter.ReadOnly(m.Role) {
+	if adapter.Fenced(m.Role) {
 		argv = append(argv, "--no-custom-instructions", "--no-experimental", "--no-bash-env")
 	}
 	argv = append(argv, "--session-id", sid)
@@ -192,7 +192,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		env[k] = v
 	}
 	var files []*adapterv1.WorktreeFile
-	if adapter.ReadOnly(m.Role) {
+	if adapter.Fenced(m.Role) {
 		files = readOnlyFiles(m.Cwd, m.Repo)
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, WorktreeFiles: files}), nil

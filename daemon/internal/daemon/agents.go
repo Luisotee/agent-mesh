@@ -1036,9 +1036,23 @@ func roleEnvName(r v1.AgentRole) string {
 		return "asker"
 	case v1.AgentRole_AGENT_ROLE_REVIEWER:
 		return "reviewer"
+	case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		return "researcher"
 	default:
 		return "worker"
 	}
+}
+
+// spawnAskerRole is the asker role a spawn runs as: the one named, or "researcher" for a researcher on the
+// role's defaults (so a later fallback reads `roles.researcher.<kind>`).
+func spawnAskerRole(m *v1.SpawnAgentRequest, role v1.AgentRole) string {
+	if m.AskerRole != "" {
+		return m.AskerRole
+	}
+	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		return "researcher"
+	}
+	return ""
 }
 
 // mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
@@ -1050,7 +1064,7 @@ func mayStart(c v1.ActorClass, role v1.AgentRole) bool {
 	case v1.ActorClass_ACTOR_CLASS_ROOT:
 		return role != v1.AgentRole_AGENT_ROLE_ROOT
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
-		return role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER
+		return adapter.ReadOnly(role)
 	}
 	return false
 }
@@ -1213,6 +1227,14 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if m.Security && role != v1.AgentRole_AGENT_ROLE_WORKER {
 		return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", role)
 	}
+	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		if m.Plan {
+			return nil, invalid("a researcher is read-only: it has no plan phase")
+		}
+		if strings.TrimSpace(m.Reviews) != "" {
+			return nil, invalid("a researcher reviews no PR: it researches the run's own repo")
+		}
+	}
 	// A root that starts a change worker says what it is for: the one line the user reads beside its name.
 	if actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && role == v1.AgentRole_AGENT_ROLE_WORKER && strings.TrimSpace(m.About) == "" {
 		return nil, invalid("say what the worker is for: --about \"<one line, up to %d characters>\"", maxAbout)
@@ -1321,6 +1343,37 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return connect.NewResponse(out), nil
 		}
 	}
+	// A researcher on the role's defaults: paid research-grade models (`roles.researcher.*`), resolved after the
+	// mutation-replay check so a retry never fails on a later quota change. A named tier or model takes the tier
+	// path below instead.
+	rolePicked, researcherEffort := false, ""
+	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
+		repoForPick := strings.TrimSpace(m.Repo)
+		if repoForPick == "" {
+			if root, err := d.runRoot(r, runID); err == nil && root != nil {
+				repoForPick = root.Repo
+			}
+		}
+		k, mo, e, err := d.askerChoice(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
+		if err != nil {
+			return nil, err
+		}
+		if m.Kind != "" && k != kind {
+			kind = k
+			if ad, err = d.rt.adapters.Get(kind); err != nil {
+				return nil, err
+			}
+			if m.Group != "" {
+				if groupDirs, groupMembers, err = d.groupLaunch(d.store.Read(ctx), m, kind); err != nil {
+					return nil, err
+				}
+			}
+		} else {
+			kind = k
+		}
+		m.Model, researcherEffort = mo, e
+		rolePicked = true
+	}
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
 		d.warmUsage(ctx, r, kind, agyResolveKey{model: m.Model, effort: m.Effort})
 	}
@@ -1355,6 +1408,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
 			}
 			effort = m.Effort
+		} else if rolePicked {
+			model, effort = m.Model, researcherEffort
 		} else if model, effort, err = d.pickIn(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
 			return nil, err
 		}
@@ -1429,6 +1484,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		return nil, err
 	}
 	launchArgs = append(launchArgs, groupDirs...)
+	launchArgs = withResearchBrowser(kind, role, launchArgs)
 	var addedTools []string
 	if hasProfile && len(profRow.Tools) > 0 {
 		if err := d.checkProfileTools(ctx, r, kind, role, profRow.Tools); err != nil {
@@ -1484,12 +1540,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	tier, profileField := spawnTier(m, profileTier, profileName)
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier,
-		Profile: profileField, AskerRole: m.AskerRole, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
+		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
-		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
+		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != "") && !(rolePicked && m.Effort == ""), Plain: m.Plain}
 	if m.Plan {
 		agent.Phase, agent.ExecTier, agent.ExecProfile = v1.AgentPhase_AGENT_PHASE_PLANNING, execTier, execProfile
 	}
@@ -1610,6 +1666,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			job, question = orDefault(m.AskerRole, "asker"), ""
 		case v1.AgentRole_AGENT_ROLE_REVIEWER:
 			job = "reviewer"
+		case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+			job = "researcher"
 		}
 		if k, mo, e, why := d.defaultFor(ctx, d.store.Read(ctx), job, question, tier, "", runID, top); k != "" {
 			resp.DefaultKind, resp.DefaultModel, resp.DefaultEffort, resp.DefaultReason = k, mo, e, why
@@ -1734,7 +1792,7 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
 	}
-	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
+	// A fenced agent's worktree has the PR head's config that runs code set aside before the files are written, a
 	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own. A peer's
 	// checkout is fenced the same way with a record of the checkout's, as its askers share it (peer_fences.go).
 	// An agy agent's guidance and daemon-plugin skills are written in its mesh worktree (agyGuidanceFiles,
@@ -1743,18 +1801,18 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
 	if peerFenced(a) {
 		if err := d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, files); err != nil {
-			return "", err // a read-only agent never starts unfenced
+			return "", err // a fenced agent never starts unfenced
 		}
 		files = nil // written under the checkout's fence lock
 	} else {
 		if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
 			var err error
-			if adapter.ReadOnly(a.Role) {
+			if adapter.Fenced(a.Role) {
 				err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
 			} else {
 				err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
 			}
-			if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
+			if err != nil && adapter.Fenced(a.Role) { // a fenced agent never starts unfenced
 				return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
 			} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
 				d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
@@ -1762,7 +1820,7 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		}
 		files = append(files, d.agySkillFiles(ctx, a)...)
 	}
-	if a.Kind == agy.Kind && !adapter.ReadOnly(a.Role) && a.Worktree != "" {
+	if a.Kind == agy.Kind && !adapter.Fenced(a.Role) && a.Worktree != "" {
 		hasMCP := false
 		for _, f := range plan.WorktreeFiles {
 			if filepath.ToSlash(filepath.Clean(f.Path)) == ".agents/mcp_config.json" {

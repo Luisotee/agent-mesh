@@ -39,6 +39,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
         ACTOR_CLASS_HOST,
@@ -63,6 +64,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -71,7 +73,7 @@ service MeshService {
   }
 
   // Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
-  // worker only read-only agents (askers, reviewers).
+  // worker only read-only agents (askers, reviewers, researchers).
   rpc SpawnAgent(SpawnAgentRequest) returns (SpawnAgentResponse) {
     option (action) = {
       actors: [
@@ -92,6 +94,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -107,6 +110,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -252,6 +256,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -326,6 +331,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE
       ]
       write: true
@@ -433,7 +439,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
-        ACTOR_CLASS_REVIEWER
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER
       ]
       write: true
       cli: "inbox"
@@ -510,6 +517,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -527,6 +535,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -581,6 +590,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -638,6 +648,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -685,6 +696,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -700,7 +712,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
-        ACTOR_CLASS_REVIEWER
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER
       ]
       write: true
       summary: "Report a CLI hook (used by the hook command)"
@@ -1128,6 +1141,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -1258,6 +1272,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -1275,6 +1290,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -1631,6 +1647,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE,
         ACTOR_CLASS_HOST
@@ -1699,6 +1716,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE
       ]
       cli: "bug-search"
@@ -1716,6 +1734,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE
       ]
       write: true
@@ -2060,6 +2079,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2077,6 +2097,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2107,6 +2128,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2115,7 +2137,7 @@ service MeshService {
     };
   }
 
-  // What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+  // What the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend): the same
   // resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
   // before choosing by merit (`mesh route`).
   rpc RouteModel(RouteModelRequest) returns (RouteModelResponse) {
@@ -2125,11 +2147,12 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
       cli: "route"
-      summary: "Show what the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend)"
+      summary: "Show what the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend)"
     };
   }
 
@@ -2141,6 +2164,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2158,6 +2182,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2175,6 +2200,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE
       ]
       write: true
@@ -2191,7 +2217,8 @@ service MeshService {
         ACTOR_CLASS_ROOT,
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
-        ACTOR_CLASS_REVIEWER
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER
       ]
       summary: "Ask the agent's parent to answer a permission prompt (from its hook)"
     };
@@ -2233,6 +2260,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2262,6 +2290,7 @@ service MeshService {
         ACTOR_CLASS_WORKER,
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
@@ -2749,7 +2778,7 @@ message SpawnAgentRequest {
   // One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
   // decision. Optional: the daemon never refuses a named pick.
   string why = 25;
-  // The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+  // The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
   // reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
   string asker_role = 26;
   // How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.

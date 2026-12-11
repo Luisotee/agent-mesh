@@ -22,13 +22,14 @@ import (
 const browserServer = "browser"
 
 // browserWanted is whether the launch asks for the user's browser: agy or OpenCode with `--chrome`, on a role
-// that may drive it. Read-only agents (askers, reviewers) inherit the host's launch args but get no browser: an
-// untrusted PR head must not drive the user's logged-in browser.
+// that may drive it. Fenced agents (askers, reviewers) inherit the host's launch args but get no browser: an
+// untrusted PR head must not drive the user's logged-in browser. A researcher runs on the run's own repo and may
+// drive it.
 func browserWanted(kind string, role v1.AgentRole, args []string) bool {
 	if kind != "agy" && kind != "opencode" {
 		return false
 	}
-	if adapter.ReadOnly(role) {
+	if adapter.Fenced(role) {
 		return false
 	}
 	for _, a := range args {
@@ -39,12 +40,29 @@ func browserWanted(kind string, role v1.AgentRole, args []string) bool {
 	return false
 }
 
+// withResearchBrowser starts a researcher with the user's browser: `--chrome` (deduped) when the kind is claude,
+// agy or opencode. A researcher runs on the run's own repo, so unlike an asker or reviewer it may drive the user's
+// logged-in browser. Other roles pass through unchanged.
+func withResearchBrowser(kind string, role v1.AgentRole, args []string) []string {
+	if role != v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		return args
+	}
+	if kind != "claude" && kind != "agy" && kind != "opencode" {
+		return args
+	}
+	for _, a := range args {
+		if a == "--chrome" {
+			return args
+		}
+	}
+	return append(append([]string(nil), args...), "--chrome")
+}
+
 // stripChrome drops the mesh `--chrome` flag before argv. agy and OpenCode have no such flag, so it is always
-// dropped for them; for any other CLI it is dropped when the role is read-only (a Claude asker or reviewer must not
-// drive the user's browser either). Read-only roles are stripped too, so the flag never reaches a CLI that would
-// refuse it.
+// dropped for them; for any other CLI it is dropped when the role is fenced (a Claude asker or reviewer must not
+// drive the user's browser either). A researcher on Claude keeps native `--chrome`.
 func stripChrome(kind string, role v1.AgentRole, args []string) []string {
-	if kind != "agy" && kind != "opencode" && !adapter.ReadOnly(role) {
+	if kind != "agy" && kind != "opencode" && !adapter.Fenced(role) {
 		return args
 	}
 	out := make([]string, 0, len(args))

@@ -20,6 +20,7 @@ import (
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -73,7 +74,7 @@ func (d *Daemon) retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (
 // has no use once it is gone, and a peer asker was for its answer. (A plain asker may carry on a conversation with a
 // parent that is resumed, so it stays; it is still never revived once that parent is retired, see parentRetired.)
 func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
-	if parent.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || parent.Role == v1.AgentRole_AGENT_ROLE_ASKER {
+	if adapter.ReadOnly(parent.Role) {
 		return nil, nil
 	}
 	all, err := r.ListAgents(parent.RunId)
@@ -365,6 +366,9 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			continue
 		}
 		after := afterWork
+		// A researcher keeps the worker idle timers (`idle_retire`, `idle_retire.waiting`): research sessions
+		// routinely involve a multi-minute read by the user followed by follow-up questions, so the 15-second
+		// reviewer/asker retire (`idle_retire.review`) would drop a warm conversation and its prompt cache.
 		switch {
 		case waiting:
 			if afterWaiting <= 0 || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER ||

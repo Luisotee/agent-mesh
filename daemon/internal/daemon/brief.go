@@ -433,6 +433,7 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 	rows := []row{
 		{"asker", "asker", "", ""},
 		{"understand", "understand", "", ""},
+		{"researcher", "researcher", "", ""},
 		{"reviewer, small PR", "reviewer", "", "small"},
 		{"reviewer, large PR", "reviewer", "", "large"},
 	}
@@ -595,7 +596,7 @@ func (d *Daemon) reviewerRecord(r store.Reader) []string {
 			continue
 		}
 		for _, ask := range asks {
-			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION { // an answer's verdicts are not how a reviewer model reviews (`mesh cost` shows them apart)
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION || ask.Kind == v1.AskKind_ASK_KIND_RESEARCH { // an answer's verdicts are not how a reviewer model reviews (`mesh cost` shows them apart)
 				continue
 			}
 			if ask.Security { // its verdicts judge a security review, not an ordinary one: not how a reviewer model reviews

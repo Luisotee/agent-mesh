@@ -282,6 +282,8 @@ func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
 	case v1.AgentRole_AGENT_ROLE_REVIEWER:
 	case v1.AgentRole_AGENT_ROLE_ASKER:
 		want = v1.AskKind_ASK_KIND_QUESTION
+	case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		want = v1.AskKind_ASK_KIND_RESEARCH
 	default:
 		return nil
 	}

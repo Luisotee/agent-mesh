@@ -9,6 +9,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -80,7 +81,7 @@ func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	}
 	task = strings.TrimSpace(task)
 	switch {
-	case isReadOnlyTask(task):
+	case adapter.ReadOnly(a.Role) || isReadOnlyTask(task):
 		return "a read-only task: change nothing, and report one `done` with the answer"
 	case isDirectTask(task):
 		return "a direct task (no plan review by your parent): make the change, verify it, open the PR, run the `self-review` skill on it, report `done`"
@@ -123,7 +124,14 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 	line := fmt.Sprintf("agent-mesh reminder (%s): you are %s, a %s in run %s, and your parent is %s. Run dir: %s.", source, a.Name,
 		strings.ToLower(strings.TrimPrefix(a.Role.String(), "AGENT_ROLE_")), a.RunId, parent, dir)
 	if share := d.rt.cfg.Share; filepath.IsAbs(share) {
+		card := "PROTOCOL.md"
+		if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+			card = "RESEARCHER.md"
+		}
 		line += " Protocol: " + filepath.Join(share, "protocol", "PROTOCOL.md") + "."
+		if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+			line += " Card: " + filepath.Join(share, "protocol", card) + "."
+		}
 	}
 	lines := []string{line}
 	task, answer, err := currentTask(r, a)

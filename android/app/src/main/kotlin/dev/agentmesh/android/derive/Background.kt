@@ -12,7 +12,7 @@ private val relayStep = Regex("^Relay step (\\d+) of #")
 private val reviewOf = Regex("^(?:Security review|Relay step \\d+|Review) of (#\\d+)(, a later round)?")
 
 /**
- * What a background agent is, in words: Asker, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of a
+ * What a background agent is, in words: Asker, Researcher, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of a
  * reviewer's `about` ("Security review of #N", "Relay step K of #N": `reviewAbout` in `about.go`), so the label reads that opening
  * only, never free text. The desktop's `backgroundLabel`.
  */
@@ -22,17 +22,18 @@ fun backgroundLabel(a: Agent): String = when (a.role) {
         else -> relayStep.find(a.about)?.let { "Relay step ${it.groupValues[1]}" } ?: "Reviewer"
     }
     AgentRole.AGENT_ROLE_ASKER -> "Asker"
+    AgentRole.AGENT_ROLE_RESEARCHER -> "Researcher"
     else -> "Agent"
 }
 
-/** What a background agent works on, where its `about` says: "PR #522" for a reviewer, the question for an asker. */
+/** What a background agent works on, where its `about` says: "PR #522" for a reviewer, the question for an asker, the research topic for a researcher. */
 fun backgroundSubject(a: Agent): String {
     val about = a.about.trim()
     if (a.role == AgentRole.AGENT_ROLE_REVIEWER) {
         val m = reviewOf.find(about) ?: return about
         return "PR ${m.groupValues[1]}${m.groupValues[2]}"
     }
-    return about.removePrefix("Question: ")
+    return about.removePrefix("Question: ").removePrefix("Research: ")
 }
 
 /** The live background agents of one run, newest first (a finished or stopped one rests; an idle one shows only while something waits on it, or while it is the open agent). */

@@ -186,6 +186,25 @@ func askSlug(body string) string {
 	}
 }
 
+// researchPrefix is a fresh researcher's task text: read-only research on the run's own repo, with the browser,
+// reporting as a structured file under `$(mesh dir)/reports/`.
+const researchPrefix = "Research (read-only): research this on the run's own repo. Change no files, make no commits, push nothing and send no plan; " +
+	"write your structured findings to `$(mesh dir)/reports/<your-name>.md` (Verdict first, then comparison/findings, verified vs unverified, sources with versions and dates), " +
+	"and reply with one `done` that holds the verdict and the report path, or `failed`."
+
+// researchSlug names a fresh researcher: "research" and the words of the body, cut to 20 characters.
+func researchSlug(body string) string {
+	w := strings.Trim(nonWord.ReplaceAllString(strings.ToLower(body), "-"), "-")
+	if w == "" {
+		return "research"
+	}
+	if s := "research-" + w; len(s) > 20 {
+		return strings.Trim(s[:20], "-")
+	} else {
+		return s
+	}
+}
+
 // freeSlug is slug, or slug-2, slug-3 … when an agent of that name is already in the run.
 func (d *Daemon) freeSlug(r store.Reader, runID, repoTop, slug string) (string, error) {
 	base := filepath.Base(repoTop)

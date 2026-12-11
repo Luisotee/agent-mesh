@@ -201,7 +201,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	}
 	cfg["agents"] = map[string]any{agentName: agentCfg}
 
-	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.ReadOnly(m.Role))
+	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.Fenced(m.Role))
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +359,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		argv = append(argv, m.ExtraArgs...)
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env}), nil
 	}
-	if adapter.ReadOnly(m.Role) {
+	if adapter.Fenced(m.Role) {
 		// A PR head nobody trusted: its `opencode.json` and `.opencode/` can name a plugin, an MCP server or a command that
 		// runs code (the daemon blanks the files, `readOnlyFiles`, and quarantines `.opencode/`; these two variables are
 		// V2's own switches for the project's config and the `.claude` skills it reads).

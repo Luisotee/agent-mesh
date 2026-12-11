@@ -98,7 +98,7 @@ public interface RecordVerdictRequestOrBuilder extends
 
   /**
    * <pre>
-   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * Instead of `pr` and `reviewer`: the asker or researcher, by name, whose answer to a plain question or research (`mesh ask &lt;name&gt; --body …`
    * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
    * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
    * `mesh cost` under the askers' own table.
@@ -110,7 +110,7 @@ public interface RecordVerdictRequestOrBuilder extends
   java.lang.String getAsk();
   /**
    * <pre>
-   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * Instead of `pr` and `reviewer`: the asker or researcher, by name, whose answer to a plain question or research (`mesh ask &lt;name&gt; --body …`
    * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
    * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
    * `mesh cost` under the askers' own table.

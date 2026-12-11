@@ -1529,7 +1529,7 @@ export const ResolveModelResponseSchema: GenMessage<ResolveModelResponse> = /*@_
  */
 export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   /**
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    *
    * @generated from field: string job = 1;
    */

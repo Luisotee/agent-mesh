@@ -167,7 +167,7 @@ func holdsNothing(a *v1.Agent) bool { return adapter.ReadOnly(a.Role) && !a.Peer
 func (d *Daemon) archivable(ctx context.Context, a *v1.Agent) error {
 	switch {
 	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT && !holdsNothing(a):
-		return failedPrecondition("%s is not a worker, a root, an asker or a reviewer: only their worktrees are archived", a.Name)
+		return failedPrecondition("%s is not a worker, a root, an asker, a reviewer or a researcher: only their worktrees are archived", a.Name)
 	case !d.ownWorktree(a):
 		return failedPrecondition("%s has no worktree of the daemon's to archive", a.Name)
 	case a.Archived:

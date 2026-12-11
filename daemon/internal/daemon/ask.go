@@ -57,6 +57,30 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		}
 	}
 	body := strings.TrimSpace(m.Body)
+	if m.Research {
+		// Research runs on the caller's repo by default (an agent's own; a root names one): resolved before the
+		// empty-repo refusal below, via the caller's own record (a root has no self worker).
+		if m.Review != "" || m.Peers != "" || m.Agent != "" || m.Relay || m.Security || m.Reviewers != "" || m.Since != "" || m.Size != "" || m.Continue || m.Question != "" {
+			return nil, invalid("research is a fresh researcher on the run's own repo: no review, peers, agent, relay, security, reviewers, since, size, continue or question")
+		}
+		if m.Profile != "" && (m.Tier != "" || m.Model != "" || m.Kind != "" || m.Effort != "") {
+			return nil, invalid("research with a profile names no tier, kind, model or effort: the profile picks the CLI")
+		}
+		if strings.TrimSpace(m.Repo) == "" {
+			r := d.store.Read(ctx)
+			if ag, err := r.GetAgent(actor.Id); err == nil && ag != nil && strings.TrimSpace(ag.Repo) != "" {
+				m = proto.Clone(m).(*v1.AskRequest)
+				m.Repo = ag.Repo
+			}
+		}
+		if strings.TrimSpace(m.Repo) == "" {
+			return nil, invalid("research needs a repo: --repo <repo> (an agent's own is the default)")
+		}
+		if body == "" {
+			return nil, invalid("no research question given (--body)")
+		}
+		return d.askFresh(ctx, m, body, true)
+	}
 	if m.Review != "" && m.Agent == "" && m.Peers == "" {
 		// A review's defaults: a worker naming no repo means its own (a root must name one), and a review with no
 		// tier runs on the size's.
@@ -121,7 +145,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		if body == "" {
 			return nil, invalid("no question given (--body)")
 		}
-		return d.askFresh(ctx, m, body)
+		return d.askFresh(ctx, m, body, false)
 	}
 	if m.Security {
 		return d.reviewSecurity(ctx, actor, m, body)
@@ -193,8 +217,9 @@ func topOf(ctx context.Context, repo string) (string, error) {
 	return top, nil
 }
 
-// askFresh starts an asker with a read-only question. Its own `done` is the answer: no collecting.
-func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+// askFresh starts an asker (or, with research, a researcher) with a read-only question. Its own `done` is the
+// answer: no collecting.
+func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, research bool) (*connect.Response[v1.AskResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	top, err := d.repoTop(ctx, m.Repo)
 	if err != nil {
@@ -203,15 +228,27 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	meta := subMeta(m.Meta, "spawn")
 	slug := m.Slug
 	if slug == "" {
-		slug = askSlug(body)
+		if research {
+			slug = researchSlug(body)
+		} else {
+			slug = askSlug(body)
+		}
 	}
 	mcpNames, _, err := parseMCPArg(m.Mcp)
 	if err != nil {
 		return nil, err
 	}
 	// A question that names no tier, model or profile runs on the asker role (`roles.asker.*`), on the CLI named
-	// if any (the user's MCP servers are Claude's).
+	// if any (the user's MCP servers are Claude's); research runs on `roles.researcher.*`.
 	kind, model, effort := m.Kind, m.Model, m.Effort
+	roleForPick := askerRole(m.Question)
+	roleLabel := "an asker in " + top
+	taskPrefix := askPrefix
+	if research {
+		roleForPick = "researcher"
+		roleLabel = "a researcher in " + top
+		taskPrefix = researchPrefix
+	}
 	if m.Profile != "" {
 		row, err := d.pickProfile(d.store.Read(ctx), m.Kind, m.Profile)
 		if err != nil {
@@ -234,7 +271,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 			if only == "" && len(mcpNames) > 0 {
 				only = "claude"
 			}
-			if kind, model, effort, err = d.askerChoice(ctx, r, askerRole(m.Question), actor.RunId, top, only, m.Effort, "an asker in "+top, nil); err != nil {
+			if kind, model, effort, err = d.askerChoice(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil); err != nil {
 				return nil, err
 			}
 		}
@@ -242,21 +279,27 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 		if slug, err = d.freeSlug(r, actor.RunId, top, slug); err != nil {
 			return nil, err
 		}
-		if err := d.ReserveGuard(ctx, r, actor.RunId, orClaude(kind), model, effort, "an asker in "+top, false); err != nil {
+		if err := d.ReserveGuard(ctx, r, actor.RunId, orClaude(kind), model, effort, roleLabel, false); err != nil {
 			return nil, err
 		}
 	}
+	agentRole := v1.AgentRole_AGENT_ROLE_ASKER
+	about := askAbout(body)
+	if research {
+		agentRole = v1.AgentRole_AGENT_ROLE_RESEARCHER
+		about = researchAbout(body)
+	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_ASKER, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		AskerRole: askerRole(m.Question),
-		Task:      askPrefix + "\n\n" + body, Mcp: mcpNames, About: askAbout(body)}))
+		Role: agentRole, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
+		AskerRole: roleForPick,
+		Task:      taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
 	if err != nil {
 		return nil, err
 	}
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
-	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh")
+	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh", research)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
-		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), askerRole(m.Question), "", "", "", actor.RunId, top)
+		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), roleForPick, "", "", "", actor.RunId, top)
 	}
 	if m.Why != "" && fresh {
 		d.recordModelWhy(ctx, actor, res.Msg.Agent, m.Why)
@@ -264,14 +307,18 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	return connect.NewResponse(out), nil
 }
 
-// storeQuestion keeps a plain question as an ask (kind question, no PR), so its answer can be judged
+// storeQuestion keeps a plain question (or research) as an ask (kind question or research, no PR), so its answer can be judged
 // (`mesh verdict --ask <asker>`): the record is as a single reviewer's, finished at once with its one member pending
 // until the asker's `done` comes to the caller (`recordSingleAnswer`). It is best effort: a question that could not be
 // recorded is still asked, only its answer can't be judged, and the response carries no ask.
-func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, ag *v1.Agent, how string) *v1.Ask {
+func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, ag *v1.Agent, how string, research bool) *v1.Ask {
 	now := d.now()
+	kind := v1.AskKind_ASK_KIND_QUESTION
+	if research || ag.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		kind = v1.AskKind_ASK_KIND_RESEARCH
+	}
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
-		Kind: v1.AskKind_ASK_KIND_QUESTION, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body,
+		Kind: kind, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body,
 		CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
 		Members: []*v1.AskMember{{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: how, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING,
 			Line: "asked alone: its `done` comes to you directly", Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort}}}
@@ -344,8 +391,14 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		return nil, denied("%s is not yours to ask: an agent asks its own children", a.Name)
 	}
 	task := askPrefix + "\n\n" + body
+	if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		task = researchPrefix + "\n\n" + body
+	}
 	switch {
 	case m.Review != "":
+		if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+			return nil, invalid("a researcher researches the run's own repo: it reviews no PR")
+		}
 		if d.selfWorker(r, actor) != nil {
 			return nil, invalid("a worker's re-review is a round: `mesh ask --review <PR> --size <size> --reviewers auto` asks the earlier reviewers again, and counts against the ceiling")
 		}
@@ -384,7 +437,7 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		if res.Msg.Resumed != nil {
 			how = "resumed"
 		}
-		out.Ask = d.storeQuestion(ctx, actor, m, body, a, how)
+		out.Ask = d.storeQuestion(ctx, actor, m, body, a, how, a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER)
 	}
 	if cur, err := d.getAgent(d.store.Read(ctx), a.Id); err == nil {
 		out.Agents = []*v1.Agent{d.view(cur)}
@@ -1176,7 +1229,7 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 	m := req.Msg
 	if m.Ask != "" {
 		if m.Pr != "" || m.Reviewer != "" {
-			return nil, invalid("--ask judges an asker's answer to a plain question: leave --pr and --reviewer out")
+			return nil, invalid("--ask judges an asker or researcher answer to a plain question or research: leave --pr and --reviewer out")
 		}
 		if m.Blocking > 0 || m.DeclinedBlocking > 0 {
 			return nil, invalid("blocking findings are a review's: an answer's verdict is agree, other and disagree")
@@ -1208,12 +1261,14 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 			return err
 		}
 		wantKind, who := v1.AskKind_ASK_KIND_REVIEW, m.Reviewer
+		wantResearch := false
 		if m.Ask != "" {
 			wantKind, who = v1.AskKind_ASK_KIND_QUESTION, m.Ask
+			wantResearch = true
 		}
 		for i := len(asks) - 1; i >= 0; i-- {
 			ask := asks[i]
-			if ask.Kind != wantKind {
+			if ask.Kind != wantKind && !(wantResearch && ask.Kind == v1.AskKind_ASK_KIND_RESEARCH) {
 				continue
 			}
 			// A worker judges the rounds it asked, and never overrules the root's or a user's verdict.

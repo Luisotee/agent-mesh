@@ -35,7 +35,7 @@ public  final class RouteModelRequest extends
   private java.lang.String job_;
   /**
    * <pre>
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -47,7 +47,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -60,7 +60,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -74,7 +74,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -85,7 +85,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -750,7 +750,7 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
-     * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -762,7 +762,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -775,7 +775,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -790,7 +790,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -803,7 +803,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>

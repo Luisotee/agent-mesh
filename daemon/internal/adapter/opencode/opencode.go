@@ -878,7 +878,7 @@ var readOnlyBash = func() []orderedKV {
 		git = append(git, "git "+sub+" *", "git --no-pager "+sub+" *")
 	}
 	add("allow", git...)
-	add("allow", "gh pr view *", "gh pr diff *", "gh pr checks *", "gh pr list *")
+	add("allow", "gh pr view *", "gh pr diff *", "gh pr checks *", "gh pr list *", "gh issue view *", "gh issue list *", "gh repo view *", "gh release list *", "gh release view *", "gh search *")
 	add("allow", "ls *", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "find *", "jq *", "awk *", "cut *", "tr *",
 		"sort *", "diff *", "echo *", "printf *", "pwd", "stat *", "file *", "which *", "basename *", "dirname *",
 		"realpath *", "test *", "[ *")
@@ -1089,7 +1089,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	cfg := map[string]any{"agent": map[string]any{agentName: agentCfg}}
 	// Workers and planners read the repo's main checkout (their worktree's source, and where the user's untracked
 	// work is); its edits stay denied. A read-only role keeps the fence at everything outside.
-	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.ReadOnly(m.Role))
+	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.Fenced(m.Role))
 	if err != nil {
 		return nil, err
 	}
@@ -1253,7 +1253,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		argv = append(argv, m.ExtraArgs...)
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env}), nil
 	}
-	if adapter.ReadOnly(m.Role) {
+	if adapter.Fenced(m.Role) {
 		// An asker or a reviewer can sit on a PR head nobody trusted: its `opencode.json` and `.opencode/` can name
 		// a plugin, an MCP server, a formatter or a command that runs code, and set permissions. 1.19.6 drops all
 		// of the project's config under this variable (`opencode debug config`: plugin, mcp, command, formatter and
@@ -1302,7 +1302,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 // `@opencode/v2/Config` still imports the plugins of those files and of `.opencode/` (checked live, also with
 // OPENCODE_PURE=1). The daemon quarantines `.opencode/` itself (`applyReadOnlyFences`), as a directory is no file.
 func readOnlyFiles(m *adapterv1.PlanLaunchRequest) []*adapterv1.WorktreeFile {
-	if !adapter.ReadOnly(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo) {
+	if !adapter.Fenced(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo) {
 		return nil
 	}
 	var files []*adapterv1.WorktreeFile

@@ -498,7 +498,7 @@ type MeshServiceClient interface {
 	StartRun(context.Context, *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
 	// Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
-	// worker only read-only agents (askers, reviewers).
+	// worker only read-only agents (askers, reviewers, researchers).
 	SpawnAgent(context.Context, *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error)
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	GetAgent(context.Context, *connect.Request[v1.GetAgentRequest]) (*connect.Response[v1.GetAgentResponse], error)
@@ -956,7 +956,7 @@ type MeshServiceClient interface {
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
 	// standing (held at a limit, at the quota reserve). The same pick a spawn makes; it starts nothing.
 	ResolveModel(context.Context, *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error)
-	// What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+	// What the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend): the same
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
@@ -3188,7 +3188,7 @@ type MeshServiceHandler interface {
 	StartRun(context.Context, *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
 	// Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
-	// worker only read-only agents (askers, reviewers).
+	// worker only read-only agents (askers, reviewers, researchers).
 	SpawnAgent(context.Context, *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error)
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	GetAgent(context.Context, *connect.Request[v1.GetAgentRequest]) (*connect.Response[v1.GetAgentResponse], error)
@@ -3646,7 +3646,7 @@ type MeshServiceHandler interface {
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
 	// standing (held at a limit, at the quota reserve). The same pick a spawn makes; it starts nothing.
 	ResolveModel(context.Context, *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error)
-	// What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+	// What the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend): the same
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)

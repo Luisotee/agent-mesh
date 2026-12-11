@@ -228,7 +228,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 	}
 	reviewers := map[string][]*v1.Agent{} // the live reviewers and askers, by the agent they work for
 	for _, ra := range agents {
-		if (ra.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || ra.Role == v1.AgentRole_AGENT_ROLE_ASKER) && ra.ParentId != "" &&
+		if (ra.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || ra.Role == v1.AgentRole_AGENT_ROLE_ASKER || ra.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER) && ra.ParentId != "" &&
 			ra.State != v1.AgentState_AGENT_STATE_EXITED && ra.State != v1.AgentState_AGENT_STATE_RETIRED && ra.State != v1.AgentState_AGENT_STATE_IDLE {
 			reviewers[ra.ParentId] = append(reviewers[ra.ParentId], ra)
 		}

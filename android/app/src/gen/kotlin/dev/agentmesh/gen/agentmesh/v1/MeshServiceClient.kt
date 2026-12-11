@@ -59,7 +59,7 @@ public class MeshServiceClient(
 
   /**
    *  Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
-   *  worker only read-only agents (askers, reviewers).
+   *  worker only read-only agents (askers, reviewers, researchers).
    */
   override suspend fun spawnAgent(request: SpawnAgentRequest, headers: Headers): ResponseMessage<SpawnAgentResponse> = client.unary(
     request,
@@ -2547,7 +2547,7 @@ public class MeshServiceClient(
 
 
   /**
-   *  What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+   *  What the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend): the same
    *  resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
    *  before choosing by merit (`mesh route`).
    */

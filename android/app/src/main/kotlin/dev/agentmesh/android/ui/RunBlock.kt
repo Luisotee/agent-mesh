@@ -359,6 +359,7 @@ private fun roleColor(role: String): Color = when (role) {
     "root" -> MaterialTheme.colorScheme.primary
     "worker" -> stateColors.done
     "reviewer" -> stateColors.needs
+    "researcher" -> stateColors.working
     "asker" -> MaterialTheme.colorScheme.tertiary
     "peer" -> MaterialTheme.colorScheme.onSurfaceVariant
     else -> MaterialTheme.colorScheme.outline

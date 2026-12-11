@@ -93,13 +93,21 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		why = append(why, k+": "+lineOf(rerr.Error()))
 	}
 	if only != "" {
-		return "", "", "", invalid("no %s asker can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, strings.Join(why, "; "), role, only)
+		return "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(why, "; "), role, only)
 	}
 	budget := ""
 	if lean == modeBudget {
 		budget = " in budget mode (`mesh mode`)"
 	}
-	return "", "", "", invalid("no CLI of `roles.%s.kinds` can take an asker now%s (%s): name --tier or --model (or --kind) to choose another", role, budget, strings.Join(why, "; "))
+	return "", "", "", invalid("no CLI of `roles.%s.kinds` can take a %s now%s (%s): name --tier or --model (or --kind) to choose another", role, roleNoun(role), budget, strings.Join(why, "; "))
+}
+
+// roleNoun is the role's name in an error: a researcher, else an asker.
+func roleNoun(role string) string {
+	if role == "researcher" {
+		return "researcher"
+	}
+	return "asker"
 }
 
 // modelsWithQuota are the models of the chain, in order, with no hold on them and, for agy, under its quota reserve:

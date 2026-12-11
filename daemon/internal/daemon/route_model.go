@@ -16,7 +16,7 @@ import (
 // routeJobs are the jobs `mesh route` previews: the choices a caller would otherwise ask the daemon for. The asker
 // and understand roles, a reviewer slot, and a builder by tier, with the frontend and backend shorthands the mode
 // guidance uses.
-var routeJobs = map[string]bool{"asker": true, "understand": true, "reviewer": true, "worker": true, "frontend": true, "backend": true}
+var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher": true, "reviewer": true, "worker": true, "frontend": true, "backend": true}
 
 // RouteModel (`mesh route`) reports the model a job would run on now, without spawning: it calls the same
 // resolvers the spawn would (`askerChoiceIn`, `pickReviewers`, `pick`, `tierChain`), so preview and spawn cannot
@@ -28,7 +28,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		job = "worker"
 	}
 	if !routeJobs[job] {
-		return nil, invalid("job %q: asker, understand, reviewer, worker, frontend or backend", m.Job)
+		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend or backend", m.Job)
 	}
 	if m.Mode != "" && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
@@ -93,7 +93,7 @@ type routePick struct {
 
 func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo, lean string) (routePick, error) {
 	switch job {
-	case "asker", "understand":
+	case "asker", "understand", "researcher":
 		role := job
 		if m.Question != "" {
 			role = askerRole(m.Question)

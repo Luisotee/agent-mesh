@@ -39,6 +39,14 @@ public enum AskKind
    * <code>ASK_KIND_PEERS = 3;</code>
    */
   ASK_KIND_PEERS(3),
+  /**
+   * <pre>
+   * Research on the run's own repo (`mesh ask --research`): one answers file, one message.
+   * </pre>
+   *
+   * <code>ASK_KIND_RESEARCH = 4;</code>
+   */
+  ASK_KIND_RESEARCH(4),
   UNRECOGNIZED(-1),
   ;
 
@@ -70,6 +78,14 @@ public enum AskKind
    * <code>ASK_KIND_PEERS = 3;</code>
    */
   public static final int ASK_KIND_PEERS_VALUE = 3;
+  /**
+   * <pre>
+   * Research on the run's own repo (`mesh ask --research`): one answers file, one message.
+   * </pre>
+   *
+   * <code>ASK_KIND_RESEARCH = 4;</code>
+   */
+  public static final int ASK_KIND_RESEARCH_VALUE = 4;
 
 
   @java.lang.Override
@@ -96,6 +112,7 @@ public enum AskKind
       case 1: return ASK_KIND_QUESTION;
       case 2: return ASK_KIND_REVIEW;
       case 3: return ASK_KIND_PEERS;
+      case 4: return ASK_KIND_RESEARCH;
       default: return null;
     }
   }

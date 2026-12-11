@@ -338,7 +338,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			extra["enabledPlugins"] = merged
 		}
 	}
-	if ReadOnly(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) { // never the user's own checkout: its rules are trusted
+	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) { // never the user's own checkout: its rules are trusted
 		if ex := claudeMdExcludes(m.Cwd, m.Repo); len(ex) > 0 {
 			extra["claudeMdExcludes"] = ex
 		}
@@ -393,7 +393,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		argv = append(append(argv, "--disallowedTools"), rules...)
 	}
 	argv = append(argv, LeanArgs(m.Lean)...)
-	if ReadOnly(m.Role) {
+	if adapter.Fenced(m.Role) {
 		// An asker or a reviewer can sit on a PR head nobody trusted: its `.claude/settings.json` hooks, its project
 		// settings and its `.mcp.json` servers must not run. `user` loads only the user's own settings; the mesh's
 		// hooks and statusLine (`--settings`) and its plugin (`--plugin-dir`) are not settings sources and stay.
