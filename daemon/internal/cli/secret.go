@@ -13,6 +13,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"golang.org/x/term"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
@@ -55,6 +57,26 @@ func helpOfSecretHand(args []string) []string {
 		return []string{args[0], "-h"}
 	}
 	return nil
+}
+
+// fillSecretRequestDir defaults `mesh secret request` without --dir to the caller's working directory, the
+// directory `mesh secret run` from there will send, so the grant matches the run. An explicit --dir (even empty,
+// for the scratch directory) or a --json dir is left alone.
+func fillSecretRequestDir(env Env, req proto.Message, given map[protoreflect.FieldNumber]bool) {
+	m := req.ProtoReflect()
+	dirF := m.Descriptor().Fields().ByName("dir")
+	if dirF == nil || given[dirF.Number()] || m.Get(dirF).String() != "" {
+		return
+	}
+	getwd := env.Getwd
+	if getwd == nil {
+		getwd = os.Getwd
+	}
+	wd, err := getwd()
+	if err != nil || strings.TrimSpace(wd) == "" {
+		return
+	}
+	m.Set(dirF, protoreflect.ValueOfString(filepath.Clean(wd)))
 }
 
 // readHidden reads a value: with no echo from a terminal, else all of stdin.

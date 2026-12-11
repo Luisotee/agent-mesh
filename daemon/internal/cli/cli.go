@@ -258,6 +258,9 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 			defer os.Remove(hint)
 		}
 	}
+	if a.CLI == "secret-request" {
+		fillSecretRequestDir(env, req, cmd.given)
+	}
 	// A command with a text form has --format, "text" unless given: only text and json are valid, an empty one too.
 	if hasText(a.CLI) && cmd.format != "text" && cmd.format != "json" {
 		fmt.Fprintf(env.Stderr, "mesh %s: --format is text or json, not %q\n", spoken(a.CLI), cmd.format)

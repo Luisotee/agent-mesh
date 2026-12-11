@@ -802,7 +802,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RequestPermissionResponse.decision":       "\"allow\" or \"deny\" when the parent or the user decided; empty when nobody did in time (the prompt stays on the screen).",
 	"agentmesh.v1.RequestPermissionResponse.mode":           "The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.",
 	"agentmesh.v1.RequestPermissionResponse.reason":         "The reason for a denial, which the agent reads.",
-	"agentmesh.v1.RequestSecretUseRequest.dir":              "The working directory the program will run in, absolute; empty means the scratch directory.",
+	"agentmesh.v1.RequestSecretUseRequest.dir":              "The working directory the program will run in, absolute; the CLI defaults it to its own working directory when --dir is omitted (an explicit empty --dir, or none from another caller, means the scratch directory).",
 	"agentmesh.v1.RequestSecretUseRequest.host_daemon_id":   "Filled by a forwarding host with its own daemon id; the home uses its token's peer id instead and ignores this.",
 	"agentmesh.v1.RequestSecretUseRequest.why":              "One line saying why the program needs it.",
 	"agentmesh.v1.ResetRootRequest.compact":                 "Compact the session instead of starting a fresh one (a Claude root only).",
