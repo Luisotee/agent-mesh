@@ -119,6 +119,10 @@ type Config struct {
 	// Agents (agents.go). With no TermLaunch the daemon runs without terminals and can't spawn agents.
 	Agents AgentConfig
 
+	// LoginPath is PATH resolved from a login shell at startup (meshd: ResolveLoginPath). A program run with a
+	// secret on this host gets it (an --agent-env PATH wins when set); empty keeps the fixed system PATH.
+	LoginPath string
+
 	// Push tunes the push sender (push.go).
 	Push PushConfig
 }

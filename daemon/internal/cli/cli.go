@@ -259,7 +259,7 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 		}
 	}
 	if a.CLI == "secret-request" {
-		fillSecretRequestDir(env, req, cmd.given)
+		fillSecretRequestDir(env, req, cmd.given, cmd.whole)
 	}
 	// A command with a text form has --format, "text" unless given: only text and json are valid, an empty one too.
 	if hasText(a.CLI) && cmd.format != "text" && cmd.format != "json" {

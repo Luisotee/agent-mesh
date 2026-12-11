@@ -1873,7 +1873,8 @@ type RequestSecretUseRequest struct {
 	// Filled by a forwarding host with its own daemon id; the home uses its token's peer id instead and ignores this.
 	HostDaemonId string `protobuf:"bytes,8,opt,name=host_daemon_id,json=hostDaemonId,proto3" json:"host_daemon_id,omitempty"`
 	// The working directory the program will run in, absolute; the CLI defaults it to its own working directory
-	// when --dir is omitted (an explicit empty --dir, or none from another caller, means the scratch directory).
+	// when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
+	// the scratch directory).
 	Dir           string `protobuf:"bytes,9,opt,name=dir,proto3" json:"dir,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
