@@ -81,12 +81,27 @@ export function useOnScreen<T extends Element>(): [React.RefObject<T | null>, bo
   return [ref, seen]
 }
 
-/** How far the agent's todo list is ("3 of 5 · Run the tests"): read for a working agent whose card is on screen only; no line for a CLI the host can't read. */
-export function CardProgress({ tile, host }: { tile: Tile; host?: HostRuntime }) {
+/**
+ * How far the agent's todo list is ("3 of 5 · Run the tests"): read for a working agent whose card is on screen only; no line for a CLI the host can't read.
+ * `dense` is the dock's: a small bar and "3/5" at the end of the card's second line (the current step is its hover), nothing and no width where there is no bar.
+ */
+export function CardProgress({ tile, host, dense }: { tile: Tile; host?: HostRuntime; dense?: boolean }) {
   const a = tile.agent
   const [ref, seen] = useOnScreen<HTMLSpanElement>()
   const got = usePolled(async () => getAgentProgress(host!.client, a.id), `${tile.key}/card`, 20_000, !!host && seen && a.state === AgentState.WORKING && !a.archived, String(a.state))
   const bar = got.value?.supported ? todoBar(got.value.plan) : undefined
+  if (dense) {
+    return (
+      <span ref={ref} className="flex shrink-0 items-center">
+        {bar && (
+          <span className="ml-2 flex items-center gap-1 text-xs tabular-nums" title={`${bar.done} of ${bar.total}${bar.current ? ` · ${bar.current}` : ''}`}>
+            <progress aria-label="Plan progress" max={bar.total} value={bar.done} className="h-1 w-8 shrink-0 overflow-hidden rounded bg-muted accent-primary" />
+            {bar.done}/{bar.total}
+          </span>
+        )}
+      </span>
+    )
+  }
   return (
     <span ref={ref} className="block min-w-0">
       {bar && (
@@ -100,10 +115,18 @@ export function CardProgress({ tile, host }: { tile: Tile; host?: HostRuntime })
   )
 }
 
-/** The footnote: the model and effort as text, then the repo when it is not the run's, then the host when there are several. */
-export function CardFoot({ tile, many }: { tile: Tile; many: boolean }) {
+/**
+ * The footnote: the model and effort as text, then the repo when it is not the run's, then the host when there are several.
+ * `dense` (the dock's) leaves the model to the card's second line and is a line only when there is a repo or a host to say.
+ */
+export function CardFoot({ tile, many, dense }: { tile: Tile; many: boolean; dense?: boolean }) {
   const a = tile.agent
   const apart = !!a.repo && !!tile.leadRepo && !sameRepo(a.repo, tile.leadRepo)
+  if (dense) {
+    const extras = [apart && repoName(a.repo), a.hostName && `on ${a.hostName}`, many && tile.hostName].filter(Boolean)
+    if (extras.length === 0) return null
+    return <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={a.hostName ? `Runs on the paired host ${a.hostName}` : undefined}>{extras.join(' · ')}</span>
+  }
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
       <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} atis={a.atis} className="text-[11px]" iconClassName="size-3" />
