@@ -35,6 +35,8 @@ const (
 	ActorClass_ACTOR_CLASS_ASKER ActorClass = 3
 	// A read-only agent reviewing a PR.
 	ActorClass_ACTOR_CLASS_REVIEWER ActorClass = 4
+	// A read-only agent doing research on the run's own repo (never a PR head or peer).
+	ActorClass_ACTOR_CLASS_RESEARCHER ActorClass = 9
 	// A user's device: the host's own CLI, later a paired desktop or phone.
 	ActorClass_ACTOR_CLASS_DEVICE ActorClass = 5
 	// A device paired for viewing only. No token of this class is issued yet.
@@ -55,6 +57,7 @@ var (
 		2: "ACTOR_CLASS_WORKER",
 		3: "ACTOR_CLASS_ASKER",
 		4: "ACTOR_CLASS_REVIEWER",
+		9: "ACTOR_CLASS_RESEARCHER",
 		5: "ACTOR_CLASS_DEVICE",
 		6: "ACTOR_CLASS_READ_ONLY_DEVICE",
 		7: "ACTOR_CLASS_HOST",
@@ -66,6 +69,7 @@ var (
 		"ACTOR_CLASS_WORKER":           2,
 		"ACTOR_CLASS_ASKER":            3,
 		"ACTOR_CLASS_REVIEWER":         4,
+		"ACTOR_CLASS_RESEARCHER":       9,
 		"ACTOR_CLASS_DEVICE":           5,
 		"ACTOR_CLASS_READ_ONLY_DEVICE": 6,
 		"ACTOR_CLASS_HOST":             7,
@@ -181,14 +185,15 @@ const file_agentmesh_v1_actor_proto_rawDesc = "" +
 	"\x05class\x18\x01 \x01(\x0e2\x18.agentmesh.v1.ActorClassR\x05class\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x15\n" +
-	"\x06run_id\x18\x04 \x01(\tR\x05runId*\xef\x01\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId*\x8b\x02\n" +
 	"\n" +
 	"ActorClass\x12\x1b\n" +
 	"\x17ACTOR_CLASS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACTOR_CLASS_ROOT\x10\x01\x12\x16\n" +
 	"\x12ACTOR_CLASS_WORKER\x10\x02\x12\x15\n" +
 	"\x11ACTOR_CLASS_ASKER\x10\x03\x12\x18\n" +
-	"\x14ACTOR_CLASS_REVIEWER\x10\x04\x12\x16\n" +
+	"\x14ACTOR_CLASS_REVIEWER\x10\x04\x12\x1a\n" +
+	"\x16ACTOR_CLASS_RESEARCHER\x10\t\x12\x16\n" +
 	"\x12ACTOR_CLASS_DEVICE\x10\x05\x12 \n" +
 	"\x1cACTOR_CLASS_READ_ONLY_DEVICE\x10\x06\x12\x14\n" +
 	"\x10ACTOR_CLASS_HOST\x10\a\x12\x15\n" +

@@ -502,3 +502,33 @@ ACTOR_CLASS_LEASE
   /agentmesh.v1.MeshService/SSHSudo
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeNote
+ACTOR_CLASS_RESEARCHER
+  /agentmesh.v1.MeshService/AddTools
+  /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/GetAgent
+  /agentmesh.v1.MeshService/GetBrief
+  /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
+  /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
+  /agentmesh.v1.MeshService/GetUsage
+  /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/ListAgents
+  /agentmesh.v1.MeshService/ListMCPServers
+  /agentmesh.v1.MeshService/ListPeers
+  /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
+  /agentmesh.v1.MeshService/ListPullRequests
+  /agentmesh.v1.MeshService/ListRuns
+  /agentmesh.v1.MeshService/ListSettings
+  /agentmesh.v1.MeshService/ListTools
+  /agentmesh.v1.MeshService/ReadInbox
+  /agentmesh.v1.MeshService/ReportBug
+  /agentmesh.v1.MeshService/ReportHook
+  /agentmesh.v1.MeshService/RequestPermission
+  /agentmesh.v1.MeshService/ResolveModel
+  /agentmesh.v1.MeshService/RouteModel
+  /agentmesh.v1.MeshService/SearchBugs
+  /agentmesh.v1.MeshService/SendMessage
+  /agentmesh.v1.MeshService/StreamLog
+  /agentmesh.v1.MeshService/SubscribeEvents

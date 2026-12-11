@@ -536,7 +536,7 @@ public interface SpawnAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
    * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
    * </pre>
    *
@@ -546,7 +546,7 @@ public interface SpawnAgentRequestOrBuilder extends
   java.lang.String getAskerRole();
   /**
    * <pre>
-   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
    * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
    * </pre>
    *

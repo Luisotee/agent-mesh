@@ -66,4 +66,4 @@ export function planLines(plans: PlanCost[]): PlanLine[] {
   })
 }
 
-export const ROLE_NAME: Record<string, string> = { root: 'Lead', worker: 'Workers', reviewer: 'Reviewers', asker: 'Askers', peer: 'Peers', other: 'Other' }
+export const ROLE_NAME: Record<string, string> = { root: 'Lead', worker: 'Workers', reviewer: 'Reviewers', researcher: 'Researchers', asker: 'Askers', peer: 'Peers', other: 'Other' }

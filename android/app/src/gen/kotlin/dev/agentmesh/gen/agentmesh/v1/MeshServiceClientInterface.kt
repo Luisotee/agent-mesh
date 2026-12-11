@@ -24,7 +24,7 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Start an agent in a repo's new worktree. A device starts any role, a root workers and read-only agents, a
-   *  worker only read-only agents (askers, reviewers).
+   *  worker only read-only agents (askers, reviewers, researchers).
    */
   public suspend fun spawnAgent(request: SpawnAgentRequest, headers: Headers = emptyMap()): ResponseMessage<SpawnAgentResponse>
 
@@ -945,7 +945,7 @@ public interface MeshServiceClientInterface {
   public suspend fun resolveModel(request: ResolveModelRequest, headers: Headers = emptyMap()): ResponseMessage<ResolveModelResponse>
 
   /**
-   *  What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+   *  What the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend): the same
    *  resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
    *  before choosing by merit (`mesh route`).
    */

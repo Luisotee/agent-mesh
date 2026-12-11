@@ -394,7 +394,7 @@ message ResolveModelResponse {
 // RouteModel is the same pick a spawn, an ask or a review makes for a job, shown without starting anything: the
 // lead asks the daemon what it would choose, then picks by merit with the default in view.
 message RouteModelRequest {
-  // The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+  // The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
   string job = 1;
   // The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.
   string tier = 2;

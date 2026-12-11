@@ -136,11 +136,11 @@ export function stageTarget(stage: Stage | undefined, a: Agent, f: StageFacts, p
   }
 }
 
-/** The live reviewers and askers that work for an agent. */
+/** The live reviewers, askers and researchers that work for an agent. */
 export function helpersOf(a: Agent, agents: Iterable<Agent>): Agent[] {
   const out: Agent[] = []
   for (const h of agents) {
-    if ((h.role === AgentRole.REVIEWER || h.role === AgentRole.ASKER) && h.parentId === a.id && h.state !== AgentState.EXITED && h.state !== AgentState.RETIRED && h.state !== AgentState.IDLE) out.push(h)
+    if ((h.role === AgentRole.REVIEWER || h.role === AgentRole.ASKER || h.role === AgentRole.RESEARCHER) && h.parentId === a.id && h.state !== AgentState.EXITED && h.state !== AgentState.RETIRED && h.state !== AgentState.IDLE) out.push(h)
   }
   return out
 }

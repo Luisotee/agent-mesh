@@ -4,7 +4,7 @@ The procedure for a run on the agent-mesh daemon (`meshd`): changes in several r
 
 - **The root** is the agent that supervises the run, started by the user from the app or the CLI (`mesh start-run`, then `mesh spawn --role root`). It hands over everything delegated to it: one *worker* per affected repo, its own repo included. It changes code itself only for work the user gave it outside the delegation, or a part the user tells it to do itself.
 - **Each worker** loads its repo's `CLAUDE.md` / `AGENTS.md`, skills and hooks. Depending on the task's size it either does the task directly, or researches it, sends the root a plan to review and, once approved, carries it out **itself**, with all the context its research built up.
-- **A worker never starts change agents.** It may start read-only ones (`--role asker` or `reviewer`) when it needs a second pair of eyes, and it runs its own PR's review round itself ("Questions and reviews", "A worker runs its own PR's reviews").
+- **A worker never starts change agents.** It may start read-only ones (`--role asker`, `reviewer` or `researcher`) when it needs a second pair of eyes, and it runs its own PR's review round itself ("Questions and reviews", "A worker runs its own PR's reviews").
 
 Read `PROTOCOL.md` as well: it applies to you too, and `ROOT_CARD.md` is the part you act on every turn. A root never reads this file or `docs/design.md` whole: read the part for the step you are at (`mesh protocol <part>`), and send design-doc reading to an asker (`mesh ask`).
 
@@ -57,11 +57,12 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 | Trivial and mechanical work | the cheap paid pool or `light`; not the small pool | `light`, or `mid` for mechanical work that changes code |
 | An asker or a peer (a lookup) | the asker role, taken when the ask names no tier and no model | the role's (`roles.asker.*`) |
 | An asker or a peer, a question that needs the code understood (how or why it works, not where it is) | `--question understand`: the understand role (`roles.understand.*`); a lookup stays the default | the role's; `--tier` or `--model` still names another |
+| Research across repos or the web (a survey, comparing options, library or ecosystem research) | the researcher role (`mesh ask --research`, taken when the ask names no tier and no model) | the role's (`roles.researcher.*`) |
 | A small PR's review | the reviewer slot, cheap pools first | `mid` |
 | A large routine PR's review | one reviewer, as a small PR's: the same slot | `mid` |
 | A risky PR's review (any size) | a relay ("A relay for a risky PR"): the slots of `review.relay`; a security-sensitive PR's `review.relay.security` | named by the slot |
 
-**Research and plans route like this.** A task that is only research (a lookup across repos, a survey, comparing options) goes to an asker (`mesh ask`), not to a worker: it reports findings and answers follow-ups, and a worker starts only to change code. A plan for a clear task that will execute on `mid` plans on `mid`, not `strong`; `strong` plans only work that is unclear, cross-cutting or risky (the first row of the table).
+**Research and plans route like this.** A task that is only research (a lookup across repos, a survey, comparing options) goes to a researcher (`mesh ask --research`), not to a worker: it reports findings and answers follow-ups, and a worker starts only to change code. A lookup that needs no browser or synthesis still goes to an asker (`mesh ask`). A plan for a clear task that will execute on `mid` plans on `mid`, not `strong`; `strong` plans only work that is unclear, cross-cutting or risky (the first row of the table).
 
 **A review runs on the free pool first where the slot lists it,** and falls to the paid pools when the free pool is at its limit or the PR's diff won't fit its context. If the slot names no free pool, the review starts on the paid pools. Workers, planners and executors never run on a free model. A review's paid fallback is still a model on the allowlist: a dearer model is refused for a reviewer too, not even by name.
 
@@ -220,6 +221,7 @@ A question about another repo, or a review of a PR, goes to a worker too, so it 
 
 ```bash
 mesh ask --repo <path> --tier <tier> --body "…"          # a fresh asker, named <repo>-ask-<words of the question>
+mesh ask --repo <path> --research --body "…"             # a fresh researcher, named <repo>-research-<words of the question>
 mesh ask <name> --body "…"                               # the same agent again (resumed if retired)
 mesh ask --repo <path> --review <PR link or number> --size <trivial|small|large> --tier <tier> --reviewers auto   # a round
 mesh ask --repo <path> --review <PR> --size <size> --tier <tier> --kind claude   # one reviewer, no collecting
@@ -228,6 +230,7 @@ mesh ask --repo <path> --review <PR> --size <size> --tier <tier> --kind claude  
 `--body` reads a file with `@path`. The answer to a plain question is the asker's own `done`; a worker may `mesh ask` its own agents too.
 
 - **An asker or reviewer** is an ordinary agent with a read-only task: Claude ones run under the deny list (no file edits, no `git push`, no `gh pr` writes), agy ones only under their prompt. It answers with one `done`. Their names are `<repo>-<slug>`: ask the same one again with `mesh ask <name> --body "…"` (it is resumed if retired), and `mesh retire` it once you have no follow-up (an idle one is retired `idle_retire.review` seconds after its `done`, 15 by default, so a follow-up usually resumes it).
+- **A researcher** is a read-only agent for research across repos or the web (`mesh ask --research`): it runs on the run's own repo with the repo's rules and project guidance, starts with browser tools, and reports to `$(mesh dir)/reports/` with one `done` (`RESEARCHER.md`). It runs on paid research-grade models (`roles.researcher.*`) and is never started on a PR head or a peer repo.
 - **The question:** give it what you know, as you would in a task file: what you are working on, what you need back, and in what form.
 ### Reviewing a PR
 
@@ -309,7 +312,7 @@ You start inside your own worktree, on branch `mesh/<run>/<slug>`. It holds the 
 
 **Reporting.** Every message to your parent goes through `mesh send parent …`. It is stored, and your parent's doorbell rings at its next idle. End your turn after it.
 
-**Read-only tasks.** A task that starts with `Question (read-only)` or `Review (read-only)` comes from your parent. Skip the plan: research, then answer. Change no files, commit nothing, push nothing, switch no branches, and post nothing on GitHub. Install dependencies only if you need them to answer (to run a test, for example). Report one `done`:
+**Read-only tasks.** A task that starts with `Question (read-only)`, `Research (read-only)` or `Review (read-only)` comes from your parent. Skip the plan: research, then answer. Change no files, commit nothing, push nothing, switch no branches, and post nothing on GitHub. Install dependencies only if you need them to answer (to run a test, for example). Report one `done`:
 - **A question:** the answer, with the file paths and functions that back it, and what you're unsure of.
 - **A review:** findings ranked by severity, each with file:line, a concrete failure (the input or state, and what goes wrong), why it matters and a suggested fix, and marked **blocking** (a defect you reproduced or traced, with the input that makes it fail) or **advisory** (everything else), then what you checked (the CI results you read and the tests you ran, say). Report only what you've confirmed in the code, mark anything you couldn't confirm as unverified, and leave out style preferences the repo's rules don't ask for. A review task names the commit it is of; when it also names the one you reviewed before, review what changed since and say which of your earlier findings are fixed. A Claude reviewer's task also asks it to run Claude Code's `/code-review` skill on the PR (or on the commits since its last review) and check each of its findings like any other claim; it never passes `--fix` or `--comment`.
 

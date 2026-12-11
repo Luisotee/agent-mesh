@@ -32,6 +32,8 @@ const (
 	AskKind_ASK_KIND_REVIEW AskKind = 2
 	// A question for peers (`mesh ask --peers`): one answers file, one message.
 	AskKind_ASK_KIND_PEERS AskKind = 3
+	// Research on the run's own repo (`mesh ask --research`): one answers file, one message.
+	AskKind_ASK_KIND_RESEARCH AskKind = 4
 )
 
 // Enum value maps for AskKind.
@@ -41,12 +43,14 @@ var (
 		1: "ASK_KIND_QUESTION",
 		2: "ASK_KIND_REVIEW",
 		3: "ASK_KIND_PEERS",
+		4: "ASK_KIND_RESEARCH",
 	}
 	AskKind_value = map[string]int32{
 		"ASK_KIND_UNSPECIFIED": 0,
 		"ASK_KIND_QUESTION":    1,
 		"ASK_KIND_REVIEW":      2,
 		"ASK_KIND_PEERS":       3,
+		"ASK_KIND_RESEARCH":    4,
 	}
 )
 
@@ -888,7 +892,10 @@ type AskRequest struct {
 	Run string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
 	// One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
 	// decision. Optional: the daemon never refuses a named pick.
-	Why           string `protobuf:"bytes,24,opt,name=why,proto3" json:"why,omitempty"`
+	Why string `protobuf:"bytes,24,opt,name=why,proto3" json:"why,omitempty"`
+	// Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+	// (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+	Research      bool `protobuf:"varint,25,opt,name=research,proto3" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1091,6 +1098,13 @@ func (x *AskRequest) GetWhy() string {
 	return ""
 }
 
+func (x *AskRequest) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
+}
+
 type AskResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The ask's record, when it is kept (a round, or one reviewer).
@@ -1220,7 +1234,7 @@ type RecordVerdictRequest struct {
 	// Of the reviewer's blocking findings, how many you declined rather than fixed: at most disagree + other. Any
 	// makes the PR's review outcome NEEDS YOU: the root settles it.
 	DeclinedBlocking int32 `protobuf:"varint,8,opt,name=declined_blocking,json=declinedBlocking,proto3" json:"declined_blocking,omitempty"`
-	// Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask <name> --body …`
+	// Instead of `pr` and `reviewer`: the asker or researcher, by name, whose answer to a plain question or research (`mesh ask <name> --body …`
 	// or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
 	// other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
 	// `mesh cost` under the askers' own table.
@@ -2443,7 +2457,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\x12!\n" +
 	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
 	"\n" +
-	"asker_role\x18\x1e \x01(\tR\taskerRole\"\xd6\x04\n" +
+	"asker_role\x18\x1e \x01(\tR\taskerRole\"\xf2\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2471,7 +2485,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\aprofile\x18\x14 \x01(\tR\aprofile\x12\x1a\n" +
 	"\bquestion\x18\x15 \x01(\tR\bquestion\x12\x10\n" +
 	"\x03run\x18\x17 \x01(\tR\x03run\x12\x10\n" +
-	"\x03why\x18\x18 \x01(\tR\x03why\"\xd0\x02\n" +
+	"\x03why\x18\x18 \x01(\tR\x03why\x12\x1a\n" +
+	"\bresearch\x18\x19 \x01(\bR\bresearch\"\xd0\x02\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +
@@ -2566,12 +2581,13 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\tunbriefed\x18\x03 \x01(\bR\tunbriefed\"K\n" +
 	"\x13ImportPeersResponse\x12\x1a\n" +
 	"\bimported\x18\x01 \x03(\tR\bimported\x12\x18\n" +
-	"\askipped\x18\x02 \x03(\tR\askipped*c\n" +
+	"\askipped\x18\x02 \x03(\tR\askipped*z\n" +
 	"\aAskKind\x12\x18\n" +
 	"\x14ASK_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ASK_KIND_QUESTION\x10\x01\x12\x13\n" +
 	"\x0fASK_KIND_REVIEW\x10\x02\x12\x12\n" +
-	"\x0eASK_KIND_PEERS\x10\x03*l\n" +
+	"\x0eASK_KIND_PEERS\x10\x03\x12\x15\n" +
+	"\x11ASK_KIND_RESEARCH\x10\x04*l\n" +
 	"\tAskStatus\x12\x1a\n" +
 	"\x16ASK_STATUS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fASK_STATUS_OPEN\x10\x01\x12\x17\n" +

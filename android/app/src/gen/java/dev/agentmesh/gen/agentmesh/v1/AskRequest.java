@@ -1591,6 +1591,47 @@ public  final class AskRequest extends
 
   }
 
+  public static final int RESEARCH_FIELD_NUMBER = 25;
+  private boolean research_;
+  /**
+   * <pre>
+   * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+   * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+   * </pre>
+   *
+   * <code>bool research = 25 [json_name = "research"];</code>
+   * @return The research.
+   */
+  @java.lang.Override
+  public boolean getResearch() {
+    return research_;
+  }
+  /**
+   * <pre>
+   * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+   * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+   * </pre>
+   *
+   * <code>bool research = 25 [json_name = "research"];</code>
+   * @param value The research to set.
+   */
+  private void setResearch(boolean value) {
+    
+    research_ = value;
+  }
+  /**
+   * <pre>
+   * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+   * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+   * </pre>
+   *
+   * <code>bool research = 25 [json_name = "research"];</code>
+   */
+  private void clearResearch() {
+
+    research_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AskRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3287,6 +3328,49 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+     * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+     * </pre>
+     *
+     * <code>bool research = 25 [json_name = "research"];</code>
+     * @return The research.
+     */
+    @java.lang.Override
+    public boolean getResearch() {
+      return instance.getResearch();
+    }
+    /**
+     * <pre>
+     * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+     * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+     * </pre>
+     *
+     * <code>bool research = 25 [json_name = "research"];</code>
+     * @param value The research to set.
+     * @return This builder for chaining.
+     */
+    public Builder setResearch(boolean value) {
+      copyOnWrite();
+      instance.setResearch(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
+     * (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
+     * </pre>
+     *
+     * <code>bool research = 25 [json_name = "research"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearResearch() {
+      copyOnWrite();
+      instance.clearResearch();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3328,13 +3412,14 @@ public  final class AskRequest extends
             "security_",
             "run_",
             "why_",
+            "research_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0019\u0000\u0001\u0001\u0019\u0019\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "";
+              "\u0019\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

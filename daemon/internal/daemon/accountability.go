@@ -265,7 +265,7 @@ func (d *Daemon) helperRunning(ctx context.Context, a *v1.Agent) bool {
 	var helpers []*v1.Agent
 	for _, c := range agents {
 		if c.ParentId != a.Id || stopped(c) ||
-			(c.Role != v1.AgentRole_AGENT_ROLE_ASKER && c.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+			(c.Role != v1.AgentRole_AGENT_ROLE_ASKER && c.Role != v1.AgentRole_AGENT_ROLE_REVIEWER && c.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER) {
 			continue
 		}
 		if c.State == v1.AgentState_AGENT_STATE_ERROR || c.State == v1.AgentState_AGENT_STATE_LIMITED {

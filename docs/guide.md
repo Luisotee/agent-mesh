@@ -119,12 +119,12 @@ Several agents share one relay: each opens its own background tabs in collapsed 
 
 - The agent acts as you on every site you are signed in to, and what it reads (a page, an email) may try to steer it. Turn it on per project or per spawn, not host-wide.
 - The relay listens on 127.0.0.1:19988 behind a token; `browse install --remote` widens that (unencrypted: a private tunnel only).
-- Read-only agents (askers, reviewers) never get the browser, even when the host's launch args ask: an untrusted PR head must not drive your logged-in browser.
+- Read-only askers and reviewers never get the browser, even when the host's launch args ask: an untrusted PR head must not drive your logged-in browser. A researcher starts with it automatically.
 - When `browse` is missing on the host, the agent starts without browser tools and says so in its chat (with the install command above).
 
 ## Memory use
 
-Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).
+Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; a researcher stays on the five-minute line for follow-ups; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).
 
 ## Voice and recordings
 

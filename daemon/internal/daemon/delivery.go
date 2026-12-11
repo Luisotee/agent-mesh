@@ -776,6 +776,9 @@ func (d *Daemon) protocolPointerOf(a *v1.Agent, share string) string {
 	if a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER && !a.Plain {
 		return " (first one here: read " + filepath.Join(protocol, "REVIEWER.md") + " and follow it)"
 	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !a.Plain {
+		return " (first one here: read " + filepath.Join(protocol, "RESEARCHER.md") + " and follow it)"
+	}
 	return " (first one here: read " + filepath.Join(protocol, "PROTOCOL.md") + " once, and follow it)"
 }
 

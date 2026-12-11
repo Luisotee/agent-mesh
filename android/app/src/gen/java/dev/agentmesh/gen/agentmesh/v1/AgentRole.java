@@ -35,6 +35,10 @@ public enum AgentRole
    * <code>AGENT_ROLE_REVIEWER = 4;</code>
    */
   AGENT_ROLE_REVIEWER(4),
+  /**
+   * <code>AGENT_ROLE_RESEARCHER = 5;</code>
+   */
+  AGENT_ROLE_RESEARCHER(5),
   UNRECOGNIZED(-1),
   ;
 
@@ -58,6 +62,10 @@ public enum AgentRole
    * <code>AGENT_ROLE_REVIEWER = 4;</code>
    */
   public static final int AGENT_ROLE_REVIEWER_VALUE = 4;
+  /**
+   * <code>AGENT_ROLE_RESEARCHER = 5;</code>
+   */
+  public static final int AGENT_ROLE_RESEARCHER_VALUE = 5;
 
 
   @java.lang.Override
@@ -85,6 +93,7 @@ public enum AgentRole
       case 2: return AGENT_ROLE_WORKER;
       case 3: return AGENT_ROLE_ASKER;
       case 4: return AGENT_ROLE_REVIEWER;
+      case 5: return AGENT_ROLE_RESEARCHER;
       default: return null;
     }
   }

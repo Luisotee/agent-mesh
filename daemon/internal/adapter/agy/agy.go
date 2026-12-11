@@ -659,7 +659,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		Content:      hooksContent,
 		Mode:         0o600,
 		GitExclude:   true,
-		MergeTracked: !adapter.ReadOnly(m.Role),
+		MergeTracked: !adapter.Fenced(m.Role),
 	}}
 	// Per-launch MCP servers (`claude.mcp`, `claude.mcp_keep`, `--mcp`): written as `.agents/mcp_config.json`. A
 	// worker preserves and merges a repo's committed `.agents/mcp_config.json` and skips writing an empty file when
@@ -703,7 +703,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		mcpContent, mcpCount = append(out, '\n'), len(servers)
 	}
-	if mcpCount > 0 || adapter.ReadOnly(m.Role) {
+	if mcpCount > 0 || adapter.Fenced(m.Role) {
 		if len(mcpContent) == 0 {
 			mcpContent = emptyMCPConfig
 		}
@@ -712,7 +712,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			Content:      mcpContent,
 			Mode:         0o600,
 			GitExclude:   true,
-			MergeTracked: !adapter.ReadOnly(m.Role),
+			MergeTracked: !adapter.Fenced(m.Role),
 		})
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{

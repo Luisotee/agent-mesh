@@ -394,10 +394,29 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error 
 func leanOf(mode, _ string) string { return mode }
 
 // budgetKinds is the role's CLIs in budget mode: a lookup asker tries the free pool's CLI first, then the
-// rest; an understanding asker tries the small plan's CLI first, then the rest. The rest stay in the chain so an
+// rest; an understanding asker tries the small plan's CLI first, then the rest; a researcher tries the cheap
+// paid pool first, then the small plan, then the rest. The rest stay in the chain so an
 // ask falls back rather than fails once the cheaper CLIs are out.
 func budgetKinds(role string, kinds []string) []string {
 	switch role {
+	case "researcher":
+		var out []string
+		for _, k := range kinds {
+			if k == opencode.Kind {
+				out = append(out, k)
+			}
+		}
+		for _, k := range kinds {
+			if k == "agy" {
+				out = append(out, k)
+			}
+		}
+		for _, k := range kinds {
+			if k != opencode.Kind && k != "agy" {
+				out = append(out, k)
+			}
+		}
+		return out
 	case "asker":
 		var out []string
 		for _, k := range kinds {

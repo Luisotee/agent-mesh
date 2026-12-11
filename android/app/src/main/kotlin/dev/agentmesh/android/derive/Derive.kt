@@ -80,6 +80,7 @@ fun roleLabel(role: AgentRole): String = when (role) {
     AgentRole.AGENT_ROLE_WORKER -> "worker"
     AgentRole.AGENT_ROLE_ASKER -> "asker"
     AgentRole.AGENT_ROLE_REVIEWER -> "reviewer"
+    AgentRole.AGENT_ROLE_RESEARCHER -> "researcher"
     else -> "agent"
 }
 

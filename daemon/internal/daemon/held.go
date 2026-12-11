@@ -181,7 +181,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			case to.Role == v1.AgentRole_AGENT_ROLE_ROOT:
 				return invalid("%s is a run's root: it has no plan phase to go back to", to.Name)
 			case adapter.ReadOnly(to.Role):
-				return invalid("%s is read-only (an asker or reviewer): it has no plan phase", to.Name)
+				return invalid("%s is read-only (an asker, reviewer or researcher): it has no plan phase", to.Name)
 			}
 			if _, _, err := d.pickFor(t.Reader, to, m.Tier, "", m.Effort, "the re-plan for "+to.Name); err != nil {
 				return err

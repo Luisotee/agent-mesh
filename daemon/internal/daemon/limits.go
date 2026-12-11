@@ -677,15 +677,19 @@ func limitDetail(a *v1.Agent) string {
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
 	tier := phaseRoute(a)
 	if tier == "" {
-		// A role-path asker (no tier: `roles.asker.*` or `roles.understand.*`) walks its role's chain, so a free
-		// model that is spent falls to the next of the same CLI (the cheap paid Go model), then agy, then Claude on a fresh
-		// ask. A reviewer and a worker always have a tier; a named-model asker has no chain.
-		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER {
+		// A role-path asker or researcher (no tier: `roles.asker.*`, `roles.understand.*` or `roles.researcher.*`)
+		// walks its role's chain, so a free model that is spent falls to the next of the same CLI (the cheap paid
+		// Go model), then agy, then Claude on a fresh ask. A reviewer and a worker always have a tier; a named-model
+		// asker has no chain.
+		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER {
 			return "", nil
 		}
 		role := a.AskerRole
 		if role == "" {
 			role = "asker"
+			if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+				role = "researcher"
+			}
 		}
 		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
 		if serr != nil || len(chain) == 0 {

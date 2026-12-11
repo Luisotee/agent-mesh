@@ -83,7 +83,7 @@ func roleOf(kind string) string {
 		return "other"
 	}
 	switch last := f[len(f)-1]; last {
-	case "root", "peer", "reviewer", "asker", "worker":
+	case "root", "peer", "reviewer", "researcher", "asker", "worker":
 		if len(f) > 1 && f[len(f)-2] == "(unmapped)" {
 			return "other"
 		}

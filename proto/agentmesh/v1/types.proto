@@ -85,6 +85,7 @@ enum AgentRole {
   AGENT_ROLE_WORKER = 2;
   AGENT_ROLE_ASKER = 3;
   AGENT_ROLE_REVIEWER = 4;
+  AGENT_ROLE_RESEARCHER = 5;
 }
 
 // AgentState is what the agent's state reducer derived from its CLI's hooks and process events.
@@ -251,7 +252,8 @@ message Agent {
   // resumes and reopens included (docs/cost-research/compaction.md).
   repeated TrialArm trials = 61;
   // The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
-  // `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+  // `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
+  // (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
   // reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
   string asker_role = 62;
   // The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.

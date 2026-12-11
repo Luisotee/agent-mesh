@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -216,7 +217,7 @@ func (d *Daemon) contextMarks(r store.Reader, a *v1.Agent, window int64) []*v1.C
 		resume(1, resumeLabel)
 		// A read-only task resumes it at twice the size (`requestResumeCompaction`), as an asker is.
 		resume(2, resumeLabel+" for a read-only task")
-	case (a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER) && !a.Peer:
+	case adapter.ReadOnly(a.Role) && !a.Peer:
 		resume(2, resumeLabel) // read-only agents: twice the size
 	default: // a peer
 		resume(1, resumeLabel)

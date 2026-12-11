@@ -2715,7 +2715,7 @@ func (x *ResolveModelResponse) GetProfile() string {
 // lead asks the daemon what it would choose, then picks by merit with the default in view.
 type RouteModelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+	// The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
 	Job string `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	// The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.
 	Tier string `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`

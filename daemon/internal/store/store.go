@@ -638,7 +638,7 @@ func (t *Tx) trackWaiting(m *v1.Message) error {
 	case v1.MessageType_MESSAGE_TYPE_ANSWER:
 		q, args := `DELETE FROM waiting WHERE from_id = ? AND (created_at, message_id) < (?, ?)`, []any{m.ToId, created, m.Id}
 		switch m.From.GetClass() {
-		case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER, v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
+		case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER, v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER, v1.ActorClass_ACTOR_CLASS_RESEARCHER:
 			q, args = q+` AND to_id = ?`, append(args, m.From.GetId())
 		}
 		_, err := t.tx.ExecContext(t.ctx, q, args...)
@@ -812,7 +812,8 @@ type TokenRecord struct {
 func (t *Tx) PutToken(hash string, rec TokenRecord) error {
 	switch rec.Class {
 	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER,
-		v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
+		v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER,
+		v1.ActorClass_ACTOR_CLASS_RESEARCHER:
 		if rec.RunID == "" {
 			return errors.New("a token for an agent needs a run id")
 		}

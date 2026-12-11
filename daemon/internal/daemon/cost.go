@@ -546,6 +546,8 @@ func costKind(a *v1.Agent, isReviewer bool) string {
 		base = "peer"
 	case a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || isReviewer:
 		base = "reviewer"
+	case a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		base = "researcher"
 	case a.Role == v1.AgentRole_AGENT_ROLE_ASKER:
 		base = "asker"
 	default:
@@ -753,7 +755,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		askReviewByAgent := map[string]bool{}
 
 		for _, ask := range runAsks {
-			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION {
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION || ask.Kind == v1.AskKind_ASK_KIND_RESEARCH {
 				for _, v := range ask.Verdicts {
 					vat := ask.CreatedAt.AsTime()
 					if v.At != nil {

@@ -508,9 +508,9 @@ func (d *Daemon) agySkillFiles(ctx context.Context, a *v1.Agent) []*adapterv1.Wo
 			}
 			slashSkill := path.Join(".agents/skills", name)
 			// Never collide with a skill tracked by the repo or created by the user without our ignoreMarker.
-			// For a read-only agent in a fenced worktree, tracked PR-head skills were quarantined by
+			// For a fenced agent in a fenced worktree, tracked PR-head skills were quarantined by
 			// applyReadOnlyFences (marked skip-worktree), so only check what currently exists on disk.
-			if !adapter.ReadOnly(a.Role) {
+			if !adapter.Fenced(a.Role) {
 				if trackedOut, err := exec.CommandContext(ctx, "git", "-C", a.Worktree, "ls-files", "--", slashSkill).Output(); err == nil && len(bytes.TrimSpace(trackedOut)) > 0 {
 					continue
 				}

@@ -54,6 +54,14 @@ public enum ActorClass
   ACTOR_CLASS_REVIEWER(4),
   /**
    * <pre>
+   * A read-only agent doing research on the run's own repo (never a PR head or peer).
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_RESEARCHER = 9;</code>
+   */
+  ACTOR_CLASS_RESEARCHER(9),
+  /**
+   * <pre>
    * A user's device: the host's own CLI, later a paired desktop or phone.
    * </pre>
    *
@@ -127,6 +135,14 @@ public enum ActorClass
   public static final int ACTOR_CLASS_REVIEWER_VALUE = 4;
   /**
    * <pre>
+   * A read-only agent doing research on the run's own repo (never a PR head or peer).
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_RESEARCHER = 9;</code>
+   */
+  public static final int ACTOR_CLASS_RESEARCHER_VALUE = 9;
+  /**
+   * <pre>
    * A user's device: the host's own CLI, later a paired desktop or phone.
    * </pre>
    *
@@ -186,6 +202,7 @@ public enum ActorClass
       case 2: return ACTOR_CLASS_WORKER;
       case 3: return ACTOR_CLASS_ASKER;
       case 4: return ACTOR_CLASS_REVIEWER;
+      case 9: return ACTOR_CLASS_RESEARCHER;
       case 5: return ACTOR_CLASS_DEVICE;
       case 6: return ACTOR_CLASS_READ_ONLY_DEVICE;
       case 7: return ACTOR_CLASS_HOST;

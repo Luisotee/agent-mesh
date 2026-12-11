@@ -184,7 +184,7 @@ func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMe
 			return false, err
 		}
 	default:
-		return false, denied("an asker or a reviewer sends only to its own run: %s is in another", to.Name)
+		return false, denied("an asker, reviewer or researcher sends only to its own run: %s is in another", to.Name)
 	}
 	switch m.Type {
 	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_ANSWER, v1.MessageType_MESSAGE_TYPE_INFO:

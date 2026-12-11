@@ -55,7 +55,7 @@ func (d *Daemon) trialFor(trial string, a *v1.Agent) bool {
 		// Only a model the listing sizes: the adapter sets no compaction point for one it doesn't, and an arm logged
 		// with nothing applied would dilute it.
 		return a.Kind == opencode.Kind && d.freeOpenCodeModel(a.Model) && d.openCodeSized(a.Model) &&
-			(a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER)
+			(a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER)
 	}
 	return false
 }
@@ -282,7 +282,7 @@ func (d *Daemon) compactEnv(r store.Reader, a *v1.Agent, env map[string]string) 
 	if arm, ok := trialArm(a, trialIdle); ok && arm > 0 {
 		env["CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS"] = fmt.Sprint(arm)
 	}
-	if (a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER) && !a.Peer {
+	if (a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER) && !a.Peer {
 		if v, err := d.Setting(r, "claude.read_only_cache_ttl"); err == nil {
 			if ttl, _ := v.(string); ttl == "5m" || ttl == "1h" {
 				env["CLAUDE_CODE_PROMPT_CACHE_TTL"] = ttl

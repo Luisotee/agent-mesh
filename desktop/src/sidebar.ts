@@ -127,7 +127,7 @@ export function agentProject(hostId: string, agents: Record<string, Agent> | und
 
 const alive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
 const retired = (a: Agent) => a.state === AgentState.RETIRED
-const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER
+const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER || a.role === AgentRole.RESEARCHER
 const ms = (t?: { seconds: bigint; nanos: number }) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
 const activity = (a: Agent) => Math.max(ms(a.lastActivity), ms(a.createdAt))
 
@@ -328,11 +328,12 @@ export function filterSections(sections: HostSection[], query: string): HostSect
 
 export const sameSetup = (a?: LeadRow, b?: LeadRow) => (a && b ? sameLead(a, b) : a === b)
 
-/** "2 reviews", "1 asker", "2 reviews, 1 asker": a worker's read-only agents as one chip, or nothing. */
+/** "2 reviews", "1 asker", "1 researcher", "2 reviews, 1 researcher, 1 asker": a worker's read-only agents as one chip, or nothing. */
 export function helpersLabel(helpers: Agent[]): string {
   const reviews = helpers.filter((a) => a.role === AgentRole.REVIEWER).length
-  const asks = helpers.length - reviews
-  return [reviews > 0 ? `${reviews} ${reviews === 1 ? 'review' : 'reviews'}` : '', asks > 0 ? `${asks} ${asks === 1 ? 'asker' : 'askers'}` : ''].filter(Boolean).join(', ')
+  const researchers = helpers.filter((a) => a.role === AgentRole.RESEARCHER).length
+  const asks = helpers.length - reviews - researchers
+  return [reviews > 0 ? `${reviews} ${reviews === 1 ? 'review' : 'reviews'}` : '', researchers > 0 ? `${researchers} ${researchers === 1 ? 'researcher' : 'researchers'}` : '', asks > 0 ? `${asks} ${asks === 1 ? 'asker' : 'askers'}` : ''].filter(Boolean).join(', ')
 }
 
 /** Whether any of these agents is working now (the helpers chip spins while one is). */

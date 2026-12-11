@@ -224,7 +224,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 			if err != nil {
 				return nil, err
 			}
-			if adapter.ReadOnly(a.Role) {
+			if adapter.Fenced(a.Role) {
 				more, err := d.settingStrings(d.store.Read(ctx), "opencode.read_only_deny_tools")
 				if err != nil {
 					return nil, err

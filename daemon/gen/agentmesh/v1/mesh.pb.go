@@ -2398,7 +2398,7 @@ type SpawnAgentRequest struct {
 	// One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
 	// decision. Optional: the daemon never refuses a named pick.
 	Why string `protobuf:"bytes,25,opt,name=why,proto3" json:"why,omitempty"`
-	// The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+	// The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
 	// reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
 	AskerRole string `protobuf:"bytes,26,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	// How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
@@ -15649,22 +15649,22 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xb5\xea\x01\n" +
-	"\vMeshService\x12\x97\x01\n" +
-	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"U\x8a\xb5\x18Q\n" +
-	"\b\x01\x02\x03\x04\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xe0\xea\x01\n" +
+	"\vMeshService\x12\x98\x01\n" +
+	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
+	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
 	"\bStartRun\x12\x1d.agentmesh.v1.StartRunRequest\x1a\x1e.agentmesh.v1.StartRunResponse\"\x16\x8a\xb5\x18\x12\n" +
-	"\x01\x05\x10\x01\"\vStart a run\x12b\n" +
-	"\bListRuns\x12\x1d.agentmesh.v1.ListRunsRequest\x1a\x1e.agentmesh.v1.ListRunsResponse\"\x17\x8a\xb5\x18\x13\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\"\tList runs\x12\x8f\x01\n" +
+	"\x01\x05\x10\x01\"\vStart a run\x12c\n" +
+	"\bListRuns\x12\x1d.agentmesh.v1.ListRunsRequest\x1a\x1e.agentmesh.v1.ListRunsResponse\"\x18\x8a\xb5\x18\x14\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\"\tList runs\x12\x8f\x01\n" +
 	"\n" +
 	"SpawnAgent\x12\x1f.agentmesh.v1.SpawnAgentRequest\x1a .agentmesh.v1.SpawnAgentResponse\">\x8a\xb5\x18:\n" +
-	"\x03\x01\x02\x05\x10\x01\x1a\x05spawn\"*Start an agent in a new worktree of a repo\x12\x83\x01\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\x05spawn\"*Start an agent in a new worktree of a repo\x12\x84\x01\n" +
 	"\n" +
-	"ListAgents\x12\x1f.agentmesh.v1.ListAgentsRequest\x1a .agentmesh.v1.ListAgentsResponse\"2\x8a\xb5\x18.\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x06agents\"\x1cList agents with their state\x12n\n" +
-	"\bGetAgent\x12\x1d.agentmesh.v1.GetAgentRequest\x1a\x1e.agentmesh.v1.GetAgentResponse\"#\x8a\xb5\x18\x1f\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05agent\"\x0eShow one agent\x12n\n" +
+	"ListAgents\x12\x1f.agentmesh.v1.ListAgentsRequest\x1a .agentmesh.v1.ListAgentsResponse\"3\x8a\xb5\x18/\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06agents\"\x1cList agents with their state\x12o\n" +
+	"\bGetAgent\x12\x1d.agentmesh.v1.GetAgentRequest\x1a\x1e.agentmesh.v1.GetAgentResponse\"$\x8a\xb5\x18 \n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05agent\"\x0eShow one agent\x12n\n" +
 	"\tStopAgent\x12\x1e.agentmesh.v1.StopAgentRequest\x1a\x1f.agentmesh.v1.StopAgentResponse\" \x8a\xb5\x18\x1c\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\x04stop\"\rStop an agent\x12\xa6\x01\n" +
 	"\fApproveAgent\x12!.agentmesh.v1.ApproveAgentRequest\x1a\".agentmesh.v1.ApproveAgentResponse\"O\x8a\xb5\x18K\n" +
@@ -15683,9 +15683,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eSetRunHeadline\x12#.agentmesh.v1.SetRunHeadlineRequest\x1a$.agentmesh.v1.SetRunHeadlineResponse\"W\x8a\xb5\x18S\n" +
 	"\x02\x01\x05\x10\x01\x1a\bheadline\"AWrite the run's headline for the user (where it is, what is next)\x12\xa0\x01\n" +
 	"\x0eRecordDecision\x12#.agentmesh.v1.RecordDecisionRequest\x1a$.agentmesh.v1.RecordDecisionResponse\"C\x8a\xb5\x18?\n" +
-	"\x02\x01\x05\x10\x01\x1a\bdecision\"-Record a decision for the user (what and why)\x12\xcc\x01\n" +
-	"\x0eGetRunOverview\x12#.agentmesh.v1.GetRunOverviewRequest\x1a$.agentmesh.v1.GetRunOverviewResponse\"o\x8a\xb5\x18k\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xb2\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\bdecision\"-Record a decision for the user (what and why)\x12\xcd\x01\n" +
+	"\x0eGetRunOverview\x12#.agentmesh.v1.GetRunOverviewRequest\x1a$.agentmesh.v1.GetRunOverviewResponse\"p\x8a\xb5\x18l\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xb2\x01\n" +
 	"\bOpenView\x12\x1d.agentmesh.v1.OpenViewRequest\x1a\x1e.agentmesh.v1.OpenViewResponse\"g\x8a\xb5\x18c\n" +
 	"\x02\x01\x05\x10\x01\x1a\topen-view\"PAsk the user's app to show a view (an agent's chat or terminal, settings, a run)\x12\x87\x01\n" +
 	"\aStopRun\x12\x1c.agentmesh.v1.StopRunRequest\x1a\x1d.agentmesh.v1.StopRunResponse\"?\x8a\xb5\x18;\n" +
@@ -15694,9 +15694,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x01\x05\x10\x01\x1a\n" +
 	"delete-run\"UDelete an ended run and its agents, messages and files (work in git is never removed)\x12\xd6\x01\n" +
 	"\vDeleteAgent\x12 .agentmesh.v1.DeleteAgentRequest\x1a!.agentmesh.v1.DeleteAgentResponse\"\x81\x01\x8a\xb5\x18}\n" +
-	"\x01\x05\x10\x01\x1a\fdelete-agent\"hDelete an ended agent, the agents it started and their messages and files (work in git is never removed)\x12\x83\x01\n" +
-	"\vSendMessage\x12 .agentmesh.v1.SendMessageRequest\x1a!.agentmesh.v1.SendMessageResponse\"/\x8a\xb5\x18+\n" +
-	"\x05\x01\x02\x03\x04\x05\x10\x01\x1a\x04send\"\x1aSend a message to an agent\x12\xb6\x01\n" +
+	"\x01\x05\x10\x01\x1a\fdelete-agent\"hDelete an ended agent, the agents it started and their messages and files (work in git is never removed)\x12\x84\x01\n" +
+	"\vSendMessage\x12 .agentmesh.v1.SendMessageRequest\x1a!.agentmesh.v1.SendMessageResponse\"0\x8a\xb5\x18,\n" +
+	"\x06\x01\x02\x03\x04\t\x05\x10\x01\x1a\x04send\"\x1aSend a message to an agent\x12\xb6\x01\n" +
 	"\fSendCrossRun\x12!.agentmesh.v1.SendCrossRunRequest\x1a\".agentmesh.v1.SendCrossRunResponse\"_\x8a\xb5\x18[\n" +
 	"\x01\a\x10\x01\x1a\thost-send\"IDeliver a message into a run for the agent that wrote it on a paired host\x12\x8f\x01\n" +
 	"\rListHeldTasks\x12\".agentmesh.v1.ListHeldTasksRequest\x1a#.agentmesh.v1.ListHeldTasksResponse\"5\x8a\xb5\x181\n" +
@@ -15711,9 +15711,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\x06unhold\"\x19Drop a piece of held work\x12\xb2\x01\n" +
 	"\x13RequestBacklogStart\x12(.agentmesh.v1.RequestBacklogStartRequest\x1a).agentmesh.v1.RequestBacklogStartResponse\"F\x8a\xb5\x18B\n" +
 	"\x02\x01\x05\x10\x01\x1a\n" +
-	"start-hold\".Ask the lead to start a held piece of work now\x12u\n" +
-	"\tReadInbox\x12\x1e.agentmesh.v1.ReadInboxRequest\x1a\x1f.agentmesh.v1.ReadInboxResponse\"'\x8a\xb5\x18#\n" +
-	"\x04\x01\x02\x03\x04\x10\x01\x1a\x05inbox\"\x12Read your messages\x12\x95\x01\n" +
+	"start-hold\".Ask the lead to start a held piece of work now\x12v\n" +
+	"\tReadInbox\x12\x1e.agentmesh.v1.ReadInboxRequest\x1a\x1f.agentmesh.v1.ReadInboxResponse\"(\x8a\xb5\x18$\n" +
+	"\x05\x01\x02\x03\x04\t\x10\x01\x1a\x05inbox\"\x12Read your messages\x12\x95\x01\n" +
 	"\fAdoptSession\x12!.agentmesh.v1.AdoptSessionRequest\x1a\".agentmesh.v1.AdoptSessionResponse\">\x8a\xb5\x18:\n" +
 	"\x01\x05\x10\x01\x1a\x05adopt\",Make this Claude Code session the run's root\x12\x87\x01\n" +
 	"\n" +
@@ -15722,20 +15722,20 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\fListMessages\x12!.agentmesh.v1.ListMessagesRequest\x1a\".agentmesh.v1.ListMessagesResponse\"/\x8a\xb5\x18+\n" +
 	"\x03\x01\x05\x06\x1a\bmessages\"\x1aList the messages of a run\x12\x83\x01\n" +
 	"\vListWaiting\x12 .agentmesh.v1.ListWaitingRequest\x1a!.agentmesh.v1.ListWaitingResponse\"/\x8a\xb5\x18+\n" +
-	"\x03\x01\x05\x06\x1a\awaiting\"\x1bList what waits on the user\x12\x8c\x01\n" +
-	"\x0fSubscribeEvents\x12$.agentmesh.v1.SubscribeEventsRequest\x1a%.agentmesh.v1.SubscribeEventsResponse\"*\x8a\xb5\x18&\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x06events\"\x14Follow the event log0\x01\x12|\n" +
-	"\fListSettings\x12!.agentmesh.v1.ListSettingsRequest\x1a\".agentmesh.v1.ListSettingsResponse\"%\x8a\xb5\x18!\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\bsettings\"\rList settings\x12o\n" +
+	"\x03\x01\x05\x06\x1a\awaiting\"\x1bList what waits on the user\x12\x8d\x01\n" +
+	"\x0fSubscribeEvents\x12$.agentmesh.v1.SubscribeEventsRequest\x1a%.agentmesh.v1.SubscribeEventsResponse\"+\x8a\xb5\x18'\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06events\"\x14Follow the event log0\x01\x12}\n" +
+	"\fListSettings\x12!.agentmesh.v1.ListSettingsRequest\x1a\".agentmesh.v1.ListSettingsResponse\"&\x8a\xb5\x18\"\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\bsettings\"\rList settings\x12o\n" +
 	"\n" +
 	"SetSetting\x12\x1f.agentmesh.v1.SetSettingRequest\x1a .agentmesh.v1.SetSettingResponse\"\x1e\x8a\xb5\x18\x1a\n" +
 	"\x02\x01\x05\x10\x01\x1a\x03set\"\rSet a setting\x12\xc6\x01\n" +
 	"\x0eImportSettings\x12#.agentmesh.v1.ImportSettingsRequest\x1a$.agentmesh.v1.ImportSettingsResponse\"i\x8a\xb5\x18e\n" +
 	"\x01\x05\x10\x01\x1a\x0fimport-settings\"MImport bin/mesh's policy file (agent-mesh.json) into the settings (read only)\x12\x88\x01\n" +
 	"\fResetSetting\x12!.agentmesh.v1.ResetSettingRequest\x1a\".agentmesh.v1.ResetSettingResponse\"1\x8a\xb5\x18-\n" +
-	"\x02\x01\x05\x10\x01\x1a\x05unset\"\x1eReset a setting to its default\x12\xc1\x01\n" +
-	"\fListProfiles\x12!.agentmesh.v1.ListProfilesRequest\x1a\".agentmesh.v1.ListProfilesResponse\"j\x8a\xb5\x18f\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\bprofiles\"RList agent profiles: the built-in tiers, the user's and plugins', with their notes\x12\x84\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x05unset\"\x1eReset a setting to its default\x12\xc2\x01\n" +
+	"\fListProfiles\x12!.agentmesh.v1.ListProfilesRequest\x1a\".agentmesh.v1.ListProfilesResponse\"k\x8a\xb5\x18g\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\bprofiles\"RList agent profiles: the built-in tiers, the user's and plugins', with their notes\x12\x84\x01\n" +
 	"\n" +
 	"SetProfile\x12\x1f.agentmesh.v1.SetProfileRequest\x1a .agentmesh.v1.SetProfileResponse\"3\x8a\xb5\x18/\n" +
 	"\x02\x01\x05\x10\x01\x1a\vprofile-set\"\x1aStore a user agent profile\x12\x8d\x01\n" +
@@ -15743,18 +15743,18 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\n" +
 	"profile-rm\"\x1bRemove a user agent profile\x12\xa7\x01\n" +
 	"\tResetRoot\x12\x1e.agentmesh.v1.ResetRootRequest\x1a\x1f.agentmesh.v1.ResetRootResponse\"Y\x8a\xb5\x18U\n" +
-	"\x02\x01\x05\x10\x01\x1a\x05reset\"FReset the root's context: a fresh session that rebuilds from its notes\x12\xdc\x01\n" +
-	"\x10ListPullRequests\x12%.agentmesh.v1.ListPullRequestsRequest\x1a&.agentmesh.v1.ListPullRequestsResponse\"y\x8a\xb5\x18u\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x03prs\"fList each change worker's pull requests with state and checks (and its work evidence when it has none)\x12\xc0\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x05reset\"FReset the root's context: a fresh session that rebuilds from its notes\x12\xdd\x01\n" +
+	"\x10ListPullRequests\x12%.agentmesh.v1.ListPullRequestsRequest\x1a&.agentmesh.v1.ListPullRequestsResponse\"z\x8a\xb5\x18v\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x03prs\"fList each change worker's pull requests with state and checks (and its work evidence when it has none)\x12\xc0\x01\n" +
 	"\x0fHoldPullRequest\x12$.agentmesh.v1.HoldPullRequestRequest\x1a%.agentmesh.v1.HoldPullRequestResponse\"`\x8a\xb5\x18\\\n" +
 	"\x02\x01\x05\x10\x01\x1a\ahold-pr\"KHold a pull request's merge (or release it): a root never merges a held one\x12\xc8\x01\n" +
 	"\fListProjects\x12!.agentmesh.v1.ListProjectsRequest\x1a\".agentmesh.v1.ListProjectsResponse\"q\x8a\xb5\x18m\n" +
-	"\x03\x01\x05\x06\x1a\bprojects\"\\List the repos this host can start work in, with their default branch and open pull requests\x12\xab\x01\n" +
-	"\bGetBrief\x12\x1d.agentmesh.v1.GetBriefRequest\x1a\x1e.agentmesh.v1.GetBriefResponse\"`\x8a\xb5\x18\\\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05brief\"KPrint the run's brief: the root card, notes, status and unread mail headers\x12\x8b\x01\n" +
+	"\x03\x01\x05\x06\x1a\bprojects\"\\List the repos this host can start work in, with their default branch and open pull requests\x12\xac\x01\n" +
+	"\bGetBrief\x12\x1d.agentmesh.v1.GetBriefRequest\x1a\x1e.agentmesh.v1.GetBriefResponse\"a\x8a\xb5\x18]\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05brief\"KPrint the run's brief: the root card, notes, status and unread mail headers\x12\x8c\x01\n" +
 	"\n" +
-	"ReportHook\x12\x1f.agentmesh.v1.ReportHookRequest\x1a .agentmesh.v1.ReportHookResponse\":\x8a\xb5\x186\n" +
-	"\x04\x01\x02\x03\x04\x10\x01\",Report a CLI hook (used by the hook command)\x12\x8d\x01\n" +
+	"ReportHook\x12\x1f.agentmesh.v1.ReportHookRequest\x1a .agentmesh.v1.ReportHookResponse\";\x8a\xb5\x187\n" +
+	"\x05\x01\x02\x03\x04\t\x10\x01\",Report a CLI hook (used by the hook command)\x12\x8d\x01\n" +
 	"\fOpenTerminal\x12!.agentmesh.v1.OpenTerminalRequest\x1a\".agentmesh.v1.OpenTerminalResponse\"6\x8a\xb5\x182\n" +
 	"\x03\x01\x05\x06\"+Get a ticket for an agent's terminal stream\x12\x94\x01\n" +
 	"\tOpenShell\x12\x1e.agentmesh.v1.OpenShellRequest\x1a\x1f.agentmesh.v1.OpenShellResponse\"F\x8a\xb5\x18B\n" +
@@ -15833,9 +15833,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"StartSetup\x12\x1f.agentmesh.v1.StartSetupRequest\x1a .agentmesh.v1.StartSetupResponse\"V\x8a\xb5\x18R\n" +
 	"\x01\x05\x10\x01\x1a\x05setup\"DStart the setup agent that helps connect repos, machines and devices\x12\xb1\x01\n" +
 	"\rTailnetStatus\x12\".agentmesh.v1.TailnetStatusRequest\x1a#.agentmesh.v1.TailnetStatusResponse\"W\x8a\xb5\x18S\n" +
-	"\x02\x01\x05\x1a\atailnet\"DShow the host's built-in Tailscale node: state, login URL, addresses\x12\x8f\x01\n" +
-	"\bGetUsage\x12\x1d.agentmesh.v1.GetUsageRequest\x1a\x1e.agentmesh.v1.GetUsageResponse\"D\x8a\xb5\x18@\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05usage\"/Show Claude and agy quota usage and the reserve\x12\xa8\x01\n" +
+	"\x02\x01\x05\x1a\atailnet\"DShow the host's built-in Tailscale node: state, login URL, addresses\x12\x90\x01\n" +
+	"\bGetUsage\x12\x1d.agentmesh.v1.GetUsageRequest\x1a\x1e.agentmesh.v1.GetUsageResponse\"E\x8a\xb5\x18A\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05usage\"/Show Claude and agy quota usage and the reserve\x12\xa8\x01\n" +
 	"\x04Disk\x12\x19.agentmesh.v1.DiskRequest\x1a\x1a.agentmesh.v1.DiskResponse\"i\x8a\xb5\x18e\n" +
 	"\x04\x01\x02\x05\x06\x1a\x04disk\"WShow what agent-mesh uses on the disk, by part (--plan: what housekeeping would remove)\x12\x9d\x01\n" +
 	"\x0fRunHousekeeping\x12$.agentmesh.v1.RunHousekeepingRequest\x1a%.agentmesh.v1.RunHousekeepingResponse\"=\x8a\xb5\x189\n" +
@@ -15853,11 +15853,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\rRecordVerdict\x12\".agentmesh.v1.RecordVerdictRequest\x1a#.agentmesh.v1.RecordVerdictResponse\"\x8f\x01\x8a\xb5\x18\x8a\x01\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\averdict\"xRecord your verdict on a reviewer's findings of a PR's latest round, or (--ask) on an asker's answer to a plain question\x12\x98\x01\n" +
 	"\bListAsks\x12\x1d.agentmesh.v1.ListAsksRequest\x1a\x1e.agentmesh.v1.ListAsksResponse\"M\x8a\xb5\x18I\n" +
-	"\x04\x01\x02\x05\x06\x1a\x04asks\";List the asks and review rounds of a run, with who answered\x12\xc2\x01\n" +
-	"\tListPeers\x12\x1e.agentmesh.v1.ListPeersRequest\x1a\x1f.agentmesh.v1.ListPeersResponse\"t\x8a\xb5\x18p\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05peers\"_List the peers (registered projects) by group, with what each is for and when it was last asked\x12\xc1\x01\n" +
-	"\vListPlugins\x12 .agentmesh.v1.ListPluginsRequest\x1a!.agentmesh.v1.ListPluginsResponse\"m\x8a\xb5\x18i\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x06plugin\"WList the declarative plugins this host carries, with what each provides and any warning\x12\xcd\x01\n" +
+	"\x04\x01\x02\x05\x06\x1a\x04asks\";List the asks and review rounds of a run, with who answered\x12\xc3\x01\n" +
+	"\tListPeers\x12\x1e.agentmesh.v1.ListPeersRequest\x1a\x1f.agentmesh.v1.ListPeersResponse\"u\x8a\xb5\x18q\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05peers\"_List the peers (registered projects) by group, with what each is for and when it was last asked\x12\xc2\x01\n" +
+	"\vListPlugins\x12 .agentmesh.v1.ListPluginsRequest\x1a!.agentmesh.v1.ListPluginsResponse\"n\x8a\xb5\x18j\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06plugin\"WList the declarative plugins this host carries, with what each provides and any warning\x12\xcd\x01\n" +
 	"\rInstallPlugin\x12\".agentmesh.v1.InstallPluginRequest\x1a#.agentmesh.v1.InstallPluginResponse\"s\x8a\xb5\x18o\n" +
 	"\x01\x05\x10\x01\x1a\x0eplugin-install\"XInstall a declarative plugin from a folder or a git URL pinned to a commit (device only)\x12\xb5\x01\n" +
 	"\fRemovePlugin\x12!.agentmesh.v1.RemovePluginRequest\x1a\".agentmesh.v1.RemovePluginResponse\"^\x8a\xb5\x18Z\n" +
@@ -15915,9 +15915,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\fKnowledgeLog\x12!.agentmesh.v1.KnowledgeLogRequest\x1a\".agentmesh.v1.KnowledgeLogResponse\"P\x8a\xb5\x18L\n" +
 	"\x06\x01\x02\x05\x06\a\b\x1a\rknowledge-log\"3Show who changed a knowledge host or note, and what\x12\xbc\x01\n" +
 	"\x0fRevertKnowledge\x12$.agentmesh.v1.RevertKnowledgeRequest\x1a%.agentmesh.v1.RevertKnowledgeResponse\"\\\x8a\xb5\x18X\n" +
-	"\x02\x05\a\x10\x01\x1a\x10knowledge-revert\">Put a knowledge host or note back as an earlier version had it\x12\xc0\x01\n" +
-	"\vGetGuidance\x12 .agentmesh.v1.GetGuidanceRequest\x1a!.agentmesh.v1.GetGuidanceResponse\"l\x8a\xb5\x18h\n" +
-	"\a\x01\x02\x03\x04\x05\x06\a\x1a\bguidance\"SRead the user's guidance for this folder: their preferences and the project's notes\x12\xb9\x01\n" +
+	"\x02\x05\a\x10\x01\x1a\x10knowledge-revert\">Put a knowledge host or note back as an earlier version had it\x12\xc1\x01\n" +
+	"\vGetGuidance\x12 .agentmesh.v1.GetGuidanceRequest\x1a!.agentmesh.v1.GetGuidanceResponse\"m\x8a\xb5\x18i\n" +
+	"\b\x01\x02\x03\x04\t\x05\x06\a\x1a\bguidance\"SRead the user's guidance for this folder: their preferences and the project's notes\x12\xb9\x01\n" +
 	"\vSetGuidance\x12 .agentmesh.v1.SetGuidanceRequest\x1a!.agentmesh.v1.SetGuidanceResponse\"e\x8a\xb5\x18a\n" +
 	"\x04\x01\x02\x05\a\x10\x01\x1a\fguidance-set\"ISet or append to the user's guidance of a scope (all, group:<name>, repo)\x12\xa8\x01\n" +
 	"\vGuidanceLog\x12 .agentmesh.v1.GuidanceLogRequest\x1a!.agentmesh.v1.GuidanceLogResponse\"T\x8a\xb5\x18P\n" +
@@ -15925,13 +15925,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eRevertGuidance\x12#.agentmesh.v1.RevertGuidanceRequest\x1a$.agentmesh.v1.RevertGuidanceResponse\"P\x8a\xb5\x18L\n" +
 	"\x04\x01\x02\x05\a\x10\x01\x1a\x0fguidance-revert\"1Put a scope's guidance back to an earlier version\x12\xc1\x01\n" +
 	"\x11ScanKnowledgeFile\x12&.agentmesh.v1.ScanKnowledgeFileRequest\x1a'.agentmesh.v1.ScanKnowledgeFileResponse\"[\x8a\xb5\x18W\n" +
-	"\x02\x01\x05\x10\x01\x1a\x0eknowledge-scan\"?Read a file for the knowledge store, with likely secrets hidden\x12\xa2\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0eknowledge-scan\"?Read a file for the knowledge store, with likely secrets hidden\x12\xa3\x01\n" +
 	"\n" +
-	"SearchBugs\x12\x1f.agentmesh.v1.SearchBugsRequest\x1a .agentmesh.v1.SearchBugsResponse\"Q\x8a\xb5\x18M\n" +
-	"\x05\x01\x02\x03\x04\x05\x1a\n" +
-	"bug-search\"8Search agent-mesh's own bug reports before reporting one\x12\xae\x01\n" +
-	"\tReportBug\x12\x1e.agentmesh.v1.ReportBugRequest\x1a\x1f.agentmesh.v1.ReportBugResponse\"`\x8a\xb5\x18\\\n" +
-	"\x05\x01\x02\x03\x04\x05\x10\x01\x1a\n" +
+	"SearchBugs\x12\x1f.agentmesh.v1.SearchBugsRequest\x1a .agentmesh.v1.SearchBugsResponse\"R\x8a\xb5\x18N\n" +
+	"\x06\x01\x02\x03\x04\t\x05\x1a\n" +
+	"bug-search\"8Search agent-mesh's own bug reports before reporting one\x12\xaf\x01\n" +
+	"\tReportBug\x12\x1e.agentmesh.v1.ReportBugRequest\x1a\x1f.agentmesh.v1.ReportBugResponse\"a\x8a\xb5\x18]\n" +
+	"\x06\x01\x02\x03\x04\t\x05\x10\x01\x1a\n" +
 	"bug-report\"EReport a bug in agent-mesh itself (searches first, comments or files)\x12\xb9\x01\n" +
 	"\fSetHostOwned\x12!.agentmesh.v1.SetHostOwnedRequest\x1a\".agentmesh.v1.SetHostOwnedResponse\"b\x8a\xb5\x18^\n" +
 	"\x01\x05\x10\x01\x1a\bhost-own\"MSay whether a paired host's link is one you own (may use the knowledge store)\x12\xba\x01\n" +
@@ -15993,37 +15993,37 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\tLeaseHeld\x12\x1e.agentmesh.v1.LeaseHeldRequest\x1a\x1f.agentmesh.v1.LeaseHeldResponse\"V\x8a\xb5\x18R\n" +
 	"\x01\x01\"MSay whether a guest run's worker holds its knowledge lease (bridge root only)\x12\x97\x01\n" +
 	"\tDropLease\x12\x1e.agentmesh.v1.DropLeaseRequest\x1a\x1f.agentmesh.v1.DropLeaseResponse\"I\x8a\xb5\x18E\n" +
-	"\x01\x01\"@Forget a guest run's worker's knowledge lease (bridge root only)\x12\xb4\x01\n" +
-	"\aGetCost\x12\x1c.agentmesh.v1.GetCostRequest\x1a\x1d.agentmesh.v1.GetCostResponse\"l\x8a\xb5\x18h\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x04cost\"XTokens per agent, kind and phase (dollars at API prices beside them), from session files\x12\xa5\x01\n" +
-	"\tGetTrials\x12\x1e.agentmesh.v1.GetTrialsRequest\x1a\x1f.agentmesh.v1.GetTrialsResponse\"W\x8a\xb5\x18S\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x06trials\"AThe compaction trials: arms, agents per arm, and when each is due\x12\xc9\x01\n" +
+	"\x01\x01\"@Forget a guest run's worker's knowledge lease (bridge root only)\x12\xb5\x01\n" +
+	"\aGetCost\x12\x1c.agentmesh.v1.GetCostRequest\x1a\x1d.agentmesh.v1.GetCostResponse\"m\x8a\xb5\x18i\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x04cost\"XTokens per agent, kind and phase (dollars at API prices beside them), from session files\x12\xa6\x01\n" +
+	"\tGetTrials\x12\x1e.agentmesh.v1.GetTrialsRequest\x1a\x1f.agentmesh.v1.GetTrialsResponse\"X\x8a\xb5\x18T\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x06trials\"AThe compaction trials: arms, agents per arm, and when each is due\x12\xc9\x01\n" +
 	"\vCheckModels\x12 .agentmesh.v1.CheckModelsRequest\x1a!.agentmesh.v1.CheckModelsResponse\"u\x8a\xb5\x18q\n" +
-	"\x02\x01\x05\x10\x01\x1a\x06models\"aCheck model families each CLI lists against the tiers (new and retired); --ack records a decision\x12\xaa\x01\n" +
-	"\fResolveModel\x12!.agentmesh.v1.ResolveModelRequest\x1a\".agentmesh.v1.ResolveModelResponse\"S\x8a\xb5\x18O\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05model\">Show the model and effort a spawn of a kind and tier would run\x12\xc8\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06models\"aCheck model families each CLI lists against the tiers (new and retired); --ack records a decision\x12\xab\x01\n" +
+	"\fResolveModel\x12!.agentmesh.v1.ResolveModelRequest\x1a\".agentmesh.v1.ResolveModelResponse\"T\x8a\xb5\x18P\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05model\">Show the model and effort a spawn of a kind and tier would run\x12\xd7\x01\n" +
 	"\n" +
-	"RouteModel\x12\x1f.agentmesh.v1.RouteModelRequest\x1a .agentmesh.v1.RouteModelResponse\"w\x8a\xb5\x18s\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05route\"bShow what the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend)\x12\xd4\x01\n" +
-	"\x0eCheckConflicts\x12#.agentmesh.v1.CheckConflictsRequest\x1a$.agentmesh.v1.CheckConflictsResponse\"w\x8a\xb5\x18s\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\tconflicts\"^Check which run branches conflict with their base or each other, and which workers share files\x12\xa6\x01\n" +
-	"\tListTools\x12\x1e.agentmesh.v1.ListToolsRequest\x1a\x1f.agentmesh.v1.ListToolsResponse\"X\x8a\xb5\x18T\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x05tools\"CList what a lean Claude session runs without and what it added back\x12\xa2\x01\n" +
-	"\bAddTools\x12\x1d.agentmesh.v1.AddToolsRequest\x1a\x1e.agentmesh.v1.AddToolsResponse\"W\x8a\xb5\x18S\n" +
-	"\x05\x01\x02\x03\x04\x05\x10\x01\x1a\ttools-add\"=Add cut tools, skills, plugins or MCP servers back via reopen\x12\xb6\x01\n" +
-	"\x11RequestPermission\x12&.agentmesh.v1.RequestPermissionRequest\x1a'.agentmesh.v1.RequestPermissionResponse\"P\x8a\xb5\x18L\n" +
-	"\x04\x01\x02\x03\x04\"DAsk the agent's parent to answer a permission prompt (from its hook)\x12\xb1\x01\n" +
+	"RouteModel\x12\x1f.agentmesh.v1.RouteModelRequest\x1a .agentmesh.v1.RouteModelResponse\"\x85\x01\x8a\xb5\x18\x80\x01\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05route\"nShow what the daemon would pick for a job (asker, understand, researcher, reviewer, worker, frontend, backend)\x12\xd5\x01\n" +
+	"\x0eCheckConflicts\x12#.agentmesh.v1.CheckConflictsRequest\x1a$.agentmesh.v1.CheckConflictsResponse\"x\x8a\xb5\x18t\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\tconflicts\"^Check which run branches conflict with their base or each other, and which workers share files\x12\xa7\x01\n" +
+	"\tListTools\x12\x1e.agentmesh.v1.ListToolsRequest\x1a\x1f.agentmesh.v1.ListToolsResponse\"Y\x8a\xb5\x18U\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05tools\"CList what a lean Claude session runs without and what it added back\x12\xa3\x01\n" +
+	"\bAddTools\x12\x1d.agentmesh.v1.AddToolsRequest\x1a\x1e.agentmesh.v1.AddToolsResponse\"X\x8a\xb5\x18T\n" +
+	"\x06\x01\x02\x03\x04\t\x05\x10\x01\x1a\ttools-add\"=Add cut tools, skills, plugins or MCP servers back via reopen\x12\xb7\x01\n" +
+	"\x11RequestPermission\x12&.agentmesh.v1.RequestPermissionRequest\x1a'.agentmesh.v1.RequestPermissionResponse\"Q\x8a\xb5\x18M\n" +
+	"\x05\x01\x02\x03\x04\t\"DAsk the agent's parent to answer a permission prompt (from its hook)\x12\xb1\x01\n" +
 	"\x10DecidePermission\x12%.agentmesh.v1.DecidePermissionRequest\x1a&.agentmesh.v1.DecidePermissionResponse\"N\x8a\xb5\x18J\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\n" +
 	"permission\"5Allow or deny a pending permission prompt of an agent\x12\x98\x01\n" +
 	"\x0fListPermissions\x12$.agentmesh.v1.ListPermissionsRequest\x1a%.agentmesh.v1.ListPermissionsResponse\"8\x8a\xb5\x184\n" +
-	"\x04\x01\x02\x05\x06\x1a\vpermissions\"\x1fList pending permission prompts\x12\xab\x01\n" +
-	"\x0eListMCPServers\x12#.agentmesh.v1.ListMCPServersRequest\x1a$.agentmesh.v1.ListMCPServersResponse\"N\x8a\xb5\x18J\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\rtools-servers\"1List the user's MCP servers and exclusive holders\x12\xb2\x01\n" +
+	"\x04\x01\x02\x05\x06\x1a\vpermissions\"\x1fList pending permission prompts\x12\xac\x01\n" +
+	"\x0eListMCPServers\x12#.agentmesh.v1.ListMCPServersRequest\x1a$.agentmesh.v1.ListMCPServersResponse\"O\x8a\xb5\x18K\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\rtools-servers\"1List the user's MCP servers and exclusive holders\x12\xb2\x01\n" +
 	"\x0eCreateWorktree\x12#.agentmesh.v1.CreateWorktreeRequest\x1a$.agentmesh.v1.CreateWorktreeResponse\"U\x8a\xb5\x18Q\n" +
-	"\x02\x01\x05\x10\x01\x1a\bworktree\"?Create a run worktree with no agent in it, e.g. for integration\x12\xa8\x01\n" +
-	"\tStreamLog\x12\x1e.agentmesh.v1.StreamLogRequest\x1a\x1f.agentmesh.v1.StreamLogResponse\"X\x8a\xb5\x18T\n" +
-	"\x06\x01\x02\x03\x04\x05\x06\x1a\x03log\"EShow the run's events as a timeline (sends, nudges, alerts, swaps...)0\x01\x12\xc4\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\bworktree\"?Create a run worktree with no agent in it, e.g. for integration\x12\xa9\x01\n" +
+	"\tStreamLog\x12\x1e.agentmesh.v1.StreamLogRequest\x1a\x1f.agentmesh.v1.StreamLogResponse\"Y\x8a\xb5\x18U\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x03log\"EShow the run's events as a timeline (sends, nudges, alerts, swaps...)0\x01\x12\xc4\x01\n" +
 	"\x0fGetAgentChanges\x12$.agentmesh.v1.GetAgentChangesRequest\x1a%.agentmesh.v1.GetAgentChangesResponse\"d\x8a\xb5\x18`\n" +
 	"\x03\x01\x05\x06\x1a\achanges\"PShow the files an agent changed, its uncommitted work and its commits not pushed\x12\xbc\x01\n" +
 	"\x10GetAgentProgress\x12%.agentmesh.v1.GetAgentProgressRequest\x1a&.agentmesh.v1.GetAgentProgressResponse\"Y\x8a\xb5\x18U\n" +

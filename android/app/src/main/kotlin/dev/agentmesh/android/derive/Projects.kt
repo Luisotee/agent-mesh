@@ -129,7 +129,7 @@ private fun retired(a: Agent) = a.state == AgentState.AGENT_STATE_RETIRED
 
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 fun isLead(a: Agent) = a.role == AgentRole.AGENT_ROLE_ROOT && !a.plain
-private fun helper(a: Agent) = a.role == AgentRole.AGENT_ROLE_REVIEWER || a.role == AgentRole.AGENT_ROLE_ASKER
+private fun helper(a: Agent) = a.role == AgentRole.AGENT_ROLE_REVIEWER || a.role == AgentRole.AGENT_ROLE_ASKER || a.role == AgentRole.AGENT_ROLE_RESEARCHER
 private fun activity(a: Agent) = maxOf(a.createdMillis, if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L)
 private fun Run.createdMs() = if (hasCreatedAt()) createdAt.seconds * 1000 else 0L
 
@@ -307,12 +307,14 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
     }
 }
 
-/** "2 reviews", "1 asker", "2 reviews, 1 asker": a worker's read-only agents as one chip, or nothing. */
+/** "2 reviews", "1 researcher", "1 asker", "2 reviews, 1 researcher, 1 asker": a worker's read-only agents as one chip, or nothing. */
 fun helpersLabel(helpers: List<Agent>): String {
     val reviews = helpers.count { it.role == AgentRole.AGENT_ROLE_REVIEWER }
-    val asks = helpers.size - reviews
+    val researchers = helpers.count { it.role == AgentRole.AGENT_ROLE_RESEARCHER }
+    val asks = helpers.size - reviews - researchers
     return listOfNotNull(
         if (reviews > 0) "$reviews ${if (reviews == 1) "review" else "reviews"}" else null,
+        if (researchers > 0) "$researchers ${if (researchers == 1) "researcher" else "researchers"}" else null,
         if (asks > 0) "$asks ${if (asks == 1) "asker" else "askers"}" else null,
     ).joinToString(", ")
 }

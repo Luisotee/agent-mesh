@@ -1103,7 +1103,8 @@ public interface AgentOrBuilder extends
   /**
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
-   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
    * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
@@ -1114,7 +1115,8 @@ public interface AgentOrBuilder extends
   /**
    * <pre>
    * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
-   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * `roles.asker`), "understand" (how or why code works: agy, then Claude, `roles.understand`) or "researcher"
+   * (research on the run's own repo: paid research-grade models, `roles.researcher`). Empty on a
    * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *

@@ -599,7 +599,7 @@ func (d *Daemon) profileStats(r store.Reader, since time.Time) (map[string]*v1.P
 			return nil, err
 		}
 		for _, ask := range asks {
-			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION { // an asker's answer is no review (`mesh cost` shows its verdicts apart)
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION || ask.Kind == v1.AskKind_ASK_KIND_RESEARCH { // an asker or researcher answer is no review (`mesh cost` shows its verdicts apart)
 				continue
 			}
 			if ask.Security {
