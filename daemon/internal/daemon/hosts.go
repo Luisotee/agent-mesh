@@ -426,9 +426,10 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if a.Bridge {
 		return nil, denied("a bridge root may not pair a host here")
 	}
-	// A root told of the knowledge store, or any root on a host that has none at all yet (`knowledge.home` unset and
-	// no local store: a new machine pairing its home). The request discloses nothing to it; the user's yes decides.
-	if !d.wasTold(r, a) && !d.noKnowledgeYet(r) {
+	// A root told of the knowledge store, or a holder root on a host that has none at all yet (`knowledge.home`
+	// unset and no local store: a new machine pairing its home). The request discloses nothing to it; the
+	// user's yes decides. Told of private guidance alone (`models.training` `accept`) does not count.
+	if !d.storeTold(r, a) && !(d.noKnowledgeYet(r) && d.knowledgeHolder(r, a)) {
 		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: ask the user to run `mesh host add`")
 	}
 	if n := len([]rune(strings.TrimSpace(msg.Name))); n > maxHostLabel {
@@ -623,7 +624,7 @@ func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHost
 		if err != nil {
 			return nil, err
 		}
-		if a.Bridge || !d.wasTold(r, a) {
+		if a.Bridge || !d.storeTold(r, a) {
 			return nil, denied("only a device, or a root told of the user's knowledge store, may list paired hosts")
 		}
 	} else if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {

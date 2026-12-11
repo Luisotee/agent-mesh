@@ -192,6 +192,14 @@ func (d *Daemon) markSetupTold(ctx context.Context) {
 	}
 }
 
+// storeTold reports whether an agent may be treated as told of the knowledge store for the hosts gates
+// (ListHosts, pairing a host): told of the store now, or told before while still a holder. The second clause
+// is what `models.training` `accept` must not widen: a free model that read private guidance is marked told
+// (wasTold) but is not a holder, so server facts and pairing stay paid-only.
+func (d *Daemon) storeTold(r store.Reader, a *v1.Agent) bool {
+	return d.toldOfStore(r, a) || (d.wasTold(r, a) && d.knowledgeHolder(r, a))
+}
+
 // wasTold reports whether the agent was ever told of the knowledge (or of the older private files).
 func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
 	for _, k := range []string{toldKey(a.Id), toldKeyLegacy(a.Id)} {

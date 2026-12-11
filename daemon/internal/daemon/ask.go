@@ -1010,6 +1010,8 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		if err := d.checkKept(r, reuse, at); err != nil {
 			if !d.goAllowed(r, at) {
 				freshNote = fmt.Sprintf("%s is on an OpenCode Go model the host doesn't allow (opencode.go_models): a new %s reviewer instead", reuse.Name, j.kind)
+			} else if ok, why := d.pickAllowed(r, reuse.Kind, at); !ok {
+				freshNote = fmt.Sprintf("%s is on %s, refused: %s: a new %s reviewer instead", reuse.Name, orDefaultModel(at), why, j.kind)
 			} else {
 				freshNote = fmt.Sprintf("%s is on a model its repo keeps code from (repos.no_free_models): a new %s reviewer instead", reuse.Name, j.kind)
 			}

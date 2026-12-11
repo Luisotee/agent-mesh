@@ -174,6 +174,12 @@ func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
 	if model != "" && !d.goAllowed(r, model) {
 		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
 	}
+	// The acceptance rules hold a kept model too: tightening `models.avoid`/`models.training` stops a
+	// resumed, reopened or re-asked agent going on to run on a model it now refuses (a running agent keeps
+	// its model, as for the free-model rule above).
+	if ok, why := d.pickAllowed(r, a.Kind, model); !ok {
+		return failedPrecondition("%s runs on %s: %s", a.Name, orDefaultModel(model), why)
+	}
 	off := d.freeOffAgent(r, a)
 	if off == "" {
 		return nil

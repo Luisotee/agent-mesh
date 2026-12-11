@@ -91,7 +91,13 @@ func (d *Daemon) titleModel(ctx context.Context, r store.Reader) (model string, 
 				}
 			}
 		}
-		return titleHaikuName, false
+		if ok, _ := d.pickAllowed(r, claude.Kind, titleHaikuName); ok {
+			return titleHaikuName, false
+		}
+		return "", false // the fallback itself is refused: no AI title rather than a refused model
+	}
+	if ok, _ := d.pickAllowed(r, claude.Kind, v); !ok {
+		return "", false
 	}
 	return v, goModel(claude.Kind, v)
 }

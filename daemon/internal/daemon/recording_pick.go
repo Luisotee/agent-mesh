@@ -631,7 +631,13 @@ type recordingSpawn struct{ kind, model, tier string }
 // `recordings.kind` names, when it names one), `mid` the same tier as in a project, or `<kind>:<model>`. Last come the
 // CLI's `light` tier, its `mid` tier and its own default model, which a CLI with no tier set up still has.
 func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
-	tiers := []recordingSpawn{{kind: kind, tier: "mid"}, {kind: kind}}
+	tiers := []recordingSpawn{{kind: kind, tier: "mid"}}
+	// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
+	// acceptance rules in force it is not offered: its default model can't be told from a refused one,
+	// so the tier spawns above (which the filters do check) are the last resort instead.
+	if !(kind == opencode.Kind && len(d.avoidRules(r)) > 0) {
+		tiers = append(tiers, recordingSpawn{kind: kind})
+	}
 	if at.kind != "scratch" {
 		return tiers
 	}

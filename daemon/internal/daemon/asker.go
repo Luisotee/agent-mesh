@@ -38,9 +38,20 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 			kinds = budgetKinds(role, kinds)
 		}
 		// `agents.kinds_off` turns CLIs off for a default pick; naming one with --kind still runs it, and
-		// turning every CLI off falls back to the role's list rather than locking the host out.
+		// turning every CLI off falls back to the role's list rather than locking the host out. The fallback
+		// also holds when the kept list names only CLIs this host lacks and the turned-off one is the only
+		// installed CLI: the loop below then skips the missing ones and runs it.
 		if kept := withoutKindsOff(d.kindsOff(r), kinds); len(kept) > 0 {
-			kinds = kept
+			anyInstalled := false
+			for _, k := range kept {
+				if d.installed(k) {
+					anyInstalled = true
+					break
+				}
+			}
+			if anyInstalled {
+				kinds = kept
+			}
 		}
 	}
 	if effort != "" && !validEffort(effort) {
@@ -219,6 +230,16 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 	}
 	for _, k := range settings.AgentKinds {
 		if k == kind || !d.installed(k) || d.kindOff(r, k) {
+			continue
+		}
+		if hasTiers(k) {
+			return k
+		}
+	}
+	// Every installed CLI with the tier is turned off: run one rather than the default kind, which lacks
+	// the tier (never lock the host out; the rules still filter its models at the pick).
+	for _, k := range settings.AgentKinds {
+		if k == kind || !d.installed(k) {
 			continue
 		}
 		if hasTiers(k) {
