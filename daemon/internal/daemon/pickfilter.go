@@ -387,21 +387,3 @@ func (d *Daemon) conditionalJobs(v settings.PlanVariant) ([]string, string, bool
 	}
 	return out, strings.Join(conds, " with "), true
 }
-
-// withoutKindsOff drops the turned-off CLIs from a default pick's kind list.
-func withoutKindsOff(off, kinds []string) []string {
-	var out []string
-	for _, k := range kinds {
-		skip := false
-		for _, o := range off {
-			if k == o {
-				skip = true
-				break
-			}
-		}
-		if !skip {
-			out = append(out, k)
-		}
-	}
-	return out
-}
