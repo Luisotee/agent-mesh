@@ -111,24 +111,24 @@ function resetWords(l: QuotaLine): string {
   return /^(\d+\s*[dhms][a-z]*\s*)+$/i.test(t) ? `resets in ${t}` : `resets ${t}`
 }
 
-/** One host's quota (`QuotaRows`), with bars in its place until the first reading, and the models it holds at a limit. */
+/** One host's quota (`QuotaRows`), with rings in its place until the first reading, and the models it holds at a limit. */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
-  // A lift reads again at once, without blanking the bars meanwhile.
+  // A lift reads again at once, without blanking the rings meanwhile.
   const [afterLift, setAfterLift] = useState('')
   const usage = usePolled(() => getUsage(host.client), host.info.id, 60_000, up, afterLift)
   const q = useMemo(() => (usage.value ? quotaSections(usage.value) : undefined), [usage.value])
   const holds = useMemo(() => (usage.value ? holdsOf(usage.value) : []), [usage.value])
   const [lifting, setLifting] = useState(false)
-  // The first reading can take a while (agy's is read from its CLI): bars in its place, so the footer does not jump when it lands.
+  // The first reading can take a while (agy's is read from its CLI): rings in its place, so the footer does not jump when it lands.
   if (!q && !usage.error) {
     return up ? (
       <div role="status" aria-label={`Reading the quota${many ? ` of ${host.info.name}` : ''}`} className="mb-1 flex items-center gap-2 px-1.5 py-1">
         <Skeleton className="size-3.5 shrink-0 rounded-full" />
         <Skeleton className="h-3 w-11 shrink-0" />
-        <Skeleton className="h-1.5 flex-1" />
-        <Skeleton className="h-1.5 flex-1" />
-        <Skeleton className="h-1.5 flex-1" />
+        <Skeleton className="size-5 shrink-0 rounded-full" />
+        <Skeleton className="size-5 shrink-0 rounded-full" />
+        <Skeleton className="size-5 shrink-0 rounded-full" />
       </div>
     ) : null
   }
@@ -147,11 +147,12 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
 }
 
 /**
- * A row per provider in use: its mark and name, then a thin bar and its percent in the column of each window length (five-hour,
- * weekly, and monthly when a provider has one), so every window is in sight and the same lengths line up. The red end of a bar
- * is the reserve, from where the host starts nothing new (`quota_stop`, `quota_stop_weekly`); a window with no reserve has none.
+ * A row per provider in use: its mark and name, then a small ring and its percent in the column of each window length (five-hour,
+ * weekly, and monthly when a provider has one), so every window is in sight and the same lengths line up. A ring keeps its size
+ * where a bar took what the row left over. The red arc of a ring is the reserve, from where the host starts nothing new
+ * (`quota_stop`, `quota_stop_weekly`); a window with no reserve has none.
  * Amber says the host sees the window running ahead of its pace, red that it is near the reserve. Every window, its reset and its
- * reserve are in the row's tip (and each bar's value text, for a screen reader).
+ * reserve are in the row's tip (and each ring's value text, for a screen reader).
  */
 export function QuotaRows({ sections, host }: { sections: QuotaSection[]; /** Named when there are several hosts. */ host?: string }) {
   const rows = sections.map((s) => ({ s, bars: quotaBars(s.lines) }))
@@ -185,15 +186,15 @@ export function QuotaRows({ sections, host }: { sections: QuotaSection[]; /** Na
   )
 }
 
-/** One window of a provider's row: a thin bar with the reserve zone and its percent, named when its column does not say what it is. */
+/** One window of a provider's row: a ring with the reserve arc and its percent, named when its column does not say what it is. */
 function QuotaBarCell({ name, bar, column }: { name: string; bar: FooterBar; column?: string }) {
   const { line: l, tone } = bar
   return (
     <span className="flex min-w-0 items-center gap-1">
       {bar.label !== column && <span className="max-w-8 shrink-0 truncate text-muted-foreground">{bar.label}</span>}
       {/* The zone is the reserve (never the window's elapsed time): none for a window the host does not stop on. */}
-      <Meter className="flex-1" label={`${name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={METER_TONE[tone]} mark={l.reserve} />
-      <span className={`min-w-7 shrink-0 text-right tabular-nums ${PCT_TONE[tone]}`}>{Math.round(l.used)}%</span>
+      <Meter label={`${name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={METER_TONE[tone]} mark={l.reserve} />
+      <span className={`min-w-7 shrink-0 tabular-nums ${PCT_TONE[tone]}`}>{Math.round(l.used)}%</span>
     </span>
   )
 }

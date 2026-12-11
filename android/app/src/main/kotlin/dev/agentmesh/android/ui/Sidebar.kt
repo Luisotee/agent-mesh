@@ -2,19 +2,18 @@ package dev.agentmesh.android.ui
 
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,14 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.GroupRow
@@ -713,9 +714,9 @@ private fun EndedItem(hostId: String, agent: Agent, repo: String, current: Pair<
 private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
 /**
- * One row per provider of each host, read every minute while the host is up: the provider's mark and name, then a thin bar
+ * One row per provider of each host, read every minute while the host is up: the provider's mark and name, then a small ring
  * and its percent in the column of each window length (five-hour, weekly, and monthly when a provider has one; the desktop's
- * footer, `quotaBars`). The red end of a bar is the reserve, from where the host starts nothing new; a window with no reserve
+ * footer, `quotaBars`). The red arc of a ring is the reserve, from where the host starts nothing new; a window with no reserve
  * has none. Amber says the host sees the window running ahead of its pace, red that it is near the reserve. Every window, its
  * reset and the reserve are in the row's description for a screen reader. A
  * host that is up shows a skeleton row until its first reading, so the list above never jumps when it lands.
@@ -796,24 +797,32 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean) {
 
 private val QUOTA_ICON = 14.dp
 private val QUOTA_NAME = 48.dp
+private val QUOTA_RING = 20.dp
 
-/** One window of a provider's row: a thin bar with the reserve zone and its percent, named when its column does not say what it is. */
+/** One window of a provider's row: a ring with the reserve arc and its percent, named when its column does not say what it is. */
 @Composable
 private fun QuotaBarCell(bar: FooterBar, column: String?, modifier: Modifier = Modifier) {
     val l = bar.line
     val color = when (l.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val reserve = stateColors.failed.copy(alpha = 0.55f)
     Row(modifier.testTag("quota-bar-${bar.label}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (bar.label != column) Text(bar.label, Modifier.widthIn(max = 32.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            // The reserve, from where the host starts nothing new (never the window's elapsed time), under the fill; none for a window it does not stop on.
-            if (l.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (l.reserve / 100f)).width(maxWidth * ((100 - l.reserve) / 100f)).fillMaxHeight().background(stateColors.failed.copy(alpha = 0.55f)))
-            Box(Modifier.fillMaxHeight().fillMaxWidth((l.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
+        // A ring keeps its size where a bar took what the row left over. The reserve arc runs from where the host starts nothing new
+        // (never the window's elapsed time) to the end, under the fill; none for a window it does not stop on.
+        Canvas(Modifier.size(QUOTA_RING)) {
+            val stroke = Stroke(width = 3.dp.toPx())
+            val inset = stroke.width / 2
+            val arc = Size(size.width - stroke.width, size.height - stroke.width)
+            drawCircle(track, radius = arc.width / 2, style = stroke)
+            if (l.reserve in 1..99) drawArc(reserve, startAngle = -90f + 360f * l.reserve / 100f, sweepAngle = 360f * (100 - l.reserve) / 100f, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = stroke)
+            drawArc(color, startAngle = -90f, sweepAngle = 360f * (l.used / 100).coerceIn(0.0, 1.0).toFloat(), useCenter = false, topLeft = Offset(inset, inset), size = arc, style = stroke)
         }
-        Text("${Math.round(l.used)}%", Modifier.width(32.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (l.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
+        Text("${Math.round(l.used)}%", Modifier.width(32.dp), style = MaterialTheme.typography.labelSmall, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (l.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
     }
 }
 
-/** The footer's row while the first reading is out: a mark, a name and three bars, as the reading will be. */
+/** The footer's row while the first reading is out: a mark, a name and three rings, as the reading will be. */
 @Composable
 private fun QuotaSkeleton() {
     Row(
@@ -822,6 +831,6 @@ private fun QuotaSkeleton() {
     ) {
         Skeleton(Modifier.width(14.dp), height = 14.dp, radius = 7.dp)
         Skeleton(Modifier.width(QUOTA_NAME))
-        repeat(3) { Skeleton(Modifier.weight(1f), height = 6.dp, radius = 3.dp) }
+        repeat(3) { Skeleton(Modifier.size(QUOTA_RING), height = QUOTA_RING, radius = QUOTA_RING / 2); Spacer(Modifier.weight(1f)) }
     }
 }
