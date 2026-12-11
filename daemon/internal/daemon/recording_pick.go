@@ -254,6 +254,14 @@ var recordingFreeModels = []string{"opencode/deepseek-v4.1-flash-free", "opencod
 func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string, off bool) {
 	v, _ := d.settingString(r, "recordings.pick_model")
 	v = strings.TrimSpace(v)
+	// A named pick model is the user's own setting, but a transcript still does not go to a model a rule
+	// refuses: it is skipped with the reason kept in the scratch line, never silently swapped for another.
+	named := func(kind, model string, step recPickStep) ([]recPickStep, []string, bool) {
+		if ok, why := d.pickAllowed(r, kind, model); !ok {
+			return nil, []string{step.name + ": " + why}, false
+		}
+		return []recPickStep{step}, nil, false
+	}
 	switch {
 	case v == "off":
 		return nil, nil, true
@@ -261,12 +269,12 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 		steps, skipped = d.cheapChain(ctx, r)
 		return steps, skipped, false
 	case strings.HasPrefix(v, "opencode/"):
-		return []recPickStep{d.openCodeStep(v, d.freeModel(opencode.Kind, v))}, nil, false
+		return named(opencode.Kind, v, d.openCodeStep(v, d.freeModel(opencode.Kind, v)))
 	case strings.HasPrefix(v, "agy:"):
 		id := strings.TrimPrefix(v, "agy:")
-		return []recPickStep{d.agyStep(id, "agy "+id)}, nil, false
+		return named(agy.Kind, id, d.agyStep(id, "agy "+id))
 	}
-	return []recPickStep{d.claudeStep(v, v, goModel(claude.Kind, v), d.freeModel(claude.Kind, v))}, nil, false
+	return named(claude.Kind, v, d.claudeStep(v, v, goModel(claude.Kind, v), d.freeModel(claude.Kind, v)))
 }
 
 func (d *Daemon) openCodeStep(model string, free bool) recPickStep {
@@ -348,7 +356,7 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 		skipped = append(skipped, "Claude: not installed here")
 	}
 	// The cheap chain is a default pick: a CLI turned off, and a model a rule matches, are left out with
-	// the reason kept (a named `recordings.pick_model` is the user's own choice and is not filtered).
+	// the reason kept. A named `recordings.pick_model` is filtered the same way in recordingPickChain.
 	var kept []recPickStep
 	for _, s := range steps {
 		if d.kindOff(r, s.kind) {

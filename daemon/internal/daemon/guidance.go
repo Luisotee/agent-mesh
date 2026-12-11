@@ -214,6 +214,7 @@ type gcaller struct {
 	private bool      // may be told repo and group notes
 	topics  bool      // a paired host that knows `topic:` scopes
 	kind    string    // the CLI of a device's session (empty: the user asking by hand); an agent's is its record's
+	model   string    // a device session's model (noteIndex: the store index stays off a free one, accept or not)
 	by      string    // who, for a version's record
 }
 
@@ -238,7 +239,7 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 		if write && a.Class == v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE {
 			return gcaller{}, denied("a read-only device can't change guidance")
 		}
-		return gcaller{private: kind == "" || !d.freeModel(kind, model) || d.trainingAccept(r), kind: kind, by: "user (" + a.Name + ")"}, nil
+		return gcaller{private: kind == "" || !d.freeModel(kind, model) || d.trainingAccept(r), kind: kind, model: model, by: "user (" + a.Name + ")"}, nil
 	case v1.ActorClass_ACTOR_CLASS_HOST:
 		local, _, err := d.knowledgeHome(r)
 		if err != nil || !local {
@@ -552,8 +553,9 @@ const noteIndexHeader = "## The user's notes: open one only when its job comes u
 	"note into a commit, PR, message or another agent's prompt.\n"
 
 // noteIndex lists the knowledge store's notes by name and `about`, never their text, for a caller that may read the
-// store: the user's own session on a model that is not free, and a root or worker on a paid one. A store that can't be
-// read gives no list: the session still gets its guidance.
+// store: the user's own session on a model that is not free, and a root or worker on a paid one. `models.training`
+// `accept` does not widen this: the store stays paid-only, so a device session on a free model gets no index even
+// though it may read private guidance. A store that can't be read gives no list: the session still gets its guidance.
 func (d *Daemon) noteIndex(ctx context.Context, r store.Reader, who gcaller) string {
 	kind := who.kind
 	if who.agent != nil {
@@ -561,7 +563,7 @@ func (d *Daemon) noteIndex(ctx context.Context, r store.Reader, who gcaller) str
 			return ""
 		}
 		kind = who.agent.Kind
-	} else if !who.private {
+	} else if !who.private || d.freeModel(who.kind, who.model) {
 		return ""
 	}
 	var notes []*v1.KnowledgeNote

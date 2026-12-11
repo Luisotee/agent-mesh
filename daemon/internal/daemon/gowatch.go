@@ -46,7 +46,11 @@ type goWatched struct {
 	Monthly  map[string]any `json:"monthly,omitempty"`
 	Training bool           `json:"training"`
 	ZDR      bool           `json:"zdr"`
-	Peak     string         `json:"peak,omitempty"`
+	// HasTraining/HasZDR say the catalog stated the field: an absent `go` object parses as false, which must
+	// not be read as "known not to train" over a feed entry that says otherwise (pickfilter's factsFor).
+	HasTraining bool   `json:"has_training,omitempty"`
+	HasZDR      bool   `json:"has_zdr,omitempty"`
+	Peak        string `json:"peak,omitempty"`
 }
 
 // goWatchSnapshot is the last good watch reading on disk.
@@ -102,8 +106,8 @@ func parseGoCatalog(body []byte) (map[string]goWatched, error) {
 			} `json:"cost"`
 			Go struct {
 				MonthlyUsage map[string]any `json:"monthly_usage"`
-				Training     bool           `json:"training"`
-				ZDR          bool           `json:"zdr"`
+				Training     *bool          `json:"training"`
+				ZDR          *bool          `json:"zdr"`
 			} `json:"go"`
 		} `json:"data"`
 	}
@@ -118,7 +122,13 @@ func parseGoCatalog(body []byte) (map[string]goWatched, error) {
 		w := goWatched{
 			In: m.Cost.Text.Input.Price, Out: m.Cost.Text.Output.Price,
 			Context: m.Limit.Context, Output: m.Limit.Output,
-			Monthly: m.Go.MonthlyUsage, Training: m.Go.Training, ZDR: m.Go.ZDR,
+			Monthly: m.Go.MonthlyUsage,
+		}
+		if m.Go.Training != nil {
+			w.Training, w.HasTraining = *m.Go.Training, true
+		}
+		if m.Go.ZDR != nil {
+			w.ZDR, w.HasZDR = *m.Go.ZDR, true
 		}
 		if m.Cost.Text.Input.Cache != nil && m.Cost.Text.Input.Cache.Read != nil {
 			w.Cache = *m.Cost.Text.Input.Cache.Read

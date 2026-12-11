@@ -361,7 +361,13 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		chain = d.dropFreeKeepPaid(chain, func(m string) bool { return d.goAllowed(r, m) })
 	}
 	chain = d.allowGoChain(r, chain)
+	// The acceptance rules apply to the expanded chain too (reviewChain adds free models): what they refuse
+	// does not count as available here either.
+	chain, refused := d.filterChain(r, opencode.Kind, chain)
 	if len(chain) == 0 {
+		if len(refused) > 0 {
+			return false, fmt.Sprintf("every model of the opencode %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
+		}
 		if len(expanded) > 0 {
 			return false, fmt.Sprintf("every model of the opencode %s tier is an OpenCode Go model not in `opencode.go_models`", tier)
 		}

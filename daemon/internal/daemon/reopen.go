@@ -195,20 +195,21 @@ func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, rev
 		return nil, "", err
 	}
 	chain = d.expandChain(kind, chain)
-	// The acceptance rules hold whatever chain is in force: a model a rule matches (or an OpenCode model no
-	// facts clear) is dropped before the walk, and a chain it empties is refused here with the reasons.
+	if reviewer && kind == opencode.Kind {
+		chain = d.reviewChain(kind, chain)
+		if tier == "strong" {
+			chain = d.dropFreeKeepPaid(chain, nil)
+		}
+	}
+	// The acceptance rules hold whatever chain is in force, after every expansion (reviewChain adds the free
+	// variant of each Go model): a model a rule matches (or an OpenCode model no facts clear) is dropped before
+	// the walk, and a chain it empties is refused here with the reasons.
 	{
 		kept, skipped := d.filterChain(r, kind, chain)
 		if len(skipped) > 0 && len(kept) == 0 {
 			return nil, "", invalid("every model of the %s %s chain is refused by `models.avoid`/`models.training`: %s", kind, tier, strings.Join(skipped, "; "))
 		}
 		chain = kept
-	}
-	if reviewer && kind == opencode.Kind {
-		chain = d.reviewChain(kind, chain)
-		if tier == "strong" {
-			chain = d.dropFreeKeepPaid(chain, nil)
-		}
 	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {

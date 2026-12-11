@@ -225,9 +225,12 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 				"Continue exactly where you stopped.", model)
 		}
 	case auto == "switch":
-		next, err := d.nextOnChain(r, a, model, effort)
+		next, skipped, err := d.nextOnChain(r, a, model, effort)
 		if err != nil {
 			return wake{err: err}
+		}
+		if next == "" && len(skipped) > 0 {
+			w.why = "every other model is refused by `models.avoid`/`models.training`: " + strings.Join(skipped, "; ")
 		}
 		if next != "" {
 			w.ok, w.why, w.model = true, "quota", next

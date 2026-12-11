@@ -15,22 +15,27 @@ import (
 // with the reason, where a default pick just skips it.
 
 // rawSetting reads a filter setting without panicking on a zero reader or a daemon built without a store (the
-// guidance callers have neither): the effective default then.
-func (d *Daemon) rawSetting(r store.Reader, key string) any {
+// guidance callers have neither): the effective default then. The bool is false only when a real read failed:
+// callers then fail safe for their key (the avoid rules fail closed, the training answer drops to unanswered,
+// kinds_off lifts nothing) instead of silently using the empty default.
+func (d *Daemon) rawSetting(r store.Reader, key string) (any, bool) {
 	if d.store != nil && !r.Zero() {
-		if v, err := d.Setting(r, key); err == nil {
-			return v
+		v, err := d.Setting(r, key)
+		if err != nil {
+			return nil, false
 		}
+		return v, true
 	}
 	if l, ok := d.schema.Lookup(key); ok {
 		v, _ := d.effectiveDefault(l)
-		return v
+		return v, true
 	}
-	return nil
+	return nil, true
 }
 
 func (d *Daemon) trainingMode(r store.Reader) string {
-	if s, ok := d.rawSetting(r, "models.training").(string); ok && s != "" {
+	v, _ := d.rawSetting(r, "models.training")
+	if s, ok := v.(string); ok && s != "" {
 		return s
 	}
 	return "unanswered"
@@ -43,8 +48,12 @@ func (d *Daemon) trainingAccept(r store.Reader) bool { return d.trainingMode(r) 
 
 // avoidRules is the effective rule list: `models.avoid` plus the implicit `trains` of `models.training` `avoid`.
 func (d *Daemon) avoidRules(r store.Reader) []string {
+	v, read := d.rawSetting(r, "models.avoid")
+	if !read {
+		return []string{"trains"} // unreadable rules fail closed, never open
+	}
 	var out []string
-	if l, ok := d.rawSetting(r, "models.avoid").([]any); ok {
+	if l, ok := v.([]any); ok {
 		for _, x := range l {
 			if s, ok := x.(string); ok && s != "" {
 				out = append(out, s)
@@ -73,7 +82,8 @@ type modelFacts struct {
 // with the live OpenCode Go catalog's training/ZDR winning for an `opencode-go/*` model it lists.
 func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 	var f modelFacts
-	if m, ok := d.rawSetting(r, "models.facts").(map[string]any); ok {
+	factsV, _ := d.rawSetting(r, "models.facts")
+	if m, ok := factsV.(map[string]any); ok {
 		if e, ok := m[model].(map[string]any); ok {
 			f.known = true
 			if b, ok := e["trains"].(bool); ok {
@@ -99,12 +109,16 @@ func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 		d.rt.openCode.mu.Lock()
 		w, ok := d.rt.openCode.goCatalog[model]
 		d.rt.openCode.mu.Unlock()
-		if ok {
+		if ok && (w.HasTraining || w.HasZDR) {
 			f.known = true
-			f.hasTrain = true
-			f.trains = w.Training
-			f.hasZDR = true
-			f.zdr = w.ZDR
+			if w.HasTraining {
+				f.hasTrain = true
+				f.trains = w.Training
+			}
+			if w.HasZDR {
+				f.hasZDR = true
+				f.zdr = w.ZDR
+			}
 		}
 	}
 	return f
@@ -190,8 +204,12 @@ func (d *Daemon) filterChain(r store.Reader, kind string, chain []string) ([]str
 
 // kindsOff is the `agents.kinds_off` list: CLIs a default pick skips.
 func (d *Daemon) kindsOff(r store.Reader) []string {
+	v, read := d.rawSetting(r, "agents.kinds_off")
+	if !read {
+		return nil // an unreadable kinds_off lifts nothing: a pick is never locked out by a read error
+	}
 	var out []string
-	if l, ok := d.rawSetting(r, "agents.kinds_off").([]any); ok {
+	if l, ok := v.([]any); ok {
 		for _, x := range l {
 			if s, ok := x.(string); ok {
 				out = append(out, s)
