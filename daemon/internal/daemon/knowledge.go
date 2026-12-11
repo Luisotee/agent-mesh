@@ -380,7 +380,9 @@ func (d *Daemon) knowledgeBriefLines(ctx context.Context, r store.Reader, root *
 		out = append(out, "user's knowledge: "+knowledgeHint)
 	}
 	if d.knowledgeHolder(r, root) {
-		if infos, where, ok := d.storedSecrets(ctx, r, root.Kind); ok && len(infos) > 0 {
+		sctx, cancel := context.WithTimeout(ctx, guidanceWait)
+		defer cancel()
+		if infos, where, ok := d.storedSecrets(sctx, r, root.Kind); ok && len(infos) > 0 {
 			d.markTold(r, root)
 			const shown = 3
 			var names []string
