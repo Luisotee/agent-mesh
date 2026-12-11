@@ -294,6 +294,18 @@ func Check(l Leaf, v any) (any, error) {
 			}
 		}
 	case JSON:
+		// A JSON leaf whose default is an object or a list takes only that shape: a value encoded twice
+		// (an object stored as its JSON text) would be read as nothing, silently.
+		switch l.Default.(type) {
+		case map[string]any:
+			if _, ok := v.(map[string]any); !ok {
+				return nil, fmt.Errorf("%s must be a JSON object, not %T (was it quoted as text?)", l.Key, v)
+			}
+		case []any:
+			if _, ok := v.([]any); !ok {
+				return nil, fmt.Errorf("%s must be a JSON list, not %T (was it quoted as text?)", l.Key, v)
+			}
+		}
 	case Shortcut:
 		if s, ok := v.(string); !ok || (s != "" && !ValidShortcut(s)) {
 			return bad()
