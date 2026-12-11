@@ -286,7 +286,7 @@ func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (
 		return gcaller{agent: me, private: paid, by: by}, nil
 	case v1.AgentRole_AGENT_ROLE_ASKER, v1.AgentRole_AGENT_ROLE_RESEARCHER:
 		if write {
-			return gcaller{}, denied("an asker may not change guidance")
+			return gcaller{}, denied("an asker or researcher may not change guidance")
 		}
 		return gcaller{agent: me, private: paid, by: by}, nil
 	}

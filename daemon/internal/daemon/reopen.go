@@ -1188,7 +1188,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		if name, gone, err := parentRetired(r1, a0); err != nil {
 			return nil, err
 		} else if gone {
-			return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a0.Name, name)
+			return nil, failedPrecondition("%s's parent %s was retired: an asker, reviewer or researcher does not outlive its parent, so it is not resumed; start a fresh one", a0.Name, name)
 		}
 	}
 	if a0.SessionId == "" {

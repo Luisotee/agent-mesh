@@ -1269,8 +1269,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		env["OPENCODE_PERMISSION"] = perm
 		// A planner reads the repo's main checkout (externalPermission's allowRepo); readonly-guard.js reads this to
-		// let its bash name it too.
-		if !adapter.ReadOnly(m.Role) && filepath.IsAbs(m.Repo) {
+		// let its bash name it too. A researcher reads it the same way; a fenced asker or reviewer never does.
+		if !adapter.Fenced(m.Role) && filepath.IsAbs(m.Repo) {
 			env["AGENT_MESH_READ_DIRS"] = filepath.Clean(m.Repo)
 		}
 	}

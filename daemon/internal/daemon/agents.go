@@ -1349,7 +1349,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// A researcher on the role's defaults: paid research-grade models (`roles.researcher.*`), resolved after the
 	// mutation-replay check so a retry never fails on a later quota change. A named tier or model takes the tier
 	// path below instead.
-	rolePicked, researcherEffort := false, ""
+	rolePicked, researcherModel, researcherEffort := false, "", ""
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
 		repoForPick := strings.TrimSpace(m.Repo)
 		if repoForPick == "" {
@@ -1372,11 +1372,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				}
 			}
 		}
-		m.Model, researcherEffort = mo, e
+		researcherModel, researcherEffort = mo, e
 		rolePicked = true
 	}
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
-		d.warmUsage(ctx, r, kind, agyResolveKey{model: m.Model, effort: m.Effort})
+		warmModel, warmEffort := m.Model, m.Effort
+		if rolePicked {
+			warmModel, warmEffort = researcherModel, researcherEffort
+		}
+		d.warmUsage(ctx, r, kind, agyResolveKey{model: warmModel, effort: warmEffort})
 	}
 	d.warmOpenCodeModels(ctx, kind)
 	// A repo set against free models (freemodels.go) gets no free OpenCode model; an unresolvable repo is the
@@ -1410,7 +1414,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 			effort = m.Effort
 		} else if rolePicked {
-			model, effort = m.Model, researcherEffort
+			model, effort = researcherModel, researcherEffort
 		} else if model, effort, err = d.pickIn(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
 			return nil, err
 		}
@@ -1463,9 +1467,22 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		return nil, err
 	}
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
-		if peers, err := r.ListPeers(""); err == nil {
-			for _, p := range peers {
-				if sameDir(top, p.Repo) || sameDir(top, p.Worktree) || within(top, p.Repo) {
+		// A researcher runs on the run's own repo with the repo's rules and the user's browser: never a
+		// peer's third-party checkout, and never another agent's daemon-managed worktree.
+		if within(top, d.worktrees()) {
+			return nil, invalid("a researcher researches the run's own repo: %s is a daemon-managed worktree", top)
+		}
+		peers, err := r.ListPeers("")
+		if err != nil {
+			return nil, err
+		}
+		tops := []string{top}
+		if main := mainCheckout(top); main != "" && main != top {
+			tops = append(tops, main)
+		}
+		for _, p := range peers {
+			for _, t := range tops {
+				if sameDir(t, p.Repo) || sameDir(t, p.Worktree) || within(t, p.Repo) {
 					return nil, invalid("a researcher researches the run's own repo: %s is the clone or checkout of peer %s", top, p.Name)
 				}
 			}
@@ -1555,7 +1572,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
-		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != "") && !(rolePicked && m.Effort == ""), Plain: m.Plain}
+		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
 		agent.Phase, agent.ExecTier, agent.ExecProfile = v1.AgentPhase_AGENT_PHASE_PLANNING, execTier, execProfile
 	}

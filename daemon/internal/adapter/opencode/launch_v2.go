@@ -367,7 +367,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		env["OPENCODE_CONFIG_PROJECT_DISABLE"] = "1"
 		env["OPENCODE_DISABLE_CLAUDE_CODE_SKILLS"] = "1"
 	}
-	if m.DenyEdits && !adapter.ReadOnly(m.Role) && filepath.IsAbs(m.Repo) {
+	if m.DenyEdits && !adapter.Fenced(m.Role) && filepath.IsAbs(m.Repo) {
 		env["AGENT_MESH_READ_DIRS"] = filepath.Clean(m.Repo)
 	}
 	if m.ResumeSessionId != "" {
