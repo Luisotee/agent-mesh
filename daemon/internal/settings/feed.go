@@ -95,10 +95,27 @@ func ValidateFeed(d FeedDoc, s *Schema, strict bool) (map[string]any, error) {
 		}
 		out[k] = cv
 	}
-	if _, err := checkModelFacts(d.Facts); err != nil {
-		return nil, err
-	}
+	// The document's facts block is not read here: no leaf consumes it yet (a later change adds a
+	// `models.facts` leaf), so a malformed facts block must not veto real chain updates.
 	return out, nil
+}
+
+// checkStrengths validates `models.strengths`: an object from a model name to its one line. The leaf is
+// free-form JSON, so without this the feed gate cannot catch a shape mistake a brief would swallow silently.
+func checkStrengths(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("models.strengths must be a JSON object from a model to one line about it")
+	}
+	for model, line := range m {
+		if strings.TrimSpace(model) == "" {
+			return fmt.Errorf("models.strengths has an empty model name")
+		}
+		if s, ok := line.(string); !ok || strings.TrimSpace(s) == "" {
+			return fmt.Errorf("models.strengths[%q] must be a non-empty string", model)
+		}
+	}
+	return nil
 }
 
 func isNonEmptyList(v any) bool {
@@ -111,54 +128,32 @@ func isEmptyList(v any) bool {
 }
 
 // CheckEmbedded validates the built-in document against a schema built from DefaultLeaves (used by
-// meshd --check-defaults and the check script).
+// meshd --check-defaults and the check script). Strict means complete too: every feed leaf must be
+// present in the document, because a leaf's fallback default would otherwise hide a maintainer's
+// deletion (an empty chain, a one-entry empty-string chain) behind a passing check. `models.facts`
+// (when a leaf for it exists) is satisfied by the document's facts block instead of its settings.
 func CheckEmbedded(s *Schema) error {
-	_, err := ValidateFeed(embedded, s, true)
-	return err
-}
-
-// checkModelFacts validates models.facts / feed facts: an object from model to an object with trains/zdr bools,
-// hosted_in a list of country codes, vendor a string.
-func checkModelFacts(v any) (any, error) {
-	if v == nil {
-		return map[string]any{}, nil
+	if _, err := ValidateFeed(embedded, s, true); err != nil {
+		return err
 	}
-	m, ok := v.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("models.facts must be a JSON object from a model to its facts")
-	}
-	for model, fv := range m {
-		if strings.TrimSpace(model) == "" {
-			return nil, fmt.Errorf("models.facts has an empty model")
+	var missing []string
+	for _, k := range s.keys {
+		l := s.leaves[k]
+		if !l.Feed {
+			continue
 		}
-		f, ok := fv.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("models.facts[%q] must be an object", model)
-		}
-		for k, x := range f {
-			switch k {
-			case "trains", "zdr":
-				if _, ok := x.(bool); !ok {
-					return nil, fmt.Errorf("models.facts[%q][%q] must be true or false", model, k)
-				}
-			case "hosted_in":
-				l, ok := x.([]any)
-				if !ok {
-					return nil, fmt.Errorf("models.facts[%q][\"hosted_in\"] must be a list of country codes", model)
-				}
-				for _, c := range l {
-					if s, ok := c.(string); !ok || s == "" {
-						return nil, fmt.Errorf("models.facts[%q][\"hosted_in\"] must be a list of country codes", model)
-					}
-				}
-			case "vendor":
-				if s, ok := x.(string); !ok || s == "" {
-					return nil, fmt.Errorf("models.facts[%q][\"vendor\"] must be a non-empty string", model)
-				}
-			default:
-				return nil, fmt.Errorf("models.facts[%q] names %q: one of trains, zdr, hosted_in, vendor", model, k)
+		if k == "models.facts" {
+			if embedded.Facts == nil {
+				missing = append(missing, k)
 			}
+			continue
+		}
+		if _, ok := embedded.Settings[k]; !ok {
+			missing = append(missing, k)
 		}
 	}
-	return v, nil
+	if len(missing) > 0 {
+		return fmt.Errorf("chains: the embedded file omits feed setting(s) %s; a missing key silently falls back to a leaf default", strings.Join(missing, ", "))
+	}
+	return nil
 }

@@ -185,6 +185,7 @@ type Daemon struct {
 	updateRel      *update.Release
 	statusMu       sync.Mutex // every load-modify-save of update/status.json
 
+	feedCheckMu   sync.Mutex   // one feed check at a time (defaults_feed.go): a concurrent caller waits, then sees the new serial and applies nothing twice
 	feedMu        sync.RWMutex // guards the fields below (defaults_feed.go)
 	feedValues    map[string]any
 	feedSerial    int64

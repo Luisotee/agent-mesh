@@ -575,11 +575,7 @@ service MeshService {
     option (action) = {
       actors: [
         ACTOR_CLASS_ROOT,
-        ACTOR_CLASS_WORKER,
-        ACTOR_CLASS_ASKER,
-        ACTOR_CLASS_REVIEWER,
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_READ_ONLY_DEVICE
+        ACTOR_CLASS_DEVICE
       ]
       cli: "defaults"
       summary: "Show the maintainers' model chains feed"

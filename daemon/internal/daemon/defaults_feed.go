@@ -87,10 +87,27 @@ func feedVersionOK(minVersion string) bool {
 	return update.CompareVersions(minVersion, cur) <= 0
 }
 
-// loadPersistedFeed loads <state>/defaults-feed.json at start (offline restart keeps it).
+// loadPersistedFeed loads <state>/defaults-feed.json at start (offline restart keeps it), but only
+// after re-verifying its signature against the pinned key: the file is on the same user's disk, so
+// presence is not trust. A copy with no signature beside it (written before signatures were kept) is
+// ignored; the start-up check fetches a fresh one.
 func (d *Daemon) loadPersistedFeed() {
 	b, err := os.ReadFile(d.paths.DefaultsFeed())
 	if err != nil {
+		return
+	}
+	sig, err := os.ReadFile(d.paths.DefaultsFeedSig())
+	if err != nil {
+		d.log.Warn("persisted defaults feed has no signature; ignoring it", "err", err)
+		return
+	}
+	pk, err := update.PinnedKey()
+	if err != nil {
+		d.log.Warn("persisted defaults feed cannot be verified; ignoring it", "err", err)
+		return
+	}
+	if err := update.VerifyMinisign(pk, b, string(sig)); err != nil {
+		d.log.Warn("persisted defaults feed fails verification; ignoring it", "err", err)
 		return
 	}
 	doc, err := settings.ParseFeed(b)
@@ -221,7 +238,16 @@ func (d *Daemon) feedHTTP(ctx context.Context, url string) ([]byte, error) {
 }
 
 // checkDefaultsFeed fetches, verifies and applies a newer feed. Called at start, on the loop, and by CheckDefaultsFeed.
+// One at a time: a concurrent caller (mesh defaults-check while the loop's check is in flight) waits for the
+// running one, then its own fetch sees the serial already applied and applies nothing, so one serial emits
+// its events and notice once.
 func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
+	d.feedCheckMu.Lock()
+	defer d.feedCheckMu.Unlock()
+	d.checkDefaultsFeedLocked(ctx)
+}
+
+func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	r := d.store.Read(ctx)
 	d.refreshFeedFollow(r)
 	_, _, _, _, follow := d.feedSnapshot()
@@ -283,36 +309,58 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 		d.feedMu.Unlock()
 		return
 	}
-	// Persist the verified copy before applying.
+	// Persist the verified copy and its signature before applying, so a restart re-verifies the same pair.
 	_ = os.MkdirAll(d.paths.Dir, 0o700)
+	if werr := fsutil.WriteAtomic(d.paths.DefaultsFeedSig(), sig, 0o600); werr != nil {
+		setErr(werr)
+		return
+	}
 	if werr := fsutil.WriteAtomic(d.paths.DefaultsFeed(), body, 0o600); werr != nil {
 		setErr(werr)
 		return
 	}
-	// Diff against previous effective defaults (embedded or previous live).
+	// Diff against previous effective defaults (embedded or previous live), over the union of old and
+	// new keys: a key the new document drops reverts to the embedded default, and that revert is a
+	// change like any other, with its event and notice line. Pinned keys are re-read now, after the
+	// fetch, so a pin made during the fetch is not misclassified as followed.
 	pinned := map[string]bool{}
-	for _, k := range d.pinnedFeedKeys(r) {
+	for _, k := range d.pinnedFeedKeys(d.store.Read(ctx)) {
 		pinned[k] = true
 	}
-	var changed, pinnedChanged []string
+	var changed, pinnedChanged, dropped []string
 	oldVals := map[string]any{}
 	d.feedMu.RLock()
 	for k, v := range d.feedValues {
 		oldVals[k] = v
 	}
 	d.feedMu.RUnlock()
-	for k, nv := range vals {
+	hadLive := last > settings.EmbeddedSerial()
+	effective := func(k string, from map[string]any, live bool) any {
 		l, _ := d.schema.Lookup(k)
-		ov := l.Default
-		if prev, ok := oldVals[k]; ok {
-			ov = prev
+		if live {
+			if v, ok := from[k]; ok {
+				return v
+			}
 		}
-		// If previous live serial was not above embedded, old effective was embedded.
-		if last <= settings.EmbeddedSerial() {
-			ov = l.Default
+		return l.Default
+	}
+	union := map[string]bool{}
+	for k := range vals {
+		union[k] = true
+	}
+	if hadLive {
+		for k := range oldVals {
+			union[k] = true
 		}
+	}
+	for k := range union {
+		ov := effective(k, oldVals, hadLive)
+		nv := effective(k, vals, true)
 		if jsonEqual(ov, nv) {
 			continue
+		}
+		if _, ok := vals[k]; !ok && !pinned[k] {
+			dropped = append(dropped, k)
 		}
 		if pinned[k] {
 			pinnedChanged = append(pinnedChanged, k)
@@ -322,6 +370,7 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 	}
 	sort.Strings(changed)
 	sort.Strings(pinnedChanged)
+	sort.Strings(dropped)
 	d.feedMu.Lock()
 	d.feedValues, d.feedSerial, d.feedNote = vals, doc.Serial, doc.Note
 	d.feedFetchedAt = d.nowTime()
@@ -331,12 +380,8 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 	if len(changed) > 0 {
 		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 			for _, k := range changed {
-				l, _ := d.schema.Lookup(k)
-				nv := vals[k]
-				ov := l.Default
-				if prev, ok := oldVals[k]; ok && last > settings.EmbeddedSerial() {
-					ov = prev
-				}
+				nv := effective(k, vals, true)
+				ov := effective(k, oldVals, hadLive)
 				av, _ := structpbValue(nv)
 				pv, _ := structpbValue(ov)
 				_, _ = tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: k, Value: av, Previous: pv}}})
@@ -345,6 +390,9 @@ func (d *Daemon) checkDefaultsFeed(ctx context.Context) {
 		})
 		title := fmt.Sprintf("Model chains updated (serial %d: %s)", doc.Serial, doc.Note)
 		lines := []string{fmt.Sprintf("now following for: %s", strings.Join(changed, ", "))}
+		if len(dropped) > 0 {
+			lines = append(lines, fmt.Sprintf("dropped from the feed, back to the built-in chains: %s", strings.Join(dropped, ", ")))
+		}
 		if len(pinnedChanged) > 0 {
 			lines = append(lines, fmt.Sprintf("pinned by you, not applied: %s", strings.Join(pinnedChanged, ", ")))
 		}
@@ -424,22 +472,41 @@ func (d *Daemon) CheckDefaultsFeed(ctx context.Context, req *connect.Request[v1.
 func (d *Daemon) defaultsFeedLoop(ctx context.Context) {
 	d.dropEqualPins(ctx)
 	d.checkDefaultsFeed(ctx)
+	// Sleep in bounded slices, re-reading the interval each slice: 0 (`defaults.check_every` off) waits
+	// without dying, so setting it back resumes the periodic check without a restart, and shortening the
+	// interval takes effect at the next slice instead of after the old remainder.
+	var waited time.Duration
 	for {
 		every, err := d.secondsSetting(ctx, "defaults.check_every")
-		if err != nil || every <= 0 {
-			if err == nil {
-				return
-			}
+		if err != nil {
 			every = 6 * time.Hour
+		}
+		if every <= 0 {
+			waited = 0
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(5 * time.Minute):
+			}
+			continue
 		}
 		if every < 300*time.Second {
 			every = 300 * time.Second
 		}
+		if waited >= every {
+			waited = 0
+			d.checkDefaultsFeed(ctx)
+			continue
+		}
+		slice := every - waited
+		if slice > 5*time.Minute {
+			slice = 5 * time.Minute
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(every):
-			d.checkDefaultsFeed(ctx)
+		case <-time.After(slice):
+			waited += slice
 		}
 	}
 }

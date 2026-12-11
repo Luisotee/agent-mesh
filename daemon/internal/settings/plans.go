@@ -20,6 +20,6 @@ func planLeaves() []Leaf {
 		ls = append(ls, Leaf{Key: "plans." + k, Label: tierKindNames[k] + " plan", Group: GroupAgents, Type: String, Feed: feed, Default: def,
 			Summary: "what this host's " + k + " plan is, for the root to weigh when it routes work (for example \"Max 5x\" or \"AI Pro, pragma\"); empty says nothing, and `mesh brief` prints it"})
 	}
-	return append(ls, Leaf{Key: "models.strengths", Label: "What each model is good at", Group: GroupAgents, Advanced: true, Type: JSON, Feed: true, Default: FeedDefault("models.strengths", map[string]any{}),
+	return append(ls, Leaf{Key: "models.strengths", Label: "What each model is good at", Group: GroupAgents, Advanced: true, Type: JSON, Feed: true, Validate: checkStrengths, Default: FeedDefault("models.strengths", map[string]any{}),
 		Summary: "one line per model, by the name a tier chain uses (`sonnet`, `neon`, `opencode/<free-model>`): what it is good and weak at, printed by `mesh brief` for the models this host's tiers name"})
 }

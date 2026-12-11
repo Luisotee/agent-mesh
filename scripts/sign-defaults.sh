@@ -32,6 +32,15 @@ PY
 mv "$tmp" "$file"
 trap - EXIT
 
+# Hold the same gate check.sh holds before anything is signed: the edited file must validate whole
+# (every feed leaf present included), or it is not signed. `go run` embeds the file just written.
+go_bin=$(command -v go || true)
+if [ -z "$go_bin" ] && [ -x "$HOME/.local/go/bin/go" ]; then
+  go_bin="$HOME/.local/go/bin/go"
+fi
+[ -n "$go_bin" ] || { echo "sign-defaults: go not found (looked in PATH and ~/.local/go/bin); cannot validate chains.json before signing" >&2; exit 1; }
+(cd "$repo/daemon" && "$go_bin" run ./cmd/meshd --check-defaults)
+
 "$minisign" -S -s "$key" -m "$file" -x "$file.minisig"
 "$minisign" -Vm "$file" -p "$repo/release/minisign.pub" -x "$file.minisig"
 echo "signed chains.json serial $(python3 -c "import json;print(json.load(open('$file'))['serial'])")"
