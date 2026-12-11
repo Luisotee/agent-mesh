@@ -360,9 +360,6 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 			if perr != nil || !owned {
 				return nil, denied("host %s is not marked as owned, so it may not forward its device's secrets", a.Name)
 			}
-			if !forwardedDeviceKnown(r, forwardedDevice) {
-				return nil, denied("device %q is not a live paired device of the home", forwardedDevice)
-			}
 		} else {
 			forwardedDevice = ""
 		}

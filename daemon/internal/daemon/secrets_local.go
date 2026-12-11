@@ -161,24 +161,6 @@ func grantMatches(grants []*v1.SecretGrant, prog, hostDaemonID, dir string) bool
 	return false
 }
 
-// forwardedDeviceKnown reports whether name is a live (non-revoked) full device of the home: a forwarded
-// decision or listing from an owned link must name one, so a modified meshd cannot approve for itself.
-func forwardedDeviceKnown(r store.Reader, name string) bool {
-	if strings.TrimSpace(name) == "" {
-		return false
-	}
-	devs, err := r.ListDevices(false, "")
-	if err != nil {
-		return false
-	}
-	for _, d := range devs {
-		if d.GetName() == name && d.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE {
-			return true
-		}
-	}
-	return false
-}
-
 // cleanSecretDir validates a secret run directory: empty (the scratch directory) or an absolute, clean path.
 func cleanSecretDir(dir string) (string, error) {
 	dir = strings.TrimSpace(dir)
@@ -465,9 +447,6 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		owned, _, _, perr := r.HostPeer(a.Id)
 		if perr != nil || !owned {
 			return nil, denied("host %s is not marked as owned, so it may not forward a decision", a.Name)
-		}
-		if !forwardedDeviceKnown(r, fwd) {
-			return nil, denied("device %q is not a live paired device of the home", fwd)
 		}
 		decidedBy = "device " + fwd + " (through host " + a.Name + ")"
 	default:
