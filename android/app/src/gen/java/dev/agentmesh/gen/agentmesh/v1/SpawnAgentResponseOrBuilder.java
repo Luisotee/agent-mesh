@@ -124,4 +124,50 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLeaseBytes();
+
+  /**
+   * <pre>
+   * The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
+   * agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+   * Empty on a retried spawn.
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  java.lang.String getMode();
+  /**
+   * <pre>
+   * The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
+   * agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+   * Empty on a retried spawn.
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  com.google.protobuf.ByteString
+      getModeBytes();
+
+  /**
+   * <pre>
+   * Where the mode comes from: `run`, `project &lt;repo&gt;` or `host` (the same words as `SetModeResponse.source`).
+   * Empty with `mode`.
+   * </pre>
+   *
+   * <code>string mode_source = 9 [json_name = "modeSource"];</code>
+   * @return The modeSource.
+   */
+  java.lang.String getModeSource();
+  /**
+   * <pre>
+   * Where the mode comes from: `run`, `project &lt;repo&gt;` or `host` (the same words as `SetModeResponse.source`).
+   * Empty with `mode`.
+   * </pre>
+   *
+   * <code>string mode_source = 9 [json_name = "modeSource"];</code>
+   * @return The bytes for modeSource.
+   */
+  com.google.protobuf.ByteString
+      getModeSourceBytes();
 }

@@ -248,6 +248,14 @@ message AskResponse {
   string default_model = 7;
   string default_effort = 8;
   string default_reason = 9;
+  // The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+  // agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+  // The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
+  // agent asked again, a queued round, a peers ask).
+  string mode = 10;
+  // Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
+  // Empty with `mode`.
+  string mode_source = 11;
 }
 
 message RecordVerdictRequest {

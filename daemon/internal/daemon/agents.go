@@ -1693,6 +1693,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		d.maybeTitleRun(runID, m.Task) // a lead's task names its run, when the run waits for an AI title
 	}
 	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx)}
+	resp.Mode, resp.ModeSource = d.modeFor(d.store.Read(ctx), runID, top)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		job, question := "worker", ""
 		switch role {

@@ -1123,6 +1123,14 @@ type AskResponse struct {
 	DefaultModel  string `protobuf:"bytes,7,opt,name=default_model,json=defaultModel,proto3" json:"default_model,omitempty"`
 	DefaultEffort string `protobuf:"bytes,8,opt,name=default_effort,json=defaultEffort,proto3" json:"default_effort,omitempty"`
 	DefaultReason string `protobuf:"bytes,9,opt,name=default_reason,json=defaultReason,proto3" json:"default_reason,omitempty"`
+	// The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+	// agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+	// The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
+	// agent asked again, a queued round, a peers ask).
+	Mode string `protobuf:"bytes,10,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
+	// Empty with `mode`.
+	ModeSource    string `protobuf:"bytes,11,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1216,6 +1224,20 @@ func (x *AskResponse) GetDefaultEffort() string {
 func (x *AskResponse) GetDefaultReason() string {
 	if x != nil {
 		return x.DefaultReason
+	}
+	return ""
+}
+
+func (x *AskResponse) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *AskResponse) GetModeSource() string {
+	if x != nil {
+		return x.ModeSource
 	}
 	return ""
 }
@@ -2486,7 +2508,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\bquestion\x18\x15 \x01(\tR\bquestion\x12\x10\n" +
 	"\x03run\x18\x17 \x01(\tR\x03run\x12\x10\n" +
 	"\x03why\x18\x18 \x01(\tR\x03why\x12\x1a\n" +
-	"\bresearch\x18\x19 \x01(\bR\bresearch\"\xd0\x02\n" +
+	"\bresearch\x18\x19 \x01(\bR\bresearch\"\x85\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +
@@ -2496,7 +2518,11 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\fdefault_kind\x18\x06 \x01(\tR\vdefaultKind\x12#\n" +
 	"\rdefault_model\x18\a \x01(\tR\fdefaultModel\x12%\n" +
 	"\x0edefault_effort\x18\b \x01(\tR\rdefaultEffort\x12%\n" +
-	"\x0edefault_reason\x18\t \x01(\tR\rdefaultReason\"\x94\x02\n" +
+	"\x0edefault_reason\x18\t \x01(\tR\rdefaultReason\x12\x12\n" +
+	"\x04mode\x18\n" +
+	" \x01(\tR\x04mode\x12\x1f\n" +
+	"\vmode_source\x18\v \x01(\tR\n" +
+	"modeSource\"\x94\x02\n" +
 	"\x14RecordVerdictRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02pr\x18\x02 \x01(\tR\x02pr\x12\x1a\n" +

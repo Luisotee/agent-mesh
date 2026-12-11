@@ -2686,7 +2686,14 @@ type SpawnAgentResponse struct {
 	DefaultReason string `protobuf:"bytes,6,opt,name=default_reason,json=defaultReason,proto3" json:"default_reason,omitempty"`
 	// For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
 	// use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
-	Lease         string `protobuf:"bytes,7,opt,name=lease,proto3" json:"lease,omitempty"`
+	Lease string `protobuf:"bytes,7,opt,name=lease,proto3" json:"lease,omitempty"`
+	// The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
+	// agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+	// Empty on a retried spawn.
+	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
+	// Empty with `mode`.
+	ModeSource    string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2766,6 +2773,20 @@ func (x *SpawnAgentResponse) GetDefaultReason() string {
 func (x *SpawnAgentResponse) GetLease() string {
 	if x != nil {
 		return x.Lease
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetModeSource() string {
+	if x != nil {
+		return x.ModeSource
 	}
 	return ""
 }
@@ -15181,7 +15202,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05items\x18\x1b \x01(\x05R\x05items\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
-	"\x04args\x18\x01 \x03(\tR\x04args\"\x87\x02\n" +
+	"\x04args\x18\x01 \x03(\tR\x04args\"\xbc\x02\n" +
 	"\x12SpawnAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\tR\bcapacity\x12!\n" +
@@ -15189,7 +15210,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\rdefault_model\x18\x04 \x01(\tR\fdefaultModel\x12%\n" +
 	"\x0edefault_effort\x18\x05 \x01(\tR\rdefaultEffort\x12%\n" +
 	"\x0edefault_reason\x18\x06 \x01(\tR\rdefaultReason\x12\x14\n" +
-	"\x05lease\x18\a \x01(\tR\x05lease\"*\n" +
+	"\x05lease\x18\a \x01(\tR\x05lease\x12\x12\n" +
+	"\x04mode\x18\b \x01(\tR\x04mode\x12\x1f\n" +
+	"\vmode_source\x18\t \x01(\tR\n" +
+	"modeSource\"*\n" +
 	"\x11ListAgentsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"A\n" +
 	"\x12ListAgentsResponse\x12+\n" +

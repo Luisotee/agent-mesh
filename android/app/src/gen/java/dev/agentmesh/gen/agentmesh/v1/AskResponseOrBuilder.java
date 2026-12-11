@@ -192,4 +192,52 @@ public interface AskResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDefaultReasonBytes();
+
+  /**
+   * <pre>
+   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+   * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
+   * agent asked again, a queued round, a peers ask).
+   * </pre>
+   *
+   * <code>string mode = 10 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  java.lang.String getMode();
+  /**
+   * <pre>
+   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+   * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
+   * agent asked again, a queued round, a peers ask).
+   * </pre>
+   *
+   * <code>string mode = 10 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  com.google.protobuf.ByteString
+      getModeBytes();
+
+  /**
+   * <pre>
+   * Where the mode comes from: `run`, `project &lt;repo&gt;` or `host` (the same words as `SetModeResponse.source`).
+   * Empty with `mode`.
+   * </pre>
+   *
+   * <code>string mode_source = 11 [json_name = "modeSource"];</code>
+   * @return The modeSource.
+   */
+  java.lang.String getModeSource();
+  /**
+   * <pre>
+   * Where the mode comes from: `run`, `project &lt;repo&gt;` or `host` (the same words as `SetModeResponse.source`).
+   * Empty with `mode`.
+   * </pre>
+   *
+   * <code>string mode_source = 11 [json_name = "modeSource"];</code>
+   * @return The bytes for modeSource.
+   */
+  com.google.protobuf.ByteString
+      getModeSourceBytes();
 }
