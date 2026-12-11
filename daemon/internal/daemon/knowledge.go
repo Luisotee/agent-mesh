@@ -212,7 +212,11 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
-	if a.Kind == opencode.Kind && (d.wasTold(r, a) || d.toldOfStore(r, a)) {
+	// `models.training` `accept` (design 5b) lifts the private-guidance hold: an agent may then switch
+	// from a paid model to a free one. The knowledge store stays paid-only in any case: an agent told of
+	// the store (knowledgeHolder) still keeps off free models, as does one told of private guidance while
+	// training is unanswered or avoided.
+	if a.Kind == opencode.Kind && (d.toldOfStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
 		return privateHolderListed
 	}
 	return ""

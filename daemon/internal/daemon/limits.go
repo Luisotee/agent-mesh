@@ -696,6 +696,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			return "", nil
 		}
 		chain = d.expandChain(a.Kind, chain)
+		chain, _ = d.filterChain(r, a.Kind, chain)
 		if off := d.freeOffAgent(r, a); off != "" {
 			kept, derr := d.dropFree(a.Repo, off, chain)
 			if derr != nil {
@@ -722,6 +723,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		return "", nil // a tier the settings no longer have: nothing to walk
 	}
 	chain = d.expandChain(a.Kind, chain)
+	chain, _ = d.filterChain(r, a.Kind, chain)
 	if isReviewer(a) && a.Kind == opencode.Kind {
 		chain = d.reviewChain(a.Kind, chain) // a reviewer may move on to a free model, but not a strong-tier one
 		if tier == "strong" {

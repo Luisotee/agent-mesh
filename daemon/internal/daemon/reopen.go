@@ -116,6 +116,12 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 			return "", "", err
 		}
 	}
+	// A named model a `models.avoid`/`models.training` rule matches is refused with the reason, never swapped.
+	if model != "" && model != opencode.FreeFamily {
+		if err := d.checkAvoidExplicit(r, kind, model); err != nil {
+			return "", "", err
+		}
+	}
 	if effort != "" && !validEffort(effort) {
 		return "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
@@ -150,6 +156,10 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		}
 		if kind == opencode.Kind && model == opencode.FreeFamily {
 			expanded := d.expandChain(kind, []string{model})
+			expanded, skipped := d.filterChain(r, kind, expanded)
+			if len(expanded) == 0 {
+				return "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
+			}
 			chosen := d.firstFree(r, kind, effort, expanded, reviewer)
 			if chosen == "" {
 				return "", "", invalid("%s", d.openCodeNoFreeError())
@@ -185,6 +195,15 @@ func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, rev
 		return nil, "", err
 	}
 	chain = d.expandChain(kind, chain)
+	// The acceptance rules hold whatever chain is in force: a model a rule matches (or an OpenCode model no
+	// facts clear) is dropped before the walk, and a chain it empties is refused here with the reasons.
+	{
+		kept, skipped := d.filterChain(r, kind, chain)
+		if len(skipped) > 0 && len(kept) == 0 {
+			return nil, "", invalid("every model of the %s %s chain is refused by `models.avoid`/`models.training`: %s", kind, tier, strings.Join(skipped, "; "))
+		}
+		chain = kept
+	}
 	if reviewer && kind == opencode.Kind {
 		chain = d.reviewChain(kind, chain)
 		if tier == "strong" {
@@ -830,6 +849,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
+			if model != opencode.FreeFamily {
+				if err := d.checkAvoidExplicit(tx.Reader, a.Kind, model); err != nil {
+					return err
+				}
+			}
 			if a.Kind == opencode.Kind && model == opencode.FreeFamily {
 				if m.Effort != "" {
 					effort = m.Effort
@@ -837,6 +861,10 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					effort = namedEffort
 				}
 				expanded := d.expandChain(a.Kind, []string{model})
+				expanded, skipped := d.filterChain(tx.Reader, a.Kind, expanded)
+				if len(expanded) == 0 {
+					return invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
+				}
 				model = d.firstFree(tx.Reader, a.Kind, effort, expanded, isReviewer(a))
 				if model == "" {
 					return failedPrecondition("%s", d.openCodeNoFreeError())
@@ -861,6 +889,10 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return err
 			}
 			chain = d.expandChain(a.Kind, chain)
+			chain, skipped := d.filterChain(tx.Reader, a.Kind, chain)
+			if len(skipped) > 0 && len(chain) == 0 {
+				return failedPrecondition("every model of the %s chain is refused by `models.avoid`/`models.training`: %s", phaseTier, strings.Join(skipped, "; "))
+			}
 			if len(chain) == 0 {
 				return failedPrecondition("%s", d.openCodeNoFreeError())
 			}

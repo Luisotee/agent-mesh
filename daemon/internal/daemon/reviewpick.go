@@ -199,10 +199,13 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 			return reviewerPick{}, model + " is a free model its repo keeps code from (repos.no_free_models)"
 		}
 	}
+	if err := d.checkAvoidExplicit(r, kind, model); err != nil {
+		return reviewerPick{}, lineOf(err.Error())
+	}
 	now := d.now()
 	if until, _, err := r.ModelHold(kind, model, now); err == nil && !until.IsZero() {
 		cheap := d.goCheapModel(r)
-		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) {
+		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
 			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
 				if d.goModelAtReserveCached(cheap, lim, true) == nil {

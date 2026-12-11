@@ -347,7 +347,21 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 	} else {
 		skipped = append(skipped, "Claude: not installed here")
 	}
-	return steps, skipped
+	// The cheap chain is a default pick: a CLI turned off, and a model a rule matches, are left out with
+	// the reason kept (a named `recordings.pick_model` is the user's own choice and is not filtered).
+	var kept []recPickStep
+	for _, s := range steps {
+		if d.kindOff(r, s.kind) {
+			skipped = append(skipped, s.name+": "+s.kind+" is turned off for default picks (agents.kinds_off)")
+			continue
+		}
+		if ok, why := d.pickAllowed(r, s.kind, s.model); !ok {
+			skipped = append(skipped, s.name+": "+why)
+			continue
+		}
+		kept = append(kept, s)
+	}
+	return kept, skipped
 }
 
 // pickCandidates lists the places a recording may be about, by the name the model answers with, and the text that
@@ -495,12 +509,17 @@ func (d *Daemon) recordingKind(r store.Reader) (string, error) {
 	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" && k != "auto" {
 		return strings.TrimSpace(k), nil
 	}
-	for _, k := range []string{"claude", "opencode", "agy"} {
-		if _, err := d.rt.adapters.Get(k); err != nil {
-			continue
-		}
-		if _, ok := d.cliBinary(k); ok {
-			return k, nil
+	for _, pass := range []bool{false, true} { // first without the turned-off CLIs, then regardless: never locked out
+		for _, k := range []string{"claude", "opencode", "agy"} {
+			if !pass && d.kindOff(r, k) {
+				continue
+			}
+			if _, err := d.rt.adapters.Get(k); err != nil {
+				continue
+			}
+			if _, ok := d.cliBinary(k); ok {
+				return k, nil
+			}
 		}
 	}
 	return "", failedPrecondition("no agent CLI is installed (claude, opencode or agy) to interpret the recording")

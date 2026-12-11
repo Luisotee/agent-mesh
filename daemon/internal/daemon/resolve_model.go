@@ -86,6 +86,9 @@ func (d *Daemon) warmForPick(ctx context.Context, kind, tier, model, effort stri
 // standing is why a spawn would skip a model of a chain: held at a limit, or (agy) at the quota reserve; empty
 // when it has quota.
 func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserveLimits, now time.Time) string {
+	if ok, why := d.pickAllowed(r, kind, model); !ok {
+		return "refused by `models.avoid`/`models.training`: " + why
+	}
 	until, _, err := r.ModelHold(kind, model, now)
 	if goModel(kind, model) {
 		until, _, err = d.goEntryHold(r, kind, model, now)
