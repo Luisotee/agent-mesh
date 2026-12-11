@@ -236,7 +236,9 @@ func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.
 		if !d.setupMaySeePrivate(ctx, actor) {
 			return nil, denied("only the user and the setup agent on a paid model may read a file for the knowledge store")
 		}
-		d.markSetupTold(ctx)
+		if err := d.markSetupTold(ctx); err != nil {
+			return nil, err
+		}
 	}
 	p := d.path(strings.TrimSpace(req.Msg.Path))
 	if p == "" || !filepath.IsAbs(p) {

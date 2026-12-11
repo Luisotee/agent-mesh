@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -219,18 +221,21 @@ func (d *Daemon) stampStoreReadCutover() {
 	}
 }
 
-// markStoreRead records that the agent read the store (once). Best effort: a failure is logged.
-func (d *Daemon) markStoreRead(r store.Reader, a *v1.Agent) {
+// markStoreRead records that the agent read the store (once). It fails closed: a caller that can't record the read
+// refuses the call, since the hold depends on that record.
+func (d *Daemon) markStoreRead(r store.Reader, a *v1.Agent) error {
 	if d.store == nil || a == nil {
-		return
+		return nil
 	}
 	if v, err := r.Meta(storeReadKey(a.Id)); err == nil && v != "" {
-		return
+		return nil
 	}
 	err := d.store.Write(context.Background(), nil, "", func(t *store.Tx) error { return t.PutMeta(storeReadKey(a.Id), "1") })
 	if err != nil {
 		d.log.Warn("recording that an agent read the knowledge store", "agent", a.Name, "err", err)
+		return connect.NewError(connect.CodeInternal, errors.New("could not record that this agent reads the user's knowledge, so it was not shown: try again"))
 	}
+	return nil
 }
 
 // readStore reports whether an agent's conversation may hold what the store says: it read the store, or it holds a
@@ -262,16 +267,19 @@ func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
 	}
 }
 
-// markSetupTold marks the setup agent when it reads the user's private files itself: it then holds what they say.
-func (d *Daemon) markSetupTold(ctx context.Context) {
+// markSetupTold marks the setup agent when it reads the user's private files itself: it then holds what they say, as
+// store material (readStore), so it stays off free models.
+func (d *Daemon) markSetupTold(ctx context.Context) error {
 	a := auth.ActorFrom(ctx)
 	if a == nil || !IsAgent(a.Class) {
-		return
+		return nil
 	}
 	r := d.store.Read(ctx)
 	if me, err := r.GetAgent(a.Id); err == nil && me != nil {
 		d.markTold(r, me)
+		return d.markStoreRead(r, me)
 	}
+	return nil
 }
 
 // storeTold reports whether an agent may be treated as told of the knowledge store for the hosts gates
