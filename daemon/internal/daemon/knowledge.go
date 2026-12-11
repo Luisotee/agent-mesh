@@ -238,20 +238,55 @@ func (d *Daemon) markStoreRead(r store.Reader, a *v1.Agent) error {
 	return nil
 }
 
-// readStore reports whether an agent's conversation may hold what the store says: it read the store, or it holds a
-// knowledge lease. An agent created before the cut-over (or when that time can't be read) has no record, so it counts
-// as read when it is told of the store, as before.
+// conversationChain is the agent and the agents its conversation was resumed from (`mesh resume --run`: a new agent
+// row with the same CLI session and a new id), nearest first. An ancestor whose row is gone is returned as a bare
+// row holding its id, so the records kept under that id still count.
+func (d *Daemon) conversationChain(r store.Reader, a *v1.Agent) []*v1.Agent {
+	chain := []*v1.Agent{a}
+	seen := map[string]bool{a.Id: true}
+	for cur := a; cur.ResumedFromAgentId != "" && !seen[cur.ResumedFromAgentId]; {
+		id := cur.ResumedFromAgentId
+		seen[id] = true
+		prev, err := r.GetAgent(id)
+		if err != nil || prev == nil {
+			prev = &v1.Agent{Id: id}
+		}
+		chain = append(chain, prev)
+		cur = prev
+	}
+	return chain
+}
+
+// readStore reports whether an agent's conversation may hold what the store says: it, or an agent it was resumed
+// from, read the store or holds a knowledge lease. An agent created before the cut-over (or when that time can't be
+// read, or whose row is gone) has no record, so it counts as read when it is told of the store, as before.
 func (d *Daemon) readStore(r store.Reader, a *v1.Agent) bool {
-	if d.leaseFor(r, a) != nil {
-		return true
-	}
-	if v, err := r.Meta(storeReadKey(a.Id)); err == nil && v != "" {
-		return true
-	}
 	cut, err := r.Meta(storeReadCutoverKey)
 	at, perr := time.Parse(time.RFC3339Nano, cut)
-	if err != nil || perr != nil || a.CreatedAt == nil || a.CreatedAt.AsTime().Before(at) {
-		return d.toldOfStore(r, a)
+	for _, c := range d.conversationChain(r, a) {
+		if d.leaseFor(r, c) != nil {
+			return true
+		}
+		if v, err := r.Meta(storeReadKey(c.Id)); err == nil && v != "" {
+			return true
+		}
+		if err != nil || perr != nil || c.CreatedAt == nil || c.CreatedAt.AsTime().Before(at) {
+			// A row that is gone (no role) can't say what it was: the key kept under its id does.
+			gone := c.Role == v1.AgentRole_AGENT_ROLE_UNSPECIFIED
+			if d.toldOfStore(r, c) || (gone && d.wasTold(r, c)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// wasToldInConversation is wasTold for the agent or any it was resumed from.
+func (d *Daemon) wasToldInConversation(r store.Reader, a *v1.Agent) bool {
+	for _, c := range d.conversationChain(r, a) {
+		if d.wasTold(r, c) {
+			return true
+		}
 	}
 	return false
 }
@@ -315,7 +350,7 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	// and secrets) still keeps off free models, as does one told of private guidance while training is
 	// unanswered or avoided. `accept_all` lifts the store hold too: the user accepted that a free model may be
 	// told of the store, so it may also move onto one.
-	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.readStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
+	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.readStore(r, a) || (d.wasToldInConversation(r, a) && !d.trainingAccept(r))) {
 		return privateHolderListed
 	}
 	return ""
