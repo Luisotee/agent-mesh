@@ -369,11 +369,17 @@ func validPeakWindow(s string) bool {
 	if !ok {
 		return false
 	}
-	parse := func(t string) bool {
-		p, err := fmt.Sscanf(t, "%d:%d", new(int), new(int))
-		return err == nil && p == 2 && len(t) == 5 && t[2] == ':'
+	parse := func(t string) (int, bool) {
+		var hv, mv int
+		p, err := fmt.Sscanf(t, "%d:%d", &hv, &mv)
+		if err != nil || p != 2 || len(t) != 5 || t[2] != ':' || hv < 0 || hv > 23 || mv < 0 || mv > 59 {
+			return 0, false
+		}
+		return hv*60 + mv, true
 	}
-	if !parse(lo) || !parse(hi) {
+	loM, ok1 := parse(lo)
+	hiM, ok2 := parse(hi)
+	if !ok1 || !ok2 || loM >= hiM { // no overnight or empty windows: a range that never holds
 		return false
 	}
 	start, end, ok := strings.Cut(day, "-")
@@ -381,9 +387,10 @@ func validPeakWindow(s string) bool {
 		_, isDay := peakDays[day]
 		return isDay
 	}
-	_, a := peakDays[start]
-	_, b := peakDays[end]
-	return a && b
+	ai, a := peakDays[start]
+	bi, b := peakDays[end]
+	return a && b && ai <= bi // no wraparound day ranges ("Fri-Mon" would never hold)
+
 }
 
 // checkAvoid validates a `models.avoid` rule list: `trains`, `hosted:<CC>` or `vendor:<name>`.

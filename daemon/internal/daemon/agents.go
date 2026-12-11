@@ -1365,7 +1365,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// A researcher on the role's defaults: paid research-grade models (`roles.researcher.*`), resolved after the
 	// mutation-replay check so a retry never fails on a later quota change. A named tier or model takes the tier
 	// path below instead.
-	rolePicked, researcherModel, researcherEffort := false, "", ""
+	rolePicked, researcherModel, researcherEffort, pickNote := false, "", "", ""
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
 		repoForPick := strings.TrimSpace(m.Repo)
 		if repoForPick == "" {
@@ -1373,7 +1373,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				repoForPick = root.Repo
 			}
 		}
-		k, mo, e, err := d.askerChoice(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
+		k, mo, e, note, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
+		pickNote = note
 		if err != nil {
 			return nil, err
 		}
@@ -1438,12 +1439,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			effort = m.Effort
 		} else if rolePicked {
 			model, effort = researcherModel, researcherEffort
-		} else if model, effort, err = d.pickInJob(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob); err != nil {
+		} else if model, effort, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob); err != nil {
 			return nil, err
 		}
 	}
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
-	var effortNote string
+	// The pick paths fit already and carry their note in pickNote; the guard covers the rest.
+	effortNote := pickNote
 	if model != "" && effort != "" {
 		if fitted, note := d.fitEffort(ctx, r, kind, model, effort); note != "" {
 			effort, effortNote = fitted, note

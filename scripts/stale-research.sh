@@ -6,7 +6,7 @@ set -uo pipefail
 days=30
 while [ $# -gt 0 ]; do
   case "$1" in
-    --days) shift; days="${1:-30}" ;;
+    --days) [ $# -ge 2 ] || { echo "stale-research: --days needs a number" >&2; exit 0; }; shift; days="$1" ;;
     --days=*) days="${1#--days=}" ;;
     *) echo "stale-research: unknown argument $1" >&2; exit 0 ;;
   esac
