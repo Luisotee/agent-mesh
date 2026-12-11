@@ -224,6 +224,9 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
     // The projects whose default fold the user flipped; a search opens everything it finds.
     var flipped by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     val searching = query.isNotBlank()
+    // Opening the drawer must not raise the keyboard: the search field is for a tap, and the keyboard would cover the quota and the Settings row.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(active) { if (active) { repeat(2) { androidx.compose.runtime.withFrameNanos {} }; focus.clearFocus() } }
     val found = remember(model.sections, query) { searchHosts(model.sections, query) }
     val hiddenRows = remember(model.projects, hidden) { if (searching) emptyList() else visibleProjects(model.projects, hidden).second }
     var showHidden by rememberSaveable { mutableStateOf(false) }

@@ -74,7 +74,7 @@ fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
     Stage.Review -> if (f.helpers.size == 1) f.helpers[0].about.ifEmpty { "a reviewer is working" } else "${f.helpers.size} reviewers working"
     Stage.Checks -> firstLine(f.wait?.detail ?: "").ifEmpty { "checks pending" }
     Stage.Planning -> "writing its plan"
-    Stage.Building -> f.wait.takeIf { !f.pr }?.let { if (it.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND) "running checks" else firstLine(it.detail).ifEmpty { "running checks" } } ?: a.stateDetail
+    Stage.Building -> f.wait.takeIf { !f.pr }?.let { if (it.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND) "running checks" else firstLine(it.detail).ifEmpty { "running checks" } } ?: tidyDoorbell(a.stateDetail)
     null -> ""
 }
 

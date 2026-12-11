@@ -153,6 +153,7 @@ import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.android.chat.toolsSummary
 import dev.agentmesh.android.derive.ContextMeter
 import dev.agentmesh.android.derive.contextMeter
+import dev.agentmesh.android.derive.tidyDoorbell
 import dev.agentmesh.android.derive.contextTone
 import dev.agentmesh.android.derive.markPct
 import dev.agentmesh.android.derive.sizeText
@@ -1049,7 +1050,7 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
         }
         // Only when the run's messages are not known yet: a line saying a message came, in place of its card.
         is Block.Mesh -> Text(
-            "From the mesh: ${block.entry.text.replace(Regex("^📬\\s*\\[mesh]\\s*"), "")}",
+            "From the mesh: ${tidyDoorbell(block.entry.text)}",
             Modifier.fillMaxWidth().testTag("chat-mesh"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): an
@@ -1120,7 +1121,7 @@ private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modi
     if (!line.working) return
     if (line.detail.isNotEmpty()) {
         Text(
-            "Working: ${line.detail}", modifier.fillMaxWidth().testTag("chat-status"),
+            "Working: ${tidyDoorbell(line.detail)}", modifier.fillMaxWidth().testTag("chat-status"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     } else {
