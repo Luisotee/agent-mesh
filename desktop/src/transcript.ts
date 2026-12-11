@@ -177,6 +177,13 @@ export function toolsSummary(calls: ToolCall[]): string {
 const DOORBELL = /^📬 \[mesh\] (\S+ from \S+|\d+ messages) \(ref /
 export const isDoorbell = (text: string) => DOORBELL.test(text.trim())
 
+/** A doorbell as a short system line for the chat and Watch all ("Plan from restocked-at", "3 messages"), never its envelope; undefined for any other mesh line. */
+export function doorbellLine(text: string): string | undefined {
+  const m = /^📬 \[mesh\] (?:(\S+) from (\S+)|(\d+) messages) \(ref /.exec(text.trim())
+  if (!m) return undefined
+  return m[1] ? `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} from ${m[2]}` : `${m[3]} messages`
+}
+
 /** What the chat's timeline shows: the conversation's blocks and, where they were sent, the agent's mesh messages. */
 export type Item = Block | { kind: 'message'; id: string; at: number; message: Message }
 

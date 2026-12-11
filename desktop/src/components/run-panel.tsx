@@ -145,7 +145,7 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
       {repo && (
         <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate">{repoName(repo)} project's default</span>
+            <span>{repoName(repo)} project's default</span>
             <span>All its runs without their own mode</span>
           </span>
           <Select

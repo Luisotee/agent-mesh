@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
 import { backgroundTiles, doneLong, dockTiles, sameTile, treeTiles, type Tile } from '@/dock'
-import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
+import { useHostViews, useNow, useScrollFade, useWorkersBusy } from '@/hooks'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
@@ -37,6 +37,7 @@ export function Dock() {
   // On a phone the tiles are one line each in a column (a row of cards would need a sideways scroll to see what runs).
   const compact = useAppState((s) => s.layout === 'phone')
   const now = useNow()
+  const fadeRef = useScrollFade()
   const runId = useMemo(() => views.find((v) => v.hostId === hostId)?.agents[agentId ?? '']?.runId, [views, hostId, agentId])
   // A card that reported done leaves after about a minute instead of taking a slot (the open agent stays); Watch all still lists it.
   const all = useMemo(() => dockTiles(views, { newTiles, dismissed }, now).filter((t) => !doneLong(t, now) || (t.hostId === hostId && t.agent.id === agentId)), [views, newTiles, dismissed, now, hostId, agentId])
@@ -51,14 +52,17 @@ export function Dock() {
   const waits = new Set(all.filter((t) => t.waiting).map((t) => t.agent.id))
   const ownWaits = new Map(all.map((t) => [t.agent.id, t.wait]))
   const live = shown.filter(({ tile: t, helpers }) => isActive(t.agent, { waiting: t.waiting, wait: t.wait, keep: t.isNew || (t.hostId === hostId && t.agent.id === agentId) }) || helpers.some((h) => isActive(h, { waiting: waits.has(h.id), wait: ownWaits.get(h.id), keep: t.hostId === hostId && h.id === agentId })))
-  const resting = shown.reduce((n, t) => n + (live.includes(t) ? 0 : 1), 0)
+  const restingTiles = shown.reduce((n, t) => n + (live.includes(t) ? 0 : 1), 0)
   const listed = showResting ? shown : live
   const tiles = listed.map((t) => t.tile)
-  // This run's background agents, the live ones (a lead's own tray with no run open shows none): idle ones rest like a worker's tile does.
-  const background = useMemo(
-    () => (hostId && runId ? backgroundTiles(all, { hostId, runId }).filter((t) => isActive(t.agent, { waiting: t.waiting, wait: t.wait, keep: t.hostId === hostId && t.agent.id === agentId })) : []),
-    [all, hostId, runId, agentId],
-  )
+  // This run's helpers: the live ones always, the idle ones when the resting are asked for (greyed), so the zone and the
+  // sidebar's "1 review, 1 asker" agree. A lead's own tray with no run open shows none.
+  const bgAll = useMemo(() => (hostId && runId ? backgroundTiles(all, { hostId, runId }) : []), [all, hostId, runId])
+  const liveHelpers = bgAll.filter((t) => isActive(t.agent, { waiting: t.waiting, wait: t.wait, keep: t.hostId === hostId && t.agent.id === agentId }))
+  const restingHelpers = bgAll.length - liveHelpers.length
+  const resting = restingTiles + restingHelpers
+  const background = showResting ? bgAll : liveHelpers
+  const liveKeys = new Set(liveHelpers.map((t) => t.key))
   const fresh = tiles.filter((t) => t.isNew).length
   const needs = tiles.filter((t) => t.agent.needsInput > 0).length
   return (
@@ -71,7 +75,7 @@ export function Dock() {
               {open ? <ChevronDown /> : <ChevronUp />}
               <span className="text-[13px] font-semibold">Live</span>
             </Button>
-            <span className="text-xs text-muted-foreground">{tiles.length} {runId ? 'in this run' : tiles.length === 1 ? 'lead' : 'leads'}</span>
+            <span className="text-xs text-muted-foreground">{runId ? `${tiles.length + background.length} in this run` : `${tiles.length} ${tiles.length === 1 ? 'lead' : 'leads'}`}</span>
             {(resting > 0 || showResting) && (
               <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs text-muted-foreground" aria-pressed={showResting} onClick={() => setAsked({ scope, on: !showResting })}>
                 {showResting ? 'Hide resting' : `Show ${resting} resting`}
@@ -82,7 +86,7 @@ export function Dock() {
             {!open && badge > 0 && <Badge role="status" className="border-primary text-primary">{badge} started</Badge>}
           </header>
           {open && (
-            <ul aria-label="Agents in the dock" className={cn('flex min-w-0 gap-2 px-3 pt-0.5 pb-2', compact ? 'flex-col gap-1' : 'overflow-x-auto')}>
+            <ul ref={compact ? undefined : fadeRef} aria-label="Agents in the dock" className={cn('flex min-w-0 gap-2 px-3 pt-0.5 pb-2', compact ? 'flex-col gap-1' : 'overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_var(--fade-l,0px),black_calc(100%_-_var(--fade-r,0px)),transparent)]')}>
               {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
               <AnimatePresence initial={false}>
                 {listed.map(({ tile: t, helpers }) => (
@@ -92,7 +96,7 @@ export function Dock() {
             </ul>
           )}
         </div>
-        {open && <BackgroundAgents tiles={background} isSelected={(t) => t.hostId === hostId && t.agent.id === agentId} compact={compact} runOpen={!!runId} />}
+        {open && <BackgroundAgents tiles={background} isSelected={(t) => t.hostId === hostId && t.agent.id === agentId} isResting={(t) => !liveKeys.has(t.key)} resting={showResting ? 0 : restingHelpers} compact={compact} runOpen={!!runId} />}
       </div>
     </section>
   )

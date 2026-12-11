@@ -22,7 +22,7 @@ import { chatKeys, sendNowEffect, sendNowKinds } from '@/prefs'
 import { addPrompt, dropPrompt, setPrompts } from '@/store'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
-import { sameBlock, emptyTranscript, fromTail, timeline, toBlocks, toolsSummary, trimmed, withEarlier, withLater, type Block, type ToolCall, type Transcript } from '@/transcript'
+import { doorbellLine, sameBlock, emptyTranscript, fromTail, timeline, toBlocks, toolsSummary, trimmed, withEarlier, withLater, type Block, type ToolCall, type Transcript } from '@/transcript'
 import { MessageCard } from './messages-panel'
 import { AskedRow, PromptCards } from './prompt-cards'
 import { promptsFor } from '@/prompts'
@@ -1172,7 +1172,7 @@ function ChatBlockView({ block, host, agentId, running, waiting = false }: { blo
     case 'mesh':
       return (
         <p className="text-center text-xs text-muted-foreground" data-kind="mesh">
-          From the mesh: {block.entry.text.replace(/^📬\s*\[mesh\]\s*/, '')}
+          {doorbellLine(block.entry.text) ?? `From the mesh: ${block.entry.text.replace(/^📬\s*\[mesh\]\s*/, '')}`}
         </p>
       )
     case 'assistant':

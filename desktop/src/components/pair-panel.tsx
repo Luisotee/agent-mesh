@@ -75,6 +75,12 @@ function LocalPairPanel({ host }: { host: HostRuntime }) {
   const [lifetime, setLifetime] = useState(600)
   const [directUrl, setDirectUrl] = useState('')
   const [made, setMade] = useState<{ res: CreatePairingResponse; known: Set<string>; name: string }>()
+  // A made link opens at its heading: the form it replaces was far down the page, and the page would stay scrolled past it.
+  const madeRef = useRef<HTMLDivElement>(null)
+  const madeId = made?.res.uri
+  useEffect(() => {
+    if (madeId) madeRef.current?.scrollIntoView({ block: 'start' })
+  }, [madeId])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -190,7 +196,8 @@ function LocalPairPanel({ host }: { host: HostRuntime }) {
       )}
 
       {made && (
-        <div className="flex flex-col items-start gap-4" data-testid="pairing">
+        <div ref={madeRef} className="flex scroll-mt-4 flex-col items-start gap-4" data-testid="pairing">
+          <h2 className="text-sm font-semibold">{paired ? 'Device paired' : 'Scan or copy the pairing link'}</h2>
           {paired ? (
             <p role="status" className="flex items-center gap-2 text-sm font-medium text-state-done">
               <Check className="size-4" /> Paired: {paired.name}

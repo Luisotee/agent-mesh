@@ -172,7 +172,7 @@ export interface AppState extends WorkspaceState {
   setupError?: { hostId: string; message: string }
   /** The sidebar is folded to a strip of icons (Ctrl+B). */
   sidebarCollapsed: boolean
-  /** How much room the window has (`viewport.ts`; Electron's is always `desktop`). Not kept. */
+  /** How much room the window has (`viewport.ts`, by the window's width). Not kept. */
   layout: Layout
   /** In a `phone` or `tablet` layout, the sidebar is open as a drawer over the content. Not kept: a reload starts it shut. */
   drawerOpen: boolean

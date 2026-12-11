@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * How much room the window has, in three layouts (the web client's; Electron always has `desktop`, whatever its window's
- * width, since its window has a minimum). `phone`: one column, the sidebar a drawer and the side panel a sheet.
+ * How much room the window has, in three layouts (the web client's and Electron's: a narrowed desktop window adapts the
+ * same way a browser does). `phone`: one column, the sidebar a drawer and the side panel a sheet.
  * `tablet`: the sidebar a strip of icons (its drawer opens over the content) and the side panel a sheet. `desktop`: the
  * sidebar, the main pane and the side panel side by side.
  */

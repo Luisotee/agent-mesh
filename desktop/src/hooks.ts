@@ -9,6 +9,34 @@ import { groupsOf, type SidebarHost } from './sidebar'
 import type { HostState } from './store'
 import { appKeys, jsonOf, type KeyedCommand } from './prefs'
 
+/**
+ * A callback ref for a sideways-scrolling row that fades whichever edge has more to scroll to (`--fade-l`, `--fade-r` for the
+ * element's `mask-image`), so a clipped tile reads as "more this way". Set on the element itself, with no render of its own.
+ */
+export function useScrollFade(): (el: HTMLElement | null) => void {
+  const stop = useRef<() => void>(undefined)
+  return useCallback((el: HTMLElement | null) => {
+    stop.current?.()
+    stop.current = undefined
+    if (!el) return
+    const update = () => {
+      el.style.setProperty('--fade-l', el.scrollLeft > 1 ? '1.5rem' : '0px')
+      el.style.setProperty('--fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 1 ? '1.5rem' : '0px')
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const resize = new ResizeObserver(update)
+    resize.observe(el)
+    const change = new MutationObserver(update)
+    change.observe(el, { childList: true })
+    stop.current = () => {
+      el.removeEventListener('scroll', update)
+      resize.disconnect()
+      change.disconnect()
+    }
+  }, [])
+}
+
 /** The current time, ticking every `everyMs`, for a label like "12 s ago". */
 export function useNow(everyMs = 10_000): number {
   const [now, setNow] = useState(() => Date.now())

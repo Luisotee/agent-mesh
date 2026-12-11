@@ -1,4 +1,5 @@
 import type { JsonValue } from '@bufbuild/protobuf'
+import { cliName } from './cli'
 
 /** How a setting is edited, from its schema's type. Nothing here knows any setting by name. */
 export type Control =
@@ -136,8 +137,22 @@ const inGroup = (group: string) => (a: Listed, b: Listed): number =>
 /** The per-repo lists: the screen shows them as one row of links to each project's settings, not as rows of their own. */
 export const PER_PROJECT = new Set(['repos.user_merges', 'repos.user_approves_plans', 'repos.no_free_models'])
 
+/** The CLIs whose settings repeat per CLI (`tiers.<cli>.<tier>.*`, `roles.<role>.<cli>.*`, `plans.<cli>`). */
+const CLI_KINDS = ['claude', 'agy', 'opencode', 'copilot']
+/** From this many rows a CLI's settings in a group fold under its own name. */
+const CLI_FOLD_AT = 4
+
+/** The CLI a setting belongs to, from its key; undefined for a setting of none. */
+export function cliOfKey(key: string): string | undefined {
+  const [head, a, b] = key.split('.')
+  const cli = head === 'tiers' || head === 'plans' ? a : head === 'roles' ? b : undefined
+  return cli && CLI_KINDS.includes(cli) ? cli : undefined
+}
+
 export interface Section<T extends Listed> {
   group: string
+  /** The settings of one CLI, folded under its name (a CLI with few rows stays in `shown`); not while searching. */
+  clis: Array<{ cli: string; name: string; rows: T[] }>
   /** What is listed in the open part: everything, or without the advanced ones while they are folded. */
   shown: T[]
   /** The advanced settings of the group, folded until asked for (listed with the rest while searching). */
@@ -165,11 +180,17 @@ export function sectionsOf<T extends Listed>(all: T[], query: string, changedOnl
     .map((g) => {
       const list = by.get(g)!.sort(inGroup(g))
       const folded = !q && !changedOnly
-      let shown = folded ? list.filter((s) => !s.schema?.advanced) : list
-      let advanced = folded ? list.filter((s) => s.schema?.advanced) : []
+      // A CLI with many rows here ("Agents and models" has about 180) folds under its name, advanced rows too.
+      const per = new Map<string, T[]>()
+      if (folded) for (const s of list) per.set(cliOfKey(s.key) ?? '', [...(per.get(cliOfKey(s.key) ?? '') ?? []), s])
+      const clis = [...per].filter(([cli, rows]) => cli !== '' && rows.length >= CLI_FOLD_AT).sort(([a], [b]) => CLI_KINDS.indexOf(a) - CLI_KINDS.indexOf(b)).map(([cli, rows]) => ({ cli, name: cliName(cli), rows }))
+      const own = new Set(clis.flatMap((c) => c.rows))
+      const rest = clis.length > 0 ? list.filter((s) => !own.has(s)) : list
+      let shown = folded ? rest.filter((s) => !s.schema?.advanced) : rest
+      let advanced = folded ? rest.filter((s) => s.schema?.advanced) : []
       // A group with nothing but advanced settings opens with them listed, not to an empty list over a closed fold.
       if (shown.length === 0) [shown, advanced] = [advanced, []]
       const links = list.some((s) => PER_PROJECT.has(s.key))
-      return { group: g, shown, advanced, count: list.filter((s) => !PER_PROJECT.has(s.key)).length + (links ? 1 : 0) }
+      return { group: g, clis, shown, advanced, count: list.filter((s) => !PER_PROJECT.has(s.key)).length + (links ? 1 : 0) }
     })
 }

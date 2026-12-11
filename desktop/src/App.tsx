@@ -150,7 +150,8 @@ function SuperProjectSlot() {
 
 /** The side panel beside the open agent, when it is shown. */
 function PanelSlot({ host }: { host: HostRuntime }) {
-  const open = useAppState((s) => s.panelOpen)
+  // Settings and Pairing take the room: the run's panel is about the open agent, which they replace.
+  const open = useAppState((s) => s.panelOpen && !s.settingsOpen && !s.pairOpen)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
   const still = !!useReducedMotion()
   const layout = useAppState((s) => s.layout)
@@ -292,14 +293,13 @@ function PushWatch({ host }: { host: HostRuntime }) {
   return null
 }
 
-/** What the window's width makes of the app (`viewport.ts`): the browser's layout is told to the model; Electron's window is a desktop's, always. */
+/** What the window's width makes of the app (`viewport.ts`): the layout is told to the model, in the browser and in Electron alike. */
 function useLayoutSync(): void {
   const app = useApp()
   const layout = useViewportLayout()
-  const web = app.api.platform === 'web'
   useEffect(() => {
-    app.setLayout(web ? layout : 'desktop')
-  }, [app, web, layout])
+    app.setLayout(layout)
+  }, [app, layout])
 }
 
 /**
