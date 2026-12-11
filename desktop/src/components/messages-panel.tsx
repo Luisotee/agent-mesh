@@ -109,8 +109,10 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
   // A plan with no execution tier set is refused until the user says what carries it out: the choice shows here, by Approve.
   const [needsPick, setNeedsPick] = useState(false)
   const [exec, setExec] = useState('')
-  const { listed, load } = useModelsRead(host, planner?.kind)
-  const execModels = needsPick && planner ? modelChoices(settings, planner.kind, familiesOf(listed, planner.kind)) : []
+  // The models offered are those of the CLI that carries it out: the picked one, else the planner's own.
+  const execKind = kind || planner?.kind || ''
+  const { listed, load } = useModelsRead(host, execKind)
+  const execModels = needsPick && planner ? modelChoices(settings, execKind, familiesOf(listed, execKind)) : []
   async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
@@ -153,7 +155,10 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
           </Button>
         )}
         {planner && others.length > 0 && (
-          <Select aria-label="Runs on" title="The CLI that carries out the plan" className="w-auto" disabled={busy} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <Select aria-label="Runs on" title="The CLI that carries out the plan" className="w-auto" disabled={busy} value={kind} onChange={(e) => {
+            setKind(e.target.value)
+            setExec('')
+          }}>
             <option value="">{cliName(planner.kind)} (its own)</option>
             {others.map((k) => (
               <option key={k} value={k}>
