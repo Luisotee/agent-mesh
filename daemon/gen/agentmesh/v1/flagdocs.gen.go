@@ -861,7 +861,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RootReset.transcript":                     "The old conversation's file, offered by `mesh brief` as an untrusted reference.",
 	"agentmesh.v1.RootReset.typed_at":                       "Set once the reset began (the `/clear`, `/compact` or relaunch).",
 	"agentmesh.v1.RootReset.via":                            "Who asked: \"command\" (`mesh reset`) or \"keeper\" (the idle root).",
-	"agentmesh.v1.RouteModelRequest.job":                    "The job: \"asker\", \"understand\", \"researcher\", \"reviewer\", \"worker\", \"frontend\" or \"backend\".",
+	"agentmesh.v1.RouteModelRequest.job":                    "The job: \"asker\", \"understand\", \"researcher\", \"reviewer\", \"worker\", \"frontend\", \"backend\" or \"plan\".",
 	"agentmesh.v1.RouteModelRequest.kind":                   "The CLI to constrain the job to, when the caller has one in mind.",
 	"agentmesh.v1.RouteModelRequest.mode":                   "The mode to resolve under instead of the repo's or the host's: standard or budget.",
 	"agentmesh.v1.RouteModelRequest.question":               "For the asker and understand jobs: \"lookup\" or \"understand\" (the job decides when empty).",

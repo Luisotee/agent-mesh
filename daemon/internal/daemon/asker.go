@@ -32,7 +32,7 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 	// The job this default pick is for, for `agents.kind_jobs`/plan-variant jobs: a lookup asks, a question
 	// that needs the code understood researches.
 	askJob := "ask"
-	if role == "understand" {
+	if role == "understand" || role == "researcher" {
 		askJob = "research"
 	}
 	if only == "" {
@@ -205,6 +205,14 @@ func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
 // defaultKindIn is defaultKind with the mode already resolved (a `mesh route --mode` preview), "" to use the
 // run's or repo's.
 func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string {
+	return d.defaultKindJob(r, runID, repo, mode, "build")
+}
+
+// defaultKindJob is defaultKindIn for one job (`plan`, `build`, `review`, `ask`, `research`): a CLI whose
+// plan variant (or `agents.kind_jobs`) does not allow the job is skipped, with the same never-lock-out
+// fallback. A plan-phase spawn asks for `plan`, so a plan-only CLI (agy with OpenCode Go) can be picked to
+// lead even though it may not build.
+func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
 	lean := leanOf(mode, "")
 	if mode == "" {
 		runMode, _ := d.modeFor(r, runID, repo)
@@ -214,15 +222,15 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	if lean == modeBudget {
 		pref = []string{opencode.Kind, "claude"}
 	}
-	// `agents.kinds_off` and plan jobs for a build are skipped here; when every installed CLI is turned
+	// `agents.kinds_off` and plan jobs for this job are skipped here; when every installed CLI is turned
 	// off the fallback below still returns one, rather than locking the host out.
 	for _, k := range pref {
-		if d.installed(k) && !d.kindOffFor(r, k, "build") {
+		if d.installed(k) && !d.kindOffFor(r, k, job) {
 			return k
 		}
 	}
 	for _, k := range settings.AgentKinds {
-		if d.installed(k) && !d.kindOffFor(r, k, "build") {
+		if d.installed(k) && !d.kindOffFor(r, k, job) {
 			return k
 		}
 	}
@@ -242,7 +250,12 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 // defaultKindFor is defaultKind for a spawn that may name a model or a tier: a bare model id (or a tier the
 // default kind does not have, Claude's `top`) keeps the CLI it names instead of failing on the mode's default.
 func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers ...string) string {
-	kind := d.defaultKind(r, runID, repo)
+	return d.defaultKindForJob(r, runID, repo, model, "build", tiers...)
+}
+
+// defaultKindForJob is defaultKindFor for one job: the tier fallback walk skips a CLI not allowed for it.
+func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) string {
+	kind := d.defaultKindJob(r, runID, repo, "", job)
 	if model != "" && !strings.HasPrefix(model, opencodeGoPrefix) {
 		if strings.HasPrefix(model, "opencode/") {
 			return opencode.Kind
@@ -264,7 +277,7 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		return kind
 	}
 	for _, k := range settings.AgentKinds {
-		if k == kind || !d.installed(k) || d.kindOffFor(r, k, "build") {
+		if k == kind || !d.installed(k) || d.kindOffFor(r, k, job) {
 			continue
 		}
 		if hasTiers(k) {
@@ -282,6 +295,14 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		}
 	}
 	return kind
+}
+
+// spawnJobOf is the job a spawn's default pick is for: a plan-phase spawn plans (`plan`), any other builds.
+func spawnJobOf(m *v1.SpawnAgentRequest) string {
+	if m.Plan {
+		return "plan"
+	}
+	return "build"
 }
 
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
@@ -304,7 +325,11 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		return "", "", "", err
 	}
 	if k == "" {
-		k = d.defaultKind(r, runID, repo)
+		job := "ask"
+		if role == "understand" || role == "researcher" {
+			job = "research"
+		}
+		k = d.defaultKindJob(r, runID, repo, "", job)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	m, e, err = d.pickIn(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, what, false)

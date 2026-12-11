@@ -89,10 +89,33 @@ func (d *Daemon) privateFiles(r store.Reader) []privateFile {
 //
 // An agent of a guest run is told only when the host that leads the run is one this host marks owned (guestBarred).
 func (d *Daemon) knowledgeHolder(r store.Reader, a *v1.Agent) bool {
+	if d.sshSocketHolder(r, a) {
+		return true
+	}
+	// The `accept_all` widening: a free-model root or worker is told of the store and may use stored secrets
+	// through agent-mesh, but never keeps the user's own ssh agent (below).
 	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
 		return false
 	}
-	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) && !d.trainingAcceptAll(r) {
+	if !d.trainingAcceptAll(r) {
+		return false
+	}
+	if d.recordingRun(r, a.RunId) {
+		return false
+	}
+	return !d.guestBarred(r, a)
+}
+
+// sshSocketHolder reports whether an agent keeps the user's own ssh agent (`SSH_AUTH_SOCK`): a root or worker
+// on a model known to be paid, as knowledgeHolder was before `accept_all`. The setup question offers the store
+// and stored secrets through agent-mesh, never the user's ssh agent, which signs as the user to every server
+// the key reaches; a free-model agent told of the store under `accept_all` reaches hosts with `mesh ssh`
+// (the stored, host-bound key) instead, unless the user turned `secrets.agent_ssh_sock` on.
+func (d *Daemon) sshSocketHolder(r store.Reader, a *v1.Agent) bool {
+	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
+		return false
+	}
+	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) {
 		return false
 	}
 	if d.recordingRun(r, a.RunId) {

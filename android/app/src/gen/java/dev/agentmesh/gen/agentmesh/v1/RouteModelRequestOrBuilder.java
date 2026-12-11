@@ -12,7 +12,7 @@ public interface RouteModelRequestOrBuilder extends
 
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -21,7 +21,7 @@ public interface RouteModelRequestOrBuilder extends
   java.lang.String getJob();
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend" or "backend".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>

@@ -1123,7 +1123,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	// The user's own ssh agent is a way to use their keys without a word of mine: only an agent that may be told of
 	// the user's secrets (a root or worker on a paid model; they reach a host with `mesh ssh`) keeps it, unless the
 	// user turned `secrets.agent_ssh_sock` on. A free-model worker, an asker and a reviewer get none.
-	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.knowledgeHolder(d.readOrZero(context.Background()), a) && !d.keepsSSHAgent() {
+	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.sshSocketHolder(d.readOrZero(context.Background()), a) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
@@ -1305,7 +1305,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		kind = d.defaultKindFor(d.store.Read(ctx), runID, m.Repo, m.Model, m.Tier, m.ExecTier)
+		kind = d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, spawnJobOf(m), m.Tier, m.ExecTier)
 	}
 	ad, err := d.rt.adapters.Get(kind)
 	if err != nil {

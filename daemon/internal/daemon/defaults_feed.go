@@ -712,6 +712,9 @@ func isBaseVariant(v settings.PlanVariant, base map[string]any) bool {
 	if v.Jobs != nil && len(v.Jobs) != len(settings.PlanJobs) {
 		return false
 	}
+	if len(v.JobsWhen) > 0 {
+		return false
+	}
 	return true
 }
 
