@@ -2845,6 +2845,13 @@ message SpawnAgentResponse {
   // For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
   // use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
   string lease = 7;
+  // The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
+  // agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
+  // Empty on a retried spawn.
+  string mode = 8;
+  // Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
+  // Empty with `mode`.
+  string mode_source = 9;
 }
 
 message ListAgentsRequest {

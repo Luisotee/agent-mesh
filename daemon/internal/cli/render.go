@@ -1028,6 +1028,9 @@ func renderAsk(m proto.Message, w io.Writer) {
 	if r.DefaultKind != "" {
 		fmt.Fprintln(w, defaultLine(r.DefaultKind, r.DefaultModel, r.DefaultEffort, r.DefaultReason))
 	}
+	if r.Mode != "" {
+		fmt.Fprintf(w, "mode: %s (%s)\n", r.Mode, r.ModeSource)
+	}
 	if r.Hint != "" {
 		fmt.Fprintln(w, r.Hint)
 	}

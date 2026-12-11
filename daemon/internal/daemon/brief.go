@@ -175,6 +175,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.profileLines(r)...)
 		out = append(out, d.reviewerRecord(r)...)
+	} else { // a worker's (or a device's view of one) brief names the mode in one line; the root gets what it means above
+		mode, source := d.modeFor(r, run.Id, "")
+		out = append(out, fmt.Sprintf("mode: %s (%s)", mode, source))
 	}
 	if isRoot { // the user's brakes: repos they merge or approve plans in, and what to ask before
 		out = append(out, d.autonomyBrief(r, run)...)
