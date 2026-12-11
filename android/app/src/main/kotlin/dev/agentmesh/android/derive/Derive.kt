@@ -322,3 +322,20 @@ fun messageLabel(type: MessageType): String = when (type) {
     MessageType.MESSAGE_TYPE_WAIT -> "Waiting"
     else -> "Message"
 }
+
+private val DOORBELL = Regex("""^📬\s*\[mesh]\s*(.*)$""", RegexOption.DOT_MATCHES_ALL)
+private val DOORBELL_MANY = Regex("""^(\d+) messages \(ref """)
+private val DOORBELL_FROM = Regex("""^([A-Za-z][A-Za-z ]*?) from (.+?)(?: \(ref [^)]*\))?(?::.*)?$""", RegexOption.DOT_MATCHES_ALL)
+
+/**
+ * A line the CLI recorded or the host reports as an agent's activity, with the mesh's doorbell envelope made readable:
+ * "📬 [mesh] plan from restocked-at (ref ab12): run `mesh inbox` …" is "Plan from restocked-at". Any other text is as it was.
+ */
+fun tidyDoorbell(text: String): String {
+    val body = DOORBELL.find(text.trim())?.groupValues?.get(1)?.trim() ?: return text
+    // Two or more messages ring together: "3 messages (ref t: task from x, plan from y): run `mesh inbox`".
+    DOORBELL_MANY.find(body)?.let { return "${it.groupValues[1]} messages" }
+    val m = DOORBELL_FROM.find(body) ?: return body
+    val kind = m.groupValues[1].trim().replaceFirstChar { it.uppercase() }
+    return "$kind from ${m.groupValues[2].trim()}"
+}

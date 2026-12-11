@@ -123,7 +123,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
         if (busy) return
         busy = true; error = null
         scope.launch {
-            try { block(); box.clearText() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: e.javaClass.simpleName }
+            try { block(); box.clearText() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = refusal(dev.agentmesh.android.chat.say(e)) }
             busy = false
         }
     }
@@ -143,7 +143,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                     val c = choice
                     // Only what is still offered is sent: the planner may have moved on since the pick.
                     val to = cli.takeIf { c != null && it in c.kinds && it != c.kind }.orEmpty()
-                    val at = tier.takeIf { c != null && it in c.tiers[to.ifEmpty { c.kind }].orEmpty() }.orEmpty()
+                    val at = c?.tierFor(to, tier)?.takeIf { it in c.tiers[to.ifEmpty { c.kind }].orEmpty() }.orEmpty()
                     run { runtime.approve(author, m.id, at, to) }
                 }) { Text("Approve") }
                 OutlinedButton(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.requestChanges(author, text, m.id) } }) { Text("Request changes") }
@@ -151,10 +151,14 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                 Button(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.answer(author, text, m.id) } }) { Text("Send answer") }
             }
         }
-        if (isPlan) choice?.let { c -> RunsOn(c, cli.ifEmpty { c.kind }, tier, onCli = { cli = it; tier = c.startTier(it) }, onTier = { tier = it }) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        // A refusal sits by the buttons it answers, above the picks that may fix it.
+        error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (isPlan) choice?.let { c -> RunsOn(c, cli.ifEmpty { c.kind }, c.tierFor(cli, tier), onCli = { cli = it; tier = c.startTier(it) }, onTier = { tier = it }) }
     }
 }
+
+/** The host's refusal of an Approve that names no execution tier, as the user reads it; any other refusal in its own words. */
+private fun refusal(said: String): String = if ("execution tier" in said && "read its plan first" in said) "Pick what this plan runs on, then approve." else said
 
 /** What the approved plan runs on: its execution tier and CLI. Left as it is, Approve takes what was preset. */
 @Composable
@@ -163,7 +167,7 @@ private fun RunsOn(c: ApproveChoice, cli: String, tier: String, onCli: (String) 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Runs on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val tiers = c.tiers[cli].orEmpty()
-        Picker(tierName(tier), (if (cli == c.kind) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", onTier)
+        Picker(tierName(tier), (if (cli == c.kind && c.hasPreset) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", onTier)
         Picker(cliName(cli), c.kinds, ::cliName, "approve-cli", onCli)
     }
 }

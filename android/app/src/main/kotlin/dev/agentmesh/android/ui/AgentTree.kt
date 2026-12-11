@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -15,10 +17,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.WorkerRow
@@ -70,8 +81,10 @@ fun TreeStrip(
     val agents = stripAgents(row, current, waits)
     val helpers = stripHelpers(row)
     if (agents.size < 2 && helpers.isEmpty()) return
+    val scroll = rememberScrollState()
+    // A chip off the right edge fades out while there is more to scroll to, so it reads as more and not as cut text.
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("tree-strip"),
+        modifier.fillMaxWidth().fadeScrollEnd(scroll).horizontalScroll(scroll).padding(horizontal = 12.dp, vertical = 6.dp).testTag("tree-strip"),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         agents.forEach { a ->
@@ -79,7 +92,7 @@ fun TreeStrip(
             val busy = if (a.id == row.lead?.id) row.workersBusy(waits) else 0
             Surface(
                 shape = CircleShape, color = if (here) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.clickable(enabled = !here) { onOpen(a) }.semantics { contentDescription = "${a.name}, ${statusSentence(a, waits[a.id], busy)}" }.testTag("tree-${a.id}"),
+                modifier = Modifier.widthIn(max = 260.dp).clickable(enabled = !here) { onOpen(a) }.semantics { contentDescription = "${a.name}, ${statusSentence(a, waits[a.id], busy)}" }.testTag("tree-${a.id}"),
             ) {
                 Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id], busy), size = 14.dp, workers = busy)
@@ -101,3 +114,17 @@ fun TreeStrip(
         }
     }
 }
+
+/** Fades the right edge of a row that scrolls sideways while it can scroll further (a destination-out gradient on an offscreen layer). */
+private fun Modifier.fadeScrollEnd(scroll: ScrollState, width: Dp = 28.dp): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) {
+            val w = width.toPx()
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - w, endX = size.width),
+                topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = BlendMode.DstOut,
+            )
+        }
+    }

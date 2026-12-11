@@ -107,7 +107,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         if (!alive(a) || run?.status == RunStatus.RUN_STATUS_CLOSED) null
         else {
             val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values), pr = pullRequests[a.id]?.pullRequestsList?.any { it.state == "open" || it.state == "unknown" } == true)
-            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId], reportAt = reports[a.id]?.takeIf { it.hasCreatedAt() }?.createdAt?.toMillis() ?: 0L)
+            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) tidyDoorbell(a.stateDetail) else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId], reportAt = reports[a.id]?.takeIf { it.hasCreatedAt() }?.createdAt?.toMillis() ?: 0L)
         }
     }
     return tiles.sortedWith(compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent) }.thenBy { it.agent.name })

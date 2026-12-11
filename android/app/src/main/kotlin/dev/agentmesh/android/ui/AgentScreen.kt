@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -120,18 +121,21 @@ fun AgentScreen(
                 if (agent != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     VendorIcon(agent.kind, agent.model, size = 22.dp)
                     Column {
-                        Text(agent.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // The name, then the model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(agent.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.widthIn(max = 100.dp).testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        // What it is doing and what it is for wrap, up to two lines each: the header is as tall as both need.
+                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
                             val status = statusSentence(agent, screen.waits[agent.id], busy)
-                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp, workers = busy)
-                            Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp, workers = busy, modifier = Modifier.padding(top = 2.dp))
+                            Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        // The model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
-                        Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // What it is for (the parent's line, or the daemon's derived one), under its state.
                         if (agent.about.isNotEmpty()) {
-                            Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 } else Text("Agent")
@@ -149,6 +153,8 @@ fun AgentScreen(
                     IconButton(onClick = { details = if (panel) !details else true }, Modifier.testTag("details-open")) { Icon(Icons.Default.MoreVert, "Details") }
                 }
             },
+            // Room for a status and a subject of two lines each under the name (a fixed height: the bar takes no unspecified one).
+            expandedHeight = (96 * LocalDensity.current.fontScale.coerceIn(1f, 2f)).dp,
         )
     }) { pad ->
         if (agent == null) {

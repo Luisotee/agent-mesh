@@ -36,13 +36,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownTableBasicText
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownPadding
 import dev.agentmesh.android.ui.LocalMeshTheme
 import dev.agentmesh.android.ui.MonoSmall
@@ -51,6 +54,8 @@ import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.withStyle
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
@@ -81,7 +86,10 @@ fun MarkdownText(text: String) {
     }
     val state = parsed
     when {
-        state != null -> Markdown(state, typography = messageTypography(), padding = messagePadding(), components = messageComponents(), modifier = Modifier.fillMaxWidth())
+        state != null -> {
+            val typography = messageTypography()
+            Markdown(state, typography = typography, padding = messagePadding(), components = messageComponents(), annotator = tightCodeSpans(typography), modifier = Modifier.fillMaxWidth())
+        }
         failed -> Text(text, style = MaterialTheme.typography.bodyLarge)
         else -> Pending(text)
     }
@@ -107,11 +115,36 @@ private fun messageTypography(): com.mikepenz.markdown.model.MarkdownTypography 
             h1 = t.titleLarge, h2 = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             h3 = t.titleMedium, h4 = t.titleSmall, h5 = t.titleSmall, h6 = t.labelLarge,
             text = t.bodyLarge, paragraph = t.bodyLarge,
-            code = MonoSmall, inlineCode = MonoSmall,
+            code = MonoSmall, inlineCode = MonoSmall.copy(fontSize = 12.5.sp),
             ordered = t.bodyLarge, bullet = t.bodyLarge, list = t.bodyLarge,
             table = t.bodyMedium,
         )
 }
+
+/**
+ * Inline code as a tight chip. The library pads a code span with a plain space on each side inside its background: as wide
+ * as a code character, a place for the line to break, and a gap before a "." that follows. A hair space stands in for it.
+ * Only the span is drawn here; everything else goes the library's way (it takes the annotator's `false` as "not mine").
+ */
+@Composable
+private fun tightCodeSpans(typography: com.mikepenz.markdown.model.MarkdownTypography): com.mikepenz.markdown.model.MarkdownAnnotator {
+    val bg = markdownColor().inlineCodeBackground
+    val style = remember(typography, bg) { typography.inlineCode.toSpanStyle().copy(background = bg) }
+    return remember(style) {
+        markdownAnnotator { content, node ->
+            if (node.type != MarkdownElementTypes.CODE_SPAN) return@markdownAnnotator false
+            // The text between the ticks, as the library takes it.
+            val inner = node.children.drop(1).dropLast(1).joinToString("") { it.getTextInNode(content) }
+            withStyle(style) { append(HAIR); append(codeText(inner)); append(HAIR) }
+            true
+        }
+    }
+}
+
+/** A code span's text as CommonMark reads it: one space is stripped from each side when both sides have one and it isn't all spaces. */
+private fun codeText(s: String): String = if (s.length > 2 && s.startsWith(" ") && s.endsWith(" ") && s.isNotBlank()) s.substring(1, s.length - 1) else s
+
+private const val HAIR = "\u200A"
 
 /**
  * The gaps between blocks. The library's defaults are a page's: a list item has 4 dp above and below it (8 dp between two
