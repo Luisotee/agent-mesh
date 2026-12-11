@@ -535,6 +535,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	if realExit {
 		d.rt.guard.release(owner) // it launched, or failed to, and holds no more of the host's memory
 		d.removeAgentTemp(ctx, owner)
+		d.closeAgentBrowserTabs(ctx, owner) // an exit frees the shared browser; its leftover tabs go with it
 	}
 	if replaced {
 		// Its reopen goes on (a process that died mid-turn with one pending needn't wait for an IDLE).
@@ -1780,6 +1781,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if err != nil {
 		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
+	d.noteBrowserHold(ctx, a) // the tabs open before an exclusive (shared-browser) server's first holder opens any
 	// `--chrome` is the user's browser on every CLI: claude keeps its native flag, while agy and OpenCode have
 	// none, so it is stripped here and added as the `browser` MCP server instead. Read-only roles get no browser.
 	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, env)

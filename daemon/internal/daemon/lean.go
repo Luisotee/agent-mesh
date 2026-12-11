@@ -505,10 +505,81 @@ func (d *Daemon) exclusiveSet(r store.Reader) (map[string]bool, error) {
 	return out, nil
 }
 
+// actualLoadedNames are the MCP servers a's launch loads, by name, as each CLI really loads them: Claude's from
+// the user's Claude config through the lean policy (`mcpLoad`), an OpenCode agent's from that policy's file plus
+// its own config where that loads (under `inherit` the user's global config unless `opencode.lean` isolated the
+// launch, and the repo's `opencode.json` in every mode), an agy agent's from the policy plus its global config,
+// which loads in every mode because agy has no config isolation. A Claude root that starts with everything holds
+// nothing unnamed (ready below), and neither does a root under `claude.lean_roots` off. Named servers are the
+// caller's to add; this is the unnamed loading.
+func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]string, cache map[string]map[string]any) ([]string, error) {
+	if a.Kind == claude.Kind {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, a.Role) {
+			return nil, nil
+		}
+		if !d.leanForRole(r, a.Role) {
+			known := claude.KnownMCPServersOf(env, a.Repo, a.Peer, cache)
+			names := make([]string, 0, len(known))
+			for n := range known {
+				names = append(names, n)
+			}
+			slices.Sort(names)
+			return names, nil
+		}
+		_, loaded, _, err := d.mcpLoad(r, a, env, cache)
+		return loaded, err
+	}
+	if !mcpAgentKind(a.Kind) {
+		return nil, nil
+	}
+	mode, loaded, _, err := d.mcpLoad(r, a, env, cache)
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]bool{}
+	repoDir := a.Worktree
+	if repoDir == "" {
+		repoDir = a.Repo
+	}
+	add := func(m map[string]string) {
+		for n := range m {
+			set[n] = true
+		}
+	}
+	if a.Kind == opencode.Kind {
+		if mode == claude.MCPInherit {
+			if !d.opencodeLeanOn(r) {
+				add(opencode.UserMCPServers(env))
+			}
+			add(opencode.RepoMCPServers(repoDir))
+		} else {
+			for _, n := range loaded {
+				set[n] = true
+			}
+			add(opencode.RepoMCPServers(repoDir))
+		}
+	} else { // agy
+		if mode != claude.MCPInherit {
+			// The policy file's servers load beside agy's own configs (it cannot cut the global ones).
+			for _, n := range loaded {
+				set[n] = true
+			}
+		} // under `inherit` no file is written: only its global and repo configs load
+		add(agy.GlobalMCPServers(env))
+		add(agy.RepoMCPServers(repoDir))
+	}
+	names := make([]string, 0, len(set))
+	for n := range set {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
 // exclusiveHolders maps each currently held exclusive MCP server name to a live agent (not skipID) holding it: one
 // that named it (`mcp`, `mcp_all`), or whose launch loads it unnamed (a server of its repo under `claude.mcp` `repo`,
-// everything under `inherit` or with `claude.lean` off). Must be called inside a store transaction when enforcing
-// mutual exclusion.
+// everything under `inherit` or with `claude.lean` off; an OpenCode or agy agent's own config counts where it
+// loads, see actualLoadedNames). Must be called inside a store transaction when enforcing mutual exclusion.
 func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1.Agent, error) {
 	exclSet, err := d.exclusiveSet(r)
 	if err != nil || len(exclSet) == 0 {
@@ -542,29 +613,14 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		if !mcpAgentKind(other.Kind) {
 			continue
 		}
-		if other.Kind == claude.Kind && other.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, other.Role) {
-			// A root that starts with everything (`claude.lean_roots` off, or `claude.lean` off) holds no shared server,
-			// though it does load them: it would lock every worker out of Playwright's browser, and a root rarely drives
-			// it. A root that names one (`mcp`, `mcp_all`) still holds it, above.
-			continue
-		}
+		// A Claude root that starts with everything (`claude.lean_roots` off, or `claude.lean` off) holds no shared
+		// server unnamed, though it does load them (actualLoadedNames): it would lock every worker out of
+		// Playwright's browser, and a root rarely drives it. A root that names one (`mcp`, `mcp_all`) still holds
+		// it, above.
 		env := d.agentEnv(other, "")
-		if other.Kind == claude.Kind && !d.leanSetting(r) {
-			for n := range claude.KnownMCPServersOf(env, other.Repo, other.Peer, cache) {
-				if exclSet[n] {
-					hold(n, other)
-				}
-			}
-			continue
-		}
-		mode, loaded, _, err := d.mcpLoad(r, other, env, cache)
+		loaded, err := d.actualLoadedNames(r, other, env, cache)
 		if err != nil {
 			return nil, err
-		}
-		if (other.Kind == opencode.Kind || other.Kind == agy.Kind) && mode == claude.MCPInherit {
-			// No file: it loads the user's own OpenCode or agy config, which this daemon does not read as the source of
-			// the lease, so it cannot be said to hold anything unnamed.
-			continue
 		}
 		for _, n := range loaded {
 			if exclSet[n] {
