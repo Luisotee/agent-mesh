@@ -68,7 +68,7 @@ func mcpFileServers(t *testing.T, path string) []string {
 	return out
 }
 
-func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAskUserQuestion(t *testing.T) {
+func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootStartsWithEverything(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright", "sentry")
@@ -80,12 +80,12 @@ func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAs
 	if len(rootLaunch) != 1 {
 		t.Fatalf("root launches %v", rootLaunch)
 	}
+	// A root starts with everything (`claude.lean_roots` off): no lean deny list (only the secret rules every
+	// launch carries), no strict MCP config. The adapter suite pins that a lean root (`claude.lean_roots` on)
+	// still keeps AskUserQuestion.
 	deny, path, strict := leanArgs(rootLaunch[0])
-	if slices.Contains(deny, "AskUserQuestion") || !slices.Contains(deny, "Agent") || !strict {
-		t.Errorf("the root's lean flags: deny %v strict %v", deny, strict)
-	}
-	if got := mcpFileServers(t, path); !slices.Equal(got, []string{"context7"}) {
-		t.Errorf("the root's MCP servers %v", got)
+	if slices.Contains(deny, "Agent") || slices.Contains(deny, "AskUserQuestion") || slices.Contains(deny, "Artifact") || strict || path != "" {
+		t.Errorf("the root's flags: deny %v strict %v mcp %q", deny, strict, path)
 	}
 
 	// A worker named playwright for its task: it gets context7 and playwright, never sentry.
@@ -283,8 +283,9 @@ func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *te
 	if err := spawn("claude", "nope"); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("an unknown server: %v", err)
 	}
-	if err := spawn("agy", "context7"); code(err) != connect.CodeInvalidArgument {
-		t.Errorf("an agy agent: %v", err)
+	// An agy agent takes named servers now (its per-launch `.agents/mcp_config.json`).
+	if err := spawn("agy", "context7"); err != nil {
+		t.Errorf("an agy agent takes a named server: %v", err)
 	}
 	if _, err := w.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Key: "claude.lean",
 		Value: val(t, false)})); err != nil {

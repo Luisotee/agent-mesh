@@ -17,7 +17,7 @@ import (
 func TestToolsListAndAddReopensSameConversationWithToolsSkillsPluginsMCPAndSnapshotOff(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
-	w.userMCPServers(t, "context7", "playwright", "sentry")
+	w.userConnectors(t, []string{"context7", "playwright", "sentry"}, testConnectors)
 	claudeDir := filepath.Join(w.home, ".claude")
 	os.MkdirAll(claudeDir, 0o755)
 	os.WriteFile(filepath.Join(claudeDir, "settings.json"), []byte(`{"enabledPlugins":{"feature-dev@official":true,"code-simplifier@official":true}}`), 0o600)
@@ -35,7 +35,7 @@ func TestToolsListAndAddReopensSameConversationWithToolsSkillsPluginsMCPAndSnaps
 	}
 	if !listed.Msg.Lean || !slices.Contains(listed.Msg.Tools, "Workflow") || !slices.Contains(listed.Msg.Skills, "delegate") ||
 		!slices.Contains(listed.Msg.Plugins, "feature-dev") || listed.Msg.ClaudeaiSkills != "anthropic-skills" ||
-		!slices.Contains(listed.Msg.McpCut, "sentry") || listed.Msg.ClaudeaiConnectors != "claude.ai" {
+		!slices.Contains(listed.Msg.McpCut, "sentry") {
 		t.Fatalf("unexpected ListTools: %+v", listed.Msg)
 	}
 
@@ -137,7 +137,7 @@ func flagArg(argv []string, flag string) string {
 func TestExclusiveMCPLeaseAcrossSpawnAddToolsResumeSendAndRetire(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
-	w.userMCPServers(t, "context7", "playwright", "sentry")
+	w.userConnectors(t, []string{"context7", "playwright", "sentry"}, testConnectors)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -173,12 +173,16 @@ func TestExclusiveMCPLeaseAcrossSpawnAddToolsResumeSendAndRetire(t *testing.T) {
 		t.Fatalf("expected FailedPrecondition naming %s, got %v", w1.Name, err)
 	}
 
-	// Second worker without playwright cannot add playwright or claude.ai while w1 holds it.
+	// Second worker without playwright cannot add playwright or a connector while w1 holds it.
 	w2 := w.spawnUnder(t, asLead, "plain", &v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Tier: "mid", Task: "code"})
 	asW2 := w.as(w.token(t, w2.Id))
 	if _, err := asW2.AddTools(ctx, connect.NewRequest(&v1.AddToolsRequest{Names: []string{"playwright"}})); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), w1.Name) {
 		t.Fatalf("AddTools playwright while held: %v", err)
 	}
+	if _, err := asW2.AddTools(ctx, connect.NewRequest(&v1.AddToolsRequest{Names: []string{"gmail"}})); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), w1.Name) {
+		t.Fatalf("AddTools gmail while exclusive held: %v", err)
+	}
+	// `claude.ai` (every connector) is refused the same way while the exclusive server is held.
 	if _, err := asW2.AddTools(ctx, connect.NewRequest(&v1.AddToolsRequest{Names: []string{"claude.ai"}})); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), w1.Name) {
 		t.Fatalf("AddTools claude.ai while exclusive held: %v", err)
 	}

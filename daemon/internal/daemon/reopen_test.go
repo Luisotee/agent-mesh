@@ -91,17 +91,26 @@ func (w *reopenWorld) launches(t *testing.T, session string) [][]string {
 // `--disallowedTools` also carries the lean tools, so the flag alone says nothing).
 func flags(argv []string) (map[string]string, bool) {
 	out, deny := map[string]string{}, false
+	reads := map[string]bool{}
+	var edits []string
 	for i := 0; i < len(argv); i++ {
 		switch argv[i] {
 		case "--session-id", "--resume", "--model", "--effort":
 			out[argv[i]] = argv[i+1]
 			i++
 		default:
-			// The rules that keep an agent off the daemon's secrets are Edit rules too: only the worktree's count.
-			if a := strings.TrimSuffix(strings.TrimSuffix(argv[i], "/**)"), ")"); strings.HasPrefix(argv[i], "Edit(") &&
-				!strings.HasSuffix(a, "/secrets.key") && !strings.HasSuffix(a, "/secrets-run") && !strings.HasSuffix(a, "/hosts") {
-				deny = true
+			if strings.HasPrefix(argv[i], "Read(") {
+				reads[strings.TrimSuffix(argv[i], ")")] = true
 			}
+			if strings.HasPrefix(argv[i], "Edit(") {
+				edits = append(edits, strings.TrimSuffix(argv[i], ")"))
+			}
+		}
+	}
+	// The secret deny rules come in Read+Edit pairs for the same path; the read-only list denies Edit alone.
+	for _, e := range edits {
+		if !reads["Read("+strings.TrimPrefix(e, "Edit(")] {
+			deny = true
 		}
 	}
 	return out, deny
