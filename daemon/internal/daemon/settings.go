@@ -185,10 +185,25 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	}
 	out := &v1.SetSettingResponse{}
 	var changed bool
+	var before map[string]string
+	if l.Key == "mode" || l.Key == "mode.projects" {
+		var berr error
+		if before, berr = d.snapshotEffectiveModes(d.store.Read(ctx)); berr != nil {
+			return nil, berr
+		}
+	}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
 		out.Setting, changed, err = d.changeSetting(t, l, v, false)
-		return err
+		if err != nil {
+			return err
+		}
+		if l.Key == "mode" || l.Key == "mode.projects" {
+			if err := d.fanoutModeChange(t, before); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err == nil {
 		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
@@ -213,10 +228,25 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	}
 	out := &v1.ResetSettingResponse{}
 	var changed bool
+	var before map[string]string
+	if l.Key == "mode" || l.Key == "mode.projects" {
+		var berr error
+		if before, berr = d.snapshotEffectiveModes(d.store.Read(ctx)); berr != nil {
+			return nil, berr
+		}
+	}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceResetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
 		out.Setting, changed, err = d.changeSetting(t, l, nil, true)
-		return err
+		if err != nil {
+			return err
+		}
+		if l.Key == "mode" || l.Key == "mode.projects" {
+			if err := d.fanoutModeChange(t, before); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err == nil {
 		d.restartForSetting(l, changed, replayed)

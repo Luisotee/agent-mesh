@@ -297,13 +297,9 @@ func TestASwitchMidTurnWaitsForIdleEvenAcrossARestart(t *testing.T) {
 	if f, _ := flags(all[1]); f["--resume"] != before.SessionId || f["--effort"] != "low" {
 		t.Errorf("reopen %v", all[1])
 	}
-	waitFor(t, "the switch's message delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
-	if !strings.Contains(sw.Msg.Message.Body, "You are now on sonnet at low effort") {
-		t.Errorf("body %q", sw.Msg.Message.Body)
-	}
-	// The switch came from a device: the user moved the agent, not a parent (a root has none).
-	if b := sw.Msg.Message.Body; !strings.Contains(b, "the user moved you from an app") || strings.Contains(b, "your parent") {
-		t.Errorf("body names the wrong mover: %q", b)
+	// The switch is silent: no info is stored, so there is no doorbell of its own and nothing to deliver.
+	if sw.Msg.Message != nil {
+		t.Errorf("switch stored a message: %q", sw.Msg.Message.Body)
 	}
 }
 
@@ -328,8 +324,7 @@ func TestSwitchNextWalksTheTiersChainAndStopsAtItsEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sw.Msg.Reopen.Model != "haiku" || sw.Msg.Reopen.Effort != "high" || sw.Msg.Reopen.Why != "quota" ||
-		!strings.Contains(sw.Msg.Message.Body, "Your previous model (sonnet) hit its quota") {
+	if sw.Msg.Reopen.Model != "haiku" || sw.Msg.Reopen.Effort != "high" || sw.Msg.Reopen.Why != "quota" {
 		t.Fatalf("%v", sw.Msg)
 	}
 	after := w.waitReopened(t, a.Id, before.TerminalId)
@@ -572,15 +567,14 @@ func TestAPlannerSwitchedBeforeApprovalIsStillApprovedAndAStoppedOneIsNot(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sw.Msg.Message.Type != v1.MessageType_MESSAGE_TYPE_INFO {
-		t.Errorf("the switch's notice is a %v", sw.Msg.Message.Type)
+	// The switch is silent: nothing is stored for it, so it cannot end the plan phase's wait for approval.
+	if sw.Msg.Message != nil {
+		t.Errorf("the switch stored a message: %v", sw.Msg.Message)
 	}
 	switched := w.waitReopened(t, a.Id, a.TerminalId)
 	if !switched.DenyEdits || switched.Effort != "max" {
 		t.Fatalf("a switch lifted the deny list or kept the effort: %v", switched)
 	}
-	// Typed only once the notice's doorbell is in, or the two would share a line.
-	waitFor(t, "the notice delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
 	w.waitState(a.Id, v1.AgentState_AGENT_STATE_IDLE)
 	w.typeInto(switched, "/exit\r")
 	w.waitState(a.Id, v1.AgentState_AGENT_STATE_EXITED)
@@ -608,12 +602,11 @@ func TestASwitchToANamedModelLeavesNoChainForNext(t *testing.T) {
 	run := startRun(t, w.device.Mesh, "")
 	a := w.spawn(run.Id, gitRepo(t), "named", "")
 	before := w.waitState(a.Id, v1.AgentState_AGENT_STATE_IDLE)
-	sw, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: a.Id, Model: "opus"}))
+	_, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: a.Id, Model: "opus"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	after := w.waitReopened(t, a.Id, before.TerminalId)
-	waitFor(t, "the notice delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
 	w.waitState(a.Id, v1.AgentState_AGENT_STATE_IDLE)
 	if after.Tier != "" || after.Model != "opus" {
 		t.Fatalf("after %v", after)

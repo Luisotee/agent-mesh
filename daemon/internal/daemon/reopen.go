@@ -937,29 +937,16 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 			return failedPrecondition("%s already runs on %s at %s effort", a.Name, model, effort)
 		}
-		// Who moved it: a device is the user (a root has no parent to be moved by), an agent is its parent.
-		by := "your parent moved you"
-		if !IsAgent(actor.GetClass()) {
-			by = "the user moved you from an app"
-		}
-		why, body := "moved", fmt.Sprintf("You are now on %s at %s effort, in the same conversation (%s). "+
-			"Continue exactly where you stopped.", model, effort, by)
+		why := "moved"
 		if m.Next {
-			why, body = "quota", fmt.Sprintf("Your previous model (%s) hit its quota; you are now on %s, in the same "+
-				"conversation. Continue exactly where you stopped.", was, model)
+			why = "quota"
 		}
 		if launchChanged && model == was && effort == wasEffort {
 			why = "launch"
-			body = "You were restarted with new launch arguments, in the same conversation. Continue exactly where you stopped."
 		}
-		// An info, not a task: it doesn't end a plan phase's wait for approval (a planner switched before it is
-		// approved is still approved on its plan). A plain agent is the user's own conversation and gets none: the
-		// message would be its first doorbell, and it would read the mesh's protocol and act as a lead (`mesh brief`).
-		if !a.Plain {
-			if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
-				return err
-			}
-		}
+		// No info is stored: the switch is silent. The reopen moves the agent in its own conversation and the
+		// run's events plus this call's response say where it went; a doorbell would force a turn of its own
+		// for what needs no reply.
 		if out.Reopen, err = requestReopen(tx, a, model, effort, deny, why, m.Why); err != nil {
 			return err
 		}

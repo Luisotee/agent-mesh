@@ -249,7 +249,9 @@ func TestAgy429LimitSetsLimitedStateAndSwitchNextReopensSameConversation(t *test
 	if reopened.SessionId != convID || reopened.Model != "opus" {
 		t.Fatalf("expected same session %s on opus, got %v", convID, reopened)
 	}
-	waitFor(t, "quota info message delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
+	if sw.Msg.Message != nil {
+		t.Errorf("the silent switch stored a message: %v", sw.Msg.Message)
+	}
 }
 
 // A repo's tracked .agents/hooks.json: a reviewer (maybe of an untrusted PR head) never runs it, a worker on the

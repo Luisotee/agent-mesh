@@ -98,7 +98,6 @@ func TestAnAgentKeepsItsLaunchArgumentsThroughASwitchAndAResume(t *testing.T) {
 	}
 
 	// A resume keeps them, and replaces them when it names some (an empty list clears them).
-	waitFor(t, "the restart message delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
 	w.exitAgent(t, c)
 	rr, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id}))
 	if err != nil {
