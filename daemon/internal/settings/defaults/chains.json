@@ -2,8 +2,201 @@
   "facts": {},
   "format": 1,
   "min_version": "0.1.0",
-  "note": "maintainers' chains as of 2026-12-11 (serial 2; the researcher role, with the defaults #542 shipped)",
-  "serial": 2,
+  "note": "maintainers' chains as of 2026-12-11 (serial 6: researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "plans": {
+    "agy": {
+      "free": {
+        "jobs": [
+          "review"
+        ],
+        "jobs_when": {
+          "opencode": {
+            "go": [
+              "plan"
+            ]
+          }
+        },
+        "label": "Google AI free",
+        "note": "agy on a free plan: a small, cheap pool, kept for reviews. With OpenCode Go also subscribed, agy is for the lead only (planning and strong work) and OpenCode takes reviews, asks and research, as Go has no good cheap strong model; without Go it also reviews.",
+        "settings": {
+          "tiers.agy.light.model": [
+            "hydrogen"
+          ],
+          "tiers.agy.mid.model": [
+            "hydrogen"
+          ],
+          "tiers.agy.strong.model": [
+            "hydrogen"
+          ]
+        }
+      },
+      "pro": {
+        "jobs": [
+          "plan",
+          "review",
+          "ask",
+          "research"
+        ],
+        "jobs_when": {
+          "opencode": {
+            "go": [
+              "plan"
+            ]
+          }
+        },
+        "label": "Google AI Pro",
+        "note": "agy on Google AI Pro: plans, reviews and answers questions; building stays on the other CLIs by default. With OpenCode Go also subscribed, agy is for the lead only (planning and strong work) and OpenCode takes reviews, asks and research, as Go has no good cheap strong model; without Go it also reviews and answers questions.",
+        "settings": {}
+      },
+      "ultra": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "Google AI Ultra",
+        "note": "agy on Google AI Ultra: the full base chains, with Neon and Opus strong.",
+        "settings": {
+          "tiers.agy.strong.model": [
+            "neon",
+            "opus"
+          ]
+        }
+      }
+    },
+    "claude": {
+      "api": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "Claude API",
+        "note": "Claude on API billing (pay per token): like Pro, Opus is for planning and strong review only.",
+        "settings": {
+          "tiers.claude.light.model": [
+            "haiku"
+          ],
+          "tiers.claude.mid.model": [
+            "haiku",
+            "sonnet"
+          ],
+          "tiers.claude.strong.model": [
+            "opus"
+          ]
+        }
+      },
+      "max20": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "Claude Max 20x",
+        "note": "Claude Max 20x: a large pool, so Claude may build and review freely.",
+        "settings": {
+          "tiers.claude.mid.model": [
+            "sonnet"
+          ],
+          "tiers.claude.strong.model": [
+            "opus"
+          ]
+        }
+      },
+      "max5": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "Claude Max 5x",
+        "note": "Claude Max 5x: the base chains apply as they are.",
+        "settings": {}
+      },
+      "pro": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "Claude Pro",
+        "note": "Claude Pro: Opus is scarce, so Opus plans and leads and is strong review only; Sonnet and Haiku build and review routine work. Plan clear work on mid.",
+        "settings": {
+          "tiers.claude.light.model": [
+            "haiku"
+          ],
+          "tiers.claude.mid.model": [
+            "haiku",
+            "sonnet"
+          ],
+          "tiers.claude.strong.model": [
+            "opus"
+          ],
+          "tiers.claude.strong.note": "Opus is scarce on Pro: the lead and open design only; plan clear work on mid"
+        }
+      }
+    },
+    "copilot": {},
+    "opencode": {
+      "free": {
+        "jobs": [
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "OpenCode free",
+        "note": "OpenCode on the free models only (no OpenCode Go subscription): reviews and lookups by default.",
+        "settings": {
+          "roles.asker.opencode.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ],
+          "roles.researcher.opencode.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ],
+          "roles.understand.opencode.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ],
+          "tiers.opencode.light.model": [
+            "opencode/hy4-flash-free"
+          ],
+          "tiers.opencode.mid.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ],
+          "tiers.opencode.strong.model": [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/hy4-flash-free"
+          ]
+        }
+      },
+      "go": {
+        "jobs": [
+          "plan",
+          "build",
+          "review",
+          "ask",
+          "research"
+        ],
+        "label": "OpenCode Go",
+        "note": "OpenCode Go plus the free models: the base chains apply as they are.",
+        "settings": {}
+      }
+    }
+  },
+  "serial": 6,
   "settings": {
     "models.strengths": {
       "argon": "deprecated: requests route to Carbon from 2026-12-15",
@@ -36,7 +229,6 @@
       "opencode-go/muse-ember-1.1-free",
       "opencode-go/subq-savant-1.4-free"
     ],
-    "plans.opencode": "Free models plus OpenCode Go $10 (since 2026-11-29): one shared allowance (5h = 20% of the month, week = 50%); DeepSeek V4.1 Flash is cheap ($100/month limit), Kimi K3.1 Pro scarce (~$30/week): open plans and risky reviews; GLM-5.3 $200 promo. Free models still work at the Go limit; code may be logged or trained on, which the user accepts",
     "review.relay": [
       [
         "opencode:opencode-go/muse-ember-1.1-free",
@@ -116,8 +308,8 @@
     ],
     "roles.researcher.agy.effort": "high",
     "roles.researcher.agy.model": [
-      "neon",
-      "hydrogen"
+      "hydrogen",
+      "neon"
     ],
     "roles.researcher.claude.effort": "high",
     "roles.researcher.claude.model": [
@@ -128,12 +320,13 @@
       "auto"
     ],
     "roles.researcher.kinds": [
+      "opencode",
       "agy",
-      "claude",
-      "opencode"
+      "claude"
     ],
     "roles.researcher.opencode.effort": "high",
     "roles.researcher.opencode.model": [
+      "opencode-go/muse-ember-1.1-free",
       "opencode-go/deepseek-v4.1-flash"
     ],
     "roles.understand.agy.effort": "high",

@@ -67,6 +67,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
+  /agentmesh.v1.MeshService/ProposeDefaults
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
@@ -339,6 +340,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/PairBrowser
   /agentmesh.v1.MeshService/PingHost
   /agentmesh.v1.MeshService/PromptAgent
+  /agentmesh.v1.MeshService/ProposeDefaults
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
   /agentmesh.v1.MeshService/RecordDeploy

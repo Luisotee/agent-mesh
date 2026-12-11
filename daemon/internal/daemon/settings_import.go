@@ -54,10 +54,10 @@ func policySum(b []byte) string {
 // stored and what was left alone. A setting that is set stays so unless overwrite; one set to the same value is
 // not listed as imported.
 //
-// mayChange (nil: anything) says why the caller may not change a key, as SetSetting does for the host-only ones: a key it
-// refuses is left alone and listed, so a file cannot do what its caller could not.
+// mayChange (nil: anything) says why the caller may not change a key to a value, as SetSetting does for the host-only
+// ones: a key it refuses is left alone and listed, so a file cannot do what its caller could not.
 func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.PolicyValue, skips []settings.PolicySkip,
-	overwrite bool, mayChange func(key string) error) (*v1.ImportSettingsResponse, error) {
+	overwrite bool, mayChange func(key string, value any) error) (*v1.ImportSettingsResponse, error) {
 	out := &v1.ImportSettingsResponse{}
 	wantsMode := false
 	for _, pv := range vals {
@@ -84,7 +84,7 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 			continue
 		}
 		if mayChange != nil {
-			if err := mayChange(pv.Key); err != nil {
+			if err := mayChange(pv.Key, pv.Value); err != nil {
 				why := err.Error()
 				var ce *connect.Error
 				if errors.As(err, &ce) {
@@ -149,7 +149,12 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 		if err != nil {
 			return invalid("%s is not a policy file: %v", path, err)
 		}
-		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string) error { return d.hostOnly(ctx, key) })
+		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string, value any) error {
+			if err := d.hostOnly(ctx, key); err != nil {
+				return err
+			}
+			return d.refuseFreeSetupAcceptAll(ctx, key, value)
+		})
 		if err != nil {
 			return err
 		}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -59,8 +61,14 @@ func (d *Daemon) settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setti
 	if err != nil {
 		return nil, err
 	}
+	choices := l.Choices
+	// A `plans.<kind>.id` leaf's choices are the ids the applied catalog names for that kind, filled
+	// here (the leaves are built once, before any feed applies).
+	if kind, ok := planIDKey(l.Key); ok {
+		choices = d.planIDs(kind)
+	}
 	out := &v1.Setting{Key: l.Key, Value: def, Default: def, DefaultSource: src, Schema: &v1.SettingSchema{
-		Type: string(l.Type), Summary: l.Summary, Choices: l.Choices, Restart: l.Restart,
+		Type: string(l.Type), Summary: l.Summary, Choices: choices, Restart: l.Restart,
 		Label: l.Label, Group: l.Group, Advanced: l.Advanced}}
 	if rec == nil {
 		return out, nil
@@ -87,6 +95,51 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 		return nil, err
 	}
 	return d.settingOf(l, &rec)
+}
+
+// planIDKey reports whether key is a `plans.<kind>.id` leaf, and its kind.
+func planIDKey(key string) (string, bool) {
+	if !strings.HasPrefix(key, "plans.") || !strings.HasSuffix(key, ".id") {
+		return "", false
+	}
+	kind := strings.TrimSuffix(strings.TrimPrefix(key, "plans."), ".id")
+	for _, k := range settings.PlanKinds {
+		if k == kind {
+			return kind, true
+		}
+	}
+	return "", false
+}
+
+// planIDs is the sorted plan ids the applied catalog names for kind.
+func (d *Daemon) planIDs(kind string) []string {
+	var out []string
+	for id := range d.appliedPlans()[kind] {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// checkPlanID refuses a `plans.<kind>.id` value the applied catalog does not name (empty clears it):
+// naming a plan the maintainers have not published would silently keep the base chains.
+func (d *Daemon) checkPlanID(key string, v any) error {
+	kind, ok := planIDKey(key)
+	if !ok {
+		return nil
+	}
+	id, _ := v.(string)
+	if id == "" {
+		return nil
+	}
+	if _, held := d.appliedPlans()[kind][id]; held {
+		return nil
+	}
+	valid := d.planIDs(kind)
+	if len(valid) == 0 {
+		return invalid("%s: the maintainers' chains name no %s plan yet, so there is nothing to name", key, kind)
+	}
+	return invalid("%s: %q is not a %s plan the maintainers name: one of %s (empty clears it)", key, id, kind, strings.Join(valid, ", "))
 }
 
 // leaf finds a setting's definition; a key no setting has is NotFound.
@@ -193,6 +246,12 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if err := d.refuseFreeSetupAcceptAll(ctx, l.Key, v); err != nil {
+		return nil, err
+	}
+	if err := d.checkPlanID(l.Key, v); err != nil {
+		return nil, err
+	}
 	out := &v1.SetSettingResponse{}
 	var changed bool
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
@@ -219,6 +278,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		d.restartForSetting(l, changed, replayed)
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
+		}
+		if changed && l.Feed {
+			d.tellMaintainerOfFeedChange(ctx, l.Key)
 		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
@@ -303,9 +365,41 @@ var agentBarredSettings = map[string]bool{
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
 // another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
 var userOnlySettings = map[string]bool{
+	"models.training":  true, // whether free models may be told of the store and use stored secrets (`accept_all`): an agent must not widen its own exposure, least of all a free-model root the user never asked
 	"knowledge.leases": true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
 	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
 	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
+}
+
+// refuseFreeSetupAcceptAll refuses `models.training` `accept_all` from the setup agent when that agent itself
+// runs on a free model: recording the user's yes is the setup root's job, but a free-model setup root must not
+// widen its own exposure (it would then be told of the store and may use stored secrets through agent-mesh).
+// The user sets `accept_all` from an app or the CLI as a device, or setup runs again on a paid model; `accept`
+// and every other value, and a device caller, are unaffected.
+func (d *Daemon) refuseFreeSetupAcceptAll(ctx context.Context, key string, v any) error {
+	if key != "models.training" {
+		return nil
+	}
+	s, ok := v.(string)
+	if !ok || s != "accept_all" {
+		return nil
+	}
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
+		return nil
+	}
+	if d.store == nil {
+		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
+	}
+	r := d.store.Read(ctx)
+	if !d.isSetupRun(r, a.RunId) {
+		return nil
+	}
+	ag, err := r.GetAgent(a.Id)
+	if err != nil || d.freeModel(ag.Kind, ag.Model) {
+		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
+	}
+	return nil
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {

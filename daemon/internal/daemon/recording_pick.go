@@ -359,8 +359,8 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 	// the reason kept. A named `recordings.pick_model` is filtered the same way in recordingPickChain.
 	var kept []recPickStep
 	for _, s := range steps {
-		if d.kindOff(r, s.kind) {
-			skipped = append(skipped, s.name+": "+s.kind+" is turned off for default picks (agents.kinds_off)")
+		if off, whyOff := d.kindFiltered(r, s.kind, "ask"); off {
+			skipped = append(skipped, s.name+": "+whyOff)
 			continue
 		}
 		if ok, why := d.pickAllowed(r, s.kind, s.model); !ok {
@@ -519,7 +519,7 @@ func (d *Daemon) recordingKind(r store.Reader) (string, error) {
 	}
 	for _, pass := range []bool{false, true} { // first without the turned-off CLIs, then regardless: never locked out
 		for _, k := range []string{"claude", "opencode", "agy"} {
-			if !pass && d.kindOff(r, k) {
+			if !pass && d.kindOffFor(r, k, "ask") {
 				continue
 			}
 			if _, err := d.rt.adapters.Get(k); err != nil {

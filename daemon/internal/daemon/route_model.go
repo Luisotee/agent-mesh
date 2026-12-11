@@ -16,7 +16,7 @@ import (
 // routeJobs are the jobs `mesh route` previews: the choices a caller would otherwise ask the daemon for. The asker
 // and understand roles, a reviewer slot, and a builder by tier, with the frontend and backend shorthands the mode
 // guidance uses.
-var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher": true, "reviewer": true, "worker": true, "frontend": true, "backend": true}
+var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher": true, "reviewer": true, "worker": true, "frontend": true, "backend": true, "plan": true}
 
 // RouteModel (`mesh route`) reports the model a job would run on now, without spawning: it calls the same
 // resolvers the spawn would (`askerChoiceIn`, `pickReviewers`, `pick`, `tierChain`), so preview and spawn cannot
@@ -28,7 +28,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		job = "worker"
 	}
 	if !routeJobs[job] {
-		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend or backend", m.Job)
+		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend, backend or plan", m.Job)
 	}
 	if m.Mode != "" && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
@@ -106,11 +106,53 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			chain, _, _ := d.tierChainOfRole(r, role, kind)
 			reason := "first of roles." + role + "." + kind + " with quota"
+			if m.Kind == "" {
+				// Say why an earlier listed CLI, or every listed CLI, was passed over: the pick's note
+				// is where a fallback (none of the listed CLIs installed) or a plan-jobs skip is told.
+				if listed, lerr := d.settingStrings(r, "roles."+role+".kinds"); lerr == nil {
+					if lean == modeBudget {
+						listed = budgetKinds(role, listed)
+					}
+					askJob := "ask"
+					if role == "understand" || role == "researcher" {
+						askJob = "research"
+					}
+					pickedListed := false
+					for _, k := range listed {
+						if k == kind {
+							pickedListed = true
+						}
+					}
+					var skipped []string
+					for _, k := range listed {
+						if k == kind {
+							break
+						}
+						if !d.installed(k) {
+							skipped = append(skipped, k+": not installed")
+						} else if off, why := d.kindFiltered(r, k, askJob); off {
+							skipped = append(skipped, why)
+						}
+					}
+					if !pickedListed {
+						reason = "roles." + role + ".kinds names " + strings.Join(listed, ", ") + ", none of them installed; fell back to " + kind
+						if len(skipped) > 0 {
+							reason += " (" + strings.Join(skipped, "; ") + ")"
+						}
+					} else if len(skipped) > 0 {
+						reason += "; skipped: " + strings.Join(skipped, "; ")
+					}
+				}
+			}
 			return routePick{Kind: kind, Model: model, Effort: effort, Basis: "role", Reason: reason, Chain: chain}, nil
 		}
 		kind := m.Kind
 		if kind == "" {
-			kind = d.defaultKindIn(r, runID, repo, lean)
+			job := "ask"
+			if role == "understand" || role == "researcher" {
+				job = "research"
+			}
+			kind = d.defaultKindJob(r, runID, repo, lean, job)
 		}
 		var err error
 		if kind, err = askKind(kind, m.Model); err != nil {
@@ -142,7 +184,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		tier = modeTier(lean, tier)
 		if m.Kind != "" || m.Model != "" {
-			return d.routeNamed(r, m, tier, runID, lean)
+			return d.routeNamed(r, m, tier, runID, lean, "review")
 		}
 		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: m.Author}, nil, repo, lean)
 		if err != nil {
@@ -158,17 +200,21 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		p := picks[0]
 		chain, effort, _ := d.tierChain(r, p.Kind, tier)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
-	default: // worker, frontend, backend
+	default: // worker, frontend, backend, plan
 		// A builder runs the tier it is given: SpawnAgent never applies modeTier to one (only an ask or a
 		// review caps its tier by mode), so the preview must not either.
 		tier := m.Tier
 		if tier == "" {
 			tier = "mid"
 		}
-		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") && !d.kindOff(r, "claude") {
+		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") && !d.kindOffFor(r, "claude", "build") {
 			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}
 		}
-		p, err := d.routeNamed(r, m, tier, runID, lean)
+		kindJob := "build"
+		if job == "plan" {
+			kindJob = "plan"
+		}
+		p, err := d.routeNamed(r, m, tier, runID, lean, kindJob)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -182,11 +228,11 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 	}
 }
 
-// routeNamed resolves a caller-named kind or model at a tier.
-func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID, lean string) (routePick, error) {
+// routeNamed resolves a caller-named kind or model at a tier, for one job's default kind when none is named.
+func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID, lean, job string) (routePick, error) {
 	kind := m.Kind
 	if kind == "" {
-		kind = d.defaultKindIn(r, runID, m.Repo, lean)
+		kind = d.defaultKindJob(r, runID, m.Repo, lean, job)
 	}
 	var err error
 	if kind, err = askKind(kind, m.Model); err != nil {

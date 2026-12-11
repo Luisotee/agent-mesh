@@ -84,10 +84,34 @@ func (d *Daemon) privateFiles(r store.Reader) []privateFile {
 // agent (never an asker or a reviewer: they read other people's text and have no need of the user's servers), on a
 // model known to be paid. An OpenCode model, or Claude on an OpenCode Go model, counts only when `opencode models`
 // lists a price for it (the cost class that `repos.no_free_models` uses): a free model, one with no listed cost, and
-// the CLI's default ("") are never told.
+// the CLI's default ("") are never told, unless `models.training` is `accept_all` (the user accepted at setup
+// that a free-model root or worker may be told of the store and use stored secrets through agent-mesh).
 //
 // An agent of a guest run is told only when the host that leads the run is one this host marks owned (guestBarred).
 func (d *Daemon) knowledgeHolder(r store.Reader, a *v1.Agent) bool {
+	if d.sshSocketHolder(r, a) {
+		return true
+	}
+	// The `accept_all` widening: a free-model root or worker is told of the store and may use stored secrets
+	// through agent-mesh, but never keeps the user's own ssh agent (below).
+	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
+		return false
+	}
+	if !d.trainingAcceptAll(r) {
+		return false
+	}
+	if d.recordingRun(r, a.RunId) {
+		return false
+	}
+	return !d.guestBarred(r, a)
+}
+
+// sshSocketHolder reports whether an agent keeps the user's own ssh agent (`SSH_AUTH_SOCK`): a root or worker
+// on a model known to be paid, as knowledgeHolder was before `accept_all`. The setup question offers the store
+// and stored secrets through agent-mesh, never the user's ssh agent, which signs as the user to every server
+// the key reaches; a free-model agent told of the store under `accept_all` reaches hosts with `mesh ssh`
+// (the stored, host-bound key) instead, unless the user turned `secrets.agent_ssh_sock` on.
+func (d *Daemon) sshSocketHolder(r store.Reader, a *v1.Agent) bool {
 	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
 		return false
 	}
@@ -220,11 +244,11 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
-	// `models.training` `accept` (design 5b) lifts the private-guidance hold: an agent may then switch
-	// from a paid model to a free one. The knowledge store stays paid-only in any case: an agent told of
-	// the store (knowledgeHolder) still keeps off free models, as does one told of private guidance while
-	// training is unanswered or avoided.
-	if a.Kind == opencode.Kind && (d.toldOfStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
+	// `models.training` `accept` lifts the private-guidance hold: an agent may then switch from a paid
+	// model to a free one. An agent told of the store still keeps off free models, as does one told of
+	// private guidance while training is unanswered or avoided. `accept_all` lifts the store hold too:
+	// the user accepted that a free model may be told of the store, so it may also move onto one.
+	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.toldOfStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
 		return privateHolderListed
 	}
 	return ""
@@ -494,7 +518,8 @@ func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool
 }
 
 // setupMaySeePrivate reports whether the actor is the setup run's root on a model that may see the user's private
-// files: on OpenCode (or Claude on a Go model) only a model listed with a price, as for any agent told of them.
+// files: on OpenCode (or Claude on a Go model) only a model listed with a price, as for any agent told of them,
+// unless `models.training` is `accept_all` (knowledgeHolder's widening).
 func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 	r := d.store.Read(ctx)
 	if a.Class != v1.ActorClass_ACTOR_CLASS_ROOT || !d.isSetupRun(r, a.RunId) {
@@ -504,5 +529,5 @@ func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 	if err != nil || me == nil {
 		return false
 	}
-	return !((me.Kind == opencode.Kind || goModel(me.Kind, me.Model)) && !d.modelIsPaid(me.Model))
+	return !((me.Kind == opencode.Kind || goModel(me.Kind, me.Model)) && !d.modelIsPaid(me.Model) && !d.trainingAcceptAll(r))
 }

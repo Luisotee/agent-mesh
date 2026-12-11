@@ -29,6 +29,12 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 	if lean == "" {
 		lean = leanOf(d.modeFor(r, runID, repo))
 	}
+	// The job this default pick is for, for `agents.kind_jobs`/plan-variant jobs: a lookup asks, a question
+	// that needs the code understood researches.
+	askJob := "ask"
+	if role == "understand" || role == "researcher" {
+		askJob = "research"
+	}
 	if only == "" {
 		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
 			return "", "", "", err
@@ -37,11 +43,40 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		if lean == modeBudget {
 			kinds = budgetKinds(role, kinds)
 		}
-		// `agents.kinds_off` turns CLIs off for a default pick; naming one with --kind still runs it, and
-		// turning every CLI off falls back to the role's list rather than locking the host out. The fallback
-		// also holds when the kept list names only CLIs this host lacks and the turned-off one is the only
-		// installed CLI: the loop below then skips the missing ones and runs it.
-		if kept := withoutKindsOff(d.kindsOff(r), kinds); len(kept) > 0 {
+		// Everyone-safe base: when none of the role's listed kinds is installed (the maintainers' chains may
+		// name only OpenCode), fall back to the other installed kinds in setupKinds order rather than fail
+		// every default ask. A listed kind that is installed but at quota keeps today's behaviour. The
+		// reason is kept for the failure text below.
+		noneInstalled := true
+		for _, k := range kinds {
+			if d.installed(k) {
+				noneInstalled = false
+				break
+			}
+		}
+		if noneInstalled {
+			have := map[string]bool{}
+			for _, k := range kinds {
+				have[k] = true
+			}
+			for _, k := range setupKinds {
+				if !have[k] {
+					kinds = append(kinds, k)
+				}
+			}
+		}
+		// `agents.kinds_off` and plan jobs (`agents.kind_jobs`/variant) turn CLIs off for a default pick;
+		// naming one with --kind still runs it, and turning every CLI off falls back to the role's list
+		// rather than locking the host out. The fallback also holds when the kept list names only CLIs
+		// this host lacks and the turned-off one is the only installed CLI: the loop below then skips the
+		// missing ones and runs it.
+		var kept []string
+		for _, k := range kinds {
+			if !d.kindOffFor(r, k, askJob) {
+				kept = append(kept, k)
+			}
+		}
+		if len(kept) > 0 {
 			anyInstalled := false
 			for _, k := range kept {
 				if d.installed(k) {
@@ -160,16 +195,15 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// defaultKind is the CLI a spawn or an ask runs on when the caller names none: the cheap paid pool in budget
-// mode, else the big pool when installed. One that is not installed falls to the first CLI installed. It never
-// refuses: a host with no CLI fails later, in the adapter, saying what is missing.
-func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
-	return d.defaultKindIn(r, runID, repo, "")
-}
-
-// defaultKindIn is defaultKind with the mode already resolved (a `mesh route --mode` preview), "" to use the
-// run's or repo's.
-func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string {
+// defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job (`plan`,
+// `build`, `review`, `ask`, `research`): the cheap paid pool in budget mode, else the big pool when
+// installed, with the mode already resolved for a `mesh route --mode` preview ("" uses the run's or repo's).
+// One that is not installed falls to the first CLI installed. It never refuses: a host with no CLI fails
+// later, in the adapter, saying what is missing. A CLI whose
+// plan variant (or `agents.kind_jobs`) does not allow the job is skipped, with the same never-lock-out
+// fallback. A plan-phase spawn asks for `plan`, so a plan-only CLI (agy with OpenCode Go) can be picked to
+// lead even though it may not build.
+func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
 	lean := leanOf(mode, "")
 	if mode == "" {
 		runMode, _ := d.modeFor(r, runID, repo)
@@ -179,15 +213,15 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	if lean == modeBudget {
 		pref = []string{opencode.Kind, "claude"}
 	}
-	// `agents.kinds_off` is skipped here; when every installed CLI is turned off the fallback below still
-	// returns one, rather than locking the host out.
+	// `agents.kinds_off` and plan jobs for this job are skipped here; when every installed CLI is turned
+	// off the fallback below still returns one, rather than locking the host out.
 	for _, k := range pref {
-		if d.installed(k) && !d.kindOff(r, k) {
+		if d.installed(k) && !d.kindOffFor(r, k, job) {
 			return k
 		}
 	}
 	for _, k := range settings.AgentKinds {
-		if d.installed(k) && !d.kindOff(r, k) {
+		if d.installed(k) && !d.kindOffFor(r, k, job) {
 			return k
 		}
 	}
@@ -204,10 +238,11 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	return "claude"
 }
 
-// defaultKindFor is defaultKind for a spawn that may name a model or a tier: a bare model id (or a tier the
-// default kind does not have, Claude's `top`) keeps the CLI it names instead of failing on the mode's default.
-func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers ...string) string {
-	kind := d.defaultKind(r, runID, repo)
+// defaultKindForJob is defaultKindJob for a spawn that may name a model or a tier, for one job: a bare
+// model id (or a tier the default kind does not have, Claude's `top`) keeps the CLI it names instead of
+// failing on the mode's default, and the tier fallback walk skips a CLI not allowed for the job.
+func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) string {
+	kind := d.defaultKindJob(r, runID, repo, "", job)
 	if model != "" && !strings.HasPrefix(model, opencodeGoPrefix) {
 		if strings.HasPrefix(model, "opencode/") {
 			return opencode.Kind
@@ -229,7 +264,7 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		return kind
 	}
 	for _, k := range settings.AgentKinds {
-		if k == kind || !d.installed(k) || d.kindOff(r, k) {
+		if k == kind || !d.installed(k) || d.kindOffFor(r, k, job) {
 			continue
 		}
 		if hasTiers(k) {
@@ -247,6 +282,18 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		}
 	}
 	return kind
+}
+
+// spawnJobOf is the job a spawn's default pick is for, by the spawn's role name (`roleEnvName`): a root
+// (`root`) or a plan-phase spawn plans (`plan`), a researcher researches (`research`), any other builds.
+func spawnJobOf(role string, plan bool) string {
+	switch {
+	case role == "researcher":
+		return "research"
+	case role == "root" || plan:
+		return "plan"
+	}
+	return "build"
 }
 
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
@@ -269,7 +316,11 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		return "", "", "", err
 	}
 	if k == "" {
-		k = d.defaultKind(r, runID, repo)
+		job := "ask"
+		if role == "understand" || role == "researcher" {
+			job = "research"
+		}
+		k = d.defaultKindJob(r, runID, repo, "", job)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	m, e, err = d.pickIn(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, what, false)
