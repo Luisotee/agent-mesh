@@ -246,6 +246,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if err := d.refuseFreeSetupAcceptAll(ctx, l.Key, v); err != nil {
+		return nil, err
+	}
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
 	}
@@ -366,6 +369,37 @@ var userOnlySettings = map[string]bool{
 	"knowledge.leases": true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
 	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
 	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
+}
+
+// refuseFreeSetupAcceptAll refuses `models.training` `accept_all` from the setup agent when that agent itself
+// runs on a free model: recording the user's yes is the setup root's job, but a free-model setup root must not
+// widen its own exposure (it would then be told of the store and may use stored secrets through agent-mesh).
+// The user sets `accept_all` from an app or the CLI as a device, or setup runs again on a paid model; `accept`
+// and every other value, and a device caller, are unaffected.
+func (d *Daemon) refuseFreeSetupAcceptAll(ctx context.Context, key string, v any) error {
+	if key != "models.training" {
+		return nil
+	}
+	s, ok := v.(string)
+	if !ok || s != "accept_all" {
+		return nil
+	}
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
+		return nil
+	}
+	if d.store == nil {
+		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
+	}
+	r := d.store.Read(ctx)
+	if !d.isSetupRun(r, a.RunId) {
+		return nil
+	}
+	ag, err := r.GetAgent(a.Id)
+	if err != nil || d.freeModel(ag.Kind, ag.Model) {
+		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
+	}
+	return nil
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {

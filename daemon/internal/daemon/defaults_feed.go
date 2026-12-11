@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -793,11 +794,63 @@ func mustJSONString(v any) string {
 	return string(b)
 }
 
+// resolvedPath returns p absolute and cleaned, with the symlinks of its longest existing ancestor (or of p
+// itself when it exists) evaluated, so a confinement check sees where a write would really land.
+func resolvedPath(p string) string {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		abs = filepath.Clean(p)
+	} else {
+		abs = filepath.Clean(abs)
+	}
+	if r, err := filepath.EvalSymlinks(abs); err == nil {
+		return r
+	}
+	var rest []string
+	dir := abs
+	for {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return abs
+		}
+		rest = append([]string{filepath.Base(dir)}, rest...)
+		dir = parent
+		if r, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(append([]string{r}, rest...)...)
+		}
+	}
+}
+
+// proposalPath resolves where ProposeDefaults may write: the state dir's `defaults-proposal.json` by
+// default, or a caller-named `.json` file inside the state dir or inside a maintainer checkout's
+// `daemon/internal/settings/defaults/` folder. Anything else is refused, so the RPC is no arbitrary-write
+// primitive (a guest run's bridge root, barred in ProposeDefaults, has no shell here to fall back on).
+func (d *Daemon) proposalPath(reqPath string) (string, error) {
+	if strings.TrimSpace(reqPath) == "" {
+		return filepath.Join(d.paths.Dir, "defaults-proposal.json"), nil
+	}
+	resolved := resolvedPath(strings.TrimSpace(reqPath))
+	if !strings.EqualFold(filepath.Ext(resolved), ".json") {
+		return "", invalid("the proposal path must name a .json file: %s", reqPath)
+	}
+	if st, err := os.Stat(resolved); err == nil && st.IsDir() {
+		return "", invalid("the proposal path is a folder, not a file: %s", reqPath)
+	}
+	dir := filepath.Dir(resolved)
+	suffix := string(filepath.Separator) + "daemon" + string(filepath.Separator) + "internal" + string(filepath.Separator) + "settings" + string(filepath.Separator) + "defaults"
+	if (d.paths.Dir != "" && within(resolved, resolvedPath(d.paths.Dir))) || dir == strings.TrimPrefix(suffix, string(filepath.Separator)) || strings.HasSuffix(dir, suffix) {
+		return resolved, nil
+	}
+	return "", invalid("the proposal may only be written in the daemon's state dir or in a maintainer checkout's daemon/internal/settings/defaults/ folder: %s", reqPath)
+}
+
 // ProposeDefaults builds the next maintainers' chains file from the applied feed with this host's
 // pins of feed keys folded into the base (or into the variant of this host's plan for that kind,
 // when that variant differs from the base), bumps the serial, validates it as the fetcher would,
 // and writes it, returning a key-by-key diff. Only a `defaults.maintain` host may call it: the
 // caller (the owner or their root) copies the file over chains.json, signs it, and opens the PR.
+// A guest run's bridge root (and any agent it leads while barred) may not call it at all, and the
+// write path is confined by proposalPath.
 func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.ProposeDefaultsRequest]) (*connect.Response[v1.ProposeDefaultsResponse], error) {
 	r := d.store.Read(ctx)
 	mv, err := d.Setting(r, "defaults.maintain")
@@ -806,6 +859,12 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 	}
 	if b, _ := mv.(bool); !b {
 		return nil, denied("this host does not maintain the chains (`defaults.maintain` is off): only the maintainers' host proposes the maintainers' file")
+	}
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		ag, gerr := r.GetAgent(a.Id)
+		if gerr != nil || d.guestBarred(r, ag) {
+			return nil, denied("a guest run's bridge root, or an agent of a barred guest run, may not propose the maintainers' file")
+		}
 	}
 	emb, err := settings.EmbeddedFeed()
 	if err != nil {
@@ -922,9 +981,9 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 	if _, _, verr := settings.ValidateFeedFull(doc, d.schema, false); verr != nil {
 		return nil, invalid("the proposal does not validate as the fetcher would: %v", verr)
 	}
-	path := strings.TrimSpace(req.Msg.Path)
-	if path == "" {
-		path = filepath.Join(d.paths.Dir, "defaults-proposal.json")
+	path, perr := d.proposalPath(req.Msg.Path)
+	if perr != nil {
+		return nil, perr
 	}
 	body, merr := json.MarshalIndent(doc, "", "  ")
 	if merr != nil {
