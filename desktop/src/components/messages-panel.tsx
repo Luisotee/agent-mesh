@@ -170,7 +170,7 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
         {planner && needsPick && (
           <Select aria-label="Carried out on" title="The model that carries out the plan" className="w-auto" disabled={busy} value={exec} onChange={(e) => setExec(e.target.value)}>
             <option value="">Carry it out on…</option>
-            <option value={KEEP_MODEL}>Its planning model</option>
+            {!kind && <option value={KEEP_MODEL}>Its planning model</option>}
             {execModels.map((m) => (
               <option key={m} value={m}>{modelLabel(m)}</option>
             ))}
