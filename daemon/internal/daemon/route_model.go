@@ -106,6 +106,44 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			chain, _, _ := d.tierChainOfRole(r, role, kind)
 			reason := "first of roles." + role + "." + kind + " with quota"
+			if m.Kind == "" {
+				// Say why an earlier listed CLI, or every listed CLI, was passed over: the pick's note
+				// is where a fallback (none of the listed CLIs installed) or a plan-jobs skip is told.
+				if listed, lerr := d.settingStrings(r, "roles."+role+".kinds"); lerr == nil {
+					if lean == modeBudget {
+						listed = budgetKinds(role, listed)
+					}
+					askJob := "ask"
+					if role == "understand" {
+						askJob = "research"
+					}
+					pickedListed := false
+					for _, k := range listed {
+						if k == kind {
+							pickedListed = true
+						}
+					}
+					var skipped []string
+					for _, k := range listed {
+						if k == kind {
+							break
+						}
+						if !d.installed(k) {
+							skipped = append(skipped, k+": not installed")
+						} else if off, why := d.kindFiltered(r, k, askJob); off {
+							skipped = append(skipped, why)
+						}
+					}
+					if !pickedListed {
+						reason = "roles." + role + ".kinds names " + strings.Join(listed, ", ") + ", none of them installed; fell back to " + kind
+						if len(skipped) > 0 {
+							reason += " (" + strings.Join(skipped, "; ") + ")"
+						}
+					} else if len(skipped) > 0 {
+						reason += "; skipped: " + strings.Join(skipped, "; ")
+					}
+				}
+			}
 			return routePick{Kind: kind, Model: model, Effort: effort, Basis: "role", Reason: reason, Chain: chain}, nil
 		}
 		kind := m.Kind
