@@ -270,12 +270,12 @@ func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
 		}
 		return res.Msg.Text
 	}
-	if got := brief(w.asRoot); !strings.Contains(got, "mode (`mesh mode`; budget, balanced, quality): balanced (host): no lean either way") {
+	if got := brief(w.asRoot); !strings.Contains(got, "mode (`mesh mode`; standard, budget): standard (host): no lean either way") {
 		t.Errorf("default brief:\n%s", got)
 	}
 	for mode, want := range map[string]string{
-		"budget":  "budget (host): keep the cheap models first",
-		"quality": "quality (host): when a task could go either way, take the stronger tier",
+		"budget":   "budget (host): hold default picks to the cheap pools",
+		"standard": "standard (host): no lean either way",
 	} {
 		w.set(t, "mode", mode)
 		if got := brief(w.asRoot); !strings.Contains(got, want) {
@@ -283,12 +283,12 @@ func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
 		}
 	}
 	// The run's own mode beats the host's, and a repo with a mode of its own is listed.
-	if _, err := w.asRoot.SetMode(ctx, connect.NewRequest(&v1.SetModeRequest{Mode: "balanced"})); err != nil {
+	if _, err := w.asRoot.SetMode(ctx, connect.NewRequest(&v1.SetModeRequest{Mode: "standard"})); err != nil {
 		t.Fatal(err)
 	}
 	w.set(t, "mode.projects", map[string]any{"web": "budget"})
 	got := brief(w.asRoot)
-	if !strings.Contains(got, "balanced (run): no lean either way") || !strings.Contains(got, "repos with a mode of their own") || !strings.Contains(got, "web budget") {
+	if !strings.Contains(got, "standard (run): no lean either way") || !strings.Contains(got, "repos with a mode of their own") || !strings.Contains(got, "web budget") {
 		t.Errorf("brief with a run mode:\n%s", got)
 	}
 	wk := w.worker(t, "wk")

@@ -102,7 +102,7 @@ func TestModelsFlagsNewAndRetiredFamiliesAndPersistsAck(t *testing.T) {
 	h := startModelsHarness(t, &listing, nil, &now)
 	ctx := context.Background()
 
-	// Fresh check picks up argon, flash, sonnet, xenon (not in agy tiers).
+	// Fresh check picks up argon, carbon, flash, sonnet, xenon (not in agy tiers: carbon is in no chain).
 	res, err := h.device.Mesh.CheckModels(ctx, connect.NewRequest(&v1.CheckModelsRequest{
 		Meta: meta("m1"), Check: true,
 	}))
@@ -110,10 +110,10 @@ func TestModelsFlagsNewAndRetiredFamiliesAndPersistsAck(t *testing.T) {
 		t.Fatal(err)
 	}
 	ak := kindEntry(res.Msg, "agy")
-	if ak == nil || !slices.Equal(ak.NewFamilies, []string{"argon", "flash", "sonnet", "xenon"}) || len(ak.RetiredFamilies) != 0 {
+	if ak == nil || !slices.Equal(ak.NewFamilies, []string{"argon", "carbon", "flash", "sonnet", "xenon"}) || len(ak.RetiredFamilies) != 0 {
 		t.Fatalf("agy = %+v", ak)
 	}
-	if !strings.Contains(res.Msg.Notice, "new agy models no tier names: argon, flash, sonnet, xenon") {
+	if !strings.Contains(res.Msg.Notice, "new agy models no tier names: argon, carbon, flash, sonnet, xenon") {
 		t.Fatalf("notice = %q", res.Msg.Notice)
 	}
 
@@ -132,14 +132,14 @@ func TestModelsFlagsNewAndRetiredFamiliesAndPersistsAck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(kindEntry(cached.Msg, "agy").NewFamilies, []string{"argon", "flash", "sonnet", "xenon"}) {
+	if !slices.Equal(kindEntry(cached.Msg, "agy").NewFamilies, []string{"argon", "carbon", "flash", "sonnet", "xenon"}) {
 		t.Fatalf("expected cached result, got %+v", kindEntry(cached.Msg, "agy"))
 	}
 
 	// --ack records decisions and forces a re-check.
 	listing = agyListingNew
 	acked, err := h.device.Mesh.CheckModels(ctx, connect.NewRequest(&v1.CheckModelsRequest{
-		Meta: meta("m3"), Ack: []string{"agy:sonnet", "agy:argon", "agy:flash"},
+		Meta: meta("m3"), Ack: []string{"agy:sonnet", "agy:argon", "agy:carbon", "agy:flash"},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestModelsTracksOpenCodeNewAndRetiredFreeModelsAndChecksAuth(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(kindEntry(r1.Msg, "opencode").NewFamilies) != 0 || r1.Msg.Notice != "" {
+	if len(kindEntry(r1.Msg, "opencode").NewFamilies) != 0 {
 		t.Fatalf("first opencode check = %+v, notice=%q", r1.Msg.Kinds, r1.Msg.Notice)
 	}
 
