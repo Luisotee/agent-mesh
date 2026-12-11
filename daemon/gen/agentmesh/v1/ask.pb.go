@@ -845,7 +845,7 @@ type AskRequest struct {
 	Kind   string `protobuf:"bytes,8,opt,name=kind,proto3" json:"kind,omitempty"`
 	Model  string `protobuf:"bytes,9,opt,name=model,proto3" json:"model,omitempty"`
 	Effort string `protobuf:"bytes,10,opt,name=effort,proto3" json:"effort,omitempty"`
-	// A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+	// A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
 	// (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
 	Reviewers string `protobuf:"bytes,11,opt,name=reviewers,proto3" json:"reviewers,omitempty"`
 	// Review only what changed since this commit, the head the last review covered.
@@ -895,7 +895,11 @@ type AskRequest struct {
 	Why string `protobuf:"bytes,24,opt,name=why,proto3" json:"why,omitempty"`
 	// Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
 	// (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.
-	Research      bool `protobuf:"varint,25,opt,name=research,proto3" json:"research,omitempty"`
+	Research bool `protobuf:"varint,25,opt,name=research,proto3" json:"research,omitempty"`
+	// The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+	// security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+	// relay steps, which pass on its stored `review_by`.
+	Risk          string `protobuf:"bytes,26,opt,name=risk,proto3" json:"risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1103,6 +1107,13 @@ func (x *AskRequest) GetResearch() bool {
 		return x.Research
 	}
 	return false
+}
+
+func (x *AskRequest) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -2479,7 +2490,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\x12!\n" +
 	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
 	"\n" +
-	"asker_role\x18\x1e \x01(\tR\taskerRole\"\xf2\x04\n" +
+	"asker_role\x18\x1e \x01(\tR\taskerRole\"\x86\x05\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2508,7 +2519,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\bquestion\x18\x15 \x01(\tR\bquestion\x12\x10\n" +
 	"\x03run\x18\x17 \x01(\tR\x03run\x12\x10\n" +
 	"\x03why\x18\x18 \x01(\tR\x03why\x12\x1a\n" +
-	"\bresearch\x18\x19 \x01(\bR\bresearch\"\x85\x03\n" +
+	"\bresearch\x18\x19 \x01(\bR\bresearch\x12\x12\n" +
+	"\x04risk\x18\x1a \x01(\tR\x04risk\"\x85\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

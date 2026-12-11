@@ -21,6 +21,13 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if m.KeepModel {
 		return nil, invalid("--keep-model executes on the planning model: it goes with approving the planner itself, not --kind")
 	}
+	risk := strings.TrimSpace(m.Risk)
+	if risk == "" {
+		risk = strings.TrimSpace(planner.ReviewRisk) // the planner's stored risk carries to its executor
+	}
+	if err := checkReviewRisk(m.Reviews, risk); err != nil {
+		return nil, err
+	}
 	// A planner the idle pass retired while its plan waited stays retired: its executor's question wakes it.
 	if stopped(planner) && !d.retiredAwaitingPlan(d.store.Read(ctx), planner) {
 		return nil, failedPrecondition("%s has stopped: resume it, then approve its plan", planner.Name)
@@ -65,7 +72,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if extra := strings.TrimSpace(m.Body); extra != "" {
 		task += "\n\n" + extra
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, m.Security || planner.Security)
+	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, risk, m.Security || planner.Security)
 	if err != nil {
 		return nil, err
 	}
@@ -151,11 +158,11 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // spawnSuccessor starts the linked successor worker both hand-over paths spawn: a new worker in the predecessor's
 // run and repo, from base, with task as its first task. Which tier, model or effort it runs on is the spawn's own
 // pick when none is named.
-func (d *Daemon) spawnSuccessor(ctx context.Context, meta *v1.RequestMeta, pred *v1.Agent, slug, kind, tier, model, effort, base, task, why, reviews string, security bool) (*v1.Agent, error) {
+func (d *Daemon) spawnSuccessor(ctx context.Context, meta *v1.RequestMeta, pred *v1.Agent, slug, kind, tier, model, effort, base, task, why, reviews, risk string, security bool) (*v1.Agent, error) {
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_WORKER,
 		Kind: kind, Tier: tier, Model: model, Effort: effort, Base: base, Task: task, Why: why,
-		About: pred.About, Reviews: reviews, Security: security,
+		About: pred.About, Reviews: reviews, Risk: risk, Security: security,
 	}))
 	if err != nil {
 		return nil, err
@@ -268,7 +275,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	if body := lastTaskBody(r, pred); strings.TrimSpace(body) != "" {
 		task += "\n\nIts last task was:\n\n" + body
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, pred, slug, target, m.Tier, m.Model, m.Effort, head, task, m.Why, pred.ReviewBy, pred.Security)
+	exec, err := d.spawnSuccessor(ctx, m.Meta, pred, slug, target, m.Tier, m.Model, m.Effort, head, task, m.Why, pred.ReviewBy, pred.ReviewRisk, pred.Security)
 	if err != nil {
 		return nil, err
 	}

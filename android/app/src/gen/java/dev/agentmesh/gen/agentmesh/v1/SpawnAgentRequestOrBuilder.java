@@ -565,4 +565,26 @@ public interface SpawnAgentRequestOrBuilder extends
    * @return The items.
    */
   int getItems();
+
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
+   * </pre>
+   *
+   * <code>string risk = 28 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  java.lang.String getRisk();
+  /**
+   * <pre>
+   * The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+   * deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
+   * </pre>
+   *
+   * <code>string risk = 28 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  com.google.protobuf.ByteString
+      getRiskBytes();
 }

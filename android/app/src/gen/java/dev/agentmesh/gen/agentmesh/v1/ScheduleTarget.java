@@ -32,6 +32,7 @@ public  final class ScheduleTarget extends
     about_ = "";
     mcp_ = emptyProtobufList();
     reviews_ = "";
+    risk_ = "";
   }
   public static final int MODE_FIELD_NUMBER = 1;
   private int mode_;
@@ -1091,6 +1092,78 @@ public  final class ScheduleTarget extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int RISK_FIELD_NUMBER = 17;
+  private java.lang.String risk_;
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+   * is "relay".
+   * </pre>
+   *
+   * <code>string risk = 17 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  @java.lang.Override
+  public java.lang.String getRisk() {
+    return risk_;
+  }
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+   * is "relay".
+   * </pre>
+   *
+   * <code>string risk = 17 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRiskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(risk_);
+  }
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+   * is "relay".
+   * </pre>
+   *
+   * <code>string risk = 17 [json_name = "risk"];</code>
+   * @param value The risk to set.
+   */
+  private void setRisk(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    risk_ = value;
+  }
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+   * is "relay".
+   * </pre>
+   *
+   * <code>string risk = 17 [json_name = "risk"];</code>
+   */
+  private void clearRisk() {
+
+    risk_ = getDefaultInstance().getRisk();
+  }
+  /**
+   * <pre>
+   * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+   * is "relay".
+   * </pre>
+   *
+   * <code>string risk = 17 [json_name = "risk"];</code>
+   * @param value The bytes for risk to set.
+   */
+  private void setRiskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    risk_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ScheduleTarget parseFrom(
@@ -2285,6 +2358,80 @@ public  final class ScheduleTarget extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+     * is "relay".
+     * </pre>
+     *
+     * <code>string risk = 17 [json_name = "risk"];</code>
+     * @return The risk.
+     */
+    @java.lang.Override
+    public java.lang.String getRisk() {
+      return instance.getRisk();
+    }
+    /**
+     * <pre>
+     * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+     * is "relay".
+     * </pre>
+     *
+     * <code>string risk = 17 [json_name = "risk"];</code>
+     * @return The bytes for risk.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRiskBytes() {
+      return instance.getRiskBytes();
+    }
+    /**
+     * <pre>
+     * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+     * is "relay".
+     * </pre>
+     *
+     * <code>string risk = 17 [json_name = "risk"];</code>
+     * @param value The risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRisk(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRisk(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+     * is "relay".
+     * </pre>
+     *
+     * <code>string risk = 17 [json_name = "risk"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRisk() {
+      copyOnWrite();
+      instance.clearRisk();
+      return this;
+    }
+    /**
+     * <pre>
+     * The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+     * is "relay".
+     * </pre>
+     *
+     * <code>string risk = 17 [json_name = "risk"];</code>
+     * @param value The bytes for risk to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRiskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRiskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ScheduleTarget)
   }
   @java.lang.Override
@@ -2317,11 +2464,12 @@ public  final class ScheduleTarget extends
             "mcp_",
             "reviews_",
             "security_",
+            "risk_",
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0000\u0001\u0010\u0010\u0000\u0001\u0000\u0001\f\u0002\u0208" +
+              "\u0000\u0011\u0000\u0000\u0001\u0011\u0011\u0000\u0001\u0000\u0001\f\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
-              "\u000b\u0007\f\u0208\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007";
+              "\u000b\u0007\f\u0208\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

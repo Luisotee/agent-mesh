@@ -158,7 +158,8 @@ public interface RouteModelRequestOrBuilder extends
 
   /**
    * <pre>
-   * For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+   * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -167,7 +168,8 @@ public interface RouteModelRequestOrBuilder extends
   java.lang.String getSize();
   /**
    * <pre>
-   * For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+   * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>

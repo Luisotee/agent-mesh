@@ -105,6 +105,9 @@ message ScheduleTarget {
   // The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
   // security review. A WORKER schedule only.
   bool security = 16;
+  // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`
+  // is "relay".
+  string risk = 17;
   // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 }
 
@@ -197,6 +200,8 @@ message CreateScheduleRequest {
   bool security = 26;
   // Only events for this host name (a DEPLOYED event).
   string event_host = 27;
+  // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+  string risk = 28;
 }
 
 message CreateScheduleResponse {
@@ -234,6 +239,8 @@ message UpdateScheduleRequest {
   bool catch_up = 26;
   bool security = 27;
   string event_host = 28;
+  // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk).
+  string risk = 29;
 }
 
 message UpdateScheduleResponse {

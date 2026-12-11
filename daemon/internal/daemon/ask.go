@@ -125,6 +125,13 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
 	}
+	if m.Relay {
+		if err := d.checkRelayRisk(d.store.Read(ctx), actor, m.Risk); err != nil {
+			return nil, err
+		}
+	} else if err := checkReviewRiskValue(m.Risk); err != nil {
+		return nil, err
+	}
 	switch {
 	case m.Peers != "":
 		if len(m.Mcp) > 0 {

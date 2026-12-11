@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -83,6 +84,38 @@ func (d *Daemon) openCodeCosts() (map[string]string, bool) {
 	d.rt.openCode.mu.Lock()
 	defer d.rt.openCode.mu.Unlock()
 	return d.rt.openCode.costs, d.rt.openCode.costs != nil
+}
+
+// planFree reports whether `model` of `kind` is free on its plan: a `-free` id, or (for an OpenCode model, and a Go
+// model on a kind that draws Go) one OpenCode's listing prices at zero. A model free on its plan is outside the
+// plan's shared allowance, so the plan's reserve and its account-wide and provider-group holds skip it; a hold on
+// the model itself still stops it. Unknown is not free: a model no listing prices is treated as paid, so those
+// holds still stop it.
+func (d *Daemon) planFree(kind, model string) bool {
+	if model == "" {
+		return false
+	}
+	id := model
+	if i := strings.LastIndexByte(id, '/'); i >= 0 {
+		id = id[i+1:]
+	}
+	if strings.HasSuffix(id, "-free") {
+		return true
+	}
+	if kind != opencode.Kind && !goModel(kind, model) {
+		return false
+	}
+	d.rt.openCode.mu.Lock()
+	defer d.rt.openCode.mu.Unlock()
+	if d.rt.openCode.costs[model] == opencode.CostZero {
+		return true
+	}
+	for _, m := range d.rt.openCode.freeModels {
+		if m == model {
+			return true
+		}
+	}
+	return false
 }
 
 // freeRefusal is the error for a model a repo set against free models would have run on.

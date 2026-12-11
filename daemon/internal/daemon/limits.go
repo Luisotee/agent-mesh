@@ -43,6 +43,16 @@ func holdGroup(model string) string {
 	return ""
 }
 
+// modelHoldFor is a model's active hold as that model sees it: a model free on its plan (planFree) is outside its
+// plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or its provider
+// group; any other model also sees those.
+func (d *Daemon) modelHoldFor(r store.Reader, kind, model string, now time.Time) (time.Time, bool, error) {
+	if d.planFree(kind, model) {
+		return r.ModelHoldExact(kind, model, now)
+	}
+	return r.ModelHold(kind, model, now)
+}
+
 // modelHoldLine is the line `mesh usage` shows for an active hold.
 func modelHoldLine(l store.ModelLimit) string {
 	until := l.Until.UTC().Format(time.RFC3339)
@@ -108,7 +118,8 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 }
 
 // noteLimit records the limit an agent's CLI reported: its model is held until the reset the CLI named, else for
-// `limits.hold`; an account-wide limit holds every model of the kind.
+// `limits.hold`; an account-wide limit holds every model of the kind. A model free on its plan is outside the
+// plan's shared allowance, so even an account-wide report holds only that model.
 //
 // The report is the agent's to send (ReportHook), so what it says is bounded: the hold ends at most limitHoldMax from
 // now. A longer real limit is held again when the CLI meets it again.
@@ -125,7 +136,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 		return d.noteGoLimit(tx, a, rl, until)
 	}
 	model := a.Model
-	if rl.AllModels || model == "" {
+	if (rl.AllModels || model == "") && !d.planFree(a.Kind, a.Model) {
 		model = holdAll
 	}
 	if err := tx.PutModelLimit(a.Kind, model, until); err != nil {
@@ -197,10 +208,14 @@ func (d *Daemon) countLimitHitTokens(model string, hitAt, since time.Time) {
 
 // noteGoLimit records a limit an agent on a Go model reported. Every Go model shares one allowance, so a usage-window
 // limit (or a kind-wide one) holds them all at once on (opencode, goGroup), while a plain 429 holds only its own model;
-// it is never a hold on the Claude plan, which would stop the Claude agents on Anthropic models. The Go meter is
+// it is never a hold on the Claude plan, which would stop the Claude agents on Anthropic models. A Go model free on
+// its plan is outside that allowance, so even a usage-window report holds only its own model. The Go meter is
 // refreshed in the background: the write is inside a store transaction, and goUsage opens its own.
 func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, until time.Time) error {
 	group := rl.AllModels || a.Model == "" || goUsageWindow(rl.Message)
+	if d.planFree(a.Kind, a.Model) {
+		group = false
+	}
 	model := a.Model
 	if group {
 		model = goGroup
@@ -305,7 +320,7 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 			}
 			continue
 		}
-		until, _, err := r.ModelHold(kind, m, now)
+		until, _, err := d.modelHoldFor(r, kind, m, now)
 		if err != nil {
 			continue
 		}
@@ -338,11 +353,17 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 // (claude, <model>). A hold on the Claude plan does not stop it.
 func (d *Daemon) goEntryHold(r store.Reader, kind, model string, now time.Time) (time.Time, bool, error) {
 	if kind != claude.Kind {
-		return r.ModelHold(kind, model, now)
+		return d.modelHoldFor(r, kind, model, now)
 	}
-	until, known, err := r.ModelHoldExact(opencode.Kind, goGroup, now)
-	if err != nil {
-		return time.Time{}, false, err
+	// A Go model free on its plan is outside Go's shared allowance, so the group lockout does not stop it.
+	var until time.Time
+	known := false
+	if !d.planFree(kind, model) {
+		var err error
+		until, known, err = r.ModelHoldExact(opencode.Kind, goGroup, now)
+		if err != nil {
+			return time.Time{}, false, err
+		}
 	}
 	for _, key := range [][2]string{{opencode.Kind, model}, {claude.Kind, model}} {
 		u, k, err := r.ModelHoldExact(key[0], key[1], now)
@@ -365,6 +386,12 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 		held, known, err = d.goEntryHold(r, a.Kind, a.Model, now)
 		return
 	}
+	if d.planFree(a.Kind, a.Model) {
+		// A model free on its plan is outside the plan's shared allowance: only its own hold stops it, and there
+		// is no account-wide hold for it.
+		held, known, err = r.ModelHoldExact(a.Kind, a.Model, now)
+		return
+	}
 	if held, known, err = r.ModelHold(a.Kind, a.Model, now); err != nil {
 		return
 	}
@@ -377,7 +404,7 @@ func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string) time.T
 	now := d.now()
 	var soonest time.Time
 	for _, m := range chain {
-		until, _, err := r.ModelHold(kind, m, now)
+		until, _, err := d.modelHoldFor(r, kind, m, now)
 		if goModel(kind, m) {
 			until, _, err = d.goEntryHold(r, kind, m, now)
 		}
@@ -412,7 +439,7 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 			}
 			return m
 		}
-		until, _, err := r.ModelHold(kind, m, now)
+		until, _, err := d.modelHoldFor(r, kind, m, now)
 		if err != nil || !until.IsZero() {
 			continue
 		}

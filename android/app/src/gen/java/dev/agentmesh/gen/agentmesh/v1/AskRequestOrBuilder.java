@@ -193,7 +193,7 @@ public interface AskRequestOrBuilder extends
 
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -203,7 +203,7 @@ public interface AskRequestOrBuilder extends
   java.lang.String getReviewers();
   /**
    * <pre>
-   * A round: "auto" (the size's slots, the author's CLI last, a re-review as `review.re_review.*` says), "all"
+   * A round: "auto" (the size's slots, the author's model family last, a re-review as `review.re_review.*` says), "all"
    * (every installed CLI) or a comma list of kinds. Needs `repo`, `review`, `size` and `tier`.
    * </pre>
    *
@@ -480,4 +480,28 @@ public interface AskRequestOrBuilder extends
    * @return The research.
    */
   boolean getResearch();
+
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @return The risk.
+   */
+  java.lang.String getRisk();
+  /**
+   * <pre>
+   * The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
+   * security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
+   * relay steps, which pass on its stored `review_by`.
+   * </pre>
+   *
+   * <code>string risk = 26 [json_name = "risk"];</code>
+   * @return The bytes for risk.
+   */
+  com.google.protobuf.ByteString
+      getRiskBytes();
 }

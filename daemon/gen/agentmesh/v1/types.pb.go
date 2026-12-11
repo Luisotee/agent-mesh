@@ -928,7 +928,10 @@ type Agent struct {
 	// records), as far as the host has read it: empty when the agent is in no experiment or nothing has been
 	// read yet. Watch-only: the host shows it (in `mesh agents` and the apps) and tells the user once when it
 	// first appears or changes; it is never sent back to the CLI.
-	Atis          string `protobuf:"bytes,65,opt,name=atis,proto3" json:"atis,omitempty"`
+	Atis string `protobuf:"bytes,65,opt,name=atis,proto3" json:"atis,omitempty"`
+	// The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
+	// deploy or security; set with `--reviews relay --risk`. Empty when no relay was chosen with a risk.
+	ReviewRisk    string `protobuf:"bytes,66,opt,name=review_risk,json=reviewRisk,proto3" json:"review_risk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1414,6 +1417,13 @@ func (x *Agent) GetHostName() string {
 func (x *Agent) GetAtis() string {
 	if x != nil {
 		return x.Atis
+	}
+	return ""
+}
+
+func (x *Agent) GetReviewRisk() string {
+	if x != nil {
+		return x.ReviewRisk
 	}
 	return ""
 }
@@ -6096,7 +6106,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb0\x11\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xd1\x11\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6177,7 +6187,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"asker_role\x18> \x01(\tR\taskerRole\x12\x14\n" +
 	"\x05items\x18? \x01(\x05R\x05items\x12\x1b\n" +
 	"\thost_name\x18@ \x01(\tR\bhostName\x12\x12\n" +
-	"\x04atis\x18A \x01(\tR\x04atis\"P\n" +
+	"\x04atis\x18A \x01(\tR\x04atis\x12\x1f\n" +
+	"\vreview_risk\x18B \x01(\tR\n" +
+	"reviewRisk\"P\n" +
 	"\bTrialArm\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x18\n" +
 	"\astratum\x18\x02 \x01(\tR\astratum\x12\x14\n" +

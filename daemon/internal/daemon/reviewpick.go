@@ -124,8 +124,9 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, 
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
 // spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
-// the author's family is left it is still the pick (a fresh session; the slot order already put the author's CLI
-// last), on a model other than the author's own when the chain has one. false: nothing of this CLI adds a family.
+// the author's family is left it is still the pick (a fresh session; the slot already moved the author's named
+// models last and defers this pick when the slot has another entry), on a model other than the author's own when
+// the chain has one. false: nothing of this CLI adds a family.
 func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
 	af := author.family()
 	m0, unusable := d.reviewerModel(r, kind, tier, top, off, nil)
@@ -208,7 +209,7 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 		return reviewerPick{}, lineOf(err.Error())
 	}
 	now := d.now()
-	if until, _, err := r.ModelHold(kind, model, now); err == nil && !until.IsZero() {
+	if until, _, err := d.modelHoldFor(r, kind, model, now); err == nil && !until.IsZero() {
 		cheap := d.goCheapModel(r)
 		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
 			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {

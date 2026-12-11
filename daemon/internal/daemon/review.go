@@ -326,7 +326,7 @@ func (d *Daemon) agyAvailable(r store.Reader, tier string) (bool, string) {
 	lim := d.reserveLimits(r, "agy")
 	var soonest time.Time
 	for _, m := range chain {
-		if held, _, err := r.ModelHold("agy", m, now); err == nil && !held.IsZero() {
+		if held, _, err := d.modelHoldFor(r, "agy", m, now); err == nil && !held.IsZero() {
 			if soonest.IsZero() || held.Before(soonest) {
 				soonest = held
 			}
@@ -371,10 +371,12 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		return false, ""
 	}
 	now := d.now()
-	if allHeld, _, err := r.ModelHold(opencode.Kind, holdAll, now); err == nil && !allHeld.IsZero() {
-		return false, fmt.Sprintf("opencode is at its limit until %s", allHeld.UTC().Format(time.RFC3339))
-	}
 	if tier == "" {
+		// No tier names the CLI's default model, whose price is unknown, so an account-wide hold still stops it.
+		// With a tier the chain below decides model by model, and a model free on its plan is outside that hold.
+		if allHeld, _, err := r.ModelHold(opencode.Kind, holdAll, now); err == nil && !allHeld.IsZero() {
+			return false, fmt.Sprintf("opencode is at its limit until %s", allHeld.UTC().Format(time.RFC3339))
+		}
 		return true, ""
 	}
 	chain, _, err := d.tierChain(r, opencode.Kind, tier)
@@ -416,7 +418,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
-		if held, _, err := r.ModelHold(opencode.Kind, m, now); err == nil && !held.IsZero() {
+		if held, _, err := d.modelHoldFor(r, opencode.Kind, m, now); err == nil && !held.IsZero() {
 			if soonest.IsZero() || held.Before(soonest) {
 				soonest = held
 			}
@@ -462,17 +464,22 @@ func prAuthorKind(ctx context.Context, r store.Reader, top, headRef string) stri
 	return ""
 }
 
-// authorLast moves the PR author's CLI later in a slot's chain: the author is removed and reinserted right
-// after the slot's last non-OpenCode kind, so the order is the other CLIs, then the author's CLI in a fresh
-// session, with OpenCode wherever the slot put it relative to them (first for a small PR, last for a large one).
-// An entry is a kind or `kind:model`; the kind is what it moves by.
-func authorLast(chain []string, author string) []string {
-	if author == "" {
+// authorLast moves the PR author's model family later in a slot's chain: a named `kind:model` entry of
+// that family is removed and reinserted right after the slot's last non-OpenCode entry, so the order is
+// the other families first, then the author's family in a fresh session, with OpenCode wherever the slot
+// put it relative to them (first for a small PR, last for a large one). Only a named entry's family is
+// known from the chain alone: a bare kind (or `@profile`) stays put and its resolved pick is deferred by
+// `fill` when it lands in the author's family, so an Ember-authored PR still takes a slot's other
+// OpenCode models (Savant, DeepSeek, …) before another CLI's quota.
+func authorLast(chain []string, author reviewerAuthor) []string {
+	af := author.family()
+	if af == "" {
 		return chain
 	}
 	var mine, out []string
 	for _, e := range chain {
-		if k, _ := splitSlot(e); k == author {
+		k, model := splitSlot(e)
+		if model != "" && !profileEntry(k, model) && modelFamily(k, model) == af {
 			mine = append(mine, e)
 			continue
 		}
@@ -497,7 +504,7 @@ func authorLast(chain []string, author string) []string {
 }
 
 // pickReviewers chooses the reviewers of a round (bin/mesh's pick_reviewers): "auto" fills the size's slots, each
-// with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet, the author's kind
+// with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet, the author's family
 // moved last; "all" every installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
 // last round again, except the kinds in `review.re_review.skip` (a size's `keep` list brings one back). It also
 // returns what was left out, one line each. inRound are the reviewers a running round already has: a pick is of another family than theirs.
@@ -555,9 +562,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			for _, x := range sl.([]any) {
 				chain = append(chain, x.(string))
 			}
-			chain = authorLast(modeSlot(lean, chain), author.Kind)
+			chain = authorLast(modeSlot(lean, chain), author)
 			picked := false
-			var missing, held, deferred, offEntries []string
+			var missing, held, offEntries []string
+			var deferredPicks []reviewerPick
+			var deferredEntries []string
 			otherTried := false
 			for _, e := range chain {
 				k, model := splitSlot(e)
@@ -577,16 +586,6 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					continue
 				}
 				otherTried = true
-				// A named model of the author's own family is deferred when the slot has another
-				// entry: the reviewer must be an independent opinion, but the deferred entry
-				// still reviews when nothing else of the slot is available. A one-entry slot
-				// keeps it (a fresh session with its own context), as does an unknown author.
-				if model != "" && !prof && len(chain) > 1 {
-					if af := author.family(); af != "" && modelFamily(k, model) == af {
-						deferred = append(deferred, e)
-						continue
-					}
-				}
 				if model == "" && !prof {
 					if ok, why := available(k); !ok {
 						if why != "" {
@@ -602,6 +601,19 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				if why != "" {
 					held = append(held, why)
 				}
+				// A pick of the author's own family is deferred when the slot has another
+				// entry: the reviewer must be an independent opinion, but the deferred pick
+				// still reviews (a fresh session, on another model when the chain has one)
+				// when nothing else of the slot is available. A one-entry slot keeps it, as
+				// does an unknown author. Deciding on the pick, not the entry, covers a bare
+				// kind and a `@profile` whose only model is the author's family.
+				if ok && len(chain) > 1 {
+					if af := author.family(); af != "" && p.Family == af {
+						deferredPicks = append(deferredPicks, p)
+						deferredEntries = append(deferredEntries, e)
+						continue
+					}
+				}
 				if ok && add(p) {
 					picked = true
 					if len(missing) > 0 {
@@ -616,19 +628,16 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					break
 				}
 			}
-			for _, e := range deferred {
+			for di, p := range deferredPicks {
 				if picked {
 					break
 				}
+				e := deferredEntries[di]
 				k, _ := splitSlot(e)
 				if k != "" && has(left, k) {
 					continue
 				}
-				p, ok, why := entry(e)
-				if why != "" {
-					held = append(held, why)
-				}
-				if ok && add(p) {
+				if add(p) {
 					picked = true
 					notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
 					if p.note != "" {
