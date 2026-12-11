@@ -30,7 +30,7 @@ const defaultsPinsMeta = "defaults_equal_pins_dropped"
 // effectiveDefault returns the default layer value and its source for a leaf.
 func (d *Daemon) effectiveDefault(l settings.Leaf) (any, string) {
 	if !l.Feed {
-		return l.Default, "built-in"
+		return l.Default, ""
 	}
 	d.feedMu.RLock()
 	defer d.feedMu.RUnlock()
@@ -376,7 +376,8 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	d.feedFetchedAt = d.nowTime()
 	d.feedLastErr = ""
 	d.feedMu.Unlock()
-	// SettingChanged per changed effective value.
+	// SettingChanged per changed effective value. `changed` holds only unpinned keys, so each event is
+	// ToDefault: the value is the (new) default layer's, not a user pin — clients read toDefault=false as "Yours".
 	if len(changed) > 0 {
 		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 			for _, k := range changed {
@@ -384,7 +385,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 				ov := effective(k, oldVals, hadLive)
 				av, _ := structpbValue(nv)
 				pv, _ := structpbValue(ov)
-				_, _ = tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: k, Value: av, Previous: pv}}})
+				_, _ = tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: k, Value: av, Previous: pv, ToDefault: true}}})
 			}
 			return nil
 		})
@@ -404,7 +405,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 }
 
 func (d *Daemon) tellFeed(ctx context.Context, title string, lines []string) {
-	body := "[mesh alert defaults] " + strings.Join(lines, "; ") + ". Reset a pinned chain (`mesh unset <key>`) to follow the maintainers again."
+	body := "[mesh alert defaults] " + strings.Join(lines, "; ") + ". Reset a pinned chain (`mesh unset --key <key>`) to follow the maintainers again."
 	r := d.store.Read(ctx)
 	runs, err := r.ListRuns(false)
 	if err != nil {
