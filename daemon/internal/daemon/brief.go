@@ -222,11 +222,11 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			line += " (" + a.StateDetail + ")"
 		}
 		if a.PlannerId != "" {
-			if p, err := r.GetAgent(a.PlannerId); err == nil {
+			if p, err := r.GetAgent(a.PlannerId); err == nil && p.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 				line += " (executor of " + p.Name + ")"
 			}
 		}
-		if a.ExecutorId != "" {
+		if a.ExecutorId != "" && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 			if e, err := r.GetAgent(a.ExecutorId); err == nil {
 				line += " (planner of " + e.Name + ")"
 			}

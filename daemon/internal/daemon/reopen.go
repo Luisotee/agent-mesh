@@ -826,6 +826,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if terr != nil {
 				return nil, terr
 			}
+			if cross && m.Launch != nil {
+				return nil, invalid("a switch to another CLI takes no launch arguments: they are %s flags and do not carry to %s (the successor starts with its own)", a.Kind, target)
+			}
 			if !cross && m.Kind != "" && m.Tier == "" && m.Model == "" && m.Effort == "" {
 				return nil, invalid("%s is already on %s: give a tier, a model or an effort with --kind %s", a.Name, a.Kind, m.Kind)
 			}

@@ -59,7 +59,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if extra := strings.TrimSpace(m.Body); extra != "" {
 		task += "\n\n" + extra
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, "", m.Reviews, m.Security || planner.Security)
+	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, m.Security || planner.Security)
 	if err != nil {
 		return nil, err
 	}
@@ -172,13 +172,43 @@ func lastTaskBody(r store.Reader, a *v1.Agent) string {
 	return body
 }
 
+// worktreeState is a worktree's uncommitted files (`git status --porcelain` lines) and its HEAD.
+func worktreeState(ctx context.Context, wt string) ([]string, string, error) {
+	status, err := gitRO(ctx, wt, "status", "--porcelain")
+	if err != nil {
+		return nil, "", err
+	}
+	head, herr := gitRO(ctx, wt, "rev-parse", "HEAD")
+	if herr != nil {
+		head = ""
+	}
+	return nonEmpty(strings.Split(status, "\n")), head, nil
+}
+
+// dirtyWorktreeRefusal refuses a hand-over leaving uncommitted files behind, naming them.
+func dirtyWorktreeRefusal(name, wt string, files []string) error {
+	shown := files
+	suffix := ""
+	if len(files) > 5 {
+		shown = files[:5]
+		suffix = fmt.Sprintf(", … and %d more", len(files)-5)
+	}
+	return failedPrecondition("%s's worktree %s is dirty (%s%s): commit its work first, then switch it; uncommitted work would not carry to its successor",
+		name, wt, strings.Join(shown, ", "), suffix)
+}
+
 // switchExecuting moves a worker that is not planning to another CLI: a successor on the new CLI starts from its
 // branch head, and the predecessor is retired in the same write that links the two (its process stopped after, by
-// finishRetire). Refused while its worktree is dirty (uncommitted work would not carry over) or while helpers it
-// spawned are still running (they would strand on a retired parent).
+// finishRetire). Refused while it is not at its prompt (a turn in progress can still move its branch head while the
+// successor starts), while its worktree is dirty (uncommitted work would not carry over) or while helpers it
+// spawned are still running (they would strand on a retired parent); the link write rechecks all three before
+// retiring it, so work done during the spawn aborts the switch instead of stranding in the retired worktree.
 func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if stopped(pred) {
 		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+	}
+	if !atPrompt(pred.State) {
+		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI (a successor starts from its branch head, which a turn in progress can still move)", pred.Name)
 	}
 	r := d.store.Read(ctx)
 	if hs, err := helpersOf(r, pred); err != nil {
@@ -192,21 +222,14 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	}
 	head := pred.BaseCommit
 	if pred.Worktree != "" {
-		status, err := gitRO(ctx, pred.Worktree, "status", "--porcelain")
+		files, h, err := worktreeState(ctx, pred.Worktree)
 		if err != nil {
 			return nil, err
 		}
-		if files := nonEmpty(strings.Split(status, "\n")); len(files) > 0 {
-			shown := files
-			suffix := ""
-			if len(files) > 5 {
-				shown = files[:5]
-				suffix = fmt.Sprintf(", … and %d more", len(files)-5)
-			}
-			return nil, failedPrecondition("%s's worktree %s is dirty (%s%s): commit its work first, then switch it; uncommitted work would not carry to its successor",
-				pred.Name, pred.Worktree, strings.Join(shown, ", "), suffix)
+		if len(files) > 0 {
+			return nil, dirtyWorktreeRefusal(pred.Name, pred.Worktree, files)
 		}
-		if h, herr := gitRO(ctx, pred.Worktree, "rev-parse", "HEAD"); herr == nil && h != "" {
+		if h != "" {
 			head = h
 		}
 	}
@@ -246,6 +269,32 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 		if err != nil {
 			return err
 		}
+		// The spawn took time: recheck before retiring anything, or work the predecessor did meanwhile
+		// (a turn started, a commit, new helpers) would strand in its retired worktree behind the
+		// successor's stale base. Aborting here rolls the link back; the caller retires the successor.
+		if stopped(p) {
+			return failedPrecondition("%s stopped while its successor was starting: not switched to another CLI", p.Name)
+		}
+		if !atPrompt(p.State) {
+			return failedPrecondition("%s started a turn while its successor was starting: not switched; let it finish, then switch it again", p.Name)
+		}
+		if hs, herr := helpersOf(tx.Reader, p); herr != nil {
+			return herr
+		} else if len(hs) > 0 {
+			return failedPrecondition("%s started helpers while its successor was starting: not switched; let them finish, then switch it again", p.Name)
+		}
+		if pred.Worktree != "" {
+			files, h, werr := worktreeState(ctx, pred.Worktree)
+			if werr != nil {
+				return werr
+			}
+			if len(files) > 0 {
+				return dirtyWorktreeRefusal(p.Name, pred.Worktree, files)
+			}
+			if h != "" && h != head {
+				return failedPrecondition("%s committed while its successor was starting: not switched; switch it again so the successor starts from its new head", p.Name)
+			}
+		}
 		p.ExecutorId = e.Id
 		e.PlannerId = p.Id
 		if e.ParentId == "" {
@@ -284,6 +333,17 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 		return nil
 	})
 	if err != nil {
+		// The link did not land, but the successor is already running unlinked: retire it (best effort)
+		// so a retry starts clean instead of taking over alongside a second successor.
+		_ = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+			e, gerr := tx.GetAgent(exec.Id)
+			if gerr != nil {
+				return gerr
+			}
+			_, rerr := d.retireTx(tx, e, "its switch from "+pred.Name+" did not complete")
+			return rerr
+		})
+		_ = d.finishRetire(ctx, exec.Id)
 		return nil, err
 	}
 	if err := d.finishRetire(ctx, pred.Id); err != nil {
