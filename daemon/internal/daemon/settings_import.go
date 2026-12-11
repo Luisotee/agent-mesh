@@ -59,6 +59,21 @@ func policySum(b []byte) string {
 func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.PolicyValue, skips []settings.PolicySkip,
 	overwrite bool, mayChange func(key string) error) (*v1.ImportSettingsResponse, error) {
 	out := &v1.ImportSettingsResponse{}
+	wantsMode := false
+	for _, pv := range vals {
+		if pv.Key == "mode" || pv.Key == "mode.projects" {
+			wantsMode = true
+			break
+		}
+	}
+	var before map[string]string
+	if wantsMode && t != nil {
+		var err error
+		if before, err = d.snapshotEffectiveModes(r); err != nil {
+			return nil, err
+		}
+	}
+	modeImported := false
 	for _, s := range skips {
 		out.Skipped = append(out.Skipped, s.Key+": "+s.Why)
 	}
@@ -98,8 +113,16 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 			if _, _, err := d.changeSetting(t, l, pv.Value, false); err != nil {
 				return nil, err
 			}
+			if pv.Key == "mode" || pv.Key == "mode.projects" {
+				modeImported = true
+			}
 		}
 		out.Imported = append(out.Imported, &v1.ImportedSetting{Key: pv.Key, Value: val, From: pv.From})
+	}
+	if modeImported {
+		if err := d.fanoutModeChange(t, before); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

@@ -251,11 +251,11 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 		}
 		return connect.NewResponse(out), nil
 	}
-	before, err := d.snapshotEffectiveModes(d.store.Read(ctx))
-	if err != nil {
-		return nil, err
-	}
-	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetModeProcedure, out, func(tx *store.Tx) error {
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetModeProcedure, out, func(tx *store.Tx) error {
+		before, err := d.snapshotEffectiveModes(tx.Reader)
+		if err != nil {
+			return err
+		}
 		want := mode
 		if mode == "inherit" {
 			want = ""

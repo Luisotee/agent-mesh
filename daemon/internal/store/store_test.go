@@ -323,7 +323,14 @@ func TestUndeliverUnreadTakesBackOnlyRecentUnreadDeliveries(t *testing.T) {
 			{Id: "never"},
 			{Id: "other", ToId: "a2", DeliveredAt: at(-time.Minute)},
 		} {
-			m.RunId, m.CreatedAt = "r1", now
+			m.RunId = "r1"
+			if m.DeliveredAt != nil {
+				// A delivery always comes after its creation; UndeliverUnread relies on it (it skips
+				// rows stored delivered and unread by design, delivered_at equal to created_at).
+				m.CreatedAt = at(-2 * time.Hour)
+			} else {
+				m.CreatedAt = now
+			}
 			if m.ToId == "" {
 				m.ToId = "a1"
 			}

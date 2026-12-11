@@ -700,7 +700,15 @@ func (t *Tx) MarkDelivered(id string) error {
 	if m.DeliveredAt != nil {
 		return nil
 	}
-	m.DeliveredAt = timestamppb.New(t.now)
+	delivered := t.now
+	if m.CreatedAt != nil && !delivered.After(m.CreatedAt.AsTime()) {
+		// Keep a real delivery after its creation: pre-delivered rows (a `wait`, a silent daemon note)
+		// are stored with delivered_at equal to created_at, and UndeliverUnread skips those. Without
+		// the bump a delivery in the same tick as the creation would look pre-delivered and never
+		// be taken back.
+		delivered = m.CreatedAt.AsTime().Add(time.Nanosecond)
+	}
+	m.DeliveredAt = timestamppb.New(delivered)
 	return t.PutMessage(m)
 }
 

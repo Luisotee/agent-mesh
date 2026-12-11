@@ -185,15 +185,14 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	}
 	out := &v1.SetSettingResponse{}
 	var changed bool
-	var before map[string]string
-	if l.Key == "mode" || l.Key == "mode.projects" {
-		var berr error
-		if before, berr = d.snapshotEffectiveModes(d.store.Read(ctx)); berr != nil {
-			return nil, berr
-		}
-	}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
+		var before map[string]string
+		if l.Key == "mode" || l.Key == "mode.projects" {
+			if before, err = d.snapshotEffectiveModes(t.Reader); err != nil {
+				return err
+			}
+		}
 		out.Setting, changed, err = d.changeSetting(t, l, v, false)
 		if err != nil {
 			return err
@@ -228,15 +227,14 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	}
 	out := &v1.ResetSettingResponse{}
 	var changed bool
-	var before map[string]string
-	if l.Key == "mode" || l.Key == "mode.projects" {
-		var berr error
-		if before, berr = d.snapshotEffectiveModes(d.store.Read(ctx)); berr != nil {
-			return nil, berr
-		}
-	}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceResetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
+		var before map[string]string
+		if l.Key == "mode" || l.Key == "mode.projects" {
+			if before, err = d.snapshotEffectiveModes(t.Reader); err != nil {
+				return err
+			}
+		}
 		out.Setting, changed, err = d.changeSetting(t, l, nil, true)
 		if err != nil {
 			return err
