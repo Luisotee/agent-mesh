@@ -34,7 +34,7 @@ export function WebSignIn() {
         This browser is not signed in to this agent-mesh host. On the machine where meshd runs, make a sign-in link with <code className="font-mono">mesh pair --web</code> and open it here, or paste it below. The link works once, for a few minutes; the host lists this browser among its paired devices, where you can revoke it.
       </p>
       <Field label="Sign-in link">
-        <Textarea required autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="http://127.0.0.1:47600/#pair=amp_…" spellCheck={false} />
+        <Textarea required autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder={`${location.origin}/#pair=amp_…`} spellCheck={false} />
       </Field>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <Button type="submit" disabled={busy}>Sign in</Button>

@@ -12,8 +12,8 @@ import { shortName, STAGE_RANK, STAGE_WORD, type Stage } from './stage'
 
 /** The road of a change: a pull request is the finish line, merged to main (the one thing the host sees that ends the job). */
 export const CHANGE_STEPS = ['Plan', 'Build', 'Review', 'Checks', 'Merged'] as const
-/** The shorter road of a worker with no pull request (research, a question): it works, reports, and is done. */
-export const WORK_STEPS = ['Working', 'Report', 'Done'] as const
+/** A worker with no pull request (research, a question) has no road: its row is its word and what it does, with no track. */
+const NO_STEPS: readonly string[] = []
 
 const PLAN = 0
 const BUILD = 1
@@ -108,12 +108,12 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
     if (stage === 'done' || a.report) {
-      return { ...base, kind: 'work', steps: WORK_STEPS, at: WORK_STEPS.length, tone: 'done', word: 'Done', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
+      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Done', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
     const word = a.state === AgentState.STARTING ? 'Starting' : 'Idle'
     const doing = line(a.now, a.about)
     // The word already says it: a line that only repeats it is left out.
-    return { ...base, kind: 'work', steps: WORK_STEPS, at: 0, tone: 'rest', word, doing: doing.toLowerCase() === word.toLowerCase() ? '' : doing, rank: STAGE_RANK.none }
+    return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'rest', word, doing: doing.toLowerCase() === word.toLowerCase() ? '' : doing, rank: STAGE_RANK.none }
   }
   let at: number
   let word = stage ? STAGE_WORD[stage] : ''

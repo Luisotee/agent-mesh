@@ -98,7 +98,7 @@ export const ringAgent = (c: MeshClient, agent: string) => c.ringAgent({ meta: m
  * Approves an agent's plan: it goes on at its execution tier, in its own conversation, or, with `kind` (another CLI), the host
  * hands the work to an executor on that CLI.
  */
-export const approveAgent = (c: MeshClient, agent: string, kind = '') => c.approveAgent({ meta: meta(), agent, kind })
+export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { model?: string; keepModel?: boolean } = {}) => c.approveAgent({ meta: meta(), agent, kind, ...pick })
 
 /**
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host

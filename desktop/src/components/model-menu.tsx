@@ -3,7 +3,7 @@ import { checkModels } from '@/actions'
 import type { MenuEntry } from '@/components/ui/menu'
 import { cliName } from '@/cli'
 import type { HostRuntime } from '@/model'
-import { EFFORTS, currentModel, familiesOf, modelLabel, providersOf } from '@/models'
+import { EFFORTS, currentModel, effortLabel, familiesOf, modelLabel, providersOf } from '@/models'
 import { VENDOR_NAME, modelVendor, vendorOfModel, type Vendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
@@ -77,10 +77,10 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     'separator',
     {
       label: 'Effort',
-      hint: o.effort || (o.draft ? 'default' : undefined),
+      hint: o.effort ? effortLabel(o.effort) : o.draft ? 'Default' : undefined,
       submenu: [
         ...(o.draft ? [{ label: 'Default', checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
-        ...EFFORTS.map((x): MenuEntry => ({ label: x, checked: o.effort === x, onSelect: () => o.onEffort(x) })),
+        ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],
     },
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),

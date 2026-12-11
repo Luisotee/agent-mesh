@@ -9,7 +9,7 @@ import { ActionMenu } from '@/components/ui/menu'
 import { useApp, useHostState } from '@/context'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
-import { familiesOf, modelChoices, pendingText, refusal, runsOn } from '@/models'
+import { familiesOf, modelChoices, modelLabel, pendingText, refusal, runsOn } from '@/models'
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
 import { ModelBadge } from './model-badge'
@@ -17,8 +17,13 @@ import { shownEffort, shownModel } from '../models'
 import { modelMenuEntries, useModelsRead } from './model-menu'
 import { VendorIcon } from './vendor-icon'
 
-/** What a reopen under way will run on, short enough to sit in the chip ("→ opus"). */
-const pendingLabel = (agent: Agent) => pendingText(agent).replace(/^Switching to /, '→ ').replace(/ \(.*\)…$|…$/, '')
+/** What a reopen under way will run on, short enough to sit in the chip ("→ Opus 5.5 · high"): the model and effort it will have, the old one's kept where the switch names none. */
+function pendingLabel(agent: Agent): string {
+  const r = agent.pendingReopen
+  if (!r || (!r.model && !r.effort)) return pendingText(agent).replace(/ \(.*\)…$|…$/, '')
+  const model = r.model || shownModel(agent)
+  return `→ ${[model ? modelLabel(model) : `${agent.kind} default`, r.effort || shownEffort(agent)].filter(Boolean).join(' · ')}`
+}
 
 /**
  * The model and effort of the agent, by the composer, as claude.ai and Gemini put it: a chip with the provider's mark
@@ -70,13 +75,13 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
           title={pending || 'Change the model or effort: the same conversation goes on'}
           onClick={load}
           onPointerEnter={load}
-          className={cn('flex h-8 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 text-xs coarse:h-10 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:pointer-events-none disabled:opacity-50', pending && 'text-state-needs')}
+          className={cn('flex h-8 min-w-0 max-w-64 items-center gap-1 rounded-md px-1.5 text-xs whitespace-nowrap coarse:h-10 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:pointer-events-none disabled:opacity-50', pending && 'text-state-needs')}
         >
           <span data-testid="model-chip" className="min-w-0">
             {pending ? (
               <span className="flex items-center gap-1">
-                <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} />
-                <span className="text-state-needs">{pendingLabel(agent)}</span>
+                <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.pendingReopen?.model || agent.model)} />
+                <span className="truncate text-state-needs">{pendingLabel(agent)}</span>
               </span>
             ) : (
               <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} />

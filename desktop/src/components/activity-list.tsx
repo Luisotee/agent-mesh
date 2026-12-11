@@ -1,6 +1,7 @@
 import { Bell } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Chip, Chips } from '@/components/ui/chip'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Tip } from '@/components/ui/tooltip'
 import { useApp, useHostState } from '@/context'
@@ -77,10 +78,12 @@ export function ActivityBell({ host }: { host: HostRuntime }) {
                       <span className="block truncate text-sm font-medium">{i.notice.title}</span>
                       {i.notice.body && <span className="block truncate text-xs text-muted-foreground">{i.notice.body}</span>}
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {KIND[i.notice.kind] ?? i.notice.kind}
-                      {i.notice.forUser && ' · for you'} · {clock(i.at)}
-                    </span>
+                    <Chips className="shrink-0 overflow-visible">
+                      <Chip>{KIND[i.notice.kind] ?? i.notice.kind}</Chip>
+                      {/* "Answered you" already says it is for the user. */}
+                      {i.notice.forUser && !/\byou\b/i.test(KIND[i.notice.kind] ?? '') && <Chip className="text-foreground">for you</Chip>}
+                      <Chip>{clock(i.at)}</Chip>
+                    </Chips>
                   </button>
                 </li>
               ))}

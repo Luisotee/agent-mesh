@@ -122,15 +122,29 @@ function PermissionRow({ host, permission: p }: { host: HostRuntime; permission:
       </div>
     )
   }
+  // A prompt for the user has its card in the agent's chat (Allow and Deny there): one place to answer it, so this row only goes there.
+  if (p.forUser) {
+    return (
+      <div aria-label={`${p.agentName} asks to use ${p.tool}`} className="flex flex-col gap-1.5 rounded-md px-2 py-1.5">
+        <button type="button" onClick={() => app.selectAgent(host.info.id, p.agentId, 'chat')} className="flex items-start gap-2 text-left hover:underline">
+          <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-state-needs" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate"><span className="font-medium">{p.agentName}</span> asks to use <code className="rounded bg-muted px-1">{p.tool}</code></span>
+            {p.summary && <code className="block truncate text-xs text-muted-foreground" title={p.summary}>{p.summary}</code>}
+            <span className="block truncate text-xs text-muted-foreground">answer it in its chat</span>
+          </span>
+        </button>
+      </div>
+    )
+  }
   return (
     <div aria-label={`${p.agentName} asks to use ${p.tool}`} className="flex flex-col gap-1.5 rounded-md px-2 py-1.5">
-      <button type="button" onClick={() => app.selectAgent(host.info.id, p.agentId, p.forUser ? 'chat' : 'terminal')} className="flex items-start gap-2 text-left hover:underline">
+      <button type="button" onClick={() => app.selectAgent(host.info.id, p.agentId, 'terminal')} className="flex items-start gap-2 text-left hover:underline">
         <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-state-needs" />
         <span className="min-w-0 flex-1">
           <span className="block truncate"><span className="font-medium">{p.agentName}</span> asks to use <code className="rounded bg-muted px-1">{p.tool}</code></span>
           {p.summary && <code className="block truncate text-xs text-muted-foreground" title={p.summary}>{p.summary}</code>}
           {parent && <span className="block truncate text-xs text-muted-foreground">held for {parent}</span>}
-          {p.forUser && <span className="block truncate text-xs text-muted-foreground">yours to answer</span>}
         </span>
       </button>
       {gone ? null : denying ? (

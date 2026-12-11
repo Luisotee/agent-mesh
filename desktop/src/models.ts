@@ -5,6 +5,9 @@ import { vendorOfKind, vendorOfModel, type Vendor } from './vendor'
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
+/** An effort level for a menu: sentence case, "xhigh" in words ("Extra high"). */
+export const effortLabel = (effort: string): string => (effort === 'xhigh' ? 'Extra high' : effort.charAt(0).toUpperCase() + effort.slice(1))
+
 /** The model an agent runs on: the one it names, else the one its CLI said it runs on (an agent on "the CLI's default"). */
 export const shownModel = (a: Pick<Agent, 'model'> & Partial<Pick<Agent, 'observedModel'>>): string => a.model || a.observedModel || ''
 /** The effort an agent runs at: the one it names, else the one its CLI said it runs at. */

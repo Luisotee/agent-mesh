@@ -104,7 +104,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
               </button>
             ))}
           </nav>
-          <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+          <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 pb-6">
             {onPlugins && <PluginsPanel key={host.info.id} host={host} />}
             {onKnowledge && <KnowledgePanel key={host.info.id} host={host} />}
             {!onScreen && shown.map((x) => (
@@ -142,6 +142,11 @@ function GroupSection({ host, section, repos, settings }: { host: HostRuntime; s
       {perProject && <ProjectLinks host={host} repos={repos} settings={settings} />}
       {section.group === 'Notifications' && web && <BrowserNotify host={host} />}
       {list(section.shown)}
+      {section.clis.map((c) => (
+        <Fold key={c.cli} title={c.name} summary={c.rows.length} className="border-b-0 border-t px-4 py-2.5">
+          {list(c.rows)}
+        </Fold>
+      ))}
       {section.advanced.length > 0 && (
         <Fold title="Advanced" summary={section.advanced.length} className="border-b-0 px-4 py-2.5">
           {list(section.advanced)}
@@ -258,15 +263,34 @@ function KeyLine({ id }: { id: string }) {
   )
 }
 
-/** A description of a line or two, the rest behind "More". */
+/** A description's opening is whole sentences up to about this many characters. */
+const DESCRIPTION_CHARS = 300
+
+/** A description in sentence case, and its opening: whole sentences up to `DESCRIPTION_CHARS` (a single longer sentence is cut at a word, with an ellipsis). */
+function describe(text: string): { full: string; head: string } {
+  const full = text.charAt(0).toUpperCase() + text.slice(1)
+  if (full.length <= DESCRIPTION_CHARS) return { full, head: full }
+  let head = ''
+  for (const sentence of full.split(/(?<=[.!?])\s+/)) {
+    const next = head ? `${head} ${sentence}` : sentence
+    if (next.length > DESCRIPTION_CHARS) break
+    head = next
+  }
+  if (head) return { full, head }
+  const cut = full.slice(0, DESCRIPTION_CHARS)
+  return { full, head: `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : DESCRIPTION_CHARS)}…` }
+}
+
+/** A description in whole sentences, wrapped; a long one shows its opening and the rest behind "More". */
 function Description({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
-  const long = text.length > 150
+  const { full, head } = describe(text)
+  const long = head !== full
   return (
     <p className="text-xs text-muted-foreground">
-      <span className={cn(long && !open && 'line-clamp-2')}>{text}</span>
+      <span>{open ? full : head}</span>
       {long && (
-        <button type="button" className="rounded text-xs text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="ml-1 rounded text-xs text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Less' : 'More'}
         </button>
       )}
@@ -403,8 +427,8 @@ function Field({ host, control, id, value, draft, setDraft, commit, save, busy }
       return (
         <Textarea
           aria-label={label}
-          className={control.kind === 'json' ? 'font-mono text-xs' : ''}
-          rows={Math.min(8, Math.max(2, draft.split('\n').length))}
+          className={cn('min-h-0', control.kind === 'json' ? 'font-mono text-xs' : '')}
+          rows={Math.min(8, Math.max(1, draft.split('\n').length))}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => void commit(draft)}

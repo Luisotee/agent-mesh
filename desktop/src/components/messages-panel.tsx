@@ -10,9 +10,13 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { MESSAGE_LABEL } from '@/derive'
 import { AgentPhase, AgentRole, MessageType, type Message } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
+import { familiesOf, modelChoices, modelLabel, refusal } from '@/models'
+import { useModelsRead } from './model-menu'
 import { Markdown } from './markdown'
 
 const LONG = 700
+/** The pick that keeps the plan's own model for the execution (no model named). */
+const KEEP_MODEL = '@keep'
 /** What a collapsed card draws of its body: a preview, not the whole report (Streamdown parses what it renders). */
 const PREVIEW = 1200
 /** The preview, cut on a whole character: `slice` counts UTF-16 units and could end on half an emoji. */
@@ -102,6 +106,11 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
   // Another host's agent cannot change CLI (the host refuses it).
   const others = planner && !planner.remoteId ? cliKinds(settings, installed).filter((k) => k !== planner.kind) : []
   const [kind, setKind] = useState('')
+  // A plan with no execution tier set is refused until the user says what carries it out: the choice shows here, by Approve.
+  const [needsPick, setNeedsPick] = useState(false)
+  const [exec, setExec] = useState('')
+  const { listed, load } = useModelsRead(host, planner?.kind)
+  const execModels = needsPick && planner ? modelChoices(settings, planner.kind, familiesOf(listed, planner.kind)) : []
   async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
@@ -110,7 +119,12 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
       await call()
       setText('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const why = refusal(e)
+      if (planner && /execution tier/.test(why)) {
+        setNeedsPick(true)
+        setError('This plan has no execution tier set: choose what carries it out, then approve.')
+        load()
+      } else setError(why)
     } finally {
       setBusy(false)
     }
@@ -131,10 +145,10 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
         onValueChange={setText}
         placeholder={isPlan ? 'What should change? (to approve, no text needed)' : 'Answer for the agent'}
       />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {isPlan && (
           // Typed changes are not an approval: send them with Request changes, or clear the box to approve.
-          <Button disabled={busy || !!text.trim()} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind) : answer(host.client, author, 'approved')))}>
+          <Button disabled={busy || !!text.trim() || (needsPick && !exec)} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind, !needsPick ? {} : exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : answer(host.client, author, 'approved')))}>
             Approve
           </Button>
         )}
@@ -148,10 +162,19 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
             ))}
           </Select>
         )}
+        {planner && needsPick && (
+          <Select aria-label="Carried out on" title="The model that carries out the plan" className="w-auto" disabled={busy} value={exec} onChange={(e) => setExec(e.target.value)}>
+            <option value="">Carry it out on…</option>
+            <option value={KEEP_MODEL}>Its planning model</option>
+            {execModels.map((m) => (
+              <option key={m} value={m}>{modelLabel(m)}</option>
+            ))}
+          </Select>
+        )}
         <Button type="submit" variant={isPlan ? 'secondary' : 'default'} disabled={busy || !text.trim()}>
           {isPlan ? 'Request changes' : 'Send answer'}
         </Button>
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}
       </div>
     </form>
   )

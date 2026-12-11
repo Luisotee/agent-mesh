@@ -164,7 +164,7 @@ function Row({ host, row, current }: { host: HostRuntime; row: PipelineRow; curr
           <span aria-hidden className={cn('shrink-0 text-[10px]', tone.text)}>●</span>
           <span data-stage={row.tone} className={cn('shrink-0 text-xs font-semibold', tone.text)}>{row.word}</span>
         </span>
-        <Track row={row} />
+        {row.kind === 'change' && <Track row={row} />}
         {row.doing && <span className="truncate text-xs text-muted-foreground" title={row.doing}>{row.doing}</span>}
         <RowTodo host={host} row={row} />
         {agent && (
