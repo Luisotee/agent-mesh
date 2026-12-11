@@ -25,10 +25,16 @@ import (
 // holder that is done must not leave its tabs behind for the next holder (or the user) to trip over. When an
 // agent's launch first loads an exclusive server, the daemon records the tabs already open (the user's, and any
 // earlier holder's that are still there), and when the agent retires or its process exits it closes the tabs
-// opened since. Tabs are identified only by index and URL (all the shared server reports), matched as a multiset
-// against the baseline; a tab the user opens by hand during a hold has no baseline match and is closed too, which
-// is why PROTOCOL.md tells an agent to close its own tabs before it reports done. No baseline, no closing: a
-// failed list at acquisition records nothing rather than risk closing the user's tabs.
+// opened since. A recorded baseline keeps the server's lease held (exclusiveHolders in lean.go) until that
+// cleanup forgets it, so the next holder cannot baseline over the old holder's leftover tabs; a cleanup that
+// fails keeps its baseline and a background sweep (browserTabsLoop) retries it. Tabs are identified only by
+// index and URL (all the shared server reports), matched as a multiset against the baseline, and a tab open at
+// the recording is never closed for having been navigated elsewhere; a tab the user opens by hand during a hold
+// has no baseline match and is closed too, which is why PROTOCOL.md tells an agent to close its own tabs before
+// it reports done. No baseline, no closing: a failed list at acquisition records nothing rather than risk
+// closing the user's tabs, and neither does a launch that does not load the server (one another agent holds it,
+// or `heldUnnamed` left it out of its MCP file). The daemon's sessions see a holder's tabs only when the server
+// shares one browser context across sessions (`--shared-browser-context`, not `--isolated`).
 
 // browserBaseline is what one exclusive server held at an agent's first launch with it: its url and the tab urls
 // then open, in order.
@@ -56,20 +62,32 @@ func (d *Daemon) browserBaselines(r store.Reader, agentID string) map[string]bro
 }
 
 func (d *Daemon) putBrowserBaselines(ctx context.Context, agentID string, m map[string]browserBaseline) {
+	// A caller that gave up (a timed-out cleanup, a cancelled launch) must not lose the write with its context:
+	// a forgotten cleanup leaves the lease held by a baseline nobody closes.
+	ctx = context.WithoutCancel(ctx)
 	raw := ""
 	if len(m) > 0 {
 		if b, err := json.Marshal(m); err == nil {
 			raw = string(b)
 		}
 	}
-	_ = d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		return tx.PutMeta(browserMetaKey(agentID), raw)
-	})
+	}); err != nil {
+		d.log.Warn("recording browser tab baselines", "agent", agentID, "error", err)
+	}
 }
 
-// noteBrowserHold records, for each exclusive server a launch loads that this agent has no baseline for yet, the
-// tabs open now, before the agent opens any. Best effort: a launch is never failed (or delayed past one short
-// call) for the shared browser's sake, and a server that does not answer `browser_tabs` records nothing.
+// forgetBrowserBaselines drops an agent's baselines without closing anything: a launch abandoned before the
+// agent ever held the browser leaves no lease behind.
+func (d *Daemon) forgetBrowserBaselines(ctx context.Context, agentID string) {
+	d.putBrowserBaselines(ctx, agentID, nil)
+}
+
+// noteBrowserHold records, for each exclusive server a launch loads, that no other live agent holds, and that
+// this agent has no baseline for yet, the tabs open now, before the agent opens any. Best effort: a launch is
+// never failed (or delayed past one short call) for the shared browser's sake, and a server that does not
+// answer `browser_tabs` records nothing.
 func (d *Daemon) noteBrowserHold(ctx context.Context, a *v1.Agent) {
 	if !mcpAgentKind(a.Kind) {
 		return
@@ -94,10 +112,33 @@ func (d *Daemon) noteBrowserHold(ctx context.Context, a *v1.Agent) {
 		return
 	}
 	slices.Sort(targets)
+	// Only a server this launch actually loads gets a baseline: one `heldUnnamed` left out of its MCP file, or
+	// one another live agent holds (its tabs are that holder's, and this agent's later cleanup would close
+	// them under it), is skipped. A second agy agent sharing the unholdable global server is the same case.
+	held, err := d.heldUnnamed(r, a, env)
+	if err != nil {
+		return
+	}
+	holders, err := d.exclusiveHolders(r, a.Id)
+	if err != nil {
+		return
+	}
+	targets = slices.DeleteFunc(targets, func(n string) bool {
+		_, heldOut := held[n]
+		_, heldByOther := holders[n]
+		return heldOut || heldByOther
+	})
+	if len(targets) == 0 {
+		return
+	}
 	mode, _, _, err := d.mcpLoad(r, a, env, nil)
 	if err != nil {
 		return // the mode says which config's url the launch reaches; without it, no baseline rather than a wrong one
 	}
+	// Locked with the cleanups: the read-modify-write must not resurrect a baseline a concurrent cleanup just
+	// forgot, and a cleanup finishing first must be visible here (its tabs gone from the list).
+	browserTabsMu.Lock()
+	defer browserTabsMu.Unlock()
 	base := d.browserBaselines(r, a.Id)
 	changed := false
 	for _, name := range targets {
@@ -153,6 +194,12 @@ func (d *Daemon) exclusiveServerURL(r store.Reader, a *v1.Agent, env map[string]
 	ownURL := func() string {
 		switch a.Kind {
 		case opencode.Kind:
+			if opencode.RepoDisabledMCPServers(repoDir)[name] {
+				return "" // the repo's layer wins over the user's, switched off included
+			}
+			if u := expandEnvVars(opencode.RepoMCPServers(repoDir)[name], env); u != "" {
+				return u
+			}
 			if u := expandEnvVars(opencode.UserMCPServers(env)[name], env); u != "" {
 				return u
 			}
@@ -227,7 +274,7 @@ func (d *Daemon) closeAgentBrowserTabs(ctx context.Context, agentID string) {
 	if len(base) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	work, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	agentName := agentID
 	if a, err := r.GetAgent(agentID); err == nil {
@@ -239,8 +286,16 @@ func (d *Daemon) closeAgentBrowserTabs(ctx context.Context, agentID string) {
 	}
 	slices.Sort(names)
 	for _, name := range names {
+		if d.browserHeldByLiveOther(r, name, agentID) {
+			// A live agent took the browser through a config this daemon cannot cut (an `inherit` launch, an
+			// agy global config) while the old hold was ending: its tabs are beyond this baseline too, and
+			// closing them would close the live holder's. The baseline stays; the sweep retries once that
+			// agent is stopped as well.
+			d.log.Info("leaving browser tabs while another live agent holds the server", "agent", agentName, "server", name)
+			continue
+		}
 		b := base[name]
-		closed, err := closeTabsBeyond(ctx, b)
+		closed, err := closeTabsBeyond(work, b)
 		if err != nil {
 			d.log.Warn("some browser tabs of an agent were left open", "agent", agentName, "server", name, "error", err)
 			continue
@@ -253,13 +308,90 @@ func (d *Daemon) closeAgentBrowserTabs(ctx context.Context, agentID string) {
 	d.putBrowserBaselines(ctx, agentID, base)
 }
 
-// closeTabsBeyond closes every tab whose url is not accounted for by the baseline (first matches kept, so a tab
-// opened to a baseline url is closed), highest index first.
+// browserHeldByLiveOther reports whether a live agent other than exceptID currently holds the named server it
+// actually loads: named or `mcp_all`, or loaded unnamed and not cut from its MCP file (`heldUnnamed` names are
+// left out). On any doubt it answers true, so a cleanup is skipped and the sweep retries it later.
+func (d *Daemon) browserHeldByLiveOther(r store.Reader, name, exceptID string) bool {
+	all, err := r.AllAgents()
+	if err != nil {
+		return true
+	}
+	for _, o := range all {
+		if o.Id == exceptID || !hasProcess(o) {
+			continue
+		}
+		if slices.Contains(o.Mcp, name) || everyServer(o.McpAll, o.McpConnectors) {
+			return true
+		}
+		if !mcpAgentKind(o.Kind) {
+			continue
+		}
+		env := d.agentEnv(o, "")
+		loaded, err := d.actualLoadedNames(r, o, env, nil)
+		if err != nil || !slices.Contains(loaded, name) {
+			if err != nil {
+				return true
+			}
+			continue
+		}
+		held, err := d.heldUnnamed(r, o, env)
+		if err != nil {
+			return true
+		}
+		if held[name] == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// browserTabsEvery is how often a failed tab cleanup is retried: the retire or exit that failed it ran once,
+// so without this its baseline (and the lease it keeps held) would wait for the next retire, archive or boot.
+const browserTabsEvery = time.Minute
+
+func (d *Daemon) browserTabsLoop(ctx context.Context) {
+	d.sweepBrowserTabs(ctx)
+	t := time.NewTicker(browserTabsEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			d.sweepBrowserTabs(ctx)
+		}
+	}
+}
+
+// sweepBrowserTabs retries the cleanup of every stopped agent whose baseline is still recorded. An agent with
+// a process (or a reopen pending: hasProcess counts it) keeps its baseline untouched.
+func (d *Daemon) sweepBrowserTabs(ctx context.Context) {
+	r := d.store.Read(ctx)
+	all, err := r.ListAgents("")
+	if err != nil {
+		d.log.Warn("browser tabs: list agents", "error", err)
+		return
+	}
+	for _, a := range all {
+		if hasProcess(a) {
+			continue
+		}
+		if len(d.browserBaselines(r, a.Id)) > 0 {
+			d.closeAgentBrowserTabs(ctx, a.Id)
+		}
+	}
+}
+
+// closeTabsBeyond closes every tab beyond the baseline whose url is not accounted for by it (first matches
+// kept, so a tab opened to a baseline url is closed), highest index first. A tab at a baseline position is
+// never closed for its url alone: the agent may have navigated the user's tab elsewhere, and what it replaced
+// is already gone, but closing the user's page outright would only add loss.
 func closeTabsBeyond(ctx context.Context, b browserBaseline) (int, error) {
 	c, err := newTabClient(ctx, b.URL)
 	if err != nil {
 		return 0, err
 	}
+	defer c.end(ctx)
 	tabs, err := c.list(ctx)
 	if err != nil {
 		return 0, err
@@ -273,6 +405,9 @@ func closeTabsBeyond(ctx context.Context, b browserBaseline) (int, error) {
 		if have[u] > 0 {
 			have[u]--
 			continue
+		}
+		if i < len(b.Tabs) {
+			continue // a baseline tab, navigated to a url the baseline never held
 		}
 		excess = append(excess, i)
 	}
@@ -306,6 +441,7 @@ func listBrowserTabs(ctx context.Context, url string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer c.end(ctx)
 	return c.list(ctx)
 }
 
@@ -354,6 +490,26 @@ func (c *tabClient) list(ctx context.Context) ([]string, error) {
 func (c *tabClient) close(ctx context.Context, index int) error {
 	_, err := c.callTool(ctx, 3, map[string]any{"action": "close", "index": index})
 	return err
+}
+
+// end terminates the MCP session with DELETE when the server gave this client one, so a baseline list or a
+// cleanup leaves no session (and, on an `--isolated` server, no per-session browser) behind. Best effort: a
+// server that refuses it is left to expire its own sessions.
+func (c *tabClient) end(ctx context.Context) {
+	if c.sid == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.url, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Mcp-Session-Id", c.sid)
+	if resp, err := c.hc.Do(req); err == nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+	}
 }
 
 func (c *tabClient) callTool(ctx context.Context, id int, args map[string]any) (string, error) {

@@ -42,10 +42,12 @@ func repoMCPFiles(dir string) []string {
 }
 
 // mcpEntriesInFiles reads the `mcp` map of each file that parses: name to its remote url ("" for a local server).
-// An entry switched off (`"enabled": false`) loads nothing and is left out. An unreadable file is skipped: it is the
-// user's, OpenCode reports it, and the servers it names are left alone.
+// The first file naming a server wins, switched off (`"enabled": false`) included: a name whose winning entry is
+// off loads nothing and blocks a later file's entry. An unreadable file is skipped: it is the user's, OpenCode
+// reports it, and the servers it names are left alone.
 func mcpEntriesInFiles(files []string) map[string]string {
 	entries := map[string]string{}
+	seen := map[string]bool{}
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -61,12 +63,14 @@ func mcpEntriesInFiles(files []string) map[string]string {
 			continue
 		}
 		for name, e := range doc.MCP {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
 			if e.Enabled != nil && !*e.Enabled {
 				continue
 			}
-			if _, ok := entries[name]; !ok {
-				entries[name] = e.URL
-			}
+			entries[name] = e.URL
 		}
 	}
 	return entries
@@ -84,6 +88,43 @@ func (a *Adapter) userMCPServers(env map[string]string) map[string]string {
 // RepoMCPServers are the enabled MCP servers a repo's own `opencode.json(c)` declares, name to remote url.
 func RepoMCPServers(dir string) map[string]string {
 	return mcpEntriesInFiles(repoMCPFiles(dir))
+}
+
+// RepoDisabledMCPServers are the MCP server names a repo's own `opencode.json(c)` switches off
+// (`"enabled": false` in the first file naming the name). OpenCode merges config layers per name with the
+// repo's over the user's, so a repo-disabled name loads nothing whatever the user's config enables.
+func RepoDisabledMCPServers(dir string) map[string]bool {
+	return mcpDisabledInFiles(repoMCPFiles(dir))
+}
+
+// mcpDisabledInFiles is mcpEntriesInFiles' switched-off names: the first file naming a name wins.
+func mcpDisabledInFiles(files []string) map[string]bool {
+	off := map[string]bool{}
+	seen := map[string]bool{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			MCP map[string]struct {
+				Enabled *bool `json:"enabled"`
+			} `json:"mcp"`
+		}
+		if json.Unmarshal(stripJSONC(b), &doc) != nil {
+			continue
+		}
+		for name, e := range doc.MCP {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if e.Enabled != nil && !*e.Enabled {
+				off[name] = true
+			}
+		}
+	}
+	return off
 }
 
 // userMCPNames are the MCP server names the user's own OpenCode config declares (`~/.config/opencode` and

@@ -571,6 +571,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
 	d.goBG(func() { d.outboxLoop(ctx) })          // messages kept for a paired host that did not answer (outbox.go)
 	d.goBG(func() { d.guestReaperLoop(ctx) })     // guest runs nobody leads any more (guest_reaper.go)
+	d.goBG(func() { d.browserTabsLoop(ctx) })     // retrying a failed shared-browser tab cleanup, which holds its lease meanwhile (browsertabs.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
 	d.goBG(func() { d.updateLoop(ctx) })          // GitHub releases and the quiet-hour self-update (update.go)
 	if d.rt.cfg.SeedOpenCodeDeps {
@@ -1603,6 +1604,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	mu.Lock()
 	defer mu.Unlock()
 	cleanup := func() {
+		d.forgetBrowserBaselines(context.Background(), agent.Id) // a launch abandoned before it held the browser records no tabs
 		_, _ = git(context.Background(), top, "worktree", "remove", "--force", worktree)
 		_, _ = git(context.Background(), top, "branch", "-D", branch)
 		// The lean launch's MCP file (planLaunch writes it) may hold servers' secrets.
@@ -1948,6 +1950,9 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 			}
 		}
 		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, toldKey(a.Id)); err != nil {
+			return err
+		}
+		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, browserMetaKey(a.Id)); err != nil {
 			return err
 		}
 		return tx.DeleteAgent(a.Id)

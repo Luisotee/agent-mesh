@@ -547,17 +547,28 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 		}
 	}
 	if a.Kind == opencode.Kind {
+		// OpenCode merges its config layers per server name, the repo's over the user's: a name the repo's
+		// `opencode.json` switches off loads nothing even when the user's config enables it.
+		repoDisabled := opencode.RepoDisabledMCPServers(repoDir)
 		if mode == claude.MCPInherit {
 			if !d.opencodeLeanOn(r) {
-				add(opencode.UserMCPServers(env))
+				for n := range opencode.UserMCPServers(env) {
+					if !repoDisabled[n] {
+						set[n] = true
+					}
+				}
 			}
-			add(opencode.RepoMCPServers(repoDir))
 		} else {
 			for _, n := range loaded {
 				set[n] = true
 			}
-			add(opencode.RepoMCPServers(repoDir))
 		}
+		for _, n := range loaded {
+			if repoDisabled[n] {
+				delete(set, n)
+			}
+		}
+		add(opencode.RepoMCPServers(repoDir))
 	} else { // agy
 		if mode != claude.MCPInherit {
 			// The policy file's servers load beside agy's own configs (it cannot cut the global ones).
@@ -576,10 +587,12 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 	return names, nil
 }
 
-// exclusiveHolders maps each currently held exclusive MCP server name to a live agent (not skipID) holding it: one
-// that named it (`mcp`, `mcp_all`), or whose launch loads it unnamed (a server of its repo under `claude.mcp` `repo`,
-// everything under `inherit` or with `claude.lean` off; an OpenCode or agy agent's own config counts where it
-// loads, see actualLoadedNames). Must be called inside a store transaction when enforcing mutual exclusion.
+// exclusiveHolders maps each currently held exclusive MCP server name to an agent (not skipID) holding it: a live
+// one that named it (`mcp`, `mcp_all`), or whose launch loads it unnamed (a server of its repo under `claude.mcp`
+// `repo`, everything under `inherit` or with `claude.lean` off; an OpenCode or agy agent's own config counts where
+// it loads, see actualLoadedNames), or a stopped one whose recorded browser tabs are not yet cleaned up (its
+// baseline in `browsertabs.go` keeps the lease until the cleanup forgets it, so the next holder cannot baseline
+// over its leftover tabs). Must be called inside a store transaction when enforcing mutual exclusion.
 func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1.Agent, error) {
 	exclSet, err := d.exclusiveSet(r)
 	if err != nil || len(exclSet) == 0 {
@@ -597,7 +610,15 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		}
 	}
 	for _, other := range all {
-		if other.Id == skipID || !hasProcess(other) {
+		if other.Id == skipID {
+			continue
+		}
+		for n := range d.browserBaselines(r, other.Id) {
+			if exclSet[n] {
+				hold(n, other)
+			}
+		}
+		if !hasProcess(other) {
 			continue
 		}
 		if other.McpAll || len(other.McpConnectors) > 0 {
@@ -779,6 +800,10 @@ func (d *Daemon) checkMCPLease(r store.Reader, names []string, skipID string, vi
 	for _, n := range dedupe(names) {
 		if holder, ok := holders[n]; ok {
 			if label := holderLabel(holder, viewerRun(viewer)); label != "" {
+				if holder.Kind == agy.Kind && hasProcess(holder) && !slices.Contains(holder.Mcp, n) && !everyServer(holder.McpAll, holder.McpConnectors) {
+					return failedPrecondition("%s is one shared server, so one agent at a time holds it: %s does (its global agy config loads it in every launch, unnamed; `mesh retire %s` once it is done, or run without %s)",
+						n, label, holder.Name, n)
+				}
 				return failedPrecondition("%s is one shared server, so one agent at a time holds it: %s does (`mesh retire %s` once it is done, or run without %s)",
 					n, label, holder.Name, n)
 			}
