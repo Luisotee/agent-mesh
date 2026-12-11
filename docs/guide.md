@@ -113,7 +113,7 @@ The agent runs in a folder of the daemon's own whose `AGENTS.md` and `CLAUDE.md`
 npx @opencode/browse install --agent none
 ```
 
-It installs `~/.local/bin/browse`, opens the Web Store page for the extension and pairs it (or prints a code when there is no display: enter it in the extension's Options). From WSL run it in WSL with Windows Chrome. `browse status` shows the pairing. The server updates itself hourly by default; `OPENCODE_BROWSER_AUTO_UPDATE=notify` (or `off`) turns that down. On native Windows with Smart App Control enforced the unsigned `browse.exe` is blocked: the docs name that, and agy's own `/browser` is the fallback there.
+It installs `~/.local/bin/browse`, opens the Web Store page for the extension and pairs it (or prints a code when there is no display: enter it in the extension's Options). From WSL run it in WSL with Windows Chrome. `browse status` shows the pairing. On Debian/Ubuntu don't delete `/usr/bin/browse` if the installer suggests it: that file belongs to xdg-utils (it's a symlink to xdg-open), and the agent never uses it — the daemon looks in `~/.local/bin` first and skips anything that resolves to xdg-open. The server updates itself hourly by default; `OPENCODE_BROWSER_AUTO_UPDATE=notify` (or `off`) turns that down. On native Windows with Smart App Control enforced the unsigned `browse.exe` is blocked: the docs name that, and agy's own `/browser` is the fallback there.
 
 Several agents share one relay: each opens its own background tabs in collapsed groups, and your tabs stay untouched unless you lend one with the toolbar button. What it means for safety:
 

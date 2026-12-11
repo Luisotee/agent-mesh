@@ -39,10 +39,12 @@ func browserWanted(kind string, role v1.AgentRole, args []string) bool {
 	return false
 }
 
-// stripChrome drops the mesh `--chrome` flag from agy and OpenCode args before argv (neither CLI has it).
-// Read-only roles are stripped too, so the flag never reaches a CLI that would refuse it.
-func stripChrome(kind string, args []string) []string {
-	if kind != "agy" && kind != "opencode" {
+// stripChrome drops the mesh `--chrome` flag before argv. agy and OpenCode have no such flag, so it is always
+// dropped for them; for any other CLI it is dropped when the role is read-only (a Claude asker or reviewer must not
+// drive the user's browser either). Read-only roles are stripped too, so the flag never reaches a CLI that would
+// refuse it.
+func stripChrome(kind string, role v1.AgentRole, args []string) []string {
+	if kind != "agy" && kind != "opencode" && !adapter.ReadOnly(role) {
 		return args
 	}
 	out := make([]string, 0, len(args))
@@ -66,22 +68,63 @@ func (d *Daemon) browserArgv(r store.Reader) []string {
 	return []string{"browse", "mcp"}
 }
 
-// resolveBrowser finds the browser MCP binary: argv[0] on the agent's PATH, then ~/.local/bin (where
-// `browse install` puts it), then the daemon's own PATH.
-func resolveBrowser(env map[string]string, argv0 string) (string, bool) {
-	if p, ok := lookPath(argv0, env["PATH"]); ok {
-		return p, true
+// defaultBrowse is whether argv[0] names the browse server's own binary rather than a custom `browser.mcp`: only
+// then do the ~/.local/bin-first order and the xdg-open guard apply.
+func defaultBrowse(argv0 string) bool {
+	base := filepath.Base(argv0)
+	return base == "browse" || base == "browse.exe"
+}
+
+// isXdgOpen is whether path resolves to xdg-open: on Debian/Ubuntu /usr/bin/browse is xdg-utils' symlink to
+// xdg-open, which must never become an agent's MCP server (it would run `xdg-open mcp`).
+func isXdgOpen(path string) bool {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
 	}
+	return filepath.Base(resolved) == "xdg-open"
+}
+
+// resolveBrowser finds the browser MCP binary. For the default browse, ~/.local/bin (where `browse install` puts it)
+// comes before the agent's PATH, since on Debian/Ubuntu /usr/bin/browse is xdg-utils' symlink to xdg-open, and a
+// candidate that resolves to xdg-open is never accepted (treated as not installed). A custom `browser.mcp` keeps
+// the old order (the agent's PATH, then ~/.local/bin), then the daemon's own PATH.
+func resolveBrowser(env map[string]string, argv0 string) (string, bool) {
 	home := env["HOME"]
 	if home == "" {
 		home, _ = os.UserHomeDir()
 	}
+	localBin := ""
 	if home != "" {
-		if p, ok := lookPath(argv0, filepath.Join(home, ".local", "bin")); ok {
+		localBin = filepath.Join(home, ".local", "bin")
+	}
+	var dirs []string
+	if defaultBrowse(argv0) {
+		if localBin != "" {
+			dirs = append(dirs, localBin)
+		}
+		dirs = append(dirs, filepath.SplitList(env["PATH"])...)
+	} else {
+		dirs = append(dirs, filepath.SplitList(env["PATH"])...)
+		if localBin != "" {
+			dirs = append(dirs, localBin)
+		}
+	}
+	for _, dir := range dirs {
+		if dir == "" {
+			continue
+		}
+		if p, ok := lookPath(argv0, dir); ok {
+			if defaultBrowse(argv0) && isXdgOpen(p) {
+				continue
+			}
 			return p, true
 		}
 	}
 	if p, err := exec.LookPath(argv0); err == nil && p != "" {
+		if defaultBrowse(argv0) && isXdgOpen(p) {
+			return "", false
+		}
 		return p, true
 	}
 	return "", false
@@ -92,7 +135,7 @@ func resolveBrowser(env map[string]string, argv0 string) (string, bool) {
 // adapter's `added_mcp_servers`. Claude and Copilot are untouched. A missing binary means no server (the third
 // result): the agent starts anyway and is told how to install it.
 func (d *Daemon) browserLaunch(r store.Reader, kind string, role v1.AgentRole, args []string, env map[string]string) (filtered []string, added []byte, missing bool) {
-	filtered = stripChrome(kind, args)
+	filtered = stripChrome(kind, role, args)
 	if !browserWanted(kind, role, args) {
 		return filtered, nil, false
 	}

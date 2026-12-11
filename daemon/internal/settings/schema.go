@@ -530,7 +530,7 @@ func DefaultLeaves() []Leaf {
 			}})
 	}
 	ls = append(ls, Leaf{Key: "browser.mcp", Label: "Browser MCP server", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"browse", "mcp"},
-		Summary: "the argv of the user's browser MCP server for `--chrome` on agy and opencode (argv[0] resolved on the agent's PATH, then ~/.local/bin). The daemon strips `--chrome` and adds this as the `browser` server; when the binary is missing the agent starts without browser tools and is told how to install it"})
+		Summary: "the argv of the user's browser MCP server for `--chrome` on agy and opencode (argv[0] resolved in ~/.local/bin first, then on the agent's PATH; a candidate that resolves to xdg-open is never accepted). The daemon strips `--chrome` and adds this as the `browser` server; when the binary is missing the agent starts without browser tools and is told how to install it"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
