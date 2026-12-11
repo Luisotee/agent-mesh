@@ -231,6 +231,9 @@ func run(status, conclusion string) map[string]any {
 func TestAWorkersBranchAndReportedPRsAreListedWithStateAndChecks(t *testing.T) {
 	t.Parallel()
 	w := startPR(t)
+	// No review rounds here: a done naming a PR with no round asked would be refused, and the recording
+	// this test reads is the listing's, not the footer's.
+	w.edit("a-w1", func(a *v1.Agent) { a.ReviewBy = "none" })
 	// PR 12 is the branch's (failing check, draft); PR 3 was opened from the same branch name before the base
 	// moved, so its head is on the base: not this worker's.
 	w.setList(
@@ -608,6 +611,7 @@ func TestAReadUnderWayIsNotNoPR(t *testing.T) {
 func TestAReportBeforeANewTaskNamesNoPRsOfThisOne(t *testing.T) {
 	t.Parallel()
 	w := startPR(t)
+	w.edit("a-w1", func(a *v1.Agent) { a.ReviewBy = "none" }) // no round refusal: the done must land to record its PR
 	asWorker, asRoot := w.as(w.workTok), w.as(w.rootTok)
 	w.views["https://github.com/other/lib/pull/9"] = map[string]any{"number": 9, "url": "https://github.com/other/lib/pull/9",
 		"state": "MERGED", "isDraft": false, "headRefOid": "deadbeef", "statusCheckRollup": []any{}}

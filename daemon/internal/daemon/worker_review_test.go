@@ -78,6 +78,15 @@ func (a *authorWorld) doneBody(t *testing.T) string {
 	return body
 }
 
+// tryDone sends the worker's `done` to its parent and returns the send's error instead of failing on it:
+// a `done` naming its own PR with no round asked is now refused, and a test of that wants the error.
+func (a *authorWorld) tryDone(t *testing.T, body string) error {
+	t.Helper()
+	readInbox(t, a.asWorker)
+	_, err := a.asWorker.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{To: "parent", Type: v1.MessageType_MESSAGE_TYPE_DONE, Body: body}))
+	return err
+}
+
 // infoTo is the newest `[mesh reviews]` info the daemon sent an agent.
 func (a *authorWorld) infoTo(t *testing.T, id string) string {
 	t.Helper()
@@ -219,15 +228,15 @@ func TestAWorkersDoneCarriesItsRoundsAndVerdictsAndTheRootsVerdictStands(t *test
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
-	// A done naming the PR before any round: the footer says no round was asked.
+	// A done naming the PR before any round is refused instead of sent: the parent reads nothing, and the
+	// refusal carries the command to ask the round (the worker's own to ask, review.by worker).
 	a.commit(t)
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+a.pr.url()+" opened")
-	if got := a.doneBody(t); !strings.Contains(got, "[mesh reviews] PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-		t.Errorf("done without a round: %q", got)
+	if err := a.tryDone(t, "PR "+a.pr.url()+" opened"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "PR #7") || !strings.Contains(err.Error(), "no review round was asked") || !strings.Contains(err.Error(), "mesh ask --review") {
+		t.Errorf("done without a round: %v", err)
 	}
-	// The worker is told too, with the command: the round is its own to ask (review.by worker), not its parent's.
-	if got := a.infoTo(t, a.worker.Id); !strings.Contains(got, "you asked no review round on it") || !strings.Contains(got, "mesh ask --review") {
-		t.Errorf("the worker's notice after a done without a round: %q", got)
+	if got := a.doneBody(t); got != "" {
+		t.Errorf("a bounced done reached the parent: %q", got)
 	}
 	// A done with no PR link gets no footer.
 	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "nothing to show")
@@ -521,9 +530,10 @@ func TestTheFooterNamesWhoAskedTheRoundsOfAPRTheWorkerDidNot(t *testing.T) {
 	if !strings.Contains(got, a.worker.Name+" asked no review round itself; rounds of it were asked by "+a.lead.Name) {
 		t.Errorf("rounds the root asked: %s", got)
 	}
-	// A round the root asked is not the worker's to repeat: it gets no notice to ask one.
-	if got := a.infoTo(t, a.worker.Id); got != "" {
-		t.Errorf("a notice to the worker though the root asked the round: %q", got)
+	// A round the root asked is not the worker's to repeat, but its own round is still its to ask: the done
+	// goes through with the footer and the worker is nudged with the command, not bounced.
+	if got := a.infoTo(t, a.worker.Id); !strings.Contains(got, "you asked no review round on it") || !strings.Contains(got, "mesh ask --review") {
+		t.Errorf("the worker's notice though the root asked the round: %q", got)
 	}
 	// An older PR of a reused worker is recorded; the done names a new one with no round on it at all.
 	err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
@@ -532,9 +542,10 @@ func TestTheFooterNamesWhoAskedTheRoundsOfAPRTheWorkerDidNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+strings.TrimSuffix(a.pr.url(), "7")+"8 opened")
-	if got := a.doneBody(t); !strings.Contains(got, "PR #8: NEEDS YOU: "+a.worker.Name+" asked no review round: ask it why") {
-		t.Errorf("a new PR beside a stale recorded one: %s", got)
+	// A new PR with no round at all bounces the done (the stale recorded one hides nothing).
+	if err := a.tryDone(t, "PR "+strings.TrimSuffix(a.pr.url(), "7")+"8 opened"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "PR #8") || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Errorf("a new PR beside a stale recorded one: %v", err)
 	}
 }
 
@@ -557,22 +568,23 @@ func TestTheFooterTellsTheWorkersOwnPRByItsHeadBranch(t *testing.T) {
 	}
 	record(9, base+"9", "someone-elses-branch")
 	record(7, a.pr.url(), a.worker.Branch)
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "built on "+base+"9, PR "+a.pr.url()+" opened")
-	got := a.doneBody(t)
-	if !strings.Contains(got, "PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") || strings.Contains(got, "PR #9") {
-		t.Errorf("a foreign PR named first:\n%s", got)
+	// The worker's own PR (by its recorded head branch) with no round bounces the done; the foreign PR named
+	// first is no part of the refusal. (The footer line for it surfaces once a round exists.)
+	if err := a.tryDone(t, "built on "+base+"9, PR "+a.pr.url()+" opened"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#7") || strings.Contains(err.Error(), "#9") {
+		t.Errorf("a foreign PR named first: %v", err)
 	}
 	// A link a done once named, recorded before GitHub gave its head branch, is not taken for the worker's own.
 	record(5, base+"5", "")
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "also "+base+"5 and "+a.pr.url())
-	if got := a.doneBody(t); !strings.Contains(got, "PR #7: ") || strings.Contains(got, "PR #5") {
-		t.Errorf("an old link with no head branch:\n%s", got)
+	if err := a.tryDone(t, "also "+base+"5 and "+a.pr.url()); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#7") || strings.Contains(err.Error(), "#5") {
+		t.Errorf("an old link with no head branch: %v", err)
 	}
-	// Only another branch's PR named: no line for it, though the branch has commits and the link is the first; the
-	// worker's own open PR with no round is still not settled, and says so (an unknown is not a pass).
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "see "+base+"9")
-	if got := a.doneBody(t); strings.Contains(got, "PR #9") || !strings.Contains(got, "PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-		t.Errorf("a foreign PR only:\n%s", got)
+	// Only another branch's PR named: no refusal for it, though the branch has commits and the link is the
+	// first; the worker's own open PR with no round still bounces it (an unknown is not a pass).
+	if err := a.tryDone(t, "see "+base+"9"); code(err) != connect.CodeFailedPrecondition ||
+		strings.Contains(err.Error(), "#9") || !strings.Contains(err.Error(), "#7") {
+		t.Errorf("a foreign PR only: %v", err)
 	}
 }
 
@@ -595,14 +607,15 @@ func TestTheFooterTellsAPRFromAnotherBranchOfTheRunByItsWorktree(t *testing.T) {
 		}
 	}
 	record(8, extra)
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "done: PR "+base+"8")
-	if got := a.doneBody(t); !strings.Contains(got, "PR #8: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-		t.Errorf("a PR from a branch of its run in a linked worktree:\n%s", got)
+	if err := a.tryDone(t, "done: PR "+base+"8"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#8") || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Errorf("a PR from a branch of its run in a linked worktree: %v", err)
 	}
 	record(9, "mesh/other-run/extra")
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "also "+base+"9")
-	if got := a.doneBody(t); strings.Contains(got, "PR #9") {
-		t.Errorf("a PR from a branch of another run:\n%s", got)
+	// The other run's PR is not its own: no refusal names it (the refusal still names its own PR #8, open
+	// with no round, which the open-PR pass adds though this done does not name it).
+	if err := a.tryDone(t, "also "+base+"9"); code(err) != connect.CodeFailedPrecondition || strings.Contains(err.Error(), "#9") {
+		t.Errorf("a PR from a branch of another run: %v", err)
 	}
 }
 
@@ -696,7 +709,7 @@ func TestTwoRoundsAskedAtOnceDoNotBothPassTheCeiling(t *testing.T) {
 	}
 }
 
-// A done of a worker with no commits that names a PR names somebody else's: no "asked no round" line.
+// A done of a worker with no commits that names a PR names somebody else's: no "asked no round" refusal.
 func TestTheFooterSaysNothingOfAPRAWorkerWithNoCommitsNamed(t *testing.T) {
 	t.Parallel()
 	a := startAuthor(t, "")
@@ -705,9 +718,8 @@ func TestTheFooterSaysNothingOfAPRAWorkerWithNoCommitsNamed(t *testing.T) {
 		t.Errorf("a footer on a worker with no work: %s", got)
 	}
 	a.commit(t)
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+a.pr.url()+" opened")
-	if got := a.doneBody(t); !strings.Contains(got, "asked no review round") {
-		t.Errorf("no line once it has commits: %s", got)
+	if err := a.tryDone(t, "PR "+a.pr.url()+" opened"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Errorf("no refusal once it has commits: %v", err)
 	}
 }
 

@@ -422,6 +422,7 @@ func TestAnInlineCommentOfADraftIsHeardWhenItsReviewIsSubmitted(t *testing.T) {
 func TestAGroupOfCommentsAtOneTimeIsNeverCutAndOtherPRsNamedInADoneAreNotWatched(t *testing.T) {
 	t.Parallel()
 	w := startFB(t)
+	w.edit("a-w1", func(a *v1.Agent) { a.ReviewBy = "none" }) // no round refusal: the done naming the other PR must land
 	w.pass()
 	when := time.Hour
 	at0 := at(when) // one review submitted at once: the same time for all
@@ -466,6 +467,7 @@ func TestAGroupOfCommentsAtOneTimeIsNeverCutAndOtherPRsNamedInADoneAreNotWatched
 func TestTheFirstLooksCursorIsGitHubsClockAndAFeedbackInfoOpensTheTaskForANewDone(t *testing.T) {
 	t.Parallel()
 	w := startFB(t)
+	w.edit("a-w1", func(a *v1.Agent) { a.ReviewBy = "none" }) // no round refusal: the refusal under test is a second done's
 	// A comment dated a day ahead of this host's clock (a skewed clock): the cursor starts at it, so it is not told
 	// and a later one is.
 	w.comments = []any{comment("owner", "already there", 24*time.Hour)}
