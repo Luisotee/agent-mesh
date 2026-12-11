@@ -56,7 +56,7 @@ func TestAReviewersListNamesAModel(t *testing.T) {
 	}
 }
 
-// A question of type `understand` takes the understand role (Claude first), `lookup` and no type the asker role
+// A question of type `understand` takes the understand role (agy first in the signed feed), `lookup` and no type the asker role
 // (OpenCode's free models first); the type is refused on a review and with a tier.
 func TestAQuestionTypePicksTheAskerRole(t *testing.T) {
 	t.Parallel()
@@ -71,8 +71,8 @@ func TestAQuestionTypePicksTheAskerRole(t *testing.T) {
 		t.Errorf("no type is a lookup: %v", plain)
 	}
 	u := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "how does Z work?", Question: "understand", Slug: "q-understand"}).Agents[0]
-	if u.Kind != "claude" || u.Model != "sonnet" || u.Effort != "medium" {
-		t.Errorf("an understanding question runs on Claude's Sonnet at medium: %v", u)
+	if u.Kind != "agy" || u.Model != "hydrogen" || u.Effort != "high" {
+		t.Errorf("an understanding question runs on agy's hydrogen at high: %v", u)
 	}
 	w.set(t, "roles.understand.kinds", []any{"agy"})
 	a := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "how does W work?", Question: "understand", Slug: "q-agy"}).Agents[0]

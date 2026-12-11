@@ -729,8 +729,10 @@ func TestAFailedLaunchFreesItsSlug(t *testing.T) {
 	run := startRun(t, h.device.Mesh, "")
 	repo := gitRepo(t)
 	for i := 0; i < 2; i++ {
+		// The broken binary is named by hand: an unnamed spawn skips a CLI this host lacks and picks an
+		// installed one instead (never lock a host out), so only a named kind launches the missing binary.
 		_, err := h.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
-			Meta: meta("same"), RunId: run.Id, Repo: repo, Slug: "fix", Tier: "mid"}))
+			Meta: meta("same"), RunId: run.Id, Repo: repo, Slug: "fix", Tier: "mid", Kind: "claude"}))
 		if code(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("attempt %d: %v", i, err)
 		}

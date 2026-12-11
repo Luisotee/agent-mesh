@@ -260,7 +260,7 @@ func TestAdoptingRefusesWhatCannotBeRung(t *testing.T) {
 		_, err := w.device.Mesh.AdoptSession(ctx, connect.NewRequest(&v1.AdoptSessionRequest{Meta: meta(""), RunId: runID, Pid: int32(pid), PidStartTicks: start}))
 		return err
 	}
-	if err := call(0, 0, run.Id); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "from inside the Claude Code session") {
+	if err := call(0, 0, run.Id); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "from inside the Claude Code, Antigravity (agy) or OpenCode session") {
 		t.Errorf("no session: %v", err)
 	}
 	self := os.Getpid()

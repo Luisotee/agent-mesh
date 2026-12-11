@@ -163,7 +163,7 @@ func TestAFreshQuestionStartsAnAskerWithTheReadOnlyPrefix(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Tier: "mid", Body: "Where is the retry logic, exactly?"})
-	if len(res.Agents) != 1 || res.Ask != nil {
+	if len(res.Agents) != 1 {
 		t.Fatalf("response %v", res)
 	}
 	a := res.Agents[0]

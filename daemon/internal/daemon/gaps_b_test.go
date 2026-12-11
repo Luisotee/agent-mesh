@@ -275,15 +275,16 @@ func TestArchiveRemovesTheWorktreeKeepsTheBranchAndResumeBringsItBack(t *testing
 	}
 }
 
-// Only a worker's worktree is archived (a root's, asker's or reviewer's is not made again when it is resumed).
-func TestArchiveIsForWorkersOnly(t *testing.T) {
+// Archiving covers a worker, a root (the lead included) and an asker or reviewer (read-only, so nothing is kept):
+// each is retired and its worktree removed, the branch kept (docs in archive.go).
+func TestArchiveCoversWorkersRootsAskersAndReviewers(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
-	a := w.spawnUnder(t, asLead, "work", &v1.SpawnAgentRequest{About: "test worker"})
 	for name, role := range map[string]v1.AgentRole{"root": v1.AgentRole_AGENT_ROLE_ROOT, "asker": v1.AgentRole_AGENT_ROLE_ASKER, "reviewer": v1.AgentRole_AGENT_ROLE_REVIEWER} {
+		a := w.spawnUnder(t, asLead, name, &v1.SpawnAgentRequest{About: "test worker"})
 		if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAgent(a.Id)
 			if err != nil {
@@ -294,15 +295,18 @@ func TestArchiveIsForWorkersOnly(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.device.Mesh.ArchiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Meta: meta(""), Agent: a.Id, Force: true})); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "not a worker") {
+		if _, err := w.device.Mesh.ArchiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Meta: meta(""), Agent: a.Id, Force: true})); err != nil {
 			t.Errorf("archiving a %s: %v", name, err)
+			continue
+		}
+		if got := w.agent(a.Id); !got.Archived || got.State != v1.AgentState_AGENT_STATE_RETIRED {
+			t.Errorf("an archived %s: %v", name, got)
 		}
 	}
-	if _, err := w.device.Mesh.ArchiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Meta: meta(""), Agent: lead.Id, Force: true})); code(err) != connect.CodeFailedPrecondition {
+	if _, err := w.device.Mesh.ArchiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Meta: meta(""), Agent: lead.Id, Force: true})); err != nil {
 		t.Errorf("archiving the lead: %v", err)
-	}
-	if got := w.agent(a.Id); got.Archived || got.State == v1.AgentState_AGENT_STATE_RETIRED {
-		t.Errorf("a refused archive changed the agent: %v", got)
+	} else if got := w.agent(lead.Id); !got.Archived {
+		t.Errorf("the lead after archiving: %v", got)
 	}
 }
 

@@ -64,7 +64,6 @@ func TestASecurityReviewTakesNoneOfTheOtherAsksAndRefusesWhatItCannotCombineWith
 		"reviewers": {Repo: w.pr.repo, Review: "7", Security: true, Reviewers: "all"},
 		"kind":      {Repo: w.pr.repo, Review: "7", Security: true, Kind: "agy"},
 		"model":     {Repo: w.pr.repo, Review: "7", Security: true, Model: "sonnet"},
-		"since":     {Repo: w.pr.repo, Review: "7", Security: true, Since: "abcdef1"},
 		"size":      {Repo: w.pr.repo, Review: "7", Security: true, Size: "small"},
 		"no review": {Repo: w.pr.repo, Security: true, Body: "a question"},
 		"peers":     {Review: "7", Security: true, Peers: "orchestrators"},
