@@ -334,7 +334,7 @@ const knowledgeHint = "The user's servers and notes are in agent-mesh's knowledg
 
 // knowledgeBriefLines are the root's brief lines for the same, so a root after a reset still knows.
 func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
-	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record a lasting preference the user states with `mesh guidance set --scope all --append --body \"…\"` in their words (how they work only: one for a single kind of job goes in `--scope topic:<name>`, a project fact in `--scope repo` or `group:<name>`), or in the setting that holds it, never in your CLI's own memory (only it reads that; Claude Code's memory prompt does not apply here)"}
+	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record a lasting preference the user states with `mesh guidance set --scope all --append --body \"…\"` plainly, keeping their hedges and meaning (how they work only: one for a single kind of job goes in `--scope topic:<name>`, a project fact in `--scope repo` or `group:<name>`), or in the setting that holds it, never in your CLI's own memory (only it reads that; Claude Code's memory prompt does not apply here)"}
 	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
 		out = append(out, "tools: "+line)
 	}

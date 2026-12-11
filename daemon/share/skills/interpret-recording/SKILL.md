@@ -74,7 +74,7 @@ secrets, `mesh ssh` or ssh agent, and no guidance writes. Don't try them, and do
 
 If nothing says where results go: write `notes.md` beside the transcript (`$(dirname <transcript>)`), put the summary
 in the chat, and ask once where such results should go; when the user answers, give them the command that records it
-for next time, to run themselves: `mesh guidance set --scope repo --append --body "<their words>"` (or `--scope all`
+for next time, to run themselves: `mesh guidance set --scope repo --append --body "<their plain words, keeping hedges and meaning>"` (or `--scope all`
 when it holds for every project). Never put a destination in a repo's file or a commit on your own initiative, and
 never copy the guidance into a message or a file.
 
