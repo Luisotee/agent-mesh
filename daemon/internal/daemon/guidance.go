@@ -37,6 +37,7 @@ const (
 	guidanceNoteMax      = 6000
 	guidanceTextMax      = 9990 // one rendered part: Claude keeps 10,000 characters of each hook output
 	guidanceIndexMax     = 2000 // the list of the knowledge store's notes, inside the project part
+	guidanceSecretsMax   = 1200 // the list of the user's stored secrets (name, kind, purpose), inside the project part
 	guidanceTopicsMax    = 1400 // the list of the `topic:` scopes, inside the `all` part
 	guidanceTopicPrefix  = "topic:"
 	guidanceMaxScopes    = 200
@@ -483,15 +484,16 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 		return out, nil
 	}
 	if !who.host {
-		index := ""
+		index, secrets := "", ""
 		if part != guidanceAll {
 			index = d.noteIndex(cctx, r, who)
+			secrets = d.secretIndex(cctx, r, who)
 		}
-		out.Text = renderGuidance(notes, part, index)
+		out.Text = renderGuidance(notes, part, index, secrets)
 		if !list { // a session's answer carries no topic's text: only the list in `text`
 			out.Notes = slices.DeleteFunc(slices.Clone(notes), func(n *v1.GuidanceNote) bool { return isTopic(n.Scope) })
 		}
-		if index != "" && who.agent != nil {
+		if (index != "" || secrets != "") && who.agent != nil {
 			d.markTold(r, who.agent)
 		}
 	}
@@ -616,6 +618,89 @@ func renderNoteIndex(notes []*v1.KnowledgeNote, kind string) string {
 	return out
 }
 
+// storedSecrets is the metadata of the user's stored secrets a caller of this kind may be told (never a value, and
+// never a field derived from one such as what may use it), and where they are stored: "this host" when this host is
+// the home, else "the knowledge home <name>". Read here when this host is the home, else at the home over the link
+// (whose ListSecrets filters the same way). A caller that may not be told is refused by its caller, not here.
+func (d *Daemon) storedSecrets(ctx context.Context, r store.Reader, kind string) ([]*v1.SecretInfo, string, bool) {
+	where := "this host"
+	if local, h, err := d.knowledgeHome(r); err == nil && !local && h != nil && h.Name != "" {
+		where = "the knowledge home " + h.Name
+	}
+	var infos []*v1.SecretInfo
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		resp, err := c.Mesh.ListSecrets(ctx, connect.NewRequest(&v1.ListSecretsRequest{Kind: kind}))
+		if err != nil {
+			return err
+		}
+		infos = resp.Msg.Secrets
+		return nil
+	})
+	if err == nil && !forwarded {
+		infos, err = r.ListSecretInfos()
+	}
+	if err != nil {
+		return nil, "", false
+	}
+	out := infos[:0]
+	for _, i := range infos {
+		if kindAllowed(i.Kinds, kind) {
+			out = append(out, &v1.SecretInfo{Name: i.Name, Kind: i.Kind, About: i.About})
+		}
+	}
+	return out, where, true
+}
+
+// secretIndex lists the user's stored secrets by name, kind and purpose, never a value, for a caller that may be
+// told of them — exactly who noteIndex serves (a holder agent, or a device session that is not on a free model
+// unless `models.training` is `accept_all`): the list itself is a fact about the user's accounts, so a free model
+// that could not read the note index does not get it either. A store that can't be read gives no list.
+func (d *Daemon) secretIndex(ctx context.Context, r store.Reader, who gcaller) string {
+	kind := who.kind
+	if who.agent != nil {
+		if !d.knowledgeHolder(r, who.agent) {
+			return ""
+		}
+		kind = who.agent.Kind
+	} else if !who.private || (d.freeModel(who.kind, who.model) && !d.trainingAcceptAll(r)) {
+		return ""
+	}
+	infos, where, ok := d.storedSecrets(ctx, r, kind)
+	if !ok {
+		return ""
+	}
+	return renderSecretIndex(infos, where)
+}
+
+// renderSecretIndex is the list itself, at most guidanceSecretsMax bytes: a header naming where the secrets are
+// stored and how to use one, one line per secret, then the rest behind `mesh secret list`.
+func renderSecretIndex(infos []*v1.SecretInfo, where string) string {
+	var lines []string
+	for _, i := range infos {
+		line := "- `" + i.Name + "` (" + i.Kind + ")"
+		if about := oneLine(i.About); about != "" {
+			line += ": " + about
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	out := "## The user's stored secrets: use one by name, never read one\n\n" +
+		"Stored on " + where + ": name, kind and purpose only — a value never reaches you, so check here before " +
+		"deciding a credential is missing. Use one with `mesh secret run <name> -- /absolute/program ...` (the " +
+		"program runs on the home host and its output comes back redacted; `mesh secret list` shows what may use " +
+		"each one); when a program must run where you are, `mesh secret request` asks the user to allow it there. " +
+		"Never copy this list into a commit, PR, message or another agent's prompt.\n"
+	for i, line := range lines {
+		if len(out)+len(line)+80 > guidanceSecretsMax {
+			return out + fmt.Sprintf("\n- … and %d more: `mesh secret list` lists them all", len(lines)-i)
+		}
+		out += "\n" + line
+	}
+	return out
+}
+
 // agentWrote is the line put before a scope's text when an agent wrote its current version: agents record what the
 // user says, on the user's behalf, but what one wrote must not pass for words the user typed. Empty for the user's own.
 func agentWrote(n *v1.GuidanceNote) string {
@@ -628,8 +713,9 @@ func agentWrote(n *v1.GuidanceNote) string {
 }
 
 // renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
-// index of the knowledge store's notes), each headed and cut to fit one hook output. part limits it to one of them.
-func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
+// index of the knowledge store's notes and the list of stored secrets), each headed and cut to fit one hook output.
+// part limits it to one of them.
+func renderGuidance(notes []*v1.GuidanceNote, part, index, secrets string) string {
 	var all string
 	var project []string
 	for _, n := range notes {
@@ -665,6 +751,9 @@ func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
 		if index != "" {
 			limit -= len(index) + 2 // the index is kept whole: the notes before it are cut instead
 		}
+		if secrets != "" {
+			limit -= len(secrets) + 2 // the secrets list is kept whole too, as the index is
+		}
 		// The last note is the most specific (the repo's, which wins on conflict): it is kept whole, and the general
 		// ones before it share what is left.
 		last := project[len(project)-1]
@@ -679,6 +768,9 @@ func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
 	}
 	if index != "" && part != guidanceAll {
 		private = strings.TrimPrefix(private+"\n\n"+index, "\n\n")
+	}
+	if secrets != "" && part != guidanceAll {
+		private = strings.TrimPrefix(private+"\n\n"+secrets, "\n\n")
 	}
 	if private != "" {
 		out = append(out, private)

@@ -10,7 +10,9 @@
 # The credentials are CLOUDFLARE_API_TOKEN (a token with "Cloudflare Pages: Edit" on the account and nothing else) and
 # CLOUDFLARE_ACCOUNT_ID (a Pages-only token cannot look it up). If they are not in the environment, the script sources
 # `~/.config/agent-mesh-release/cloudflare-pages.env` (CLOUDFLARE_PAGES_ENV names another file), a 0600 file beside the
-# release signing key, never in a repo. The token is never an argument and this script keeps it nowhere else. Optional:
+# release signing key, never in a repo. The token is never an argument and this script keeps it nowhere else. If
+# neither has it, the token may be stored as an env secret: `mesh secret list` shows stored secrets by name, kind
+# and purpose (never a value), so check there before deciding it is missing. Optional:
 # PAGES_PROJECT (default agent-mesh), PAGES_BRANCH (the production branch, default main), VITE_DEFAULT_RELAY (the relay
 # the sign-in offers first, default https://relay.agent-mesh.luisotee.com) and WRANGLER_VERSION (pinned, run through
 # npx). The project is made once (docs/releases.md, "Publish the page"). Needs a clean tree
@@ -30,8 +32,8 @@ if [[ -z "${CLOUDFLARE_API_TOKEN:-}" && -r "$env_file" ]]; then
   . "$env_file"
   set +a
 fi
-[[ -n "${CLOUDFLARE_API_TOKEN:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_API_TOKEN (environment or $env_file)" >&2; exit 1; }
-[[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_ACCOUNT_ID (environment or $env_file)" >&2; exit 1; }
+[[ -n "${CLOUDFLARE_API_TOKEN:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_API_TOKEN (environment or $env_file; check \`mesh secret list\` for a stored Cloudflare token before deciding it is missing)" >&2; exit 1; }
+[[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || { echo "deploy-pages.sh: no CLOUDFLARE_ACCOUNT_ID (environment or $env_file; check \`mesh secret list\` for a stored Cloudflare account id before deciding it is missing)" >&2; exit 1; }
 command -v npx >/dev/null || { echo "deploy-pages.sh: npx is not on PATH (Node)" >&2; exit 1; }
 node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
   || { echo "deploy-pages.sh: wrangler 4 needs Node 22.12 or newer (this is $(node -v))" >&2; exit 1; }
