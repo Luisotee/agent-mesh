@@ -298,8 +298,8 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 }
 
 // spawnJobOf is the job a spawn's default pick is for: a plan-phase spawn plans (`plan`), any other builds.
-func spawnJobOf(m *v1.SpawnAgentRequest) string {
-	if m.Plan {
+func spawnJobOf(plan bool) string {
+	if plan {
 		return "plan"
 	}
 	return "build"
