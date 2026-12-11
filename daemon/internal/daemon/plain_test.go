@@ -327,7 +327,8 @@ func TestSwitchingAPlainAgentSendsItNoMessage(t *testing.T) {
 		t.Errorf("the plain agent has mail: %v", msgs)
 	}
 
-	// A worker still hears who moved it.
+	// A worker's switch is silent too: the reopen moves it in its own conversation, and the run's
+	// events plus the call's response say where it went.
 	lead, asLead := w.root(t, run.Id)
 	_ = lead
 	wres, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Slug: "w", Tier: "mid", Task: "work"}))
@@ -339,8 +340,8 @@ func TestSwitchingAPlainAgentSendsItNoMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sw.Msg.Message == nil {
-		t.Errorf("a worker's switch stored no message")
+	if sw.Msg.Message != nil {
+		t.Errorf("a worker's switch stored a message: %v", sw.Msg.Message)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -251,6 +252,10 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 		return connect.NewResponse(out), nil
 	}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetModeProcedure, out, func(tx *store.Tx) error {
+		before, err := d.snapshotEffectiveModes(tx.Reader)
+		if err != nil {
+			return err
+		}
 		want := mode
 		if mode == "inherit" {
 			want = ""
@@ -276,6 +281,9 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 					return err
 				}
 			}
+		}
+		if err := d.fanoutModeChange(tx, before); err != nil {
+			return err
 		}
 		return fill(tx.Reader)
 	})
@@ -313,6 +321,73 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 	}
 	_, _, err = d.changeSetting(tx, l, next, false)
 	return err
+}
+
+// tellSilentTx stores a daemon info that never rings a doorbell of its own: DeliveredAt is set at write, so
+// Undelivered skips it (the WAIT precedent in mesh.go), but Inbox still returns it unread, the next doorbell for
+// other mail carries it, and the brief lists it. No notify is sent for it.
+func tellSilentTx(tx *store.Tx, to *v1.Agent, body string) error {
+	m := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: meshActor, ToId: to.Id, ToName: to.Name,
+		Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: body, CreatedAt: tsOf(tx.Now()), DeliveredAt: tsOf(tx.Now())}
+	if err := tx.PutMessage(m); err != nil {
+		return err
+	}
+	_, err := tx.AppendEvent(&v1.Event{RunId: to.RunId, AgentId: to.Id,
+		Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: m}}})
+	return err
+}
+
+// snapshotEffectiveModes records the effective mode of every open run, so a mode change can tell only the runs
+// whose mode really changed.
+func (d *Daemon) snapshotEffectiveModes(r store.Reader) (map[string]string, error) {
+	runs, err := r.ListRuns(false)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(runs))
+	for _, run := range runs {
+		mode, _ := d.modeFor(r, run.Id, "")
+		out[run.Id] = mode
+	}
+	return out, nil
+}
+
+// fanoutModeChange tells every live agent of each run whose effective mode changed from before, silently (never
+// rung on its own), skipping the actor. Live is a process here (hasProcess, no bridge): roots, workers, and live
+// askers or reviewers. A plain agent is skipped: the note would be its first doorbell.
+func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error {
+	runs, err := tx.Reader.ListRuns(false)
+	if err != nil {
+		return err
+	}
+	actorID := ""
+	if tx.Actor != nil {
+		actorID = tx.Actor.GetId()
+	}
+	for _, run := range runs {
+		old, ok := before[run.Id]
+		if !ok {
+			continue
+		}
+		mode, source := d.modeFor(tx.Reader, run.Id, "")
+		if mode == old {
+			continue
+		}
+		agents, err := tx.Reader.ListAgents(run.Id)
+		if err != nil {
+			return err
+		}
+		body := fmt.Sprintf("The run's mode is now %s (%s): %s", mode, source, modeGuidance[mode])
+		for _, a := range agents {
+			if a.Id == actorID || a.Plain || a.Bridge || !hasProcess(a) {
+				continue
+			}
+			if err := tellSilentTx(tx, a, body); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // leanOf is the mode of a (mode, source) pair.
