@@ -254,6 +254,14 @@ var recordingFreeModels = []string{"opencode/deepseek-v4.1-flash-free", "opencod
 func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string, off bool) {
 	v, _ := d.settingString(r, "recordings.pick_model")
 	v = strings.TrimSpace(v)
+	// A named pick model is the user's own setting, but a transcript still does not go to a model a rule
+	// refuses: it is skipped with the reason kept in the scratch line, never silently swapped for another.
+	named := func(kind, model string, step recPickStep) ([]recPickStep, []string, bool) {
+		if ok, why := d.pickAllowed(r, kind, model); !ok {
+			return nil, []string{step.name + ": " + why}, false
+		}
+		return []recPickStep{step}, nil, false
+	}
 	switch {
 	case v == "off":
 		return nil, nil, true
@@ -261,12 +269,12 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 		steps, skipped = d.cheapChain(ctx, r)
 		return steps, skipped, false
 	case strings.HasPrefix(v, "opencode/"):
-		return []recPickStep{d.openCodeStep(v, d.freeModel(opencode.Kind, v))}, nil, false
+		return named(opencode.Kind, v, d.openCodeStep(v, d.freeModel(opencode.Kind, v)))
 	case strings.HasPrefix(v, "agy:"):
 		id := strings.TrimPrefix(v, "agy:")
-		return []recPickStep{d.agyStep(id, "agy "+id)}, nil, false
+		return named(agy.Kind, id, d.agyStep(id, "agy "+id))
 	}
-	return []recPickStep{d.claudeStep(v, v, goModel(claude.Kind, v), d.freeModel(claude.Kind, v))}, nil, false
+	return named(claude.Kind, v, d.claudeStep(v, v, goModel(claude.Kind, v), d.freeModel(claude.Kind, v)))
 }
 
 func (d *Daemon) openCodeStep(model string, free bool) recPickStep {
@@ -347,7 +355,21 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 	} else {
 		skipped = append(skipped, "Claude: not installed here")
 	}
-	return steps, skipped
+	// The cheap chain is a default pick: a CLI turned off, and a model a rule matches, are left out with
+	// the reason kept. A named `recordings.pick_model` is filtered the same way in recordingPickChain.
+	var kept []recPickStep
+	for _, s := range steps {
+		if d.kindOff(r, s.kind) {
+			skipped = append(skipped, s.name+": "+s.kind+" is turned off for default picks (agents.kinds_off)")
+			continue
+		}
+		if ok, why := d.pickAllowed(r, s.kind, s.model); !ok {
+			skipped = append(skipped, s.name+": "+why)
+			continue
+		}
+		kept = append(kept, s)
+	}
+	return kept, skipped
 }
 
 // pickCandidates lists the places a recording may be about, by the name the model answers with, and the text that
@@ -495,12 +517,17 @@ func (d *Daemon) recordingKind(r store.Reader) (string, error) {
 	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" && k != "auto" {
 		return strings.TrimSpace(k), nil
 	}
-	for _, k := range []string{"claude", "opencode", "agy"} {
-		if _, err := d.rt.adapters.Get(k); err != nil {
-			continue
-		}
-		if _, ok := d.cliBinary(k); ok {
-			return k, nil
+	for _, pass := range []bool{false, true} { // first without the turned-off CLIs, then regardless: never locked out
+		for _, k := range []string{"claude", "opencode", "agy"} {
+			if !pass && d.kindOff(r, k) {
+				continue
+			}
+			if _, err := d.rt.adapters.Get(k); err != nil {
+				continue
+			}
+			if _, ok := d.cliBinary(k); ok {
+				return k, nil
+			}
 		}
 	}
 	return "", failedPrecondition("no agent CLI is installed (claude, opencode or agy) to interpret the recording")
@@ -604,7 +631,13 @@ type recordingSpawn struct{ kind, model, tier string }
 // `recordings.kind` names, when it names one), `mid` the same tier as in a project, or `<kind>:<model>`. Last come the
 // CLI's `light` tier, its `mid` tier and its own default model, which a CLI with no tier set up still has.
 func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
-	tiers := []recordingSpawn{{kind: kind, tier: "mid"}, {kind: kind}}
+	tiers := []recordingSpawn{{kind: kind, tier: "mid"}}
+	// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
+	// acceptance rules in force it is not offered: its default model can't be told from a refused one,
+	// so the tier spawns above (which the filters do check) are the last resort instead.
+	if !(kind == opencode.Kind && len(d.avoidRules(r)) > 0) {
+		tiers = append(tiers, recordingSpawn{kind: kind})
+	}
 	if at.kind != "scratch" {
 		return tiers
 	}

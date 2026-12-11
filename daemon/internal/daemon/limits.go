@@ -565,12 +565,16 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		switch {
 		case auto == "switch" && !held.IsZero() && allHeld.IsZero():
 			// The limit is the model's own: the next model of the chain that has quota left.
-			next, err := d.nextOnChain(tx.Reader, a, model, effort)
+			next, skipped, err := d.nextOnChain(tx.Reader, a, model, effort)
 			if err != nil {
 				return err
 			}
 			if next == "" { // no chain, or nothing free after it: wait for the reset
-				settled, err = d.settleLimitedMember(tx, a, held, "no other model to move to", false)
+				reason := "no other model to move to"
+				if len(skipped) > 0 {
+					reason = "every other model is refused by `models.avoid`/`models.training`: " + strings.Join(skipped, "; ")
+				}
+				settled, err = d.settleLimitedMember(tx, a, held, reason, false)
 				return err
 			}
 			why = "quota"
@@ -585,8 +589,12 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 				if a.LastActivity != nil {
 					since = a.LastActivity.AsTime()
 				}
+				lift := "take its repo off `repos.no_free_models`"
+				if ok, _ := d.pickAllowed(tx.Reader, a.Kind, model); !ok {
+					lift = "take the rule off `models.avoid`/`models.training`"
+				}
 				text := fmt.Sprintf("%s's usage limit on %s is over, but it is not reopened (%s). Switch it to a paid model "+
-					"(`mesh switch --agent %s --model <model>`), or take its repo off `repos.no_free_models`.", a.Name, model, errMessage(kerr), a.Name)
+					"(`mesh switch --agent %s --model <model>`), or %s.", a.Name, model, errMessage(kerr), a.Name, lift)
 				if told, err = d.alertParentTx(tx, a, "kept", text, since); err != nil {
 					return err
 				}
@@ -673,8 +681,10 @@ func limitDetail(a *v1.Agent) string {
 }
 
 // nextOnChain is the model after the agent's own on its phase tier's chain that has quota left, "" when there is
-// none, and an error only for a store failure; an agent on a named model has no chain.
-func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
+// none, and an error only for a store failure; an agent on a named model has no chain. The models the acceptance
+// rules refused come back too when they emptied the chain (not when kept models were merely held), so a
+// chain they emptied settles with the reason, not a generic line.
+func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, []string, error) {
 	tier := phaseRoute(a)
 	if tier == "" {
 		// A role-path asker or researcher (no tier: `roles.asker.*`, `roles.understand.*` or `roles.researcher.*`)
@@ -682,7 +692,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		// Go model), then agy, then Claude on a fresh ask. A reviewer and a worker always have a tier; a named-model
 		// asker has no chain.
 		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER {
-			return "", nil
+			return "", nil, nil
 		}
 		role := a.AskerRole
 		if role == "" {
@@ -693,18 +703,23 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
 		if serr != nil || len(chain) == 0 {
-			return "", nil
+			return "", nil, nil
 		}
 		chain = d.expandChain(a.Kind, chain)
+		chain, skipped := d.filterChain(r, a.Kind, chain)
+		var refused []string
+		if len(chain) == 0 {
+			refused = skipped // the rules emptied this chain: the reasons are the settle text, whoever else held
+		}
 		if off := d.freeOffAgent(r, a); off != "" {
 			kept, derr := d.dropFree(a.Repo, off, chain)
 			if derr != nil {
-				return "", nil
+				return "", nil, nil
 			}
 			chain = kept
 		}
 		if len(chain) == 0 {
-			return "", nil
+			return "", refused, nil
 		}
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
@@ -713,13 +728,13 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if i < 0 {
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
-			return "", nil
+			return "", nil, nil
 		}
-		return d.nextFree(r, a.Kind, effort, chain, i, false), nil
+		return d.nextFree(r, a.Kind, effort, chain, i, false), nil, nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {
-		return "", nil // a tier the settings no longer have: nothing to walk
+		return "", nil, nil // a tier the settings no longer have: nothing to walk
 	}
 	chain = d.expandChain(a.Kind, chain)
 	if isReviewer(a) && a.Kind == opencode.Kind {
@@ -728,16 +743,22 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			chain = d.dropFreeKeepPaid(chain, nil)
 		}
 	}
+	// After every expansion (reviewChain adds free models), as in pickChain.
+	chain, skipped := d.filterChain(r, a.Kind, chain)
+	var refused []string
+	if len(chain) == 0 {
+		refused = skipped // the rules emptied this chain: kept-but-held models must not borrow this wording
+	}
 	// A repo set against free models (freemodels.go) never moves on to one: the next paid model, or none.
 	if off := d.freeOffAgent(r, a); off != "" {
 		kept, err := d.dropFree(a.Repo, off, chain)
 		if err != nil {
-			return "", nil
+			return "", nil, nil
 		}
 		chain = kept
 	}
 	if len(chain) == 0 {
-		return "", nil
+		return "", refused, nil
 	}
 	if effort == "" {
 		effort = tierEffort
@@ -745,11 +766,11 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	i := index(chain, model)
 	if i < 0 {
 		if a.Kind == opencode.Kind && len(chain) > 0 {
-			return d.nextFree(r, a.Kind, effort, chain, -1, isReviewer(a)), nil
+			return d.nextFree(r, a.Kind, effort, chain, -1, isReviewer(a)), nil, nil
 		}
-		return "", nil
+		return "", nil, nil
 	}
-	return d.nextFree(r, a.Kind, effort, chain, i, isReviewer(a)), nil
+	return d.nextFree(r, a.Kind, effort, chain, i, isReviewer(a)), nil, nil
 }
 
 // isReviewer reports whether an agent is a PR reviewer: the one sort of work a model at its reviews-only line

@@ -95,8 +95,13 @@ func ValidateFeed(d FeedDoc, s *Schema, strict bool) (map[string]any, error) {
 		}
 		out[k] = cv
 	}
-	// The document's facts block is not read here: no leaf consumes it yet (a later change adds a
-	// `models.facts` leaf), so a malformed facts block must not veto real chain updates.
+	facts, err := checkModelFacts(d.Facts)
+	if err != nil {
+		return nil, err
+	}
+	if l, ok := s.Lookup("models.facts"); ok && l.Feed {
+		out["models.facts"] = facts
+	}
 	return out, nil
 }
 
@@ -113,6 +118,22 @@ func checkStrengths(v any) error {
 		}
 		if s, ok := line.(string); !ok || strings.TrimSpace(s) == "" {
 			return fmt.Errorf("models.strengths[%q] must be a non-empty string", model)
+		}
+	}
+	return nil
+}
+
+// checkAvoid validates a `models.avoid` rule list: `trains`, `hosted:<CC>` or `vendor:<name>`.
+func checkAvoid(v any) error {
+	l, _ := v.([]any)
+	for _, x := range l {
+		s, _ := x.(string)
+		switch {
+		case s == "trains":
+		case strings.HasPrefix(s, "hosted:") && strings.TrimSpace(strings.TrimPrefix(s, "hosted:")) != "" && !strings.ContainsAny(strings.TrimPrefix(s, "hosted:"), " \t"):
+		case strings.HasPrefix(s, "vendor:") && strings.TrimSpace(strings.TrimPrefix(s, "vendor:")) != "":
+		default:
+			return fmt.Errorf("models.avoid names %q: one of trains, hosted:<country code>, vendor:<name>", s)
 		}
 	}
 	return nil
@@ -156,4 +177,50 @@ func CheckEmbedded(s *Schema) error {
 		return fmt.Errorf("chains: the embedded file omits feed setting(s) %s; a missing key silently falls back to a leaf default", strings.Join(missing, ", "))
 	}
 	return nil
+}
+
+// checkModelFacts validates models.facts / feed facts: an object from model to an object with trains/zdr bools,
+// hosted_in a list of country codes, vendor a string.
+func checkModelFacts(v any) (any, error) {
+	if v == nil {
+		return map[string]any{}, nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("models.facts must be a JSON object from a model to its facts")
+	}
+	for model, fv := range m {
+		if strings.TrimSpace(model) == "" {
+			return nil, fmt.Errorf("models.facts has an empty model")
+		}
+		f, ok := fv.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("models.facts[%q] must be an object", model)
+		}
+		for k, x := range f {
+			switch k {
+			case "trains", "zdr":
+				if _, ok := x.(bool); !ok {
+					return nil, fmt.Errorf("models.facts[%q][%q] must be true or false", model, k)
+				}
+			case "hosted_in":
+				l, ok := x.([]any)
+				if !ok {
+					return nil, fmt.Errorf("models.facts[%q][\"hosted_in\"] must be a list of country codes", model)
+				}
+				for _, c := range l {
+					if s, ok := c.(string); !ok || s == "" {
+						return nil, fmt.Errorf("models.facts[%q][\"hosted_in\"] must be a list of country codes", model)
+					}
+				}
+			case "vendor":
+				if s, ok := x.(string); !ok || s == "" {
+					return nil, fmt.Errorf("models.facts[%q][\"vendor\"] must be a non-empty string", model)
+				}
+			default:
+				return nil, fmt.Errorf("models.facts[%q] names %q: one of trains, zdr, hosted_in, vendor", model, k)
+			}
+		}
+	}
+	return v, nil
 }

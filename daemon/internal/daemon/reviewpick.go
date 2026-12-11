@@ -94,13 +94,15 @@ func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Act
 // reviewerModel is the model a reviewer of the kind starts on at the tier: the spawn's own walk of the tier's chain
 // (pickChain, then holds and reserves, firstFree), without the models `skip` names. "" when none can be told (no
 // tier, a tier the kind lacks, or every model skipped).
-func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, skip func(model string) bool) string {
+// The bool reports the chain itself unusable (pickChain refused it, e.g. every model filtered out): a slot
+// must fall through to its next entry then, not spawn the CLI's default model on an empty pick.
+func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, skip func(model string) bool) (string, bool) {
 	if tier == "" {
-		return ""
+		return "", false
 	}
 	chain, effort, err := d.pickChain(r, top, freeOff, kind, tier, true)
 	if err != nil {
-		return ""
+		return "", true
 	}
 	if e, err := d.reviewEffort(r, kind, tier, false); err == nil && e != "" {
 		effort = e
@@ -115,9 +117,9 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, 
 		chain = kept
 	}
 	if len(chain) == 0 {
-		return ""
+		return "", false
 	}
-	return d.firstFree(r, kind, effort, chain, true)
+	return d.firstFree(r, kind, effort, chain, true), false
 }
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
@@ -126,7 +128,10 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, 
 // last), on a model other than the author's own when the chain has one. false: nothing of this CLI adds a family.
 func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
 	af := author.family()
-	m0 := d.reviewerModel(r, kind, tier, top, off, nil)
+	m0, unusable := d.reviewerModel(r, kind, tier, top, off, nil)
+	if m0 == "" && unusable {
+		return reviewerPick{}, false // the chain is refused (e.g. every model filtered): this CLI is not the pick
+	}
 	f0 := modelFamily(kind, m0)
 	if m0 == "" {
 		return newPick(kind, "", false), !taken[f0]
@@ -135,14 +140,14 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 		return newPick(kind, m0, false), true
 	}
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
-	if m1 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return other(m) }); m1 != "" {
+	if m1, _ := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return other(m) }); m1 != "" {
 		return newPick(kind, m1, true), true
 	}
 	if taken[f0] {
 		// The round has the chain's first family; the author's own family may still be left in it, on a model of
 		// the author's own other than the author's.
 		if af != "" && !taken[af] {
-			if m3 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }); m3 != "" {
+			if m3, _ := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }); m3 != "" {
 				return newPick(kind, m3, true), true
 			}
 		}
@@ -151,7 +156,7 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 	if kind != author.Kind || m0 != author.Model {
 		return newPick(kind, m0, false), true
 	}
-	if m2 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model }); m2 != "" {
+	if m2, _ := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model }); m2 != "" {
 		return newPick(kind, m2, true), true
 	}
 	return newPick(kind, m0, false), true
@@ -199,10 +204,13 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 			return reviewerPick{}, model + " is a free model its repo keeps code from (repos.no_free_models)"
 		}
 	}
+	if err := d.checkAvoidExplicit(r, kind, model); err != nil {
+		return reviewerPick{}, lineOf(err.Error())
+	}
 	now := d.now()
 	if until, _, err := r.ModelHold(kind, model, now); err == nil && !until.IsZero() {
 		cheap := d.goCheapModel(r)
-		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) {
+		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
 			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
 				if d.goModelAtReserveCached(cheap, lim, true) == nil {

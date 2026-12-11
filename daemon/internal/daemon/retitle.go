@@ -50,10 +50,19 @@ func (d *Daemon) retitleModel(r store.Reader) string {
 	case "off":
 		return ""
 	case "auto", "":
-		return titleHaikuName
+		if ok, _ := d.pickAllowed(r, claude.Kind, titleHaikuName); ok {
+			return titleHaikuName
+		}
+		return ""
 	}
 	if strings.Contains(v, "/") { // an OpenCode id (a Go model or a free one), not a Claude model
-		return titleHaikuName
+		if ok, _ := d.pickAllowed(r, claude.Kind, titleHaikuName); ok {
+			return titleHaikuName
+		}
+		return ""
+	}
+	if ok, _ := d.pickAllowed(r, claude.Kind, v); !ok {
+		return ""
 	}
 	return v
 }

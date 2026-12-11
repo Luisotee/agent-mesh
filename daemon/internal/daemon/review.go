@@ -267,8 +267,10 @@ func (d *Daemon) installed(kind string) bool {
 	return ok
 }
 
-// kindAvailable is whether a kind with limits of its own can take a review slot now: OpenCode by its tier's models,
-// Copilot by the kind-wide hold a 402 or a policy refusal leaves. Other kinds are always available.
+// kindAvailable is whether a kind can take a review slot now: OpenCode by its tier's models, Copilot by the
+// kind-wide hold a 402 or a policy refusal leaves, agy by its tier's holds and reserve, and any kind by whether
+// the acceptance rules leave a model of its tier (`models.avoid`/`models.training`): a slot whose every model
+// is refused falls through to its next entry with the reason, never to the CLI's default model.
 func (d *Daemon) kindAvailable(r store.Reader, kind, tier, top, freeOff string) (bool, string) {
 	switch kind {
 	case opencode.Kind:
@@ -277,6 +279,18 @@ func (d *Daemon) kindAvailable(r store.Reader, kind, tier, top, freeOff string) 
 		return d.copilotAvailable(r, tier)
 	case "agy":
 		return d.agyAvailable(r, tier)
+	}
+	if tier == "" {
+		return true, ""
+	}
+	chain, _, err := d.tierChain(r, kind, tier)
+	if err != nil {
+		return true, "" // a tier or profile this kind has none of (a cross-kind profile): the pick decides
+	}
+	chain = d.expandChain(kind, chain)
+	kept, refused := d.filterChain(r, kind, chain)
+	if len(kept) == 0 && len(refused) > 0 {
+		return false, fmt.Sprintf("every model of the %s %s tier is refused by `models.avoid`/`models.training`: %s", kind, tier, strings.Join(refused, "; "))
 	}
 	return true, ""
 }
@@ -296,6 +310,14 @@ func (d *Daemon) agyAvailable(r store.Reader, tier string) (bool, string) {
 	chain, effort, err := d.tierChain(r, "agy", tier)
 	if err != nil {
 		return false, "" // a tier or profile agy has none of (a cross-kind profile): not for this slot
+	}
+	chain = d.expandChain("agy", chain)
+	{
+		kept, refused := d.filterChain(r, "agy", chain)
+		if len(kept) == 0 && len(refused) > 0 {
+			return false, fmt.Sprintf("every model of the agy %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
+		}
+		chain = kept
 	}
 	if e, err := d.reviewEffort(r, "agy", tier, false); err == nil && e != "" {
 		effort = e
@@ -329,8 +351,13 @@ func (d *Daemon) copilotAvailable(r store.Reader, tier string) (bool, string) {
 		return false, ""
 	}
 	if tier != "" {
-		if _, err := d.resolveRoute(r, copilot.Kind, tier); err != nil {
+		rt, err := d.resolveRoute(r, copilot.Kind, tier)
+		if err != nil {
 			return false, fmt.Sprintf("copilot has no %s tier", tier)
+		}
+		kept, refused := d.filterChain(r, copilot.Kind, d.expandChain(copilot.Kind, rt.Chain))
+		if len(rt.Chain) > 0 && len(kept) == 0 && len(refused) > 0 {
+			return false, fmt.Sprintf("every model of the copilot %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
 		}
 	}
 	if held, _, err := r.ModelHold(copilot.Kind, holdAll, d.now()); err == nil && !held.IsZero() {
@@ -361,7 +388,13 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		chain = d.dropFreeKeepPaid(chain, func(m string) bool { return d.goAllowed(r, m) })
 	}
 	chain = d.allowGoChain(r, chain)
+	// The acceptance rules apply to the expanded chain too (reviewChain adds free models): what they refuse
+	// does not count as available here either.
+	chain, refused := d.filterChain(r, opencode.Kind, chain)
 	if len(chain) == 0 {
+		if len(refused) > 0 {
+			return false, fmt.Sprintf("every model of the opencode %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
+		}
 		if len(expanded) > 0 {
 			return false, fmt.Sprintf("every model of the opencode %s tier is an OpenCode Go model not in `opencode.go_models`", tier)
 		}
@@ -494,10 +527,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	}
 	// available is whether a kind has a model to start on now; why says what held it ("" when nothing is worth saying).
 	available := func(k string) (bool, string) {
-		if k == opencode.Kind || k == copilot.Kind || k == "agy" {
-			return d.kindAvailable(r, k, tier, top, off)
-		}
-		return true, ""
+		return d.kindAvailable(r, k, tier, top, off)
 	}
 	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
 	// named, a kind to its pick.
@@ -535,6 +565,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					k = "" // the profile names its kind: entry resolves it
 				} else if !d.installed(k) {
 					missing = append(missing, k)
+					continue
+				}
+				// A slot is a default pick: a CLI turned off (`agents.kinds_off`) is skipped here, with the
+				// reason kept; naming it in a reviewer list still asks it.
+				if k != "" && d.kindOff(r, k) {
+					held = append(held, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off)", k))
 					continue
 				}
 				// A named model of the author's own family is deferred when the slot has another
@@ -609,6 +645,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			if !d.installed(k) {
 				continue
 			}
+			if d.kindOff(r, k) {
+				notes = append(notes, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off): not asked", k))
+				continue
+			}
 			if ok, why := available(k); !ok {
 				if why != "" {
 					notes = append(notes, why+": not asked")
@@ -634,7 +674,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				} else {
 					add(p)
 				}
-			case k == opencode.Kind || k == copilot.Kind:
+			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")
@@ -667,12 +707,20 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		}
 		for _, ep := range earlier {
 			k := ep.Kind
+			// A model a rule now refuses is not sent the new head (checkKept says the same for a reused
+			// reviewer in ask.go): the slots fill again without it below.
+			if ok, why := d.pickAllowed(r, k, ep.Model); !ok {
+				notes = append(notes, fmt.Sprintf("%s is on %s, refused: %s: not asked again", k, orDefaultModel(ep.Model), why))
+				continue
+			}
 			switch {
 			case has(skip, k) && !has(keep, k):
 				notes = append(notes, fmt.Sprintf("%s reviewed it once and is not asked again (review.re_review.skip)", k))
+			case d.kindOff(r, k) && !has(keep, k):
+				notes = append(notes, fmt.Sprintf("%s is turned off for default picks (agents.kinds_off): not asked again", k))
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
-			case k == opencode.Kind || k == copilot.Kind:
+			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")

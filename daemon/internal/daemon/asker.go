@@ -37,6 +37,22 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 		if lean == modeBudget {
 			kinds = budgetKinds(role, kinds)
 		}
+		// `agents.kinds_off` turns CLIs off for a default pick; naming one with --kind still runs it, and
+		// turning every CLI off falls back to the role's list rather than locking the host out. The fallback
+		// also holds when the kept list names only CLIs this host lacks and the turned-off one is the only
+		// installed CLI: the loop below then skips the missing ones and runs it.
+		if kept := withoutKindsOff(d.kindsOff(r), kinds); len(kept) > 0 {
+			anyInstalled := false
+			for _, k := range kept {
+				if d.installed(k) {
+					anyInstalled = true
+					break
+				}
+			}
+			if anyInstalled {
+				kinds = kept
+			}
+		}
 	}
 	if effort != "" && !validEffort(effort) {
 		return "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
@@ -66,11 +82,21 @@ func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID,
 			continue
 		}
 		models = d.expandChain(k, models)
+		models, skipped := d.filterChain(r, k, models)
+		for _, s := range skipped {
+			why = append(why, k+": "+s)
+		}
 		if freeOff != "" && k == opencode.Kind {
 			if models, serr = d.dropFree(repo, freeOff, models); serr != nil {
 				why = append(why, k+": "+lineOf(serr.Error()))
 				continue
 			}
+		}
+		if len(models) == 0 {
+			if len(skipped) == 0 {
+				why = append(why, k+": no model of its "+role+" list is left")
+			}
+			continue
 		}
 		e := effort
 		if e == "" {
@@ -153,6 +179,18 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	if lean == modeBudget {
 		pref = []string{opencode.Kind, "claude"}
 	}
+	// `agents.kinds_off` is skipped here; when every installed CLI is turned off the fallback below still
+	// returns one, rather than locking the host out.
+	for _, k := range pref {
+		if d.installed(k) && !d.kindOff(r, k) {
+			return k
+		}
+	}
+	for _, k := range settings.AgentKinds {
+		if d.installed(k) && !d.kindOff(r, k) {
+			return k
+		}
+	}
 	for _, k := range pref {
 		if d.installed(k) {
 			return k
@@ -190,6 +228,16 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 	if hasTiers(kind) {
 		return kind
 	}
+	for _, k := range settings.AgentKinds {
+		if k == kind || !d.installed(k) || d.kindOff(r, k) {
+			continue
+		}
+		if hasTiers(k) {
+			return k
+		}
+	}
+	// Every installed CLI with the tier is turned off: run one rather than the default kind, which lacks
+	// the tier (never lock the host out; the rules still filter its models at the pick).
 	for _, k := range settings.AgentKinds {
 		if k == kind || !d.installed(k) {
 			continue

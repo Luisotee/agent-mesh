@@ -84,14 +84,20 @@ func (d *Daemon) titleModel(ctx context.Context, r store.Reader) (model string, 
 	case "off":
 		return "", false
 	case "auto", "":
-		if cheap := d.goCheapModel(r); d.goAllowed(r, cheap) {
+		if cheap := d.goCheapModel(r); d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, claude.Kind, cheap); return ok }() {
 			if _, err := d.goKey(); err == nil {
 				if m, ok := d.goUsage(ctx, false, false); ok && !goMeterLocked(m, d.now()) {
 					return cheap, true
 				}
 			}
 		}
-		return titleHaikuName, false
+		if ok, _ := d.pickAllowed(r, claude.Kind, titleHaikuName); ok {
+			return titleHaikuName, false
+		}
+		return "", false // the fallback itself is refused: no AI title rather than a refused model
+	}
+	if ok, _ := d.pickAllowed(r, claude.Kind, v); !ok {
+		return "", false
 	}
 	return v, goModel(claude.Kind, v)
 }
