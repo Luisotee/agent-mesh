@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo } from 'react'
 import { useApp } from '@/context'
 import { backgroundLabel, backgroundSubject, statusSentence } from '@/derive'
 import type { Tile } from '@/dock'
@@ -10,26 +10,12 @@ import { Tip } from '@/components/ui/tooltip'
 import { AgentStateIcon } from './state-icon'
 import { VendorIcon } from './vendor-icon'
 
-/** The fewest rows the bar shows before "+N more" (the user's floor: 10 on their screen). */
-const FLOOR = 10
-/** The rows in each of the two columns of a wide dock: five, and more where the window is tall enough that the dock keeps its share. */
-const MAX_PER_COLUMN = 8
-const ROW_PX = 28 // a 24 px row and its gap
-
-/** How many rows go in a column: a fifth of the window's height, between 5 and `MAX_PER_COLUMN`. */
-function useRowsPerColumn(): number {
-  const read = () => Math.max(FLOOR / 2, Math.min(MAX_PER_COLUMN, Math.floor((window.innerHeight * 0.2) / ROW_PX)))
-  const [rows, setRows] = useState(read)
-  useEffect(() => {
-    const on = () => setRows(read())
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-  return rows
-}
+/** The chips a wide dock shows (two columns, two rows, a "+N more" chip in the last place when there are more) and a phone's column. */
+const WIDE_CHIPS = 4
+const PHONE_CHIPS = 10
 
 /**
- * One background agent (an asker, a reviewer, a security review, a relay step) as one line of the bar: its state, the mark of its
+ * One helper (an asker, a reviewer, a security review, a relay step) as a small chip of the bar: its state, the mark of its
  * model's family, its role and what it works on. The model, its effort, what it does now and the full subject are on hover. A
  * click opens it.
  */
@@ -56,7 +42,7 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected }: { tile: Ti
         aria-label={`Open ${label}${subject ? `: ${subject}` : ''}, ${modelLine(a)}, ${state}`}
         onClick={() => app.selectAgent(tile.hostId, a.id)}
         className={cn(
-          'flex h-6 min-w-0 items-center gap-1.5 rounded-md border bg-card px-1.5 text-left text-xs outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring coarse:h-11',
+          'flex h-6 min-w-0 items-center gap-1.5 rounded-full bg-muted/60 px-2 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring coarse:h-11',
           selected && 'bg-popover shadow-lg',
         )}
       >
@@ -70,38 +56,38 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected }: { tile: Ti
 }, (x, y) => x.selected === y.selected && x.tile.agent === y.tile.agent && x.tile.wait === y.tile.wait && x.tile.activity === y.tile.activity)
 
 /**
- * The run's background agents at the right of the Live tray: only this run's, only the ones live, one line each. A wide dock puts
- * them in two columns beside the worker cards (a container query on the dock, so a side panel counts), filled column by column
- * (a dock that is not wide but not narrow either lists them in two columns, row by row):
- * ten at least, more where the window is tall, then a count that opens the rest. A narrow dock lists them in one column under the
- * workers.
+ * The helpers zone at the right of the Live dock (under the tiles on a narrow dock, behind a divider either way): the run's live
+ * background agents as chips, four places on a wide dock (the last is a "+N more" chip that opens the rest when there are more),
+ * ten in a phone's column. The zone, its divider and its label are there with no helper too, saying so (or, with no run open,
+ * that helpers are a run's), so what is a worker and what is a helper reads the same whatever runs. A container query on the
+ * dock decides the side and the width, so a side panel counts.
  */
-export function BackgroundAgents({ tiles, isSelected, compact }: { tiles: Tile[]; isSelected: (t: Tile) => boolean; compact: boolean }) {
-  const perColumn = useRowsPerColumn()
-  if (tiles.length === 0) return null
-  const shown = tiles.slice(0, compact ? FLOOR : perColumn * 2)
+export function BackgroundAgents({ tiles, isSelected, compact, runOpen }: { tiles: Tile[]; isSelected: (t: Tile) => boolean; compact: boolean; runOpen: boolean }) {
+  const limit = compact ? PHONE_CHIPS : WIDE_CHIPS
+  const shown = tiles.slice(0, tiles.length > limit && !compact ? limit - 1 : limit)
   const more = tiles.slice(shown.length)
-  // A short list is split evenly over the two columns, a long one fills a column to the window's row count first.
-  const rows = compact ? undefined : Math.min(perColumn, Math.max(1, Math.ceil(shown.length / 2)))
   return (
-    <section aria-label="Background agents of this run" className={cn('flex min-w-0 flex-col gap-1', !compact && '@3xl:w-[25rem] @3xl:shrink-0')}>
-      <h3 className="sr-only">Background · {tiles.length}</h3>
-      <div
-        className={cn('grid gap-1', compact ? 'grid-cols-1' : 'grid-cols-2 @3xl:auto-cols-[minmax(0,1fr)] @3xl:grid-flow-col @3xl:grid-cols-none @3xl:[grid-template-rows:repeat(var(--rows),auto)]')}
-        style={rows ? ({ '--rows': rows } as React.CSSProperties) : undefined}
-      >
-        {shown.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
+    <section aria-label="Helpers of this run" className={cn('flex min-w-0 flex-col border-t', !compact && '@3xl:w-80 @3xl:shrink-0 @3xl:border-t-0 @3xl:border-l @5xl:w-96')}>
+      <h3 className="flex h-7 items-center px-3 text-xs font-medium text-muted-foreground">Helpers{runOpen && ` · ${tiles.length}`}</h3>
+      <div className="px-3 pt-0.5 pb-2">
+        {tiles.length === 0 ? (
+          <p className="flex h-6 items-center text-xs text-muted-foreground">{runOpen ? 'No helpers running' : 'Open a run to see its helpers'}</p>
+        ) : (
+          <div className={cn('grid gap-1', compact ? 'grid-cols-1' : 'grid-cols-2')}>
+            {shown.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
+            {more.length > 0 && (
+              <Popover
+                side="top"
+                align="end"
+                className="flex w-72 flex-col gap-1"
+                trigger={<button type="button" className="flex h-6 min-w-0 items-center justify-center rounded-full px-2 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring coarse:h-11">+{more.length} more</button>}
+              >
+                {more.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
+              </Popover>
+            )}
+          </div>
+        )}
       </div>
-      {more.length > 0 && (
-        <Popover
-          side="top"
-          align="end"
-          className="flex w-72 flex-col gap-1"
-          trigger={<button type="button" className="shrink-0 self-start rounded px-1.5 py-0.5 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring coarse:min-h-11">+{more.length} more</button>}
-        >
-          {more.map((t) => <BackgroundRow key={t.key} tile={t} selected={isSelected(t)} />)}
-        </Popover>
-      )}
     </section>
   )
 }
