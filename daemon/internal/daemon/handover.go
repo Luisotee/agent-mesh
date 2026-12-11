@@ -37,6 +37,12 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
 		return nil, failedPrecondition("%s has no plan to hand over: it has sent no plan since its last task or answer", planner.Name)
 	}
+	if planner.ExecutorId != "" {
+		if ex, err := r.GetAgent(planner.ExecutorId); err == nil && !stopped(ex) {
+			return nil, failedPrecondition("%s already handed its plan to %s (%s/%s), which is still running: retire it or let it finish before handing the plan over again",
+				planner.Name, ex.Name, ex.Kind, orDefaultModel(ex.Model))
+		}
+	}
 	// The plan file the executor reads: the planner's own if it wrote one, else the plan report's body.
 	dir := filepath.Join(d.paths.RunDir(planner.RunId), "plans")
 	path := filepath.Join(dir, planner.Name+".md")
@@ -247,7 +253,16 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	if pred.About != "" {
 		task += "\n\nWhat it was for: " + pred.About
 	}
-	if plan := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pred.Name+".md"); fileExists(plan) {
+	plan := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pred.Name+".md")
+	if !fileExists(plan) && pred.PlannerId != "" {
+		// An executor's plan was written under its planner's name (handOver), not its own.
+		if pl, perr := r.GetAgent(pred.PlannerId); perr == nil {
+			if alt := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pl.Name+".md"); fileExists(alt) {
+				plan = alt
+			}
+		}
+	}
+	if fileExists(plan) {
 		task += fmt.Sprintf("\n\nIts plan is in `%s`.", plan)
 	}
 	if body := lastTaskBody(r, pred); strings.TrimSpace(body) != "" {
@@ -257,6 +272,11 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	if err != nil {
 		return nil, err
 	}
+	// From here the predecessor is retired and its process stopped: hold its lock across the link write and
+	// finishRetire, as RetireAgent does, so a delivery or reopen typing into its terminal cannot race the stop.
+	mu := d.agentLock(pred.Id)
+	mu.Lock()
+	defer mu.Unlock()
 	out := &v1.SwitchAgentResponse{CacheLost: true}
 	// Link the two and retire the predecessor in one write. A predecessor that itself executes a planner's plan
 	// hands that link on: its planner now points at the successor.
