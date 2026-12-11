@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
@@ -26,7 +27,8 @@ import (
 //     agent that may be told (knowledgeHolder) learns that `mesh knowledge` reads it; the daemon never puts its
 //     contents into a prompt, an env var or a setting. A model that logs or trains on prompts (OpenCode's free
 //     models) must not learn where the user's servers are, and what a paid model read must not reach a free one in
-//     the same conversation (freeOffAgent keeps such an agent off free models).
+//     the same conversation (freeOffAgent keeps such an agent off free models). The names of the notes and secrets
+//     an agent is shown do not count: only a read of the store (readStore) does.
 //   - `private.files` is gone: the setup agent imports the files the user names into the store. A `private.files`
 //     value an older install still stores is not told to any agent, and its paths still keep lines out of an
 //     OpenCode agent's copy of the user's rules.
@@ -194,6 +196,61 @@ func (d *Daemon) modelIsPaid(model string) bool {
 func toldKey(agentID string) string       { return "told_knowledge:" + agentID }
 func toldKeyLegacy(agentID string) string { return "told_private:" + agentID }
 
+// storeReadKey is the meta key that records an agent read the store itself: a note or host through `mesh knowledge`, a
+// secret's metadata, or it used a stored secret or key (`mesh secret`, `mesh ssh`, `mesh with-host`). It is what
+// keeps an agent off free models (freeOffAgent); being shown the names of the notes and secrets (toldKey) is not.
+func storeReadKey(agentID string) string { return "read_store:" + agentID }
+
+// storeReadCutoverKey is the meta key of the time this build first ran on the store. An agent created before it has
+// no record of whether it read the store (only toldKey, which a names-only doorbell sets too), so it keeps the older
+// hold; one created after it is judged by storeReadKey alone.
+const storeReadCutoverKey = "store_read_cutover"
+
+// stampStoreReadCutover records the cut-over time once (at the daemon's start).
+func (d *Daemon) stampStoreReadCutover() {
+	err := d.store.Write(context.Background(), nil, "", func(t *store.Tx) error {
+		if _, err := t.Reader.Meta(storeReadCutoverKey); err == nil {
+			return nil
+		}
+		return t.PutMeta(storeReadCutoverKey, d.nowTime().UTC().Format(time.RFC3339Nano))
+	})
+	if err != nil {
+		d.log.Warn("recording the store-read cut-over", "err", err)
+	}
+}
+
+// markStoreRead records that the agent read the store (once). Best effort: a failure is logged.
+func (d *Daemon) markStoreRead(r store.Reader, a *v1.Agent) {
+	if d.store == nil || a == nil {
+		return
+	}
+	if v, err := r.Meta(storeReadKey(a.Id)); err == nil && v != "" {
+		return
+	}
+	err := d.store.Write(context.Background(), nil, "", func(t *store.Tx) error { return t.PutMeta(storeReadKey(a.Id), "1") })
+	if err != nil {
+		d.log.Warn("recording that an agent read the knowledge store", "agent", a.Name, "err", err)
+	}
+}
+
+// readStore reports whether an agent's conversation may hold what the store says: it read the store, or it holds a
+// knowledge lease. An agent created before the cut-over (or when that time can't be read) has no record, so it counts
+// as read when it is told of the store, as before.
+func (d *Daemon) readStore(r store.Reader, a *v1.Agent) bool {
+	if d.leaseFor(r, a) != nil {
+		return true
+	}
+	if v, err := r.Meta(storeReadKey(a.Id)); err == nil && v != "" {
+		return true
+	}
+	cut, err := r.Meta(storeReadCutoverKey)
+	at, perr := time.Parse(time.RFC3339Nano, cut)
+	if err != nil || perr != nil || a.CreatedAt == nil || a.CreatedAt.AsTime().Before(at) {
+		return d.toldOfStore(r, a)
+	}
+	return false
+}
+
 // markTold records that the agent was told of the knowledge (once). Best effort: a failure is logged.
 func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
 	if d.store == nil || a == nil || d.wasTold(r, a) {
@@ -239,30 +296,31 @@ func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
 // told of the user's knowledge keeps off free models.
 const privateHolderListed = "knowledge"
 
-// freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent was or would
-// be told of the knowledge store, the knowledge reason. Only OpenCode has free models.
+// freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent read
+// the knowledge store, the knowledge reason. Only OpenCode has free models.
 func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
 	// `models.training` `accept` lifts the private-guidance hold: an agent may then switch from a paid
-	// model to a free one. An agent told of the store still keeps off free models, as does one told of
-	// private guidance while training is unanswered or avoided. `accept_all` lifts the store hold too:
-	// the user accepted that a free model may be told of the store, so it may also move onto one.
-	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.toldOfStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
+	// model to a free one. An agent that read the store (readStore: not one only shown the names of the notes
+	// and secrets) still keeps off free models, as does one told of private guidance while training is
+	// unanswered or avoided. `accept_all` lifts the store hold too: the user accepted that a free model may be
+	// told of the store, so it may also move onto one.
+	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.readStore(r, a) || (d.wasTold(r, a) && !d.trainingAccept(r))) {
 		return privateHolderListed
 	}
 	return ""
 }
 
 // freeCause words why an agent may not run on a free model, for the refusals of freemodels.go: the repo listing, or
-// the knowledge it was told of.
+// the knowledge it read.
 func freeCause(repo, listed string) string {
 	if repo == "" {
 		repo = "this agent"
 	}
 	if listed == privateHolderListed {
-		return repo + " was told of the user's knowledge (their servers and notes), and what a paid model read must not reach a free model, which may keep or train on prompts"
+		return repo + " read the user's knowledge (a note about their servers, a host's details, a stored secret or key), and what a paid model read must not reach a free model, which may keep or train on prompts"
 	}
 	return repo + " is set to keep its code from free models (`repos.no_free_models` lists " + listed + ")"
 }

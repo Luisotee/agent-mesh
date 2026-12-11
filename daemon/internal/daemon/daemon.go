@@ -289,6 +289,7 @@ func New(cfg Config) (*Daemon, error) {
 	if d.store, err = store.OpenAt(d.paths.DB(), cfg.Now); err != nil {
 		return nil, err
 	}
+	d.stampStoreReadCutover()
 	if d.reg, err = registry.Mesh(); err != nil {
 		return nil, err
 	}
