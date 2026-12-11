@@ -327,14 +327,31 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 // secretHostPath is the PATH a program run with a secret on this host gets: the explicit --agent-env PATH when
 // set, else the login PATH meshd resolved at startup (Config.LoginPath), else the fixed system PATH. It is the
 // daemon's own configuration, never the secret's policy env (PATH is in envForbidden) or the caller's env.
+// Relative entries are dropped, so a file in the approved working directory (a `.` or `bin` entry would name
+// it) cannot shadow a tool the approved program runs and receive the secret.
 func (d *Daemon) secretHostPath() string {
-	if p := strings.TrimSpace(d.cfg.Agents.Env["PATH"]); p != "" {
+	if p := cleanSecretPath(d.cfg.Agents.Env["PATH"]); p != "" {
 		return p
 	}
-	if p := strings.TrimSpace(d.cfg.LoginPath); p != "" {
+	if p := cleanSecretPath(d.cfg.LoginPath); p != "" {
 		return p
 	}
 	return "/usr/local/bin:/usr/bin:/bin"
+}
+
+// cleanSecretPath keeps only the absolute entries of a PATH, de-duplicated; empty when none remain.
+func cleanSecretPath(p string) string {
+	var out []string
+	seen := map[string]bool{}
+	for _, e := range filepath.SplitList(p) {
+		e = strings.TrimSpace(e)
+		if e == "" || !filepath.IsAbs(e) || seen[e] {
+			continue
+		}
+		seen[e] = true
+		out = append(out, e)
+	}
+	return strings.Join(out, string(os.PathListSeparator))
 }
 
 // brokerRun is one program run with a secret: the value stays in the run's goroutine and is wiped at the end.
