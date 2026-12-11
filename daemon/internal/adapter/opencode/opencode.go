@@ -949,23 +949,19 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 // neither is left out; the file is the daemon's own (mode 0600, since a server's config may carry secrets), so an
 // unreadable one is a bug, not a user's input. `${VAR}` and `${VAR:-default}` are expanded from the launch's env, as
 // Claude Code does for its own config: OpenCode substitutes only `{env:VAR}`, so a `${…}` would reach it literally.
-func mcpServers(path string, env map[string]string) (map[string]any, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var doc struct {
-		McpServers map[string]struct {
-			Command string            `json:"command"`
-			Args    []string          `json:"args"`
-			Env     map[string]string `json:"env"`
-			URL     string            `json:"url"`
-			Headers map[string]string `json:"headers"`
-		} `json:"mcpServers"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil, err
-	}
+type claudeServer struct {
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	Env     map[string]string `json:"env"`
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+}
+
+type claudeDoc struct {
+	McpServers map[string]claudeServer `json:"mcpServers"`
+}
+
+func translateClaudeDoc(doc claudeDoc, env map[string]string) map[string]any {
 	expand := func(v string) string { return expandEnv(v, env) }
 	out := map[string]any{}
 	for name, s := range doc.McpServers {
@@ -997,7 +993,33 @@ func mcpServers(path string, env map[string]string) (map[string]any, error) {
 			out[name] = server
 		}
 	}
-	return out, nil
+	return out
+}
+
+func mcpServers(path string, env map[string]string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var doc claudeDoc
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	return translateClaudeDoc(doc, env), nil
+}
+
+// addedMCPServers parses the daemon's `added_mcp_servers` (a JSON object of Claude-shape entries, such as the
+// `browser` server for `--chrome`) into OpenCode 1.x's `mcp` map. They join after the policy's disable loop, so
+// the policy never disables them, and they apply under `inherit` too.
+func addedMCPServers(added []byte, env map[string]string) (map[string]any, error) {
+	if len(added) == 0 {
+		return nil, nil
+	}
+	var entries map[string]claudeServer
+	if err := json.Unmarshal(added, &entries); err != nil {
+		return nil, err
+	}
+	return translateClaudeDoc(claudeDoc{McpServers: entries}, env), nil
 }
 
 // envRef is `${NAME}` or `${NAME:-default}`: Claude Code's substitution in an MCP server's config.
@@ -1118,8 +1140,10 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
 	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
+	servers := map[string]any{}
 	if m.Lean != nil && m.Lean.McpConfigPath != "" {
-		servers, err := mcpServers(m.Lean.McpConfigPath, env)
+		var err error
+		servers, err = mcpServers(m.Lean.McpConfigPath, env)
 		if err != nil {
 			return nil, err
 		}
@@ -1132,9 +1156,20 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 				}
 			}
 		}
-		if len(servers) > 0 {
-			cfg["mcp"] = servers
+	}
+	// The daemon's added servers (the `browser` server for `--chrome`) join after the disable loop, so the
+	// policy never disables them, and they apply under `inherit` too, where there is no lean file.
+	if len(m.AddedMcpServers) > 0 {
+		added, err := addedMCPServers(m.AddedMcpServers, env)
+		if err != nil {
+			return nil, err
 		}
+		for name, entry := range added {
+			servers[name] = entry
+		}
+	}
+	if len(servers) > 0 {
+		cfg["mcp"] = servers
 	}
 	denySecretPaths(perm, m.Cwd, env)
 	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {

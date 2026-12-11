@@ -6,7 +6,7 @@ import (
 )
 
 // Launch arguments (`launch.args.<cli>`, `launch.projects`, `SpawnAgentRequest.launch`): extra command-line arguments
-// an agent's CLI starts with, such as claude's `--chrome`. The daemon builds every other flag itself (the model, the
+// an agent's CLI starts with, such as `--chrome` (the user's browser on every CLI). The daemon builds every other flag itself (the model, the
 // session, the permission mode, the plugins, the MCP servers, the deny list), so an argument that names one of those
 // is refused: a user's flag must never undo a fence of the mesh or fight its reopen.
 

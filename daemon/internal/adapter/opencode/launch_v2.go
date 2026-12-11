@@ -151,11 +151,30 @@ func v2MCPServers(path string, env map[string]string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	stripEnabled(servers)
+	return servers, nil
+}
+
+// stripEnabled drops V1's `enabled` key, which V2's schema refuses.
+func stripEnabled(servers map[string]any) {
 	for _, s := range servers {
 		if m, ok := s.(map[string]any); ok {
 			delete(m, "enabled")
 		}
 	}
+}
+
+// addedV2MCPServers parses the daemon's `added_mcp_servers` (such as the `browser` server for `--chrome`) into V2's
+// `mcp.servers`. They join after the lean file's servers, and apply with or without one.
+func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, error) {
+	if len(added) == 0 {
+		return nil, nil
+	}
+	servers, err := addedMCPServers(added, env)
+	if err != nil {
+		return nil, err
+	}
+	stripEnabled(servers)
 	return servers, nil
 }
 
@@ -221,14 +240,27 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 			cfg["experimental"] = map[string]any{"image_generate": false, "video_generate": false}
 		}
 	}
+	servers := map[string]any{}
 	if m.Lean != nil && m.Lean.McpConfigPath != "" {
-		servers, err := v2MCPServers(m.Lean.McpConfigPath, env)
+		var err error
+		servers, err = v2MCPServers(m.Lean.McpConfigPath, env)
 		if err != nil {
 			return nil, err
 		}
-		if len(servers) > 0 {
-			cfg["mcp"] = map[string]any{"servers": servers}
+	}
+	// The daemon's added servers (the `browser` server for `--chrome`): joined after the lean file's, with or
+	// without one (`inherit` has none).
+	if len(m.AddedMcpServers) > 0 {
+		added, err := addedV2MCPServers(m.AddedMcpServers, env)
+		if err != nil {
+			return nil, err
 		}
+		for name, entry := range added {
+			servers[name] = entry
+		}
+	}
+	if len(servers) > 0 {
+		cfg["mcp"] = map[string]any{"servers": servers}
 	}
 
 	// Rules, last match wins: the base (outside the worktree, the share's edits, skills), then a read-only or planning

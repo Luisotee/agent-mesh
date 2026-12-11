@@ -103,6 +103,25 @@ A super project is a named set of your repos shown as one tree in the apps, with
 
 The agent runs in a folder of the daemon's own whose `AGENTS.md` and `CLAUDE.md` name each repo and its rule files, and its CLI gets each repo as an extra folder (`--add-dir`): Claude Code loads every repo's rules, skills and subagents, and Antigravity takes the folders and reads each repo's `AGENTS.md` (the other rule files are not confirmed to load). OpenCode has no such flag and gets the file only. Private notes can be kept per super project too (`mesh guidance set --scope group:<name>`). Reference: [`daemon/README.md`](../daemon/README.md), "Super projects".
 
+## Your own browser
+
+`--chrome` in the launch options (the apps' pickers, `mesh spawn --launch`, `launch.args.<cli>`, `launch.projects`) gives the agent your real browser: your profile, logins and extensions. On Claude it is Claude's own flag; on agy and OpenCode the daemon adds the `browser` MCP server instead (OpenCode's `browse` server). The extension runs commands through `chrome.debugger`, so the agent can read pages you are signed in to, click through them, and hand logins and 2FA back to you.
+
+**Once per machine** (where the browser runs, plus the agent's host), run this yourself — it opens your browser, so it is yours to run:
+
+```
+npx @opencode/browse install --agent none
+```
+
+It installs `~/.local/bin/browse`, opens the Web Store page for the extension and pairs it (or prints a code when there is no display: enter it in the extension's Options). From WSL run it in WSL with Windows Chrome. `browse status` shows the pairing. The server updates itself hourly by default; `OPENCODE_BROWSER_AUTO_UPDATE=notify` (or `off`) turns that down. On native Windows with Smart App Control enforced the unsigned `browse.exe` is blocked: the docs name that, and agy's own `/browser` is the fallback there.
+
+Several agents share one relay: each opens its own background tabs in collapsed groups, and your tabs stay untouched unless you lend one with the toolbar button. What it means for safety:
+
+- The agent acts as you on every site you are signed in to, and what it reads (a page, an email) may try to steer it. Turn it on per project or per spawn, not host-wide.
+- The relay listens on 127.0.0.1:19988 behind a token; `browse install --remote` widens that (unencrypted: a private tunnel only).
+- Read-only agents (askers, reviewers) never get the browser, even when the host's launch args ask: an untrusted PR head must not drive your logged-in browser.
+- When `browse` is missing on the host, the agent starts without browser tools and says so in its chat (with the install command above).
+
 ## Memory use
 
 Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).

@@ -84,8 +84,14 @@ message PlanLaunchRequest {
   // launch config.
   int32 compact_at = 18;
   // The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
-  // daemon has already refused the flags the adapter owns.
+  // daemon has already refused the flags the adapter owns. For agy and OpenCode `--chrome` never reaches the CLI:
+  // the daemon strips it and adds the browser MCP server in `added_mcp_servers` instead.
   repeated string extra_args = 19;
+  // Extra MCP servers the adapter adds to the launch whatever the MCP policy is (a JSON object from a name to a
+  // Claude-shape server entry: `command`/`args`/`env` or `url`/`headers`). They are never disabled or replaced by
+  // the policy's cut, and they apply under `claude.mcp=inherit` too, where there is no lean file. The daemon uses
+  // it for the user's browser (`--chrome` on agy and OpenCode: the `browser` server from `browser.mcp`).
+  bytes added_mcp_servers = 20;
 }
 
 // LeanLaunch is the policy of a lean Claude session (design §11 of docs/design.md): tools, skills and plugins

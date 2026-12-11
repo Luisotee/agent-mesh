@@ -667,11 +667,41 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// applyReadOnlyFences quarantines an untrusted PR head's servers.
 	var mcpContent []byte
 	var mcpCount int
+	servers := map[string]any{}
 	if m.Lean != nil && m.Lean.McpConfigPath != "" {
-		mcpContent, mcpCount, err = mcpConfigJSON(m.Lean.McpConfigPath, env)
+		var raw []byte
+		raw, mcpCount, err = mcpConfigJSON(m.Lean.McpConfigPath, env)
 		if err != nil {
 			return nil, err
 		}
+		var doc struct {
+			McpServers map[string]any `json:"mcpServers"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, err
+		}
+		for name, entry := range doc.McpServers {
+			servers[name] = entry
+		}
+		mcpContent = raw
+	}
+	// The daemon's added servers (the `browser` server for `--chrome`) join whatever the policy chose, and
+	// also apply when there is no lean file at all (`claude.mcp=inherit`).
+	if len(m.AddedMcpServers) > 0 {
+		added, aerr := addedMCPServers(m.AddedMcpServers, env)
+		if aerr != nil {
+			return nil, aerr
+		}
+		for name, entry := range added {
+			servers[name] = entry
+		}
+	}
+	if len(servers) > 0 {
+		out, merr := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
+		if merr != nil {
+			return nil, merr
+		}
+		mcpContent, mcpCount = append(out, '\n'), len(servers)
 	}
 	if mcpCount > 0 || adapter.ReadOnly(m.Role) {
 		if len(mcpContent) == 0 {

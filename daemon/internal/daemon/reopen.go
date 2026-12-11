@@ -1782,7 +1782,7 @@ func (d *Daemon) reopen(ctx context.Context, a *v1.Agent) error {
 	if r.Fresh {
 		resume = "" // a root's reset: a new conversation; the new process records its own id
 	}
-	plan, err := d.planLaunch(ctx, ad, next, token, resume)
+	plan, _, err := d.planLaunch(ctx, ad, next, token, resume)
 	if err != nil {
 		return d.dropReopen(ctx, a.Id, r, "planning the launch: "+err.Error())
 	}

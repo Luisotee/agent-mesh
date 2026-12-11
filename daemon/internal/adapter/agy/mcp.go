@@ -10,29 +10,22 @@ import (
 // configured: applyReadOnlyFences quarantines any committed `.agents/mcp_config.json` on an untrusted PR head first.
 var emptyMCPConfig = []byte("{\n  \"mcpServers\": {}\n}\n")
 
-// mcpConfigJSON reads the daemon's Claude-shape MCP file (written by writeMCPFile) and translates it into agy's
-// `.agents/mcp_config.json` format (`command`/`args`/`env` for stdio, `serverUrl`/`headers` for remote HTTP),
-// expanding `${VAR}` and `${VAR:-default}` against env. It also returns how many servers were translated.
-func mcpConfigJSON(path string, env map[string]string) ([]byte, int, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	var doc struct {
-		McpServers map[string]struct {
-			Command string            `json:"command"`
-			Args    []string          `json:"args"`
-			Env     map[string]string `json:"env"`
-			URL     string            `json:"url"`
-			Headers map[string]string `json:"headers"`
-		} `json:"mcpServers"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil, 0, err
-	}
+// mcpServer is one Claude-shape MCP server entry (`command`/`args`/`env` or `url`/`headers`).
+type mcpServer struct {
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	Env     map[string]string `json:"env"`
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+}
+
+// translateMCPServers turns Claude-shape entries into agy's `.agents/mcp_config.json` format
+// (`command`/`args`/`env` for stdio, `serverUrl`/`headers` for remote HTTP), expanding `${VAR}` and
+// `${VAR:-default}` against env.
+func translateMCPServers(entries map[string]mcpServer, env map[string]string) map[string]any {
 	expand := func(v string) string { return expandEnv(v, env) }
 	servers := map[string]any{}
-	for name, s := range doc.McpServers {
+	for name, s := range entries {
 		switch {
 		case s.URL != "":
 			entry := map[string]any{"serverUrl": expand(s.URL)}
@@ -63,11 +56,42 @@ func mcpConfigJSON(path string, env map[string]string) ([]byte, int, error) {
 			servers[name] = entry
 		}
 	}
+	return servers
+}
+
+// mcpConfigJSON reads the daemon's Claude-shape MCP file (written by writeMCPFile) and translates it into agy's
+// `.agents/mcp_config.json` format, expanding `${VAR}` and `${VAR:-default}` against env. It also returns how
+// many servers were translated.
+func mcpConfigJSON(path string, env map[string]string) ([]byte, int, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	var doc struct {
+		McpServers map[string]mcpServer `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, 0, err
+	}
+	servers := translateMCPServers(doc.McpServers, env)
 	out, err := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
 	if err != nil {
 		return nil, 0, err
 	}
 	return append(out, '\n'), len(servers), nil
+}
+
+// addedMCPServers parses the daemon's `added_mcp_servers` (a JSON object of Claude-shape entries, such as the
+// `browser` server for `--chrome`) into agy's format. They are never disabled by the MCP policy's cut.
+func addedMCPServers(added []byte, env map[string]string) (map[string]any, error) {
+	if len(added) == 0 {
+		return nil, nil
+	}
+	var entries map[string]mcpServer
+	if err := json.Unmarshal(added, &entries); err != nil {
+		return nil, err
+	}
+	return translateMCPServers(entries, env), nil
 }
 
 // envRef matches `${NAME}` and `${NAME:-default}` (Claude Code's MCP config substitution).
