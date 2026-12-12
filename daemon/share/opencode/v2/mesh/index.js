@@ -18,6 +18,15 @@
 //    (`adapter/opencode/control.go` has the protocol). `state.json` says which session the agent is in.
 //  - A resumed session keeps the agent and model it stored, which the config's `default_agent` and `model` do not change:
 //    `AGENT_MESH_OC_AGENT|MODEL|VARIANT|SESSION` (set at launch) are applied to it at start.
+//  - The launch agent is registered in this instance's agent registry at setup and re-checked on every path a message
+//    takes into the session (the control prompt below, a prompt typed in the TUI — a doorbell typed there submits the
+//    same way — and a resumed session): upstream resolves a session's stored agent name in the instance executing the
+//    prompt, with no fallback, and refuses the turn (`Agent not found: "<name>"`) when the name is absent there. The
+//    launch config alone does not prevent that: its agents reach the registry only through an internal config
+//    transform, which a fresh instance (checked live 2026-12-12: the shared background service the daemon's own
+//    `debug config` probe used to restart, booting this worktree with no mesh config at all and draining this
+//    session) may never apply. Registering the name here covers every entry path in this instance, because the
+//    registry is the instance's, not the entry's.
 //
 // Everything is best-effort: every failure is swallowed, a plugin must never take the session down.
 import { spawn } from "node:child_process"
@@ -142,12 +151,85 @@ export default {
       } catch {}
     }
 
+    // The launch agent in this instance's registry (see the header): the config defines it, but only the internal
+    // config transform puts it in the registry, and a prompt refuses a session whose stored name is absent there.
+    // Registering it here — the plugin activates for every prompt path in this instance — makes the name resolve
+    // however that transform fared. The callback never throws: upstream disables a whole plugin group whose
+    // transform throws during a rebuild. An agent created here (the config transform did not) clones `build`'s
+    // rules — which the config transform extends with the global rules whenever it runs — not the permissive
+    // defaults a fresh agent starts with.
+    const launchAgentName = env.AGENT_MESH_OC_AGENT || ""
+    const launchModelRef = () => {
+      const [providerID, ...rest] = (env.AGENT_MESH_OC_MODEL || "").split("/")
+      const id = rest.join("/")
+      if (!providerID || !id) return undefined
+      const ref = { providerID, id }
+      if (env.AGENT_MESH_OC_VARIANT) ref.variant = env.AGENT_MESH_OC_VARIANT
+      return ref
+    }
+    const registerLaunchAgent = async () => {
+      if (!launchAgentName || typeof ctx.agent?.transform !== "function") return
+      try {
+        await ctx.agent.transform((editor) => {
+          try {
+            const existing = editor.get(launchAgentName)
+            editor.update(launchAgentName, (agent) => {
+              agent.mode = "primary"
+              agent.hidden = false
+              const ref = launchModelRef()
+              if (ref) agent.model = ref
+              if (!existing) {
+                const build = editor.get("build")
+                if (build) agent.permissions = build.permissions.map((rule) => ({ ...rule }))
+              }
+            })
+            editor.default(launchAgentName)
+          } catch {}
+        })
+      } catch {}
+    }
+    const resolves = async (agentID) => {
+      try {
+        const out = await ctx.agent.get({ agentID })
+        const info = out?.data ?? out
+        return Boolean(info && typeof info === "object" && "id" in info)
+      } catch {
+        return false
+      }
+    }
+    // Upstream has no fallback for a stored name the executing instance cannot resolve, so before a control prompt —
+    // and on the events a TUI-typed or resumed prompt produces — the session's name is resolved here: unresolved,
+    // the launch agent is registered if needed and the session is pointed at it, so the next prompt (this control
+    // one, or the user's retry in the TUI) runs under a name this instance holds. Best-effort: whatever cannot be
+    // checked or switched leaves the prompt to upstream.
+    const ensureSessionAgent = async (sessionID) => {
+      if (!mine || !launchAgentName || !sessionID || typeof ctx.agent?.get !== "function") return
+      try {
+        const s = await ctx.session.get({ sessionID })
+        const seen = s?.agent ?? s?.agentID ?? s?.agentId
+        if (typeof seen !== "string" || !seen) return
+        if (await resolves(seen)) return
+        if (!(await resolves(launchAgentName))) await registerLaunchAgent()
+        if (seen !== launchAgentName) {
+          try {
+            await ctx.session.switchAgent({ sessionID, agent: launchAgentName })
+          } catch {}
+        }
+      } catch {}
+    }
+    // A reload can rebuild this instance's registry without the launch name (the config transform not applying):
+    // put it back only when it is actually gone, so a reload does not re-trigger a rebuild of its own.
+    const ensureLaunchAgent = async () => {
+      if (!mine || !launchAgentName || typeof ctx.agent?.get !== "function") return
+      if (!(await resolves(launchAgentName))) await registerLaunchAgent()
+    }
+
     // A session of the agent starts with the agent and model the mesh chose; a resumed one keeps what it stored.
     // The switch is verified and retried (bounded): it can run while the resumed session is still loading, and a
     // prompt sent before it lands runs against the stored name, which this process may not define ("Agent not
     // found"). A failure that survives the retries is recorded in `apply-error` beside the control channel
     // instead of vanishing; setup still finishes, and the launch config defines every name the session may
-    // carry, so a prompt can resolve through the stored name meanwhile.
+    // carry. The prompt paths additionally ensure the stored name resolves before prompting (`ensureSessionAgent`).
     const applyStored = async (sessionID) => {
       const agent = env.AGENT_MESH_OC_AGENT
       const model = env.AGENT_MESH_OC_MODEL
@@ -192,6 +274,7 @@ export default {
       const sessionID = c.session || current
       switch (c.op) {
         case "prompt":
+          await ensureSessionAgent(sessionID)
           return await ctx.session.prompt({ sessionID, text: c.text ?? "" })
         case "interrupt":
           return await ctx.session.interrupt({ sessionID })
@@ -345,6 +428,7 @@ export default {
     }
 
     const types = [
+      "config.updated",
       "session.created",
       "session.execution.started",
       "session.execution.succeeded",
@@ -364,7 +448,9 @@ export default {
         try {
           const type = ev?.type ?? ""
           const data = ev?.data ?? {}
-          if (type === "session.created") {
+          if (type === "config.updated") {
+            void ensureLaunchAgent()
+          } else if (type === "session.created") {
             const s = sess(data.sessionID)
             s.child = isChild(data)
             s.known = true
@@ -377,6 +463,7 @@ export default {
             if (!s.child && data.sessionID) {
               current = data.sessionID // a new session takes the config's `default_agent` and `model`: nothing to apply
               publish()
+              void ensureSessionAgent(data.sessionID)
             }
           } else if (type === "session.execution.started") {
             await childOf(data.sessionID)
@@ -388,6 +475,10 @@ export default {
               publish()
             }
             if (!s.child) report("start", data.sessionID)
+            // A TUI-typed prompt (a doorbell typed at the screen submits here, with no control prompt to pre-check):
+            // its execution already resolved the stored name to get this far, so this only repairs a name a later
+            // reload can no longer resolve, before the next submit.
+            if (!s.child) void ensureSessionAgent(data.sessionID)
             beat()
           } else if (type === "session.execution.succeeded" || type === "session.execution.interrupted") {
             ended(data.sessionID)
@@ -424,10 +515,15 @@ export default {
       )
     })
 
+    // Registration is one transform, awaited: it lands before setup returns, so this instance's registry holds
+    // the launch name before the first prompt on any path into the session (control prompt, TUI submit, a resumed
+    // session's drain) — unlike the switch below, it has no retry budget to hold `ready`.
+    if (mine) await registerLaunchAgent()
+
     // The resumed session's switch runs last and unawaited: awaiting it here would hold setup (and with it
     // every hook above) for the whole retry budget, and `ready` would stay false while the daemon fell back
-    // to typing. The launch config defines every name the session may carry, so a prompt that races the
-    // switch still resolves through the stored name.
+    // to typing. The launch config defines every name the session may carry and the registration above holds
+    // the launch name, so a prompt that races the switch still resolves.
     if (mine && current) void applyStored(current)
 
     return () => {

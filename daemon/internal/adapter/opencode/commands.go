@@ -67,7 +67,17 @@ func (a *Adapter) ListCommands(ctx context.Context, req *connect.Request[adapter
 	if m.Cwd == "" {
 		return connect.NewResponse(&adapterv1.ListCommandsResponse{Commands: cmds}), nil // no directory: the table alone
 	}
-	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"debug", "config"}, Cwd: m.Cwd, Env: mapToEnv(commandsEnv(m)),
+	args := []string{"debug", "config"}
+	if a.LineOf(ctx, bin, commandsEnv(m)) == LineV2 {
+		// On V2 a plain `debug config` goes through the shared background service (`serve --service`), and when that
+		// service is unresponsive the client restarts it as a recovery (checked live 2026-12-12). The restarted
+		// service boots every recent location with no mesh config and drains their busy sessions, which refuse with
+		// `Agent not found: "mesh-…"` (their stored agents exist only in a mesh launch's config) and are interrupted.
+		// `--standalone` reads the config with a private server instead, as every mesh launch and headless run does,
+		// so this probe can never start or repair that service.
+		args = append(args, "--standalone")
+	}
+	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: args, Cwd: m.Cwd, Env: mapToEnv(commandsEnv(m)),
 		Dir: a.ProbeDir, Timeout: 10 * time.Second})
 	if err == nil {
 		cmds = adapter.MergeCommands(cmds, adapter.Commands(customCommands(out)))
