@@ -1857,9 +1857,14 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 			db, own := d.openCodeDBFor(a, resume, userDB)
 			if own && d.prepareMeshOpenCodeDB(userDB) {
 				env[opencode.DBEnv] = db
+			} else if own && resume != "" && openCodeSessionIn(db, resume) {
+				// The seed or the credentials could not be refreshed, but the conversation is in a database that is
+				// there: resume it (the record `openCodeDBFor` wrote already points at it) rather than open another
+				// database, which would start a fresh conversation and strand this one.
+				env[opencode.DBEnv] = db
 			} else {
 				delete(env, opencode.DBEnv)
-				if own { // the seed failed: this agent stays on the user's database, and its readers must agree
+				if own { // nothing usable was made: this agent stays on the user's database, and its readers must agree
 					d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordUser, Session: resume})
 				}
 			}

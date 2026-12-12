@@ -495,6 +495,11 @@ func SeedV2DB(src, dst string) error {
 	}
 	for _, stmt := range schema {
 		if _, err := tdb.Exec(stmt); err != nil {
+			// A virtual table (FTS5 and the like) creates its shadow tables itself, and their own CREATE statements are
+			// in `sqlite_master` too: replaying one is already done, never a failure.
+			if strings.Contains(err.Error(), "already exists") {
+				continue
+			}
 			discard()
 			return fmt.Errorf("replaying the schema: %w", err)
 		}

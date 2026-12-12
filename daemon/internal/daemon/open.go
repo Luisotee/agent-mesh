@@ -174,16 +174,26 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	// in the user's (OpenCode's default, so the key is left out). A conversation's own row decides, as at a launch, so
 	// this holds even for an agent whose folder was trimmed (no marker, no record left). The base env carries no key,
 	// so the delta below passes it on.
-	if a.Kind == opencode.Kind && !isAdopted(a) && !d.explicitOpenCodeDBEnv() {
-		userDB := userOpenCodeDB(plan.Msg.Env)
-		if _, own := d.openCodeDBFor(a, a.SessionId, userDB); own {
-			if d.prepareMeshOpenCodeDB(userDB) {
-				if plan.Msg.Env == nil {
-					plan.Msg.Env = map[string]string{}
+	if a.Kind == opencode.Kind && !isAdopted(a) {
+		if d.explicitOpenCodeDBEnv() {
+			// The user's own `OPENCODE_DB` wins and is never seeded or replaced; the TUI's child reads the same key,
+			// as it is given (OpenCode resolves it itself), so it opens the database the agent's readers read.
+			if plan.Msg.Env == nil {
+				plan.Msg.Env = map[string]string{}
+			}
+			plan.Msg.Env[opencode.DBEnv] = d.rt.cfg.Env[opencode.DBEnv]
+		} else {
+			userDB := userOpenCodeDB(plan.Msg.Env)
+			if _, own := d.openCodeDBFor(a, a.SessionId, userDB); own {
+				meshDB := d.paths.OpenCodeDB()
+				if d.prepareMeshOpenCodeDB(userDB) || (a.SessionId != "" && openCodeSessionIn(meshDB, a.SessionId)) {
+					if plan.Msg.Env == nil {
+						plan.Msg.Env = map[string]string{}
+					}
+					plan.Msg.Env[opencode.DBEnv] = meshDB
+				} else { // nothing usable was made: this open runs on the user's database, and its readers must agree
+					d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordUser, Session: a.SessionId})
 				}
-				plan.Msg.Env[opencode.DBEnv] = d.paths.OpenCodeDB()
-			} else { // the seed failed: this open runs on the user's database, and its readers must agree
-				d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordUser, Session: a.SessionId})
 			}
 		}
 	}

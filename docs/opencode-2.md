@@ -25,7 +25,7 @@ A 2.x TUI you open yourself starts one shared background service (port 49374) th
 
 So the mesh keeps its 2.x agents' sessions in `<state>/opencode/opencode.db` (the state dir is `~/.local/state/agent-mesh`), set through OpenCode's `OPENCODE_DB`, apart from `~/.local/share/opencode/opencode.db`:
 
-- The file is seeded once from yours: the tables, the migration journal and your `credential` rows, never a session, a message or a part. Your credentials are copied into it again before every launch, only rows it lacks, so a key you add later still reaches the agents. A host with no database of yours, or one without a 2.x schema, gets no seed: OpenCode bootstraps the mesh's file itself.
+- The file is seeded once from yours: the tables, the migration journal and your `credential` rows, never a session, a message or a part. Your credentials are copied into it again before every launch, only rows it lacks, so a key you add later still reaches the agents. A host with no database of yours, or one whose schema cannot seed the mesh's (a 1.x database has no 2.x `migration` journal), gets no seed: OpenCode bootstraps the mesh's file itself.
 - A conversation that already exists stays where it is, in your database, until the agent gets a new one: retire and spawn it (or reset a root). New conversations go to the mesh's file.
 - Nothing changes for 1.x, which reads no `OPENCODE_DB`, and an `--agent-env OPENCODE_DB=…` of your own wins.
 - The file is counted by `mesh disk`; it is not pruned yet (`TODO.md`).

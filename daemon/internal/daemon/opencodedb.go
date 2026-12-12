@@ -46,7 +46,9 @@ func (d *Daemon) readOpenCodeDBRecord(a *v1.Agent) openCodeDBRecord {
 	if err != nil {
 		return rec
 	}
-	_ = json.Unmarshal(b, &rec)
+	if err := json.Unmarshal(b, &rec); err != nil {
+		return openCodeDBRecord{} // unparsable reads as absent: a launch probes the session's own row again
+	}
 	return rec
 }
 
@@ -58,11 +60,20 @@ func (d *Daemon) writeOpenCodeDBRecord(a *v1.Agent, rec openCodeDBRecord) {
 	if err != nil {
 		return
 	}
-	if err := os.MkdirAll(d.paths.Agent(a.Id), 0o700); err != nil {
+	dir := d.paths.Agent(a.Id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		d.log.Debug("writing an agent's OpenCode database record", "agent", a.Id, "err", err)
 		return
 	}
-	if err := os.WriteFile(d.openCodeDBRecordPath(a), b, 0o600); err != nil {
+	// A temp file and a rename, so a crash mid-write leaves the old record rather than a truncated one (which would
+	// read as absent, and send every reader back to the user's database).
+	tmp := d.openCodeDBRecordPath(a) + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		d.log.Debug("writing an agent's OpenCode database record", "agent", a.Id, "err", err)
+		return
+	}
+	if err := os.Rename(tmp, d.openCodeDBRecordPath(a)); err != nil {
+		_ = os.Remove(tmp)
 		d.log.Debug("writing an agent's OpenCode database record", "agent", a.Id, "err", err)
 	}
 }
@@ -107,10 +118,15 @@ func (d *Daemon) openCodeDBFor(a *v1.Agent, resume, userDB string) (path string,
 	}
 	rec := d.readOpenCodeDBRecord(a)
 	if rec.DB != "" && rec.Session == resume {
+		// The record's answer still holds only while the session's own row is there: a deleted or replaced database
+		// must not keep a later launch (or `mesh open`) away from the database that really holds it.
+		recDB := userDB
 		if rec.DB == openCodeDBRecordMesh {
-			return meshDB, true
+			recDB = meshDB
 		}
-		return userDB, false
+		if openCodeSessionIn(recDB, resume) {
+			return recDB, rec.DB == openCodeDBRecordMesh
+		}
 	}
 	if openCodeSessionIn(meshDB, resume) {
 		d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordMesh, Session: resume})
