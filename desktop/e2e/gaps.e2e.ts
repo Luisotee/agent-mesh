@@ -44,7 +44,7 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   await nav.getByRole('listitem', { name: 'the shop checkout' }).waitFor()
   expect((await host.client().listRuns({})).runs.find((r) => r.id === run!.id)?.title).toBe('the shop checkout')
 
-  // An agent at a permission prompt only the user can answer: Allow and Deny are in "Waiting on you".
+  // An agent at a permission prompt only the user can answer: its "Waiting on you" row goes to its chat, where the card has Allow and Deny.
   // Type the fake CLI's `/perm` line in its terminal, as a person would.
   await openFromSidebar(page, 'repo-fix')
   const panel = page.getByRole('article', { name: 'repo-fix' })
@@ -57,7 +57,11 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   const prompt = waiting.getByLabel('repo-fix asks to use Bash')
   await prompt.waitFor({ timeout: 20_000 })
   expect(await prompt.innerText()).toContain('rm -rf build')
-  await prompt.getByRole('button', { name: 'Allow' }).click()
+  expect(await prompt.innerText()).toContain('answer it in its chat')
+  await prompt.getByRole('button').first().click()
+  const card = page.getByRole('article', { name: 'Permission from repo-fix' })
+  await card.waitFor({ timeout: 20_000 })
+  await card.getByRole('button', { name: 'Allow' }).click()
   await prompt.waitFor({ state: 'detached', timeout: 20_000 })
   expect((await host.client().listPermissions({})).permissions).toEqual([])
 

@@ -84,15 +84,19 @@ describe('permission prompts under "Waiting on you"', () => {
   const prompt = create(PendingPermissionSchema, { id: 'p1', runId: 'r1', agentId: 'w1', agentName: 'app-fix', parentId: 'lead', forUser: true, tool: 'Bash', summary: 'rm -rf build' })
   const held = (host: HostRuntime) =>
     host.store.setState({ waiting: [create(WaitingSchema, { kind: WaitingKind.INPUT, runId: 'r1', agentId: 'w1' })], permissions: [prompt] })
+  // A prompt with no parent holding it: the one this list still answers itself (Allow/Deny below).
+  const decidable = (host: HostRuntime) =>
+    host.store.setState({ permissions: [create(PendingPermissionSchema, { id: 'p1', runId: 'r1', agentId: 'w1', agentName: 'app-fix', tool: 'Bash', summary: 'rm -rf build' })] })
 
-  it('replaces the "needs you in its terminal" row of the agent with the tool, what it touches and who it is held for', () => {
+  it('replaces the "needs you in its terminal" row of the agent with the tool, what it touches and where to answer it', () => {
     const { host, wrap } = fixture()
     held(host)
     render(wrap(<WaitingList host={host} />))
     const list = screen.getByRole('region', { name: 'Waiting on you' })
     expect(list).toHaveTextContent('app-fix asks to use Bash')
     expect(list).toHaveTextContent('rm -rf build')
-    expect(list).toHaveTextContent('held for app-lead')
+    expect(list).toHaveTextContent('answer it in its chat')
+    expect(list).not.toHaveTextContent('held for app-lead')
     expect(list).not.toHaveTextContent('needs you in its terminal')
     expect(within(list).getByText('1')).toBeInTheDocument()
   })
@@ -122,7 +126,7 @@ describe('permission prompts under "Waiting on you"', () => {
 
   it('allows it, and drops the row', async () => {
     const { host, client, wrap } = fixture()
-    held(host)
+    decidable(host)
     render(wrap(<WaitingList host={host} />))
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }))
     expect(lastReq<{ id: string; decision: string; meta: { mutationId: string } }>(client.decidePermission)).toMatchObject({ id: 'p1', decision: 'allow' })
@@ -131,7 +135,7 @@ describe('permission prompts under "Waiting on you"', () => {
 
   it('denies only with a reason, which the agent reads', async () => {
     const { host, client, wrap } = fixture()
-    held(host)
+    decidable(host)
     render(wrap(<WaitingList host={host} />))
     await userEvent.click(screen.getByRole('button', { name: 'Deny…' }))
     const deny = screen.getByRole('button', { name: 'Deny' })
@@ -143,7 +147,7 @@ describe('permission prompts under "Waiting on you"', () => {
 
   it('says a prompt someone answered first is already answered, and takes the buttons away until the host lists again', async () => {
     const { host, client, wrap } = fixture()
-    held(host)
+    decidable(host)
     client.decidePermission.mockRejectedValue(new ConnectError('no pending permission', Code.NotFound))
     render(wrap(<WaitingList host={host} />))
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }))

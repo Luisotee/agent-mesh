@@ -50,7 +50,7 @@ describe('SettingsPanel', () => {
     render(ui)
     const app = document.querySelector('[data-setting="app.notify.sound"]') as HTMLElement
     expect(within(app).getByRole('checkbox', { name: 'Value of app.notify.sound' })).toBeChecked()
-    expect(screen.getByText('percent of quota used at which nothing new starts')).toBeInTheDocument()
+    expect(screen.getByText('Percent of quota used at which nothing new starts')).toBeInTheDocument()
     const quota = document.querySelector('[data-setting="quota_stop"]') as HTMLElement
     expect(within(quota).getByText('Yours')).toBeInTheDocument()
     expect(quota).toHaveTextContent('Default: 90')

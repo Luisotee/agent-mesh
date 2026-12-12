@@ -35,6 +35,26 @@ if (typeof window !== 'undefined') {
   if (proto) proto.toDataURL = () => 'data:image/webp;base64,stub'
 }
 
+// jsdom's window is 1024 wide, a tablet layout (the sidebar is a rail there, with no footer):
+// these suites were written for Electron's desktop window, so widen jsdom's to one.
+try { Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }) } catch { /* already wide enough */ }
+
+// jsdom has no ResizeObserver (the dock observes its width): no size ever changes under a test, so nothing to report.
+if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
+  class ResizeObserverStub {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  ;(window as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub
+  ;(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub
+}
+
+// jsdom has no scrollIntoView (the pairing panel scrolls a made link into view): a no-op is all a test can see.
+if (typeof window !== 'undefined' && window.HTMLElement && !window.HTMLElement.prototype.scrollIntoView) {
+  window.HTMLElement.prototype.scrollIntoView = () => {}
+}
+
 // The window's layout is kept in localStorage (`layout.ts`): none of it may leak into the next test.
 afterEach(() => {
   cleanup()

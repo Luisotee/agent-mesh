@@ -592,7 +592,7 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('State directory'), { target: { value: '/s/state' } })
     await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
     expect(add).toHaveBeenCalledWith({ name: 'home', kind: 'state-dir', path: '/s/state' })
-    expect(await screen.findByText(/^home, /)).toBeInTheDocument()
+    expect(await screen.findByText('home')).toBeInTheDocument()
   })
 
   it('adds a host by pairing link, with the name this device gives itself', async () => {
@@ -608,7 +608,7 @@ describe('App', () => {
     await userEvent.type(screen.getByLabelText("This device's name"), 'Work laptop')
     await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
     expect(add).toHaveBeenCalledWith({ name: '', kind: 'pair', link: 'agentmesh://pair?v=1&h=h_1', deviceName: 'Work laptop' })
-    expect(await screen.findByText(/^Home, /)).toBeInTheDocument()
+    expect(await screen.findByText('Home')).toBeInTheDocument()
   })
 
   const OPENED = { link: 'agentmesh://pair?v=1&h=h_1&t=amp_one', hostName: 'Home server' }
@@ -630,7 +630,7 @@ describe('App', () => {
     const host = { id: 'h', name: 'home', kind: 'state-dir' as const, target: '/s' }
     const api = { hosts: { list: async () => [host], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(() => () => {}), openSocket: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn((cb: typeof open) => ((open = cb), () => {})) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
     render(<App api={api} />)
-    await screen.findByText(/^home, /)
+    await screen.findByText('home')
     expect(screen.queryByRole('dialog')).toBeNull()
     act(() => open(OPENED))
     const dialog = await screen.findByRole('dialog')
@@ -649,7 +649,7 @@ describe('App', () => {
     const host = { id: 'h', name: 'home', kind: 'state-dir' as const, target: '/s' }
     const api = { hosts: { list: async () => [host], add: vi.fn(), remove: vi.fn(), fixed: true }, request: vi.fn(() => () => {}), openSocket: vi.fn(), links: { take, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
     render(<App api={api} />)
-    await screen.findByText(/^home, /)
+    await screen.findByText('home')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(take).not.toHaveBeenCalled() // the link stays where main keeps it: nothing here could use it
   })

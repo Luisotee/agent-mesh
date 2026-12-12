@@ -108,9 +108,9 @@ describe('Dock resting: helpers and scope', () => {
     render(wrap(<Dock />))
     expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /resting/ })).toBeNull()
-    // The reviewer is done: the worker, idle again, rests with it. The count is of tiles: a folded helper is not counted.
+    // The reviewer is done: the worker, idle again, rests with it. The count is of the tile and its folded helper.
     act(() => host.store.setState((s) => ({ agents: { ...s.agents, rv: { ...s.agents.rv!, state: AgentState.IDLE } } })))
-    expect(await screen.findByRole('button', { name: 'Show 1 resting' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show 2 resting' })).toBeInTheDocument()
   })
 
   it('keeps the open agent when it is a helper folded into an idle worker, and a helper that waits on an answer', async () => {
@@ -122,7 +122,7 @@ describe('Dock resting: helpers and scope', () => {
     render(wrap(<Dock />))
     expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument() // the open agent's tile, with it as a chip
     act(() => model.selectAgent('h1', 'lead'))
-    expect(await screen.findByRole('button', { name: 'Show 1 resting' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show 2 resting' })).toBeInTheDocument()
     // The reviewer asked a question that waits for an answer: its tile comes back.
     act(() => host.store.setState({ waitingAll: [create(WaitingSchema, { kind: WaitingKind.QUESTION, runId: 'r1', agentId: 'rv' })] }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument())
@@ -736,7 +736,7 @@ describe('ModelControl and vendor icons', () => {
     expect(chip.querySelector('[class*="rounded-full"], [class*="bg-muted"]')).toBeNull()
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
-    expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
+    expect(screen.getByTestId('model-chip')).toHaveTextContent('→ Opus · high')
   })
 
   it('says "CLI default" for an agent on the CLI\'s own model, with the CLI\'s name', () => {
@@ -750,21 +750,21 @@ describe('ModelControl and vendor icons', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
     // One provider: its models are the top level, the current one marked; the effort is a submenu with its current one marked.
     expect(await screen.findByRole('menuitemradio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitem', { name: /^Effort/ })).toHaveTextContent('high')
+    expect(screen.getByRole('menuitem', { name: /^Effort/ })).toHaveTextContent('High')
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Opus' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(1))
     expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ agent: 'c1', tier: '', model: 'opus', effort: '', next: false })
 
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /^Effort/ }))
-    expect(await screen.findByRole('menuitemradio', { name: 'high' })).toHaveAttribute('aria-checked', 'true')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'low' }))
+    expect(await screen.findByRole('menuitemradio', { name: 'High' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Low' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(2))
     expect(client.switchAgent.mock.calls[1]![0]).toMatchObject({ tier: '', model: '', effort: 'low' })
     // The effort already chosen is not sent again.
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /^Effort/ }))
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'high' }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'High' }))
     expect(client.switchAgent).toHaveBeenCalledTimes(2)
   })
 

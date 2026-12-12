@@ -661,7 +661,7 @@ describe('ChatView', () => {
     const list = await screen.findByRole('list', { name: 'Conversation' })
     expect(readTranscript).toHaveBeenCalledWith(expect.objectContaining({ agent: 'w1', offset: -1n, backward: true }))
     expect(host.loadMessages).toHaveBeenCalledWith('r1')
-    expect(within(list).getByText(/From the mesh: task from lead/)).toBeInTheDocument()
+    expect(within(list).getByText(/Task from lead/)).toBeInTheDocument()
     expect(within(list).getByText('fix the typo')).toBeInTheDocument()
     expect(within(list).getByText('README.md').tagName).toBe('STRONG')
     const tools = within(list).getByText('Ran 2 tools: Bash, Read').closest('details')!
