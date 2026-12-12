@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
+	goruntime "runtime"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -77,7 +77,7 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		if d.usageEnv("CLAUDE_CODE_USE_BEDROCK") != "" || d.usageEnv("CLAUDE_CODE_USE_VERTEX") != "" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN
 		}
-		if runtime.GOOS == "darwin" {
+		if goruntime.GOOS == "darwin" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN // macOS Claude keeps credentials in the Keychain, not only the file
 		}
 		_, _, creds := d.claudeUsagePaths()
