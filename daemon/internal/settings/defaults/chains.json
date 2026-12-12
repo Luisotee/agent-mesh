@@ -65,7 +65,7 @@
   },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -265,7 +265,7 @@
       }
     }
   },
-  "serial": 8,
+  "serial": 9,
   "settings": {
     "models.efforts": {
       "fable": {
@@ -319,14 +319,14 @@
         "trivial": "low"
       },
       "opencode-go/muse-ember-1.1-free": {
-        "build": "max",
-        "build_ui": "max",
-        "plan": "max",
-        "research": "max",
-        "review_large": "max",
-        "review_risky": "max",
-        "review_small": "max",
-        "trivial": "max"
+        "build": "medium",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "low"
       },
       "opencode-go/muse-spark-1.3-contributor": {
         "build": "xhigh",
@@ -369,14 +369,14 @@
         "trivial": "high"
       },
       "opencode/muse-ember-1.1-free": {
-        "build": "max",
-        "build_ui": "max",
-        "plan": "max",
-        "research": "max",
-        "review_large": "max",
-        "review_risky": "max",
-        "review_small": "max",
-        "trivial": "max"
+        "build": "medium",
+        "build_ui": "high",
+        "plan": "high",
+        "research": "high",
+        "review_large": "high",
+        "review_risky": "high",
+        "review_small": "medium",
+        "trivial": "low"
       },
       "opencode/subq-savant-1.4-free": {
         "build": "high",

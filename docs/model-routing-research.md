@@ -182,7 +182,7 @@ The order within each cell is the order to try: first choice, then the next when
 | Trivial and mechanical work | DeepSeek `low` or thinking off; hy4-flash `none` | Haiku `medium` | agy (its small pool); Hydrogen `low` |
 | Asker or peer, short question | hy4-flash `high`, seaglass `high` (both 1M context; keeps DeepSeek's cap for reviews) | Sonnet `medium` | Haiku |
 | Asker or peer, research across a repo | seaglass `high` or hy4-flash `high` | Sonnet `high`, or Opus `medium` for hard questions | Haiku |
-| Small PR review | DeepSeek `high` | hy4-flash, seaglass | beam; Opus `low` | *(outdated 2026-12-11: Ember `max` is the small reviewer first choice now, Savant the large one; section 11.)*
+| Small PR review | DeepSeek `high` | hy4-flash, seaglass | beam; Opus `low` | *(outdated 2026-12-11: Ember is the small reviewer first choice now, Savant the large one; section 11.)*
 | Large but routine PR review | DeepSeek `high` plus Sonnet `high` (two reviewer slots) | Neon `medium` in place of Sonnet when agy has quota | `strong` reviewers by default |
 | Risky PR review (auth, money, data migrations, concurrency; any size) | Relay: Opus `high`, then another family (Neon `high` when agy has quota, else DeepSeek `high`), then Opus on the fixes | – | free models alone |
 | Subagents (Claude Code's Agent tool) | Haiku for a search or a summary | Sonnet for reading code to a conclusion | the caller's Opus except for planning-grade work |
@@ -345,14 +345,14 @@ As of: 2026-12-11. Source: the December effort page (share dated 2026-12-11) and
 | fable | high | medium | high | medium | medium | high | high | medium |
 | neon | high | medium | high | low | medium | high | high | medium |
 | hydrogen | skip | high | high | medium | high | high | high | high |
-| Ember 1.1 (free) | max | max | max | max | max | max | max | max |
+| Ember 1.1 (free) | high | medium | high | low | medium | high | high | high |
 | Savant 1.4 (free) | high | high | high | high | high | high | high | high |
 | DeepSeek V4.1 Flash (paid) | high | high | high | low | high | max | max | high |
 | DeepSeek V4.1 Flash (free) | high | high | high | low | high | high | high | high |
 | Spark 1.3 Contributor | xhigh | xhigh | xhigh | low | high | xhigh | xhigh | xhigh |
 | Hy4 Flash (free) | high | high | high | high | high | high | high | high |
 
-Why, briefly: Ember runs at `high` under the old tier rule, two rungs below its free `max`, and its free route takes the full range to `max` [Measured]; Spark's ceiling is `xhigh`, so it never gets `max` [Measured]; Savant offers only low, high and max, and `medium` aliases up to `high` [Inference]; DeepSeek free must never get `max` because of its 32K output cap, enforced by a `levels` fact of `[low, high]` even though the listing still offers `max` there [Measured]; Hy4 offers only `high`, so `low` silently became `high` before [Measured]; Sonnet `review_small` is `medium` (IronBee: more thinking lowered precision; `low` stayed barred) [Measured]. Paid DeepSeek is ahead of Spark in the Go tiers, the asker/understand roles and the security relay step [Inference: cheaper per task off-peak]; on the free plan Ember and Savant now lead the asker, understand and researcher roles.
+Why, briefly: Ember ran at `max` on every job in serials 7–8 (its free route takes the full range [Measured]), but serial 9 (2026-12-12) lowered it to the row above because Ember is not fully free — the free route has a daily request cap and it is paid after 2026-12-15 — so `max` everywhere was wasting it; Spark's ceiling is `xhigh`, so it never gets `max` [Measured]; Savant offers only low, high and max, and `medium` aliases up to `high` [Inference]; DeepSeek free must never get `max` because of its 32K output cap, enforced by a `levels` fact of `[low, high]` even though the listing still offers `max` there [Measured]; Hy4 offers only `high`, so `low` silently became `high` before [Measured]; Sonnet `review_small` is `medium` (IronBee: more thinking lowered precision; `low` stayed barred) [Measured]. Paid DeepSeek is ahead of Spark in the Go tiers, the asker/understand roles and the security relay step [Inference: cheaper per task off-peak]; on the free plan Ember and Savant now lead the asker, understand and researcher roles.
 
 **Three models the November sections do not cover.**
 - **Muse Ember 1.1** (free preview): levels minimal to max [Measured]; free until 2026-12-15 23:59 PT, then $0.07/$0.35 per 1M tokens [Vendor-stated], to re-check on 2026-12-16 (see `TODO.md`). Poor on ungrounded questions [Measured]. Its catalog output limit is 270000 and no lower launch cap was found in the daemon's OpenCode launch code, so no `min_output` enforcement was added; the `min_output` fact exists if a cap appears.
