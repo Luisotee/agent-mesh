@@ -171,7 +171,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
  */
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
-    "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser",
+    "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",

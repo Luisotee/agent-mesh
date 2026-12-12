@@ -45,11 +45,11 @@ class AttachmentsTest {
         assertEquals("just words\nwith a line", body)
     }
 
-    @Test fun `only Claude and agy take an attachment today`() {
+    @Test fun `only Claude, agy and OpenCode take an attachment today`() {
         assertEquals("", dev.agentmesh.android.chat.attachmentsUnsupported("claude"))
         assertEquals("", dev.agentmesh.android.chat.attachmentsUnsupported("agy"))
-        assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("opencode").contains("isn't checked"))
-        assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("copilot").isNotEmpty())
+        assertEquals("", dev.agentmesh.android.chat.attachmentsUnsupported("opencode"))
+        assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("copilot").contains("isn't checked"))
     }
 
     @Test fun `a chip's name is the last part of a path of either kind, and a taken-back prompt stages them again`() {

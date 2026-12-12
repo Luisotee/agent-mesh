@@ -49,8 +49,8 @@ fun stateChanged(seq: Long, agentId: String, from: AgentState, to: AgentState, d
     ev(seq, at, agentId) { setAgentStateChanged(AgentStateChanged.newBuilder().setFrom(from).setTo(to).setDetail(detail).setNeedsInput(needs)) }
 fun exited(seq: Long, agentId: String, code: Int, reason: String = "exited") =
     ev(seq, agentId = agentId) { setAgentExited(AgentExited.newBuilder().setExitCode(code).setReason(reason)) }
-fun userNotice(seq: Long, kind: String, agentId: String = "w1", forUser: Boolean = true, tab: String = "chat", title: String = "shop-fix sent a plan", body: String = "Change the typo", tag: String = "", at: Long = 5_000) =
-    ev(seq, at, agentId) { setUserNotice(dev.agentmesh.gen.agentmesh.v1.UserNotice.newBuilder().setKind(kind).setTitle(title).setBody(body).setAgentId(agentId).setTab(tab).setForUser(forUser).setTag(tag)) }
+fun userNotice(seq: Long, kind: String, agentId: String = "w1", forUser: Boolean = true, tab: String = "chat", title: String = "shop-fix sent a plan", body: String = "Change the typo", tag: String = "", at: Long = 5_000, notify: Boolean = forUser) =
+    ev(seq, at, agentId) { setUserNotice(dev.agentmesh.gen.agentmesh.v1.UserNotice.newBuilder().setKind(kind).setTitle(title).setBody(body).setAgentId(agentId).setTab(tab).setForUser(forUser).setTag(tag).setNotify(notify)) }
 fun messageSent(seq: Long, m: Message, at: Long = 5_000) = ev(seq, at, runId = m.runId) { setMessageSent(MessageSent.newBuilder().setMessage(m)) }
 
 fun phaseChanged(seq: Long, agentId: String, to: dev.agentmesh.gen.agentmesh.v1.AgentPhase) =

@@ -76,7 +76,7 @@ class PairingTest {
         var answerHostId = hostId
         val clients = PairingClients { route ->
             object : PairingApi {
-                override suspend fun redeem(token: String, deviceName: String): Redeemed {
+                override suspend fun redeem(token: String, deviceName: String, redeemId: String): Redeemed {
                     calls += (if (route is Route.Direct) "direct" else "relay") + ":" + deviceName
                     failRoute(route)?.let { throw it }
                     return Redeemed("dev1", deviceName, "amt_device", answerHostId, "work station", "sha256:$fp")

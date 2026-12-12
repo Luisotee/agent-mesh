@@ -38,7 +38,10 @@ import org.robolectric.annotation.Config
 /** The app with no Keystore and a host that records: what a notification's buttons do is checked end to end. */
 class TestApp : MeshApp() {
     override fun createContainer(): AppContainer =
-        AppContainer(this, Plain, newApi = { _, _ -> NotificationsTest.api }, push = FakePushChannel(), pushStore = MemoryEndpoints())
+        // As when the app comes to the front: every host added from now on connects at once. Robolectric never
+        // starts process lifecycle, so without this no runtime starts (its connection builds no client, its
+        // refresher and message watcher never run) and the screens see a host that is "not connected".
+        AppContainer(this, Plain, newApi = { _, _ -> NotificationsTest.api }, push = FakePushChannel(), pushStore = MemoryEndpoints()).also { it.connectAll() }
 }
 
 @RunWith(RobolectricTestRunner::class)
