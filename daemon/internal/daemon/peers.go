@@ -1461,7 +1461,10 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 			// Its conversation comes back through the reopen path: it is compacted headlessly first (it has no terminal
 			// yet), then launched with --resume, so a long conversation does not come back whole.
 			_, err := d.reviveAs(tx, agent, reviveSpec{task: true, why: "resumed", taskText: task, crossRun: true})
-			return err
+			if err != nil {
+				return err
+			}
+			return tx.PutAgent(agent) // reviveAs only sets the pending reopen/compaction on the record: the caller stores it (reopen.go)
 		}
 		return nil
 	}); err != nil {

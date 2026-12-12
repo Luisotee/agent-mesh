@@ -169,6 +169,7 @@ func main() {
 			return
 		}
 		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(text))
+		line = strings.TrimSuffix(line, "\x1bm") // Alt+M at the prompt submits as a plain line in this fake
 		if line == "\x1b" {
 			fmt.Print("press esc again to rewind\r\n")
 			prompt()
@@ -196,11 +197,15 @@ func main() {
 		case "/hold":
 			if allowTool("read_file", map[string]any{"Path": filepath.Join(cwd, "README.md")}, line) {
 				fmt.Print("holding\r\n")
+				prompt() // the input box stays drawn while the turn runs, as real agy's does
 				if held, _ := next(); held == "\x1b" {
 					// Interrupted: agy fires no Stop hook for a turn the user interrupts.
 					fmt.Print("Interrupted · What should Antigravity CLI do instead?\r\n")
 					prompt()
 					continue
+				} else if msg, ok := strings.CutSuffix(held, "\x1bm"); ok {
+					// Alt+M joins the message to this turn: answered here, nothing stopped.
+					fmt.Printf("done: %s\r\n", strings.TrimSpace(msg))
 				}
 				runHooks("PostToolUse", map[string]any{"toolCall": map[string]any{"name": "read_file"}, "lastUserInput": line})
 			}
@@ -426,7 +431,15 @@ func readKeys(lines chan<- string) {
 			lines <- "\x1b"
 			continue
 		}
-		for _, b := range buf[:n] {
+		for i := 0; i < n; i++ {
+			b := buf[i]
+			if b == 0x1b && i+1 < n && buf[i+1] == 'm' {
+				// Alt+M (Esc m in one write): the pending line is submitted without Enter, as a line carrying the chord.
+				lines <- string(line) + "\x1bm"
+				line = line[:0]
+				i++
+				continue
+			}
 			switch {
 			case (b == '\r' || b == '\n') && bytes.Contains(line, []byte("\x1b[200~")) && !bytes.Contains(line, []byte("\x1b[201~")):
 				line = append(line, '\n')

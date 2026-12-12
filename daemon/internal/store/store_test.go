@@ -996,14 +996,15 @@ func TestPRKeysAreBackfilledFromAnOlderDatabase(t *testing.T) {
 	}
 }
 
-// Migration 22 renames the `tier_lean` setting to `mode` (thrifty is budget) and keeps a `mode` already set.
+// Migration 22 renames the `tier_lean` setting to `mode` (thrifty is budget) and keeps a `mode` already set;
+// migration 43 then folds `quality` and `balanced` into `standard`, the only other mode there is.
 func TestMigrationRenamesTierLeanToMode(t *testing.T) {
 	type rows = map[string]string
 	for name, c := range map[string]struct{ have, want rows }{
 		"thrifty":      {rows{"tier_lean": `"thrifty"`}, rows{"mode": `"budget"`}},
-		"quality":      {rows{"tier_lean": `"quality"`}, rows{"mode": `"quality"`}},
-		"balanced":     {rows{"tier_lean": `"balanced"`}, rows{"mode": `"balanced"`}},
-		"mode is kept": {rows{"tier_lean": `"thrifty"`, "mode": `"quality"`}, rows{"mode": `"quality"`}},
+		"quality":      {rows{"tier_lean": `"quality"`}, rows{"mode": `"standard"`}},
+		"balanced":     {rows{"tier_lean": `"balanced"`}, rows{"mode": `"standard"`}},
+		"mode is kept": {rows{"tier_lean": `"thrifty"`, "mode": `"quality"`}, rows{"mode": `"standard"`}},
 		"none":         {rows{"quota_stop": `70`}, rows{"quota_stop": `70`}},
 	} {
 		t.Run(name, func(t *testing.T) {

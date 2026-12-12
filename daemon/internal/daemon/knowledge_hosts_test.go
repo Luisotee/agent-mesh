@@ -102,7 +102,8 @@ func TestAnOwnedHostUsesTheHomesStoreAndANotOwnedOneGetsNothing(t *testing.T) {
 	}
 }
 
-// With the home stopped, a use fails at once and says the home is unreachable; nothing else of the host is affected.
+// With the home stopped, a read the last copy saved can answer is served from it and says so; a read it cannot
+// answer fails at once and says the home is unreachable; nothing else of the host is affected.
 func TestAnUnreachableHomeIsSaidPlainly(t *testing.T) {
 	t.Parallel()
 	a, home, _, _ := pairedHosts(t)
@@ -117,9 +118,25 @@ func TestAnUnreachableHomeIsSaidPlainly(t *testing.T) {
 	}
 	home.cancel()
 	home.done <- <-home.done // stopped; the harness cleanup waits for the same signal
-	_, err := a.device.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{}))
+	// The full read above saved a copy: with the home down it is served, marked as a copy, not a refusal.
+	copyResp, err := a.device.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{}))
+	if err != nil {
+		t.Fatalf("with the home stopped, the saved copy: %v", err)
+	}
+	if copyResp.Msg.Status == nil || copyResp.Msg.Status.Reachable || !strings.Contains(copyResp.Msg.Status.Reason, "showing the last copy saved") {
+		t.Fatalf("the copy's status: %+v", copyResp.Msg.Status)
+	}
+	found := false
+	for _, h := range copyResp.Msg.Hosts {
+		found = found || h.Name == "vps"
+	}
+	if !found {
+		t.Fatalf("the saved copy lacks the host: %v", copyResp.Msg.Hosts)
+	}
+	// A name the copy does not hold may exist on the home, so it is still refused plainly.
+	_, err = a.device.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{Name: "no-such-host"}))
 	if err == nil || !strings.Contains(err.Error(), "home host b unreachable") || !strings.Contains(err.Error(), "knowledge and secrets need it") {
-		t.Fatalf("with the home stopped: %v", err)
+		t.Fatalf("with the home stopped, a name the copy does not hold: %v", err)
 	}
 	if _, err := a.device.Mesh.ListHosts(ctx, connect.NewRequest(&v1.ListHostsRequest{})); err != nil {
 		t.Fatalf("an unrelated call failed with the home down: %v", err)

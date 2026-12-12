@@ -37,9 +37,11 @@ func TestTheSharedProtocolNamesOnlyCommandsAndFlagsTheCLIHas(t *testing.T) {
 		flags[name] = flag.NewFlagSet(name, flag.ContinueOnError)
 		flags[name].String("state", "", "")
 		flags[name].String("host", "", "")
+		flags[name].Bool("break-glass", false, "")
 	}
-	positional := map[string]bool{}     // commands whose one bare argument is a field (`to` or `agent`)
-	positionalList := map[string]bool{} // commands whose bare arguments fill a repeated list (`names`)
+	flags["ssh"].Bool("sudo", false, "") // --sudo is mesh ssh's only (cli/ssh.go)
+	positional := map[string]bool{}      // commands whose one bare argument is a field (`to` or `agent`)
+	positionalList := map[string]bool{}  // commands whose bare arguments fill a repeated list (`names`)
 	for _, a := range reg.Actions() {
 		if a.CLI != "" {
 			flags[a.CLI] = newCommand(a, Env{}, "").flags
@@ -48,6 +50,9 @@ func TestTheSharedProtocolNamesOnlyCommandsAndFlagsTheCLIHas(t *testing.T) {
 			positionalList[a.CLI] = pf != nil && pf.IsList()
 		}
 	}
+	// `mesh secret run` is hand-written (cli/secret.go) and intercepted before the generated
+	// secret-run: its short form takes the secret's name as its one bare argument.
+	positional["secret-run"] = true
 
 	files, _ := filepath.Glob("../../share/protocol/*.md")
 	skills, _ := filepath.Glob("../../share/skills/*/SKILL.md")

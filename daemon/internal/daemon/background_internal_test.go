@@ -93,7 +93,7 @@ func TestABackgroundCommandIsReadByTheAgentsKind(t *testing.T) {
 	if cmd, ok := plain.backgroundCommand(oc); !ok || cmd != "make test" {
 		t.Errorf("opencode, plain shell: %q %v", cmd, ok)
 	}
-	if hasBackgroundShape("agy") || hasBackgroundShape("copilot") || !hasBackgroundShape(opencode.Kind) {
+	if !hasBackgroundShape("agy") || hasBackgroundShape("copilot") || !hasBackgroundShape(opencode.Kind) {
 		t.Error("the kinds that have a shape to read")
 	}
 }

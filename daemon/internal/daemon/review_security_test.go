@@ -19,7 +19,11 @@ import (
 func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
 	t.Helper()
 	w := startReviews(t, tweaks...)
-	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Security: marked})
+	risk := ""
+	if reviews == "relay" {
+		risk = "security" // a relay worker names the one risk it reviews for (checkReviewRisk)
+	}
+	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Risk: risk, Security: marked})
 	w.pr.headRef = worker.Branch
 	a := &authorWorld{reviewWorld: w, worker: worker, asWorker: w.as(w.token(t, worker.Id))}
 	if optedIn {
@@ -60,11 +64,10 @@ func TestASecurityReviewTakesNoneOfTheOtherAsksAndRefusesWhatItCannotCombineWith
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	for name, req := range map[string]*v1.AskRequest{
-		"relay":     {Repo: w.pr.repo, Review: "7", Security: true, Relay: true},
+		"relay":     {Repo: w.pr.repo, Review: "7", Security: true, Relay: true, Risk: "security"},
 		"reviewers": {Repo: w.pr.repo, Review: "7", Security: true, Reviewers: "all"},
 		"kind":      {Repo: w.pr.repo, Review: "7", Security: true, Kind: "agy"},
 		"model":     {Repo: w.pr.repo, Review: "7", Security: true, Model: "sonnet"},
-		"since":     {Repo: w.pr.repo, Review: "7", Security: true, Since: "abcdef1"},
 		"size":      {Repo: w.pr.repo, Review: "7", Security: true, Size: "small"},
 		"no review": {Repo: w.pr.repo, Security: true, Body: "a question"},
 		"peers":     {Review: "7", Security: true, Peers: "orchestrators"},
@@ -125,7 +128,7 @@ func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	relay := func() (*v1.AskResponse, error) {
-		return a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+		return a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	}
 	if _, err := relay(); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "run its security review first") {
 		t.Fatalf("relay step 1 before the security review: %v", err)
@@ -261,8 +264,8 @@ func TestApproveMarksOnlyAWorkerSecurity(t *testing.T) {
 	}
 }
 
-// A security review is no ordinary round: with only that, the line says no round was asked, not that the worker's
-// own security review was the round.
+// A security review is no ordinary round: with only that, the worker's `done` bounces for no round asked, not
+// counted as settled by the security review.
 func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	t.Parallel()
 	a := startSecAuthor(t, "", true, true)
@@ -271,9 +274,9 @@ func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true}); err != nil {
 		t.Fatal(err)
 	}
-	got := a.doneNaming7(t)
-	if !strings.Contains(got, "asked no review round: ask it why") || strings.Contains(got, "rounds of it were asked by") {
-		t.Fatalf("a security review counted as a round: %s", got)
+	if err := a.tryDone(t, "PR "+a.pr.url()+" done"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#7") || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Fatalf("a security review counted as a round: %v", err)
 	}
 }
 

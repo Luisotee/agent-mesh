@@ -220,7 +220,7 @@ func TestALeanRootKeepsAskUserQuestionAndAWorkerWithoutMCPFileLoadsEveryServer(t
 		return res.Msg.Argv
 	}
 	argv := plan(&adapterv1.LeanLaunch{DenyTools: []string{"Artifact", "Agent"}})
-	if deny := argvAfter(argv, "--disallowedTools"); !slices.Equal(deny, []string{"Artifact", "Agent"}) {
+	if deny := argvAfter(argv, "--disallowedTools"); !slices.Equal(deny, []string{"Artifact", "Agent", "Read(//proc/*/environ)", "Edit(//proc/*/environ)"}) {
 		t.Errorf("deny %q", deny)
 	}
 	// MCP `inherit`: no config file, so no strict flag and claude.ai's connectors stay on.
@@ -230,7 +230,11 @@ func TestALeanRootKeepsAskUserQuestionAndAWorkerWithoutMCPFileLoadsEveryServer(t
 	}
 	// Not lean: nothing added, as before.
 	argv = plan(nil)
-	if j := strings.Join(argv, "\x00"); strings.Contains(j, "--disallowedTools") || strings.Contains(j, "skillOverrides") || strings.Contains(j, "enabledPlugins") {
+	// Not lean: no lean deny tools or settings (the universal secret-path rules every launch carries aside).
+	if deny := argvAfter(argv, "--disallowedTools"); !slices.Equal(deny, []string{"Read(//proc/*/environ)", "Edit(//proc/*/environ)"}) {
+		t.Errorf("a non-lean launch carries lean deny tools: %q", deny)
+	}
+	if j := strings.Join(argv, "\x00"); strings.Contains(j, "skillOverrides") || strings.Contains(j, "enabledPlugins") {
 		t.Errorf("a non-lean launch carries lean flags: %q", argv)
 	}
 }

@@ -1,4 +1,4 @@
-"""scripts/release.sh under a stubbed `go`: the two archives, their layout, SHA256SUMS, --verify and the refusals."""
+"""scripts/release.sh under a stubbed `go` and `pnpm`: the two archives, their layout, SHA256SUMS, --verify and the refusals."""
 import os
 import shutil
 import stat
@@ -31,6 +31,16 @@ for a in "$@"; do
 done
 '''
 
+# A pnpm that installs nothing and, for `build:web`, leaves a minimal dist-web/index.html (only when none is built):
+# release.sh runs desktop/scripts/build-web.sh, which needs pnpm on PATH and that file present.
+PNPM_STUB = r'''#!/bin/sh
+if [ "$1" = "build:web" ] && [ ! -f dist-web/index.html ]; then
+  mkdir -p dist-web
+  printf '<!doctype html><title>agent-mesh</title>\n' > dist-web/index.html
+fi
+exit 0
+'''
+
 
 def env_with_go(tmp: Path) -> dict:
     stubs = tmp / "stub-bin"
@@ -38,6 +48,9 @@ def env_with_go(tmp: Path) -> dict:
     go = stubs / "go"
     go.write_text(GO_STUB)
     go.chmod(0o755)
+    pnpm = stubs / "pnpm"
+    pnpm.write_text(PNPM_STUB)
+    pnpm.chmod(0o755)
     env = dict(os.environ)
     env["HOME"] = str(tmp / "home")
     (tmp / "home").mkdir(exist_ok=True)
@@ -46,17 +59,27 @@ def env_with_go(tmp: Path) -> dict:
 
 
 def run(tmp: Path, *args: str, env=None) -> subprocess.CompletedProcess:
-    return subprocess.run([BASH, str(RELEASE), *args], capture_output=True, text=True,
-                          env=env or env_with_go(tmp), timeout=120)
+    fake_web = ROOT / "desktop" / "dist-web" / "index.html"
+    had_web = fake_web.exists()
+    try:
+        return subprocess.run([BASH, str(RELEASE), *args], capture_output=True, text=True,
+                              env=env or env_with_go(tmp), timeout=120)
+    finally:
+        # the pnpm stub's dist-web/index.html lands in the real tree (build-web.sh cds into desktop/);
+        # remove only what the stub created, so a real web build is never touched
+        if not had_web and fake_web.exists():
+            fake_web.unlink()
+            fake_web.parent.rmdir() if not any(fake_web.parent.iterdir()) else None
 
 
-def test_a_release_builds_two_archives_with_the_installer_tree(tmp_path):
+def test_a_release_builds_archives_with_the_installer_tree(tmp_path):
     out = tmp_path / "dist"
     done = run(tmp_path, "--version", "v0.0.0-test", "--no-sign", "--allow-dirty", "--out", str(out))
     assert done.returncode == 0, done.stderr
     assert "not published" in done.stderr
     sums = (out / "SHA256SUMS").read_text().splitlines()
-    assert len(sums) == 2 and all(line.endswith(("linux_amd64.tar.gz", "linux_arm64.tar.gz")) for line in sums)
+    # linux and darwin tarballs plus the two Windows zips.
+    assert len(sums) == 6 and all(line.split()[-1].endswith((".tar.gz", ".zip")) for line in sums)
     for arch in ("amd64", "arm64"):
         archive = out / f"agent-mesh_v0.0.0-test_linux_{arch}.tar.gz"
         assert archive.is_file()

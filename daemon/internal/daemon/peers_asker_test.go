@@ -60,11 +60,11 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 		t.Errorf("an effort named %v", b)
 	}
 	// A tier is the tier path; a kind alone narrows the role to that CLI and its own list.
-	if c := ask(&v1.AskRequest{Tier: "strong"}); c.Name != p.Name+"-4" || c.Model != "opus" || c.Effort != "high" {
+	if c := ask(&v1.AskRequest{Tier: "strong"}); c.Name != p.Name+"-4" || c.Model != "opus" || c.Effort != "medium" {
 		t.Errorf("a named tier %v", c)
 	}
 	w.set(t, "roles.asker.claude.model", []any{"haiku"})
-	if d := ask(&v1.AskRequest{Kind: "claude"}); d.Model != "haiku" || d.Effort != "medium" {
+	if d := ask(&v1.AskRequest{Kind: "claude"}); d.Model != "haiku" || d.Effort != "high" {
 		t.Errorf("a named kind %v", d)
 	}
 	// A model now also names its CLI; a bare one is refused (`TestAPeerAskModelNamesItsCLIOrIsRefused`).
@@ -76,11 +76,12 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 	if f := ask(&v1.AskRequest{}); f.Kind != "agy" || f.Model != "hydrogen" || f.Effort != "high" {
 		t.Errorf("the role's second CLI %v", f)
 	}
-	// None can take it: the error says why of each.
+	// No listed CLI installed (copilot is not in this harness): the everyone-safe base falls back to the
+	// other installed CLIs in setup order rather than failing every default ask (asker.go), so the ask
+	// runs on Claude, the first of them, on its role list as set above (haiku at medium).
 	w.set(t, "roles.asker.kinds", []any{"copilot"})
-	_, err := w.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Peers: p.Name, Body: "q", NoRefresh: true}))
-	if err == nil || !strings.Contains(err.Error(), "roles.asker.kinds") || !strings.Contains(err.Error(), "copilot: not installed") {
-		t.Errorf("no CLI of the role: %v", err)
+	if g := ask(&v1.AskRequest{}); g.Kind != "claude" || g.Model != "haiku" || g.Effort != "high" {
+		t.Errorf("the fallback past a missing CLI %v", g)
 	}
 }
 
@@ -164,7 +165,7 @@ func TestACheckoutAnotherRunsAskerReadsIsNotMoved(t *testing.T) {
 		t.Fatalf("inbox %v %v", inbox, err)
 	}
 	task := inbox[0].Body
-	for _, want := range []string{"Upstream moved since you last looked", "Another asker (" + p.Name + ", run " + w.run.Id + ") is reading this checkout, so it stays at " + head[:9],
+	for _, want := range []string{"Upstream moved since you last looked", "Another asker (" + p.Name + ", run " + w.run.Id + ") is reading this checkout right now, so it stays at " + head[:9],
 		"git show " + next[:9] + ":<path>", "Your checkout is at " + head[:9] + "."} {
 		if !strings.Contains(task, want) {
 			t.Errorf("the second asker's task lacks %q:\n%s", want, task)

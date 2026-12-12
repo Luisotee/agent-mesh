@@ -520,7 +520,7 @@ func TestTheLeadAnsweringTheUserIsTold(t *testing.T) {
 	if _, err := w.device.Mesh.PromptAgent(context.Background(), connect.NewRequest(&v1.PromptAgentRequest{Meta: meta("ans-1"), Agent: w.lead.Id, Text: "hello lead"})); err != nil {
 		t.Fatal(err)
 	}
-	n := noticeOf(t, w.harness, w.run.Id, "report", w.lead.Id)
+	n := noticeOf(t, w.harness, w.run.Id, "answered", w.lead.Id)
 	if !n.ForUser || !strings.Contains(n.Title, "answered you") {
 		t.Fatalf("notice %+v", n)
 	}

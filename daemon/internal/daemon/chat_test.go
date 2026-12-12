@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -31,7 +32,35 @@ func chatDaemon(t *testing.T, env map[string]string) (*agentsHarness, *v1.Agent)
 	run := startRun(t, h.device.Mesh, "")
 	a := h.spawn(run.Id, gitRepo(t), "chat", "")
 	h.waitState(a.Id, v1.AgentState_AGENT_STATE_IDLE)
+	// The daemon is idle from the fake's SessionStart hook, but its box may not be drawn on screen yet: a draft
+	// typed in that gap is echoed before the box and cleared by its drawing, so no box ever shows it. Wait for the box.
+	waitFor(t, "the fake's box drawn", func() bool { return strings.Contains(h.screen(t, a), "─") })
 	return h, a
+}
+
+// screen is what an agent's terminal shows now: the host's repaint, as a client attaching sees it.
+func (h *agentsHarness) screen(t *testing.T, a *v1.Agent) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	s := h.openTerminal(ctx, a, false, &termv1.Attach{Mode: termv1.AttachMode_ATTACH_MODE_REPAINT})
+	defer s.Close()
+	var out strings.Builder
+	for {
+		f, err := s.Recv(ctx)
+		if err != nil {
+			return out.String()
+		}
+		if o := f.GetOutput(); o != nil {
+			out.Write(o.Data)
+		}
+		if sc := f.GetScreen(); sc != nil {
+			out.Write(sc.Data)
+		}
+		if f.GetReplayDone() != nil {
+			return out.String()
+		}
+	}
 }
 
 // promptWhenReady sends a prompt as a user would: when the host says the box isn't empty yet (the agent is

@@ -51,7 +51,8 @@ func TestReadOnlyRolesLaunchWithADenyListEvenUnderSkipPermissions(t *testing.T) 
 		}
 		// An untrusted PR head's project settings, hooks and .mcp.json are not read: only the user's own settings
 		// (the mesh's hooks and plugin come by --settings and --plugin-dir, which are not sources).
-		if last := "Bash(" + publishCommands[len(publishCommands)-1] + ":*)"; !strings.Contains(argv, last+"\x00--setting-sources\x00user\x00--settings") {
+		// The list ends with the universal secret-path rules (/proc/*/environ for every launch), then the sources.
+		if last := "Edit(//proc/*/environ)"; !strings.Contains(argv, last+"\x00--setting-sources\x00user\x00--settings") {
 			t.Errorf("%v: the deny list is not followed by --setting-sources user and --settings: %q", role, argv)
 		}
 		// And a CLAUDE.md of the head's folders (and of the main checkout) is excluded by glob, symlinks resolved.
@@ -62,8 +63,11 @@ func TestReadOnlyRolesLaunchWithADenyListEvenUnderSkipPermissions(t *testing.T) 
 		}
 	}
 	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_WORKER, agentmeshv1.AgentRole_AGENT_ROLE_ROOT} {
-		if argv := strings.Join(plan(role), " "); strings.Contains(argv, "--disallowedTools") {
-			t.Errorf("%v got a deny list: %s", role, argv)
+		// Every launch denies the secret paths' file tools; a worker's and a root's list is only those rules
+		// (no publish commands, no edit fence), and their own repo's settings stay readable.
+		argv := strings.Join(plan(role), " ")
+		if !strings.Contains(argv, "Read(//proc/*/environ)") || strings.Contains(argv, "Bash(git push:*)") || strings.Contains(argv, "/**") {
+			t.Errorf("%v got more than the secret-path deny rules: %s", role, argv)
 		} else if strings.Contains(argv, "--setting-sources") || strings.Contains(argv, "claudeMdExcludes") {
 			t.Errorf("%v does not read an untrusted head: its own repo's settings are part of its job: %s", role, argv)
 		}
@@ -82,7 +86,7 @@ func TestPlanLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv := res.Msg.Argv
-	want := []string{"/opt/claude", "--session-id", "sid-1", "--model", "opus", "--effort", "high", "--settings"}
+	want := []string{"/opt/claude", "--session-id", "sid-1", "--model", "opus", "--effort", "high", "--disallowedTools", "Read(//proc/*/environ)", "Edit(//proc/*/environ)", "--settings"}
 	if strings.Join(argv[:len(want)], " ") != strings.Join(want, " ") || argv[len(argv)-1] != "--dangerously-skip-permissions" {
 		t.Fatalf("argv %q", argv)
 	}
@@ -107,7 +111,7 @@ func TestPlanLaunch(t *testing.T) {
 	for _, ev := range hookEvents {
 		groups := settings.Hooks[ev.name]
 		wantTimeout := HookTimeout
-		if ev.name == "PermissionRequest" { // held while the agent's parent decides
+		if ev.name == "PermissionRequest" || ev.name == "Elicitation" { // held while the agent's parent or user decides
 			wantTimeout = PermissionTimeout
 		}
 		if len(groups) != 1 || groups[0].Matcher != ev.matcher || groups[0].Hooks[0].Timeout != wantTimeout {
@@ -132,14 +136,15 @@ func TestPlanLaunchResumesAndDeniesAPlanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv := strings.Join(res.Msg.Argv, " ")
-	if !strings.HasPrefix(argv, "claude --resume sid-7 --model sonnet --effort medium --disallowedTools Edit(/") ||
+	if !strings.HasPrefix(argv, "claude --resume sid-7 --model sonnet --effort medium --disallowedTools") ||
 		strings.Contains(argv, "--session-id") || res.Msg.SessionId != "sid-7" {
 		t.Errorf("argv %s, session %q", argv, res.Msg.SessionId)
 	}
+	// An approved worker keeps only the universal secret-path rules, never the planner's edit fence.
 	res, _ = a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		ResumeSessionId: "sid-7", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER}))
-	if strings.Contains(strings.Join(res.Msg.Argv, " "), "--disallowedTools") {
-		t.Errorf("an approved worker kept the deny list: %v", res.Msg.Argv)
+	if joined := strings.Join(res.Msg.Argv, " "); !strings.Contains(joined, "Read(//proc/*/environ)") || strings.Contains(joined, "/**") {
+		t.Errorf("an approved worker's deny list is not just the secret paths: %v", res.Msg.Argv)
 	}
 }
 
@@ -473,7 +478,7 @@ func TestARootCannotReadTheWholeProcedureFile(t *testing.T) {
 	}
 	root := plan(agentmeshv1.AgentRole_AGENT_ROLE_ROOT)
 	resolved, _ := filepath.EvalSymlinks(filepath.Join(link, "protocol", "ORCHESTRATE.md"))
-	for _, want := range []string{"--disallowedTools\x00Read(/" + filepath.Join(link, "protocol", "ORCHESTRATE.md") + ")",
+	for _, want := range []string{"Read(/" + filepath.Join(link, "protocol", "ORCHESTRATE.md") + ")",
 		"Read(/" + resolved + ")"} {
 		if !strings.Contains(root, want) {
 			t.Errorf("a root's launch lacks %q: %q", want, root)

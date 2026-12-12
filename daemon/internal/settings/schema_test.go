@@ -65,7 +65,7 @@ func TestTheProfilesLeaf(t *testing.T) {
 func TestTheAppRowsAreInTheTable(t *testing.T) {
 	s := Default()
 	got := s.Keys("app.")
-	want := []string{"app.chat_keys.interrupt", "app.chat_keys.recall", "app.dock.new_agents", "app.keys.chat_toggle", "app.keys.composer", "app.keys.dock", "app.keys.find", "app.keys.palette", "app.keys.panel", "app.keys.rename", "app.keys.search", "app.keys.settings", "app.keys.sidebar", "app.keys.sidebar_next", "app.keys.sidebar_prev", "app.keys.tab_1", "app.keys.tab_2", "app.keys.tab_3", "app.keys.tab_4", "app.keys.tab_5", "app.keys.tab_6", "app.keys.tab_7", "app.keys.tab_8", "app.keys.tab_close", "app.keys.tab_last", "app.keys.tab_new", "app.keys.tab_next", "app.keys.tab_next_page", "app.keys.tab_prev", "app.keys.tab_prev_page", "app.keys.tab_reopen", "app.keys.waiting_next", "app.notify.enabled", "app.notify.events", "app.notify.sound", "app.open_views", "app.theme", "app.tray.close_to_tray"}
+	want := []string{"app.chat_keys.interrupt", "app.chat_keys.recall", "app.dock.new_agents", "app.keys.chat_toggle", "app.keys.composer", "app.keys.dock", "app.keys.find", "app.keys.palette", "app.keys.panel", "app.keys.rename", "app.keys.search", "app.keys.settings", "app.keys.sidebar", "app.keys.sidebar_next", "app.keys.sidebar_prev", "app.keys.tab_1", "app.keys.tab_2", "app.keys.tab_3", "app.keys.tab_4", "app.keys.tab_5", "app.keys.tab_6", "app.keys.tab_7", "app.keys.tab_8", "app.keys.tab_close", "app.keys.tab_last", "app.keys.tab_new", "app.keys.tab_next", "app.keys.tab_next_page", "app.keys.tab_prev", "app.keys.tab_prev_page", "app.keys.tab_reopen", "app.keys.waiting_next", "app.notify.enabled", "app.notify.events", "app.notify.sound", "app.open_views", "app.send_now", "app.theme", "app.tray.close_to_tray"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("app rows %v, want %v", got, want)
 	}
@@ -76,15 +76,15 @@ func TestTheAppRowsAreInTheTable(t *testing.T) {
 		t.Errorf("the theme defaults to %v, want Dracula", l.Default)
 	}
 	l, _ := s.Lookup("app.notify.events")
-	if _, err := Check(l, []any{"plan", "failed"}); err != nil {
+	if _, err := Check(l, []any{"stuck", "answered"}); err != nil {
 		t.Error(err)
 	}
-	if _, err := Check(l, []any{"limited", "error"}); err != nil {
+	if _, err := Check(l, []any{"limited", "finished"}); err != nil {
 		t.Error(err)
 	}
-	// An agent in error notifies out of the box; one at its usage limit (the daemon usually moves it on) doesn't.
+	// A stuck agent and an answered prompt notify out of the box; a usage limit (the daemon usually moves it on) doesn't.
 	def := strings.Join(DefaultNotifyEvents, ",")
-	if !strings.Contains(","+def+",", ",error,") || strings.Contains(","+def+",", ",limited,") {
+	if !strings.Contains(","+def+",", ",stuck,") || !strings.Contains(","+def+",", ",answered,") || strings.Contains(","+def+",", ",limited,") {
 		t.Errorf("default notify events %v", DefaultNotifyEvents)
 	}
 	if _, err := Check(l, []any{"claude"}); err == nil {
@@ -283,12 +283,25 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		}
 		return out
 	}
-	// Free models never build: an OpenCode build tier is Go only (a host without Go has no OpenCode build model).
+	// The shipped OpenCode build chains (the feed's reading; pin them so a change is on purpose).
+	wantChains := map[string][]string{
+		"light":  {"opencode-go/muse-ember-1.1-free", "opencode/hy4-flash-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
+		"mid":    {"opencode-go/muse-ember-1.1-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
+		"strong": {"opencode-go/muse-ember-1.1-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
+	}
 	for _, tier := range []string{"light", "mid", "strong"} {
 		got := chainOf("tiers.opencode." + tier + ".model")
-		if len(got) != 1 || got[0] != "opencode-go/deepseek-v4.1-flash" {
-			t.Errorf("opencode %s chain = %v: want DeepSeek on Go only (free models are for askers and reviewers)", tier, got)
+		if strings.Join(got, ",") != strings.Join(wantChains[tier], ",") {
+			t.Errorf("opencode %s chain = %v, want the shipped chain %v", tier, got, wantChains[tier])
 		}
+	}
+	// The shipped reading of the cheap-or-cheaper rule lives in the signed feed
+	// (defaults/chains.json, `opencode.go_models`); pin it here so a change is on purpose.
+	opencodeGoAllowed := []string{
+		"opencode-go/deepseek-v4.1-flash",
+		"opencode-go/muse-spark-1.3-contributor",
+		"opencode-go/muse-ember-1.1-free",
+		"opencode-go/subq-savant-1.4-free",
 	}
 	allowed := def("opencode.go_models").([]any)
 	if len(allowed) != len(opencodeGoAllowed) {
@@ -336,7 +349,7 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		t.Errorf("a large PR has one reviewer slot like a small one: %v", got)
 	}
 	for _, tier := range []string{"light", "mid", "strong"} {
-		if l, _ := s.Lookup("tiers.agy." + tier + ".note"); tier == "light" && !strings.Contains(l.Default.(string), "agy's plan is small") {
+		if l, _ := s.Lookup("tiers.agy." + tier + ".note"); tier == "light" && !strings.Contains(l.Default.(string), "trivial work") {
 			t.Errorf("agy light's note = %q", l.Default)
 		}
 	}
@@ -366,7 +379,7 @@ func TestAStringLeafWithAnEmptyDefaultTakesAnEmptyString(t *testing.T) {
 
 func TestTheClaudeAutoCompactWindow(t *testing.T) {
 	l, ok := Default().Lookup("compact.claude_window")
-	if !ok || l.Type != Int || l.Default != 200000.0 {
+	if !ok || l.Type != Int || l.Default != 250000.0 {
 		t.Fatalf("compact.claude_window = %+v", l)
 	}
 	for _, v := range []float64{0, 100000, 200000, 999999} {
@@ -381,38 +394,15 @@ func TestTheClaudeAutoCompactWindow(t *testing.T) {
 	}
 }
 
-func TestThePrivateFilesLeafTakesPathsAboutAndKindsOnly(t *testing.T) {
+// private.files is gone: the setup agent imports the files the user names into the knowledge store
+// (daemon/knowledge.go reads an older install's stored value only to strip it). Pin its absence.
+func TestPrivateFilesLeafIsGone(t *testing.T) {
 	s, err := NewSchema(DefaultLeaves())
 	if err != nil {
 		t.Fatal(err)
 	}
-	l, ok := s.Lookup("private.files")
-	if !ok {
-		t.Fatal("no private.files leaf")
-	}
-	if list, _ := l.Default.([]any); len(list) != 0 {
-		t.Errorf("the generic install ships private files: %v", l.Default)
-	}
-	good := []any{map[string]any{"path": "~/projects/CLAUDE.md", "about": "my servers", "kinds": []any{"claude", "opencode"}}, map[string]any{"path": "/etc/x"}}
-	if _, err := Check(l, good); err != nil {
-		t.Errorf("a good list: %v", err)
-	}
-	for name, bad := range map[string]any{
-		"not a list":    "~/x",
-		"not an object": []any{"~/x"},
-		"relative path": []any{map[string]any{"path": "x/y"}},
-		"no path":       []any{map[string]any{"about": "a"}},
-		"extra field":   []any{map[string]any{"path": "/x", "secret": "hunter2"}},
-		"multi-line":    []any{map[string]any{"path": "/x", "about": "a\nb"}},
-		"unknown kind":  []any{map[string]any{"path": "/x", "kinds": []any{"gemini"}}},
-		"empty kinds":   []any{map[string]any{"path": "/x", "kinds": []any{}}},
-		"home alone":    []any{map[string]any{"path": "~"}},
-		"root alone":    []any{map[string]any{"path": "/"}},
-		"newline path":  []any{map[string]any{"path": "/x\ny"}},
-	} {
-		if _, err := Check(l, bad); err == nil {
-			t.Errorf("%s was accepted", name)
-		}
+	if _, ok := s.Lookup("private.files"); ok {
+		t.Error("private.files is back: it was retired for the knowledge store")
 	}
 	if p, ok := s.Lookup("preferences.file"); !ok || p.Default != DefaultPreferencesFile {
 		t.Errorf("preferences.file: %v %v", p, ok)

@@ -31,7 +31,7 @@ func TestASpawnByProfileRunsItsChainAndStoresIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := res.Msg.Agent
-	if a.Model != "haiku" || a.Effort != "low" || a.Tier != "mid" || a.Profile != "quick" {
+	if a.Model != "haiku" || a.Effort != "high" || a.Tier != "mid" || a.Profile != "quick" {
 		t.Errorf("spawned on %+v", a)
 	}
 	if len(a.AddedTools) != 1 || a.AddedTools[0] != "Artifact" || !a.ToolsAdded {
@@ -125,7 +125,7 @@ func TestApproveByProfile(t *testing.T) {
 	}
 	got := ap.Msg.Agent
 	if got.ExecProfile != "exec" || got.ExecTier != "mid" || got.PendingReopen == nil ||
-		got.PendingReopen.Model != "haiku" || got.PendingReopen.Effort != "low" {
+		got.PendingReopen.Model != "haiku" || got.PendingReopen.Effort != "high" {
 		t.Errorf("approved onto %+v", got)
 	}
 }
@@ -178,7 +178,7 @@ func TestResolveModelByProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Msg.Kind != "claude" || r.Msg.Tier != "mid" || r.Msg.Profile != "quick" || r.Msg.Model != "haiku" || r.Msg.Effort != "low" {
+	if r.Msg.Kind != "claude" || r.Msg.Tier != "mid" || r.Msg.Profile != "quick" || r.Msg.Model != "haiku" || r.Msg.Effort != "high" {
 		t.Errorf("resolved %+v", r.Msg)
 	}
 	if _, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{

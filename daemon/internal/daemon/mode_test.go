@@ -23,7 +23,7 @@ func (w *reviewWorld) mode(t *testing.T, req *v1.SetModeRequest) *v1.SetModeResp
 func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
-	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "balanced" || r.Source != "host" {
+	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "standard" || r.Source != "host" {
 		t.Errorf("default %v", r)
 	}
 	w.set(t, "mode", "budget")
@@ -31,14 +31,14 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 		t.Errorf("host budget %v", r)
 	}
 	// A repo of its own.
-	r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo, Mode: "quality"})
-	if r.Mode != "quality" || !strings.HasPrefix(r.Source, "project ") || r.ProjectMode != "quality" {
-		t.Errorf("repo quality %v", r)
+	r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo, Mode: "standard"})
+	if r.Mode != "standard" || !strings.HasPrefix(r.Source, "project ") || r.ProjectMode != "standard" {
+		t.Errorf("repo standard %v", r)
 	}
 	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "budget" || r.Source != "host" {
 		t.Errorf("the run still follows the host: %v", r)
 	}
-	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "quality" {
+	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "standard" {
 		t.Errorf("the repo's own mode in the run: %v", r)
 	}
 	// A run with no mode of its own is in its lead's repo: a lead started in a budget repo is a budget run (what the
@@ -46,11 +46,11 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 	if w.lead.Repo == "" || w.lead.Repo == w.pr.repo {
 		t.Fatalf("the lead's repo %q must be one of its own for this check", w.lead.Repo)
 	}
-	w.mode(t, &v1.SetModeRequest{Repo: w.lead.Repo, Mode: "quality"})
-	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "quality" || !strings.HasPrefix(r.Source, "project ") {
+	w.mode(t, &v1.SetModeRequest{Repo: w.lead.Repo, Mode: "standard"})
+	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "standard" || !strings.HasPrefix(r.Source, "project ") {
 		t.Errorf("the run follows its lead's repo: %v", r)
 	}
-	if r := w.mode(t, &v1.SetModeRequest{Mode: "balanced"}); r.Mode != "balanced" || r.Source != "run" {
+	if r := w.mode(t, &v1.SetModeRequest{Mode: "budget"}); r.Mode != "budget" || r.Source != "run" {
 		t.Errorf("the run's own beats its lead's repo: %v", r)
 	}
 	w.mode(t, &v1.SetModeRequest{Mode: "inherit"})
@@ -59,15 +59,15 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 		t.Errorf("the lead's repo inherits: %v", r)
 	}
 	// The run's own beats the repo's.
-	if r := w.mode(t, &v1.SetModeRequest{Mode: "balanced"}); r.Mode != "balanced" || r.Source != "run" || r.Run.Mode != "balanced" {
-		t.Errorf("run balanced %v", r)
+	if r := w.mode(t, &v1.SetModeRequest{Mode: "budget"}); r.Mode != "budget" || r.Source != "run" || r.Run.Mode != "budget" {
+		t.Errorf("run budget %v", r)
 	}
-	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "balanced" || r.Source != "run" || r.ProjectMode != "quality" {
+	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "budget" || r.Source != "run" || r.ProjectMode != "standard" {
 		t.Errorf("the run beats the repo: %v", r)
 	}
 	// Inherit drops them one by one.
 	w.mode(t, &v1.SetModeRequest{Mode: "inherit"})
-	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "quality" {
+	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "standard" {
 		t.Errorf("run inherit %v", r)
 	}
 	w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo, Mode: "inherit"})
@@ -110,7 +110,7 @@ func TestAReposModeIsInTheSettingsAndTheProjects(t *testing.T) {
 	}
 }
 
-// Budget mode takes a review with no tier down to mid at most (the slot and quality rules are in mode_internal_test.go).
+// Budget mode takes a review with no tier down to mid at most (the slot rules are in mode_internal_test.go).
 func TestTheModeShapesAReviewsTierAndSlots(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
@@ -142,11 +142,11 @@ func TestABudgetAskerRunsOnOpenCodeOnlyAndAKindStillWins(t *testing.T) {
 	}
 }
 
-// A review round that names no tier: budget caps `review.tier.large` at mid, quality raises it a step, and
-// `--tier` is the caller's own.
+// A review round that names no tier: budget caps `review.tier.large` at mid, standard leaves it, and
+// `--tier` is the caller's own even where the mode would cap it.
 func TestTheModeMovesAReviewsDefaultTierAndAnExplicitTierWins(t *testing.T) {
 	t.Parallel()
-	for mode, want := range map[string]string{"budget": "mid", "balanced": "strong", "quality": "strong"} {
+	for mode, want := range map[string]string{"budget": "mid", "standard": "strong"} {
 		a := startAuthor(t, "")
 		a.set(t, "review.tier.large", "strong")
 		a.mode(t, &v1.SetModeRequest{Mode: mode})
@@ -160,11 +160,11 @@ func TestTheModeMovesAReviewsDefaultTierAndAnExplicitTierWins(t *testing.T) {
 		}
 	}
 	a := startAuthor(t, "")
-	a.set(t, "review.tier.large", "mid")
-	a.mode(t, &v1.SetModeRequest{Mode: "quality"})
+	a.set(t, "review.tier.large", "strong")
+	a.mode(t, &v1.SetModeRequest{Mode: "budget"})
 	a.pr.push(t, "the feature")
-	res, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto", Tier: "light"})
-	if err != nil || res.Ask.Tier != "light" {
+	res, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto", Tier: "strong"})
+	if err != nil || res.Ask.Tier != "strong" {
 		t.Errorf("an explicit tier: %v, %v", res.GetAsk().GetTier(), err)
 	}
 }
@@ -175,7 +175,7 @@ func TestARelaysTierIsNotTheModesDefault(t *testing.T) {
 	w := startReviews(t)
 	w.mode(t, &v1.SetModeRequest{Mode: "budget"})
 	w.pr.push(t, "the feature")
-	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Size: "large"})
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security", Size: "large"})
 	if res.Ask.Tier != "strong" || res.Ask.RelayStep != 1 {
 		t.Errorf("relay step %d at tier %q, want step 1 at strong", res.Ask.RelayStep, res.Ask.Tier)
 	}

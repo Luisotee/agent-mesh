@@ -181,14 +181,15 @@ func TestAWorkersDoneCarriesOneOutcomeLinePerPR(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.recordPR(t, 8, strings.TrimSuffix(a.pr.url(), "7")+"8", "open", "", a.worker.Branch)
-		got := a.doneNaming7(t)
-		if !strings.Contains(got, "PR #7: SETTLED") || !strings.Contains(got, "PR #8: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-			t.Errorf("a second open PR with no round: %s", got)
+		// The second open PR has no round at all, so the whole done bounces naming it (PR #7's settled line
+		// is pinned by the subtests above; a bounced done reaches the parent with no line at all).
+		if err := a.tryDone(t, "PR "+a.pr.url()+" done"); code(err) != connect.CodeFailedPrecondition ||
+			!strings.Contains(err.Error(), "#8") || !strings.Contains(err.Error(), "no review round was asked") {
+			t.Errorf("a second open PR with no round: %v", err)
 		}
-		// A done that names none of its PRs does not read as settled either.
-		a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "finished")
-		if got := a.doneBody(t); !strings.Contains(got, "PR #8: NEEDS YOU") {
-			t.Errorf("a done with no PR link: %s", got)
+		// A done that names none of its PRs does not read as settled either: the open PR bounces it too.
+		if err := a.tryDone(t, "finished"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "#8") {
+			t.Errorf("a done with no PR link: %v", err)
 		}
 	})
 }
@@ -201,13 +202,16 @@ func TestTheFooterKnowsAWorkersPROnABranchOfItsSeries(t *testing.T) {
 	a.commit(t)
 	series := a.worker.Branch + "-3"
 	a.recordPR(t, 7, a.pr.url(), "merged", "", series) // not open: only the done's own-PR test can name it
-	got := a.doneNaming7(t)
-	if !strings.Contains(got, "PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-		t.Errorf("its stacked PR is not its own: %s", got)
+	if err := a.tryDone(t, "PR "+a.pr.url()+" done"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "#7") || !strings.Contains(err.Error(), "no review round was asked") {
+		t.Errorf("its stacked PR is not its own: %v", err)
 	}
-	// Another run's branch is not.
+	// Another run's branch is not: the done goes through and carries no line for the PR.
 	a.recordPR(t, 7, a.pr.url(), "merged", "", "mesh/other-run/shop-3")
-	if got := a.doneNaming7(t); strings.Contains(got, "PR #7") {
+	if err := a.tryDone(t, "PR "+a.pr.url()+" done"); err != nil {
+		t.Fatalf("a foreign branch taken for its series: %v", err)
+	}
+	if got := a.doneBody(t); strings.Contains(got, "PR #7") {
 		t.Errorf("a foreign branch taken for its series: %s", got)
 	}
 }
@@ -238,10 +242,12 @@ func TestAWorkerOnARelayRunsItAndIsSettledOnlyWhenItHas(t *testing.T) {
 			t.Errorf("%v on a relay worker: %v", req, err)
 		}
 	}
-	if got := a.doneNaming7(t); !strings.Contains(got, "PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
-		t.Errorf("before the relay: %s", got)
+	// Before any relay step the done bounces, with the relay command (not a plain round) as the remedy.
+	if err := a.tryDone(t, "PR "+a.pr.url()+" done"); code(err) != connect.CodeFailedPrecondition ||
+		!strings.Contains(err.Error(), "mesh ask --repo . --review 7 --relay") {
+		t.Errorf("before the relay: %v", err)
 	}
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatalf("a relay step by its worker: %v", err)
 	}
@@ -300,12 +306,14 @@ func TestTheBriefShowsAWorkersReviewOutcomeInOneWord(t *testing.T) {
 	if b := brief(); strings.Contains(b, "reviews:") || prsWord() != "" {
 		t.Errorf("a review word before the worker's done: %s / %q", b, prsWord())
 	}
-	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+a.pr.url()+" opened")
+	// The round is asked before the done that makes the brief show its word: a done naming the PR with no
+	// round asked at all is refused now, so the collecting round is what the done carries.
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
 	res, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Reviewers: "auto"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+a.pr.url()+" opened")
 	if b := brief(); !strings.Contains(b, "reviews: running") || prsWord() != "running" {
 		t.Errorf("a round collecting: %s / %q", b, prsWord())
 	}
@@ -416,7 +424,7 @@ func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	for i := 0; i < 2; i++ {
-		res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+		res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 		if err != nil {
 			t.Fatalf("step try %d: %v", i, err)
 		}
@@ -426,7 +434,7 @@ func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
 			return k.Status == v1.AskStatus_ASK_STATUS_FINISHED
 		})
 	}
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +457,7 @@ func TestARelayStepWithOnlyUsefulOtherFindingsIsNotDone(t *testing.T) {
 	a := startAuthor(t, "relay")
 	a.pr.push(t, "the feature")
 	a.commit(t)
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatal(err)
 	}

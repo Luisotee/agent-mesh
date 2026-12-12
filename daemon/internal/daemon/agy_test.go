@@ -475,7 +475,7 @@ func TestAgyLookupSessionFallbackWhenNoHookReportedYet(t *testing.T) {
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	sp, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
-		RunId: run.Id, Repo: gitRepo(t), Slug: "lookup", Kind: "agy", Tier: "light",
+		RunId: run.Id, Repo: gitRepo(t), Slug: "lookup", Kind: "agy", Tier: "strong",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -680,6 +680,13 @@ func TestAgyPreToolUseFailureDoesNotBlockWritersAndFailsClosedForDeny(t *testing
 	broken := filepath.Join(t.TempDir(), "broken-mesh")
 	script := `#!/bin/sh
 echo "$AGENT_MESH_AGENT:$*" >> ` + hookLog + `
+for arg in "$@"; do
+  if [ "$arg" = "--deny-only" ]; then
+    # mesh hook's own contract behind --deny-only (runHook always exits 0 and prints nothing but a refusal):
+    # a failure there never reaches agy, so this broken mesh emulates the binary's side of it.
+    exit 0
+  fi
+done
 for arg in "$@"; do
   if [ "$arg" = "PreToolUse" ]; then
     echo "not json"

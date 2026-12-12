@@ -548,7 +548,7 @@ func (d *Daemon) awaitAddHost(actor *v1.Actor, a *v1.Agent, pp *pendingPermissio
 			if ctx.Err() != nil {
 				return // the daemon stops: the request goes with it, as every held prompt does
 			}
-			d.tellRoot(a, head+"The user did not answer in time: nothing was paired. Ask again with a fresh link (`mesh pair --for-host --ttl 3600` there) when the user is around.")
+			d.tellRoot(a, head+"The user did not answer in time: nothing was paired. Ask again with a fresh link (`mesh pair --for-host --ttl-seconds 3600` there) when the user is around.")
 			return
 		}
 	}

@@ -416,7 +416,9 @@ func (d *Daemon) givenUpAgain(ctx context.Context, a *v1.Agent, rg *ring, msgs [
 	// the give-up, then every quarter of the backoff (a screen read is not free, and a given-up agent may sit for hours).
 	again := ringAgainAt(rg, base)
 	due := !now.Before(again)
-	probe := !rg.sawEmpty && now.Sub(rg.probedAt) >= max(confirmAfter, again.Sub(rg.failedAt)/4)
+	// Only a ring a typed try went to a box that could not be read: a socket-only ring never looked at the box, so
+	// an empty box now is no new sign, and the typed fallback it would ring is past the tries the cap allowed.
+	probe := rg.typed && !rg.sawEmpty && now.Sub(rg.probedAt) >= max(confirmAfter, again.Sub(rg.failedAt)/4)
 	if !due && !probe {
 		return stillWaiting, msgs, nil, nil
 	}
@@ -465,7 +467,7 @@ func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 	}
 	rg.failed, rg.failedActivity, rg.failedAt = true, instant(a.LastActivity), d.now()
 	rg.givenUp++
-	info := givenUpInfo{terminalID: rg.terminalID, messages: len(rg.msgIDs), tries: rg.attempts, onEmpty: !rg.sawEmpty}
+	info := givenUpInfo{terminalID: rg.terminalID, messages: len(rg.msgIDs), tries: rg.attempts, onEmpty: rg.typed && !rg.sawEmpty}
 	if base, err := d.secondsSetting(ctx, "delivery.ring_again_after"); err == nil && base > 0 {
 		info.again = ringAgainAt(rg, base)
 	}

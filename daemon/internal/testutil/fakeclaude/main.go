@@ -352,8 +352,8 @@ func main() {
 			}
 		}
 	}
+	prompt() // drawn before the hook: the daemon is idle from SessionStart, and the box must already be there to type into
 	hook("SessionStart", map[string]any{"source": source})
-	prompt()
 	lines := make(chan string)
 	if os.Getenv("FAKECLAUDE_ESC") != "" {
 		go readKeys(lines)

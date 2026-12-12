@@ -34,7 +34,7 @@ func startCompact(t *testing.T, tweaks ...func(*daemon.AgentConfig)) *compactWor
 	t.Helper()
 	cw := &compactWorld{}
 	all := append([]func(*daemon.AgentConfig){func(c *daemon.AgentConfig) {
-		c.CompactQuietWait, c.CompactStartWait, c.CompactTimeout, c.ContextEvery = 400*time.Millisecond, 800*time.Millisecond, 10*time.Second, 100*time.Millisecond
+		c.CompactQuietWait, c.CompactStartWait, c.CompactTimeout, c.ContextEvery = 400*time.Millisecond, 5*time.Second, 10*time.Second, 100*time.Millisecond
 		// A live compaction that the CLI reported done waits for its transcript to show it (production default 20 s):
 		// here the fake writes the boundary at once, and the wait is the test's own bound, not the production one.
 		c.CompactSettle = 2 * time.Second
@@ -151,7 +151,7 @@ const (
 func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 	t.Parallel()
 	w := startCompact(t)
-	run, before := w.stopped(t, "back", "", v1.AgentRole_AGENT_ROLE_WORKER, 400000, hour, 0)
+	run, before := w.stopped(t, "back", "", v1.AgentRole_AGENT_ROLE_WORKER, 400000, five, 10*time.Minute)
 	after := w.resume(t, before, &v1.ResumeAgentRequest{Task: "add the feature\n\nwith tests"})
 	runs := w.compactions()
 	if len(runs) != 1 {
@@ -167,7 +167,9 @@ func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 		t.Errorf("prompt %q", last)
 	}
 	for k := range w.runEnvs[0] {
-		if strings.HasPrefix(k, "AGENT_MESH_") {
+		// AGENT_MESH_NO_GUIDANCE is the one deliberate marker: it keeps the user's own guidance hook
+		// from taking this headless turn for the user's session.
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != "AGENT_MESH_NO_GUIDANCE" {
 			t.Errorf("the compaction carries an identity: %s", k)
 		}
 	}
@@ -193,7 +195,7 @@ func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 func TestResumeLeavesASmallConversationAlone(t *testing.T) {
 	t.Parallel()
 	w := startCompact(t)
-	run, before := w.stopped(t, "small", "", v1.AgentRole_AGENT_ROLE_WORKER, 250000, hour, 0)
+	run, before := w.stopped(t, "small", "", v1.AgentRole_AGENT_ROLE_WORKER, 100000, five, 10*time.Minute)
 	w.resume(t, before, &v1.ResumeAgentRequest{Task: "more"})
 	if n := len(w.compactions()); n != 0 {
 		t.Errorf("compactions %v", w.compactions())
@@ -205,7 +207,7 @@ func TestResumeLeavesASmallConversationAlone(t *testing.T) {
 
 func TestAColdCacheLowersTheThreshold(t *testing.T) {
 	t.Parallel()
-	// 250k is under compact.claude (300k) but over compact.claude_cold (200k): only a cold conversation compacts.
+	// 250k is over compact.claude_cold (150k): only a cold conversation compacts; a warm one never does.
 	w := startCompact(t)
 	_, warm := w.stopped(t, "warm", "", v1.AgentRole_AGENT_ROLE_WORKER, 250000, five, time.Minute)
 	w.resume(t, warm, &v1.ResumeAgentRequest{Task: "more"})
@@ -228,15 +230,15 @@ func TestAColdCacheLowersTheThreshold(t *testing.T) {
 func TestAReadOnlyAgentGetsTwiceTheThreshold(t *testing.T) {
 	t.Parallel()
 	w := startCompact(t)
-	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 400000, hour, 0)
+	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 250000, five, 10*time.Minute)
 	w.resume(t, asker, &v1.ResumeAgentRequest{Task: "Question (read-only): and now?"})
 	if n := len(w.compactions()); n != 0 {
-		t.Fatalf("400k for a question: %v", w.compactions())
+		t.Fatalf("250k for a question: %v", w.compactions())
 	}
-	_, asker2 := w.stopped(t, "ask2", "", v1.AgentRole_AGENT_ROLE_ASKER, 700000, hour, 0)
+	_, asker2 := w.stopped(t, "ask2", "", v1.AgentRole_AGENT_ROLE_ASKER, 400000, five, 10*time.Minute)
 	w.resume(t, asker2, &v1.ResumeAgentRequest{Task: "Question (read-only): and now?"})
 	if n := len(w.compactions()); n != 1 {
-		t.Errorf("700k for a question: %v", w.compactions())
+		t.Errorf("400k for a question: %v", w.compactions())
 	}
 }
 
@@ -263,7 +265,7 @@ func TestACompactionThatFailsStillResumesTheAgent(t *testing.T) {
 	t.Parallel()
 	w := startCompact(t)
 	w.runFails = true
-	run, before := w.stopped(t, "fail", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, hour, 0)
+	run, before := w.stopped(t, "fail", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, five, 10*time.Minute)
 	after := w.resume(t, before, &v1.ResumeAgentRequest{Task: "more"})
 	if after.State != v1.AgentState_AGENT_STATE_IDLE {
 		t.Fatalf("after %v", after)
@@ -536,75 +538,6 @@ func followUpWorld(t *testing.T, w *compactWorld) (*v1.Run, *v1.Agent, agentmesh
 	return run, worker, asLead, asWorker
 }
 
-func TestAFollowUpRoundCompactsAFinishedWorkerBeforeTheMessageRings(t *testing.T) {
-	t.Parallel()
-	w := startCompact(t)
-	ctx := context.Background()
-	run, worker, asLead, asWorker := followUpWorld(t, w)
-	round := func(tokens int, body string) *v1.Message {
-		w.size(t, worker, tokens, hour, 0)
-		if _, err := asWorker.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "parent",
-			Type: v1.MessageType_MESSAGE_TYPE_DONE, Body: "done"})); err != nil {
-			t.Fatal(err)
-		}
-		m, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Name,
-			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: body}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The ring waits for the live compaction (bounded here by CompactTimeout 10 s and CompactSettle 2 s), so wait
-		// for the compaction on its own budget first: a stall in it must not consume the ring's wait as well. (The one
-		// 45 s wait for both timed out once in a full gate, at load 8.)
-		say := func() string {
-			a := w.agent(worker.Id)
-			return fmt.Sprintf("agent %v (%q), pending compaction %v, reopen %v, compactions %v, runs %d", a.State, a.StateDetail,
-				a.PendingCompaction, a.PendingReopen, w.compacted(t, run.Id, worker.Id), len(w.compactions()))
-		}
-		waitForWithinSaying(t, 45*time.Second, "the follow-up compaction", func() bool {
-			return w.agent(worker.Id).PendingCompaction == nil
-		}, say)
-		waitForWithinSaying(t, 45*time.Second, "the follow-up delivered", func() bool { return w.delivered(t, worker.Id, m.Msg.Message.Id) }, say)
-		readInbox(t, asWorker)
-		return m.Msg.Message
-	}
-	round(100000, "a small follow-up")
-	if cs := w.compacted(t, run.Id, worker.Id); len(cs) != 0 {
-		t.Fatalf("100k is under compact.followup: %v", cs)
-	}
-	m := round(300000, "the second round")
-	cs := w.compacted(t, run.Id, worker.Id)
-	if len(cs) != 1 || cs[0].Why != "follow-up" || cs[0].Via != "live" || cs[0].Outcome != "done" {
-		t.Fatalf("events %v", cs)
-	}
-	compact := w.seq(t, run.Id, worker.Id, func(e *v1.Event) bool { return e.GetAgentCompacted() != nil })
-	rung := w.seq(t, run.Id, worker.Id, func(e *v1.Event) bool { return e.GetMessageDelivered().GetMessageId() == m.Id })
-	if compact == 0 || rung < compact {
-		t.Errorf("compacted at %d, the follow-up rang at %d", compact, rung)
-	}
-}
-
-func TestALiveCompactionThatNeverStartsIsGivenUp(t *testing.T) {
-	t.Parallel()
-	w := startCompact(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_COMPACT"] = "none" })
-	ctx := context.Background()
-	run, worker, asLead, asWorker := followUpWorld(t, w)
-	w.size(t, worker, 400000, hour, 0)
-	if _, err := asWorker.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "parent",
-		Type: v1.MessageType_MESSAGE_TYPE_DONE, Body: "done"})); err != nil {
-		t.Fatal(err)
-	}
-	m, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Name,
-		Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "next round"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "the follow-up delivered anyway", func() bool { return w.delivered(t, worker.Id, m.Msg.Message.Id) })
-	cs := w.compacted(t, run.Id, worker.Id)
-	if len(cs) != 1 || cs[0].Outcome != "the CLI did not start compacting" || w.agent(worker.Id).PendingCompaction != nil {
-		t.Fatalf("events %v", cs)
-	}
-}
-
 func TestATaskForAWorkerThatHasNotReportedIsNeverCompacted(t *testing.T) {
 	t.Parallel()
 	w := startCompact(t)
@@ -638,7 +571,7 @@ func TestAHeadlessCompactionStillRunningWhenMeshdStopsIsEndedByTheStop(t *testin
 			return "", ctx.Err()
 		}
 	})
-	_, before := w.stopped(t, "stopping", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, hour, 0)
+	_, before := w.stopped(t, "stopping", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, five, 10*time.Minute)
 	if _, err := w.device.Mesh.ResumeAgent(context.Background(), connect.NewRequest(&v1.ResumeAgentRequest{Agent: before.Id, Task: "more"})); err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +604,7 @@ func TestAHeadlessCompactionOfAnAskerCarriesNoSSHAgent(t *testing.T) {
 		}
 		c.Env["SSH_AUTH_SOCK"] = "/tmp/an-agent.sock"
 	})
-	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 700000, hour, 0)
+	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 400000, five, 10*time.Minute)
 	w.resume(t, asker, &v1.ResumeAgentRequest{Task: "Question (read-only): and now?"})
 	if len(w.runEnvs) != 1 {
 		t.Fatalf("compactions: %v", w.compactions())

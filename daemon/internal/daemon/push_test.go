@@ -122,7 +122,7 @@ func (p *phone) register(t *testing.T, endpoint string) *v1.PushRegistration {
 	return res.Msg.Registration
 }
 
-// registerEvents registers like register, with the kinds this phone chose to be pushed.
+// registerEvents registers like register, sending a legacy events list an older app still sends.
 func (p *phone) registerEvents(t *testing.T, endpoint string, events ...string) (*v1.PushRegistration, error) {
 	t.Helper()
 	res, err := p.c.RegisterPush(context.Background(), connect.NewRequest(&v1.RegisterPushRequest{Meta: meta(""), Endpoint: endpoint, Events: events,
@@ -231,7 +231,7 @@ func TestPushCarriesTheNoticeEncryptedToEachPhone(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushIdle(t, h)
-	setPushSetting(t, h, "app.notify.events", []any{"question"})
+	setPushSetting(t, h, "app.notify.events", []any{"stuck"})
 	send(w, v1.MessageType_MESSAGE_TYPE_DONE, "done")
 	// A worker's question to its lead is the lead's; only what the lead asks the user is the user's.
 	send(w, v1.MessageType_MESSAGE_TYPE_QUESTION, "worker asks")
@@ -259,28 +259,22 @@ func TestPushCarriesTheNoticeEncryptedToEachPhone(t *testing.T) {
 	}
 }
 
-// A phone that chose its own list is pushed by it, one that didn't by the host's app.notify.events, and a kind no
-// device knows is refused.
-func TestAPhonesOwnListOfKindsDecidesWhatIsPushedToIt(t *testing.T) {
+// A device has no list of its own any more: RegisterPush.events is ignored (not checked, not stored), and the
+// host's app.notify.events governs every phone alike.
+func TestADevicesOwnListOfKindsIsIgnored(t *testing.T) {
 	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
-	srvA, srvB := newFakePush(t), newFakePush(t)
-	mine := pairPhone(t, h, "mine", false)
-	hosts := pairPhone(t, h, "follows the host", false)
-	// Unknown kinds are refused, not silently pushing nothing.
-	if _, err := mine.registerEvents(t, srvA.URL+"/a?up=1", "plan", "nonsense"); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("unknown kind: %v", err)
-	}
-	reg, err := mine.registerEvents(t, srvA.URL+"/a?up=1", "question", "plan", "plan")
+	srv := newFakePush(t)
+	ph := pairPhone(t, h, "mine", false)
+	reg, err := ph.registerEvents(t, srv.URL+"/a?up=1", "nonsense", "plan")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("registering with a legacy list: %v", err)
 	}
-	if got := strings.Join(reg.Events, ","); got != "question,plan" {
-		t.Fatalf("stored list %q (repeats dropped, order kept)", got)
+	if len(reg.Events) != 0 {
+		t.Fatalf("stored list %v, want none kept", reg.Events)
 	}
-	hosts.register(t, srvB.URL+"/b?up=1")
-	setPushSetting(t, h, "app.notify.events", []any{"question"})
+	setPushSetting(t, h, "app.notify.events", []any{"stuck"})
 
 	run := startUserRun(t, h.device.Mesh)
 	lead := h.as(h.seedAgent(run.Id, "p-root", "shop-lead", "", v1.AgentRole_AGENT_ROLE_ROOT))
@@ -292,40 +286,26 @@ func TestAPhonesOwnListOfKindsDecidesWhatIsPushedToIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	kinds := func(srv *fakePush, ph *phone) []string {
-		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		var out []string
-		for _, b := range srv.got {
-			out = append(out, ph.open(t, b).Kind)
-		}
-		return out
-	}
 	send(v1.MessageType_MESSAGE_TYPE_PLAN, "a plan")
 	askUser(t, &lead, v1.MessageType_MESSAGE_TYPE_QUESTION, "a question")
 	send(v1.MessageType_MESSAGE_TYPE_DONE, "a report")
-	waitFor(t, "each phone's pushes", func() bool { return srvA.delivered() == 2 && srvB.delivered() == 1 })
-	// The phone's own list pushes the plan and the question (a worker's report is nobody's push); the host's list, only the question.
-	if got := strings.Join(kinds(srvA, mine), ","); got != "plan,question" {
-		t.Fatalf("the phone with its own list got %q", got)
+	waitFor(t, "the phone's pushes", func() bool { return srv.delivered() == 2 })
+	srv.mu.Lock()
+	var kinds []string
+	for _, b := range srv.got {
+		kinds = append(kinds, ph.open(t, b).Kind)
 	}
-	if got := strings.Join(kinds(srvB, hosts), ","); got != "question" {
-		t.Fatalf("the phone following the host got %q", got)
+	srv.mu.Unlock()
+	if got := strings.Join(kinds, ","); got != "plan,question" {
+		t.Fatalf("the phone got %q, want the host's stuck class only (plan, question)", got)
 	}
-	// Notifications off on the host pushes nothing to either, whatever a phone chose.
+	// Notifications off on the host pushes nothing, whatever a phone sent at registration.
 	setPushSetting(t, h, "app.notify.enabled", false)
 	send(v1.MessageType_MESSAGE_TYPE_PLAN, "another plan")
 	pushIdle(t, h) // dispatched, and decided, while notifications are off
-	if srvA.delivered() != 2 {
-		t.Fatalf("a push went out with notifications off: %d", srvA.delivered())
+	if srv.delivered() != 2 {
+		t.Fatalf("a push went out with notifications off: %d", srv.delivered())
 	}
-	// Registering again with no list follows the host's again.
-	if reg, err := mine.registerEvents(t, srvA.URL+"/a?up=1"); err != nil || len(reg.Events) != 0 {
-		t.Fatalf("re-registered with none: %+v %v", reg, err)
-	}
-	setPushSetting(t, h, "app.notify.enabled", true)
-	askUser(t, &lead, v1.MessageType_MESSAGE_TYPE_QUESTION, "a second question")
-	waitFor(t, "the question reaches the phone that follows the host", func() bool { return srvA.delivered() == 3 })
 }
 
 func setPushSetting(t *testing.T, h *harness, key string, v any) {
@@ -349,6 +329,7 @@ func TestPushRetriesThenForgetsAGoneEndpoint(t *testing.T) {
 	}
 	run := startUserRun(t, h.device.Mesh)
 	lead := h.as(h.seedAgent(run.Id, "g-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT))
+	setPushSetting(t, h, "app.notify.events", []any{"report"}) // a report is Activity-only until chosen (schema.go, DefaultNotifyEvents)
 	askUser(t, &lead, v1.MessageType_MESSAGE_TYPE_INFO, "it broke")
 	waitFor(t, "the retried push", func() bool { return srv.delivered() == 1 })
 	srv.mu.Lock()

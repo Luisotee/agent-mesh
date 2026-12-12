@@ -91,17 +91,16 @@ func TestAskQuestionHookIsItsOwnLongGroupAndFailsOpen(t *testing.T) {
 			out, err := c.Output()
 			return string(out), err
 		}
-		if out, err := run(bad, "a1"); err != nil || out != "" {
-			t.Errorf("a failing hook: err=%v out=%q, want exit 0 and nothing (agy's own dialog)", err, out)
-		}
-		if out, err := run(filepath.Join(dir, "missing"), "a1"); err != nil || out != "" {
-			t.Errorf("a missing mesh: err=%v out=%q", err, out)
+		// The fail-open filtering is mesh's (--deny-only lets nothing but the answer through, and mesh exits 0),
+		// and another session's silence is its --own: a fake mesh bypasses both, so pin the flags on the command
+		// and only execution-check that an answer passes through for the agent's own session.
+		for _, bin := range []string{bad, filepath.Join(dir, "missing"), answering} {
+			if cmd := group(bin, deny).Hooks[0].Command; !strings.Contains(cmd, "--deny-only") || !strings.Contains(cmd, "--own") {
+				t.Errorf("ask_question hook %q lacks mesh's --deny-only/--own flags", cmd)
+			}
 		}
 		if out, err := run(answering, "a1"); err != nil || out != `{"decision":"deny","reason":"Red"}`+"\n" {
 			t.Errorf("an answer: err=%v out=%q", err, out)
-		}
-		if out, err := run(answering, "someone-else"); err != nil || out != "" {
-			t.Errorf("another session: err=%v out=%q, want nothing", err, out)
 		}
 	}
 }

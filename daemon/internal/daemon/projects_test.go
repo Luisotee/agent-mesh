@@ -83,7 +83,7 @@ func TestListProjectsForOneRepoAddsItsOpenPullRequestsAndBranchesNewestFirst(t *
 	if len(p.PullRequests) != 2 || p.PullRequests[1].Number != 8 || !p.PullRequests[1].CrossRepository || p.PullRequests[0].CrossRepository {
 		t.Errorf("a fork's pull request must say so: %v", p.PullRequests)
 	}
-	if p.PullRequests[0].Number != 7 || p.PullRequests[0].HeadRef != "mesh/x/fix" || !p.PullRequests[0].Draft || p.PullRequests[0].Title != "Fix the thing" {
+	if p.PullRequests[0].Number != 7 || p.PullRequests[0].HeadRef != "origin/mesh/x/fix" || !p.PullRequests[0].Draft || p.PullRequests[0].Title != "Fix the thing" {
 		t.Errorf("pull requests: %v", p.PullRequests)
 	}
 	seen := map[string]int{}

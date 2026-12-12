@@ -45,7 +45,10 @@ var gitTemplate string
 func TestMain(m *testing.M) {
 	cleanenv.Agent()
 	os.Setenv("SHELL", "/bin/bash") // the shell tests type bash syntax, whatever shell the developer uses; set once here, since t.Setenv blocks t.Parallel
-	shortdir.Sweep(3 * time.Hour)   // what a killed or timed-out run left: its cleanups never ran
+	// An agent session's own XDG_CONFIG_HOME (its opencode-xdg) must not leak in: agentEnv inherits it over the
+	// test HOME, so a lean OpenCode launch would copy the real session's AGENTS.md instead of the test home's.
+	os.Unsetenv("XDG_CONFIG_HOME")
+	shortdir.Sweep(3 * time.Hour) // what a killed or timed-out run left: its cleanups never ran
 	dir, err := os.MkdirTemp("", "meshd-bins-")
 	if err != nil {
 		panic(err)
@@ -726,8 +729,10 @@ func TestAFailedLaunchFreesItsSlug(t *testing.T) {
 	run := startRun(t, h.device.Mesh, "")
 	repo := gitRepo(t)
 	for i := 0; i < 2; i++ {
+		// The broken binary is named by hand: an unnamed spawn skips a CLI this host lacks and picks an
+		// installed one instead (never lock a host out), so only a named kind launches the missing binary.
 		_, err := h.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
-			Meta: meta("same"), RunId: run.Id, Repo: repo, Slug: "fix", Tier: "mid"}))
+			Meta: meta("same"), RunId: run.Id, Repo: repo, Slug: "fix", Tier: "mid", Kind: "claude"}))
 		if code(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("attempt %d: %v", i, err)
 		}

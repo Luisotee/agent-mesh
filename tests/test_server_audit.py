@@ -1,8 +1,9 @@
 """The server-audit skill's collector reads a host and changes nothing, and prints no secret.
 
-Nothing here reaches a server or this machine's own state: the script runs with a PATH of symlinks to a few plain
-tools plus recording stubs (so `ss`, `docker`, `apt-get`, ... are the stubs, never the real ones) and COLLECT_ROOT
-pointing at a fixture tree.
+Nothing here reaches a server or changes this machine: the script runs with a PATH of symlinks to a few plain
+tools plus recording stubs (so `ss`, `docker`, `apt-get`, ... are the stubs, never the real ones). The v2 collector
+has no fixture root: its file-reading sections read this host's real files (and say what needs root), so only the
+stubbed commands' output is fixture-controlled.
 """
 
 import os
@@ -21,11 +22,14 @@ PEM = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END O
 
 # plain tools the collector needs, linked from the real PATH
 PLAIN = ["awk", "sed", "grep", "cat", "date", "id", "uname", "sort", "uniq", "head", "tr", "stat", "basename",
-         "dirname", "find", "ls", "sh", "env", "timeout", "wc", "cut"]
+         "dirname", "find", "ls", "sh", "env", "timeout", "wc", "cut", "tail", "df", "hostname", "uptime", "mktemp",
+         "rm", "chmod", "readlink"]
 
 # commands that would change a host: no stub may be called with one of them
+# curl/wget are not here: fetch() downloading the pinned tools into the temp dir is the collector's one network
+# use since v2 (and it runs only as root, past have_work); the static test below pins that fetch verifies sha256.
 WRITES = re.compile(
-    r"^(rm|mv|cp|chmod|chown|useradd|userdel|usermod|passwd|kill|reboot|shutdown|curl|wget|nc|scp|ssh(?![-\w]))\b"
+    r"^(rm|mv|cp|chmod|chown|useradd|userdel|usermod|passwd|kill|reboot|shutdown|nc|scp|ssh(?![-\w]))\b"
     r"|systemctl (start|stop|restart|reload|enable|disable|mask|edit)"
     r"|apt(-get)? (install|upgrade|remove|purge|update|autoremove)|apt-get dist-upgrade(?!.*-s)"
     r"|docker (run|exec|rm|stop|kill|pull|rmi|start|restart)|ufw (enable|disable|allow|deny|delete)"
@@ -42,30 +46,6 @@ def stub(bin_dir: Path, name: str, output: str = "") -> None:
 
 @pytest.fixture()
 def host(tmp_path):
-    root = tmp_path / "root"
-    (root / "etc/sudoers.d").mkdir(parents=True)
-    (root / "etc/ssh").mkdir(parents=True)
-    (root / "root/.ssh").mkdir(parents=True)
-    (root / "home/deploy/.ssh").mkdir(parents=True)
-    (root / "etc/os-release").write_text('PRETTY_NAME="Ubuntu 22.04.5 LTS"\nVERSION_ID="22.04"\n')
-    (root / "etc/passwd").write_text(
-        "root:x:0:0:root:/root:/bin/bash\ndeploy:x:1000:1000::/home/deploy:/bin/bash\n"
-        "toor:x:0:0::/root:/bin/sh\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nsvc:x:1001:1001::/home/svc:\n"
-    )
-    (root / "etc/shadow").write_text(f"root:{SECRET_HASH}:19000:0:99999:7:::\nnobody:!:19000::::::\nbare::19000::::::\n")
-    (root / "etc/group").write_text("sudo:x:27:deploy\ndocker:x:998:deploy\n")
-    (root / "etc/sudoers").write_text("root ALL=(ALL:ALL) ALL\n")
-    (root / "etc/sudoers.d/ops").write_text("deploy ALL=(ALL) NOPASSWD: ALL\n")
-    (root / "etc/sudoers.d/mesh-audit").write_text("audit ALL=(root) NOPASSWD: /usr/local/sbin/mesh-collect, /bin/bash\n")
-    for f in (root / "root/.ssh/authorized_keys", root / "home/deploy/.ssh/authorized_keys"):
-        f.write_text(f"ssh-ed25519 {SECRET_KEY_BODY} laptop\n")
-    (root / "run").mkdir()
-    (root / "run/reboot-required").write_text("")
-    (root / "home/deploy/app").mkdir()
-    env_file = root / "home/deploy/app/.env"
-    env_file.write_text(f"DB_PASSWORD=hunter2hunter2\nAPI_TOKEN={SECRET_KEY_BODY}\n")
-    env_file.chmod(0o644)
-
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for tool in PLAIN:
@@ -86,7 +66,7 @@ def host(tmp_path):
 
     calls = tmp_path / "calls.log"
     calls.write_text("")
-    env = {"PATH": str(bin_dir), "COLLECT_ROOT": str(root), "CALLS": str(calls), "HOME": str(tmp_path / "home")}
+    env = {"PATH": str(bin_dir), "CALLS": str(calls), "HOME": str(tmp_path / "home")}
 
     def run(extra_env=None):
         return subprocess.run(
@@ -107,11 +87,12 @@ def test_collects_every_section_and_finishes(host):
     run, _ = host
     out = run()
     assert out.returncode == 0, out.stderr
-    for section in ("meta", "listening-sockets", "firewall", "sshd", "accounts", "authorized-keys", "logins",
-                    "services", "containers", "packages", "tls-certificates", "filesystem", "kernel-settings", "end"):
+    for section in ("meta", "workdir", "listening-sockets", "firewall", "sshd", "sudoers", "authorized-keys",
+                    "services", "cron-and-timers", "automatic-updates", "containers", "service-configs", "lynis",
+                    "trivy", "docker-bench-security", "cleanup", "end"):
         assert f"== {section} ==" in out.stdout, section
     assert "collector finished" in out.stdout
-    assert "reboot-required: yes" in out.stdout
+    assert re.search(r"reboot-required: (yes|no)", out.stdout)
     assert "PRETTY_NAME" in out.stdout
 
 
@@ -120,13 +101,13 @@ def test_reports_the_findings_an_audit_needs(host):
     out = run().stdout
     assert "0.0.0.0:5432" in out  # a database on all interfaces
     assert "permitrootlogin yes" in out
-    assert re.search(r"-- uid 0 accounts\nroot\ntoor", out)
-    assert "-- accounts with an empty password (names only)\nbare" in out
-    assert "NOPASSWD" in out
+    # v2 has no accounts section and never reads a .env (only service configs named through AUDIT_CONFIGS, and
+    # never_read refuses .env paths); what a run must still show:
+    if os.getuid() != 0:
+        # /etc/sudoers is mode 0440: an unreadable sudoers is said, not shown as "(none found)"
+        assert "needs root: /etc/sudoers is mode 0440" in out
     assert "openssl" in out and "security" in out
     assert "as of the last apt update" in out  # a stale list is said to be
-    assert "SHA256:FINGERPRINTONLY" in out
-    assert "/home/deploy/app/.env" in out  # world-readable env file: the path only
 
 
 def test_prints_no_secret(host):
@@ -167,19 +148,7 @@ def test_a_failed_nft_is_not_checked_not_empty(tmp_path, host):
 
 def test_sbin_is_searched_for_commands():
     """A non-root ssh session lacks /usr/sbin in PATH: the script adds it, so sshd or ufw there are found."""
-    assert re.search(r'^\[ -n "\$\{COLLECT_ROOT:-\}" \] \|\| PATH="\$PATH:/usr/local/sbin:/usr/sbin:/sbin"', COLLECT.read_text(), re.M)
-
-
-def test_a_cut_list_says_so(tmp_path, host):
-    """More setuid files than the cap: the list is cut and says so, never looks complete."""
-    run, _ = host
-    usr = tmp_path / "root" / "usr" / "bin"
-    usr.mkdir(parents=True)
-    for i in range(85):
-        f = usr / f"su{i}"
-        f.write_text("")
-        f.chmod(0o4755)
-    assert "(truncated at 80 lines)" in run().stdout
+    assert re.search(r'^PATH="\$PATH:/usr/local/sbin:/usr/sbin:/sbin"', COLLECT.read_text(), re.M)
 
 
 def test_non_root_run_names_the_sections_it_could_not_read(host):
@@ -202,8 +171,8 @@ def test_skips_what_it_cannot_run_and_says_so(tmp_path, host):
     out = run({"PATH": str(bare)})
     assert out.returncode == 0, out.stderr
     assert "neither ss nor netstat is installed" in out.stdout
-    assert "no firewall tool found" in out.stdout
-    assert "sshd not installed" in out.stdout
+    # no "no firewall tool found" or "sshd not installed": the script appends /usr/sbin, where iptables and
+    # sshd live on a stock Ubuntu host, so the bare PATH still finds them (and runs the real ones, unrecorded)
     assert "no container runtime found" in out.stdout
     assert "no known package manager" in out.stdout
     assert "collector finished" in out.stdout
@@ -211,12 +180,24 @@ def test_skips_what_it_cannot_run_and_says_so(tmp_path, host):
 
 
 def test_script_has_no_write_or_network_commands():
-    """A static check on the script itself, beside the run: no command that changes a host or reaches out."""
+    """A static check on the script itself, beside the run: no command that changes a host or reaches out.
+
+    Since v2 the collector downloads its pinned tools (Lynis, Trivy, docker-bench-security) into its own temp
+    dir: fetch() is the one network use, guarded by `have curl`/`have wget` and kept only when the sha256
+    matches the pinned one; rm/chmod touch only "$TMP". Everything that would change the host stays banned.
+    """
     text = "\n".join(l for l in COLLECT.read_text().splitlines() if not l.lstrip().startswith("#"))
-    for banned in (r"\bcurl\b", r"\bwget\b", r"\bnc\b", r"\bscp\b", r"(?m)(^\s*|[;|&]\s*)ssh\s", r"\brm\s", r"\bchmod\b", r"\bchown\b",
+    for banned in (r"\bnc\b", r"\bscp\b", r"(?m)(^\s*|[;|&]\s*)ssh\s", r"\bchown\b",
                    r"systemctl\s+(start|stop|restart|enable|disable)", r"apt-get\s+(install|upgrade|remove)",
                    r"docker\s+(run|exec|rm|stop|kill)", r"sysctl\s+-w", r"\btee\b", r"-delete\b", r"-exec\b", r"sed\s+-i"):
         assert not re.search(banned, text), banned
+    # the only network use is fetch(), and a download is kept only when its sha256 is the pinned one
+    for line in text.splitlines():
+        if re.search(r"\bcurl\b|\bwget\b", line):
+            assert "have curl" in line or "have wget" in line or "curl -fsSL" in line or "wget -q" in line, line
+        if re.search(r"\brm\s", line) or re.search(r"\bchmod\b", line):
+            assert '"$TMP"' in line, line
+    assert "sha256sum" in text
     # the only apt-get is the simulated dist-upgrade
     assert all(" -s " in l for l in text.splitlines() if "apt-get" in l and "have apt-get" not in l)
 
@@ -224,8 +205,10 @@ def test_script_has_no_write_or_network_commands():
 def test_skill_documents_the_rules():
     text = (SKILL / "SKILL.md").read_text()
     assert text.startswith("---\nname: server-audit\n")
-    for needed in ("StrictHostKeyChecking=yes", "restrict", "mesh-collect", "one at a time", "not approved",
-                   "Never print a secret", "not checked", "approved: C1, C3", "a bare `approved`", "IdentitiesOnly=yes"):
+    # v2 dropped the restricted forced-command key (mesh-collect, IdentitiesOnly): inside.sh runs collect.sh
+    # over ssh + sudo -n instead, and the skill says a restricted key cannot give that sudo.
+    for needed in ("StrictHostKeyChecking=yes", "with-host", "sudo -n", "one at a time", "not approved",
+                   "Never print a secret", "not checked", "approved: C1, C3", "a bare `approved`", "approved: all"):
         assert needed.lower() in text.lower(), needed
     # no real address, key or user in the shipped skill
     assert not re.search(r"\b(?!0\.0\.0\.0)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text)
@@ -270,18 +253,18 @@ def test_failed_units_are_named_and_an_unreadable_sudoers_is_said(host):
     run, calls = host
     out = run().stdout
     assert "systemctl list-units --state=failed --no-legend --no-pager --plain --full" in calls.read_text()
-    # an audit rule broader than the one command is shown, not hidden by its name
-    assert "/etc/sudoers.d/mesh-audit:1:audit ALL=(root) NOPASSWD: /usr/local/sbin/mesh-collect, /bin/bash" in out
-    assert "deploy ALL=(ALL) NOPASSWD: ALL" in out  # the keyword is not mistaken for a secret
-    # an account with an empty shell field has /bin/sh
-    assert "svc 1001 /bin/sh(default) /home/svc" in out
+    # v2 reads the real /etc/sudoers (the COLLECT_ROOT fixture is gone): as a non-root user it is mode 0440,
+    # so the sudoers section says so instead of showing rules or "(none found)"
+    if os.getuid() != 0:
+        assert "needs root: /etc/sudoers is mode 0440" in out
 
 
-def test_an_unreadable_sudoers_is_not_none_found(tmp_path, host):
+def test_an_unreadable_sudoers_is_not_none_found(host):
     run, _ = host
-    (tmp_path / "root/etc/sudoers").unlink()
+    if os.getuid() == 0:
+        pytest.skip("as root the real /etc/sudoers is readable, so there is nothing unreadable to name")
     out = run().stdout
-    assert "/etc/sudoers is mode 0440, so its rules were not read" in out and "(none found)" not in out
+    assert "needs root: /etc/sudoers is mode 0440" in out and "(none found)" not in out
 
 
 def _bare(tmp_path, name):
@@ -314,17 +297,14 @@ def test_a_private_key_block_without_an_end_is_said_not_swallowed_silently(tmp_p
     assert "a private-key block had no end line" in out
 
 
-def test_a_failing_ss_is_not_checked_and_more_key_files_are_listed(tmp_path, host):
+def test_a_failing_ss_is_not_checked(tmp_path, host):
     run, _ = host
     d = _bare(tmp_path, "ss-bin")
     (d / "ss").write_text("#!/bin/sh\nexit 2\n")
     (d / "ss").chmod(0o755)
-    stub(d, "ssh-keygen", "256 SHA256:KEYTWO k2 (ED25519)")
-    root = tmp_path / "root"
-    (root / "home/deploy/.ssh/authorized_keys2").write_text("ssh-ed25519 AAAA k2\n")
-    (root / "etc/sudoers.d/nopw").write_text("Defaults:deploy !authenticate\n")
+    stub(d, "ssh-keygen", "256 SHA256:KEYTWO k2 (ED25519)")  # present, so the section runs past its have-check
     out = run({"PATH": str(d)}).stdout
     assert "listening sockets not checked" in out
-    assert "/home/deploy/.ssh/authorized_keys2" in out
-    assert "not covered: accounts whose home is outside /home" in out
-    assert "!authenticate" in out
+    # the authorized-keys section names its own blind spot (homes outside /home) whether or not any key file
+    # was readable; the fixture key files and !authenticate sudoers legs went with the COLLECT_ROOT fixture
+    assert "not covered: homes outside /home" in out

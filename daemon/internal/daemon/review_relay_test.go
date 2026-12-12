@@ -19,7 +19,7 @@ func TestARelayRunsABAOnTheFixRangeAndCountsThreeSteps(t *testing.T) {
 	w := startReviews(t)
 	ctx := context.Background()
 	relay := func() (*v1.AskResponse, error) {
-		res, err := w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true}))
+		res, err := w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security"}))
 		if err != nil {
 			return nil, err
 		}
@@ -93,10 +93,10 @@ func TestARelayRunsABAOnTheFixRangeAndCountsThreeSteps(t *testing.T) {
 	}
 	// A relay picks its own reviewers.
 	for name, req := range map[string]*v1.AskRequest{
-		"reviewers": {Repo: w.pr.repo, Review: "7", Relay: true, Reviewers: "all"},
-		"since":     {Repo: w.pr.repo, Review: "7", Relay: true, Since: head1[:9]},
-		"kind":      {Repo: w.pr.repo, Review: "7", Relay: true, Kind: "claude"},
-		"no review": {Repo: w.pr.repo, Relay: true, Body: "a question"},
+		"reviewers": {Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security", Reviewers: "all"},
+		"since":     {Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security", Since: head1[:9]},
+		"kind":      {Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security", Kind: "claude"},
+		"no review": {Repo: w.pr.repo, Relay: true, Risk: "security", Body: "a question"},
 	} {
 		if _, err := w.asRoot.Ask(ctx, connect.NewRequest(req)); code(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
@@ -117,7 +117,7 @@ func TestTwoRelayCallsAtOnceStartOneStep(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true}))
+			_, errs[i] = w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security"}))
 		}()
 	}
 	wg.Wait()
@@ -143,7 +143,7 @@ func TestARelaysStepsFollowReviewRelaySlots(t *testing.T) {
 	w.set(t, "review.relay", []any{[]any{"claude:sonnet"}, []any{"agy"}, []any{"agy"}})
 	relay := func() *v1.AskResponse {
 		t.Helper()
-		return w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true})
+		return w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	}
 	finish := func(res *v1.AskResponse, n int) {
 		t.Helper()
@@ -182,7 +182,7 @@ func TestARelayStepMovesOnAfterAFailedReviewer(t *testing.T) {
 	w.pr.push(t, "the feature")
 	try := func(wantKind string) {
 		t.Helper()
-		res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true})
+		res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security"})
 		if res.Agents[0].Kind != wantKind || res.Ask.RelayStep != 1 {
 			t.Fatalf("step %d on %s, want step 1 on %s", res.Ask.RelayStep, res.Agents[0].Kind, wantKind)
 		}

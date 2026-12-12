@@ -77,8 +77,9 @@ func TestToolsListsTheCutConnectorsByNameWithTheirDescriptions(t *testing.T) {
 	}
 }
 
-// One connector's name adds all of them (Claude Code loads them together), and the result says so.
-func TestAddingAConnectorByNameLoadsThemAllAndSaysSo(t *testing.T) {
+// One connector's name adds just that connector (the user's whole MCP config loads beside it, the others denied),
+// and the result says so.
+func TestAddingAConnectorByNameAddsJustThatOneAndSaysSo(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
 	w.userConnectors(t, []string{"sentry"}, testConnectors)
@@ -92,12 +93,12 @@ func TestAddingAConnectorByNameLoadsThemAllAndSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(res.Msg.Added, []string{"claude.ai"}) || len(res.Msg.Notes) != 1 || !strings.Contains(res.Msg.Notes[0], "load together") {
+	if !slices.Equal(res.Msg.Added, []string{"Gmail"}) || len(res.Msg.Notes) != 1 || !strings.Contains(res.Msg.Notes[0], "has no flag of its own") {
 		t.Fatalf("added=%v notes=%v", res.Msg.Added, res.Msg.Notes)
 	}
 	back := w.waitReopened(t, worker.Id, worker.TerminalId)
-	if !back.McpAll {
-		t.Error("McpAll is not set after adding a connector")
+	if back.McpAll || len(back.McpConnectors) != 1 || !strings.Contains(back.McpConnectors[0], "Gmail") {
+		t.Errorf("McpConnectors after adding a connector: %v (all %v)", back.McpConnectors, back.McpAll)
 	}
 	launches := w.launches(t, back.SessionId)
 	if _, _, strict := leanArgs(launches[len(launches)-1]); strict {
@@ -116,8 +117,18 @@ func TestSpawnAndResumeAcceptConnectorNamesAsMCP(t *testing.T) {
 	_, asLead := w.root(t, run.Id)
 	for slug, mcp := range map[string][]string{"mail": {"gmail"}, "all": {"claude.ai"}, "both": {"sentry", "Google Drive"}} {
 		a := w.spawnUnder(t, asLead, slug, &v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Tier: "mid", Task: "read my mail", Mcp: mcp})
-		if !a.McpAll || slices.Contains(a.Mcp, "gmail") || slices.Contains(a.Mcp, "claude.ai") || slices.Contains(a.Mcp, "Google Drive") {
-			t.Errorf("--mcp %v: McpAll=%v Mcp=%v", mcp, a.McpAll, a.Mcp)
+		// A named connector is kept apart from the servers (by its full name); `claude.ai` itself means every
+		// server and connector (McpAll, no connector list).
+		wantAll := slug == "all"
+		var wantConnectors []string
+		switch slug {
+		case "mail":
+			wantConnectors = []string{"claude.ai Gmail"}
+		case "both":
+			wantConnectors = []string{"claude.ai Google Drive"}
+		}
+		if a.McpAll != wantAll || !slices.Equal(a.McpConnectors, wantConnectors) || slices.Contains(a.Mcp, "gmail") || slices.Contains(a.Mcp, "claude.ai") || slices.Contains(a.Mcp, "Google Drive") {
+			t.Errorf("--mcp %v: McpAll=%v Mcp=%v McpConnectors=%v", mcp, a.McpAll, a.Mcp, a.McpConnectors)
 		}
 		if slug == "both" && !slices.Equal(a.Mcp, []string{"sentry"}) {
 			t.Errorf("--mcp sentry,Google Drive keeps the server: %v", a.Mcp)
@@ -168,8 +179,8 @@ func TestTheFirstDoorbellNamesTheCutServersAndConnectors(t *testing.T) {
 	send(t, w.device.Mesh, res.Msg.Agent.Id, v1.MessageType_MESSAGE_TYPE_INFO, "a note from the user")
 	waitFor(t, "the doorbell", func() bool { return len(doorbells(lines(t, log))) >= 1 })
 	d := doorbells(lines(t, log))[0]
-	for _, want := range []string{"to save cost, not for security", "without asking", "mesh tools add", "MCP servers cut: sentry.",
-		"claude.ai connectors cut (naming one adds them all): Gmail, Google Drive, Devflow."} {
+	for _, want := range []string{"to save cost, not for security", "without asking", "mesh tools add", "MCP servers a worker lacks: sentry.",
+		"claude.ai connectors a worker lacks (a name turns one on alone, with the user's whole MCP config): Gmail, Google Drive, Devflow."} {
 		if !strings.Contains(d, want) {
 			t.Errorf("the doorbell %q lacks %q", d, want)
 		}
@@ -179,8 +190,8 @@ func TestTheFirstDoorbellNamesTheCutServersAndConnectors(t *testing.T) {
 	}
 }
 
-// A resume with a connector's name keeps the servers apart from it, turns on every connector, and says so.
-func TestResumeWithAConnectorNameTurnsOnAllConnectorsAndSaysSo(t *testing.T) {
+// A resume with a connector's name keeps the servers apart from it, turns on that connector, and says so.
+func TestResumeWithAConnectorNameTurnsOnThatConnectorAndSaysSo(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
 	w.userConnectors(t, []string{"sentry"}, testConnectors)
@@ -196,8 +207,8 @@ func TestResumeWithAConnectorNameTurnsOnAllConnectorsAndSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.Msg.Agent.McpAll || !slices.Equal(res.Msg.Agent.Mcp, []string{"sentry"}) || !strings.Contains(strings.Join(res.Msg.Notes, " "), "load together") {
-		t.Errorf("resume --mcp sentry,gmail: McpAll=%v Mcp=%v notes=%v", res.Msg.Agent.McpAll, res.Msg.Agent.Mcp, res.Msg.Notes)
+	if res.Msg.Agent.McpAll || !slices.Equal(res.Msg.Agent.Mcp, []string{"sentry"}) || !slices.Equal(res.Msg.Agent.McpConnectors, []string{"claude.ai Gmail"}) || !strings.Contains(strings.Join(res.Msg.Notes, " "), "has no flag of its own") {
+		t.Errorf("resume --mcp sentry,gmail: McpAll=%v Mcp=%v McpConnectors=%v notes=%v", res.Msg.Agent.McpAll, res.Msg.Agent.Mcp, res.Msg.Agent.McpConnectors, res.Msg.Notes)
 	}
 }
 

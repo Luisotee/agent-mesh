@@ -153,10 +153,11 @@ func TestPreToolUsePublishCheck(t *testing.T) {
 	if evs := decode(t, "s1", "PreToolUse", mcp); len(evs) != 1 || evs[0].GetActivity() == nil {
 		t.Errorf("an MCP tool call lost its activity: %v", evs)
 	}
-	// Only Bash runs commands; another tool is not read.
+	// Any tool whose input carries a `command` string is read as a shell call (a shell tool Claude Code adds
+	// later is covered without naming it); a tool with no `command` string is not a shell call.
 	other, _ := json.Marshal(map[string]any{"tool_name": "Edit", "tool_input": map[string]any{"command": "git push"}})
-	if deny, _ := EvaluatePreToolUse(other, true); deny {
-		t.Error("an Edit call was read as a command")
+	if deny, _ := EvaluatePreToolUse(other, true); !deny {
+		t.Error("an Edit call's command was not read as a command")
 	}
 	// Fail closed on a payload that can't be read, and off without the rule.
 	if deny, _ := EvaluatePreToolUse([]byte(`{not json`), true); !deny {

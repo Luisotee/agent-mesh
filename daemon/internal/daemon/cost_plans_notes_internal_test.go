@@ -37,7 +37,7 @@ func TestGoTokensNoteSaysEitherCLICountedThem(t *testing.T) {
 	}
 }
 
-// Go's weekly window is a pool of its own, sized from its meter readings against the Go tokens the report counts.
+// Go's weekly and five-hour windows are pools of their own, sized from their meter readings against the Go tokens the report counts.
 func TestGoWeeklyPoolIsSizedFromItsReadingsAndTheGoPlanTokens(t *testing.T) {
 	st, err := store.Open(t.TempDir() + "/s.db")
 	if err != nil {
@@ -48,13 +48,13 @@ func TestGoWeeklyPoolIsSizedFromItsReadingsAndTheGoPlanTokens(t *testing.T) {
 	d := &Daemon{store: st, now: func() time.Time { return now }, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	ctx := context.Background()
 	reset := now.Add(72 * time.Hour)
-	// A live reading is kept (and a window with no reset time is not).
+	// A live reading is kept for the weekly and five-hour windows (and a window with no reset time is not).
 	d.recordGoUsage(ctx, goMeter{FetchedAt: now.Add(-time.Hour), Windows: []goWindow{
 		{Key: "rolling", Percent: 50, ResetsAt: reset}, {Key: "weekly", Percent: 10, ResetsAt: reset}, {Key: "monthly", Percent: 3},
 	}})
 	pools, err := st.Read(ctx).UsagePools()
-	if err != nil || len(pools) != 1 || pools[0] != goWeeklyPool {
-		t.Fatalf("pools %v (%v): only the weekly window is kept", pools, err)
+	if err != nil || len(pools) != 2 || pools[0] != goRollingPool || pools[1] != goWeeklyPool {
+		t.Fatalf("pools %v (%v): the rolling and weekly windows are kept", pools, err)
 	}
 	if got := planPool(st.Read(ctx), planOpenCodeGo); got != goWeeklyPool {
 		t.Errorf("the Go plan's pool is %q", got)

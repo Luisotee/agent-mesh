@@ -210,7 +210,7 @@ func TestAnOpenOpenCodeReplyWithNothingNewForStallAfterIsToldOnce(t *testing.T) 
 	}
 	msgs, _ := g.st.Read(ctx).Inbox("root", true)
 	for _, m := range msgs {
-		if strings.HasPrefix(m.Body, "[mesh alert stalled a1]") && !strings.Contains(m.Body, "no new part or token") {
+		if strings.HasPrefix(m.Body, "[mesh alert stalled a1]") && !strings.Contains(m.Body, "no new part, token or streamed text") {
 			t.Errorf("alert text: %s", m.Body)
 		}
 	}

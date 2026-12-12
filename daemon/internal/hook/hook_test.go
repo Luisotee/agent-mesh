@@ -445,7 +445,7 @@ func TestAPatternKillIsDeniedForEveryAgent(t *testing.T) {
 		{"agy kill by pid", "agy", agyCall(`kill -9 $!`), "", false, false, "PreToolUse"},
 		{"a person's agy session", "agy", agyCall(`pkill sleep`), "", true, true, "PreToolUse"},
 		{"unreadable", "claude", `{not json`, "", false, false, "PreToolUse"},
-		{"another tool", "claude", `{"tool_name":"Read","tool_input":{"command":"pkill x"}}`, "", false, false, "PreToolUse"},
+		{"a command on any tool", "claude", `{"tool_name":"Read","tool_input":{"command":"pkill x"}}`, `"permissionDecision":"deny"`, false, false, "PreToolUse"},
 		{"another event", "claude", claudeCall(`pkill x`), "", false, false, "PostToolUse"},
 	} {
 		var out bytes.Buffer

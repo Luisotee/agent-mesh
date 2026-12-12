@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // addKnowledgeHost puts a host in the world's knowledge store, as the user's device would.
@@ -120,26 +121,21 @@ func TestKnowledgeReachesOnlyAgentsAllowedToBeTold(t *testing.T) {
 	}
 }
 
-// An agent never changes what the others are pointed at: a worker's `mesh set private.files` is refused, and the
-// settings that decide it are the user's (or the setup agent's).
-func TestAnAgentCannotSetPrivateFilesOrThePreferencesFile(t *testing.T) {
+// An agent never changes what the others are pointed at: a root's `mesh set preferences.file` is refused, and the
+// setting that decides it is the user's (or the setup agent's). (`private.files` is gone entirely, so it is
+// unknown rather than refused.)
+func TestAnAgentCannotSetThePreferencesFile(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
-	for _, key := range []string{"private.files", "preferences.file"} {
-		var v any = []any{map[string]any{"path": "/etc/passwd"}}
-		if key == "preferences.file" {
-			v = "/etc/passwd"
-		}
-		_, err := w.asRoot.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{Meta: meta(""), Key: key, Value: val(t, v)}))
-		if connect.CodeOf(err) != connect.CodePermissionDenied {
-			t.Errorf("%s set by a root: want PermissionDenied, got %v", key, err)
-		}
+	_, err := w.asRoot.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{Meta: meta(""), Key: "preferences.file", Value: val(t, "/etc/passwd")}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("preferences.file set by a root: want PermissionDenied, got %v", err)
 	}
-	if _, err := w.asRoot.ResetSetting(context.Background(), connect.NewRequest(&v1.ResetSettingRequest{Meta: meta(""), Key: "private.files"})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := w.asRoot.ResetSetting(context.Background(), connect.NewRequest(&v1.ResetSettingRequest{Meta: meta(""), Key: "preferences.file"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("reset by a root: %v", err)
 	}
 	// The user may.
-	w.set(t, "private.files", []any{map[string]any{"path": "/etc/hosts"}})
+	w.set(t, "preferences.file", "/etc/hosts")
 }
 
 // The daemon keeps a marked block in the user's own Claude and agy rules files while the host has a knowledge store,
@@ -183,20 +179,13 @@ func TestTheKnowledgeBlockFollowsTheStoreInTheUsersRulesFiles(t *testing.T) {
 	}
 }
 
-// The first doorbell of a process names the user's preferences file when it exists and, for an agent allowed to be
-// told, the knowledge command; a free OpenCode agent's copy of the user's rules never carries the block or a line
-// naming one of the older private files.
+// The first doorbell of a process names, for an agent allowed to be told, the knowledge command; a free OpenCode
+// agent's copy of the user's rules never carries the block or a line naming one of the older private files.
+// (The older `preferences.file` path is no longer told to any agent: it is only an import source for guidance.)
 func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 	t.Parallel()
 	share := t.TempDir()
 	w, log := boxWorld(t, map[string]string{}, func(c *daemon.AgentConfig) { c.Share = share })
-	prefs := filepath.Join(w.home, ".config", "agent-mesh-user", "PREFERENCES.md")
-	if err := os.MkdirAll(filepath.Dir(prefs), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(prefs, []byte("times in my local time\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	addKnowledgeHost(t, w.device.Mesh, "vps")
 	run := startRun(t, w.device.Mesh, "")
 	res, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
@@ -207,7 +196,7 @@ func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 	send(t, w.device.Mesh, res.Msg.Agent.Id, v1.MessageType_MESSAGE_TYPE_INFO, "a note from the user")
 	waitFor(t, "the doorbell", func() bool { return len(doorbells(lines(t, log))) >= 1 })
 	d := doorbells(lines(t, log))[0]
-	for _, want := range []string{prefs, "`mesh knowledge`", "never copy"} {
+	for _, want := range []string{"`mesh knowledge`", "never copy"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("the doorbell %q lacks %q", d, want)
 		}
@@ -226,8 +215,14 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 	if err := os.WriteFile(filepath.Join(w.home, ".claude", "CLAUDE.md"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	w.set(t, "private.files", []any{map[string]any{"path": servers}}) // the older setting: only its lines are cut from a free agent's copy
-	addKnowledgeHost(t, w.device.Mesh, "vps")                         // also writes the block into ~/.claude/CLAUDE.md
+	// The older `private.files` setting is gone from the schema, but an install that still stores a value
+	// has only its lines cut from a free agent's copy: seed the stored value directly, as an old install left it.
+	if err := w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		return tx.PutSetting("private.files", `[{"path": "`+servers+`"}]`)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	addKnowledgeHost(t, w.device.Mesh, "vps") // also writes the block into ~/.claude/CLAUDE.md
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -252,33 +247,5 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 	paid := copyOf("paid", "opencode/gpt-paid")
 	if strings.Contains(paid, "agent-mesh:") || !strings.Contains(paid, "general rule") {
 		t.Errorf("a paid agent's copy keeps the daemon's block or loses the user's rules:\n%s", paid)
-	}
-}
-
-// The paths in the older `private.files` are shown to the user (and the setup agent) only: an agent that lists the settings gets
-// the default, so a model that was never told a file's path can't read it there.
-func TestAnAgentListsPrivateFilesAsTheDefault(t *testing.T) {
-	t.Parallel()
-	w := startReviews(t)
-	ctx := context.Background()
-	w.set(t, "private.files", []any{map[string]any{"path": "/srv/servers.md", "about": "my servers"}})
-	list := func(c interface {
-		ListSettings(context.Context, *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error)
-	}) string {
-		t.Helper()
-		res, err := c.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{Prefix: "private."}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(res.Msg.Settings) != 1 {
-			t.Fatalf("settings: %v", res.Msg.Settings)
-		}
-		return res.Msg.Settings[0].Value.String()
-	}
-	if got := list(w.device.Mesh); !strings.Contains(got, "/srv/servers.md") {
-		t.Errorf("the user sees %s", got)
-	}
-	if got := list(w.asRoot); strings.Contains(got, "servers.md") {
-		t.Errorf("a root sees the paths: %s", got)
 	}
 }
