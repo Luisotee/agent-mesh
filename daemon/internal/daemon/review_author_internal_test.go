@@ -15,25 +15,24 @@ import (
 
 func TestAuthorLast(t *testing.T) {
 	t.Parallel()
-	small := []string{"opencode", "agy", "claude"}
-	large := []string{"agy", "claude", "opencode"}
+	// authorLast moves named (kind:model) entries of the author's model family last (past the last
+	// non-OpenCode entry); bare kind entries name no model, so they never move.
+	small := []string{"opencode", "agy:neon", "claude:sonnet"}
+	large := []string{"agy:neon", "claude:sonnet", "opencode"}
 	cases := []struct {
 		name   string
 		chain  []string
-		author string
+		author reviewerAuthor
 		want   []string
 	}{
-		{"small, claude author", small, "claude", []string{"opencode", "agy", "claude"}},
-		{"small, agy author", small, "agy", []string{"opencode", "claude", "agy"}},
-		{"small, opencode author goes after the others", small, "opencode", []string{"agy", "claude", "opencode"}},
-		{"small, author not in the slot", small, "copilot", small},
-		{"large, claude author", large, "claude", []string{"agy", "claude", "opencode"}},
-		{"large, agy author", large, "agy", []string{"claude", "agy", "opencode"}},
-		{"large, opencode author", large, "opencode", []string{"agy", "claude", "opencode"}},
-		{"large, author not in the slot", large, "copilot", large},
-		{"no author known", large, "", large},
-		{"only OpenCode besides the author", []string{"opencode", "agy"}, "agy", []string{"opencode", "agy"}},
-		{"no opencode in the slot", []string{"claude", "agy"}, "claude", []string{"agy", "claude"}},
+		{"small, claude author", small, reviewerAuthor{Kind: "claude", Model: "sonnet"}, []string{"opencode", "agy:neon", "claude:sonnet"}},
+		{"small, agy author", small, reviewerAuthor{Kind: "agy", Model: "neon"}, []string{"opencode", "claude:sonnet", "agy:neon"}},
+		{"opencode author goes after the others", []string{"opencode:opencode/hy4-flash-free", "agy", "claude"}, reviewerAuthor{Kind: "opencode", Model: "opencode/hy4-flash-free"}, []string{"agy", "claude", "opencode:opencode/hy4-flash-free"}},
+		{"author's family not in the slot", small, reviewerAuthor{Kind: "copilot", Model: "gpt"}, small},
+		{"large, claude author", large, reviewerAuthor{Kind: "claude", Model: "sonnet"}, []string{"agy:neon", "claude:sonnet", "opencode"}},
+		{"large, agy author", large, reviewerAuthor{Kind: "agy", Model: "neon"}, []string{"claude:sonnet", "agy:neon", "opencode"}},
+		{"no author known", large, reviewerAuthor{}, large},
+		{"bare kinds never move", []string{"opencode", "agy", "claude"}, reviewerAuthor{Kind: "agy", Model: "neon"}, []string{"opencode", "agy", "claude"}},
 	}
 	for _, c := range cases {
 		in := append([]string(nil), c.chain...)

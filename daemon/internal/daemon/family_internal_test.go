@@ -90,12 +90,13 @@ func TestNamedSlotEntriesAndTheAuthorsFamily(t *testing.T) {
 	if au.family() != "deepseek" {
 		t.Errorf("author family %q", au.family())
 	}
-	got := authorLast([]string{"opencode:opencode/hy4-flash-free", "claude", "agy"}, "agy")
+	got := authorLast([]string{"opencode:opencode/hy4-flash-free", "claude", "agy"}, reviewerAuthor{Kind: "agy"})
 	if !reflect.DeepEqual(got, []string{"opencode:opencode/hy4-flash-free", "claude", "agy"}) {
 		t.Errorf("authorLast with a named entry: %v", got)
 	}
-	got = authorLast([]string{"opencode:opencode/hy4-flash-free", "claude", "agy"}, "opencode")
+	// an author named by model: hy4 is hunyuan, and the named hy4 entry moves last
+	got = authorLast([]string{"opencode:opencode/hy4-flash-free", "claude", "agy"}, reviewerAuthor{Kind: "opencode", Model: "opencode/hy4-flash-free"})
 	if !reflect.DeepEqual(got, []string{"claude", "agy", "opencode:opencode/hy4-flash-free"}) {
-		t.Errorf("a named entry of the author's kind goes last: %v", got)
+		t.Errorf("a named entry of the author's family goes last: %v", got)
 	}
 }

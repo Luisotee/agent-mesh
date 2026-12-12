@@ -34,7 +34,7 @@ func TestModeSlot(t *testing.T) {
 		t.Errorf("no Claude: %v", got)
 	}
 	// The author's CLI last still wins in budget mode (the mode put Claude last already).
-	if got := authorLast(modeSlot("budget", []string{"agy", "claude"}), "claude"); !reflect.DeepEqual(got, []string{"agy", "claude"}) {
+	if got := authorLast(modeSlot("budget", []string{"agy", "claude"}), reviewerAuthor{Kind: "claude"}); !reflect.DeepEqual(got, []string{"agy", "claude"}) {
 		t.Errorf("a Claude author in budget mode: %v", got)
 	}
 }

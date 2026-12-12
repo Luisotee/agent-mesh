@@ -285,9 +285,9 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 	}
 	// The shipped OpenCode build chains (the feed's reading; pin them so a change is on purpose).
 	wantChains := map[string][]string{
-		"light":  {"opencode-go/muse-ember-1.1-free", "opencode/hy4-flash-free", "opencode-go/muse-spark-1.3-contributor", "opencode-go/deepseek-v4.1-flash"},
-		"mid":    {"opencode-go/muse-ember-1.1-free", "opencode-go/muse-spark-1.3-contributor", "opencode-go/deepseek-v4.1-flash"},
-		"strong": {"opencode-go/muse-ember-1.1-free", "opencode-go/muse-spark-1.3-contributor", "opencode-go/deepseek-v4.1-flash"},
+		"light":  {"opencode-go/muse-ember-1.1-free", "opencode/hy4-flash-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
+		"mid":    {"opencode-go/muse-ember-1.1-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
+		"strong": {"opencode-go/muse-ember-1.1-free", "opencode-go/deepseek-v4.1-flash", "opencode-go/muse-spark-1.3-contributor"},
 	}
 	for _, tier := range []string{"light", "mid", "strong"} {
 		got := chainOf("tiers.opencode." + tier + ".model")
