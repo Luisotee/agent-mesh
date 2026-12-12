@@ -45,7 +45,7 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 **The pools differ in size, so a percentage means different amounts:**
 - **The big pool** (Claude) is most of a week's work; its strongest share runs out first.
 - **The small pool** (agy) can run out in days. It is scarce, so it leans to research, reviews, second opinions and askers, and to relief when the big pool is near its limit; a lead may still name it for volume when it is the right pick. Keep it off trivial work.
-- **The free pool** has no plan but a per-model daily cap. It never builds (its quota is unknown): it is for askers and reviewers only, and its cap running out falls to the cheap paid pool or another CLI. A worker, planner or executor never runs on it.
+- **The free pool** has no plan but a per-model daily cap. It never builds (its quota is unknown): it is for askers and reviewers only, and its cap running out falls to the cheap paid pool or another CLI. A worker, planner or executor never runs on it. The shipped chains spread that work across the capped free models and keep the strongest of them for building, and every chain holding the cheap paid model keeps a cheaper one after it for its peak hours.
 - **The cheap paid pool** is a shared allowance across its windows. Only allowlisted models may run (`opencode.go_models`): a dearer model spends the same allowance many times faster for similar work, so the daemon refuses one that is not listed, not even by name. Use it after the free pool for asks and reviews; in budget mode first for building; keep it off trivial work.
 
 | Work | CLI, in order | Tier and effort |
