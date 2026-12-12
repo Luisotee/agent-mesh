@@ -119,28 +119,30 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		return nil, err
 	}
 	respawn := false
-	for _, a := range agents {
-		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			continue
-		}
-		if requested != "" && a.Kind != kind {
+	// The run's live lead, not the first root a list gives: a setup agent the user switched to another CLI left its
+	// predecessor retired behind it, and that one is not the agent to resume or compare kinds with.
+	root, rootErr := d.runRoot(r, run.Id)
+	if rootErr != nil && len(agents) > 0 {
+		return nil, rootErr
+	}
+	if root != nil {
+		if requested != "" && root.Kind != kind {
 			// The user named another CLI for the setup agent (the app asks first): retire this one and start a
 			// fresh setup agent on the named CLI in the same run. The setup path owns this root's retire-and-respawn
 			// (its task is the setup, not the run), so it does not go by switchRoot.
-			if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.Id})); err != nil {
+			if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: root.Id})); err != nil {
 				return nil, err
 			}
 			respawn = true
-			break
+		} else if !stopped(root) {
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: root, Run: run, AlreadyRunning: true}), nil
+		} else {
+			res, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: req.Msg.Meta, Agent: root.Id, RunId: run.Id}))
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run}), nil
 		}
-		if !stopped(a) {
-			return connect.NewResponse(&v1.StartSetupResponse{Agent: a, Run: run, AlreadyRunning: true}), nil
-		}
-		res, err := d.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: req.Msg.Meta, Agent: a.Id, RunId: run.Id}))
-		if err != nil {
-			return nil, err
-		}
-		return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run}), nil
 	}
 	repo, err := d.setupRepo(ctx)
 	if err != nil {

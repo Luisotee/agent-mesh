@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { ActionMenu } from '@/components/ui/menu'
 import { useApp, useHostState } from '@/context'
-import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { isLead } from '@/derive'
 import type { HostRuntime } from '@/model'
 import { familiesOf, modelChoices, modelLabel, pendingText, refusal, runsOn } from '@/models'
 import { cn } from '@/lib/utils'
@@ -48,7 +49,9 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const [other, setOther] = useState<string>()
   // A pick on another CLI, waiting for the one confirmation ("the lead restarts on …").
   const [confirm, setConfirm] = useState<{ kind: string; model: string }>()
-  const root = agent.role === AgentRole.ROOT
+  // A lead may move to another CLI; a plain agent (a root of a run of its own, the user's own conversation) or a retired
+  // predecessor may not.
+  const root = isLead(agent) && agent.state !== AgentState.RETIRED
   const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
   const unavailable = useMemo(() => Object.fromEntries(choices.flatMap((c) => { const why = cliUnavailable(c); return why ? [[c.kind, why] as const] : [] })), [choices])
   // A lead's own CLI first, then every other the host knows (a missing one greyed, never hidden).

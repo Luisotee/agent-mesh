@@ -1543,6 +1543,17 @@ func (t *Tx) PutAsk(a *v1.Ask) error {
 	return err
 }
 
+// ReaddressAsk moves an open ask to another caller (a run's lead switched to a successor, so its members' answers
+// and its summary belong to the new lead): the column the purge counts by and the stored record both move.
+func (t *Tx) ReaddressAsk(a *v1.Ask) error {
+	b, err := proto.Marshal(a)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE asks SET caller_id = ?, data = ? WHERE id = ?`, a.CallerId, b, a.Id)
+	return err
+}
+
 // GetAsk returns one ask by id.
 func (r Reader) GetAsk(id string) (*v1.Ask, error) {
 	return scanOne(r, `SELECT data FROM asks WHERE id = ?`, []any{id}, &v1.Ask{})

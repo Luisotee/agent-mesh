@@ -129,6 +129,18 @@ private fun retired(a: Agent) = a.state == AgentState.AGENT_STATE_RETIRED
 
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 fun isLead(a: Agent) = a.role == AgentRole.AGENT_ROLE_ROOT && !a.plain
+
+/** A run's lead among the agents of one run: a root that is not retired when there is one, else the oldest root (after a lead
+ *  switch the predecessor stays in the run, retired, and the successor leads). */
+fun leadOf(agents: Collection<Agent>): Agent? {
+    var lead: Agent? = null
+    for (a in agents) {
+        if (a.role != AgentRole.AGENT_ROLE_ROOT) continue
+        val retired = a.state == AgentState.AGENT_STATE_RETIRED
+        if (lead == null || (lead.state == AgentState.AGENT_STATE_RETIRED && !retired)) lead = a
+    }
+    return lead
+}
 private fun helper(a: Agent) = a.role == AgentRole.AGENT_ROLE_REVIEWER || a.role == AgentRole.AGENT_ROLE_ASKER || a.role == AgentRole.AGENT_ROLE_RESEARCHER
 private fun activity(a: Agent) = maxOf(a.createdMillis, if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L)
 private fun Run.createdMs() = if (hasCreatedAt()) createdAt.seconds * 1000 else 0L

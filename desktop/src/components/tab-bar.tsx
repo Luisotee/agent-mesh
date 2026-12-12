@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { MAX_SIDE_PANES, projectTabs, tabKey, type TabRef } from '@/workspace'
 import { agentProject } from '@/sidebar'
-import { repoName } from '@/derive'
-import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { repoName, leadOf } from '@/derive'
+import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import type { Shell } from '@/gen/agentmesh/v1/mesh_pb'
 import { useHostViews, useKeys } from '@/hooks'
@@ -29,7 +29,7 @@ import { closedShells, isShellTab, shellIdOf, shellProject, shellTabId } from '@
 /** The repo the run of `a` is led from (its root agent's), else its own. */
 function leadRepo(host: HostRuntime | undefined, a: Agent): string {
   const agents = host?.store.getState().agents ?? {}
-  return Object.values(agents).find((x) => x.runId === a.runId && x.role === AgentRole.ROOT)?.repo || a.repo
+  return leadOf(Object.values(agents).filter((x) => x.runId === a.runId))?.repo || a.repo
 }
 
 const live = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED

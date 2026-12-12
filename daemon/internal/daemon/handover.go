@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -143,6 +144,13 @@ func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 // retired ones included, or its branch by a standalone worktree).
 func rootSlug(r store.Reader, pred *v1.Agent) (string, error) {
 	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
+	// A successor's own name ends in the number it took (`lead-2`): the next one counts from `lead`, so a second
+	// switch gives `lead-3` rather than `lead-2-2`.
+	if i := strings.LastIndexByte(base, '-'); i > 0 {
+		if _, err := strconv.Atoi(base[i+1:]); err == nil {
+			base = base[:i]
+		}
+	}
 	for i := 2; ; i++ {
 		slug := fmt.Sprintf("%s-%d", base, i)
 		name := filepath.Base(pred.Repo) + "-" + slug
@@ -440,7 +448,8 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 	}
 	task := fmt.Sprintf("You are this run's lead now: you take over from %s (%s/%s), which was switched to %s and retired. "+
 		"Run `mesh brief` and act by the root card it prints; the run's `notes.md` says what the run is doing. Its workers, "+
-		"mail, plans and notes carried over unchanged, and anything %s had not read is yours now. The askers, reviewers "+
+		"mail, plans and notes carried over unchanged, and anything %s had not read, or a prompt it had queued in its chat, "+
+		"is yours now. The askers, reviewers "+
 		"and researchers it had running now answer to you, so their questions and reports arrive here.",
 		pred.Name, pred.Kind, orDefaultModel(pred.Model), target, pred.Name)
 	if pred.Worktree != "" {
@@ -502,26 +511,67 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 			}
 		}
 		// The mail it had not read is the run's live waits (plans and questions, ListWaiting, the keeper): the new
-		// lead answers it, so it is re-addressed and rings it. No event: the log is not a second source of message
-		// routing, and a client's cached copy says the old ToId until it refetches (daemon/README.md).
+		// lead answers it, so it is re-addressed and rings it. `Waiting` covers the read ones too (a plan the old
+		// lead opened and left unanswered), and a report's own read state does not matter. No event: the log is not
+		// a second source of message routing, and a client's cached copy says the old ToId until it refetches
+		// (daemon/README.md).
 		mail, err := tx.Inbox(p.Id, false)
 		if err != nil {
 			return err
 		}
-		for _, msg := range mail {
-			msg.ToId, msg.ToName = e.Id, e.Name
-			if err := tx.ReaddressMessage(msg); err != nil {
-				return err
-			}
-		}
-		changed, err := d.retireTx(tx, p, "switched to "+e.Name+" on "+e.Kind)
+		waiting, err := tx.Waiting(p.Id)
 		if err != nil {
 			return err
 		}
-		if !changed {
-			if err := tx.PutAgent(p); err != nil { // already stopped: retireTx put nothing, the link still lands
+		for _, m := range append(mail, waiting...) {
+			if m.ToId == e.Id {
+				continue // the same message in both lists
+			}
+			m.ToId, m.ToName = e.Id, e.Name
+			if err := tx.ReaddressMessage(m); err != nil {
 				return err
 			}
+		}
+		// A round the old lead opened collects its members' answers by caller: without this they would settle to a
+		// retired agent and its summary would go nowhere.
+		asks, err := tx.OpenAsks()
+		if err != nil {
+			return err
+		}
+		for _, ask := range asks {
+			if ask.CallerId != p.Id {
+				continue
+			}
+			ask.CallerId, ask.CallerName = e.Id, e.Name
+			if err := tx.ReaddressAsk(ask); err != nil {
+				return err
+			}
+		}
+		// A prompt the user sent while the old lead was busy is queued in its chat: it belongs to whoever leads the
+		// run now, and the old lead's process is gone, so it would never be typed there. The queue's own events say
+		// it left one chat and joined the other, which is what a client draws.
+		queued, err := tx.MoveQueuedPrompts(p.Id, e.Id)
+		if err != nil {
+			return err
+		}
+		for _, q := range queued {
+			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: p.Id, Payload: &v1.Event_PromptWithdrawn{
+				PromptWithdrawn: &v1.PromptWithdrawn{PromptId: q.Id}}}); err != nil {
+				return err
+			}
+			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: e.Id, Payload: &v1.Event_PromptQueued{
+				PromptQueued: &v1.PromptQueued{Prompt: q}}}); err != nil {
+				return err
+			}
+		}
+		reason := "switched to " + e.Name + " on " + e.Kind
+		if stopped(p) {
+			// An exited lead is not retired by retireTx, and it would keep winning `runRoot`: retire it anyway.
+			if err := d.retireStoppedTx(tx, p, reason); err != nil {
+				return err
+			}
+		} else if _, err := d.retireTx(tx, p, reason); err != nil {
+			return err
 		}
 		out.Agent = d.view(p)
 		out.Executor = d.view(e)

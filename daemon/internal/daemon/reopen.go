@@ -1309,6 +1309,21 @@ func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID strin
 	return nil
 }
 
+// replacedLeadRefusal refuses resuming a run's lead that a successor replaced (switchRoot): the run has its lead, and a
+// second live one would answer to the same workers. A retired lead of a run whose roots are all retired (a stopped run,
+// never switched) resumes as before, since runRoot then names that same agent.
+func (d *Daemon) replacedLeadRefusal(r store.Reader, a *v1.Agent) error {
+	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State != v1.AgentState_AGENT_STATE_RETIRED {
+		return nil
+	}
+	cur, err := d.runRoot(r, a.RunId)
+	if err != nil || cur.Id == a.Id {
+		return nil
+	}
+	return failedPrecondition("%s was replaced as this run's lead by %s: it stays retired (switch %s to %s to lead with that CLI again)",
+		a.Name, cur.Name, cur.Name, cliLabel(a.Kind))
+}
+
 func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, error) {
 	model, effort, _ := target(a)
 	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
@@ -1414,6 +1429,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
+	}
+	if err := d.replacedLeadRefusal(r0, a0); err != nil {
+		return nil, err
 	}
 	if m.Launch != nil {
 		if err := d.checkLaunch(a0.Kind, m.Launch.Args); err != nil {
@@ -1535,6 +1553,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			}
 			if !stopped(a) {
 				return failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a.Name)
+			}
+			if err := d.replacedLeadRefusal(tx.Reader, a); err != nil {
+				return err
 			}
 			if err := d.hasProcessOnSessionOrWorktree(tx.Reader, a); err != nil {
 				return err

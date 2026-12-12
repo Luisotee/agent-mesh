@@ -71,8 +71,9 @@ import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.providersOf
 import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -135,7 +136,8 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     var confirm by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    val root = agent.role == AgentRole.AGENT_ROLE_ROOT
+    // A lead may move to another CLI; a plain agent (a root of a run of its own) or a retired predecessor may not.
+    val root = isLead(agent) && agent.state != AgentState.AGENT_STATE_RETIRED
     // A lead's own CLI first, then every other the host knows (a missing one greyed, never hidden); any other agent keeps its own.
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = remember(root, agent.kind, choices) { if (root) listOf(agent.kind) + choices.map { it.kind }.filter { it != agent.kind } else listOf(agent.kind) }
