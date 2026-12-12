@@ -351,8 +351,10 @@ func (d *Daemon) resumePass(ctx context.Context, ids []string, rank map[string]i
 	for _, id := range order {
 		if err, ok := refused[id]; ok {
 			left[id] = false
+			if d.lostAfterRestartTell(ctx, id, err, false) {
+				continue // a pending ask member: its asker hears it in the round's result, not again in the summary
+			}
 			results[id] = resumeResult{kind: "failed", reason: errReason(err)}
-			d.lostAfterRestartTell(ctx, id, err, false)
 		}
 	}
 	d.resumeSummary(ctx, results)
@@ -508,7 +510,11 @@ func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string,
 				return err
 			}
 		}
-		if _, err := d.revive(tx, cur, reviveSpec{why: "machine restart"}); err != nil {
+		spec := reviveSpec{why: "machine restart"}
+		if quiet {
+			spec.compact = "no" // quiet means no prompt typed; a resume compaction would still spend a model turn
+		}
+		if _, err := d.revive(tx, cur, spec); err != nil {
 			return err
 		}
 		if err := tx.PutAgent(cur); err != nil {
@@ -556,12 +562,13 @@ func (d *Daemon) lostAfterRestart(ctx context.Context, id string, why error) {
 	d.lostAfterRestartTell(ctx, id, why, true)
 }
 
-// lostAfterRestartTell records that an agent lost in a restart could not be brought back. A pending member of an ask
-// still settles through the usual member path (lost, or marked for replacement), and its asker is told when the round
-// finishes. Otherwise, with tell false, the parent hears of it only in the pass's one summary (resumeSummary); with
-// tell true it gets the exit alert this function sent before summaries existed. A root (no parent) is pushed to the
-// user either way: its summary is nobody's to receive.
-func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error, tell bool) {
+// lostAfterRestartTell records that an agent lost in a restart could not be brought back, and reports whether it
+// settled as a pending ask member (the caller then leaves it out of the pass's summary: its asker hears it in the
+// round's result). A pending member still settles through the usual member path (lost, or marked for replacement),
+// and its asker is told when the round finishes. Otherwise, with tell false, the parent hears of it only in the pass's
+// one summary (resumeSummary); with tell true it gets the exit alert this function sent before summaries existed. A
+// root (no parent) is pushed to the user either way: its summary is nobody's to receive.
+func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error, tell bool) bool {
 	defer d.bootRelease(id)          // after the write: until then the round's pass leaves the member to it
 	ctx = context.WithoutCancel(ctx) // a daemon that is stopping still tells (the store is open until this ends)
 	reason := why.Error()
@@ -571,6 +578,7 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 	}
 	var ring *v1.Message
 	var tellUser *v1.Agent
+	member := false // a pending ask member: alertParentTx settles it instead of ringing its parent now
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(id)
 		if errors.Is(err, store.ErrNotFound) || err == nil && !stopped(cur) {
@@ -595,6 +603,7 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 			} else if ask == nil {
 				return nil
 			}
+			member = true
 		}
 		// Since this boot: an exit alert told earlier in the run (the agent was resumed by hand since) does not tell this one.
 		ring, err = d.alertParentTx(tx, cur, "exited", text, d.startedAt)
@@ -602,7 +611,7 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 	})
 	if err != nil {
 		d.log.Warn("telling a lost agent's parent", "agent", id, "err", err)
-		return
+		return false
 	}
 	if ring != nil && d.notify != nil {
 		d.notify(ring.ToId)
@@ -612,4 +621,5 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 			Title: tellUser.Name + " was lost and could not be resumed", Body: notice.Brief(reason), AgentID: tellUser.Id,
 			Tab: notice.TabTerminal, ForUser: true, Tag: tellUser.Id})
 	}
+	return member
 }
