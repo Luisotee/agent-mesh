@@ -649,6 +649,65 @@ func PlanAgentName(model, effort string) string {
 	return "mesh-plan-" + hex.EncodeToString(u[:])[:6]
 }
 
+// canonicalEfforts are the effort names a model may be switched between (the daemon's settings.Efforts): the
+// fallback alias levels when the model's own listing is unavailable at launch.
+var canonicalEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// agentAliasLevels are the efforts a resumed session may carry this model's name at: the levels the model's
+// listing offers, or every canonical level when no listing answered, plus the launch effort itself.
+func agentAliasLevels(offered map[string]any, effort string) []string {
+	seen := map[string]bool{}
+	var levels []string
+	add := func(level string) {
+		if level != "" && !seen[level] {
+			seen[level] = true
+			levels = append(levels, level)
+		}
+	}
+	for _, level := range canonicalEfforts {
+		if _, ok := offered[level]; ok || offered == nil {
+			add(level)
+		}
+	}
+	extra := make([]string, 0, len(offered))
+	for level := range offered {
+		if !seen[level] {
+			extra = append(extra, level)
+		}
+	}
+	sort.Strings(extra)
+	for _, level := range extra {
+		add(level)
+	}
+	add(effort)
+	return levels
+}
+
+// aliasAgentsTo adds, for every level, the exec and plan agent names of (model, level) that agents does not
+// already hold, each a copy of base with variant set or dropped by level when offered says the model offers it
+// (nil: no variant). A resumed session keeps the name it stored, which an effort switch (`mesh switch
+// --effort`) changed under it: defining every name the session can carry means that stored name always resolves
+// in a relaunched process, before the plugin has switched it to the launch name.
+func aliasAgentsTo(agents map[string]any, base map[string]any, model string, levels []string, offered map[string]any) {
+	for _, level := range levels {
+		for _, name := range []string{AgentName(model, level), PlanAgentName(model, level)} {
+			if _, ok := agents[name]; ok {
+				continue
+			}
+			alias := make(map[string]any, len(base))
+			for k, v := range base {
+				alias[k] = v
+			}
+			if _, has := offered[level]; has {
+				alias["variant"] = level
+			} else {
+				delete(alias, "variant")
+			}
+			agents[name] = alias
+		}
+	}
+}
+
 type orderedKV struct {
 	key string
 	val string
@@ -1098,11 +1157,13 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
+	var offered map[string]any
 	if model != "" {
 		agentCfg["model"] = model
 		if effort != "" {
 			if listing, err := a.listModels(ctx, bin, env); err == nil {
 				if info, ok := listing[model]; ok {
+					offered = info.Variants
 					if _, has := info.Variants[effort]; has {
 						agentCfg["variant"] = effort
 					}
@@ -1253,6 +1314,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 				}}}
 			}
 		}
+	}
+	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
+	// name, so its stored name resolves in this process even before the plugin switches it (`aliasAgentsTo`).
+	if agents, ok := cfg["agent"].(map[string]any); ok {
+		aliasAgentsTo(agents, agentCfg, model, agentAliasLevels(offered, effort), offered)
 	}
 	cfgBytes, err := json.Marshal(cfg)
 	if err != nil {

@@ -143,22 +143,48 @@ export default {
     }
 
     // A session of the agent starts with the agent and model the mesh chose; a resumed one keeps what it stored.
+    // The switch is verified and retried (bounded): it can run while the resumed session is still loading, and a
+    // prompt sent before it lands runs against the stored name, which this process may not define ("Agent not
+    // found"). A failure that survives the retries is recorded in `apply-error` beside the control channel
+    // instead of vanishing; setup still finishes, and the launch config defines every name the session may
+    // carry, so a prompt can resolve through the stored name meanwhile.
     const applyStored = async (sessionID) => {
       const agent = env.AGENT_MESH_OC_AGENT
       const model = env.AGENT_MESH_OC_MODEL
       if (!sessionID) return
-      try {
-        if (agent) await ctx.session.switchAgent({ sessionID, agent })
-      } catch {}
-      try {
-        const [providerID, ...rest] = (model || "").split("/")
-        const id = rest.join("/")
-        if (providerID && id) {
-          const m = { providerID, id }
-          if (env.AGENT_MESH_OC_VARIANT) m.variant = env.AGENT_MESH_OC_VARIANT
-          await ctx.session.switchModel({ sessionID, model: m })
+      let lastError = ""
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try {
+          if (agent) await ctx.session.switchAgent({ sessionID, agent })
+          const [providerID, ...rest] = (model || "").split("/")
+          const id = rest.join("/")
+          if (providerID && id) {
+            const m = { providerID, id }
+            if (env.AGENT_MESH_OC_VARIANT) m.variant = env.AGENT_MESH_OC_VARIANT
+            await ctx.session.switchModel({ sessionID, model: m })
+          }
+          if (agent && typeof ctx.session.get === "function") {
+            const s = await ctx.session.get({ sessionID })
+            const seen = s?.agent ?? s?.agentID ?? s?.agentId
+            // Only a string can be compared: a record without an agent field (or with a nested one) verifies nothing.
+            if (typeof seen === "string" && seen !== agent) throw new Error("session agent is " + seen + ", want " + agent)
+          }
+          if (mine) {
+            try {
+              rmSync(join(ctlDir, "apply-error"), { force: true })
+            } catch {}
+          }
+          return
+        } catch (e) {
+          lastError = String((e && e.message) || e)
+          if (attempt < 19) await new Promise((r) => setTimeout(r, 250))
         }
-      } catch {}
+      }
+      if (mine) {
+        try {
+          writeAtomic(join(ctlDir, "apply-error"), JSON.stringify({ agent, model, error: lastError, at: Date.now() }))
+        } catch {}
+      }
     }
 
     // the daemon's commands
@@ -231,7 +257,6 @@ export default {
         for (const n of names) take(n)
       }, 150)
       if (timer.unref) timer.unref()
-      if (current) await applyStored(current)
     }
 
     // a permission prompt: the daemon holds the hook until it is decided, the answer is replied in process
@@ -398,6 +423,12 @@ export default {
           "`mesh send parent --type question --body \"…\"`, then end your turn and wait for the answer.",
       )
     })
+
+    // The resumed session's switch runs last and unawaited: awaiting it here would hold setup (and with it
+    // every hook above) for the whole retry budget, and `ready` would stay false while the daemon fell back
+    // to typing. The launch config defines every name the session may carry, so a prompt that races the
+    // switch still resolves through the stored name.
+    if (mine && current) void applyStored(current)
 
     return () => {
       if (timer) clearInterval(timer)
