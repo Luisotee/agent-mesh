@@ -755,6 +755,7 @@ func (d *Daemon) close() {
 	d.bgClosed = true
 	d.bgMu.Unlock()
 	d.bgWG.Wait()
+	d.stampLastAlive(context.Background()) // a graceful close: the next boot measures idleness from here (restart.go)
 	if d.cfg.Tailnet != nil {
 		if err := d.cfg.Tailnet.Close(); err != nil {
 			d.log.Warn("closing the tailnet node", "err", err)
