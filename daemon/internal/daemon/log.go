@@ -133,9 +133,14 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 	for {
 		select {
 		case <-ctx.Done():
-			// StopRun commits the RunStopped event (published to ch) before it disconnects the run's agents,
-			// which cancels this follow's context: both are then ready and select picks at random. Drain what is
-			// already queued first, so a stop that is there ends the follow cleanly, as the event case does.
+			// A cancel is not only StopRun's: a revoked device or a retired agent cancels too, and revoking
+			// must end the follow at once, sending nothing more. StopRun commits RunStopped (published to ch)
+			// before it disconnects the run's agents, which cancels this context: both are then ready and
+			// select picks at random. So collect what is already queued without sending: only a queued
+			// RunStopped earns the drain, sending up to it and ending cleanly as the event case does.
+			var queued []*v1.LogEntry
+			hasStop := false
+		collect:
 			for {
 				select {
 				case ev, ok := <-ch:
@@ -153,17 +158,25 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 						continue
 					}
 					if entry, ok := logEntryFromEvent(events.Redact(viewer, ev), agentNames, filterID, filterName); ok {
-						if err := stream.Send(&v1.StreamLogResponse{Entry: entry}); err != nil {
-							return err
-						}
+						queued = append(queued, entry)
 					}
 					if ev.GetRunStopped() != nil {
-						return nil
+						hasStop = true
+						break collect
 					}
 				default:
-					return ctx.Err()
+					break collect
 				}
 			}
+			if !hasStop {
+				return ctx.Err()
+			}
+			for _, entry := range queued {
+				if err := stream.Send(&v1.StreamLogResponse{Entry: entry}); err != nil {
+					return err
+				}
+			}
+			return nil
 		case <-d.stopping:
 			return nil
 		case ev, ok := <-ch:

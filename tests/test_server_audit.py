@@ -1,8 +1,9 @@
 """The server-audit skill's collector reads a host and changes nothing, and prints no secret.
 
-Nothing here reaches a server or this machine's own state: the script runs with a PATH of symlinks to a few plain
-tools plus recording stubs (so `ss`, `docker`, `apt-get`, ... are the stubs, never the real ones) and COLLECT_ROOT
-pointing at a fixture tree.
+Nothing here reaches a server or changes this machine: the script runs with a PATH of symlinks to a few plain
+tools plus recording stubs (so `ss`, `docker`, `apt-get`, ... are the stubs, never the real ones). The v2 collector
+has no fixture root: its file-reading sections read this host's real files (and say what needs root), so only the
+stubbed commands' output is fixture-controlled.
 """
 
 import os
@@ -45,30 +46,6 @@ def stub(bin_dir: Path, name: str, output: str = "") -> None:
 
 @pytest.fixture()
 def host(tmp_path):
-    root = tmp_path / "root"
-    (root / "etc/sudoers.d").mkdir(parents=True)
-    (root / "etc/ssh").mkdir(parents=True)
-    (root / "root/.ssh").mkdir(parents=True)
-    (root / "home/deploy/.ssh").mkdir(parents=True)
-    (root / "etc/os-release").write_text('PRETTY_NAME="Ubuntu 22.04.5 LTS"\nVERSION_ID="22.04"\n')
-    (root / "etc/passwd").write_text(
-        "root:x:0:0:root:/root:/bin/bash\ndeploy:x:1000:1000::/home/deploy:/bin/bash\n"
-        "toor:x:0:0::/root:/bin/sh\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nsvc:x:1001:1001::/home/svc:\n"
-    )
-    (root / "etc/shadow").write_text(f"root:{SECRET_HASH}:19000:0:99999:7:::\nnobody:!:19000::::::\nbare::19000::::::\n")
-    (root / "etc/group").write_text("sudo:x:27:deploy\ndocker:x:998:deploy\n")
-    (root / "etc/sudoers").write_text("root ALL=(ALL:ALL) ALL\n")
-    (root / "etc/sudoers.d/ops").write_text("deploy ALL=(ALL) NOPASSWD: ALL\n")
-    (root / "etc/sudoers.d/mesh-audit").write_text("audit ALL=(root) NOPASSWD: /usr/local/sbin/mesh-collect, /bin/bash\n")
-    for f in (root / "root/.ssh/authorized_keys", root / "home/deploy/.ssh/authorized_keys"):
-        f.write_text(f"ssh-ed25519 {SECRET_KEY_BODY} laptop\n")
-    (root / "run").mkdir()
-    (root / "run/reboot-required").write_text("")
-    (root / "home/deploy/app").mkdir()
-    env_file = root / "home/deploy/app/.env"
-    env_file.write_text(f"DB_PASSWORD=hunter2hunter2\nAPI_TOKEN={SECRET_KEY_BODY}\n")
-    env_file.chmod(0o644)
-
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for tool in PLAIN:
@@ -89,7 +66,7 @@ def host(tmp_path):
 
     calls = tmp_path / "calls.log"
     calls.write_text("")
-    env = {"PATH": str(bin_dir), "COLLECT_ROOT": str(root), "CALLS": str(calls), "HOME": str(tmp_path / "home")}
+    env = {"PATH": str(bin_dir), "CALLS": str(calls), "HOME": str(tmp_path / "home")}
 
     def run(extra_env=None):
         return subprocess.run(
@@ -194,9 +171,8 @@ def test_skips_what_it_cannot_run_and_says_so(tmp_path, host):
     out = run({"PATH": str(bare)})
     assert out.returncode == 0, out.stderr
     assert "neither ss nor netstat is installed" in out.stdout
-    # no "no firewall tool found": the script appends /usr/sbin, where iptables lives on a stock Ubuntu host,
-    # so the bare PATH still finds it (and runs the real one, unrecorded in calls.log)
-    assert "sshd not installed" in out.stdout
+    # no "no firewall tool found" or "sshd not installed": the script appends /usr/sbin, where iptables and
+    # sshd live on a stock Ubuntu host, so the bare PATH still finds them (and runs the real ones, unrecorded)
     assert "no container runtime found" in out.stdout
     assert "no known package manager" in out.stdout
     assert "collector finished" in out.stdout

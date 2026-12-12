@@ -861,9 +861,6 @@ func (d *Daemon) roundsHint(r store.Reader, a *v1.Ask, finished bool) string {
 		return relayHint(a, finished)
 	}
 	key := sizeKey(a.Size)
-	if key == "" {
-		return ""
-	}
 	max, err := d.settingInt(r, "review.rounds."+key)
 	if err != nil {
 		return ""
