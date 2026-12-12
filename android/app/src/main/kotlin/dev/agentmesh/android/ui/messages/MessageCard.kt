@@ -9,7 +9,6 @@ import androidx.compose.runtime.collectAsState
 import dev.agentmesh.android.derive.ApproveChoice
 import dev.agentmesh.android.derive.approveChoice
 import dev.agentmesh.android.derive.cliName
-import dev.agentmesh.android.derive.hostClis
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.Column
@@ -128,8 +127,8 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
         }
     }
     val choice by remember(runtime, author) {
-        runtime.state.map { approveChoice(it.agents[author], it.settings.keys, hostClis(it.daemon)) }.distinctUntilChanged()
-    }.collectAsState(initial = runtime.state.value.let { approveChoice(it.agents[author], it.settings.keys, hostClis(it.daemon)) })
+        runtime.state.map { approveChoice(it.agents[author], it.settings.keys, it.daemon) }.distinctUntilChanged()
+    }.collectAsState(initial = runtime.state.value.let { approveChoice(it.agents[author], it.settings.keys, it.daemon) })
     // The CLI and tier picked for the approval; "" for the planner's own CLI and its preset tier.
     var cli by rememberSaveable(m.id) { mutableStateOf("") }
     var tier by rememberSaveable(m.id) { mutableStateOf("") }
@@ -167,18 +166,25 @@ private fun RunsOn(c: ApproveChoice, cli: String, tier: String, onCli: (String) 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Runs on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val tiers = c.tiers[cli].orEmpty()
-        Picker(tierName(tier), (if (cli == c.kind && c.hasPreset) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", onTier)
-        Picker(cliName(cli), c.kinds, ::cliName, "approve-cli", onCli)
+        Picker(tierName(tier), (if (cli == c.kind && c.hasPreset) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", emptyMap(), onTier)
+        Picker(cliName(cli), c.kinds, ::cliName, "approve-cli", c.unavailable, onCli)
     }
 }
 
 @Composable
-private fun Picker(shown: String, options: List<String>, name: (String) -> String, tag: String, onPick: (String) -> Unit) {
+private fun Picker(shown: String, options: List<String>, name: (String) -> String, tag: String, unavailable: Map<String, String>, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Text("$shown ▾") }
         DropdownMenu(open, { open = false }) {
-            options.forEach { o -> DropdownMenuItem(text = { Text(name(o)) }, onClick = { open = false; onPick(o) }) }
+            options.forEach { o ->
+                val why = unavailable[o]
+                DropdownMenuItem(
+                    text = { Text(if (why == null) name(o) else "${name(o)} ($why)") },
+                    enabled = why == null,
+                    onClick = { open = false; onPick(o) },
+                )
+            }
         }
     }
 }

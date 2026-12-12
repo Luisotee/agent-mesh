@@ -16,6 +16,7 @@ import { BrowserNotify } from './browser-notify'
 import { PluginsPanel } from './plugins-panel'
 import { ShortcutField } from './shortcut-field'
 import { cleanPath, knownRepos, repoName, sameRepo } from '@/derive'
+import { cliChoices, cliUnavailable } from '@/cli'
 import { PER_PROJECT, controlFor, fromText, labelOf, sectionsOf, toText, type Control, type Section } from '@/settings-form'
 import { cn } from '@/lib/utils'
 import { themeByName, themeNames, themes } from '@/theme'
@@ -41,7 +42,9 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
   const setQuery = (q: string) => app.store.setState({ settingsQuery: q })
   const [changed, setChanged] = useState(false)
   const [picked, setPicked] = useState('')
-  const sections = useMemo(() => sectionsOf(Object.values(settings), query, changed), [settings, query, changed])
+  const daemon = useHostState(host, (s) => s.daemon)
+  const unavailable = useMemo(() => Object.fromEntries(cliChoices(settings, daemon).flatMap((c) => { const why = cliUnavailable(c); return why ? [[c.kind, why] as const] : [] })), [settings, daemon])
+  const sections = useMemo(() => sectionsOf(Object.values(settings), query, changed, unavailable), [settings, query, changed, unavailable])
   const total = Object.keys(settings).length
   const agents = useHostState(host, (s) => s.agents)
   // A search (or "only the ones I set") lists every group that has a match; otherwise one group at a time.

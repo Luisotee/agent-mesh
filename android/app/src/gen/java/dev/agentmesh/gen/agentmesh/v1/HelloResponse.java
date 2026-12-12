@@ -26,6 +26,7 @@ public  final class HelloResponse extends
     latestVersion_ = "";
     vapidPublicKey_ = "";
     relayClientToken_ = "";
+    cliInfo_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1177,6 +1178,166 @@ public  final class HelloResponse extends
     checkByteStringIsUtf8(value);
     relayClientToken_ = value.toStringUtf8();
 
+  }
+
+  public static final int CLI_INFO_FIELD_NUMBER = 17;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.CliInfo> cliInfo_;
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.CliInfo> getCliInfoList() {
+    return cliInfo_;
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.CliInfoOrBuilder> 
+      getCliInfoOrBuilderList() {
+    return cliInfo_;
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  @java.lang.Override
+  public int getCliInfoCount() {
+    return cliInfo_.size();
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.CliInfo getCliInfo(int index) {
+    return cliInfo_.get(index);
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.CliInfoOrBuilder getCliInfoOrBuilder(
+      int index) {
+    return cliInfo_.get(index);
+  }
+  private void ensureCliInfoIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.CliInfo> tmp = cliInfo_;
+    if (!tmp.isModifiable()) {
+      cliInfo_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void setCliInfo(
+      int index, dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliInfoIsMutable();
+    cliInfo_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void addCliInfo(dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliInfoIsMutable();
+    cliInfo_.add(value);
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void addCliInfo(
+      int index, dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliInfoIsMutable();
+    cliInfo_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void addAllCliInfo(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.CliInfo> values) {
+    ensureCliInfoIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, cliInfo_);
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void clearCliInfo() {
+    cliInfo_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  private void removeCliInfo(int index) {
+    ensureCliInfoIsMutable();
+    cliInfo_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -2453,6 +2614,180 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.CliInfo> getCliInfoList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getCliInfoList());
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    @java.lang.Override
+    public int getCliInfoCount() {
+      return instance.getCliInfoCount();
+    }/**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.CliInfo getCliInfo(int index) {
+      return instance.getCliInfo(index);
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder setCliInfo(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+      copyOnWrite();
+      instance.setCliInfo(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder setCliInfo(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCliInfo(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder addCliInfo(dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+      copyOnWrite();
+      instance.addCliInfo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder addCliInfo(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliInfo value) {
+      copyOnWrite();
+      instance.addCliInfo(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder addCliInfo(
+        dev.agentmesh.gen.agentmesh.v1.CliInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCliInfo(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder addCliInfo(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCliInfo(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder addAllCliInfo(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.CliInfo> values) {
+      copyOnWrite();
+      instance.addAllCliInfo(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder clearCliInfo() {
+      copyOnWrite();
+      instance.clearCliInfo();
+      return this;
+    }
+    /**
+     * <pre>
+     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
+     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
+     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+     */
+    public Builder removeCliInfo(int index) {
+      copyOnWrite();
+      instance.removeCliInfo(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -2486,12 +2821,14 @@ public  final class HelloResponse extends
             "updateAvailable_",
             "vapidPublicKey_",
             "relayClientToken_",
+            "cliInfo_",
+            dev.agentmesh.gen.agentmesh.v1.CliInfo.class,
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0004\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
               "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208";
+              "\u0208\u0011\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

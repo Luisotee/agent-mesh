@@ -426,6 +426,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.HeldTask.to":                              "The agent it is for: its id.",
 	"agentmesh.v1.HelloRequest.protocol_version":            "The protocol major version the client speaks.",
 	"agentmesh.v1.HelloResponse.actor":                      "The caller, as its token says.",
+	"agentmesh.v1.HelloResponse.cli_info":                   "Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.",
 	"agentmesh.v1.HelloResponse.clis":                       "The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an empty list means none is installed; without the capability (an older daemon) the list says nothing and a client offers every CLI the host has tiers for.",
 	"agentmesh.v1.HelloResponse.daemon_id":                  "Stable per host (kept in its state dir).",
 	"agentmesh.v1.HelloResponse.instance_id":                "Changes on every daemon start.",

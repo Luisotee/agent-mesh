@@ -46,14 +46,15 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.DraftChoice
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
-import dev.agentmesh.android.derive.cliKinds
+import dev.agentmesh.android.derive.cliChoices
+import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.dictationDefault
 import dev.agentmesh.android.ui.chat.LanguageChip
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.defaultTier
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.modelChoices
-import dev.agentmesh.android.derive.hostClis
+import dev.agentmesh.android.derive.firstUsableCli
 import dev.agentmesh.android.derive.label
 import dev.agentmesh.android.derive.projectLaunch
 import dev.agentmesh.android.derive.tiersOf
@@ -77,8 +78,14 @@ import kotlinx.coroutines.launch
 fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onStarted: (agentId: String, promptProblem: String?) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val text = rememberTextFieldState()
-    val kinds = remember(state.settings.keys, state.daemon) { cliKinds(state.settings.keys, hostClis(state.daemon)) }
-    var kind by remember { mutableStateOf(spec.kind.ifEmpty { kinds.firstOrNull() ?: "claude" }) }
+    val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
+    val kinds = choices.map { it.kind }
+    val unavailable = remember(choices) { choices.mapNotNull { c -> cliUnavailable(c)?.let { c.kind to it } }.toMap() }
+    val firstUsable = firstUsableCli(choices)
+    var kind by remember {
+        // The spec's CLI when it can start here, else the first that can; none when none can (send stays off).
+        mutableStateOf(spec.kind.takeIf { it.isNotEmpty() && it !in unavailable } ?: firstUsable.orEmpty())
+    }
     val tiers = remember(state.settings.keys, kind) { tiersOf(state.settings.keys, kind) }
     // With no model named, a worker runs on the host's default tier (it has no default model); a lead or a plain agent takes the CLI's own.
     val tier = defaultTier(if (spec.role == DraftRole.Worker) AgentRole.AGENT_ROLE_WORKER else AgentRole.AGENT_ROLE_ROOT, tiers)
@@ -109,6 +116,10 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     fun send() {
         val msg = text.text.toString()
         if (busy || msg.isBlank()) return
+        if (kind.isEmpty() || kind in unavailable) {
+            error = "No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Cursor) and log in to it, then send again."
+            return
+        }
         busy = true
         error = ""
         scope.launch {
@@ -153,7 +164,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Send shows once there is text, with the mic always after it: typing moves nothing.
-                        if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                        if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy && kind.isNotEmpty() && kind !in unavailable, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
                         dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                     }
                 },
@@ -163,7 +174,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     if (picking) ModelSheet(
         title = "Model", note = "", kinds = if (spec.role == DraftRole.Agent) listOf(kind) else kinds, kind = kind, model = model, effort = effort, draft = true,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
-        enabled = true, error = "", offline = false,
+        enabled = true, error = "", offline = false, unavailable = unavailable,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its launch options) goes.
         onModel = { k, m -> if (k != kind) { kind = k; effort = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },

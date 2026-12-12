@@ -169,7 +169,7 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 	out := &v1.HelloResponse{
 		DaemonId: d.daemonID, InstanceId: d.instanceID, StartedAt: tsOf(d.startedAt),
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
-		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(),
+		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(), CliInfo: d.cliInfo(),
 	}
 	if d.vapid != nil {
 		out.VapidPublicKey = d.vapid.PublicKey()

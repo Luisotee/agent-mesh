@@ -165,7 +165,7 @@ export interface Section<T extends Listed> {
  * The screen's sections: the settings that pass the search (and, when asked, were set), by group, each in the order of
  * its label. A search lists the advanced ones with the rest, since the user asked for them by name.
  */
-export function sectionsOf<T extends Listed>(all: T[], query: string, changedOnly: boolean): Array<Section<T>> {
+export function sectionsOf<T extends Listed>(all: T[], query: string, changedOnly: boolean, unavailable?: Readonly<Record<string, string>>): Array<Section<T>> {
   const q = query.trim()
   const by = new Map<string, T[]>()
   for (const s of all) {
@@ -183,7 +183,7 @@ export function sectionsOf<T extends Listed>(all: T[], query: string, changedOnl
       // A CLI with many rows here ("Agents and models" has about 180) folds under its name, advanced rows too.
       const per = new Map<string, T[]>()
       if (folded) for (const s of list) per.set(cliOfKey(s.key) ?? '', [...(per.get(cliOfKey(s.key) ?? '') ?? []), s])
-      const clis = [...per].filter(([cli, rows]) => cli !== '' && rows.length >= CLI_FOLD_AT).sort(([a], [b]) => CLI_KINDS.indexOf(a) - CLI_KINDS.indexOf(b)).map(([cli, rows]) => ({ cli, name: cliName(cli), rows }))
+      const clis = [...per].filter(([cli, rows]) => cli !== '' && rows.length >= CLI_FOLD_AT).sort(([a], [b]) => CLI_KINDS.indexOf(a) - CLI_KINDS.indexOf(b)).map(([cli, rows]) => ({ cli, name: unavailable?.[cli] ? `${cliName(cli)} (${unavailable[cli]})` : cliName(cli), rows }))
       const own = new Set(clis.flatMap((c) => c.rows))
       const rest = clis.length > 0 ? list.filter((s) => !own.has(s)) : list
       let shown = folded ? rest.filter((s) => !s.schema?.advanced) : rest

@@ -78,12 +78,31 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	if _, err := os.Stat(filepath.Join(d.rt.cfg.Share, "protocol", setupFile)); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the share folder has no protocol/%s: reinstall the daemon", setupFile))
 	}
-	kind := req.Msg.Kind
+	requested := strings.TrimSpace(req.Msg.Kind)
+	kind := requested
+	if kind != "" {
+		if reason := d.cliUnavailableReason(kind); reason != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason+": the setup agent was not started"))
+		}
+		if !d.installed(kind) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is not installed on this host: the setup agent was not started", kind))
+		}
+	}
 	if kind == "" {
+		// First installed CLI that is not known logged out; if every installed CLI is known logged out, the
+		// first installed one still starts (its own chat shows the login it needs; a missing CLI never starts).
 		for _, k := range setupKinds {
-			if d.installed(k) {
+			if d.usableCLI(k) {
 				kind = k
 				break
+			}
+		}
+		if kind == "" {
+			for _, k := range setupKinds {
+				if d.installed(k) {
+					kind = k
+					break
+				}
 			}
 		}
 		if kind == "" {
@@ -107,9 +126,20 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	if err != nil {
 		return nil, err
 	}
+	respawn := false
 	for _, a := range agents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			continue
+		}
+		if requested != "" && a.Kind != kind {
+			// The user named another CLI for the setup agent (the app asks first): retire this one and start a
+			// fresh setup agent on the named CLI in the same run. Only this root switches; no other root's CLI
+			// changes (reopen.go still refuses a cross-CLI switch for every other root).
+			if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.Id})); err != nil {
+				return nil, err
+			}
+			respawn = true
+			break
 		}
 		if !stopped(a) {
 			return connect.NewResponse(&v1.StartSetupResponse{Agent: a, Run: run, AlreadyRunning: true}), nil
@@ -124,8 +154,21 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	if err != nil {
 		return nil, err
 	}
+	slug := setupSlug
+	if respawn {
+		// The retired setup agent keeps its worktree and slug, so the fresh one takes the next free slug.
+		for n := 2; ; n++ {
+			candidate := fmt.Sprintf("%s-%d", setupSlug, n)
+			if _, err := r.GetWorktree(run.Id, candidate); errors.Is(err, store.ErrNotFound) {
+				slug = candidate
+				break
+			} else if err != nil {
+				return nil, err
+			}
+		}
+	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: req.Msg.Meta, RunId: run.Id, Repo: repo,
-		Slug: setupSlug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
+		Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
 	if err != nil {
 		return nil, err
 	}
