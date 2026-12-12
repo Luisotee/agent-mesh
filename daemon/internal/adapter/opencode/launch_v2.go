@@ -180,9 +180,11 @@ func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, err
 
 func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
 	variant := ""
+	var offered map[string]any
 	if model != "" && effort != "" {
 		if listing, err := a.listModels(ctx, bin, env); err == nil {
 			if info, ok := listing[model]; ok {
+				offered = info.Variants
 				if _, has := info.Variants[effort]; has {
 					variant = effort
 				}
@@ -334,6 +336,26 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 				cfg["providers"] = map[string]any{provider: map[string]any{"models": map[string]any{
 					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 				}}}
+			}
+		}
+	}
+	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
+	// name, so its stored name resolves in this process even before the plugin switches it (`agentAliasLevels`).
+	if agents, ok := cfg["agents"].(map[string]any); ok {
+		for _, level := range agentAliasLevels(offered, effort) {
+			v := ""
+			if _, has := offered[level]; has {
+				v = level
+			}
+			for _, name := range []string{AgentName(model, level), PlanAgentName(model, level)} {
+				if _, exists := agents[name]; exists {
+					continue
+				}
+				alias := map[string]any{"mode": "primary"}
+				if model != "" {
+					alias["model"] = v2ModelRef(model, v)
+				}
+				agents[name] = alias
 			}
 		}
 	}
