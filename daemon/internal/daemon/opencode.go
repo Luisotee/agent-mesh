@@ -47,6 +47,10 @@ type openCodePollState struct {
 	awaiting    bool
 	limitedUser string
 	beforeUser  string
+	// dialog: the last screen read found an interactive form (`opencode.MatchPaneDialog`) waiting on an answer. It is
+	// no prompt the daemon holds, so the state detail says so and no answer releases it; a later read that finds no
+	// form (it was answered) clears it.
+	dialog bool
 }
 
 type openCodeEvidenceKey struct {
@@ -445,6 +449,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			continue
 		}
 		since, prevMsgID, prevMsgStatus := ps.since, ps.lastMsgID, ps.lastMsgStatus
+		prevDialog := ps.dialog
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED {
 			ps.awaiting = false
 		}
@@ -487,10 +492,26 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 
 		nextMsgID, nextMsgStatus := prevMsgID, prevMsgStatus
 		paneHit := false
+		dialogHit := false
+		paneRead := false
 		var markedEvidence string
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED && (dbErr != nil || info.Status == "" || info.Status == "working") {
 			if raw, serr := d.readScreen(ctx, a.TerminalId); serr == nil {
-				if hit, ok := opencode.MatchPaneLimit(opencode.ScreenLines(raw)); ok {
+				paneRead = true
+				lines := opencode.ScreenLines(raw)
+				if reason, ok := opencode.MatchPaneDialog(lines); ok {
+					// An interactive form (the web search provider of the first search, and the like) waits on someone
+					// at the terminal; nothing in the mesh answers it and the DB still calls the turn working, so
+					// nobody would be told. The state says where it stopped; no card can answer it, so the detail
+					// names the terminal.
+					dialogHit = true
+					if a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+						events = append(events, &adapterv1.AgentEvent{
+							Time: timestamppb.New(now),
+							Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: dialogDetail + reason}},
+						})
+					}
+				} else if hit, ok := opencode.MatchPaneLimit(lines); ok {
 					// A live footer banner is this turn's whatever the DB says: an agent opened at its limit has a user message and
 					// no reply of this model (the first reply never got a row), and waiting for one is how its parent was told
 					// half an hour late.
@@ -554,7 +575,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			}
 		}
 
-		if !paneHit && !hold && dbErr == nil {
+		// A form read off this screen is a wait on a human, not a turn starting: no event of the DB switch may start
+		// one, and a failed read keeps the last read's finding (a form is up until a screen shows it gone).
+		dialogUp := dialogHit || (!paneRead && prevDialog)
+		if !paneHit && !hold && !dialogHit && dbErr == nil {
 			switch info.Status {
 			case "working":
 				if a.State == v1.AgentState_AGENT_STATE_LIMITED && info.MessageID == prevMsgID {
@@ -568,8 +592,9 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 					}
 					break
 				}
-				if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && d.perms.hasFor(a.Id) {
-					// A prompt the daemon holds: the reply is still open (the DB says working), and the answer moves it on.
+				if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && (d.perms.hasFor(a.Id) || prevDialog) {
+					// A prompt the daemon holds, or a form the last screen read saw: the reply is still open (the DB
+					// says working), and the answer moves it on.
 				} else if a.State != v1.AgentState_AGENT_STATE_WORKING {
 					events = append(events, &adapterv1.AgentEvent{
 						Time: timestamppb.New(now),
@@ -618,7 +643,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			}
 		}
 
-		if !paneHit && dbErr == nil {
+		if !paneHit && !dialogUp && dbErr == nil {
 			d.openCodeStalled(ctx, a, info)
 		}
 		var applyErr error
@@ -643,6 +668,9 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 				curPS.lastMsgID = nextMsgID
 				curPS.lastMsgStatus = nextMsgStatus
 				curPS.awaiting, curPS.limitedUser, curPS.beforeUser = awaiting, limitedUser, beforeUser
+				if paneRead {
+					curPS.dialog = dialogHit
+				}
 				if info.LastUserID != "" {
 					curPS.lastUserID = info.LastUserID
 				}

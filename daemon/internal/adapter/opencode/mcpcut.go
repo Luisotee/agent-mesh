@@ -154,6 +154,51 @@ func (a *Adapter) userMCPNames(env map[string]string) []string {
 	return names
 }
 
+// websearchConfigured is whether any of these config files sets OpenCode 2's top-level `websearch` (false, or a
+// provider): the launch writes its own value through OPENCODE_CONFIG_CONTENT, which is above the user's layers, so a
+// value there would silently overrule the user's choice. An unreadable file is skipped, as for mcpEntriesInFiles.
+func websearchConfigured(files []string) bool {
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			WebSearch json.RawMessage `json:"websearch"`
+		}
+		if json.Unmarshal(stripJSONC(b), &doc) != nil {
+			continue
+		}
+		if len(doc.WebSearch) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// permissionWebsearchConfigured is whether any of these config files sets OpenCode 1's `permission.websearch`, which
+// the launch's own `permission` map would overrule (it comes in above the user's layers).
+func permissionWebsearchConfigured(files []string) bool {
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			Permission struct {
+				WebSearch json.RawMessage `json:"websearch"`
+			} `json:"permission"`
+		}
+		if json.Unmarshal(stripJSONC(b), &doc) != nil {
+			continue
+		}
+		if len(doc.Permission.WebSearch) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // stripJSONC turns JSON with comments and trailing commas (OpenCode's `.jsonc`) into plain JSON: `//` and `/* */`
 // comments are dropped and a comma before `}` or `]` is removed, outside strings.
 func stripJSONC(in []byte) []byte {

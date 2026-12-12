@@ -749,6 +749,11 @@ func (d *Daemon) ListPermissions(ctx context.Context, req *connect.Request[v1.Li
 // waitingDetail heads the state detail of an agent that waits on a prompt the daemon holds.
 const waitingDetail = "waiting for an answer: "
 
+// dialogDetail heads the state detail of an agent stopped at an interactive form in its own terminal (OpenCode's web
+// search provider form, and the like). It is not waitingDetail: no card of the daemon answers a form, and releaseInput
+// must not clear the detail when some unrelated card is answered.
+const dialogDetail = "stopped at a dialog: "
+
 // holdInput says an agent of a CLI with no hook for it waits on a prompt (OpenCode's permission or question, agy's
 // ask_question): NEEDS_INPUT, as Claude's Notification hook does for its own. It runs in the write that lists the
 // prompt, so a decision (which can come only once that write commits) always finds it. Only a WORKING agent moves:
