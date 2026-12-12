@@ -237,8 +237,9 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 			w.effort = d.effortForModel(context.Background(), r, a.Kind, next.Model, a.Job, effort)
 			if next.Account != a.Account {
 				w.account = next.Account
-				w.body = fmt.Sprintf("Your account hit its usage limit; you are now on %s on account %s, in the same "+
-					"conversation. Continue exactly where you stopped.", next.Model, accountName(r, a.Kind, next.Account))
+				w.body = fmt.Sprintf("Your account (%s) hit its usage limit; you are now on %s on account %s, in the "+
+					"same conversation. Continue exactly where you stopped.", accountLabel(r, a.Kind, a.Account),
+					next.Model, accountLabel(r, a.Kind, next.Account))
 			} else {
 				w.body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
 					"conversation. Continue exactly where you stopped.", model, next.Model)

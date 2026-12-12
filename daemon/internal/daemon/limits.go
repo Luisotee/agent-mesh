@@ -44,8 +44,8 @@ func holdGroup(model string) string {
 }
 
 // goHoldAccount is the account of the OpenCode login a Go model draws on: the agent's own account when the agent is an
-// OpenCode one, else the default OpenCode login, because a Claude (or other) agent's account names a login of its own
-// CLI. The Go allowance is one per host, so a Claude worker's Go entry is still stopped by a hold on `""`.
+// OpenCode one (each added OpenCode login has its own Go subscription), else the default OpenCode login, whose key the
+// daemon injects for a Claude worker's Go entry (that worker's own account names a Claude login).
 func goHoldAccount(kind, account string) string {
 	if kind == opencode.Kind {
 		return account
@@ -362,6 +362,14 @@ func accountName(r store.Reader, kind, id string) string {
 	return a.Name
 }
 
+// accountLabel is accountName for a sentence: the default account is `default` (its id, "", has no name to print).
+func accountLabel(r store.Reader, kind, id string) string {
+	if id == "" {
+		return accountDefaultName
+	}
+	return accountName(r, kind, id)
+}
+
 // accountRotates reports whether a model may be moved *to* this account (it is not the agent's own, or the first of
 // a new pick) with `accounts.rotate_free` off (the default): a free account, or a model free on its plan, is never
 // one of those, because opening extra free accounts to get around a free tier's cap can break a provider's terms. A
@@ -392,13 +400,27 @@ func (d *Daemon) accountRotates(r store.Reader, kind, id, model string) bool {
 	return false
 }
 
+// accountSignedOut reports whether an added account has no session its CLI knows: the pick skips it rather than start
+// an agent at its login screen. The user's own login (the default account) is never read here, so a host with one
+// account picks exactly as before.
+func (d *Daemon) accountSignedOut(r store.Reader, kind, id string) bool {
+	if id == "" {
+		return false
+	}
+	a, err := r.GetAccount(kind, id)
+	if err != nil {
+		return true // a row the pick can't read is one it can't use
+	}
+	return d.accountAuth(kind, a) == v1.AccountAuth_ACCOUNT_AUTH_OUT
+}
+
 // accountTryOrder is the accounts a model is tried on when it is picked anew: every account in order, minus the ones
-// the rotation gates keep out after the first.
+// the rotation gates keep out after the first and the added ones that are signed out.
 func (d *Daemon) accountTryOrder(r store.Reader, kind, model, pin string) []string {
 	ids := d.accountIDs(r, kind, pin)
 	out := ids[:0:0]
 	for i, id := range ids {
-		if i > 0 && !d.accountRotates(r, kind, id, model) {
+		if i > 0 && (!d.accountRotates(r, kind, id, model) || d.accountSignedOut(r, kind, id)) {
 			continue
 		}
 		out = append(out, id)
@@ -499,23 +521,23 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 	return best
 }
 
-// goEntryHold is the end of the latest hold that stops a Go chain entry on one account: the Go lockout on
-// (opencode, goGroup), which every Go model shares and one host draws, a plain 429's hold on the model itself, and,
-// for a Claude worker, a canary hold on (claude, <model>). The per-model hold sits on the OpenCode login the entry
-// draws on (goHoldAccount), while the group lockout and the canary are host-wide on the default account. A hold on
-// the Claude plan does not stop a Go entry.
+// goEntryHold is the end of the latest hold that stops a Go chain entry on one account: the Go group lockout of the
+// login the entry draws on, a plain 429's hold on the model itself, and, for a Claude worker, a canary hold on
+// (claude, <model>). An OpenCode agent draws its own account's Go subscription, so its lockout and model holds are on
+// that account; any other kind draws the default OpenCode login's key, whose group lockout and model holds are on "".
+// A hold on the Claude plan does not stop a Go entry.
 func (d *Daemon) goEntryHold(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
 	var until time.Time
 	known := false
 	if kind != claude.Kind {
-		// An OpenCode agent sees its own account's model and group holds; the host-wide lockout is added below.
+		// An OpenCode agent sees its own account's model and group holds (modelHoldFor includes the group).
 		var err error
 		if until, known, err = d.modelHoldFor(r, kind, account, model, now); err != nil {
 			return time.Time{}, false, err
 		}
 	}
 	// A Go model free on its plan is outside Go's shared allowance, so the group lockout does not stop it.
-	if !d.planFree(kind, model) {
+	if kind == claude.Kind && !d.planFree(kind, model) {
 		u, k, err := r.ModelHoldExact(opencode.Kind, "", goGroup, now)
 		if err != nil {
 			return time.Time{}, false, err
@@ -564,12 +586,12 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	return
 }
 
-// anyAccountFree is whether one account of a CLI has this model (or holdAll) free now: the "can this CLI run this
-// model" checks use it, because a hold on one account never stops the model on another. It returns the earliest
-// time the model would be free on any account (zero when one has it free now).
+// anyAccountFree is whether one account the pick would use has this model (or holdAll) free now: the "can this CLI run
+// this model" checks use it, because a hold on one account never stops the model on another. It returns the earliest
+// time the model would be free on any such account (zero when one has it free now).
 func (d *Daemon) anyAccountFree(r store.Reader, kind, model string, now time.Time) (time.Time, error) {
 	var soonest time.Time
-	for _, account := range d.accountIDs(r, kind, "") {
+	for _, account := range d.accountTryOrder(r, kind, model, "") {
 		until, _, err := d.modelHoldFor(r, kind, account, model, now)
 		if err != nil {
 			return soonest, err
@@ -625,7 +647,7 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 		if after := d.accountsAfter(r, kind, account); len(after) > 0 {
 			kept := make([]string, 0, len(after))
 			for _, id := range after {
-				if switchOn && d.accountRotates(r, kind, id, chain[i]) {
+				if switchOn && d.accountRotates(r, kind, id, chain[i]) && !d.accountSignedOut(r, kind, id) {
 					kept = append(kept, id)
 				}
 			}
@@ -860,16 +882,14 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			}
 			why = "quota"
 			if next.Account != a.Account {
-				acct := next.Account
-				if name := accountName(tx.Reader, a.Kind, acct); name != "" {
-					acct = name
-				}
 				if next.Model == model {
 					body = fmt.Sprintf("Your account (%s) hit its usage limit; you are now on the same model, %s, "+
-						"on account %s, in the same conversation. Continue exactly where you stopped.", a.Model, next.Model, acct)
+						"on account %s, in the same conversation. Continue exactly where you stopped.",
+						accountLabel(tx.Reader, a.Kind, a.Account), next.Model, accountLabel(tx.Reader, a.Kind, next.Account))
 				} else {
 					body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s on account %s, "+
-						"in the same conversation. Continue exactly where you stopped.", model, next.Model, acct)
+						"in the same conversation. Continue exactly where you stopped.", model, next.Model,
+						accountLabel(tx.Reader, a.Kind, next.Account))
 				}
 			} else if next.Model == model {
 				// Same model, same account: nothing to move to (defensive; next is never the current pair).

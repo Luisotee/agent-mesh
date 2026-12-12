@@ -1823,7 +1823,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	env := d.agentEnv(a, token)
 	if a.Account != "" {
 		// The launch refuses an account it cannot bind (a missing key or login), rather than run on the daemon's own.
-		if err := d.accountEnv(a, env); err != nil {
+		if err := d.accountEnv(ctx, a, env); err != nil {
 			return nil, false, fmt.Errorf("binding %s to %s account %s: %w", a.Name, a.Kind, a.Account, err)
 		}
 	}

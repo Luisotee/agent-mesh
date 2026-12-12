@@ -258,7 +258,8 @@ func (d *Daemon) accountProto(kind string, a store.Account, agents []*v1.Agent) 
 	return out
 }
 
-// accountSlug is an id made from a name, unique within its CLI.
+// accountSlug is an id made from a name, unique within its CLI. `default` is the reserved id of the user's own login,
+// so no added account gets it (a name "Default" becomes `default-2`).
 func accountSlug(r store.Reader, kind, name string) string {
 	base := slugifyName(name)
 	if base == "" {
@@ -277,7 +278,7 @@ func accountSlug(r store.Reader, kind, name string) string {
 		}
 		return false
 	}
-	if !has(base) {
+	if !has(base) && base != accountDefaultName {
 		return base
 	}
 	for n := 2; ; n++ {
@@ -870,14 +871,22 @@ func (d *Daemon) applyAccountEnv(a *v1.Agent, env map[string]string) {
 }
 
 // accountEnv is agentEnv's account half: for an added account, the variables that bind the CLI to it, and the
-// inherited credentials removed so nothing outranks it. The default account changes nothing.
-func (d *Daemon) accountEnv(a *v1.Agent, env map[string]string) error {
+// inherited credentials removed so nothing outranks it. The default account changes nothing. A refused account (a
+// missing key, or a login its CLI reads as signed out) fails the launch instead of running on the daemon's own login.
+func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]string) error {
 	if a.Account == "" {
 		return nil
 	}
 	vars := d.accountEnvFor(a.Kind, a.Account)
 	if vars == nil {
 		return failedPrecondition("%s account %s cannot be bound on this host (its key or login is missing)", a.Kind, a.Account)
+	}
+	acct, err := d.accountOf(d.store.Read(ctx), a.Kind, a.Account)
+	if err != nil {
+		return err
+	}
+	if d.accountAuth(a.Kind, acct) == v1.AccountAuth_ACCOUNT_AUTH_OUT {
+		return failedPrecondition("%s account %s is signed out: log it in (`mesh account login %s`)", a.Kind, a.Account, a.Account)
 	}
 	for _, k := range accountCredentialEnv[a.Kind] {
 		delete(env, k)
@@ -946,12 +955,16 @@ func (d *Daemon) seedClaudeAccount(id string) error {
 // login's, with the account's own `oauthAccount` kept when it has one. An atomic write replaces the file the CLI
 // rewrote, so the merge runs again at each launch.
 func (d *Daemon) mergeClaudeAccountJSON(id string) error {
-	real := claude.ConfigHome(d.cliBaseEnv())
+	env := d.cliBaseEnv()
+	real := claude.ConfigHome(env)
 	dir := d.accountHome(claude.Kind, id)
 	if real == "" || sameDir(real, dir) {
 		return nil
 	}
-	src := filepath.Join(real, ".claude.json")
+	src, err := claude.ConfigFile(env)
+	if err != nil || src == "" {
+		return err
+	}
 	dst := filepath.Join(dir, ".claude.json")
 	shared, err := readJSONMap(src)
 	if err != nil && !os.IsNotExist(err) {
@@ -965,10 +978,15 @@ func (d *Daemon) mergeClaudeAccountJSON(id string) error {
 	for k, v := range shared {
 		merged[k] = v
 	}
-	for _, k := range []string{"oauthAccount", "userID"} {
-		if v, ok := own[k]; ok {
+	// Whatever the account's own Claude wrote that the user's copy does not have (its onboarding, its project state)
+	// is kept; the two entries that name a login are always the account's own when it has them, never the user's.
+	for k, v := range own {
+		if _, ok := merged[k]; !ok || k == "oauthAccount" || k == "userID" {
 			merged[k] = v
-		} else {
+		}
+	}
+	for _, k := range []string{"oauthAccount", "userID"} {
+		if _, ok := own[k]; !ok {
 			delete(merged, k)
 		}
 	}

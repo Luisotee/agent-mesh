@@ -1925,7 +1925,7 @@ type Reopen struct {
 	// Launch a fresh conversation, not a resume of the agent's own: a root's reset. Its old conversation id is
 	// cleared; the new process records its own.
 	Fresh bool `protobuf:"varint,9,opt,name=fresh,proto3" json:"fresh,omitempty"`
-	// The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+	// The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
 	Account       string `protobuf:"bytes,10,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

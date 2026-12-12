@@ -800,7 +800,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RemovePeerResponse.deleted_clone":         "The clone that was deleted (`delete_clone`), else empty.",
 	"agentmesh.v1.RenewLeaseRequest.agent_id":               "The worker's id and name on its host, once it is spawned: set on the lease by the first renew that names them, and never changed after.",
 	"agentmesh.v1.RenewLeaseRequest.kind":                   "The worker's CLI: set on a lease that has none (one an older host minted), never changed after. This host's renewals leave it empty.",
-	"agentmesh.v1.Reopen.account":                           "The account it comes back on: \"\" keeps the agent's own (a limit on its account that moved it to another).",
+	"agentmesh.v1.Reopen.account":                           "The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.",
 	"agentmesh.v1.Reopen.fresh":                             "Launch a fresh conversation, not a resume of the agent's own: a root's reset. Its old conversation id is cleared; the new process records its own.",
 	"agentmesh.v1.Reopen.id":                                "Unique per request: the terminal it launches carries it as a label, so a daemon that died mid-launch finds the terminal it started instead of starting a second one.",
 	"agentmesh.v1.Reopen.reason":                            "The caller's own reason, when it gave one.",
