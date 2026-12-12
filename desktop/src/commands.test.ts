@@ -34,7 +34,7 @@ function fixture(hostIds = ['h1']) {
     })
     return { info: { id, name: `host-${id}`, kind: 'state-dir', target: '/s' }, store, client: rec.client, connection: { stop: vi.fn() }, loadMessages: vi.fn(), stop: vi.fn() } as unknown as HostRuntime
   })
-  const api = { hosts: { list: async () => [], remove: vi.fn(async () => {}), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi
+  const api = { hosts: { list: async () => [], remove: vi.fn(async () => {}), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts, hostId: hosts[0]!.info.id })
   return { model, rec, hosts }

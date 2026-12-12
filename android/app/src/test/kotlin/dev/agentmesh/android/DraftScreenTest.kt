@@ -79,7 +79,7 @@ class DraftScreenTest {
         show()
         compose.onNodeWithTag("new-run").performClick()
         compose.onNodeWithTag("draft").assertIsDisplayed()
-        compose.onNodeWithTag("draft-send").assertIsNotEnabled()
+        compose.onAllNodesWithTag("draft-send").assertCountEquals(0) // Send only appears with text
         assertEquals(emptyList<String>(), api.runsStarted.toList())
         compose.onNodeWithTag("draft-text").performTextInput("Plan the checkout work\nstart with the cart")
         compose.onNodeWithTag("draft-send").performClick()

@@ -147,7 +147,7 @@ class PairTestApp : MeshApp() {
         this, Plain, newApi = { _, _ -> RecordingApi() },
         pairingClients = PairingClients { route ->
             object : PairingApi {
-                override suspend fun redeem(token: String, deviceName: String): Redeemed {
+                override suspend fun redeem(token: String, deviceName: String, redeemId: String): Redeemed {
                     calls += if (route is dev.agentmesh.android.net.Route.Direct) "direct" else "relay"
                     PairTestApp.gate?.await()
                     return PairTestApp.redeem(token, deviceName)

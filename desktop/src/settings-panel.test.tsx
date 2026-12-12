@@ -24,7 +24,7 @@ function fixture(list: Setting[]) {
   store.setState({ settings: Object.fromEntries(list.map((s) => [s.key, s])) })
   const client = { setSetting: vi.fn(async (_r: unknown) => ({})), resetSetting: vi.fn(async (_r: unknown) => ({})), listPlugins: vi.fn(async () => ({ plugins: [] })) }
   const host = { info: { id: 'h', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { retryNow: vi.fn() } } as unknown as HostRuntime
-  const model = createAppModel({ hosts: { list: async () => [], fixed: false }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi)
+  const model = createAppModel({ hosts: { list: async () => [], fixed: false }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi)
   const ui = <AppContext.Provider value={model}><SettingsPanel host={host} /></AppContext.Provider>
   return { host, client, store, ui }
 }
@@ -50,9 +50,9 @@ describe('SettingsPanel', () => {
     render(ui)
     const app = document.querySelector('[data-setting="app.notify.sound"]') as HTMLElement
     expect(within(app).getByRole('checkbox', { name: 'Value of app.notify.sound' })).toBeChecked()
-    expect(screen.getByText('percent of quota used at which nothing new starts')).toBeInTheDocument()
+    expect(screen.getByText('Percent of quota used at which nothing new starts')).toBeInTheDocument()
     const quota = document.querySelector('[data-setting="quota_stop"]') as HTMLElement
-    expect(within(quota).getByText('changed')).toBeInTheDocument()
+    expect(within(quota).getByText('Yours')).toBeInTheDocument()
     expect(quota).toHaveTextContent('Default: 90')
     expect(within(quota).getByRole('spinbutton', { name: 'Value of quota_stop' })).toHaveValue(80)
     expect(document.querySelector('[data-setting="min_free_mb"]')).toHaveTextContent('needs a restart')
@@ -80,7 +80,7 @@ describe('SettingsPanel', () => {
     const { ui } = fixture(grouped())
     render(ui)
     const nav = screen.getByRole('navigation', { name: 'Setting groups' })
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Appearance1', 'Shortcuts1', 'Limits and quota2', 'Plugins'])
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Appearance1', 'Shortcuts1', 'Limits and quota2', 'Plugins', 'Knowledge'])
     // The first group shows; another opens from the nav.
     expect(document.querySelector('[data-setting="app.theme"]')).not.toBeNull()
     expect(document.querySelector('[data-setting="quota_stop"]')).toBeNull()

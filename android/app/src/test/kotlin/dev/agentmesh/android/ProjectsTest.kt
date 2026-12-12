@@ -167,9 +167,9 @@ class ProjectsTest {
         assertEquals(listOf("Claude", "agy"), sections.map { it.name })
         assertEquals(listOf("5h", "7d", "Opus"), sections[0].lines.map { it.label })
         assertEquals(listOf(QuotaTone.Ok, QuotaTone.Over, QuotaTone.Over), sections[0].lines.map { it.tone })
-        // No tier says what agy is used for: the fullest row stands for it.
-        assertEquals(listOf("Flash"), sections[1].lines.map { it.label })
-        assertEquals(95.0, sections[1].lines.single().used, 0.0)
+        // Every window of the Gemini pool in use is shown, fullest first.
+        assertEquals(listOf("Flash", "Pro"), sections[1].lines.map { it.label })
+        assertEquals(95.0, sections[1].lines.first().used, 0.0)
         assertTrue(quotaSections(GetUsageResponse.getDefaultInstance()).isEmpty())
     }
 
@@ -210,8 +210,8 @@ class ProjectsTest {
         // The Opus window is minor and off its reserve: it is left out of the footer.
         assertEquals(listOf("5h"), sections[0].lines.map { it.label })
         assertEquals(80, sections[0].lines.single().reserve)
-        assertEquals(listOf("Pro"), sections[1].lines.map { it.label })
-        assertEquals(20.0, sections[1].lines.single().used, 0.0)
+        assertEquals(listOf("Flash", "Pro"), sections[1].lines.map { it.label })
+        assertEquals(20.0, sections[1].lines.first { it.label == "Pro" }.used, 0.0)
     }
 
     @Test fun `a minor window comes back for PR reviews or at the reserve`() {
@@ -234,12 +234,12 @@ class ProjectsTest {
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini 4 Neon").setLabel("Neon").setLeft(60))
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(80))
             .apply { if (tiers) addAgyTiers(AgyTierPick.newBuilder().setTier("strong").setModel("Gemini 4 Neon")) }
-        // No tier says what the chain starts on: the fullest row (the lowest left) stands for agy.
-        assertEquals(listOf("Neon"), quotaSections(base(false).build())[0].lines.map { it.label })
+        // No tier says what the chain starts on: every window of the Gemini pool in use stands for agy.
+        assertEquals(listOf("Neon", "Shared"), quotaSections(base(false).build())[0].lines.map { it.label })
         // An unused pool at its reserve shows beside the row a tier starts on.
         val spent = base(true)
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(5).setAtReserve(true))
-        assertEquals(listOf("Shared" to true, "Neon" to false), quotaSections(spent.build())[0].lines.map { it.label to it.atReserve })
+        assertEquals(listOf("Neon" to false, "Shared" to true), quotaSections(spent.build())[0].lines.map { it.label to it.atReserve })
     }
 
     @Test fun `no tier name matches the real agy rows, so the fullest one stands`() {
@@ -249,7 +249,8 @@ class ProjectsTest {
             .addAgyTiers(AgyTierPick.newBuilder().setTier("light").setModel("flash").setHasLeft(true).setLeft(70))
             .setSplitReserves(true).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
             .build()
-        assertEquals(listOf("Five Hour Limit Remaining" to 60.0), quotaSections(u)[0].lines.map { it.label to it.used })
+        // With a Gemini pool the bars are drawn from it; the other pools are minor lines, left out here.
+        assertEquals(listOf("Weekly Limit Remaining" to 30.0), quotaSections(u)[0].lines.map { it.label to it.used })
     }
 
     @Test fun `a quota bar tells a screen reader the reset, the reviews-only line and the reserve`() {
@@ -260,7 +261,7 @@ class ProjectsTest {
             quotaTip(line, now) { "never" },
         )
         // A reserve of 100 is no line, and agy's own span reads as it gave it.
-        assertEquals("agy Pro: 90% used, resets in 3h", quotaTip(QuotaLine("Pro", "agy Pro", 90.0, false, 100, resetsIn = "3h"), now) { "never" })
+        assertEquals("agy Pro: 90% used, resets in 3h, no reserve set", quotaTip(QuotaLine("Pro", "agy Pro", 90.0, false, 100, resetsIn = "3h"), now) { "never" })
     }
 
     @Test fun `the drawer folds ended agents into one Ended fold, and keeps one that failed or waits`() {

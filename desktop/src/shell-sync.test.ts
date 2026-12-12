@@ -41,8 +41,8 @@ const spawned = (seq: number, a: ReturnType<typeof agent>, age = 100, cls = Acto
   create(EventSchema, { seq: BigInt(seq), generation: 'g', runId: 'r1', agentId: a.id, time: timestampFromMs(NOW() - age), actor: { $typeName: 'agentmesh.v1.Actor', id: 'x', name: 'x', class: cls, runId: 'r1' }, payload: { case: 'agentSpawned', value: { $typeName: 'agentmesh.v1.AgentSpawned', agent: a } } })
 const waiting = (kind: WaitingKind, agentId: string, message?: ReturnType<typeof msg>) => create(WaitingSchema, { kind, runId: 'r1', agentId, message, forUser: true })
 /** What the host decided to tell the user (a `UserNotice` event). */
-const noticed = (seq: number, kind: string, title: string, body: string, o: { age?: number; forUser?: boolean; tab?: string } = {}) =>
-  event(seq, { case: 'userNotice', value: create(UserNoticeSchema, { kind, title, body, agentId: 'w1', tab: o.tab ?? 'chat', forUser: o.forUser ?? true, tag: 'w1' }) }, o.age ?? 100)
+const noticed = (seq: number, kind: string, title: string, body: string, o: { age?: number; forUser?: boolean; notify?: boolean; tab?: string; tag?: string } = {}) =>
+  event(seq, { case: 'userNotice', value: create(UserNoticeSchema, { kind, title, body, agentId: 'w1', tab: o.tab ?? 'chat', forUser: o.forUser ?? true, notify: o.notify ?? true, tag: o.tag ?? 'w1' }) }, o.age ?? 100)
 const settingOf = (key: string, type: string, def: unknown) =>
   create(SettingDescriptor, { key, value: settings[key] ?? fromJson(ValueSchema, def as never), default: fromJson(ValueSchema, def as never), isSet: key in settings, schema: create(SettingSchemaSchema, { type, summary: key }) })
 
@@ -164,24 +164,26 @@ it('stays quiet when notifications are off or the kind is not chosen', async () 
   const m1 = msg('m1', MessageType.PLAN, 'w1', 'lead', 'a plan')
   hostWaiting = [waiting(WaitingKind.PLAN, 'w1', m1)]
   push(sentEvent(10, m1))
-  push(noticed(1, 'plan', 'app-fix sent a plan', 'a plan'))
+  // Only `input` is chosen, so the host does not mark the plan notice as notifying.
+  push(noticed(1, 'plan', 'app-fix sent a plan', 'a plan', { notify: false, tag: 'w1-plan' }))
   await vi.waitFor(() => expect(hostStore.getState().activity).toHaveLength(1))
   expect(shell.notify).not.toHaveBeenCalled()
 
   // A notice for Activity alone never notifies, even of a chosen kind; a needs-input prompt is a chosen kind.
-  push(noticed(2, 'input', 'app-fix needs you', 'Bash', { forUser: false, tab: 'terminal' }))
+  push(noticed(2, 'input', 'app-fix needs you', 'Bash', { forUser: false, notify: false, tab: 'terminal', tag: 'w1-input' }))
   await vi.waitFor(() => expect(hostStore.getState().activity).toHaveLength(2))
   expect(shell.notify).not.toHaveBeenCalled()
   hostWaiting = [waiting(WaitingKind.PLAN, 'w1', m1), waiting(WaitingKind.INPUT, 'w1')]
   push(event(12, { case: 'agentStateChanged', value: { $typeName: 'agentmesh.v1.AgentStateChanged', from: AgentState.WORKING, to: AgentState.NEEDS_INPUT, detail: 'Bash', needsInput: 1 } }))
-  push(noticed(3, 'input', 'app-fix needs you', 'Bash', { tab: 'terminal' }))
+  push(noticed(3, 'input', 'app-fix needs you', 'Bash', { tab: 'terminal', tag: 'w1-input-live' }))
   await vi.waitFor(() => expect(shell.notify).toHaveBeenCalledTimes(1))
   expect(shell.notify.mock.calls[0]![0]).toMatchObject({ title: 'app-fix needs you', tab: 'terminal' })
   await vi.waitFor(() => expect(shell.setWaiting).toHaveBeenLastCalledWith(2)) // the plan and the prompt
 
   // Switched off, nothing notifies.
   hostStore.setState((s) => ({ settings: { ...s.settings, 'app.notify.enabled': { ...s.settings['app.notify.enabled']!, value: fromJson(ValueSchema, false) } } }))
-  push(noticed(4, 'input', 'app-fix needs you again', 'Bash', { tab: 'terminal' }))
+  // Switched off on the host, so it no longer marks notices as notifying.
+  push(noticed(4, 'input', 'app-fix needs you again', 'Bash', { tab: 'terminal', notify: false, tag: 'w1-input-again' }))
   await vi.waitFor(() => expect(hostStore.getState().activity).toHaveLength(4))
   expect(shell.notify).toHaveBeenCalledTimes(1)
 })

@@ -32,7 +32,8 @@ describe('attachments', () => {
     expect(imagesUnsupported('agy')).toBe('')
     expect(imagesUnsupported('copilot')).toMatch(/isn't checked/)
     expect(rewindUnsupported('claude')).toBe('')
-    expect(rewindUnsupported('agy')).toMatch(/use its terminal/)
+    expect(rewindUnsupported('agy')).toBe('')
+    expect(rewindUnsupported('copilot')).toMatch(/use its terminal/)
   })
 
   it('keeps the newest thumbnails only', () => {

@@ -29,6 +29,43 @@ class RegistryPinTest {
 
     private fun sources() = main.walkTopDown().filter { it.extension == "kt" }.toList()
 
+    /** The source with its comments blanked, string and char literals kept whole: a naive `//` cut would eat real code after a URL literal on the same line (and a block-comment opener inside a string would erase to a later closer), hiding exactly what these pins guard against. */
+    private fun String.withoutComments(): String {
+        val out = StringBuilder(length)
+        var i = 0
+        while (i < length) {
+            when {
+                startsWith("\"\"\"", i) -> {
+                    val end = indexOf("\"\"\"", i + 3)
+                    val stop = if (end < 0) length else end + 3
+                    out.append(substring(i, stop)); i = stop
+                }
+                this[i] == '"' || this[i] == '\'' -> {
+                    val quote = this[i]
+                    out.append(quote); i++
+                    while (i < length && this[i] != '\n') {
+                        out.append(this[i])
+                        if (this[i] == '\\' && i + 1 < length) { out.append(this[i + 1]); i++ }
+                        else if (this[i] == quote) { i++; break }
+                        i++
+                    }
+                }
+                startsWith("//", i) -> while (i < length && this[i] != '\n') i++
+                startsWith("/*", i) -> {
+                    var depth = 1; i += 2
+                    while (i < length && depth > 0) {
+                        if (startsWith("/*", i)) { depth++; i += 2 }
+                        else if (startsWith("*/", i)) { depth--; i += 2 }
+                        else { if (this[i] == '\n') out.append('\n'); i++ }
+                    }
+                    out.append(' ')
+                }
+                else -> { out.append(this[i]); i++ }
+            }
+        }
+        return out.toString()
+    }
+
     @Test fun `the code calls no host method outside that list`() {
         val used = mutableSetOf<String>()
         for (f in sources()) for (m in Regex("""\bservice\.(\w+)\(""").findAll(f.readText())) used += m.groupValues[1]
@@ -38,7 +75,9 @@ class RegistryPinTest {
 
     @Test fun `only the net package reaches the network or the generated client`() {
         val offenders = sources().filter { "/net/" !in it.path.replace('\\', '/') }.filter { f ->
-            Regex("""okhttp3\.|java\.net\.(Socket|URL|HttpURLConnection)|MeshServiceClient|ConnectOkHttpClient|WebSocket""").containsMatchIn(f.readText())
+            // Comments stripped: a doc comment may name the thing (BrowserSignInScreen's "HTTP/WebSocket address").
+            val code = f.readText().withoutComments()
+            Regex("""okhttp3\.|java\.net\.(Socket|URL|HttpURLConnection)|MeshServiceClient|ConnectOkHttpClient|WebSocket""").containsMatchIn(code)
         }
         assertEquals(emptyList<File>(), offenders)
     }
@@ -51,6 +90,6 @@ class RegistryPinTest {
         for (f in sources()) for (m in Regex("""\bpairingService\.(\w+)\(""").findAll(f.readText())) used += m.groupValues[1]
         assertEquals(setOf("redeemPairing"), used)
         // The host-side pairing actions stay the host's own: nothing here calls them.
-        for (f in sources()) assertFalse(f.path, Regex("""createPairing|listDevices|revokeDevice""", RegexOption.IGNORE_CASE).containsMatchIn(f.readText().replace(Regex("""//.*|/\*[\s\S]*?\*/"""), "")))
+        for (f in sources()) assertFalse(f.path, Regex("""createPairing|listDevices|revokeDevice""", RegexOption.IGNORE_CASE).containsMatchIn(f.readText().withoutComments()))
     }
 }

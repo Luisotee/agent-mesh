@@ -3,15 +3,14 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { EventSchema, UserNoticeSchema, type Event } from './gen/agentmesh/v1/types_pb'
 import { LIVE_WITHIN_MS, noticeFor } from './notify'
-import { DEFAULT_PREFS } from './prefs'
 
 const NOW = 1_800_000_000_000
-const notice = (o: Partial<{ kind: string; forUser: boolean; tab: string; tag: string }> = {}, age = 1000): Event =>
+const notice = (o: Partial<{ kind: string; forUser: boolean; notify: boolean; tab: string; tag: string }> = {}, age = 1000): Event =>
   create(EventSchema, {
     seq: 1n,
     agentId: 'w1',
     time: timestampFromMs(NOW - age),
-    payload: { case: 'userNotice', value: create(UserNoticeSchema, { kind: 'plan', title: 'app-w1 sent a plan', body: 'Plan do x', agentId: 'w1', tab: 'chat', forUser: true, tag: 'w1', ...o }) },
+    payload: { case: 'userNotice', value: create(UserNoticeSchema, { kind: 'plan', title: 'app-w1 sent a plan', body: 'Plan do x', agentId: 'w1', tab: 'chat', forUser: true, notify: true, tag: 'w1', ...o }) },
   })
 
 describe('noticeFor', () => {
@@ -21,7 +20,8 @@ describe('noticeFor', () => {
   })
 
   it('leaves what is only for Activity, and anything that is not a notice, alone', () => {
-    expect(noticeFor(notice({ forUser: false }), NOW)).toBeUndefined()
+    // The host marks only the ones that notify (`notify`); a forUser notice the host did not mark is Activity only.
+    expect(noticeFor(notice({ notify: false }), NOW)).toBeUndefined()
     expect(noticeFor(create(EventSchema, { seq: 1n, time: timestampFromMs(NOW), payload: { case: 'runRenamed', value: { $typeName: 'agentmesh.v1.RunRenamed', title: 'x', previous: '' } } }), NOW)).toBeUndefined()
   })
 
@@ -32,9 +32,6 @@ describe('noticeFor', () => {
     expect(noticeFor(notice({}, -120_000 + 1000), NOW, 120_000)).toBeDefined()
   })
 
-  it('notifies on the new kinds out of the box, and on a usage limit only when the user asks (the host\'s defaults)', () => {
-    for (const k of ['finished', 'ready', 'plan', 'question', 'input', 'error']) expect(DEFAULT_PREFS.notifyEvents.has(k)).toBe(true)
-    expect(DEFAULT_PREFS.notifyEvents.has('limited')).toBe(false)
-    expect(DEFAULT_PREFS.notifyEvents.has('exited')).toBe(false)
-  })
+  // Which kinds notify, and the defaults, are the host's (`app.notify.events` in the daemon's settings):
+  // the app follows the host's `notify` mark and keeps no copy of the list to test here.
 })

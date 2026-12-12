@@ -42,7 +42,7 @@ function chat(o: { kind?: string; suggestion?: string; commands?: typeof COMMAND
     promptAgent,
   }
   const host = { info: { id: 'h1', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { retryNow: vi.fn(), stop: vi.fn() }, loadMessages: vi.fn() } as unknown as HostRuntime
-  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi
+  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1' })
   const onTerminal = vi.fn()
@@ -170,7 +170,8 @@ describe('the composer\'s / popup', () => {
   })
 
   it('keeps "send now" through the question before a command that ends the session', async () => {
-    const { ui, promptAgent } = chat({ state: AgentState.WORKING })
+    // A CLI that is not now-first (claude and agy send now on Enter): Ctrl+Enter is its send-now key.
+    const { ui, promptAgent } = chat({ kind: 'opencode', state: AgentState.WORKING })
     render(ui)
     await userEvent.type(field(), '/exit{Control>}{Enter}{/Control}')
     const dialog = await screen.findByRole('dialog')

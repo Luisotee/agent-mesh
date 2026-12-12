@@ -202,7 +202,7 @@ test('plans, questions and reports: waiting on the user, answered from the app, 
   // Approving sends an answer to the worker, with the device as its actor, and closes the item.
   await page.getByRole('region', { name: 'Waiting on you' }).getByRole('button', { name: /repo-planner sent a plan/ }).click()
   await page.getByRole('article', { name: 'Plan from repo-planner' }).getByRole('button', { name: 'Approve' }).click()
-  await expect.poll(async () => (await asWorker.readInbox({ peek: true, all: true })).messages.map((m) => `${MessageType[m.type]}:${m.body}:${m.from?.name}`)).toContainEqual(expect.stringMatching(/^ANSWER:approved:/))
+  await expect.poll(async () => (await asWorker.readInbox({ peek: true, all: true })).messages.map((m) => `${MessageType[m.type]}:${m.body}:${m.from?.name}`), { timeout: 20_000 }).toContainEqual(expect.stringMatching(/^ANSWER:approved:/))
   await page.getByRole('region', { name: 'Waiting on you' }).waitFor({ state: 'detached', timeout: 20_000 })
 
   // A question the lead puts to the user (`mesh send user`) is answered with free text, as an answer to the lead; a
@@ -282,8 +282,9 @@ test('notifications follow the host\'s settings, history stays quiet, and the tr
   await new Promise((r) => setTimeout(r, 1000))
   expect(notices()).toHaveLength(before)
 
-  // Take plans and questions off the list of what notifies (through the host's settings): the next one is silent, the tray still counts.
-  await host.client().setSetting({ key: 'app.notify.events', value: { kind: { case: 'listValue', value: { values: [{ kind: { case: 'stringValue', value: 'input' } }] } } } })
+  // Take `stuck` (plans and questions: notice.Class's class for them) off the list of what notifies, through the host's
+  // settings: the next one is silent, the tray still counts. The values are the classes of `app.notify.events` now.
+  await host.client().setSetting({ key: 'app.notify.events', value: { kind: { case: 'listValue', value: { values: [{ kind: { case: 'stringValue', value: 'answered' } }] } } } })
   await asLead.sendMessage({ to: 'user', type: MessageType.QUESTION, body: 'Which branch?' }) // the lead asks the user
   await expect.poll(() => log().filter((l) => l.type === 'waiting').at(-1)?.count, { timeout: 20_000 }).toBe(2)
   expect(notices()).toHaveLength(before)

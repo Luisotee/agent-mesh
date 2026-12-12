@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { OverviewAgentSchema, OverviewPRSchema, RunOverviewSchema, BacklogItemSchema } from './gen/agentmesh/v1/mesh_pb'
 import { PullRequestSchema } from './gen/agentmesh/v1/pr_pb'
 import { AgentRole, AgentStage, AgentState } from './gen/agentmesh/v1/types_pb'
-import { CHANGE_STEPS, mergedText, pipelineOf, WORK_STEPS } from './pipeline'
+import { CHANGE_STEPS, mergedText, pipelineOf } from './pipeline'
 
 const pr = (o: MessageInitShape<typeof PullRequestSchema> = {}) => create(PullRequestSchema, { number: 7, url: 'https://x/pull/7', state: 'open', ...o })
 const agent = (o: MessageInitShape<typeof OverviewAgentSchema>) => create(OverviewAgentSchema, { role: AgentRole.WORKER, ...o })
@@ -16,7 +16,7 @@ describe('pipelineOf', () => {
         agent({ agentId: 'a', name: 'app-vault-search', stage: AgentStage.PLANNING }),
         agent({ agentId: 'b', name: 'app-migration', stage: AgentStage.BUILDING, now: 'running the tests' }),
         agent({ agentId: 'c', name: 'app-ui', stage: AgentStage.REVIEW, stageDetail: 'round 2 · 1 of 3 answered', pullRequests: [pr()] }),
-        agent({ agentId: 'd', name: 'app-gates', stage: AgentStage.CHECKS, stageDetail: 'waiting for a gate slot', pullRequests: [pr({ number: 8 })] }),
+        agent({ agentId: 'd', name: 'app-gates', stage: AgentStage.CHECKS, reviewed: true, stageDetail: 'waiting for a gate slot', pullRequests: [pr({ number: 8 })] }),
       ],
     })
     const at = Object.fromEntries(p.rows.map((r) => [r.agentId, r.at]))
@@ -36,7 +36,7 @@ describe('pipelineOf', () => {
 
   it('an open pull request at rest is ready to merge, held, or at its checks', () => {
     const word = (p: MessageInitShape<typeof PullRequestSchema>, stage = AgentStage.DONE) => {
-      const r = run({ idle: [agent({ agentId: 'a', name: 'app-x', stage, pullRequests: [p] })] }).rows[0]!
+      const r = run({ idle: [agent({ agentId: 'a', name: 'app-x', stage, reviewed: true, pullRequests: [p] })] }).rows[0]!
       return [r.word, r.at, r.tone] as const
     }
     expect(word(pr({ checks: 'pass' }))).toEqual(['Ready to merge', 4, 'review'])
@@ -53,7 +53,7 @@ describe('pipelineOf', () => {
     }
     expect(at({ stageDetail: 'plan sent, waiting for approval' })).toEqual([0, true, 'needs'])
     expect(at({ stageDetail: 'question waiting for you' })).toEqual([1, true, 'needs'])
-    expect(at({ pullRequests: [pr({ checks: 'failing' })] })[0]).toBe(3)
+    expect(at({ reviewed: true, pullRequests: [pr({ checks: 'failing' })] })[0]).toBe(3)
     expect(at({ pullRequests: [pr({ checks: 'pass' })] })[0]).toBe(2)
   })
 
@@ -65,7 +65,7 @@ describe('pipelineOf', () => {
       ],
     })
     const [r, i] = [p.rows.find((x) => x.agentId === 'r')!, p.rows.find((x) => x.agentId === 'i')!]
-    expect([r.kind, r.steps, r.at, r.doing]).toEqual(['work', WORK_STEPS, 3, 'found three options'])
+    expect([r.kind, r.steps, r.at, r.doing]).toEqual(['work', [], 0, 'found three options'])
     expect([i.kind, i.word, i.at]).toEqual(['work', 'Idle', 0])
     expect(p.total).toBe(0)
     expect(mergedText(p)).toBe('')

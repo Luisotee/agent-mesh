@@ -24,12 +24,12 @@ class RunSummaryTest {
 
     @Test fun `names where the mode comes from, and reads a project's mode for the select`() {
         assertEquals("Set for this run", modeSourceText("run"))
-        assertEquals("Balanced, from the app project's default", modeSourceText("project /w/app", "balanced", "app"))
-        assertEquals("Balanced, from the project's default", modeSourceText("project", "balanced")) // no name known: not "the project project's"
-        assertEquals("Balanced, from the host default", modeSourceText("host", "balanced"))
+        assertEquals("Standard, from the app project's default", modeSourceText("project /w/app", "standard", "app"))
+        assertEquals("Budget, from the project's default", modeSourceText("project", "budget")) // no name known: not "the project project's"
+        assertEquals("Standard, from the host default", modeSourceText("host", "standard"))
         assertEquals("From the host default", modeSourceText("host"))
         assertEquals("budget", projectModeValue("budget")); assertEquals("inherit", projectModeValue(""))
-        assertTrue(isModeValue("quality")); assertFalse(isModeValue("inherit"))
+        assertTrue(isModeValue("budget")); assertFalse(isModeValue("quality")); assertFalse(isModeValue("balanced")); assertFalse(isModeValue("inherit"))
     }
 
     private fun plan(percent: Double, basis: String, tokens: Long = 1000, plan: String = "claude", roles: List<Pair<String, Long>> = listOf("root" to 750L, "worker" to 250L), tokensBasis: String = "measured", percentNote: String = "", tokensNote: String = "") =

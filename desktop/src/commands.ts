@@ -2,10 +2,11 @@ import { isShellTab, shellTabId } from './shells'
 import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
 import { canSignInBrowser } from './components/browser-code'
 import { canPair } from './components/pair-panel'
+import { tiersOf } from './components/spawn-dialogs'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
 import { joinWaiting, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
-import { AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
 import { MAX_SIDE_PANES, cycleTab as nextTab } from './workspace'
@@ -336,7 +337,17 @@ function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, r
   // Shut down is the daemon's process, and an adopted session is the user's own: there is none of the daemon's to stop.
   if (a.adoptedPid === 0) cmds.push(act('Shut down', stopAgent, { confirm: `Shut down ${a.name}? Its process ends.` }))
   if (a.state === AgentState.LIMITED) cmds.push(act('Switch', switchToNextModel, { title: `Move ${a.name} to its next model${on}` }))
-  if (hasPlan) cmds.push(act('Approve', approveAgent, { title: `Approve the plan of ${a.name}${on}`, confirm: `Approve ${a.name}'s plan? It goes on at its execution tier.` }))
+  if (hasPlan) {
+    // Only a planner in its plan phase executes on approval: any other agent's plan is approved as a plain
+    // answer, with an empty pick (the host refuses a tier there). A planner with a preset execution tier or
+    // profile (or on another host) also gets an empty pick, so the host's fallback honours the preset — naming
+    // its tier would drop a preset profile's tools. Only a preset-less planner needs the usual default named,
+    // or approval is refused (as in messages-panel).
+    const presetLess = a.phase === AgentPhase.PLANNING && !a.execTier && !a.execProfile && !a.remoteId
+    const tiers = tiersOf(h.store.getState().settings, a.kind)
+    const tier = presetLess ? (tiers.includes('mid') ? 'mid' : (tiers[0] ?? '')) : ''
+    cmds.push({ id: `approve:${h.info.id}/${a.id}`, title: `Approve the plan of ${a.name}${on}`, group: 'Actions', detail, confirm: tier ? `Approve ${a.name}'s plan? It goes on at ${tier} on ${a.kind}.` : `Approve ${a.name}'s plan?`, run: () => approveAgent(h.client, a.id, '', tier ? { tier } : {}) })
+  }
   return cmds
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,7 +10,10 @@ import { Local, defaultStateDir, parseDistros, parseProbe, type LocalDeps, type 
 const FP = `sha256:${'cd'.repeat(32)}`
 const made: string[] = []
 const tmp = () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'amh-local-'))
+  // A Unix socket path is capped (108 bytes on Linux): os.tmpdir() under a deep TMPDIR would blow it for
+  // `meshd.sock` in the state dir below, so prefer the short /tmp when it is there.
+  const base = existsSync('/tmp') && process.platform !== 'win32' ? '/tmp' : os.tmpdir()
+  const dir = mkdtempSync(path.join(base, 'amh-local-'))
   made.push(dir)
   return dir
 }
@@ -60,6 +63,8 @@ function fake(platform: NodeJS.Platform, distros: string[] = []): Fake {
     hostname: 'laptop',
     async run(file, args, stdin) {
       f.calls.push({ file, args, stdin })
+      // No logon task unless a test sets one up: the native scan asks schtasks, and code 0 would mean it exists.
+      if (file === 'schtasks') return { code: 1, stdout: Buffer.alloc(0) }
       if (file === 'wsl.exe' && args[0] === '-l') return { code: 0, stdout: utf16(distros.join('\r\n') + '\r\n') }
       if (file === 'wsl.exe' && args[0] === '-d' && stdin) {
         for (const s of f.scripts) {
@@ -109,6 +114,10 @@ describe('Local, on Linux', () => {
   it('offers to start a daemon whose state dir has no socket', async () => {
     const f = fake('linux')
     mkdirSync(defaultStateDir(f.deps.env, f.deps.home), { recursive: true })
+    // Installed is told by the service file install.sh writes, not by the kept state dir.
+    const unitDir = path.join(f.deps.home, '.config', 'systemd', 'user')
+    mkdirSync(unitDir, { recursive: true })
+    writeFileSync(path.join(unitDir, 'agent-mesh.service'), '')
     expect((await new Local(newHosts(), f.deps).detect())[0]).toMatchObject({ state: 'not-running', fixes: ['start'] })
   })
 
@@ -155,13 +164,13 @@ describe('Local, on Windows', () => {
   it('says so when WSL is not there, or has no distro', async () => {
     const none = fake('win32')
     none.deps.run = async () => ({ code: -1, stdout: Buffer.alloc(0) })
-    expect((await new Local(newHosts(), none.deps).detect())[0]).toMatchObject({ id: 'wsl', state: 'not-installed', commands: ['wsl --install'] })
+    expect((await new Local(newHosts(), none.deps).detect()).find((c) => c.id === 'wsl')).toMatchObject({ id: 'wsl', state: 'not-installed', commands: ['wsl --install'] })
     // WSL answering "no distributions" (not a list) with a failing exit code is the same.
     const noDistro = fake('win32')
     noDistro.deps.run = async () => ({ code: 1, stdout: utf16('Windows Subsystem for Linux has no installed distributions.\r\n') })
-    expect((await new Local(newHosts(), noDistro.deps).detect())[0]).toMatchObject({ id: 'wsl', state: 'not-installed', commands: ['wsl --install -d Ubuntu'] })
+    expect((await new Local(newHosts(), noDistro.deps).detect()).find((c) => c.id === 'wsl')).toMatchObject({ id: 'wsl', state: 'not-installed', commands: ['wsl --install -d Ubuntu'] })
     const empty = fake('win32', [])
-    expect((await new Local(newHosts(), empty.deps).detect())[0]).toMatchObject({ id: 'wsl', state: 'not-installed' })
+    expect((await new Local(newHosts(), empty.deps).detect()).find((c) => c.id === 'wsl')).toMatchObject({ id: 'wsl', state: 'not-installed' })
   })
 
   it('tells each state apart, per distro', async () => {
@@ -189,7 +198,7 @@ describe('Local, on Windows', () => {
   it('says where to install when no distro has agent-mesh', async () => {
     const f = fake('win32', ['A'])
     f.probes = { A: probeOut({ installed: false }) }
-    const [c] = await new Local(newHosts(), f.deps).detect()
+    const c = (await new Local(newHosts(), f.deps).detect()).find((x) => x.id === 'wsl:A')
     expect(c).toMatchObject({ id: 'wsl:A', state: 'not-installed', fixes: [] })
     expect(c!.commands?.join(' ')).toContain('install.sh')
   })

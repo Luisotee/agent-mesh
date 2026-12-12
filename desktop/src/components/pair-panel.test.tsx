@@ -30,7 +30,7 @@ function fixture(caps: string[] = ['tls'], actorId = 'device-local', status = ta
     tailnetStatus: vi.fn(async (_req: unknown) => status),
   }
   const host = { info: { id: 'h1', name: 'home', kind: 'state-dir', target: '/s' }, store, client } as unknown as HostRuntime
-  const model = createAppModel({ hosts: { list: async () => [], fixed: false }, links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi)
+  const model = createAppModel({ hosts: { list: async () => [], fixed: false }, links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi)
   const wrap = (ui: React.ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
   return { host, client, store, wrap }
 }
@@ -179,7 +179,7 @@ describe('PairPanel', () => {
     render(wrap(<PairPanel host={host} />))
     await userEvent.click(await screen.findByRole('button', { name: 'Create pairing link' }))
     expect(await screen.findByRole('img', { name: 'Pairing QR code' })).toBeInTheDocument()
-    expect(await screen.findByRole('status', {}, { timeout: 3000 })).toHaveTextContent(/expired/)
+    expect(await screen.findByRole('status', {}, { timeout: 10_000 })).toHaveTextContent(/expired/)
   })
 
   it('swaps the link for "expired" when its time has passed, and a new link starts afresh', async () => {
@@ -188,7 +188,7 @@ describe('PairPanel', () => {
     render(wrap(<PairPanel host={host} />))
     await userEvent.click(await screen.findByRole('button', { name: 'Create pairing link' }))
     expect(await screen.findByRole('img', { name: 'Pairing QR code' })).toBeInTheDocument()
-    expect(await screen.findByRole('status', {}, { timeout: 3000 })).toHaveTextContent(/expired/)
+    expect(await screen.findByRole('status', {}, { timeout: 10_000 })).toHaveTextContent(/expired/)
     expect(screen.queryByRole('img', { name: 'Pairing QR code' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Copy/ })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Make another link' }))

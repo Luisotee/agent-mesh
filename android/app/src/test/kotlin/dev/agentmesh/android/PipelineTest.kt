@@ -24,8 +24,8 @@ class PipelineTest {
 
     private fun agent(
         id: String, name: String, stage: AgentStage = AgentStage.AGENT_STAGE_UNSPECIFIED, detail: String = "", now: String = "", report: String = "",
-        prs: List<PullRequest> = emptyList(), role: AgentRole = AgentRole.AGENT_ROLE_WORKER, state: AgentState = AgentState.AGENT_STATE_UNKNOWN,
-    ) = OverviewAgent.newBuilder().setAgentId(id).setName(name).setRole(role).setStage(stage).setStageDetail(detail).setNow(now).setReport(report).setState(state).addAllPullRequests(prs).build()
+        prs: List<PullRequest> = emptyList(), role: AgentRole = AgentRole.AGENT_ROLE_WORKER, state: AgentState = AgentState.AGENT_STATE_UNKNOWN, reviewed: Boolean = false,
+    ) = OverviewAgent.newBuilder().setAgentId(id).setName(name).setRole(role).setStage(stage).setStageDetail(detail).setNow(now).setReport(report).setState(state).setReviewed(reviewed).addAllPullRequests(prs).build()
 
     private fun run(working: List<OverviewAgent> = emptyList(), idle: List<OverviewAgent> = emptyList(), done: List<OverviewPR> = emptyList(), backlog: Int = 0) =
         pipelineOf(
@@ -38,7 +38,7 @@ class PipelineTest {
             agent("a", "app-vault-search", AgentStage.AGENT_STAGE_PLANNING),
             agent("b", "app-migration", AgentStage.AGENT_STAGE_BUILDING, now = "running the tests"),
             agent("c", "app-ui", AgentStage.AGENT_STAGE_REVIEW, detail = "round 2 · 1 of 3 answered", prs = listOf(pr())),
-            agent("d", "app-gates", AgentStage.AGENT_STAGE_CHECKS, detail = "waiting for a gate slot", prs = listOf(pr(8))),
+            agent("d", "app-gates", AgentStage.AGENT_STAGE_CHECKS, detail = "waiting for a gate slot", prs = listOf(pr(8)), reviewed = true),
         ))
         assertEquals(mapOf("a" to 0, "b" to 1, "c" to 2, "d" to 3), p.rows.associate { it.agentId to it.at })
         assertTrue(p.rows.all { it.steps == CHANGE_STEPS })
@@ -55,7 +55,7 @@ class PipelineTest {
 
     @Test fun `an open pull request at rest is ready to merge, held, or at its checks`() {
         fun word(p: PullRequest, stage: AgentStage = AgentStage.AGENT_STAGE_DONE): Triple<String, Int, Tone> {
-            val r = run(idle = listOf(agent("a", "app-x", stage, prs = listOf(p)))).rows[0]
+            val r = run(idle = listOf(agent("a", "app-x", stage, prs = listOf(p), reviewed = true))).rows[0]
             return Triple(r.word, r.at, r.tone)
         }
         assertEquals(Triple("Ready to merge", 4, Tone.Review), word(pr(checks = "pass")))
@@ -66,13 +66,13 @@ class PipelineTest {
     }
 
     @Test fun `needs you is an overlay on the step it stopped at`() {
-        fun at(detail: String = "", prs: List<PullRequest> = emptyList()): Triple<Int, Boolean, Tone> {
-            val r = run(working = listOf(agent("a", "app-x", AgentStage.AGENT_STAGE_NEEDS_YOU, detail = detail, prs = prs))).rows[0]
+        fun at(detail: String = "", prs: List<PullRequest> = emptyList(), reviewed: Boolean = false): Triple<Int, Boolean, Tone> {
+            val r = run(working = listOf(agent("a", "app-x", AgentStage.AGENT_STAGE_NEEDS_YOU, detail = detail, prs = prs, reviewed = reviewed))).rows[0]
             return Triple(r.at, r.needs, r.tone)
         }
         assertEquals(Triple(0, true, Tone.Needs), at("plan sent, waiting for approval"))
         assertEquals(Triple(1, true, Tone.Needs), at("question waiting for you"))
-        assertEquals(3, at(prs = listOf(pr(checks = "failing"))).first)
+        assertEquals(3, at(prs = listOf(pr(checks = "failing")), reviewed = true).first)
         assertEquals(2, at(prs = listOf(pr(checks = "pass"))).first)
     }
 

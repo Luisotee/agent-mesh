@@ -57,8 +57,9 @@ func VersionOf(out string) string {
 const lineCacheTTL = 2 * time.Minute
 
 type lineEntry struct {
-	line Line
-	at   time.Time
+	line  Line
+	known bool // false when the probe failed: the line is unknown (stored as V1), remembered so every caller in the window agrees
+	at    time.Time
 }
 
 var (
@@ -93,11 +94,32 @@ func (a *Adapter) LineOf(ctx context.Context, bin string, env map[string]string)
 		line = LineOfVersion(string(out))
 	}
 	if err == nil || ctx.Err() == nil {
+		// A failed probe is remembered as unknown (known=false), not as a known V1: remembering it either way keeps
+		// every caller in the window on one answer, while `cachedLine` can still tell "unknown" from "known V1".
 		lineMu.Lock()
-		lineCache[key] = lineEntry{line: line, at: time.Now()}
+		lineCache[key] = lineEntry{line: line, known: err == nil, at: time.Now()}
 		lineMu.Unlock()
 	}
 	return line
+}
+
+// cachedLine is the line of `bin` when a fresh successful `--version` probe (or a test's override) established it;
+// the bool is false when it is unknown, which a caller that cannot afford a wrong V1 guess (the commands probe)
+// must not read as V1.
+func (a *Adapter) cachedLine(bin string, env map[string]string) (Line, bool) {
+	if bin == "" {
+		bin = "opencode"
+	}
+	if a != nil && a.Line != nil {
+		return a.Line(bin), true
+	}
+	lineMu.Lock()
+	defer lineMu.Unlock()
+	e, ok := lineCache[bin+"\x00"+env["PATH"]]
+	if !ok || !e.known || time.Since(e.at) >= lineCacheTTL {
+		return LineV1, false
+	}
+	return e.line, true
 }
 
 // knownLine is the line of `bin` as far as it is known without running it: a test's override, a fresh answer of

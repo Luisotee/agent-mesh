@@ -89,8 +89,8 @@ class AllHostsDockTest {
         compose.onAllNodesWithTag("tile-todo", useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("1 of 2 · Run the tests").assertIsDisplayed()
         compose.onAllNodesWithTag("tile-sent", useUnmergedTree = true).assertCountEquals(0)
-        // The stage word of the agent at a prompt leads to its terminal.
-        compose.onNodeWithText("Needs you").performClick()
+        // The stage word of the agent at a prompt leads to its terminal (the card's pill says the same words).
+        compose.onAllNodesWithTag("tile-stage", useUnmergedTree = true)[0].performClick()
         assertEquals(Triple(rt.hostId, "w2", Tab.Terminal), opened)
         // The most urgent card is first: the one that needs the user, above the one that works.
         val top = { name: String -> compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top }
