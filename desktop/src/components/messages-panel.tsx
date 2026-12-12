@@ -132,7 +132,9 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
   // the user actually changed the tier here, or picked another CLI to carry it out. Only a preset-less planner
   // gets the default tier named for it (above).
   const preset = !!planner && !(kind && kind !== planner.kind) && (!!planner.execTier || !!planner.execProfile || !!planner.remoteId)
-  const approvePick = needsPick ? (exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : tier || !preset ? { tier: execTier } : {}
+  // Ending back on the starting tier is not a change: comparing with it keeps a preset profile honoured.
+  const changed = !!tier && tier !== startTier(chosenKind)
+  const approvePick = needsPick ? (exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : changed || !preset ? { tier: execTier } : {}
   async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
