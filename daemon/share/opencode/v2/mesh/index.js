@@ -20,7 +20,8 @@
 //    `AGENT_MESH_OC_AGENT|MODEL|VARIANT|SESSION` (set at launch) are applied to it at start.
 //  - The launch agent is registered in this instance's agent registry at setup and re-checked on every path a message
 //    takes into the session (the control prompt below, a prompt typed in the TUI — a doorbell typed there submits the
-//    same way — and a resumed session): upstream resolves a session's stored agent name in the instance executing the
+//    same way — a resumed session, and on `session.execution.failed`, which repairs the name for the next submit when
+//    the refusal fired before any earlier event): upstream resolves a session's stored agent name in the instance executing the
 //    prompt, with no fallback, and refuses the turn (`Agent not found: "<name>"`) when the name is absent there. The
 //    launch config alone does not prevent that: its agents reach the registry only through an internal config
 //    transform, which a fresh instance (checked live 2026-12-12: the shared background service the daemon's own
@@ -180,7 +181,7 @@ export default {
               if (ref) agent.model = ref
               if (!existing) {
                 const build = editor.get("build")
-                if (build) agent.permissions = build.permissions.map((rule) => ({ ...rule }))
+                if (build && Array.isArray(build.permissions)) agent.permissions = build.permissions.map((rule) => ({ ...rule }))
               }
             })
             editor.default(launchAgentName)
@@ -483,6 +484,10 @@ export default {
           } else if (type === "session.execution.succeeded" || type === "session.execution.interrupted") {
             ended(data.sessionID)
           } else if (type === "session.execution.failed") {
+            // A stored name this instance cannot resolve refuses the turn before `execution.started` ever fires, so
+            // no earlier event could repair it: do so now, so the user's next submit runs under a name this instance
+            // holds (the failure itself is still reported below).
+            if (!(await childOf(data.sessionID))) void ensureSessionAgent(data.sessionID)
             ended(data.sessionID, data.error ?? {})
           } else if (type === "session.compaction.ended") {
             if (!(await childOf(data.sessionID))) remind(data.sessionID)
