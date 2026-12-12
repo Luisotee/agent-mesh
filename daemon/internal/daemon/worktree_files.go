@@ -304,9 +304,9 @@ func fencedDirsFor(kind string) []string {
 	case "codex":
 		return []string{".codex/skills", ".agents/skills"}
 	case "cursor":
-		return []string{".muse/skills", ".agents/skills"}
+		return []string{".cursor/skills", ".cursor/rules", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode", ".codex/skills", ".muse/skills"}, agyFencedDirs...)
+		return append([]string{".opencode", ".codex/skills", ".cursor/skills", ".cursor/rules"}, agyFencedDirs...)
 	default:
 		return nil
 	}

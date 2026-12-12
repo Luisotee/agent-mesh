@@ -407,7 +407,7 @@ A folder resolves to its main checkout (a worktree's), then its key, then the gr
 | agy | `.agent/rules/agent-mesh-guidance.md` (`trigger: always_on`), written at each launch into a mesh worktree only and git-ignored; an agy agent in a main checkout gets a first-doorbell line to run `mesh guidance` | none (the global rules block names `mesh guidance`) |
 | Copilot | not yet (no Copilot hook) | none |
 | Codex | a second SessionStart command in the worktree's `.codex/hooks.json` (`mesh guidance-hook codex`), beside the mesh hook | none (the global block is not installed for Codex) |
-| Cursor | a second `sessionStart` command in the worktree's `.muse/hooks.json` (`mesh guidance-hook cursor`) | none |
+| Cursor | a second `sessionStart` command in the worktree's `.cursor/hooks.json` (`mesh guidance-hook cursor`) | none |
 
 **No cache.** A host whose home does not answer gives the session one line instead ("the home host … is unreachable … ask the user before anything that needs access"); a local daemon that is down, the same from the hook. A host the home does not own, or a store with nothing for the folder, gives nothing.
 

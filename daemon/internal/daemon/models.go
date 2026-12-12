@@ -178,8 +178,6 @@ func (d *Daemon) modelKindInstalled(kind string) bool {
 		return a.ListModels != nil
 	case *codex.Adapter:
 		return a.ListModels != nil
-	case *cursor.Adapter:
-		return true // a listing needs only its binary, which hasModelListingBinary already sought
 	}
 	return false
 }

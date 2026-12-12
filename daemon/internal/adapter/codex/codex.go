@@ -35,7 +35,7 @@ var hookEvents = []struct {
 	name    string
 	matcher string
 }{
-	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""},
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""}, {"Notification", ""}, {"SessionEnd", ""},
 }
 
 // GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).

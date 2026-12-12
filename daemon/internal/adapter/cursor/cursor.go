@@ -124,7 +124,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		if m.ResumeSessionId == "" {
 			return nil, errors.New("standalone launch requires resume_session_id")
 		}
-		argv := append([]string{bin, "--resume", m.ResumeSessionId}, append(flags, m.ExtraArgs...)...)
+		argv := append([]string{bin, "--resume"}, append(flags, m.ExtraArgs...)...) // the TUI names no id: bare --resume reopens the folder's last conversation
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId}), nil
 	}
 	argv := []string{bin}
@@ -138,12 +138,12 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, &adapterv1.WorktreeFile{Path: ".muse/hooks.json", Content: content, Mode: 0o600,
+		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/hooks.json", Content: content, Mode: 0o600,
 			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
 	}
 	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
 		// A PR head's MCP config would start servers: blank it when it has one.
-		if nf := adapter.NeutralFile(m.Cwd, ".muse/mcp.json", "{\"mcpServers\":{}}\n"); nf != nil {
+		if nf := adapter.NeutralFile(m.Cwd, ".cursor/mcp.json", "{\"mcpServers\":{}}\n"); nf != nil {
 			files = append(files, nf)
 		}
 	}
@@ -213,9 +213,9 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix)}}})
 	case "beforeShellExecution", "PreToolUse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "shell"}}})
-	case "afterAgentResponse", "Stop":
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
-	case "stop":
+	case "afterAgentResponse":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "response"}}})
+	case "Stop", "stop":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 	}
 	return connect.NewResponse(out), nil
@@ -235,7 +235,7 @@ func Home(env map[string]string) string {
 	return filepath.Join(home, ".cursor")
 }
 
-// SessionFile finds a conversation's transcript under ~/.muse/projects/*/agent-transcripts/<id>.jsonl.
+// SessionFile finds a conversation's transcript under ~/.cursor/projects/*/agent-transcripts/<id>.jsonl.
 func SessionFile(env map[string]string, sessionID string) string {
 	if sessionID == "" || strings.ContainsAny(sessionID, `/\`) {
 		return ""

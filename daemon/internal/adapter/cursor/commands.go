@@ -42,8 +42,8 @@ var builtinCommands = []adapter.Cmd{
 	{Name: "version", Desc: "Show the Cursor version", Dialog: adapter.DialogAlways},
 }
 
-// ListCommands lists the built-ins plus the skills Cursor reads from disk (~/.muse/skills, ~/.agents/skills,
-// and the worktree's .muse/skills and .agents/skills).
+// ListCommands lists the built-ins plus the skills Cursor reads from disk (~/.cursor/skills, ~/.agents/skills,
+// and the worktree's .cursor/skills and .agents/skills).
 func (a *Adapter) ListCommands(_ context.Context, req *connect.Request[adapterv1.ListCommandsRequest]) (*connect.Response[adapterv1.ListCommandsResponse], error) {
 	var skills []adapter.Cmd
 	env := req.Msg.Env
@@ -52,7 +52,7 @@ func (a *Adapter) ListCommands(_ context.Context, req *connect.Request[adapterv1
 		skills = append(skills, adapter.SkillCmds(filepath.Join(home, ".agents", "skills"), "", "user")...)
 	}
 	if cwd := req.Msg.Cwd; cwd != "" {
-		for _, d := range []string{".muse/skills", ".agents/skills"} {
+		for _, d := range []string{".cursor/skills", ".agents/skills"} {
 			skills = append(skills, adapter.SkillCmds(filepath.Join(cwd, d), "", "project")...)
 		}
 	}
