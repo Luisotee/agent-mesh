@@ -37,11 +37,12 @@ import (
 
 const (
 	bugRepo         = "Luisotee/agent-mesh"
-	bugMaxNew       = 15                 // new issues per host per rolling day
-	bugMaxComments  = 40                 // comments per host per rolling day
-	bugDay          = 24 * time.Hour     // the window of the two limits
-	bugSigWindow    = 7 * 24 * time.Hour // one post per signature per host in this time
-	bugErrorMax     = 1500               // characters of each agent-written field
+	bugMarker       = "mesh-bug-signature" // the dedupe line of a filed bug report
+	bugMaxNew       = 15                   // new issues per host per rolling day
+	bugMaxComments  = 40                   // comments per host per rolling day
+	bugDay          = 24 * time.Hour       // the window of the two limits
+	bugSigWindow    = 7 * 24 * time.Hour   // one post per signature per host in this time
+	bugErrorMax     = 1500                 // characters of each agent-written field
 	bugFieldMax     = 1000
 	bugTitleMax     = 100
 	bugQueryMax     = 200
@@ -90,7 +91,7 @@ var (
 	bugHexRE     = regexp.MustCompile(`\b[0-9a-f]{8,}\b`)
 	bugQuotedRE  = regexp.MustCompile(`"[^"\n]*"|'[^'\n]*'`)
 	bugSpaceRE   = regexp.MustCompile(`\s+`)
-	bugMarkerRE  = regexp.MustCompile(`(?i)mesh-bug-signature`)
+	bugMarkerRE  = regexp.MustCompile(`(?i)mesh-(?:bug|feature)-signature`)
 
 	// New identifiers, all folded to typed `<...>` placeholders (rendered as `&lt;...>` on GitHub,
 	// since `<` is escaped after). bugSHARE needs a digit as well (checked in clean): `decade` is not a SHA.
@@ -897,7 +898,7 @@ func (d *Daemon) bugBuild(ctx context.Context, s *bugScrub, req *v1.ReportBugReq
 		fmt.Fprintf(&b, "\n**Steps**\n\n%s\n", steps)
 	}
 	fmt.Fprintf(&b, "\n**Where**\n\n%s\n", d.bugWhere(ctx, caller))
-	fmt.Fprintf(&b, "\nmesh-bug-signature: %s\n", sig)
+	fmt.Fprintf(&b, "\n"+bugMarker+": %s\n", sig)
 	t := bugText{body: b.String()}
 	if !comment {
 		t.title = "[auto] " + req.Part + ": " + f.titleCore
@@ -907,11 +908,18 @@ func (d *Daemon) bugBuild(ctx context.Context, s *bugScrub, req *v1.ReportBugReq
 
 // ghIssue is the part of GitHub's issue JSON a report reads.
 type ghIssue struct {
-	Number   int    `json:"number"`
-	Title    string `json:"title"`
-	State    string `json:"state"`
-	ClosedAt string `json:"closed_at"`
-	HTMLURL  string `json:"html_url"`
+	Number   int       `json:"number"`
+	Title    string    `json:"title"`
+	State    string    `json:"state"`
+	ClosedAt string    `json:"closed_at"`
+	HTMLURL  string    `json:"html_url"`
+	Body     string    `json:"body"`
+	Labels   []ghLabel `json:"labels"`
+}
+
+// ghLabel is one label of an issue, as GitHub returns it.
+type ghLabel struct {
+	Name string `json:"name"`
 }
 
 func (g ghIssue) bug() *v1.BugIssue {
@@ -986,6 +994,93 @@ func (d *Daemon) SearchBugs(ctx context.Context, req *connect.Request[v1.SearchB
 	return connect.NewResponse(resp), nil
 }
 
+// bugIssue resolves a named issue of the project's tracker. It has to be an open issue, not a pull request nor a
+// locked thread, of this kind: one whose body carries otherMarker was filed as the other kind (kind says which) and is
+// refused, since the two kinds never answer each other. why is the message for the agent when it cannot be posted to.
+func (d *Daemon) bugIssue(ctx context.Context, scrub *bugScrub, number int, kind, otherMarker, otherCmd string) (ghIssue, string) {
+	out, why := d.bugGH(ctx, scrub, "-X", "GET", fmt.Sprintf("repos/%s/issues/%d", bugRepo, number))
+	if why != "" {
+		return ghIssue{}, why
+	}
+	var it struct {
+		ghIssue
+		Locked      bool            `json:"locked"`
+		PullRequest json.RawMessage `json:"pull_request"`
+	}
+	if err := json.Unmarshal(out, &it); err != nil || it.Number == 0 {
+		return ghIssue{}, "GitHub answered with something unreadable"
+	}
+	if len(it.PullRequest) > 0 || it.Locked {
+		return ghIssue{}, fmt.Sprintf("#%d is a pull request or a locked thread: comment on an issue", number)
+	}
+	if it.State != "open" {
+		return ghIssue{}, fmt.Sprintf("#%d is not an open issue: comment on an open issue", number)
+	}
+	if strings.Contains(strings.ToLower(it.Body), otherMarker) {
+		return ghIssue{}, fmt.Sprintf("#%d is %s: use `%s --issue %d`, or search the tracker", number, kind, otherCmd, number)
+	}
+	return it.ghIssue, ""
+}
+
+// bugSignatureMatch finds the issue of the project's tracker that carries the marker and signature: an open match
+// first, else the one closed last. why is set when GitHub cannot be asked or its answer is unreadable.
+func (d *Daemon) bugSignatureMatch(ctx context.Context, scrub *bugScrub, marker, sig string) (ghIssue, string) {
+	out, why := d.bugGH(ctx, scrub, "-X", "GET", "search/issues", "-f",
+		fmt.Sprintf(`q="%s: %s" in:body repo:%s is:issue`, marker, sig, bugRepo), "-f", "per_page=10")
+	if why != "" {
+		return ghIssue{}, why
+	}
+	var res struct {
+		Items []ghIssue `json:"items"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return ghIssue{}, "GitHub answered with something unreadable"
+	}
+	var target ghIssue
+	for _, it := range res.Items { // an open match first, else the one closed last
+		if it.State == "open" {
+			return it, ""
+		}
+		if target.Number == 0 || it.ClosedAt > target.ClosedAt {
+			target = it
+		}
+	}
+	return target, ""
+}
+
+// bugPostComment adds t's body to the issue, and returns the comment's URL (the issue's when GitHub does not say).
+func (d *Daemon) bugPostComment(ctx context.Context, scrub *bugScrub, issue int, issueURL string, t bugText) (string, string) {
+	out, why := d.bugGH(ctx, scrub, "-X", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", bugRepo, issue), "-f", "body="+t.body)
+	if why != "" {
+		return "", why
+	}
+	var c struct {
+		HTMLURL string `json:"html_url"`
+	}
+	_ = json.Unmarshal(out, &c)
+	if c.HTMLURL == "" {
+		return issueURL, ""
+	}
+	return c.HTMLURL, ""
+}
+
+// bugPostIssue files t as a new issue, with labels, and returns the issue GitHub made.
+func (d *Daemon) bugPostIssue(ctx context.Context, scrub *bugScrub, t bugText, labels ...string) (ghIssue, string) {
+	args := []string{"-X", "POST", "repos/" + bugRepo + "/issues", "-f", "title=" + t.title, "-f", "body=" + t.body}
+	for _, l := range labels {
+		args = append(args, "-f", "labels[]="+l)
+	}
+	out, why := d.bugGH(ctx, scrub, args...)
+	if why != "" {
+		return ghIssue{}, why
+	}
+	var c ghIssue
+	if err := json.Unmarshal(out, &c); err != nil || c.Number == 0 {
+		return ghIssue{}, "GitHub answered with something unreadable"
+	}
+	return c, ""
+}
+
 // ReportBug adds to the matching report of agent-mesh's tracker, or files a new one.
 func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error) {
 	m := req.Msg
@@ -1051,47 +1146,16 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	}
 
 	// Which issue it goes to: the one named, else the signature's match in the tracker, else a new one.
-	target := ghIssue{Number: int(m.Issue)}
-	if target.Number != 0 {
-		out, why := d.bugGH(ctx, scrub, "-X", "GET", fmt.Sprintf("repos/%s/issues/%d", bugRepo, target.Number))
-		if why != "" {
+	var target ghIssue
+	if m.Issue > 0 {
+		var why string
+		if target, why = d.bugIssue(ctx, scrub, int(m.Issue), "a feature request", featureMarker, "mesh feature request"); why != "" {
 			return skip(why)
 		}
-		var it struct {
-			ghIssue
-			Locked      bool            `json:"locked"`
-			PullRequest json.RawMessage `json:"pull_request"`
-		}
-		if err := json.Unmarshal(out, &it); err != nil || it.Number == 0 {
-			return skip("GitHub answered with something unreadable")
-		}
-		if len(it.PullRequest) > 0 || it.Locked {
-			return skip(fmt.Sprintf("#%d is a pull request or a locked thread: comment on an issue", target.Number))
-		}
-		if it.State != "open" {
-			return skip(fmt.Sprintf("#%d is not an open issue: comment on an open issue", target.Number))
-		}
-		target = it.ghIssue
 	} else {
-		out, why := d.bugGH(ctx, scrub, "-X", "GET", "search/issues", "-f",
-			fmt.Sprintf(`q="mesh-bug-signature: %s" in:body repo:%s is:issue`, sig, bugRepo), "-f", "per_page=10")
-		if why != "" {
+		var why string
+		if target, why = d.bugSignatureMatch(ctx, scrub, bugMarker, sig); why != "" {
 			return skip(why)
-		}
-		var res struct {
-			Items []ghIssue `json:"items"`
-		}
-		if err := json.Unmarshal(out, &res); err != nil {
-			return skip("GitHub answered with something unreadable")
-		}
-		for _, it := range res.Items { // an open match first, else the one closed last
-			if it.State == "open" {
-				target = it
-				break
-			}
-			if target.Number == 0 || it.ClosedAt > target.ClosedAt {
-				target = it
-			}
 		}
 		if target.Number != 0 && target.State != "open" && !d.bugBuildNewer(target.ClosedAt) {
 			return post("known", fmt.Sprintf("#%d was reported and closed; this host runs a build from before it closed (update agent-mesh) or an unstamped one", target.Number), false, target.Number, target.HTMLURL)
@@ -1115,28 +1179,17 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	var action, url string
 	var number int
 	if comment {
-		out, why := d.bugGH(ctx, scrub, "-X", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", bugRepo, target.Number), "-f", "body="+t.body)
-		if why != "" {
+		var why string
+		if url, why = d.bugPostComment(ctx, scrub, target.Number, target.HTMLURL, t); why != "" {
 			return skip(why)
 		}
-		var c struct {
-			HTMLURL string `json:"html_url"`
-		}
-		_ = json.Unmarshal(out, &c)
-		action, number, url = "commented", target.Number, c.HTMLURL
-		if url == "" {
-			url = target.HTMLURL
-		}
+		action, number = "commented", target.Number
 	} else {
-		out, why := d.bugGH(ctx, scrub, "-X", "POST", "repos/"+bugRepo+"/issues", "-f", "title="+t.title, "-f", "body="+t.body)
+		filed, why := d.bugPostIssue(ctx, scrub, t)
 		if why != "" {
 			return skip(why)
 		}
-		var c ghIssue
-		if err := json.Unmarshal(out, &c); err != nil || c.Number == 0 {
-			return skip("GitHub answered with something unreadable")
-		}
-		action, number, url = "filed", c.Number, c.HTMLURL
+		action, number, url = "filed", filed.Number, filed.HTMLURL
 	}
 
 	agentID := ""

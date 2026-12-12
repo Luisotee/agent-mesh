@@ -18,7 +18,7 @@ The hosted site serves the web client's static files from Cloudflare Pages; it h
 ## What is not the relay's
 
 - **Push notifications** go from your daemon straight to the browser's push service with VAPID keys the daemon holds, never through the relay; the push service is the same one every web app on that browser uses. On Android they go through UnifiedPush and your own notification app (or ntfy.sh), not through agent-mesh.
-- **Bug reports** are separate, opt-in and redacted: they go to GitHub through your own `gh` login only if you turn them on ([configuration.md](configuration.md#bug-reports)).
+- **Bug reports and feature requests** are separate, opt-in and redacted: they go to GitHub through your own `gh` login only if you turn them on ([configuration.md](configuration.md#bug-reports)).
 
 ## Your own routes
 

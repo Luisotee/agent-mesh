@@ -221,7 +221,8 @@ type ReportBugRequest struct {
 	What string `protobuf:"bytes,5,opt,name=what,proto3" json:"what,omitempty"`
 	// The steps that lead to it (cut to 1000 characters).
 	Steps string `protobuf:"bytes,6,opt,name=steps,proto3" json:"steps,omitempty"`
-	// Comment on this issue of the tracker instead of looking for a match by signature.
+	// Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+	// kind (its body carries the other kind's signature) is refused.
 	Issue int32 `protobuf:"varint,7,opt,name=issue,proto3" json:"issue,omitempty"`
 	// Return the text that would be posted and post nothing.
 	DryRun        bool `protobuf:"varint,8,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
@@ -404,6 +405,302 @@ func (x *ReportBugResponse) GetSignature() string {
 	return ""
 }
 
+type SearchFeaturesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Words to find in the issues' titles and bodies; redacted like a request before it leaves the host.
+	Query         string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchFeaturesRequest) Reset() {
+	*x = SearchFeaturesRequest{}
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchFeaturesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchFeaturesRequest) ProtoMessage() {}
+
+func (x *SearchFeaturesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchFeaturesRequest.ProtoReflect.Descriptor instead.
+func (*SearchFeaturesRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_bugs_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SearchFeaturesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+type SearchFeaturesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Up to five issues, best match first.
+	Issues []*BugIssue `protobuf:"bytes,1,rep,name=issues,proto3" json:"issues,omitempty"`
+	// Why nothing was searched (`feature requests are off on this host`, `no gh login`), empty when it ran.
+	Skipped       string `protobuf:"bytes,2,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchFeaturesResponse) Reset() {
+	*x = SearchFeaturesResponse{}
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchFeaturesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchFeaturesResponse) ProtoMessage() {}
+
+func (x *SearchFeaturesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchFeaturesResponse.ProtoReflect.Descriptor instead.
+func (*SearchFeaturesResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_bugs_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SearchFeaturesResponse) GetIssues() []*BugIssue {
+	if x != nil {
+		return x.Issues
+	}
+	return nil
+}
+
+func (x *SearchFeaturesResponse) GetSkipped() string {
+	if x != nil {
+		return x.Skipped
+	}
+	return ""
+}
+
+type RequestFeatureRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+	Part string `protobuf:"bytes,2,opt,name=part,proto3" json:"part,omitempty"`
+	// The `mesh` subcommand involved, for example `apply` or `bug search`.
+	Command string `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
+	// What the agent was trying to do, about agent-mesh only (cut to 1500 characters).
+	Tried string `protobuf:"bytes,4,opt,name=tried,proto3" json:"tried,omitempty"`
+	// The step agent-mesh has no command for, or does badly (cut to 1500 characters).
+	Missing string `protobuf:"bytes,5,opt,name=missing,proto3" json:"missing,omitempty"`
+	// What the agent did instead (cut to 1000 characters).
+	Workaround string `protobuf:"bytes,6,opt,name=workaround,proto3" json:"workaround,omitempty"`
+	// Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+	// kind (its body carries the other kind's signature) is refused.
+	Issue int32 `protobuf:"varint,7,opt,name=issue,proto3" json:"issue,omitempty"`
+	// Return the text that would be posted and post nothing.
+	DryRun        bool `protobuf:"varint,8,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestFeatureRequest) Reset() {
+	*x = RequestFeatureRequest{}
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestFeatureRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestFeatureRequest) ProtoMessage() {}
+
+func (x *RequestFeatureRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestFeatureRequest.ProtoReflect.Descriptor instead.
+func (*RequestFeatureRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_bugs_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RequestFeatureRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *RequestFeatureRequest) GetPart() string {
+	if x != nil {
+		return x.Part
+	}
+	return ""
+}
+
+func (x *RequestFeatureRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *RequestFeatureRequest) GetTried() string {
+	if x != nil {
+		return x.Tried
+	}
+	return ""
+}
+
+func (x *RequestFeatureRequest) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
+func (x *RequestFeatureRequest) GetWorkaround() string {
+	if x != nil {
+		return x.Workaround
+	}
+	return ""
+}
+
+func (x *RequestFeatureRequest) GetIssue() int32 {
+	if x != nil {
+		return x.Issue
+	}
+	return 0
+}
+
+func (x *RequestFeatureRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+type RequestFeatureResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// `filed` (a new issue), `commented` (context added to one), `known` (already asked, nothing posted),
+	// `skipped` (nothing sent: see reason) or `dry_run`.
+	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	Issue  int32  `protobuf:"varint,2,opt,name=issue,proto3" json:"issue,omitempty"`
+	Url    string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	// The redacted title and body, as posted (or as they would be).
+	Text string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	// Why nothing was posted, or a note on what was.
+	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The request's signature, twelve hex characters.
+	Signature     string `protobuf:"bytes,6,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestFeatureResponse) Reset() {
+	*x = RequestFeatureResponse{}
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestFeatureResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestFeatureResponse) ProtoMessage() {}
+
+func (x *RequestFeatureResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_bugs_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestFeatureResponse.ProtoReflect.Descriptor instead.
+func (*RequestFeatureResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_bugs_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RequestFeatureResponse) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *RequestFeatureResponse) GetIssue() int32 {
+	if x != nil {
+		return x.Issue
+	}
+	return 0
+}
+
+func (x *RequestFeatureResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *RequestFeatureResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *RequestFeatureResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RequestFeatureResponse) GetSignature() string {
+	if x != nil {
+		return x.Signature
+	}
+	return ""
+}
+
 var File_agentmesh_v1_bugs_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_bugs_proto_rawDesc = "" +
@@ -436,6 +733,29 @@ const file_agentmesh_v1_bugs_proto_rawDesc = "" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x16\n" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1c\n" +
+	"\tsignature\x18\x06 \x01(\tR\tsignature\"-\n" +
+	"\x15SearchFeaturesRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\"b\n" +
+	"\x16SearchFeaturesResponse\x12.\n" +
+	"\x06issues\x18\x01 \x03(\v2\x16.agentmesh.v1.BugIssueR\x06issues\x12\x18\n" +
+	"\askipped\x18\x02 \x01(\tR\askipped\"\xf3\x01\n" +
+	"\x15RequestFeatureRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
+	"\x04part\x18\x02 \x01(\tR\x04part\x12\x18\n" +
+	"\acommand\x18\x03 \x01(\tR\acommand\x12\x14\n" +
+	"\x05tried\x18\x04 \x01(\tR\x05tried\x12\x18\n" +
+	"\amissing\x18\x05 \x01(\tR\amissing\x12\x1e\n" +
+	"\n" +
+	"workaround\x18\x06 \x01(\tR\n" +
+	"workaround\x12\x14\n" +
+	"\x05issue\x18\a \x01(\x05R\x05issue\x12\x17\n" +
+	"\adry_run\x18\b \x01(\bR\x06dryRun\"\xa2\x01\n" +
+	"\x16RequestFeatureResponse\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12\x14\n" +
+	"\x05issue\x18\x02 \x01(\x05R\x05issue\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1c\n" +
 	"\tsignature\x18\x06 \x01(\tR\tsignatureB\xb2\x01\n" +
 	"\x10com.agentmesh.v1B\tBugsProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
@@ -451,23 +771,29 @@ func file_agentmesh_v1_bugs_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_bugs_proto_rawDescData
 }
 
-var file_agentmesh_v1_bugs_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_agentmesh_v1_bugs_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_agentmesh_v1_bugs_proto_goTypes = []any{
-	(*BugIssue)(nil),           // 0: agentmesh.v1.BugIssue
-	(*SearchBugsRequest)(nil),  // 1: agentmesh.v1.SearchBugsRequest
-	(*SearchBugsResponse)(nil), // 2: agentmesh.v1.SearchBugsResponse
-	(*ReportBugRequest)(nil),   // 3: agentmesh.v1.ReportBugRequest
-	(*ReportBugResponse)(nil),  // 4: agentmesh.v1.ReportBugResponse
-	(*RequestMeta)(nil),        // 5: agentmesh.v1.RequestMeta
+	(*BugIssue)(nil),               // 0: agentmesh.v1.BugIssue
+	(*SearchBugsRequest)(nil),      // 1: agentmesh.v1.SearchBugsRequest
+	(*SearchBugsResponse)(nil),     // 2: agentmesh.v1.SearchBugsResponse
+	(*ReportBugRequest)(nil),       // 3: agentmesh.v1.ReportBugRequest
+	(*ReportBugResponse)(nil),      // 4: agentmesh.v1.ReportBugResponse
+	(*SearchFeaturesRequest)(nil),  // 5: agentmesh.v1.SearchFeaturesRequest
+	(*SearchFeaturesResponse)(nil), // 6: agentmesh.v1.SearchFeaturesResponse
+	(*RequestFeatureRequest)(nil),  // 7: agentmesh.v1.RequestFeatureRequest
+	(*RequestFeatureResponse)(nil), // 8: agentmesh.v1.RequestFeatureResponse
+	(*RequestMeta)(nil),            // 9: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_bugs_proto_depIdxs = []int32{
 	0, // 0: agentmesh.v1.SearchBugsResponse.issues:type_name -> agentmesh.v1.BugIssue
-	5, // 1: agentmesh.v1.ReportBugRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	9, // 1: agentmesh.v1.ReportBugRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0, // 2: agentmesh.v1.SearchFeaturesResponse.issues:type_name -> agentmesh.v1.BugIssue
+	9, // 3: agentmesh.v1.RequestFeatureRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_bugs_proto_init() }
@@ -482,7 +808,7 @@ func file_agentmesh_v1_bugs_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_bugs_proto_rawDesc), len(file_agentmesh_v1_bugs_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

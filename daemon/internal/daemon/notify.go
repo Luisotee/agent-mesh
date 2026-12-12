@@ -188,6 +188,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient && strings.HasPrefix(m.Body, bugReportNotePrefix) {
 			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh bug report", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "bugreport:" + m.Id}}
 		}
+		if m.GetFrom().GetId() == meshActor.Id && m.ToId == userRecipient && strings.HasPrefix(m.Body, featureNotePrefix) {
+			return []*notice.Notice{{Kind: notice.Report, Title: "agent-mesh feature request", Body: notice.Brief(m.Body), AgentID: e.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "featurerequest:" + m.Id}}
+		}
 		from := lookup(m.GetFrom().GetId())
 		if from == nil {
 			return nil

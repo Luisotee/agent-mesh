@@ -64,6 +64,7 @@ A map from what someone wants to the command. `mesh help <command>` has the flag
 | Check quota or what a run cost | `mesh usage`, `mesh cost` |
 | Pair a phone or another machine | **Tell the user**: `mesh pair` |
 | Report a bug in agent-mesh itself | `mesh protocol bugs-in-agent-mesh` |
+| Ask for a feature agent-mesh lacks | `mesh protocol features-in-agent-mesh` |
 | Anything else | `mesh help`; a part of the protocol: `mesh protocol` (lists them) |
 
 ## Bugs in agent-mesh
@@ -74,6 +75,10 @@ Reports are opt-in (`bugs.report`, off until the user turns it on). When agent-m
 3. Carry on: it never blocks. Never retry or report a failing `mesh bug report`; `skipped` is an answer, and "off on this host" means the user did not opt in: say nothing about it, don't ask the user to turn it on.
 
 Describe only agent-mesh's behaviour, never your task, repo, code or conversation. The daemon anonymises (host, user, repo, agent, branch, SHA, issue numbers, addresses and URLs become typed `<...>` placeholders), blocks the post when a known identifier survived, fills a fixed template and posts under the user's `gh` login; `--dry-run` shows the exact text.
+
+## Features in agent-mesh
+
+Same opt-in (`bugs.report`), redaction, limits and no-retry rules as bugs above. When agent-mesh itself lacks a command, or does one badly, and you had to work around it: `mesh feature search --query "<the gap's words>"`, then `mesh feature request --part <part> --command "<subcommand>" --missing "<the step agent-mesh has no command for>" --tried "<what you were trying to do>" --workaround "<what you did instead>"` (add `--issue <n>` for the request you found; without it the daemon comments on a matching one or files one labelled `enhancement`; `--dry-run` shows the text). Only a real gap that cost you a workaround, about agent-mesh itself: not a wish list, and not your repo's or task's needs.
 
 ## What the daemon does for you
 

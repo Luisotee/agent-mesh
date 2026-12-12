@@ -123,7 +123,8 @@ public interface ReportBugRequestOrBuilder extends
 
   /**
    * <pre>
-   * Comment on this issue of the tracker instead of looking for a match by signature.
+   * Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+   * kind (its body carries the other kind's signature) is refused.
    * </pre>
    *
    * <code>int32 issue = 7 [json_name = "issue"];</code>

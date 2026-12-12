@@ -97,7 +97,7 @@ Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, in
 
 ### What `gh` is for
 
-Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and, only if you opted in, a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); `mesh set --key bugs.report --value true`). Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports, when on (nothing is sent or queued). `gh auth login` fixes it.
+Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and, only if you opted in, a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); `mesh set --key bugs.report --value true`), as is an agent's request for a feature it had to work around. Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports and feature requests, when on (nothing is sent or queued). `gh auth login` fixes it.
 
 ### First run: the setup agent
 

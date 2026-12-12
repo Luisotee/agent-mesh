@@ -153,7 +153,7 @@ A GitHub Copilot CLI adapter exists but stays out of automatic picks until verif
 - **Linux, WSL, macOS (not run on a Mac yet) and native Windows, and early.** Checksums are signed for every file; the APK also carries the app's key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Remote access is on by default:** a fresh daemon joins agent-mesh's hosted relay, so a phone or a browser pairs with no server of yours; it carries encrypted traffic it can't read, keeps nothing, and sees IPs, timing and volume ([privacy](docs/relay-privacy.md); turn it off in Remote access settings).
-- **Bug reports are opt-in:** the setup agent asks; if you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh is filed here, redacted, under your `gh` login, at most 15 a day ([what is sent](docs/configuration.md#bug-reports)).
+- **Bug reports are opt-in:** the setup agent asks; if you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh is filed here, redacted, under your `gh` login, at most 15 a day, and an agent that had to work around a missing feature can ask for it the same way ([what is sent](docs/configuration.md#bug-reports)).
 
 ## Docs and contributing
 

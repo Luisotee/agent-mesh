@@ -20,7 +20,7 @@ agent-mesh is an open-source tool for running AI coding agents on your own compu
 
 **Permissions, used only when you use the feature.** Camera: to scan a pairing QR code (pairing by link works without it). Microphone: for voice messages and recordings you start; the recording service keeps capturing with the screen off and shows its notification. Notifications: to tell you when an agent needs you, once you turn them on. Background services: to hold your own hosts' event streams open and to record.
 
-**Bug reports.** The agent-mesh daemon (not this app) can file bug reports about agent-mesh itself on GitHub. That is off unless the host's owner turns it on, it posts under the owner's own GitHub login, and the daemon redacts likely secrets, paths, names and addresses before posting. The app does not send bug reports.
+**Bug reports.** The agent-mesh daemon (not this app) can file bug reports about agent-mesh itself on GitHub, and, with the same switch, an agent's request for a feature it had to work around. That is off unless the host's owner turns it on, it posts under the owner's own GitHub login, and the daemon redacts likely secrets, paths, names and addresses before posting. The app does not send bug reports or feature requests.
 
 **Children.** The app is a developer tool, not directed at children, and collects no data from anyone.
 

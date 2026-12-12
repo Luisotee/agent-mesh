@@ -1783,6 +1783,42 @@ service MeshService {
     };
   }
 
+  // Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
+  // Needs the user's `gh` login and the `bugs.report` setting.
+  rpc SearchFeatures(SearchFeaturesRequest) returns (SearchFeaturesResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "feature-search"
+      summary: "Search agent-mesh's own feature requests before asking for one"
+    };
+  }
+
+  // Ask for a feature agent-mesh lacks, from a gap an agent had to work around: the daemon redacts the fields, builds
+  // the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
+  // `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
+  rpc RequestFeature(RequestFeatureRequest) returns (RequestFeatureResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "feature-request"
+      summary: "Ask for an agent-mesh feature you had to work around (searches first, comments or files)"
+    };
+  }
+
   // Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
   // default. Only the host's own device may call it.
   rpc SetHostOwned(SetHostOwnedRequest) returns (SetHostOwnedResponse) {
