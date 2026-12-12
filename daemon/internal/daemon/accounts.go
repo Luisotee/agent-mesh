@@ -57,11 +57,11 @@ func accountKind(kind string) string {
 	return ""
 }
 
-// accountBound says whether this build binds an added account of the kind at launch. Only Claude's binding is in so
-// far; the other CLIs follow in the next change, and an account of theirs is refused until then rather than being
-// listed and then launched on the user's own login.
+// accountBound says whether this build binds an added account of the kind at launch. Every CLI accounts exist for is
+// bound: Claude, Codex, Copilot and agy by a shadow home (or, for Claude, its config dir), OpenCode and Cursor by a
+// key.
 func accountBound(kind string) bool {
-	return kind == claude.Kind
+	return accountKind(kind) != ""
 }
 
 // accountMethod returns the binding method for a CLI, and refuses one it cannot use.
@@ -627,6 +627,10 @@ func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, err
 	}
 	env := d.shellEnv()
 	delete(env, "SSH_AUTH_SOCK") // a login writes one file; nothing of the user's keys goes with it
+	if err := d.seedAccountHome(kind, id); err != nil {
+		// The login writes the account's own files whether or not the shared entries could be linked.
+		d.log.Warn("sharing the user's config into an account for its login", "cli", kind, "account", id, "err", err)
+	}
 	for k, v := range d.accountEnvFor(kind, id) {
 		env[k] = v
 	}
@@ -684,8 +688,9 @@ func firstHTTPSURL(s string) string {
 	return ""
 }
 
-// SetAccountKey stores a key account's key: the CLI checks it at the next launch, and the account's login reads
-// OUT until it does.
+// SetAccountKey stores a key account's key. An OpenCode Go key is checked with one GET to Go's usage meter before it
+// is saved; Cursor's is not checkable from here. The account's login reads IN once the key file is there.
+// `mesh account key` refuses a key the provider rejects.
 func (d *Daemon) SetAccountKey(ctx context.Context, req *connect.Request[v1.SetAccountKeyRequest]) (*connect.Response[v1.SetAccountKeyResponse], error) {
 	m := req.Msg
 	kind := accountKind(m.Cli)
@@ -702,6 +707,27 @@ func (d *Daemon) SetAccountKey(ctx context.Context, req *connect.Request[v1.SetA
 	id := strings.TrimSpace(m.Id)
 	if id == "" || id == accountDefaultName {
 		return nil, invalid("the default account is your own login: no key is stored for it")
+	}
+	// The key is checked before it is saved: one GET to Go's meter, which refuses a key the provider rejects. A
+	// network failure refuses it too (the key cannot be checked then), as the plan says; the message names the URL
+	// and status only, never the key.
+	var checkProvider string
+	if kind == opencode.Kind {
+		acct, err := d.accountOf(d.store.Read(ctx), kind, id)
+		if err != nil {
+			return nil, err
+		}
+		if acct.Method != accountKeyMethod {
+			return nil, invalid("%s account %s is bound by a login: `mesh account login`", kind, acct.ID)
+		}
+		checkProvider = acct.Provider
+	}
+	if checkProvider == "opencode-go" {
+		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		if _, err := d.fetchGoUsage(cctx, key); err != nil {
+			return nil, failedPrecondition("the OpenCode Go key did not work, so it was not saved: %v", err)
+		}
 	}
 	var saved store.Account
 	var agents []*v1.Agent
@@ -802,7 +828,9 @@ func (d *Daemon) SetModelHold(ctx context.Context, req *connect.Request[v1.SetMo
 	return connect.NewResponse(out), nil
 }
 
-// accountEnvFor is the environment an account's CLI needs to use that account: its home variable, or its key.
+// accountEnvFor is the environment an account's CLI needs to use that account in every read path (its session, cost
+// and usage): its shadow home or config dir. A key account's secret is not here: it is only the launch's
+// (`accountKeyEnv`), so a read of a transcript never carries a key.
 func (d *Daemon) accountEnvFor(kind, id string) map[string]string {
 	if id == "" {
 		return nil
@@ -816,24 +844,27 @@ func (d *Daemon) accountEnvFor(kind, id string) map[string]string {
 	case copilot.Kind:
 		return map[string]string{"COPILOT_HOME": dir, "AGENT_MESH_ACCOUNT": id}
 	case agy.Kind:
-		env := map[string]string{"HOME": dir, "AGENT_MESH_ACCOUNT": id}
-		if home := os.Getenv("HOME"); home != "" {
-			env["AGY_REAL_HOME"] = home
-		}
-		return env
+		return map[string]string{"HOME": dir, "AGENT_MESH_ACCOUNT": id}
+	case opencode.Kind, cursor.Kind:
+		return map[string]string{"AGENT_MESH_ACCOUNT": id}
+	}
+	return nil
+}
+
+// accountKeyEnv is a key account's binding for the launch alone. OpenCode gets its key file's path: its adapter puts
+// that path in the launch's provider config as the config's `{file:…}` reference, so the key itself is never in the
+// child's environment (nor in the agent's shell). Cursor takes the key in its own variable.
+func (d *Daemon) accountKeyEnv(kind, id string) map[string]string {
+	key, err := d.readAccountKey(kind, id)
+	if err != nil {
+		return nil
+	}
+	switch kind {
 	case opencode.Kind:
-		key, err := d.readAccountKey(kind, id)
-		if err != nil {
-			return nil
-		}
-		return map[string]string{"OPENCODE_API_KEY": key, "AGENT_MESH_ACCOUNT": id}
+		return map[string]string{"AGENT_MESH_OPENCODE_KEY_FILE": d.accountKeyPath(kind, id)}
 	case cursor.Kind:
-		key, err := d.readAccountKey(kind, id)
-		if err != nil {
-			return nil
-		}
 		return map[string]string{"CURSOR_API_KEY": key, "CURSOR_AUTH_TOKEN": "",
-			"AGENT_CLI_CREDENTIAL_STORE": "memory", "AGENT_MESH_ACCOUNT": id}
+			"AGENT_CLI_CREDENTIAL_STORE": "memory"}
 	}
 	return nil
 }
@@ -863,16 +894,15 @@ func (d *Daemon) applyAccountEnv(a *v1.Agent, env map[string]string) {
 			env[k] = v
 		}
 	}
-	if a.Kind == claude.Kind {
-		if err := d.seedClaudeAccount(a.Account); err != nil {
-			d.log.Warn("sharing the user's Claude config into an account", "account", a.Account, "err", err)
-		}
+	if err := d.seedAccountHome(a.Kind, a.Account); err != nil {
+		d.log.Warn("sharing the user's config into an account", "cli", a.Kind, "account", a.Account, "err", err)
 	}
 }
 
-// accountEnv is agentEnv's account half: for an added account, the variables that bind the CLI to it, and the
-// inherited credentials removed so nothing outranks it. The default account changes nothing. A refused account (a
-// missing key, or a login its CLI reads as signed out) fails the launch instead of running on the daemon's own login.
+// accountEnv is agentEnv's account half: for an added account, the variables that bind the CLI to it, the inherited
+// credentials removed so nothing outranks it, and, for a key account, the key for this launch alone. The default
+// account changes nothing. A refused account (a missing key, or a login its CLI reads as signed out) fails the launch
+// instead of running on the daemon's own login.
 func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]string) error {
 	if a.Account == "" {
 		return nil
@@ -885,8 +915,27 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 	if err != nil {
 		return err
 	}
+	if acct.Method == accountKeyMethod {
+		keyVars := d.accountKeyEnv(a.Kind, a.Account)
+		if keyVars == nil {
+			return failedPrecondition("%s account %s has no key: add one (`mesh account key %s`)", a.Kind, a.Account, a.Account)
+		}
+		for k, v := range keyVars {
+			vars[k] = v
+		}
+	}
 	if d.accountAuth(a.Kind, acct) == v1.AccountAuth_ACCOUNT_AUTH_OUT {
 		return failedPrecondition("%s account %s is signed out: log it in (`mesh account login %s`)", a.Kind, a.Account, a.Account)
+	}
+	if err := d.seedAccountHome(a.Kind, a.Account); err != nil {
+		return err
+	}
+	if a.Kind == codex.Kind {
+		// Read after the seed, so the check sees the config the account will run with (a file it wrote over the link,
+		// too).
+		if reason := d.codexKeyringStore(map[string]string{"CODEX_HOME": d.accountHome(codex.Kind, a.Account)}); reason != "" {
+			return failedPrecondition("Codex account %s cannot be bound: %s", a.Account, reason)
+		}
 	}
 	for _, k := range accountCredentialEnv[a.Kind] {
 		delete(env, k)
@@ -895,14 +944,139 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 		env[k] = v
 	}
 	if a.Kind == claude.Kind {
-		if err := d.seedClaudeAccount(a.Account); err != nil {
-			return err
-		}
 		if err := d.mergeClaudeAccountJSON(a.Account); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// seedAccountHome shares the user's real home (or config dir) into an added account's: the CLI's sessions, settings,
+// skills and plugins stay the user's, while the login files the account keeps itself are not linked. It is rebuilt on
+// every launch and read, so a new entry in the real home appears and a link the CLI replaced with a plain file is put
+// back. A missing real dir is not an error: a fresh CLI has nothing to share yet.
+func (d *Daemon) seedAccountHome(kind, id string) error {
+	if id == "" {
+		return nil
+	}
+	base := d.cliBaseEnv()
+	dir := d.accountHome(kind, id)
+	switch kind {
+	case claude.Kind:
+		return d.seedClaudeAccount(id)
+	case codex.Kind:
+		return shadowDir(codex.Home(base), dir, "auth.json")
+	case copilot.Kind:
+		return shadowDir(copilot.Home(base), dir, "config.json")
+	case agy.Kind:
+		// agy has no home variable: everything lives under $HOME/.gemini/antigravity-cli, so the shadow is the whole
+		// home, and each level links everything but the login files of the level below.
+		real := base["HOME"]
+		if real == "" {
+			real, _ = os.UserHomeDir()
+		}
+		if real == "" {
+			return nil
+		}
+		if err := shadowDir(real, dir, ".gemini"); err != nil {
+			return err
+		}
+		gem := filepath.Join(dir, ".gemini")
+		if err := shadowDir(filepath.Join(real, ".gemini"), gem, "antigravity-cli"); err != nil {
+			return err
+		}
+		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"),
+			filepath.Join(gem, "antigravity-cli"), "antigravity-oauth-token", "installation_id")
+	}
+	return nil // OpenCode and Cursor are bound by a key, with no home of their own
+}
+
+// shadowDir shares a real dir into a shadow one: every entry of real is linked in dir, except the names in keep,
+// which are the account's own (its login files). A stale link and a plain file the CLI wrote over a link are put
+// back; a plain directory is left alone, because it may hold the account's own work (the plan's shadow-home drift).
+func shadowDir(real, dir string, keep ...string) error {
+	if real == "" || dir == "" || sameDir(real, dir) {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(real)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	skipped := map[string]bool{}
+	for _, name := range keep {
+		skipped[name] = true
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if skipped[name] {
+			continue
+		}
+		link := filepath.Join(dir, name)
+		want := filepath.Join(real, name)
+		if within(dir, want) {
+			// The entry holds the shadow itself (agy's shadow is the whole home, and the daemon's state lives under
+			// it): a link here would reach the shadow through itself.
+			continue
+		}
+		linkable := true
+		if st, err := os.Lstat(link); err == nil {
+			switch {
+			case st.Mode()&os.ModeSymlink != 0:
+				if target, err := os.Readlink(link); err == nil && target == want {
+					continue
+				}
+			case st.IsDir():
+				linkable = false // a real directory the CLI made: never deleted, the account's own
+			}
+			if linkable {
+				if err := os.Remove(link); err != nil {
+					return err
+				}
+			}
+		}
+		if !linkable {
+			continue
+		}
+		if err := os.Symlink(want, link); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// codexKeyringStore says why a Codex account cannot be bound, or "" when it can: a config.toml that sets
+// `cli_auth_credentials_store = "keyring"` keeps one login for the whole machine, not one per CODEX_HOME.
+func (d *Daemon) codexKeyringStore(env map[string]string) string {
+	path := filepath.Join(codex.Home(env), "config.toml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	section := ""
+	for _, line := range strings.Split(string(b), "\n") {
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i]
+		}
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			section = strings.TrimSpace(strings.Trim(line, "[]"))
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || section != "" || strings.TrimSpace(k) != "cli_auth_credentials_store" {
+			continue
+		}
+		if strings.EqualFold(strings.Trim(strings.TrimSpace(v), `"'`), "keyring") {
+			return "its config.toml sets cli_auth_credentials_store = \"keyring\", one login for the whole machine, not one per account: set it to \"file\""
+		}
+	}
+	return ""
 }
 
 // seedClaudeAccount links the user's Claude config entries into an account's dir, except the two that are the

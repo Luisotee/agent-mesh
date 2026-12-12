@@ -164,6 +164,18 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if sid == "" {
 		sid = a.NewSessionID()
 	}
+	env := map[string]string{}
+	for k, v := range m.Env {
+		env[k] = v
+	}
+	// A conversation Copilot no longer keeps starts fresh under the same id instead of failing the reopen: the
+	// daemon tells the agent, and attaches its last task (tellContextLost).
+	missing := m.ResumeSessionId != "" && m.ResumeSessionId == sid
+	if missing {
+		if _, err := os.Stat(EventsPath(env, sid)); err == nil {
+			missing = false
+		}
+	}
 	argv := []string{bin}
 	for _, rule := range KillRules() {
 		argv = append(argv, "--deny-tool="+rule)
@@ -187,15 +199,11 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		argv = append(argv, "--yolo")
 	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
-	env := map[string]string{}
-	for k, v := range m.Env {
-		env[k] = v
-	}
 	var files []*adapterv1.WorktreeFile
 	if adapter.Fenced(m.Role) {
 		files = readOnlyFiles(m.Cwd, m.Repo)
 	}
-	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, WorktreeFiles: files}), nil
+	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, ResumeMissing: missing, WorktreeFiles: files}), nil
 }
 
 // readOnlyFiles are the files of a read-only agent's own worktree (never the main checkout) that make a PR head's

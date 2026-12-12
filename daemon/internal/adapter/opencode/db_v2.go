@@ -84,7 +84,7 @@ func (m v2Message) model() string {
 	if m.Model.ProviderID == "" || m.Model.ID == "" {
 		return ""
 	}
-	return m.Model.ProviderID + "/" + m.Model.ID
+	return CanonicalModelRef(m.Model.ProviderID + "/" + m.Model.ID)
 }
 
 func lookupSessionV2(db *sql.DB, cwd string, notBefore time.Time) string {
@@ -292,8 +292,11 @@ func recentSessionMetasV2(db *sql.DB, sinceMs int64) []SessionMeta {
 }
 
 func modelTokensSinceV2(db *sql.DB, model string, since time.Time) int64 {
+	// A launch on an added account records its own provider under the same model id: both refs are the same model.
+	ref, alias := tokenRefs(model)
 	rows, err := db.Query(`SELECT data FROM session_message WHERE type = 'assistant' AND time_created >= ?
-		AND json_extract(data, '$.model.providerID') || '/' || json_extract(data, '$.model.id') = ?`, since.UnixMilli(), model)
+		AND json_extract(data, '$.model.providerID') || '/' || json_extract(data, '$.model.id') IN (?, ?)`,
+		since.UnixMilli(), ref, alias)
 	if err != nil {
 		return 0
 	}

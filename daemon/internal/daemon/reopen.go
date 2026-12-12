@@ -2216,25 +2216,32 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 	return err
 }
 
-// tellContextLost tells an agent whose conversation Claude Code no longer has (it deletes transcripts older than
-// `cleanupPeriodDays`, 30 by default) that it starts with no memory, and its parent. Its adapter launched the same id
-// fresh. A plain agent is the user's own chat: it is told nothing (its chat shows an empty conversation). Returns the
-// agents to ring.
+// tellContextLost tells an agent whose conversation its CLI no longer has (Claude Code deletes transcripts older
+// than `cleanupPeriodDays`, 30 by default; any CLI can lose one) that it starts with no memory, and its parent. Its
+// adapter launched fresh and the agent is given its last task again (`handover.go`), so the task is never lost. A
+// plain agent is the user's own chat: it is told nothing (its chat shows an empty conversation). Returns the agents
+// to ring.
 func (d *Daemon) tellContextLost(tx *store.Tx, a *v1.Agent) ([]string, error) {
 	if a.Plain {
 		return nil, nil
 	}
-	var ring []string
-	text := "Your earlier conversation (session " + a.SessionId + ") was not found where Claude Code keeps it (it deletes transcripts " +
-		"after 30 days, by default), so you start fresh with no memory of it. Run `mesh inbox` and re-read your task and the messages you have; " +
-		"look at your worktree (`git log`, `git status`) for what is already done, and carry on from there."
+	label := cliLabel(a.Kind)
+	text := "Your earlier conversation (session " + a.SessionId + ") was not found where " + label + " keeps it, so you start fresh " +
+		"with no memory of it. Run `mesh inbox` and re-read your task and the messages you have; look at your worktree " +
+		"(`git log`, `git status`) for what is already done, and carry on from there."
+	if body := strings.TrimSpace(lastTaskBody(tx.Reader, a)); body != "" {
+		text += "\n\nYour last task was:\n\n" + body
+	}
 	if _, err := tellTx(tx, a, text); err != nil {
 		return nil, err
 	}
-	ring = append(ring, a.Id)
-	if alert, err := d.alertParentTx(tx, a, "context", a.Name+" was resumed with no memory: its earlier Claude conversation was not found "+
-		"(Claude Code deletes transcripts after 30 days, by default). It was told, and starts from its task and its worktree. "+
-		"Check what it has before relying on it.", tx.Now()); err != nil {
+	ring := []string{a.Id}
+	why := "its earlier conversation was not found"
+	if a.Kind == claude.Kind {
+		why = "its earlier Claude conversation was not found (Claude Code deletes transcripts after 30 days, by default)"
+	}
+	if alert, err := d.alertParentTx(tx, a, "context", a.Name+" was resumed with no memory: "+why+
+		". It was told, and starts from its task and its worktree. Check what it has before relying on it.", tx.Now()); err != nil {
 		return nil, err
 	} else if alert != nil {
 		ring = append(ring, alert.ToId)

@@ -178,7 +178,8 @@ func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, err
 	return servers, nil
 }
 
-func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
+func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName, accountKey string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
+	refModel := accountModelRef(model, accountKey)
 	variant := ""
 	var offered map[string]any
 	if model != "" && effort != "" {
@@ -194,8 +195,8 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	agentCfg := map[string]any{"mode": "primary"}
 	cfg := map[string]any{"default_agent": agentName}
 	if model != "" {
-		agentCfg["model"] = v2ModelRef(model, variant)
-		ref := model
+		agentCfg["model"] = v2ModelRef(refModel, variant)
+		ref := refModel
 		if variant != "" {
 			ref += "#" + variant
 		}
@@ -345,11 +346,18 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 				}
 			}
 			if provider != "opencode" || listed {
-				cfg["providers"] = map[string]any{provider: map[string]any{"models": map[string]any{
+				entryProvider := provider
+				if accountKey != "" && provider == "opencode-go" {
+					entryProvider = accountProviderAlias
+				}
+				cfg["providers"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
 					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 				}}}
 			}
 		}
+	}
+	if accountKey != "" && strings.HasPrefix(model, "opencode-go/") {
+		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, true)
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
 	// name, so its stored name resolves in this process even before the plugin switches it (`agentAliasLevels`).
@@ -365,7 +373,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 				}
 				alias := map[string]any{"mode": "primary"}
 				if model != "" {
-					alias["model"] = v2ModelRef(model, v)
+					alias["model"] = v2ModelRef(refModel, v)
 				}
 				agents[name] = alias
 			}
@@ -380,7 +388,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	// What the mesh plugin applies to a resumed session, which keeps the agent and model it stored (the config's
 	// `default_agent` and `model` are for a new session), and where the daemon's commands to it are read.
 	env["AGENT_MESH_OC_AGENT"] = agentName
-	env["AGENT_MESH_OC_MODEL"] = model
+	env["AGENT_MESH_OC_MODEL"] = refModel
 	env["AGENT_MESH_OC_VARIANT"] = variant
 	env["AGENT_MESH_OC_SESSION"] = m.ResumeSessionId
 

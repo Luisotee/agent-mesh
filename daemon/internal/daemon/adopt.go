@@ -31,6 +31,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -136,6 +139,12 @@ func cliLabel(kind string) string {
 		return "OpenCode"
 	case agy.Kind:
 		return "Antigravity (agy)"
+	case codex.Kind:
+		return "Codex"
+	case copilot.Kind:
+		return "Copilot"
+	case cursor.Kind:
+		return "Cursor"
 	default:
 		return "Claude Code"
 	}
