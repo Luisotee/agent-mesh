@@ -3,7 +3,7 @@ package settings
 // AskerKinds are the CLIs a fresh asker may run on, in the order `roles.asker.kinds` tries them by default:
 // the free pool first, then the small plan, then the big pool. The shipped order lives in defaults/chains.json;
 // this is the fallback order for naming.
-var AskerKinds = []string{"opencode", "agy", "claude"}
+var AskerKinds = []string{"opencode", "agy", "claude", "codex", "cursor"}
 
 // UnderstandKinds are the CLIs of the `understand` asker role.
 var UnderstandKinds = []string{"agy", "claude"}

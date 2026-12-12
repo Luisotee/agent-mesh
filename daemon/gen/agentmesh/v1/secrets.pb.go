@@ -36,7 +36,7 @@ type SecretInfo struct {
 	InjectAs string `protobuf:"bytes,5,opt,name=inject_as,json=injectAs,proto3" json:"inject_as,omitempty"`
 	// The absolute paths of the programs on the home host, or on a host in run_on, that may be run with it. None: nothing may.
 	Allow []string `protobuf:"bytes,6,rep,name=allow,proto3" json:"allow,omitempty"`
-	// The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+	// The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
 	Kinds []string `protobuf:"bytes,7,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	// Where the value was imported from, and on which host.
 	Source string `protobuf:"bytes,8,opt,name=source,proto3" json:"source,omitempty"`
@@ -316,7 +316,7 @@ type ListSecretsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One secret by name; empty lists every secret the caller may see.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`): it counts only from a
+	// The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): it counts only from a
 	// paired host. An agent that calls itself is shown what its own CLI may use, whatever it asks.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,

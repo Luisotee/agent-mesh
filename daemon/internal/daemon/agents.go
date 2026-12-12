@@ -28,7 +28,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
@@ -244,7 +246,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 		cfg.ReadySettle = 1 * time.Second
 	}
 	if cfg.Adapters == nil {
-		cfg.Adapters = []adapter.Adapter{claude.New(), agy.New(), opencode.New(), copilot.New()}
+		cfg.Adapters = []adapter.Adapter{claude.New(), agy.New(), opencode.New(), copilot.New(), codex.New(), cursor.New()}
 	}
 	reg, err := adapter.NewRegistry(context.Background(), cfg.Adapters...)
 	if err != nil {
@@ -1148,6 +1150,13 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	}
 	if a.Kind == copilot.Kind {
 		for _, k := range copilotInheritedEnv {
+			if v, ok := os.LookupEnv(k); ok {
+				env[k] = v
+			}
+		}
+	}
+	if a.Kind == codex.Kind { // its state folder ($CODEX_HOME, else ~/.codex, which HOME gives) and its API-key login if the host uses one
+		for _, k := range []string{"CODEX_HOME", "OPENAI_API_KEY"} {
 			if v, ok := os.LookupEnv(k); ok {
 				env[k] = v
 			}

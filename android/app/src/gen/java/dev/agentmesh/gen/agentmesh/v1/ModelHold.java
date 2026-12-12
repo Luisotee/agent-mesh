@@ -28,7 +28,7 @@ public  final class ModelHold extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -40,7 +40,7 @@ public  final class ModelHold extends
   }
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -53,7 +53,7 @@ public  final class ModelHold extends
   }
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -67,7 +67,7 @@ public  final class ModelHold extends
   }
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -78,7 +78,7 @@ public  final class ModelHold extends
   }
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -395,7 +395,7 @@ public  final class ModelHold extends
 
     /**
      * <pre>
-     * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+     * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -407,7 +407,7 @@ public  final class ModelHold extends
     }
     /**
      * <pre>
-     * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+     * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -420,7 +420,7 @@ public  final class ModelHold extends
     }
     /**
      * <pre>
-     * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+     * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -435,7 +435,7 @@ public  final class ModelHold extends
     }
     /**
      * <pre>
-     * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+     * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -448,7 +448,7 @@ public  final class ModelHold extends
     }
     /**
      * <pre>
-     * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+     * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>

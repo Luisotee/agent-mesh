@@ -146,7 +146,7 @@ public interface HelloResponseOrBuilder extends
 
   /**
    * <pre>
-   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
    * that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
    * empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
    * offers every CLI the host has tiers for.
@@ -159,7 +159,7 @@ public interface HelloResponseOrBuilder extends
       getClisList();
   /**
    * <pre>
-   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
    * that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
    * empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
    * offers every CLI the host has tiers for.
@@ -171,7 +171,7 @@ public interface HelloResponseOrBuilder extends
   int getClisCount();
   /**
    * <pre>
-   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
    * that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
    * empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
    * offers every CLI the host has tiers for.
@@ -184,7 +184,7 @@ public interface HelloResponseOrBuilder extends
   java.lang.String getClis(int index);
   /**
    * <pre>
-   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
    * that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
    * empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
    * offers every CLI the host has tiers for.

@@ -23,7 +23,7 @@ public interface StartSetupRequestOrBuilder extends
 
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -32,7 +32,7 @@ public interface StartSetupRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>

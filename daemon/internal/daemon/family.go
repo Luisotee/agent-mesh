@@ -35,6 +35,14 @@ func modelFamily(kind, model string) string {
 		if m == "" {
 			return "copilot"
 		}
+	case "codex":
+		if m == "" {
+			return "openai"
+		}
+	case "cursor":
+		if m == "" {
+			return "cursor"
+		}
 	}
 	if m == "" {
 		return kind

@@ -58,7 +58,7 @@ class FreeLimit(val model: String, val hits: Int, val lastHitMs: Long?, val rese
 
 /** A model the host is not starting now because it hit a limit (or Claude's canary on it failed): a device may lift it early. */
 class HoldRow(
-    /** The agent kind that reported it: "claude", "agy", "opencode" or "copilot". */
+    /** The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor". */
     val kind: String,
     /** The stored key: a model id, a provider group, or "*" for every model of the kind. */
     val model: String,

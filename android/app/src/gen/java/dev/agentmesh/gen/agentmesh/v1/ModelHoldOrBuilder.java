@@ -12,7 +12,7 @@ public interface ModelHoldOrBuilder extends
 
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -21,7 +21,7 @@ public interface ModelHoldOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>

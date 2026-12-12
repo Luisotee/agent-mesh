@@ -146,7 +146,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or raw term
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
-A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified. Each worker's CLI is picked by the task and plan's quota, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified. Codex (`codex`, ChatGPT/API login) and Cursor (`cursor-agent`) adapters also exist, unverified live on a host with either CLI installed: workers, askers and reviewers on named tiers, with no quota read, no `mesh adopt` and no attachments yet. Each worker's CLI is picked by the task and plan's quota, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 
 ## Before you try it
 

@@ -160,7 +160,7 @@ public interface SecretInfoOrBuilder extends
 
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -170,7 +170,7 @@ public interface SecretInfoOrBuilder extends
       getKindsList();
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -179,7 +179,7 @@ public interface SecretInfoOrBuilder extends
   int getKindsCount();
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -189,7 +189,7 @@ public interface SecretInfoOrBuilder extends
   java.lang.String getKinds(int index);
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>

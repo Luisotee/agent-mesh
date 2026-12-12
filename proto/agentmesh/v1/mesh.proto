@@ -2476,7 +2476,7 @@ message HelloResponse {
   // The host's clock when it answered. A client measures how far its own clock is from the host's with it, to
   // judge whether an event's time is recent (the host's clock may be minutes off, WSL's often is).
   google.protobuf.Timestamp server_time = 8;
-  // The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+  // The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
   // that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
   // empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
   // offers every CLI the host has tiers for.
@@ -2723,7 +2723,7 @@ message StartRunResponse {
 
 message StartSetupRequest {
   RequestMeta meta = 1;
-  // The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+  // The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
   string kind = 2;
   // The tier it runs on; empty means `mid`.
   string tier = 3;
@@ -4224,7 +4224,7 @@ message SetReserveResponse {
 
 // One model held at a usage limit now, from what a CLI reported.
 message ModelHold {
-  // The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+  // The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
   string kind = 1;
   // The stored model key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind.
   string model = 2;
@@ -4236,7 +4236,7 @@ message ModelHold {
 
 message ClearModelHoldRequest {
   RequestMeta meta = 1;
-  // The agent kind: "claude", "agy", "opencode" or "copilot".
+  // The agent kind: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
   string kind = 2;
   // The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
   string model = 3;

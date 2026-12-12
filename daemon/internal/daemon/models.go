@@ -17,6 +17,8 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -146,7 +148,7 @@ func (d *Daemon) hasModelListingBinary(kind string) bool {
 		return err == nil && fsutil.IsExecutable(bin, st)
 	}
 	if d.rt.cfg.LookPath != nil {
-		_, ok := d.rt.cfg.LookPath(kind)
+		_, ok := d.rt.cfg.LookPath(binaryName(kind))
 		return ok
 	}
 	if testing.Testing() {
@@ -174,6 +176,10 @@ func (d *Daemon) modelKindInstalled(kind string) bool {
 		return a.ListModels != nil || (d.rt.cfg.Usage != nil && d.rt.cfg.Usage.ReadAgyModels != nil)
 	case *opencode.Adapter:
 		return a.ListModels != nil
+	case *codex.Adapter:
+		return a.ListModels != nil
+	case *cursor.Adapter:
+		return true // a listing needs only its binary, which hasModelListingBinary already sought
 	}
 	return false
 }
@@ -227,6 +233,29 @@ func (d *Daemon) listedFamilies(ctx context.Context, fresh bool) map[string][]st
 					}
 				}
 			}
+		}
+	}
+
+	// Codex and Cursor list what `mesh models` shows by running the CLI (fresh only, and only when it is
+	// installed): the ids they name, so a new or retired model is told as for the other listing CLIs.
+	for _, kind := range []string{codex.Kind, cursor.Kind} {
+		if !fresh || !d.hasModelListingBinary(kind) {
+			continue
+		}
+		ad, err := d.rt.adapters.Get(kind)
+		if err != nil {
+			continue
+		}
+		var ids []string
+		switch a := ad.(type) {
+		case *codex.Adapter:
+			ids, err = a.ListedModels(ctx, d.rt.cfg.Binaries[kind], env)
+		case *cursor.Adapter:
+			ids, err = a.ListedModels(ctx, d.rt.cfg.Binaries[kind], env)
+		}
+		if err == nil && len(ids) > 0 {
+			sort.Strings(ids)
+			out[kind] = ids
 		}
 	}
 

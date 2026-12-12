@@ -1136,7 +1136,7 @@ export const AuthorCostSummarySchema: GenMessage<AuthorCostSummary> = /*@__PURE_
  */
 export type PlanCost = Message<"agentmesh.v1.PlanCost"> & {
   /**
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    *
    * @generated from field: string plan = 1;

@@ -49,7 +49,7 @@ const (
 var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 // AgentKinds are the CLI adapters a `kinds` or `slots` value may name (design §22).
-var AgentKinds = []string{"claude", "agy", "copilot", "opencode"}
+var AgentKinds = []string{"claude", "agy", "copilot", "codex", "cursor", "opencode"}
 
 // Leaf is one setting's definition. Default is a JSON value: nil, bool, float64, string, []any or map[string]any.
 type Leaf struct {
@@ -413,6 +413,8 @@ var tierOrder = []struct{ kind, tier string }{
 	{"claude", "light"}, {"claude", "mid"}, {"claude", "strong"}, {"claude", "top"},
 	{"agy", "light"}, {"agy", "mid"}, {"agy", "strong"},
 	{"copilot", "light"}, {"copilot", "mid"}, {"copilot", "strong"},
+	{"codex", "light"}, {"codex", "mid"}, {"codex", "strong"},
+	{"cursor", "light"}, {"cursor", "mid"}, {"cursor", "strong"},
 	{"opencode", "light"}, {"opencode", "mid"}, {"opencode", "strong"},
 }
 
@@ -443,7 +445,7 @@ var (
 var sizes = []string{"trivial", "small", "large"}
 
 // tierKindNames are the CLIs' names as a label spells them.
-var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "opencode": "OpenCode"}
+var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode"}
 
 // DefaultLeaves is the host's table. An app's own rows (`app.*`) are appended here.
 func DefaultLeaves() []Leaf {

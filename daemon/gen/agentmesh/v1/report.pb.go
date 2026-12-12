@@ -1980,7 +1980,7 @@ func (x *AuthorCostSummary) GetByRoot() int64 {
 // PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
 type PlanCost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+	// "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
 	// worker running a Go model counts under opencode-go: that plan bills it.
 	Plan string `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
 	// The plan's name for a person ("Claude", "OpenCode Go").

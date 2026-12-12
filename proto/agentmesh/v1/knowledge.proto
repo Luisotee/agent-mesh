@@ -67,7 +67,7 @@ message KnowledgeHost {
   string notes = 7;
   // The name of the secret that holds the host's ssh key. Set by the secrets feature; empty until then.
   string ssh_secret = 8;
-  // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+  // The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
   repeated string kinds = 9;
   google.protobuf.Timestamp updated_at = 10;
   // The projects deployed on the host.
@@ -130,7 +130,7 @@ message KnowledgeStatusResponse {
 message ListKnowledgeRequest {
   // One host or note by name: its entry only. Empty lists everything the caller may see.
   string name = 1;
-  // Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+  // Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
   // gets its own kind applied whatever it asks.
   string kind = 2;
 }
@@ -159,7 +159,7 @@ message SetKnowledgeHostRequest {
   repeated KnowledgeService services = 7;
   // Free Markdown notes about the host.
   string notes = 8;
-  // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+  // The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
   repeated string kinds = 9;
   // The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
   repeated KnowledgeProject projects = 10;

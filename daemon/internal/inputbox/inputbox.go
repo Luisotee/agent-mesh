@@ -121,6 +121,10 @@ var (
 	// it); its placeholder is dim. As `bin/mesh` drew it: not checked on a live Copilot (this account's is blocked).
 	Copilot = Profile{Ghost: GhostDim, Gutter: true,
 		Placeholder: regexp.MustCompile(`^Type @ to mention files, / for commands$`)}
+	// Codex and Cursor: a rules box like Claude's, its placeholder dim or grey. Not verified live; a profile
+	// that matches nothing reads NoBox, which fails open (no doorbell is ever held by a box it cannot see).
+	Codex  = Profile{Ghost: GhostDim | GhostGrey}
+	Cursor = Profile{Ghost: GhostDim | GhostGrey}
 )
 
 var (

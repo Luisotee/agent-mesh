@@ -528,7 +528,7 @@ public  final class SetKnowledgeHostRequest extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> kinds_;
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -540,7 +540,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -552,7 +552,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -565,7 +565,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -587,7 +587,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -602,7 +602,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -616,7 +616,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -630,7 +630,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -640,7 +640,7 @@ public  final class SetKnowledgeHostRequest extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1476,7 +1476,7 @@ public  final class SetKnowledgeHostRequest extends
 
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1490,7 +1490,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1502,7 +1502,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1515,7 +1515,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1529,7 +1529,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1545,7 +1545,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1560,7 +1560,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1575,7 +1575,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -1588,7 +1588,7 @@ public  final class SetKnowledgeHostRequest extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 9 [json_name = "kinds"];</code>

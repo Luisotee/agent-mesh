@@ -196,7 +196,7 @@ type GetGuidanceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The folder of the session (a worktree resolves to its repo). Empty: an agent's own worktree.
 	Dir string `protobuf:"bytes,1,opt,name=dir,proto3" json:"dir,omitempty"`
-	// The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`), for a hook of the user's own session.
+	// The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`, `codex`, `cursor`), for a hook of the user's own session.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The session's model (`claude-opus-5-5`, `opencode/...`), for a hook of the user's own session: a free model gets
 	// only the `all` scope.

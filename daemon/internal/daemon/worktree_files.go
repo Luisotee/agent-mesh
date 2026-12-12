@@ -301,8 +301,12 @@ func fencedDirsFor(kind string) []string {
 		return []string{".opencode"}
 	case agy.Kind:
 		return agyFencedDirs
+	case "codex":
+		return []string{".codex/skills", ".agents/skills"}
+	case "cursor":
+		return []string{".muse/skills", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode"}, agyFencedDirs...)
+		return append([]string{".opencode", ".codex/skills", ".muse/skills"}, agyFencedDirs...)
 	default:
 		return nil
 	}
@@ -466,12 +470,12 @@ func daemonIgnores(ignorePath, pattern string) bool {
 // maxAgySkillFile bounds one file copied into `.agents/skills/<name>/`.
 const maxAgySkillFile = 1 << 20
 
-// agySkillFiles returns the plugin skills to write into an agy agent's mesh worktree (`.agents/skills/<name>/...`,
+// agySkillFiles returns the plugin skills to write into an agy, Codex or Cursor agent's mesh worktree (`.agents/skills/<name>/...`,
 // git-excluded via self-ignoring `.gitignore` files), after pruning any stale daemon-written skill folders. Only runs
 // in a linked mesh worktree (`inMeshWorktree`), never in the user's main checkout. Checked live on agy 1.5.27: real
 // git-ignored directories under `.agents/skills/` load while symlinks and `.agents/skills.json` do not.
 func (d *Daemon) agySkillFiles(ctx context.Context, a *v1.Agent) []*adapterv1.WorktreeFile {
-	if a.Kind != agy.Kind || !inMeshWorktree(a) {
+	if (a.Kind != agy.Kind && a.Kind != "codex" && a.Kind != "cursor") || !inMeshWorktree(a) {
 		return nil
 	}
 	realWT, err := evalExisting(a.Worktree)
@@ -763,7 +767,7 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 	}
 	// Remove our own daemon-written agy guidance/skills before checking fenced dirs so a reopen or a second peer asker
 	// never quarantines the daemon's own files as if they were the repo's.
-	if kind == agy.Kind || kind == "all" {
+	if kind == agy.Kind || kind == "codex" || kind == "cursor" || kind == "all" {
 		clearAgyGuidanceFile(worktree, realWT)
 		clearAgyDaemonSkills(worktree, realWT, nil)
 	}

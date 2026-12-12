@@ -280,7 +280,7 @@ type HelloResponse struct {
 	// The host's clock when it answered. A client measures how far its own clock is from the host's with it, to
 	// judge whether an event's time is recent (the host's clock may be minutes off, WSL's often is).
 	ServerTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
-	// The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+	// The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
 	// that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
 	// empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
 	// offers every CLI the host has tiers for.
@@ -2115,7 +2115,7 @@ func (x *StartRunResponse) GetModelNotice() string {
 type StartSetupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+	// The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The tier it runs on; empty means `mid`.
 	Tier          string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
@@ -12698,7 +12698,7 @@ func (x *SetReserveResponse) GetSummary() string {
 // One model held at a usage limit now, from what a CLI reported.
 type ModelHold struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+	// The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The stored model key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind.
 	Model string `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
@@ -12771,7 +12771,7 @@ func (x *ModelHold) GetAbout() string {
 type ClearModelHoldRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The agent kind: "claude", "agy", "opencode" or "copilot".
+	// The agent kind: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
 	Model         string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`

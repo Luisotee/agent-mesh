@@ -290,7 +290,7 @@ message AuthorCostSummary {
 
 // PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
 message PlanCost {
-  // "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+  // "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
   // worker running a Go model counts under opencode-go: that plan bills it.
   string plan = 1;
   // The plan's name for a person ("Claude", "OpenCode Go").

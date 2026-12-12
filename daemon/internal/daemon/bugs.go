@@ -355,7 +355,7 @@ func (d *Daemon) newBugScrub(ctx context.Context, fetchLogin bool) *bugScrub {
 			return
 		}
 		switch strings.ToLower(n) {
-		case "agent-mesh", "mesh", "meshd", "claude", "agy", "opencode", "copilot", "root", "worker", "reviewer", "asker":
+		case "agent-mesh", "mesh", "meshd", "claude", "agy", "opencode", "copilot", "codex", "cursor", "root", "worker", "reviewer", "asker":
 			return // the project's own words
 		}
 		s.pairs = append(s.pairs, bugReplace{from: n, to: to, word: regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(n) + `\b`), kind: kind})

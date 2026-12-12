@@ -1,0 +1,286 @@
+// Package codex is the adapter for the OpenAI Codex CLI (`codex`). Codex reads hooks from a project's
+// `.codex/hooks.json` (runnable after trust, which the launch bypass flag grants), so every agent gets the mesh's
+// hooks written into its own worktree. Codex chooses its session id (it cannot be pinned at launch), so the id is
+// captured from the SessionStart hook; a reopen resumes it with `codex resume <id>`. Not verified live: neither
+// CLI was installed on the host this was written on, so the flag and payload shapes come from OpenAI's docs.
+package codex
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
+)
+
+// Kind is the adapter's kind.
+const Kind = "codex"
+
+// VerifiedVersions are the Codex CLI versions the adapter was checked against. None: it was written from the
+// docs and peer CLIs' handling, never run live (no `codex` on the writing host).
+var VerifiedVersions = []string{}
+
+// HookTimeout is the seconds Codex gives each hook.
+const HookTimeout = 10
+
+var hookEvents = []struct {
+	name    string
+	matcher string
+}{
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""},
+}
+
+// GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).
+const GuidanceTimeout = 15
+
+// guidanceCmd is the `mesh guidance-hook codex` command a SessionStart runs beside the mesh hook, putting the
+// user's guidance into the session's context (derived from the hook argv's mesh binary and state dir).
+func guidanceCmd(hookArgv []string) string {
+	if len(hookArgv) == 0 {
+		return ""
+	}
+	argv := []string{hookArgv[0], "guidance-hook", Kind}
+	for i, a := range hookArgv {
+		if a == "--state" && i+1 < len(hookArgv) {
+			argv = append(argv, "--state", hookArgv[i+1])
+		}
+	}
+	return adapter.CommandLine(argv...)
+}
+
+// HooksJSON is the `.codex/hooks.json` a launch writes: every event runs the mesh hook named for the event, and
+// SessionStart also runs the guidance hook.
+func HooksJSON(hookArgv []string) ([]byte, error) {
+	hooks := map[string]any{}
+	for _, ev := range hookEvents {
+		cmd := adapter.CommandLine(append(append([]string{}, hookArgv...), ev.name)...)
+		entries := []map[string]any{{"type": "command", "command": cmd, "timeout": HookTimeout}}
+		if ev.name == "SessionStart" {
+			if g := guidanceCmd(hookArgv); g != "" {
+				entries = append(entries, map[string]any{"type": "command", "command": g, "timeout": GuidanceTimeout})
+			}
+		}
+		group := map[string]any{"hooks": entries}
+		if ev.matcher != "" {
+			group["matcher"] = ev.matcher
+		}
+		hooks[ev.name] = []any{group}
+	}
+	b, err := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// Adapter is the Codex CLI adapter.
+type Adapter struct {
+	adapterv1connect.UnimplementedCliAdapterServiceHandler
+	// ListModels, when set, overrides `codex debug models` in tests (see models.go).
+	ListModels func(ctx context.Context, binary string, env map[string]string) ([]string, error)
+}
+
+func New() *Adapter { return &Adapter{} }
+
+var _ adapter.Adapter = (*Adapter)(nil)
+
+func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
+	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Codex",
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", capTranscript}}), nil
+}
+
+// LookupSession returns empty: the session id comes from the SessionStart hook (Codex picks it).
+func (a *Adapter) LookupSession(context.Context, *connect.Request[adapterv1.LookupSessionRequest]) (*connect.Response[adapterv1.LookupSessionResponse], error) {
+	return connect.NewResponse(&adapterv1.LookupSessionResponse{}), nil
+}
+
+// DescribeModel returns empty: a Codex model id does not encode its reasoning effort (it is a launch flag).
+func (a *Adapter) DescribeModel(context.Context, *connect.Request[adapterv1.DescribeModelRequest]) (*connect.Response[adapterv1.DescribeModelResponse], error) {
+	return connect.NewResponse(&adapterv1.DescribeModelResponse{}), nil
+}
+
+func modelArgs(model, effort string) []string {
+	var args []string
+	if model != "" && model != "auto" { // "auto" is the chains' word for the CLI's own default model
+		args = append(args, "--model", model)
+	}
+	if effort != "" {
+		args = append(args, "-c", "model_reasoning_effort="+jsonString(effort))
+	}
+	return args
+}
+
+func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// PlanLaunch builds the command. A reopen is `codex resume <id>`; a first launch is a bare `codex` (it picks the
+// session id, which its SessionStart hook then reports). A read-only or planning agent runs in the read-only
+// sandbox; skipping permissions bypasses approvals and the sandbox outright. The project hooks need trust:
+// `--dangerously-bypass-hook-trust` grants it for this launch (it also trusts the user's own hooks, as the mesh's
+// own must run anyway).
+func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.PlanLaunchRequest]) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
+	m := req.Msg
+	bin := m.Binary
+	if bin == "" {
+		bin = "codex"
+	}
+	env := map[string]string{}
+	for k, v := range m.Env {
+		env[k] = v
+	}
+	flags := modelArgs(m.Model, m.Effort)
+	deny := adapter.ReadOnly(m.Role) || m.DenyEdits || m.PlanMode
+	switch {
+	case m.SkipPermissions:
+		flags = append(flags, "--dangerously-bypass-approvals-and-sandbox")
+	case deny:
+		flags = append(flags, "--sandbox", "read-only")
+	}
+	if m.Standalone {
+		if m.ResumeSessionId == "" {
+			return nil, errors.New("standalone launch requires resume_session_id")
+		}
+		argv := append([]string{bin, "resume", m.ResumeSessionId}, append(flags, m.ExtraArgs...)...)
+		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId}), nil
+	}
+	var argv []string
+	if m.ResumeSessionId != "" {
+		argv = append(argv, bin, "resume", m.ResumeSessionId)
+	} else {
+		argv = append(argv, bin)
+	}
+	argv = append(argv, flags...)
+	argv = append(argv, "--dangerously-bypass-hook-trust")
+	argv = append(argv, m.ExtraArgs...)
+	var files []*adapterv1.WorktreeFile
+	if len(m.HookArgv) > 0 {
+		content, err := HooksJSON(m.HookArgv)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, &adapterv1.WorktreeFile{Path: ".codex/hooks.json", Content: content, Mode: 0o600,
+			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
+	}
+	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
+		// A PR head's project config may start MCP servers and define more hooks: blank it when it has one. The
+		// mesh's hooks above are written after fencing, so they stay.
+		if nf := adapter.NeutralFile(m.Cwd, ".codex/config.toml", ""); nf != nil {
+			files = append(files, nf)
+		}
+	}
+	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, WorktreeFiles: files}), nil
+}
+
+// payload is the part of a Codex hook's stdin the adapter reads (Codex mirrors Claude Code's field names, with
+// `conversation_id` where Claude has `session_id` in some versions).
+type payload struct {
+	SessionID     string `json:"session_id"`
+	Conversation  string `json:"conversation_id"`
+	HookEventName string `json:"hook_event_name"`
+	EventName     string `json:"event_name"`
+	Source        string `json:"source"`
+	Prompt        string `json:"prompt"`
+	ToolName      string `json:"tool_name"`
+	Message       string `json:"message"`
+	Model         string `json:"model"`
+}
+
+func (p payload) id() string {
+	if p.SessionID != "" {
+		return p.SessionID
+	}
+	return p.Conversation
+}
+
+func (p payload) event(fallback string) string {
+	if p.HookEventName != "" {
+		return p.HookEventName
+	}
+	if p.EventName != "" {
+		return p.EventName
+	}
+	return fallback
+}
+
+// MeshPromptPrefix starts every doorbell the daemon types.
+const MeshPromptPrefix = "📬 [mesh]"
+
+// DecodeHook turns a Codex hook payload into neutral events.
+func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
+	m := req.Msg
+	out := &adapterv1.DecodeHookResponse{}
+	emit := func(ev *adapterv1.AgentEvent) {
+		ev.Time = m.FiredAt
+		out.Events = append(out.Events, ev)
+	}
+	var p payload
+	if err := json.Unmarshal(m.Payload, &p); err != nil {
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
+		return connect.NewResponse(out), nil
+	}
+	name := p.event(m.EventName)
+	if m.SessionId != "" && p.id() != "" && p.id() != m.SessionId && name != "SessionStart" {
+		return connect.NewResponse(out), nil
+	}
+	switch name {
+	case "SessionStart":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionStarted{SessionStarted: &adapterv1.SessionStarted{
+			SessionId: p.id(), Source: p.Source, Model: p.Model}}})
+	case "UserPromptSubmit":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnStarted{TurnStarted: &adapterv1.TurnStarted{
+			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix)}}})
+	case "PreToolUse", "PostToolUse":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: p.ToolName}}})
+	case "Notification":
+		lower := strings.ToLower(p.Message)
+		if strings.Contains(lower, "approv") || strings.Contains(lower, "permission") || strings.Contains(lower, "question") {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: p.Message}}})
+		}
+	case "Stop":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
+	case "SessionEnd":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionEnded{SessionEnded: &adapterv1.SessionEnded{}}})
+	}
+	return connect.NewResponse(out), nil
+}
+
+// ReadInputBox reads the input box from a repaint (Codex's prompt box, like Claude's rules box; unverified live).
+func (a *Adapter) ReadInputBox(_ context.Context, req *connect.Request[adapterv1.ReadInputBoxRequest]) (*connect.Response[adapterv1.ReadInputBoxResponse], error) {
+	return connect.NewResponse(adapter.ReadInputBox(req.Msg, inputbox.Codex)), nil
+}
+
+// Home is Codex's state folder: $CODEX_HOME, else ~/.codex.
+func Home(env map[string]string) string {
+	if h := env["CODEX_HOME"]; h != "" {
+		return h
+	}
+	home := env["HOME"]
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	return filepath.Join(home, ".codex")
+}
+
+// SessionFile finds a session's rollout file under $CODEX_HOME/sessions (rollout-<timestamp>-<session id>.jsonl).
+func SessionFile(env map[string]string, sessionID string) string {
+	if sessionID == "" || strings.ContainsAny(sessionID, `/\`) {
+		return ""
+	}
+	root := filepath.Join(Home(env), "sessions")
+	var found string
+	_ = filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(path, "-"+sessionID+".jsonl") && strings.HasPrefix(filepath.Base(path), "rollout-") {
+			found = path
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
+}

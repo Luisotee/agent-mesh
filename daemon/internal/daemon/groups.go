@@ -133,7 +133,7 @@ func (d *Daemon) groupLaunch(r store.Reader, m *v1.SpawnAgentRequest, kind strin
 	}
 	m.Repo = d.groupDir(m.Group)
 	switch kind {
-	case "claude", "agy", "copilot":
+	case "claude", "agy", "copilot", "codex":
 		for _, mem := range members {
 			args = append(args, "--add-dir", mem)
 		}

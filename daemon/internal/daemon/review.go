@@ -12,7 +12,9 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -740,7 +742,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				} else {
 					add(p)
 				}
-			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
+			case k == opencode.Kind || k == copilot.Kind || k == codex.Kind || k == cursor.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")
@@ -787,7 +789,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				notes = append(notes, whyOff+": not asked again")
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
-			case k == opencode.Kind || k == copilot.Kind || k == "agy" || k == "claude":
+			case k == opencode.Kind || k == copilot.Kind || k == codex.Kind || k == cursor.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")

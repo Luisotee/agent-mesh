@@ -32,7 +32,7 @@ public interface ListKnowledgeRequestOrBuilder extends
 
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -42,7 +42,7 @@ public interface ListKnowledgeRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *

@@ -139,7 +139,7 @@ public interface SetKnowledgeHostRequestOrBuilder extends
 
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -149,7 +149,7 @@ public interface SetKnowledgeHostRequestOrBuilder extends
       getKindsList();
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -158,7 +158,7 @@ public interface SetKnowledgeHostRequestOrBuilder extends
   int getKindsCount();
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>
@@ -168,7 +168,7 @@ public interface SetKnowledgeHostRequestOrBuilder extends
   java.lang.String getKinds(int index);
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 9 [json_name = "kinds"];</code>

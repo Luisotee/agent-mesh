@@ -12,7 +12,7 @@ public interface PlanCostOrBuilder extends
 
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -22,7 +22,7 @@ public interface PlanCostOrBuilder extends
   java.lang.String getPlan();
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *

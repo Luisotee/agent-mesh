@@ -1,9 +1,9 @@
 /** The CLIs a host runs agents on, and how the app names them. */
 
 /** The CLI kinds in the usual order, then any other a host defines. */
-const ORDER = ['claude', 'agy', 'opencode', 'copilot']
+const ORDER = ['claude', 'agy', 'opencode', 'copilot', 'codex', 'cursor']
 
-const NAMES: Record<string, string> = { claude: 'Claude', agy: 'agy', opencode: 'OpenCode', copilot: 'Copilot' }
+const NAMES: Record<string, string> = { claude: 'Claude', agy: 'agy', opencode: 'OpenCode', copilot: 'Copilot', codex: 'Codex', cursor: 'Cursor' }
 
 /** The name a CLI is shown by ("Claude", "agy"); an unknown kind as it is. */
 export const cliName = (kind: string): string => NAMES[kind] ?? kind

@@ -31,7 +31,7 @@ public  final class PlanCost extends
   private java.lang.String plan_;
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -44,7 +44,7 @@ public  final class PlanCost extends
   }
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -58,7 +58,7 @@ public  final class PlanCost extends
   }
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -73,7 +73,7 @@ public  final class PlanCost extends
   }
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -85,7 +85,7 @@ public  final class PlanCost extends
   }
   /**
    * <pre>
-   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+   * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
    * worker running a Go model counts under opencode-go: that plan bills it.
    * </pre>
    *
@@ -756,7 +756,7 @@ public  final class PlanCost extends
 
     /**
      * <pre>
-     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
      * worker running a Go model counts under opencode-go: that plan bills it.
      * </pre>
      *
@@ -769,7 +769,7 @@ public  final class PlanCost extends
     }
     /**
      * <pre>
-     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
      * worker running a Go model counts under opencode-go: that plan bills it.
      * </pre>
      *
@@ -783,7 +783,7 @@ public  final class PlanCost extends
     }
     /**
      * <pre>
-     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
      * worker running a Go model counts under opencode-go: that plan bills it.
      * </pre>
      *
@@ -799,7 +799,7 @@ public  final class PlanCost extends
     }
     /**
      * <pre>
-     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
      * worker running a Go model counts under opencode-go: that plan bills it.
      * </pre>
      *
@@ -813,7 +813,7 @@ public  final class PlanCost extends
     }
     /**
      * <pre>
-     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+     * "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
      * worker running a Go model counts under opencode-go: that plan bills it.
      * </pre>
      *
