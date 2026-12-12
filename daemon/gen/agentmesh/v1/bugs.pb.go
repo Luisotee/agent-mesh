@@ -221,7 +221,8 @@ type ReportBugRequest struct {
 	What string `protobuf:"bytes,5,opt,name=what,proto3" json:"what,omitempty"`
 	// The steps that lead to it (cut to 1000 characters).
 	Steps string `protobuf:"bytes,6,opt,name=steps,proto3" json:"steps,omitempty"`
-	// Comment on this issue of the tracker instead of looking for a match by signature.
+	// Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+	// kind (its body carries the other kind's signature) is refused.
 	Issue int32 `protobuf:"varint,7,opt,name=issue,proto3" json:"issue,omitempty"`
 	// Return the text that would be posted and post nothing.
 	DryRun        bool `protobuf:"varint,8,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
@@ -516,7 +517,8 @@ type RequestFeatureRequest struct {
 	Missing string `protobuf:"bytes,5,opt,name=missing,proto3" json:"missing,omitempty"`
 	// What the agent did instead (cut to 1000 characters).
 	Workaround string `protobuf:"bytes,6,opt,name=workaround,proto3" json:"workaround,omitempty"`
-	// Comment on this issue of the tracker instead of looking for a match by signature.
+	// Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+	// kind (its body carries the other kind's signature) is refused.
 	Issue int32 `protobuf:"varint,7,opt,name=issue,proto3" json:"issue,omitempty"`
 	// Return the text that would be posted and post nothing.
 	DryRun        bool `protobuf:"varint,8,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`

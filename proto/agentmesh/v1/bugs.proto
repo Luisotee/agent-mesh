@@ -45,7 +45,8 @@ message ReportBugRequest {
   string what = 5;
   // The steps that lead to it (cut to 1000 characters).
   string steps = 6;
-  // Comment on this issue of the tracker instead of looking for a match by signature.
+  // Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+  // kind (its body carries the other kind's signature) is refused.
   int32 issue = 7;
   // Return the text that would be posted and post nothing.
   bool dry_run = 8;
@@ -89,7 +90,8 @@ message RequestFeatureRequest {
   string missing = 5;
   // What the agent did instead (cut to 1000 characters).
   string workaround = 6;
-  // Comment on this issue of the tracker instead of looking for a match by signature.
+  // Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+  // kind (its body carries the other kind's signature) is refused.
   int32 issue = 7;
   // Return the text that would be posted and post nothing.
   bool dry_run = 8;

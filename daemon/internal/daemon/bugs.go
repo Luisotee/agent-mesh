@@ -37,11 +37,12 @@ import (
 
 const (
 	bugRepo         = "Luisotee/agent-mesh"
-	bugMaxNew       = 15                 // new issues per host per rolling day
-	bugMaxComments  = 40                 // comments per host per rolling day
-	bugDay          = 24 * time.Hour     // the window of the two limits
-	bugSigWindow    = 7 * 24 * time.Hour // one post per signature per host in this time
-	bugErrorMax     = 1500               // characters of each agent-written field
+	bugMarker       = "mesh-bug-signature" // the dedupe line of a filed bug report
+	bugMaxNew       = 15                   // new issues per host per rolling day
+	bugMaxComments  = 40                   // comments per host per rolling day
+	bugDay          = 24 * time.Hour       // the window of the two limits
+	bugSigWindow    = 7 * 24 * time.Hour   // one post per signature per host in this time
+	bugErrorMax     = 1500                 // characters of each agent-written field
 	bugFieldMax     = 1000
 	bugTitleMax     = 100
 	bugQueryMax     = 200
@@ -897,7 +898,7 @@ func (d *Daemon) bugBuild(ctx context.Context, s *bugScrub, req *v1.ReportBugReq
 		fmt.Fprintf(&b, "\n**Steps**\n\n%s\n", steps)
 	}
 	fmt.Fprintf(&b, "\n**Where**\n\n%s\n", d.bugWhere(ctx, caller))
-	fmt.Fprintf(&b, "\nmesh-bug-signature: %s\n", sig)
+	fmt.Fprintf(&b, "\n"+bugMarker+": %s\n", sig)
 	t := bugText{body: b.String()}
 	if !comment {
 		t.title = "[auto] " + req.Part + ": " + f.titleCore
@@ -912,6 +913,7 @@ type ghIssue struct {
 	State    string    `json:"state"`
 	ClosedAt string    `json:"closed_at"`
 	HTMLURL  string    `json:"html_url"`
+	Body     string    `json:"body"`
 	Labels   []ghLabel `json:"labels"`
 }
 
@@ -993,8 +995,9 @@ func (d *Daemon) SearchBugs(ctx context.Context, req *connect.Request[v1.SearchB
 }
 
 // bugIssue resolves a named issue of the project's tracker. It has to be an open issue, not a pull request nor a
-// locked thread; why is the message for the agent when it cannot be posted to.
-func (d *Daemon) bugIssue(ctx context.Context, scrub *bugScrub, number int) (ghIssue, string) {
+// locked thread, of this kind: one whose body carries otherMarker was filed as the other kind (kind says which) and is
+// refused, since the two kinds never answer each other. why is the message for the agent when it cannot be posted to.
+func (d *Daemon) bugIssue(ctx context.Context, scrub *bugScrub, number int, kind, otherMarker, otherCmd string) (ghIssue, string) {
 	out, why := d.bugGH(ctx, scrub, "-X", "GET", fmt.Sprintf("repos/%s/issues/%d", bugRepo, number))
 	if why != "" {
 		return ghIssue{}, why
@@ -1012,6 +1015,9 @@ func (d *Daemon) bugIssue(ctx context.Context, scrub *bugScrub, number int) (ghI
 	}
 	if it.State != "open" {
 		return ghIssue{}, fmt.Sprintf("#%d is not an open issue: comment on an open issue", number)
+	}
+	if strings.Contains(strings.ToLower(it.Body), otherMarker) {
+		return ghIssue{}, fmt.Sprintf("#%d is %s: use `%s --issue %d`, or search the tracker", number, kind, otherCmd, number)
 	}
 	return it.ghIssue, ""
 }
@@ -1143,12 +1149,12 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	var target ghIssue
 	if m.Issue > 0 {
 		var why string
-		if target, why = d.bugIssue(ctx, scrub, int(m.Issue)); why != "" {
+		if target, why = d.bugIssue(ctx, scrub, int(m.Issue), "a feature request", featureMarker, "mesh feature request"); why != "" {
 			return skip(why)
 		}
 	} else {
 		var why string
-		if target, why = d.bugSignatureMatch(ctx, scrub, "mesh-bug-signature", sig); why != "" {
+		if target, why = d.bugSignatureMatch(ctx, scrub, bugMarker, sig); why != "" {
 			return skip(why)
 		}
 		if target.Number != 0 && target.State != "open" && !d.bugBuildNewer(target.ClosedAt) {

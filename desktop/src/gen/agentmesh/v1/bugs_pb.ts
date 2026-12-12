@@ -154,7 +154,8 @@ export type ReportBugRequest = Message<"agentmesh.v1.ReportBugRequest"> & {
   steps: string;
 
   /**
-   * Comment on this issue of the tracker instead of looking for a match by signature.
+   * Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+   * kind (its body carries the other kind's signature) is refused.
    *
    * @generated from field: int32 issue = 7;
    */
@@ -316,7 +317,8 @@ export type RequestFeatureRequest = Message<"agentmesh.v1.RequestFeatureRequest"
   workaround: string;
 
   /**
-   * Comment on this issue of the tracker instead of looking for a match by signature.
+   * Comment on this issue of the tracker instead of looking for a match by signature; an issue filed as the other
+   * kind (its body carries the other kind's signature) is refused.
    *
    * @generated from field: int32 issue = 7;
    */

@@ -22,7 +22,8 @@ import (
 // trail of its own, so a feature is never answered with a bug's issue or the other way around.
 
 const (
-	// featureMarker is the dedupe line of a feature request: the search looks for it and nothing else.
+	// featureMarker is the dedupe line of a filed feature request: the signature match looks for it, and `bugIssue`
+	// refuses an issue that carries it when the post was meant as a bug report.
 	featureMarker = "mesh-feature-signature"
 	// featureLabel is the repo's own feature label (`.github/ISSUE_TEMPLATE/feature.md`).
 	featureLabel = "enhancement"
@@ -134,8 +135,7 @@ func (d *Daemon) RequestFeature(ctx context.Context, req *connect.Request[v1.Req
 		return nil, invalid("--issue is an issue number")
 	}
 	// A request of the reporter itself would loop: a failing `mesh feature request` or `mesh bug report` is not asked for.
-	if c := strings.Fields(strings.ToLower(m.Command)); len(c) > 0 && isReportCommand(c[0]) ||
-		len(c) > 1 && c[0] == "mesh" && isReportCommand(c[1]) {
+	if isReportCommand(strings.Fields(strings.ToLower(m.Command))) {
 		return skip("a failing `mesh feature request` or `mesh bug report` is not asked for")
 	}
 	actor := auth.ActorFrom(ctx)
@@ -186,7 +186,7 @@ func (d *Daemon) RequestFeature(ctx context.Context, req *connect.Request[v1.Req
 	var target ghIssue
 	if m.Issue > 0 {
 		var why string
-		if target, why = d.bugIssue(ctx, scrub, int(m.Issue)); why != "" {
+		if target, why = d.bugIssue(ctx, scrub, int(m.Issue), "a bug report", bugMarker, "mesh bug report"); why != "" {
 			return skip(why)
 		}
 	} else {
@@ -272,9 +272,22 @@ func (d *Daemon) RequestFeature(ctx context.Context, req *connect.Request[v1.Req
 	return post(action, labelWhy, comment, number, url)
 }
 
-// isReportCommand reports a `mesh` subcommand of the reporting pair itself (`bug report`, `feature-request`, …).
-func isReportCommand(word string) bool {
-	return word == "bug" || strings.HasPrefix(word, "bug-") || word == "feature" || strings.HasPrefix(word, "feature-")
+// isReportCommand reports a call to the reporting pair itself (`bug report`, `feature-request`, `mesh bug-report`, …),
+// which would loop; a search is not one of them.
+func isReportCommand(words []string) bool {
+	if len(words) > 0 && words[0] == "mesh" {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return false
+	}
+	if words[0] == "bug-report" || words[0] == "feature-request" {
+		return true
+	}
+	if len(words) < 2 {
+		return false
+	}
+	return words[0] == "bug" && words[1] == "report" || words[0] == "feature" && words[1] == "request"
 }
 
 // ghHasLabel reports whether GitHub returned the label on the issue it created.
