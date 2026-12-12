@@ -89,7 +89,9 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		}
 		return v1.CliLogin_CLI_LOGIN_OUT
 	case "codex":
-		if os.Getenv("OPENAI_API_KEY") != "" || d.usageEnv("OPENAI_API_KEY") != "" {
+		// d.usageEnv alone: the daemon's config may mask the key with an empty value for the agents it starts,
+		// and a picker must not offer codex as logged in when the codex it would run has no key.
+		if d.usageEnv("OPENAI_API_KEY") != "" {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
 		auth := filepath.Join(codex.Home(d.cliBaseEnv()), "auth.json")
