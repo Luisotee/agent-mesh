@@ -184,10 +184,10 @@ class AgentChatScreenTest {
         val rt = host(lead, worker)
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-quality").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("mode-quality").performScrollTo().performClick()
-        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "quality" } }
-        assertEquals(Triple("quality", "r1", ""), api.modeCalls.single { it.first == "quality" })
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-budget").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("mode-budget").performScrollTo().performClick()
+        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "budget" } }
+        assertEquals(Triple("budget", "r1", ""), api.modeCalls.single { it.first == "budget" })
         // The run's own pick says so, and offers to follow the project again.
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-inherit").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("mode-inherit").performScrollTo().performClick()
@@ -196,8 +196,8 @@ class AgentChatScreenTest {
         // The project's default is a pick of its own: it names the repo, not the run.
         compose.onNodeWithTag("project-mode").performScrollTo().performClick()
         compose.onNodeWithTag("project-mode-budget").performClick()
-        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "budget" } }
-        assertEquals("", api.modeCalls.single { it.first == "budget" }.second)
+        compose.waitUntil(5_000) { api.modeCalls.lastOrNull { it.first == "budget" }?.second == "" }
+        assertEquals("", api.modeCalls.last { it.first == "budget" }.second)
     }
 
     @Test fun `a read-only device sees the run's mode and cannot change it`() {
@@ -205,8 +205,8 @@ class AgentChatScreenTest {
         val rt = host(lead, worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-quality").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("mode-quality").performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-budget").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("mode-budget").performScrollTo().assertIsNotEnabled()
     }
 
     @Test fun `a read-only device sees the details and none of the actions`() {
@@ -427,20 +427,20 @@ class AgentChatScreenTest {
         compose.onAllNodesWithTag("stop").assertCountEquals(0)
     }
 
-    @Test fun `while the agent works typing offers Send now beside Queue, which sends ahead of the turn`() {
+    @Test fun `while the agent works the send button sends now for a listed CLI, and Later queues`() {
         fresh()
         val rt = host(lead, worker)
         show(rt)
-        compose.onAllNodesWithTag("send-now").assertCountEquals(0) // nothing written
+        compose.onAllNodesWithTag("queue").assertCountEquals(0) // nothing written
         compose.onNodeWithTag("prompt").performTextInput("urgent")
-        compose.onNodeWithTag("send-now").assertIsDisplayed()
-        compose.onNodeWithTag("send-now").performClick()
+        // claude is in the host's send-now list by default: the button sends now, Later queues.
+        compose.onNodeWithTag("queue").assertIsDisplayed()
+        compose.onNodeWithTag("send").performClick()
         compose.waitUntil(5_000) { api.sentNow.isNotEmpty() }
         assertEquals(listOf("urgent"), api.sentNow.toList())
-        // Queue is the plain call.
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("stop").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("prompt").performTextInput("later")
-        compose.onNodeWithTag("send").performClick()
+        compose.onNodeWithTag("queue").performClick()
         compose.waitUntil(5_000) { api.prompts.size == 2 }
         assertEquals(listOf("urgent"), api.sentNow.toList())
     }
@@ -465,7 +465,7 @@ class AgentChatScreenTest {
         val rt = host(lead, worker.toBuilder().setKind("opencode").build())
         show(rt)
         compose.onAllNodesWithTag("stop").assertCountEquals(0)
-        compose.onNodeWithTag("send").assertIsNotEnabled()
+        compose.onAllNodesWithTag("send").assertCountEquals(0) // an empty box: Send only appears with text
     }
 
     @Test fun `a prompt the host queues shows under the conversation, can be taken back to edit or dropped`() {
@@ -474,7 +474,7 @@ class AgentChatScreenTest {
         val rt = host(lead, worker)
         show(rt)
         compose.onNodeWithTag("prompt").performTextInput("also fix the readme")
-        compose.onNodeWithTag("send").performClick()
+        compose.onNodeWithTag("queue").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("queued-q1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sent when it finishes its turn").assertIsDisplayed()
         // Sent: the box is empty.
@@ -920,7 +920,7 @@ class AgentChatScreenTest {
     @Test fun `Send now keeps its meaning through the question before a command that ends the CLI`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
         NotificationsTest.api = api
-        show(host(worker))
+        show(host(worker.toBuilder().setKind("opencode").build()))
         compose.onNodeWithTag("prompt").performTextInput("/exit")
         compose.onNodeWithTag("send-now").performClick()
         compose.onNodeWithTag("end-session-why").assertIsDisplayed()
@@ -931,9 +931,9 @@ class AgentChatScreenTest {
     @Test fun `a CLI whose attachments and suggestion are not checked says why and is asked for neither`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
         NotificationsTest.api = api
-        show(host(worker.toBuilder().setKind("opencode").setState(AgentState.AGENT_STATE_IDLE).build()))
+        show(host(worker.toBuilder().setKind("copilot").setState(AgentState.AGENT_STATE_IDLE).build()))
         compose.onNodeWithTag("attach").assertIsNotEnabled()
-        compose.onNodeWithText("Attachments aren't available for opencode yet: its CLI reading a file isn't checked.").assertIsDisplayed()
+        compose.onNodeWithText("Attachments aren't available for copilot yet: its CLI reading a file isn't checked.").assertIsDisplayed()
         Thread.sleep(1_200)
         compose.waitForIdle()
         assertEquals(0, api.suggestionReads)

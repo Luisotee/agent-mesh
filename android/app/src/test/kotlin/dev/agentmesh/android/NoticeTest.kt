@@ -4,17 +4,12 @@ import dev.agentmesh.android.notify.NoticeKind
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.notify.brief
 import dev.agentmesh.android.notify.noticeFor
-import dev.agentmesh.android.notify.notifies
-import dev.agentmesh.android.store.HostState
-import dev.agentmesh.android.net.toValue
 import dev.agentmesh.gen.agentmesh.v1.Actor
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.MessageType
-import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -73,16 +68,10 @@ class NoticeTest {
         assertTrue("took ${(System.nanoTime() - t0) / 1_000_000} ms", System.nanoTime() - t0 < 2_000_000_000L)
     }
 
-    private fun setting(key: String, json: String) =
-        Setting.newBuilder().setKey(key).setValue(Json.parseToJsonElement(json).toValue()).build()
-
-    @Test fun `the host's notify settings decide, with the same defaults before they arrive`() {
-        val bare = HostState()
-        assertTrue(notifies(bare, NoticeKind.Plan)); assertTrue(notifies(bare, NoticeKind.Failed))
-        assertEquals(false, notifies(bare, NoticeKind.Exited))
-        val off = HostState(settings = mapOf("app.notify.enabled" to setting("app.notify.enabled", "false")))
-        assertEquals(false, notifies(off, NoticeKind.Plan))
-        val only = HostState(settings = mapOf("app.notify.events" to setting("app.notify.events", """["question","exited"]""")))
-        assertTrue(notifies(only, NoticeKind.Question)); assertTrue(notifies(only, NoticeKind.Exited)); assertEquals(false, notifies(only, NoticeKind.Plan))
+    @Test fun `only a notice the host marked notify is shown, the app keeps no copy of the notify settings`() {
+        // The host marks `notify` from app.notify.enabled and app.notify.events (daemon/internal/notice): an unmarked
+        // one stays in the Activity list alone, whatever its kind, and this app reads no setting to work it out.
+        assertNull(notice(userNotice(1, "plan", at = now, notify = false)))
+        assertEquals(NoticeKind.Plan, notice(userNotice(2, "plan", at = now, notify = true))!!.kind)
     }
 }

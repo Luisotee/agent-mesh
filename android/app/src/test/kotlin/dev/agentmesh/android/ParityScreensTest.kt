@@ -136,7 +136,7 @@ class ParityScreensTest {
         compose.onNodeWithText("Ran 1 tool: Bash").performClick()
         compose.onNodeWithText("no changes").assertIsDisplayed()
         // Typing and sending types into the agent.
-        compose.onNodeWithTag("send").assertIsNotEnabled()
+        compose.onAllNodesWithTag("send").assertCountEquals(0) // Send only appears with text
         compose.onNodeWithTag("prompt").performTextInput("also the readme")
         compose.onNodeWithTag("send").assertIsEnabled().performClick()
         compose.waitUntil(5_000) { api.prompts.isNotEmpty() }
@@ -167,7 +167,7 @@ class ParityScreensTest {
         show { AgentScreen(rt, "w1", {}, Tab.Chat) }
         waitForText("hi")
         compose.onNodeWithTag("prompt-why").assertIsDisplayed()
-        compose.onNodeWithTag("send").assertIsNotEnabled()
+        compose.onAllNodesWithTag("send").assertCountEquals(0)
         // And no way to change the model.
         compose.onAllNodesWithTag("change-model").assertCountEquals0()
     }

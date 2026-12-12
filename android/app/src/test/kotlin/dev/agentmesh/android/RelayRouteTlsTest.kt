@@ -4,7 +4,9 @@ import dev.agentmesh.android.net.DefaultRouteConnector
 import dev.agentmesh.android.net.Fingerprint
 import dev.agentmesh.android.net.Route
 import dev.agentmesh.android.net.describeFailure
+import dev.agentmesh.android.net.relayMac
 import dev.agentmesh.android.net.relayRefusal
+import java.util.Base64
 import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
@@ -31,6 +33,9 @@ class RelayRouteTlsTest {
     private val relay = ServerSocket(0, 20, InetAddress.getLoopbackAddress())
     private val requests = CopyOnWriteArrayList<String>()
     private val preambles = CopyOnWriteArrayList<String>()
+    private val auths = CopyOnWriteArrayList<String>()
+    private val nonce = "0123456789abcdef".toByteArray()
+    private val chal = "CHAL " + Base64.getUrlEncoder().withoutPadding().encodeToString(nonce)
     @Volatile private var answer = "OK"
 
     @After fun close() { relay.close() }
@@ -49,6 +54,8 @@ class RelayRouteTlsTest {
                         runCatching {
                             preambles += raw.readLine()
                             if (answer != "OK") { raw.getOutputStream().write("$answer\n".toByteArray()); raw.close(); return@runCatching }
+                            raw.getOutputStream().write("$chal\n".toByteArray()); raw.getOutputStream().flush()
+                            auths += raw.readLine()
                             raw.getOutputStream().write("OK\n".toByteArray()); raw.getOutputStream().flush()
                             // From here the relay only splices: the "host" speaks TLS on the same socket.
                             val tls = server.sslSocketFactory().createSocket(raw, null, raw.port, true) as SSLSocket
@@ -76,7 +83,8 @@ class RelayRouteTlsTest {
 
     @Test fun `a request through the relay runs pinned TLS on the spliced socket, with the device token and no Origin`() {
         assertEquals("hi", get(route()))
-        assertEquals("MESH1 h123 amr_relay", preambles.single())
+        assertEquals("MESH2 h123", preambles.single())
+        assertEquals("AUTH " + relayMac("amr_relay", "h123", nonce), auths.single())
         val head = requests.single().lowercase()
         assertTrue(head, "authorization: bearer amt_device" in head)
         assertTrue(head, "origin:" !in head && "sec-fetch-site" !in head)

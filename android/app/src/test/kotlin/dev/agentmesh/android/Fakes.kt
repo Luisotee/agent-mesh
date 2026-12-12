@@ -65,6 +65,17 @@ class RecordingApi : MeshApi {
     var modeAnswer: SetModeResponse = SetModeResponse.newBuilder().setMode("balanced").setSource("host").build()
     var modeError: Exception? = null
 
+    /** What `UpdateDaemon` was asked: "(check, force)"; the answer is the empty default unless [daemonUpdate] is set. */
+    val daemonUpdates = java.util.Collections.synchronizedList(mutableListOf<Pair<Boolean, Boolean>>())
+    @Volatile var daemonUpdate: dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse = dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse.getDefaultInstance()
+    @Volatile var failDaemonUpdate: Exception? = null
+
+    override suspend fun updateDaemon(check: Boolean, force: Boolean): dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse {
+        failDaemonUpdate?.let { throw it }
+        daemonUpdates += check to force
+        return daemonUpdate
+    }
+
     override suspend fun revokeSelf() {
         failRevokeSelf?.let { throw it }
         revokedSelf++

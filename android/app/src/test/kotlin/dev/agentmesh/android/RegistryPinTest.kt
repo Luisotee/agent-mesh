@@ -38,7 +38,9 @@ class RegistryPinTest {
 
     @Test fun `only the net package reaches the network or the generated client`() {
         val offenders = sources().filter { "/net/" !in it.path.replace('\\', '/') }.filter { f ->
-            Regex("""okhttp3\.|java\.net\.(Socket|URL|HttpURLConnection)|MeshServiceClient|ConnectOkHttpClient|WebSocket""").containsMatchIn(f.readText())
+            // Comments stripped: a doc comment may name the thing (BrowserSignInScreen's "HTTP/WebSocket address").
+            val code = f.readText().replace(Regex("""//.*|/\*[\s\S]*?\*/"""), "")
+            Regex("""okhttp3\.|java\.net\.(Socket|URL|HttpURLConnection)|MeshServiceClient|ConnectOkHttpClient|WebSocket""").containsMatchIn(code)
         }
         assertEquals(emptyList<File>(), offenders)
     }

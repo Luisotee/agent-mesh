@@ -3,7 +3,9 @@ package dev.agentmesh.android
 import dev.agentmesh.android.net.RelayDns
 import dev.agentmesh.android.net.RelayRefused
 import dev.agentmesh.android.net.RelaySocketFactory
+import dev.agentmesh.android.net.relayMac
 import dev.agentmesh.android.net.splitHostPort
+import java.util.Base64
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,6 +36,9 @@ class RelaySocketFactoryTest {
         while (true) { val b = getInputStream().read(); if (b < 0 || b == '\n'.code) return sb.toString(); sb.append(b.toChar()) }
     }
 
+    private val nonce = "0123456789abcdef".toByteArray()
+    private val chal = "CHAL " + Base64.getUrlEncoder().withoutPadding().encodeToString(nonce)
+
     private fun connect(token: String = "amr_secret", host: String = "h123", timeout: Int = 5_000): Socket {
         val f = RelaySocketFactory(addr, host, { token }, answerTimeoutMs = 2_000)
         // The address OkHttp asks for is a placeholder: the factory dials the relay wherever it is told to connect.
@@ -42,9 +47,12 @@ class RelaySocketFactoryTest {
 
     @Test fun `it sends the preamble, waits for OK, and hands back the stream untouched`() {
         var line = ""
+        var auth = ""
         val sent = CountDownLatch(1)
         relay { s ->
             line = s.readLine()
+            s.getOutputStream().write("$chal\n".toByteArray()); s.getOutputStream().flush()
+            auth = s.readLine()
             // OK and the first bytes of the host's TLS in one write: nothing of it may be eaten by the preamble reader.
             s.getOutputStream().write("OK\nHELLO-TLS".toByteArray()); s.getOutputStream().flush()
             sent.countDown()
@@ -52,7 +60,8 @@ class RelaySocketFactoryTest {
         }
         val s = connect()
         assertTrue(sent.await(5, TimeUnit.SECONDS))
-        assertEquals("MESH1 h123 amr_secret", line)
+        assertEquals("MESH2 h123", line)
+        assertEquals("AUTH " + relayMac("amr_secret", "h123", nonce), auth)
         assertTrue(s.tcpNoDelay)
         assertEquals(0, s.soTimeout)
         val got = ByteArray(9)
@@ -111,7 +120,7 @@ class RelaySocketFactoryTest {
 
     @Test fun `every socket is a relay stream of its own, and any name resolves to the placeholder`() {
         var count = 0
-        relay { s -> s.readLine(); synchronized(this) { count++ }; s.getOutputStream().write("OK\n".toByteArray()); s.getInputStream().read() }
+        relay { s -> s.readLine(); s.getOutputStream().write("$chal\n".toByteArray()); s.getOutputStream().flush(); s.readLine(); synchronized(this) { count++ }; s.getOutputStream().write("OK\n".toByteArray()); s.getInputStream().read() }
         connect(); connect(); connect()
         Thread.sleep(200)
         assertEquals(3, count)

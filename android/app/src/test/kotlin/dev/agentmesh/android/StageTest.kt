@@ -97,7 +97,9 @@ class StageTest {
             waits = mapOf("chk" to wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "make test")),
         )
         val tiles = dockTilesAcross(listOf(host))
-        assertEquals(listOf("ask", "chk", "build", "idle", "dn"), tiles.map { it.agent.id }.filter { it != "lead" })
+        // chk waits on a background command with no pull request: before one it is still building, so it
+        // stands with build (newest first), below ask and above the idle and done agents.
+        assertEquals(listOf("ask", "build", "chk", "idle", "dn"), tiles.map { it.agent.id }.filter { it != "lead" })
         assertEquals(Stage.Done, tiles.last().stage)
         assertEquals("/p/app", tiles.first().leadRepo)
     }
