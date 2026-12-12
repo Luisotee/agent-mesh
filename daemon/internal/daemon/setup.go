@@ -125,8 +125,8 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		}
 		if requested != "" && a.Kind != kind {
 			// The user named another CLI for the setup agent (the app asks first): retire this one and start a
-			// fresh setup agent on the named CLI in the same run. Only this root switches; no other root's CLI
-			// changes (reopen.go still refuses a cross-CLI switch for every other root).
+			// fresh setup agent on the named CLI in the same run. The setup path owns this root's retire-and-respawn
+			// (its task is the setup, not the run), so it does not go by switchRoot.
 			if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.Id})); err != nil {
 				return nil, err
 			}

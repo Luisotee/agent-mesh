@@ -114,6 +114,8 @@ func (c *rootCtx) text(now time.Time) string {
 
 // runRootAndWorkers returns a run's root agent and whether any non-root agent (worker, asker or reviewer) has
 // a live process: a live asker or reviewer is still work the root waits on, so autoReset holds off for it too.
+// The root is the first one not retired (a root waiting to reopen counts); a retired one is the fallback only when
+// every root of the run is retired, as a run whose lead was switched to another CLI leaves behind.
 func (d *Daemon) runRootAndWorkers(r store.Reader, runID string) (*v1.Agent, bool, error) {
 	agents, err := r.ListAgents(runID)
 	if err != nil {
@@ -123,7 +125,10 @@ func (d *Daemon) runRootAndWorkers(r store.Reader, runID string) (*v1.Agent, boo
 	liveWorker := false
 	for _, a := range agents {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			if root == nil {
+			switch {
+			case root == nil:
+				root = a
+			case root.State == v1.AgentState_AGENT_STATE_RETIRED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
 				root = a
 			}
 		} else if hasProcess(a) {

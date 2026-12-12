@@ -228,6 +228,8 @@ fun ChatTab(
     actionScope: kotlinx.coroutines.CoroutineScope? = null,
     /** The files staged for this chat: held by the screen beside the draft, so the terminal toggle doesn't lose them. */
     attachments: androidx.compose.runtime.MutableState<List<Attached>> = remember { mutableStateOf(emptyList()) },
+    /** Opens another agent on this screen: a run's lead that moved to another CLI hands the screen to its successor. */
+    onOpenAgent: (String) -> Unit = {},
 ) {
     val ownScope = rememberCoroutineScope()
     val scope = actionScope ?: ownScope
@@ -421,7 +423,7 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, agent, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal)
+        PromptComposer(runtime, agent, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = onOpenAgent)
     }
 }
 
@@ -576,7 +578,7 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 private fun PromptComposer(
     runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
-    onSending: () -> Unit, openTerminal: () -> Unit,
+    onSending: () -> Unit, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
 ) {
     var stopping by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -817,7 +819,7 @@ private fun PromptComposer(
                     DropdownMenuItem(text = { Text("File") }, modifier = Modifier.testTag("attach-file"), onClick = { attachMenu = false; files.launch(arrayOf("*/*")) })
                 }
             }
-            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, modifier = Modifier.widthIn(max = 190.dp))
+            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, modifier = Modifier.widthIn(max = 190.dp), onOpenAgent = onOpenAgent)
             DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)

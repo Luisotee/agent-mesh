@@ -617,6 +617,24 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 	return t.trackWaiting(m)
 }
 
+// ReaddressMessage moves a message to the recipient its JSON now names, as a switch of a run's lead does with the
+// mail it had not read: the `to_id` column Inbox and Undelivered filter on, the `waiting` row that keys on it, and
+// the JSON's own delivery and read times, cleared so the new recipient's doorbell rings. PutMessage alone would keep
+// the old `to_id` column and so the old recipient's inbox.
+func (t *Tx) ReaddressMessage(m *v1.Message) error {
+	m.DeliveredAt, m.ReadAt = nil, nil
+	b, err := proto.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `UPDATE messages SET to_id = ?, delivered_at = NULL, read_at = NULL, data = ?
+		WHERE id = ?`, m.ToId, b, m.Id); err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET to_id = ? WHERE message_id = ?`, m.ToId, m.Id)
+	return err
+}
+
 // DeleteMessage removes a stored message (its duplicate was imported under another id).
 func (t *Tx) DeleteMessage(id string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)

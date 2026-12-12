@@ -20,12 +20,20 @@ func before(a, b *v1.Message) bool {
 	return a.Id < b.Id
 }
 
-// leadFirst orders a run's agents the way the apps do: the lead (a root) first, then by start, then by name.
+// leadFirst orders a run's agents the way the apps do: the lead (a root) first, then by start, then by name. A live
+// root comes before a retired one: after a switch the run keeps its retired old lead, and the live one speaks for it.
 func leadFirst(agents []*v1.Agent) {
 	sort.SliceStable(agents, func(i, j int) bool {
 		a, b := agents[i], agents[j]
-		if ar, br := a.Role == v1.AgentRole_AGENT_ROLE_ROOT, b.Role == v1.AgentRole_AGENT_ROLE_ROOT; ar != br {
+		ar, br := a.Role == v1.AgentRole_AGENT_ROLE_ROOT, b.Role == v1.AgentRole_AGENT_ROLE_ROOT
+		if ar != br {
 			return ar
+		}
+		if ar {
+			al, bl := a.State != v1.AgentState_AGENT_STATE_RETIRED, b.State != v1.AgentState_AGENT_STATE_RETIRED
+			if al != bl {
+				return al
+			}
 		}
 		if !a.CreatedAt.AsTime().Equal(b.CreatedAt.AsTime()) {
 			return a.CreatedAt.AsTime().Before(b.CreatedAt.AsTime())
