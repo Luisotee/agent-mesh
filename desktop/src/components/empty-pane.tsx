@@ -69,6 +69,7 @@ export function EmptyPane({ host }: { host: HostRuntime }) {
           </Button>
         )}
       </div>
+      {!effective && <p role="status" className="max-w-md text-xs text-muted-foreground">No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Cursor) and log in to it.</p>}
     </div>
   )
 }

@@ -373,9 +373,9 @@ private fun HostHeader(sec: HostSection, host: HostStatus?, many: Boolean, readO
 }
 
 /**
- * The first-run assistant, above the projects: a chat of its own. Tapping opens it (or starts it, on the first CLI that can
- * run here); a long press, or the ⋮, offers the CLI it runs on, every CLI the host reports listed with its
- * reason when it cannot start (missing or logged out) and never hidden.
+ * The first-run assistant, above the projects: a chat of its own. Tapping opens it, or offers its CLI when none exists
+ * yet; a long press, or the ⋮, offers that CLI too, every CLI the host reports listed with its reason when it cannot
+ * start (missing or logged out) and never hidden.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
