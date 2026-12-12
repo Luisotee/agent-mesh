@@ -27,7 +27,9 @@
 //    transform, which a fresh instance (checked live 2026-12-12: the shared background service the daemon's own
 //    `debug config` probe used to restart, booting this worktree with no mesh config at all and draining this
 //    session) may never apply. Registering the name here covers every entry path in this instance, because the
-//    registry is the instance's, not the entry's.
+//    registry is the instance's, not the entry's. This covers only an instance that loaded this plugin (a mesh
+//    launch's): a foreign instance with no mesh config loads no mesh plugin either, so that case is kept from
+//    draining mesh sessions by the commands probe's `--standalone` (adapter/opencode `commands.go`), not by this guard.
 //
 // Everything is best-effort: every failure is swallowed, a plugin must never take the session down.
 import { spawn } from "node:child_process"
@@ -157,9 +159,21 @@ export default {
     // Registering it here — the plugin activates for every prompt path in this instance — makes the name resolve
     // however that transform fared. The callback never throws: upstream disables a whole plugin group whose
     // transform throws during a rebuild. An agent created here (the config transform did not) clones `build`'s
-    // rules — which the config transform extends with the global rules whenever it runs — not the permissive
-    // defaults a fresh agent starts with.
+    // rules plus this launch's own config rules, not the permissive defaults a fresh agent starts with.
     const launchAgentName = env.AGENT_MESH_OC_AGENT || ""
+    // The launch config's own permission rules (the secret-path and read-only denies among them), from the
+    // `OPENCODE_CONFIG_CONTENT` this launch carries: when this plugin has to create the launch agent, `build` alone
+    // would not hold them (the internal config transform is what extends agents with them, and it is the one that
+    // did not run), so a created agent must not run without them.
+    const launchConfigPermissions = (() => {
+      try {
+        const cfg = JSON.parse(env.OPENCODE_CONFIG_CONTENT || "")
+        if (!Array.isArray(cfg?.permissions)) return []
+        return cfg.permissions.filter((r) => r && typeof r === "object").map((r) => ({ ...r }))
+      } catch {
+        return []
+      }
+    })()
     const launchModelRef = () => {
       const [providerID, ...rest] = (env.AGENT_MESH_OC_MODEL || "").split("/")
       const id = rest.join("/")
@@ -181,7 +195,8 @@ export default {
               if (ref) agent.model = ref
               if (!existing) {
                 const build = editor.get("build")
-                if (build && Array.isArray(build.permissions)) agent.permissions = build.permissions.map((rule) => ({ ...rule }))
+                const base = build && Array.isArray(build.permissions) ? build.permissions.map((rule) => ({ ...rule })) : []
+                agent.permissions = [...base, ...launchConfigPermissions.map((rule) => ({ ...rule }))]
               }
             })
             editor.default(launchAgentName)

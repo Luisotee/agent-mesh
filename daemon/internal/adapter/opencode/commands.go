@@ -89,23 +89,48 @@ func (a *Adapter) ListCommands(ctx context.Context, req *connect.Request[adapter
 	return connect.NewResponse(&adapterv1.ListCommandsResponse{Commands: cmds}), nil
 }
 
-// customCommands reads the `command` map of `opencode debug config`.
+type configCommand struct {
+	Description string `json:"description"`
+	Template    string `json:"template"`
+}
+
+// customCommands reads the custom-command map of `opencode debug config`: V1 prints one object carrying `command`,
+// V2 an array of its config sources, whose documents carry `commands` (checked live on 2.5.1).
 func customCommands(out []byte) []adapter.Cmd {
-	var cfg struct {
-		Command map[string]struct {
-			Description string `json:"description"`
-			Template    string `json:"template"`
-		} `json:"command"`
+	text := strings.TrimSpace(string(out))
+	// The command prints its JSON after any log lines: from the first bracket or brace.
+	if i := strings.IndexAny(text, "[{"); i >= 0 {
+		text = text[i:]
 	}
-	// The command prints its JSON after any log lines: from the first brace.
-	if i := strings.Index(string(out), "{"); i >= 0 {
-		out = out[i:]
-	}
-	if json.Unmarshal(out, &cfg) != nil {
-		return nil
+	commands := map[string]configCommand{}
+	if strings.HasPrefix(text, "[") {
+		var docs []struct {
+			Info *struct {
+				Commands map[string]configCommand `json:"commands"`
+			} `json:"info"`
+		}
+		if json.Unmarshal([]byte(text), &docs) != nil {
+			return nil
+		}
+		for _, d := range docs { // later sources override earlier ones, as the config resolves
+			if d.Info == nil {
+				continue
+			}
+			for name, c := range d.Info.Commands {
+				commands[name] = c
+			}
+		}
+	} else {
+		var cfg struct {
+			Command map[string]configCommand `json:"command"`
+		}
+		if json.Unmarshal([]byte(text), &cfg) != nil {
+			return nil
+		}
+		commands = cfg.Command
 	}
 	var cs []adapter.Cmd
-	for name, c := range cfg.Command {
+	for name, c := range commands {
 		desc := c.Description
 		if desc == "" {
 			desc = oneLine(c.Template)

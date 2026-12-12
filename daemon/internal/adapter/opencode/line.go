@@ -57,8 +57,9 @@ func VersionOf(out string) string {
 const lineCacheTTL = 2 * time.Minute
 
 type lineEntry struct {
-	line Line
-	at   time.Time
+	line  Line
+	known bool // false when the probe failed: the line is unknown (stored as V1), remembered so every caller in the window agrees
+	at    time.Time
 }
 
 var (
@@ -92,9 +93,11 @@ func (a *Adapter) LineOf(ctx context.Context, bin string, env map[string]string)
 	if err == nil {
 		line = LineOfVersion(string(out))
 	}
-	if err == nil { // a failed probe is not remembered as V1: the next caller asks again, and `cachedLine` stays unknown meanwhile
+	if err == nil || ctx.Err() == nil {
+		// A failed probe is remembered as unknown (known=false), not as a known V1: remembering it either way keeps
+		// every caller in the window on one answer, while `cachedLine` can still tell "unknown" from "known V1".
 		lineMu.Lock()
-		lineCache[key] = lineEntry{line: line, at: time.Now()}
+		lineCache[key] = lineEntry{line: line, known: err == nil, at: time.Now()}
 		lineMu.Unlock()
 	}
 	return line
@@ -113,7 +116,7 @@ func (a *Adapter) cachedLine(bin string, env map[string]string) (Line, bool) {
 	lineMu.Lock()
 	defer lineMu.Unlock()
 	e, ok := lineCache[bin+"\x00"+env["PATH"]]
-	if !ok || time.Since(e.at) >= lineCacheTTL {
+	if !ok || !e.known || time.Since(e.at) >= lineCacheTTL {
 		return LineV1, false
 	}
 	return e.line, true
