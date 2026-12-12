@@ -1008,7 +1008,7 @@ export type Reopen = Message$1<"agentmesh.v1.Reopen"> & {
   fresh: boolean;
 
   /**
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    *
    * @generated from field: string account = 10;
    */
