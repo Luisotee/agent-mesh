@@ -21,7 +21,9 @@ import { setAgentWaits, setGithubProblem, setPermissions, setPullRequests, setWa
  *
  * An agent that went quiet shows as `unknown` only when the host is asked (the state is derived from the time and
  * the terminal's output when read, never stored or sent as an event), so the agents are listed again every
- * `agentsEveryMs`; an agent an event touched meanwhile keeps what the event said.
+ * `agentsEveryMs`; an agent an event touched meanwhile keeps what the event said. A retire lists them again after the
+ * pause too: the write that retires a replaced lead also re-parents the run's agents to its successor, and no event
+ * carries a parent.
  */
 export function hostRefresher(
   client: Pick<MeshClient, 'listWaiting' | 'listAgentWaits' | 'listAgents' | 'listPullRequests' | 'listPermissions'>,
@@ -39,6 +41,7 @@ export function hostRefresher(
   let agentTouches = 0
   let pause: unknown
   let waitsPause: unknown
+  let agentsPause: unknown
   let waitingLoading = false
   let ticker: unknown
   let prTicker: unknown
@@ -163,6 +166,15 @@ export function hostRefresher(
     }, debounceMs)
   }
 
+  /** A retire can re-parent the run's agents (a lead switched CLI): the list is read again, so the tree follows. */
+  const scheduleAgents = () => {
+    if (stopped || agentsPause !== undefined) return
+    agentsPause = timers.setTimeout(() => {
+      agentsPause = undefined
+      void loadAgents()
+    }, debounceMs)
+  }
+
   async function loadPullRequests(): Promise<void> {
     const st = store.getState()
     if (prsLoading || st.conn.kind !== 'ready' || !st.synced) return
@@ -249,10 +261,17 @@ export function hostRefresher(
         case 'agentSpawned':
         case 'agentStateChanged':
         case 'agentExited':
+          agentTouches++
+          waitingTouches++
+          schedule()
+          return
+        // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), and no
+        // event carries a parent: the list is read again, not only what waits.
         case 'agentRetired':
           agentTouches++
           waitingTouches++
           schedule()
+          scheduleAgents()
           return
         // These change an agent the store holds too, so a list of the agents that was on its way is older than them.
         case 'agentArchived':
@@ -285,6 +304,8 @@ export function hostRefresher(
       pause = undefined
       timers.clearTimeout(waitsPause)
       waitsPause = undefined
+      timers.clearTimeout(agentsPause)
+      agentsPause = undefined
       void loadWaiting()
       void loadAgentWaits()
       void loadPullRequests()
@@ -301,6 +322,8 @@ export function hostRefresher(
       pause = undefined
       timers.clearTimeout(waitsPause)
       waitsPause = undefined
+      timers.clearTimeout(agentsPause)
+      agentsPause = undefined
       timers.clearInterval(ticker)
       ticker = undefined
       timers.clearInterval(prTicker)

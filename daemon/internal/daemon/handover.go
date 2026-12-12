@@ -497,6 +497,8 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 		}
 		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parent them
 		// (retired ones too, so a resume or revive works) before the retire sweeps nothing that answers to a live lead.
+		// No event carries a parent: the apps list the agents again when the retire lands (desktop/src/refresh.ts,
+		// android .../store/HostRefresher.kt), so an open tree follows.
 		agents, err := tx.ListAgents(p.RunId)
 		if err != nil {
 			return err
