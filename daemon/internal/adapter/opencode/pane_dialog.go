@@ -12,9 +12,12 @@ import (
 
 var (
 	// paneDialogFooterRE is a form's key footer: `esc dismiss`, or `esc close` while a text field is edited
-	// (packages/tui/src/routes/session/form.tsx). Only a live form draws it, which is what tells a form from a
-	// transcript that happens to quote one.
+	// (packages/tui/src/routes/session/form.tsx).
 	paneDialogFooterRE = regexp.MustCompile(`esc (?:dismiss|close)\b`)
+	// paneDialogEnterRE is the `enter <action>` hint of that same footer row: the row is drawn as one line of hints,
+	// `⇆ tab  ↑↓ select  enter Allow  esc dismiss`, so a dialogue the transcript merely quotes (a numbered list and a
+	// stray `esc dismiss`) does not carry it.
+	paneDialogEnterRE = regexp.MustCompile(`\benter\b`)
 	// paneDialogOptionRE is one numbered option of a form's field: `1. Allow search via Exa, Firecrawl, …`.
 	paneDialogOptionRE = regexp.MustCompile(`^\d{1,2}[.)]\s+\S`)
 )
@@ -38,9 +41,10 @@ const (
 )
 
 // MatchPaneDialog inspects a whole terminal screen (a form can sit above the input box, so not only the tail
-// MatchPaneLimit reads) for a form waiting on an answer, and names it: the known web-search forms by their
-// description, else the longest line above the options. A screen with no run of numbered options under a form footer
-// is not a dialog.
+// MatchPaneLimit reads) for a choice form waiting on an answer, and names it: the known web-search forms by their
+// description, else the longest line above the options. A screen with no numbered option under a form footer is not a
+// dialog. A form with only a text field (no numbered option) is not matched: it is not a choice prompt, and its
+// footer alone is what a quoted screen would carry.
 func MatchPaneDialog(lines []string) (string, bool) {
 	footer := -1
 	seen := 0
@@ -49,7 +53,7 @@ func MatchPaneDialog(lines []string) (string, bool) {
 			continue
 		}
 		seen++
-		if paneDialogFooterRE.MatchString(lines[i]) {
+		if paneDialogFooterRE.MatchString(lines[i]) && paneDialogEnterRE.MatchString(lines[i]) {
 			footer = i
 			break
 		}
@@ -73,7 +77,7 @@ func MatchPaneDialog(lines []string) (string, bool) {
 		options = append(options, i)
 		prev = i
 	}
-	if len(options) < 2 {
+	if len(options) == 0 {
 		return "", false
 	}
 	top := options[len(options)-1]

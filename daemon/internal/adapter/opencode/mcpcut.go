@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // OpenCode merges its config layers per MCP server name, so the mesh's own `mcp` map can add a server but not drop one
@@ -154,6 +155,13 @@ func (a *Adapter) userMCPNames(env map[string]string) []string {
 	return names
 }
 
+// jsonSet is whether a raw JSON value names a setting: an absent key, `null` and an empty object do not (`websearch:
+// null`, `websearch: {}` and `permission.websearch: {}` name no provider and no rule, so the form still appears).
+func jsonSet(raw json.RawMessage) bool {
+	s := strings.TrimSpace(string(raw))
+	return s != "" && s != "null" && s != "{}" && s != "[]"
+}
+
 // websearchConfigured is whether any of these config files sets OpenCode 2's top-level `websearch` (false, or a
 // provider): the launch writes its own value through OPENCODE_CONFIG_CONTENT, which is above the user's layers, so a
 // value there would silently overrule the user's choice. An unreadable file is skipped, as for mcpEntriesInFiles.
@@ -169,7 +177,13 @@ func websearchConfigured(files []string) bool {
 		if json.Unmarshal(stripJSONC(b), &doc) != nil {
 			continue
 		}
-		if len(doc.WebSearch) > 0 {
+		if strings.TrimSpace(string(doc.WebSearch)) == "false" {
+			return true // the tool itself is off: no first search, no form
+		}
+		var ws struct {
+			Provider json.RawMessage `json:"provider"`
+		}
+		if json.Unmarshal(doc.WebSearch, &ws) == nil && jsonSet(ws.Provider) {
 			return true
 		}
 	}
@@ -192,7 +206,7 @@ func permissionWebsearchConfigured(files []string) bool {
 		if json.Unmarshal(stripJSONC(b), &doc) != nil {
 			continue
 		}
-		if len(doc.Permission.WebSearch) > 0 {
+		if jsonSet(doc.Permission.WebSearch) {
 			return true
 		}
 	}
