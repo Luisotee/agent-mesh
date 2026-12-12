@@ -4,9 +4,9 @@ package agentmesh.v1;
 
 import "agentmesh/v1/types.proto";
 
-// Agents reporting bugs in agent-mesh itself, as GitHub issues on the project's repository, through the user's own
-// `gh` login. The daemon redacts every field and builds the text from a fixed template; the `bugs.report` setting
-// (opt-in, off by default) gates both calls.
+// Agents reporting bugs in agent-mesh itself, and asking for a feature it lacks, as GitHub issues on the project's
+// repository, through the user's own `gh` login. The daemon redacts every field and builds the text from a fixed
+// template; the `bugs.report` setting (opt-in, off by default) gates all four calls.
 
 // One issue of the project's tracker.
 message BugIssue {
@@ -62,5 +62,49 @@ message ReportBugResponse {
   // Why nothing was posted, or a note on what was.
   string reason = 5;
   // The report's signature, twelve hex characters.
+  string signature = 6;
+}
+
+message SearchFeaturesRequest {
+  // Words to find in the issues' titles and bodies; redacted like a request before it leaves the host.
+  string query = 1;
+}
+
+message SearchFeaturesResponse {
+  // Up to five issues, best match first.
+  repeated BugIssue issues = 1;
+  // Why nothing was searched (`feature requests are off on this host`, `no gh login`), empty when it ran.
+  string skipped = 2;
+}
+
+message RequestFeatureRequest {
+  RequestMeta meta = 1;
+  // The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+  string part = 2;
+  // The `mesh` subcommand involved, for example `apply` or `bug search`.
+  string command = 3;
+  // What the agent was trying to do, about agent-mesh only (cut to 1500 characters).
+  string tried = 4;
+  // The step agent-mesh has no command for, or does badly (cut to 1500 characters).
+  string missing = 5;
+  // What the agent did instead (cut to 1000 characters).
+  string workaround = 6;
+  // Comment on this issue of the tracker instead of looking for a match by signature.
+  int32 issue = 7;
+  // Return the text that would be posted and post nothing.
+  bool dry_run = 8;
+}
+
+message RequestFeatureResponse {
+  // `filed` (a new issue), `commented` (context added to one), `known` (already asked, nothing posted),
+  // `skipped` (nothing sent: see reason) or `dry_run`.
+  string action = 1;
+  int32 issue = 2;
+  string url = 3;
+  // The redacted title and body, as posted (or as they would be).
+  string text = 4;
+  // Why nothing was posted, or a note on what was.
+  string reason = 5;
+  // The request's signature, twelve hex characters.
   string signature = 6;
 }

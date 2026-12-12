@@ -65,6 +65,8 @@ var renderers = map[string]struct {
 	"knowledge-scan":   {func() proto.Message { return &v1.ScanKnowledgeFileResponse{} }, renderKnowledgeScan},
 	"bug-search":       {func() proto.Message { return &v1.SearchBugsResponse{} }, renderBugSearch},
 	"bug-report":       {func() proto.Message { return &v1.ReportBugResponse{} }, renderBugReport},
+	"feature-search":   {func() proto.Message { return &v1.SearchFeaturesResponse{} }, renderFeatureSearch},
+	"feature-request":  {func() proto.Message { return &v1.RequestFeatureResponse{} }, renderFeatureReport},
 }
 
 type streamState struct {
@@ -1422,15 +1424,25 @@ func renderKnowledgeScan(m proto.Message, w io.Writer) {
 
 func renderBugSearch(m proto.Message, w io.Writer) {
 	r := m.(*v1.SearchBugsResponse)
-	if r.Skipped != "" {
-		fmt.Fprintln(w, "skipped: "+r.Skipped)
+	renderIssueList(r.Skipped, r.Issues, w)
+}
+
+func renderFeatureSearch(m proto.Message, w io.Writer) {
+	r := m.(*v1.SearchFeaturesResponse)
+	renderIssueList(r.Skipped, r.Issues, w)
+}
+
+// renderIssueList prints a search's issues, or why it did not run.
+func renderIssueList(skipped string, issues []*v1.BugIssue, w io.Writer) {
+	if skipped != "" {
+		fmt.Fprintln(w, "skipped: "+skipped)
 		return
 	}
-	if len(r.Issues) == 0 {
+	if len(issues) == 0 {
 		fmt.Fprintln(w, "no matching issue")
 		return
 	}
-	for _, i := range r.Issues {
+	for _, i := range issues {
 		line := fmt.Sprintf("#%d [%s] %s  %s", i.Number, i.State, i.Title, i.Url)
 		if i.State != "open" && i.ClosedAt != "" {
 			line += "  (closed " + i.ClosedAt + ")"
@@ -1441,19 +1453,29 @@ func renderBugSearch(m proto.Message, w io.Writer) {
 
 func renderBugReport(m proto.Message, w io.Writer) {
 	r := m.(*v1.ReportBugResponse)
-	head := r.Action
-	if r.Issue > 0 {
-		head += fmt.Sprintf(" #%d", r.Issue)
+	renderPost(r.Action, r.Issue, r.Url, r.Reason, r.Text, w)
+}
+
+func renderFeatureReport(m proto.Message, w io.Writer) {
+	r := m.(*v1.RequestFeatureResponse)
+	renderPost(r.Action, r.Issue, r.Url, r.Reason, r.Text, w)
+}
+
+// renderPost prints what a post did (or a dry run would), with the text of a dry run below it.
+func renderPost(action string, issue int32, url, reason, text string, w io.Writer) {
+	head := action
+	if issue > 0 {
+		head += fmt.Sprintf(" #%d", issue)
 	}
-	if r.Url != "" {
-		head += "  " + r.Url
+	if url != "" {
+		head += "  " + url
 	}
-	if r.Reason != "" {
-		head += "  (" + r.Reason + ")"
+	if reason != "" {
+		head += "  (" + reason + ")"
 	}
 	fmt.Fprintln(w, head)
-	if r.Action == "dry_run" && r.Text != "" {
-		fmt.Fprintln(w, "\n"+r.Text)
+	if action == "dry_run" && text != "" {
+		fmt.Fprintln(w, "\n"+text)
 	}
 }
 

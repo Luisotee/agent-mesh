@@ -367,6 +367,12 @@ const (
 	MeshServiceSearchBugsProcedure = "/agentmesh.v1.MeshService/SearchBugs"
 	// MeshServiceReportBugProcedure is the fully-qualified name of the MeshService's ReportBug RPC.
 	MeshServiceReportBugProcedure = "/agentmesh.v1.MeshService/ReportBug"
+	// MeshServiceSearchFeaturesProcedure is the fully-qualified name of the MeshService's
+	// SearchFeatures RPC.
+	MeshServiceSearchFeaturesProcedure = "/agentmesh.v1.MeshService/SearchFeatures"
+	// MeshServiceRequestFeatureProcedure is the fully-qualified name of the MeshService's
+	// RequestFeature RPC.
+	MeshServiceRequestFeatureProcedure = "/agentmesh.v1.MeshService/RequestFeature"
 	// MeshServiceSetHostOwnedProcedure is the fully-qualified name of the MeshService's SetHostOwned
 	// RPC.
 	MeshServiceSetHostOwnedProcedure = "/agentmesh.v1.MeshService/SetHostOwned"
@@ -891,6 +897,13 @@ type MeshServiceClient interface {
 	// comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
 	// login. Never blocks: an error or a skip is the answer, and the agent carries on.
 	ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error)
+	// Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
+	// Needs the user's `gh` login and the `bugs.report` setting.
+	SearchFeatures(context.Context, *connect.Request[v1.SearchFeaturesRequest]) (*connect.Response[v1.SearchFeaturesResponse], error)
+	// Ask for a feature agent-mesh lacks, from a gap an agent had to work around: the daemon redacts the fields, builds
+	// the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
+	// `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
+	RequestFeature(context.Context, *connect.Request[v1.RequestFeatureRequest]) (*connect.Response[v1.RequestFeatureResponse], error)
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
@@ -1829,6 +1842,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ReportBug")),
 			connect.WithClientOptions(opts...),
 		),
+		searchFeatures: connect.NewClient[v1.SearchFeaturesRequest, v1.SearchFeaturesResponse](
+			httpClient,
+			baseURL+MeshServiceSearchFeaturesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SearchFeatures")),
+			connect.WithClientOptions(opts...),
+		),
+		requestFeature: connect.NewClient[v1.RequestFeatureRequest, v1.RequestFeatureResponse](
+			httpClient,
+			baseURL+MeshServiceRequestFeatureProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RequestFeature")),
+			connect.WithClientOptions(opts...),
+		),
 		setHostOwned: connect.NewClient[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse](
 			httpClient,
 			baseURL+MeshServiceSetHostOwnedProcedure,
@@ -2271,6 +2296,8 @@ type meshServiceClient struct {
 	scanKnowledgeFile     *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
 	searchBugs            *connect.Client[v1.SearchBugsRequest, v1.SearchBugsResponse]
 	reportBug             *connect.Client[v1.ReportBugRequest, v1.ReportBugResponse]
+	searchFeatures        *connect.Client[v1.SearchFeaturesRequest, v1.SearchFeaturesResponse]
+	requestFeature        *connect.Client[v1.RequestFeatureRequest, v1.RequestFeatureResponse]
 	setHostOwned          *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
 	listSecrets           *connect.Client[v1.ListSecretsRequest, v1.ListSecretsResponse]
 	setSecret             *connect.Client[v1.SetSecretRequest, v1.SetSecretResponse]
@@ -2979,6 +3006,16 @@ func (c *meshServiceClient) ReportBug(ctx context.Context, req *connect.Request[
 	return c.reportBug.CallUnary(ctx, req)
 }
 
+// SearchFeatures calls agentmesh.v1.MeshService.SearchFeatures.
+func (c *meshServiceClient) SearchFeatures(ctx context.Context, req *connect.Request[v1.SearchFeaturesRequest]) (*connect.Response[v1.SearchFeaturesResponse], error) {
+	return c.searchFeatures.CallUnary(ctx, req)
+}
+
+// RequestFeature calls agentmesh.v1.MeshService.RequestFeature.
+func (c *meshServiceClient) RequestFeature(ctx context.Context, req *connect.Request[v1.RequestFeatureRequest]) (*connect.Response[v1.RequestFeatureResponse], error) {
+	return c.requestFeature.CallUnary(ctx, req)
+}
+
 // SetHostOwned calls agentmesh.v1.MeshService.SetHostOwned.
 func (c *meshServiceClient) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
 	return c.setHostOwned.CallUnary(ctx, req)
@@ -3625,6 +3662,13 @@ type MeshServiceHandler interface {
 	// comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
 	// login. Never blocks: an error or a skip is the answer, and the agent carries on.
 	ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error)
+	// Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
+	// Needs the user's `gh` login and the `bugs.report` setting.
+	SearchFeatures(context.Context, *connect.Request[v1.SearchFeaturesRequest]) (*connect.Response[v1.SearchFeaturesResponse], error)
+	// Ask for a feature agent-mesh lacks, from a gap an agent had to work around: the daemon redacts the fields, builds
+	// the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
+	// `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
+	RequestFeature(context.Context, *connect.Request[v1.RequestFeatureRequest]) (*connect.Response[v1.RequestFeatureResponse], error)
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
@@ -4559,6 +4603,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ReportBug")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceSearchFeaturesHandler := connect.NewUnaryHandler(
+		MeshServiceSearchFeaturesProcedure,
+		svc.SearchFeatures,
+		connect.WithSchema(meshServiceMethods.ByName("SearchFeatures")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRequestFeatureHandler := connect.NewUnaryHandler(
+		MeshServiceRequestFeatureProcedure,
+		svc.RequestFeature,
+		connect.WithSchema(meshServiceMethods.ByName("RequestFeature")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSetHostOwnedHandler := connect.NewUnaryHandler(
 		MeshServiceSetHostOwnedProcedure,
 		svc.SetHostOwned,
@@ -5129,6 +5185,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSearchBugsHandler.ServeHTTP(w, r)
 		case MeshServiceReportBugProcedure:
 			meshServiceReportBugHandler.ServeHTTP(w, r)
+		case MeshServiceSearchFeaturesProcedure:
+			meshServiceSearchFeaturesHandler.ServeHTTP(w, r)
+		case MeshServiceRequestFeatureProcedure:
+			meshServiceRequestFeatureHandler.ServeHTTP(w, r)
 		case MeshServiceSetHostOwnedProcedure:
 			meshServiceSetHostOwnedHandler.ServeHTTP(w, r)
 		case MeshServiceListSecretsProcedure:
@@ -5762,6 +5822,14 @@ func (UnimplementedMeshServiceHandler) SearchBugs(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReportBug is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SearchFeatures(context.Context, *connect.Request[v1.SearchFeaturesRequest]) (*connect.Response[v1.SearchFeaturesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SearchFeatures is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RequestFeature(context.Context, *connect.Request[v1.RequestFeatureRequest]) (*connect.Response[v1.RequestFeatureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RequestFeature is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {

@@ -2098,6 +2098,39 @@ public class MeshServiceClient(
 
 
   /**
+   *  Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
+   *  Needs the user's `gh` login and the `bugs.report` setting.
+   */
+  override suspend fun searchFeatures(request: SearchFeaturesRequest, headers: Headers): ResponseMessage<SearchFeaturesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SearchFeatures",
+      dev.agentmesh.gen.agentmesh.v1.SearchFeaturesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SearchFeaturesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Ask for a feature agent-mesh lacks, from a gap an agent had to work around: the daemon redacts the fields, builds
+   *  the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
+   *  `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
+   */
+  override suspend fun requestFeature(request: RequestFeatureRequest, headers: Headers): ResponseMessage<RequestFeatureResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RequestFeature",
+      dev.agentmesh.gen.agentmesh.v1.RequestFeatureRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RequestFeatureResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
    *  default. Only the host's own device may call it.
    */

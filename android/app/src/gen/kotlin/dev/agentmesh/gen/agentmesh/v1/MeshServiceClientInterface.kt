@@ -784,6 +784,19 @@ public interface MeshServiceClientInterface {
   public suspend fun reportBug(request: ReportBugRequest, headers: Headers = emptyMap()): ResponseMessage<ReportBugResponse>
 
   /**
+   *  Look for a feature request already made in agent-mesh's own tracker, before asking for a feature agent-mesh lacks.
+   *  Needs the user's `gh` login and the `bugs.report` setting.
+   */
+  public suspend fun searchFeatures(request: SearchFeaturesRequest, headers: Headers = emptyMap()): ResponseMessage<SearchFeaturesResponse>
+
+  /**
+   *  Ask for a feature agent-mesh lacks, from a gap an agent had to work around: the daemon redacts the fields, builds
+   *  the issue from a fixed template labelled `enhancement`, and comments on the matching request (by signature, or the
+   *  `issue` given) or files a new one, under the user's `gh` login. Never blocks: an error or a skip is the answer.
+   */
+  public suspend fun requestFeature(request: RequestFeatureRequest, headers: Headers = emptyMap()): ResponseMessage<RequestFeatureResponse>
+
+  /**
    *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
    *  default. Only the host's own device may call it.
    */
