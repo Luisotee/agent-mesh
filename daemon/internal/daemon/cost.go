@@ -1070,10 +1070,10 @@ func segmentAt(segs []*costSegment, t time.Time) *costSegment {
 const unattributedKind = "unattributed"
 
 // costPlace is one directory that says which agent a session belongs to: its worktree, its temp dir, its state folder,
-// or its attachments folder.
+// or its attachments folder, with the agent's segments (one key, one run).
 type costPlace struct {
-	dir string
-	seg *costSegment
+	dir  string
+	segs []*costSegment
 }
 
 // costIndex attributes a session the daemon never registered (a worker's own `opencode run` child, a `claude -p` it
@@ -1100,22 +1100,26 @@ func (d *Daemon) newCostIndex(segments map[string][]*costSegment, windows map[st
 	for id := range windows {
 		ix.runs[id] = true
 	}
-	seen := map[string]bool{}
+	byAgent := map[string][]*costSegment{}
 	for _, segs := range segments {
 		for _, seg := range segs {
-			if seg.agentID == "" || seen[seg.agentID] {
-				continue
+			if seg.agentID != "" {
+				byAgent[seg.agentID] = append(byAgent[seg.agentID], seg)
 			}
-			seen[seg.agentID] = true
-			if seg.worktree != "" && (seg.repo == "" || !sameDir(seg.worktree, seg.repo)) {
-				ix.places = append(ix.places, costPlace{dir: seg.worktree, seg: seg})
-			}
-			ix.places = append(ix.places,
-				costPlace{dir: d.paths.AgentTemp(seg.agentID), seg: seg},
-				costPlace{dir: d.paths.Agent(seg.agentID), seg: seg},
-				costPlace{dir: filepath.Join(d.paths.RunDir(seg.run), "attachments", seg.agentID), seg: seg},
-			)
 		}
+	}
+	// The agent's directories are the same across its segments; its segments travel with each place so a call takes
+	// the one of its own time, as the parent chain does.
+	for id, segs := range byAgent {
+		first := segs[0]
+		if first.worktree != "" && (first.repo == "" || !sameDir(first.worktree, first.repo)) {
+			ix.places = append(ix.places, costPlace{dir: first.worktree, segs: segs})
+		}
+		ix.places = append(ix.places,
+			costPlace{dir: d.paths.AgentTemp(id), segs: segs},
+			costPlace{dir: d.paths.Agent(id), segs: segs},
+			costPlace{dir: filepath.Join(d.paths.RunDir(first.run), "attachments", id), segs: segs},
+		)
 	}
 	return ix
 }
@@ -1172,7 +1176,7 @@ func (ix *costIndex) placeOpaque(session string, cwds []string, t time.Time, run
 		}
 		for _, pl := range ix.places {
 			if pl.dir != "" && within(cwd, pl.dir) {
-				return pl.seg, ""
+				return segmentForOpaque(pl.segs, t), ""
 			}
 		}
 	}
