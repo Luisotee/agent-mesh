@@ -350,7 +350,7 @@ func TestTheBriefShowsTheReviewersRecordByModelAndEffort(t *testing.T) {
 		}
 	}
 	got := brief()
-	for _, want := range []string{"reviewers, last 30 days, by model and effort", "claude opus, medium: 1 reviews, 75% agreed, 1.0 blocking per review", "agy neon, medium: 1 reviews, 75% agreed"} {
+	for _, want := range []string{"reviewers, last 30 days, by model and effort", "claude opus, high: 1 reviews, 75% agreed, 1.0 blocking per review", "agy neon, high: 1 reviews, 75% agreed"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the brief lacks %q:\n%s", want, got)
 		}

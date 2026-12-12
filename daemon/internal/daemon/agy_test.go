@@ -475,7 +475,7 @@ func TestAgyLookupSessionFallbackWhenNoHookReportedYet(t *testing.T) {
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	sp, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
-		RunId: run.Id, Repo: gitRepo(t), Slug: "lookup", Kind: "agy", Tier: "light",
+		RunId: run.Id, Repo: gitRepo(t), Slug: "lookup", Kind: "agy", Tier: "strong",
 	}))
 	if err != nil {
 		t.Fatal(err)

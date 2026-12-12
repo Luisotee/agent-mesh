@@ -247,7 +247,7 @@ func TestAWorkerOnARelayRunsItAndIsSettledOnlyWhenItHas(t *testing.T) {
 		!strings.Contains(err.Error(), "mesh ask --repo . --review 7 --relay") {
 		t.Errorf("before the relay: %v", err)
 	}
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatalf("a relay step by its worker: %v", err)
 	}
@@ -424,7 +424,7 @@ func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	for i := 0; i < 2; i++ {
-		res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+		res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 		if err != nil {
 			t.Fatalf("step try %d: %v", i, err)
 		}
@@ -434,7 +434,7 @@ func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
 			return k.Status == v1.AskStatus_ASK_STATUS_FINISHED
 		})
 	}
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +457,7 @@ func TestARelayStepWithOnlyUsefulOtherFindingsIsNotDone(t *testing.T) {
 	a := startAuthor(t, "relay")
 	a.pr.push(t, "the feature")
 	a.commit(t)
-	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	if err != nil {
 		t.Fatal(err)
 	}

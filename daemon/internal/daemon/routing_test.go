@@ -57,7 +57,8 @@ func TestApprovingOntoATierExecutesAtTheTiersExecutionEffort(t *testing.T) {
 }
 
 // A fresh reviewer runs at its CLI's and tier's review effort, not one effort for all: a Claude reviewer on strong at
-// medium, one on mid at high, agy's at medium; a named effort wins over every one of them.
+// medium, one on mid at high, agy's at medium. Since models.efforts, that fell to the per-model job
+// effort (review_risky on strong: opus and neon high; review_small on mid: sonnet medium, hydrogen high).
 func TestAReviewerRunsAtItsCLIsAndTiersReviewEffort(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
@@ -71,13 +72,13 @@ func TestAReviewerRunsAtItsCLIsAndTiersReviewEffort(t *testing.T) {
 		return out
 	}
 	got := efforts(w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "strong", Reviewers: "auto"}))
-	if got["claude"] != "medium" || got["agy"] != "medium" {
-		t.Errorf("strong reviewers' efforts = %v, want claude and agy at medium", got)
+	if got["claude"] != "high" || got["agy"] != "high" {
+		t.Errorf("strong reviewers' efforts = %v, want claude and agy at high", got)
 	}
 	w.pr.push(t, "a second head: a fresh round")
 	got = efforts(w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"}))
-	if got["claude"] != "high" || got["agy"] != "medium" {
-		t.Errorf("mid reviewers' efforts = %v, want claude at high and agy at medium", got)
+	if got["claude"] != "medium" || got["agy"] != "high" {
+		t.Errorf("mid reviewers' efforts = %v, want claude at medium and agy at high", got)
 	}
 	w.pr.push(t, "a third head")
 	got = efforts(w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto", Effort: "high"}))
@@ -181,9 +182,24 @@ func TestALargePRsDefaultSlotTakesOneFreeModelThenAnotherFamilyAndFallsBackWhenH
 	b := startAuthor(t, "")
 	b.pr.push(t, "the feature")
 	until := time.Now().Add(6 * 24 * time.Hour)
-	if err := b.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
-		return tx.PutModelLimit("opencode", "*", until)
-	}); err != nil {
+	// OpenCode held: the Go group hold stops its paid Go models, and exact holds stop its free ones (a free
+	// model is outside the account-wide "*" hold since 5f6bdad7a), in the large slot and the mid chain alike.
+	holdOpenCode := func(tx *store.Tx) error {
+		if err := tx.PutModelLimit("opencode", "opencode-go/*", until); err != nil {
+			return err
+		}
+		for _, m := range []string{"opencode-go/subq-savant-1.4-free", "opencode-go/muse-ember-1.1-free",
+			"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free", "opencode/big-pickle",
+			"opencode/beam-free", "opencode/flint-40b-free", "opencode/tidepool-alpha-free",
+			"openrouter/some-model:free", "opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3",
+			"opencode-go/muse-spark-1.3-contributor"} {
+			if err := tx.PutModelLimit("opencode", m, until); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := b.d.Store().Write(context.Background(), nil, "", holdOpenCode); err != nil {
 		t.Fatal(err)
 	}
 	res, err = b.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto"})
@@ -197,7 +213,7 @@ func TestALargePRsDefaultSlotTakesOneFreeModelThenAnotherFamilyAndFallsBackWhenH
 	c := startAuthor(t, "")
 	c.pr.push(t, "the feature")
 	if err := c.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
-		if err := tx.PutModelLimit("opencode", "*", until); err != nil {
+		if err := holdOpenCode(tx); err != nil {
 			return err
 		}
 		for _, m := range []string{"hydrogen", "neon", "opus", "carbon"} {

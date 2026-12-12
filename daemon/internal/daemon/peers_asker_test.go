@@ -60,11 +60,11 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 		t.Errorf("an effort named %v", b)
 	}
 	// A tier is the tier path; a kind alone narrows the role to that CLI and its own list.
-	if c := ask(&v1.AskRequest{Tier: "strong"}); c.Name != p.Name+"-4" || c.Model != "opus" || c.Effort != "high" {
+	if c := ask(&v1.AskRequest{Tier: "strong"}); c.Name != p.Name+"-4" || c.Model != "opus" || c.Effort != "medium" {
 		t.Errorf("a named tier %v", c)
 	}
 	w.set(t, "roles.asker.claude.model", []any{"haiku"})
-	if d := ask(&v1.AskRequest{Kind: "claude"}); d.Model != "haiku" || d.Effort != "medium" {
+	if d := ask(&v1.AskRequest{Kind: "claude"}); d.Model != "haiku" || d.Effort != "high" {
 		t.Errorf("a named kind %v", d)
 	}
 	// A model now also names its CLI; a bare one is refused (`TestAPeerAskModelNamesItsCLIOrIsRefused`).
@@ -80,7 +80,7 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 	// other installed CLIs in setup order rather than failing every default ask (asker.go), so the ask
 	// runs on Claude, the first of them, on its role list as set above (haiku at medium).
 	w.set(t, "roles.asker.kinds", []any{"copilot"})
-	if g := ask(&v1.AskRequest{}); g.Kind != "claude" || g.Model != "haiku" || g.Effort != "medium" {
+	if g := ask(&v1.AskRequest{}); g.Kind != "claude" || g.Model != "haiku" || g.Effort != "high" {
 		t.Errorf("the fallback past a missing CLI %v", g)
 	}
 }

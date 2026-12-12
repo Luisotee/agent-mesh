@@ -694,6 +694,17 @@ func (d *Daemon) resolveAgyModelDisplay(ctx context.Context, model, effort strin
 		if ok {
 			return cached.id, cached.display
 		}
+		// Another effort's resolution of the same model still names its quota rows (a display differs only
+		// by the effort suffix, and rows match on the family prefix): the per-model effort map can ask at
+		// an effort nobody resolved at, and returning ("model", "") there would read it as unspent.
+		d.rt.usage.mu.Lock()
+		for k, v := range d.rt.usage.agyResolved {
+			if k.model == model {
+				d.rt.usage.mu.Unlock()
+				return v.id, v.display
+			}
+		}
+		d.rt.usage.mu.Unlock()
 		return model, ""
 	}
 	var resolvedID, display string

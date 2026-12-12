@@ -32,7 +32,11 @@ type authorWorld struct {
 func startAuthor(t *testing.T, reviews string, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
 	t.Helper()
 	w := startReviews(t, tweaks...)
-	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews})
+	risk := ""
+	if reviews == "relay" {
+		risk = "security" // a relay worker names the one risk it reviews for (checkReviewRisk)
+	}
+	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Risk: risk})
 	w.pr.headRef = worker.Branch
 	return &authorWorld{reviewWorld: w, worker: worker, asWorker: w.as(w.token(t, worker.Id))}
 }

@@ -58,7 +58,7 @@ func TestTheFreeRefusalNamesTheListingOrTheKnowledge(t *testing.T) {
 
 func TestTheFreeRefusalOfAnAgentWithNoRepoReadsAsASentence(t *testing.T) {
 	t.Parallel()
-	if got := freeCause("", privateHolderListed); !strings.HasPrefix(got, "this agent was told") {
+	if got := freeCause("", privateHolderListed); !strings.HasPrefix(got, "this agent read the user's knowledge") {
 		t.Errorf("%q", got)
 	}
 }

@@ -45,16 +45,16 @@ func TestResolveModelShowsWhatASpawnWouldRun(t *testing.T) {
 		t.Fatalf("%v %v", r, err)
 	}
 	r, _ = resolve(h, &v1.ResolveModelRequest{Kind: "agy", Tier: "strong"})
-	if r.Model != "neon" || r.Effort != "high" || chainText(r) != "neon,opus,hydrogen" {
+	if r.Model != "neon" || r.Effort != "medium" || chainText(r) != "neon,opus,hydrogen" {
 		t.Errorf("agy strong: %v", r)
 	}
 	r, _ = resolve(h, &v1.ResolveModelRequest{Kind: "claude", Tier: "light", Effort: "low"})
 	if r.Model != "haiku" || r.Effort != "low" {
 		t.Errorf("an effort named: %v", r)
 	}
-	// A named model is used as it is, at the effort given, else high.
+	// A named model is used as it is, at the effort given, else the one its name fixes (opus: medium).
 	r, _ = resolve(h, &v1.ResolveModelRequest{Kind: "claude", Model: "opus-4-9"})
-	if r.Model != "opus-4-9" || r.Effort != "high" || len(r.Chain) != 0 {
+	if r.Model != "opus-4-9" || r.Effort != "medium" || len(r.Chain) != 0 {
 		t.Errorf("named: %v", r)
 	}
 }
@@ -103,7 +103,7 @@ func TestResolveModelFollowsTheSettings(t *testing.T) {
 	if _, err := h.device.Mesh.ImportSettings(context.Background(), connect.NewRequest(&v1.ImportSettingsRequest{Meta: meta("i"), From: file})); err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := resolve(h, &v1.ResolveModelRequest{Tier: "mid"}); r.Model != "opus" || r.Effort != "low" {
+	if r, _ := resolve(h, &v1.ResolveModelRequest{Tier: "mid"}); r.Model != "opus" || r.Effort != "medium" {
 		t.Errorf("claude mid: %v", r)
 	}
 	if r, _ := resolve(h, &v1.ResolveModelRequest{Kind: "copilot", Tier: "strong"}); r.Model != "gpt-5" {

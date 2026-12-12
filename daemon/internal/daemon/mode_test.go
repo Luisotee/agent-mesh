@@ -175,7 +175,7 @@ func TestARelaysTierIsNotTheModesDefault(t *testing.T) {
 	w := startReviews(t)
 	w.mode(t, &v1.SetModeRequest{Mode: "budget"})
 	w.pr.push(t, "the feature")
-	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Size: "large"})
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Risk: "security", Size: "large"})
 	if res.Ask.Tier != "strong" || res.Ask.RelayStep != 1 {
 		t.Errorf("relay step %d at tier %q, want step 1 at strong", res.Ask.RelayStep, res.Ask.Tier)
 	}

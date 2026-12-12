@@ -19,7 +19,11 @@ import (
 func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
 	t.Helper()
 	w := startReviews(t, tweaks...)
-	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Security: marked})
+	risk := ""
+	if reviews == "relay" {
+		risk = "security" // a relay worker names the one risk it reviews for (checkReviewRisk)
+	}
+	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Risk: risk, Security: marked})
 	w.pr.headRef = worker.Branch
 	a := &authorWorld{reviewWorld: w, worker: worker, asWorker: w.as(w.token(t, worker.Id))}
 	if optedIn {
@@ -60,7 +64,7 @@ func TestASecurityReviewTakesNoneOfTheOtherAsksAndRefusesWhatItCannotCombineWith
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	for name, req := range map[string]*v1.AskRequest{
-		"relay":     {Repo: w.pr.repo, Review: "7", Security: true, Relay: true},
+		"relay":     {Repo: w.pr.repo, Review: "7", Security: true, Relay: true, Risk: "security"},
 		"reviewers": {Repo: w.pr.repo, Review: "7", Security: true, Reviewers: "all"},
 		"kind":      {Repo: w.pr.repo, Review: "7", Security: true, Kind: "agy"},
 		"model":     {Repo: w.pr.repo, Review: "7", Security: true, Model: "sonnet"},
@@ -124,7 +128,7 @@ func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	relay := func() (*v1.AskResponse, error) {
-		return a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true})
+		return a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Relay: true, Risk: "security"})
 	}
 	if _, err := relay(); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "run its security review first") {
 		t.Fatalf("relay step 1 before the security review: %v", err)

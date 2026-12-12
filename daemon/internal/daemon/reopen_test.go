@@ -394,7 +394,7 @@ func TestAPlanFromAnAgentWithNoPhaseEntersOneButNotForANamedModel(t *testing.T) 
 	}
 	direct := spawn("direct", &v1.SpawnAgentRequest{About: "test worker", Tier: "mid"})
 	pinned := spawn("pinned", &v1.SpawnAgentRequest{About: "test worker", Model: "opus"})
-	if direct.Phase != v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || direct.Pinned || direct.DenyEdits || !pinned.Pinned || pinned.Effort != "high" {
+	if direct.Phase != v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || direct.Pinned || direct.DenyEdits || !pinned.Pinned || pinned.Effort != "medium" {
 		t.Fatalf("direct %v, pinned %v", direct, pinned)
 	}
 	for _, a := range []*v1.Agent{direct, pinned} {

@@ -586,16 +586,16 @@ func TestAVerdictIsRecordedOnTheReviewersNewestRoundAndChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := res.Msg.Verdict; v.Kind != claude.Kind || v.Tier != "mid" || v.Effort != "high" || v.Model == "" || v.Agree != 2 || v.Blocking != 1 || v.Reviewer != claude.Name {
+	if v := res.Msg.Verdict; v.Kind != claude.Kind || v.Tier != "mid" || v.Effort != "medium" || v.Model == "" || v.Agree != 2 || v.Blocking != 1 || v.Reviewer != claude.Name {
 		t.Errorf("verdict %v", v)
 	}
 	list, _ := w.asRoot.ListAsks(ctx, connect.NewRequest(&v1.ListAsksRequest{Pr: "7"}))
 	if len(list.Msg.Asks) != 1 || len(list.Msg.Asks[0].Verdicts) != 1 {
 		t.Errorf("asks %v", list.Msg.Asks)
 	}
-	// The effort each reviewer ran at is recorded with the member and the verdict (a Claude mid reviewer: high; agy's own: medium).
+	// The effort each reviewer ran at is recorded with the member and the verdict (per-model review_small: sonnet medium, hydrogen high).
 	for _, mem := range list.Msg.Asks[0].Members {
-		want := map[string]string{"claude": "high", "agy": "medium"}[mem.Kind]
+		want := map[string]string{"claude": "medium", "agy": "high"}[mem.Kind]
 		if mem.Effort != want {
 			t.Errorf("member %s (%s) ran at %q, want %q", mem.Name, mem.Kind, mem.Effort, want)
 		}
@@ -775,7 +775,7 @@ func TestASingleReviewerRunsOnAProfile(t *testing.T) {
 	if len(res.Agents) != 1 {
 		t.Fatalf("%d reviewers", len(res.Agents))
 	}
-	if got := res.Agents[0]; got.Profile != "rev" || got.Tier != "mid" || got.Model != "haiku" || got.Effort != "low" {
+	if got := res.Agents[0]; got.Profile != "rev" || got.Tier != "mid" || got.Model != "haiku" || got.Effort != "high" {
 		t.Errorf("the reviewer: %+v", got)
 	}
 }
