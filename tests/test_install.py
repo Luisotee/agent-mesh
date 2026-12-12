@@ -53,6 +53,12 @@ def calls(home: Path, log: str) -> list[str]:
 
 
 def lib(home: Path) -> Path:
+    """The live release: ~/.local/lib/agent-mesh/current (a link to releases/<version>-<commit>)."""
+    return home / ".local" / "lib" / "agent-mesh" / "current"
+
+
+def libroot(home: Path) -> Path:
+    """The install root itself: current, releases/ and the staging folders live directly under it."""
     return home / ".local" / "lib" / "agent-mesh"
 
 
@@ -102,7 +108,7 @@ def test_install_builds_the_daemon_and_links_mesh_the_protocol_and_the_skills_in
     assert done.returncode == 0, done.stderr
     for b in ("meshd", "mesh-term", "mesh"):
         assert (lib(tmp_path) / "bin" / b).stat().st_mode & 0o111, b
-    assert not list(lib(tmp_path).glob(".stage.*"))
+    assert not list(libroot(tmp_path).glob(".stage.*"))
     for link, target in ((".local/bin/mesh", "bin/mesh"), (".config/agent-mesh", "share/protocol")):
         path = tmp_path / link
         assert path.is_symlink() and path.resolve() == (lib(tmp_path) / target).resolve(), link
@@ -239,7 +245,7 @@ def test_a_cli_missing_from_path_on_a_rerun_removes_nothing(tmp_path):
 
 def test_no_cli_at_all_warns(tmp_path):
     done = install(tmp_path, clis=())
-    assert done.returncode == 0 and "neither Claude Code (claude) nor agy is on PATH" in done.stderr
+    assert done.returncode == 0 and "neither Claude Code (claude), agy nor OpenCode (opencode) is on PATH" in done.stderr
 
 
 # ── an upgrade from the bin/mesh era ──
@@ -343,12 +349,15 @@ def test_install_copies_share_and_is_safe_to_rerun(tmp_path):
     assert (lib(home) / "share" / ".claude-plugin" / "plugin.json").read_text() == "{}"
     (repo / "daemon" / "share" / "marker.md").unlink()
     assert install(home, repo=repo).returncode == 0
-    assert not (lib(home) / "share" / "marker.md").exists() and not (lib(home) / "share.old").exists()
+    assert not (lib(home) / "share" / "marker.md").exists() and not (libroot(home) / "share.old").exists()
 
 
 def test_a_changed_path_or_terminal_host_binary_is_noted_but_not_applied(tmp_path):
     first = install(tmp_path)
     assert first.returncode == 0 and "agent-mesh-term.service'" not in first.stderr  # a first install has no host to restart
+    # The first install creates ~/.local/bin, which the next run then adds to the units' PATH (install.sh appends
+    # the folders that exist): run once more so that one-off stabilisation is behind us.
+    assert install(tmp_path).returncode == 0
     again = install(tmp_path)
     assert "restart agent-mesh-term.service" not in again.stderr  # nothing changed
     stubs = tmp_path / "stub-bin"
@@ -445,7 +454,7 @@ def test_a_failed_build_changes_nothing(tmp_path):
     done = install(tmp_path, go_fails=True)
     assert done.returncode == 1 and "nothing was changed" in done.stderr
     assert mesh.read_text() == "old"
-    assert not list(lib(tmp_path).glob(".stage.*"))
+    assert not list(libroot(tmp_path).glob(".stage.*"))
 
 
 def test_install_without_go_changes_nothing(tmp_path):
@@ -492,7 +501,7 @@ def test_uninstall_reverses_the_install_and_keeps_both_state_dirs_and_the_users_
     assert claude_skills(tmp_path) == ["mine"] and gemini_skills(tmp_path) == []
     assert (tmp_path / ".claude" / "CLAUDE.md").read_text().strip() == "# mine"
     assert "agent-mesh:begin" not in (tmp_path / ".gemini" / "AGENTS.md").read_text()
-    assert not lib(tmp_path).exists()
+    assert not lib(tmp_path).exists() and not libroot(tmp_path).exists()
     for unit in ("agent-mesh.service", "agent-mesh-term.service"):
         assert not (tmp_path / ".config" / "systemd" / "user" / unit).exists()
         assert not (tmp_path / ".config" / "systemd" / "user" / f"{unit}.d").exists()
@@ -516,10 +525,9 @@ def test_uninstall_also_removes_the_daemons_knowledge_and_private_files_blocks_a
         assert text.strip() == "# mine\n\nkeep me"
 
 
-def test_install_keeps_the_daemons_blocks_and_the_snippet_names_the_preferences_file(tmp_path):
+def test_install_keeps_the_daemons_private_block(tmp_path):
     assert install(tmp_path).returncode == 0
     f = tmp_path / ".claude" / "CLAUDE.md"
-    assert "preferences.file" in f.read_text()
     private = "<!-- agent-mesh:private:begin (x) -->\n- /srv/servers.md\n<!-- agent-mesh:private:end -->\n"
     f.write_text(f.read_text() + "\n" + private)
     assert install(tmp_path).returncode == 0
