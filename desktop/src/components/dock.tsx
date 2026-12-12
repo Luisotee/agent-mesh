@@ -12,14 +12,12 @@ import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import { CardFoot, CardProgress, CardStage, CardTitle, StageTint } from './agent-card'
-import { ModelBadge } from './model-badge'
-import { shownEffort, shownModel } from '@/models'
 import { Tip } from '@/components/ui/tooltip'
 import { BackgroundAgents } from './background-agents'
 
 /**
  * The live dock: a tile per live agent of the open agent's tree (with no agent open, the live leads of every host), with
- * what it is doing now, in two lines. The run's helpers (askers, reviewers, security and relay steps) are small chips in a zone of
+ * what it is doing now, in three lines (its name, its stage, its model and effort). The run's helpers (askers, reviewers, security and relay steps) are small chips in a zone of
  * their own at its right (under the tiles on a narrow dock), behind a divider that is there whether or not a helper is live.
  * A worker that starts pops in marked new, and nothing here takes focus; a click opens the agent as a tab. Watch all shows
  * every live agent.
@@ -131,18 +129,10 @@ const DockTile = memo(function DockTile({ tile, host, many, selected, compact }:
       />
       <span className={cn('pointer-events-none flex min-w-0 flex-1 [&_button]:pointer-events-auto', compact ? 'items-center gap-2 py-1.5 pr-8 pl-2.5 coarse:min-h-11 coarse:pr-12' : 'flex-col gap-0.5 p-2')}>
         <CardTitle tile={tile} reserve={compact ? 'min-w-24 flex-1' : 'pr-10 coarse:pr-24'} onOpen={() => app.selectAgent(tile.hostId, a.id)} />
-        {compact ? (
-          // In the one-line tile the stage is cut to what is left of the line.
-          <span className="min-w-0 max-w-[45%]"><CardStage tile={tile} workers={workers} /></span>
-        ) : (
-          // The second line: the stage and what it does (cut first), the todo count, then the model's short label (cut next) and its effort.
-          <span className="flex min-w-0 items-center">
-            <span className="min-w-0 flex-1"><CardStage tile={tile} workers={workers} /></span>
-            <CardProgress dense tile={tile} host={host} />
-            <ModelBadge dense kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} atis={a.atis} className="ml-2 max-w-[55%] shrink-0" iconClassName="size-3" />
-          </span>
-        )}
-        {!compact && <CardFoot dense tile={tile} many={many} />}
+        {/* In the one-line tile the stage is cut to what is left of the line; elsewhere it is the card's second line. */}
+        <span className={compact ? 'min-w-0 max-w-[45%]' : 'contents'}><CardStage tile={tile} workers={workers} /></span>
+        {!compact && <CardProgress tile={tile} host={host} />}
+        {!compact && <CardFoot tile={tile} many={many} />}
       </span>
       {tile.isNew && <Badge className="absolute top-1.5 right-1.5 border-primary text-primary group-hover:hidden group-focus-within:hidden coarse:hidden">new</Badge>}
       {/* A phone shows one pane, so there is no beside to pin to. */}
