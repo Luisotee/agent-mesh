@@ -14,6 +14,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -168,6 +169,23 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	}))
 	if err != nil {
 		return nil, failedPrecondition("planning open for %s: %v", a.Name, err)
+	}
+	// The TUI's own child reads the agent's database too: the mesh's when its conversation is there, nothing when it is
+	// in the user's (OpenCode's default, so the key is left out). A conversation's own row decides, as at a launch, so
+	// this holds even for an agent whose folder was trimmed (no marker, no record left). The base env carries no key,
+	// so the delta below passes it on.
+	if a.Kind == opencode.Kind && !isAdopted(a) && !d.explicitOpenCodeDBEnv() {
+		userDB := userOpenCodeDB(plan.Msg.Env)
+		if _, own := d.openCodeDBFor(a, a.SessionId, userDB); own {
+			if d.prepareMeshOpenCodeDB(userDB) {
+				if plan.Msg.Env == nil {
+					plan.Msg.Env = map[string]string{}
+				}
+				plan.Msg.Env[opencode.DBEnv] = d.paths.OpenCodeDB()
+			} else { // the seed failed: this open runs on the user's database, and its readers must agree
+				d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordUser, Session: a.SessionId})
+			}
+		}
 	}
 	if plan.Msg.ResumeMissing && a.HadTurn {
 		notes = append(notes, "its conversation was not found where Claude Code keeps it (it deletes old ones): this starts a fresh conversation under the same id, with no memory of the earlier one")

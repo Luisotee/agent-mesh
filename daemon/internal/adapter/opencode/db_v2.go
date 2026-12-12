@@ -3,7 +3,10 @@ package opencode
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -375,6 +378,238 @@ func (p v2Part) error() string {
 // ordinalID is a part's id in the chat view: the message and its ordinal.
 func ordinalID(messageID string, ordinal int64) string {
 	return messageID + ":" + strconv.FormatInt(ordinal, 10)
+}
+
+// ErrNoSchema is a source database with nothing to seed a mesh database from: no session table, or no migration
+// journal. OpenCode then bootstraps the mesh file itself on its first launch (schema, the 1.x `auth.json` import, the
+// journal), and the credentials are copied at the next launch.
+var ErrNoSchema = errors.New("the OpenCode database has no session schema to seed from")
+
+// SeedV2DB writes `dst` as a schema-only copy of `src`: every table, index, trigger and view in creation order, then
+// the migration journal. OpenCode's `apply()` accepts such a database as its own (the session tables select
+// `applyOnly()`, whose journal skips every migration already listed), so it needs no whole-database copy and starts in
+// milliseconds whatever the user's own database holds. Credentials are copied last (CopyMissingCredentials), and a
+// session, message or part is never read.
+func SeedV2DB(src, dst string) error {
+	if src == "" || dst == "" {
+		return ErrNoSchema
+	}
+	srcDB, err := openDB(src)
+	if err != nil {
+		return err
+	}
+	defer srcDB.Close()
+	tx, err := srcDB.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('session', 'session_v2')`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNoSchema
+	}
+	var schema []string
+	rows, err := tx.Query(`SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var stmt string
+		if err := rows.Scan(&stmt); err != nil {
+			rows.Close()
+			return err
+		}
+		if strings.TrimSpace(stmt) != "" {
+			schema = append(schema, stmt)
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	if len(schema) == 0 {
+		return ErrNoSchema
+	}
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'migration'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNoSchema
+	}
+	type journalRow struct{ id, at any }
+	var journal []journalRow
+	jrows, err := tx.Query(`SELECT id, time_completed FROM migration`)
+	if err != nil {
+		return err
+	}
+	for jrows.Next() {
+		var m journalRow
+		if err := jrows.Scan(&m.id, &m.at); err != nil {
+			jrows.Close()
+			return err
+		}
+		journal = append(journal, m)
+	}
+	err = jrows.Err()
+	jrows.Close()
+	if err != nil {
+		return err
+	}
+	if len(journal) == 0 {
+		return ErrNoSchema
+	}
+
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	// A seed killed before its rename leaves a temp file behind: a minute is longer than any seed takes.
+	if stale, _ := filepath.Glob(dst + ".tmp-*"); len(stale) > 0 {
+		for _, p := range stale {
+			if st, serr := os.Stat(p); serr == nil && time.Since(st.ModTime()) > time.Minute {
+				_ = os.Remove(p)
+			}
+		}
+	}
+	tmp := dst + ".tmp-" + strconv.Itoa(os.Getpid())
+	_ = os.Remove(tmp)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	tdb, err := sql.Open("sqlite", "file:"+sqliteFileURI(tmp)+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return err
+	}
+	discard := func() {
+		_ = tdb.Close()
+		_ = os.Remove(tmp)
+	}
+	for _, stmt := range schema {
+		if _, err := tdb.Exec(stmt); err != nil {
+			discard()
+			return fmt.Errorf("replaying the schema: %w", err)
+		}
+	}
+	for _, m := range journal {
+		if _, err := tdb.Exec(`INSERT OR IGNORE INTO migration (id, time_completed) VALUES (?, ?)`, m.id, m.at); err != nil {
+			discard()
+			return fmt.Errorf("copying the migration journal: %w", err)
+		}
+	}
+	if err := tdb.Close(); err != nil {
+		discard()
+		return err
+	}
+	if _, err := CopyMissingCredentials(src, tmp); err != nil {
+		discard()
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		discard()
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		discard()
+		return err
+	}
+	return nil
+}
+
+// CopyMissingCredentials copies the `credential` rows `dst` lacks from `src`, and touches nothing else: an id already
+// there is left as it is, so a login made in the mesh database is never overwritten by the user's older row (and a
+// per-account credential of the multi-account work stays). Both files stay the SQLite databases they are; the source is
+// opened read-only and only the intersection of the two tables' columns is copied.
+func CopyMissingCredentials(src, dst string) (int, error) {
+	if src == "" || dst == "" {
+		return 0, nil
+	}
+	for _, p := range []string{src, dst} {
+		if _, err := os.Stat(p); err != nil {
+			return 0, err
+		}
+	}
+	db, err := sql.Open("sqlite", "file:"+sqliteFileURI(dst)+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1) // ATTACH lives on one connection: every statement below must take that one
+	if _, err := db.Exec(`ATTACH DATABASE ? AS user`, "file:"+sqliteFileURI(src)+"?mode=ro"); err != nil {
+		return 0, err
+	}
+	defer func() { _, _ = db.Exec(`DETACH DATABASE user`) }() // the connection closes below anyway
+	dstCols, err := tableColumns(db, "main")
+	if err != nil {
+		return 0, err
+	}
+	srcCols, err := tableColumns(db, "user")
+	if err != nil {
+		return 0, err
+	}
+	cols := commonColumns(dstCols, srcCols)
+	if len(cols) == 0 {
+		return 0, nil // no `credential` table on one side: nothing to copy
+	}
+	quoted := make([]string, len(cols))
+	for i, c := range cols {
+		quoted[i] = `"` + strings.ReplaceAll(c, `"`, `""`) + `"`
+	}
+	list := strings.Join(quoted, ", ")
+	//nolint:gosec // G202: `list` is the `credential` columns both tables have, each quoted (and any `"` doubled), never text from a caller.
+	res, err := db.Exec(`INSERT OR IGNORE INTO main.credential (` + list + `) SELECT ` + list + ` FROM user.credential`)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
+// tableColumns is the columns of the `credential` table in `schema`, in order; none when the table is absent.
+func tableColumns(db *sql.DB, schema string) ([]string, error) {
+	//nolint:gosec // G202: `schema` is "main" or "user", this file's own literal from the one caller, never a caller's text.
+	rows, err := db.Query(`SELECT name FROM pragma_table_info('credential', '` + schema + `') ORDER BY cid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// commonColumns is the names in both lists, in `a`'s order.
+func commonColumns(a, b []string) []string {
+	inB := make(map[string]bool, len(b))
+	for _, c := range b {
+		inB[c] = true
+	}
+	var out []string
+	for _, c := range a {
+		if inB[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// sqliteFileURI escapes a path for a `file:` URI, as openDB does.
+func sqliteFileURI(path string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.Clean(path))
 }
 
 // GoKeyFromDB is the opencode-go key of an OpenCode 2 install: 2.x keeps credentials in the database's `credential`

@@ -201,12 +201,35 @@ func (d *Daemon) agySummariesPath() string {
 	return agy.SummariesPath(env)
 }
 
-func (d *Daemon) opencodeDBPathForCost() string {
+// opencodeDBPathsForCost is every OpenCode database the daemon reads cost from: the user's (or an explicit
+// `OPENCODE_DB`), the user's path without that key, and the mesh's own, deduped and existing files only.
+func (d *Daemon) opencodeDBPathsForCost() []string {
 	env := d.costEnv()
-	if testing.Testing() && env["AGENT_MESH_OPENCODE_DB"] == "" && env["MESH_OPENCODE_DB"] == "" && env["XDG_DATA_HOME"] == "" && env["HOME"] == "" {
-		return ""
+	if testing.Testing() && env["AGENT_MESH_OPENCODE_DB"] == "" && env["MESH_OPENCODE_DB"] == "" && env[opencode.DBEnv] == "" && env["XDG_DATA_HOME"] == "" && env["HOME"] == "" {
+		return nil
 	}
-	return opencode.DBPath(env)
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if p == "" || seen[p] {
+			return
+		}
+		if _, err := os.Stat(p); err != nil {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	add(opencode.DBPath(env))
+	userEnv := make(map[string]string, len(env))
+	for k, v := range env {
+		if k != opencode.DBEnv {
+			userEnv[k] = v
+		}
+	}
+	add(opencode.DBPath(userEnv))
+	add(d.paths.OpenCodeDB())
+	return out
 }
 
 // copilotEnvForCost is the environment Copilot's session-state is found by, or nil under test when none is set (a test
@@ -1717,15 +1740,15 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	projectsDir := d.claudeProjectsDir()
 	worktreesSanitized := sanitizeClaudeCwd(d.worktrees())
-	openCodeDB := d.opencodeDBPathForCost()
 	agyConvDir := d.agyConversationsDir()
 	agySumPath := d.agySummariesPath()
 	copilotEnv := d.copilotEnvForCost()
 
 	claudeFiles := map[string]bool{}
-	agySessions := map[string]string{}     // session -> kind ("agy")
-	openCodeSessions := map[string]bool{}  // session -> true
-	copilotSessions := map[string]bool{}   // session -> true
+	agySessions := map[string]string{}      // session -> kind ("agy")
+	openCodeSessions := map[string]string{} // session -> the database it was found in ("" when only a segment knows it)
+	copilotSessions := map[string]bool{}    // session -> true
+	openCodeDBs := d.opencodeDBPathsForCost()
 	openCodeDirs := map[string]string{}    // session -> the directory it ran in
 	agyWorkspaces := map[string][]string{} // session -> the directories it was given
 	copilotDirs := map[string]string{}     // session -> the directory it started in
@@ -1755,7 +1778,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				case "agy":
 					agySessions[sess] = seg.cli
 				case "opencode":
-					openCodeSessions[sess] = true
+					openCodeSessions[sess] = ""
 				case "copilot":
 					copilotSessions[sess] = true
 				}
@@ -1787,16 +1810,16 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				}
 			}
 		}
-		if openCodeDB != "" {
+		for _, openCodeDB := range openCodeDBs {
 			metas := opencode.RecentSessionMetas(openCodeDB, w.start)
 			ix.addOpenCodeMetas(metas)
 			for _, meta := range metas {
 				openCodeDirs[meta.ID] = meta.Directory
-				if openCodeSessions[meta.ID] || segments[meta.ID] != nil {
+				if openCodeSessions[meta.ID] != "" || segments[meta.ID] != nil {
 					continue
 				}
 				if ix.includeRun(meta.ID, []string{meta.Directory}, runID, w.start) {
-					openCodeSessions[meta.ID] = true
+					openCodeSessions[meta.ID] = openCodeDB
 				}
 			}
 		}
@@ -1835,12 +1858,12 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				agySessions[s] = agy.Kind
 			}
 		}
-		if openCodeDB != "" {
+		for _, openCodeDB := range openCodeDBs {
 			metas := opencode.RecentSessionMetas(openCodeDB, since)
 			ix.addOpenCodeMetas(metas)
 			for _, meta := range metas {
 				openCodeDirs[meta.ID] = meta.Directory
-				openCodeSessions[meta.ID] = true
+				openCodeSessions[meta.ID] = openCodeDB
 			}
 		}
 		if copilotEnv != nil {
@@ -1983,14 +2006,29 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		}
 	}
 
-	if dbPath := d.opencodeDBPathForCost(); dbPath != "" {
+	if len(openCodeDBs) > 0 {
 		sessList := make([]string, 0, len(openCodeSessions))
 		for s := range openCodeSessions {
 			sessList = append(sessList, s)
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
-			rawCalls := opencode.SessionCalls(dbPath, sess)
+			dbPath := openCodeSessions[sess]
+			var rawCalls []opencode.SessionCall
+			if dbPath != "" {
+				rawCalls = opencode.SessionCalls(dbPath, sess)
+			}
+			if len(rawCalls) == 0 { // a run's own segments name the session, not its database: try each database
+				for _, p := range openCodeDBs {
+					if p == dbPath {
+						continue
+					}
+					if calls := opencode.SessionCalls(p, sess); len(calls) > 0 {
+						rawCalls = calls
+						break
+					}
+				}
+			}
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
 				usd := rc.USD
