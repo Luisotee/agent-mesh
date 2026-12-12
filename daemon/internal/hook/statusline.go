@@ -43,7 +43,9 @@ var claudeWindowKeys = []string{"five_hour", "seven_day", "seven_day_opus", "sev
 
 // RunStatusLine records Claude Code's `rate_limits` from stdin into <state>/claude-usage.json and, if the
 // user's own global ~/.claude/settings.json defines a statusLine command, runs it with the same stdin and
-// copies its stdout so the user's status line is preserved. Never errors out to the caller.
+// copies its stdout so the user's status line is preserved. Never errors out to the caller. A Claude Code on an
+// added account (its own CLAUDE_CONFIG_DIR, or AGENT_MESH_ACCOUNT) records nothing: that reading is the account's own
+// plan, not the default login's, whose holds and `mesh usage` read this one file.
 func RunStatusLine(o StatusLineOptions) error {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -55,7 +57,8 @@ func RunStatusLine(o StatusLineOptions) error {
 		o.Timeout = 5 * time.Second
 	}
 	raw, _ := io.ReadAll(io.LimitReader(o.Stdin, MaxPayload))
-	if o.StateDir != "" && len(raw) > 0 {
+	if o.StateDir != "" && len(raw) > 0 && o.Env("AGENT_MESH_ACCOUNT") == "" &&
+		!accountConfigDir(o.StateDir, o.Env("CLAUDE_CONFIG_DIR")) {
 		if windows := parseStatusLineRateLimits(raw); len(windows) > 0 {
 			snap := ClaudeUsageSnapshot{
 				Windows: windows,
@@ -85,6 +88,19 @@ func RunStatusLine(o StatusLineOptions) error {
 		}
 	}
 	return nil
+}
+
+// accountConfigDir says whether a Claude config dir is an added account's (`<state>/accounts/claude/<id>`): a Claude
+// Code launched with it belongs to that account, not to the user's own login.
+func accountConfigDir(stateDir, configDir string) bool {
+	if stateDir == "" || configDir == "" {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Join(stateDir, "accounts"), configDir)
+	if err != nil {
+		return false
+	}
+	return rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func parseStatusLineRateLimits(raw []byte) map[string]ClaudeUsageWindow {

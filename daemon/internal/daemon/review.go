@@ -337,7 +337,7 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string
 	lim := d.reserveLimits(r, "agy")
 	var soonest time.Time
 	for _, m := range chain {
-		if held, _, err := d.modelHoldFor(r, "agy", m, now); err == nil && !held.IsZero() {
+		if held, err := d.anyAccountFree(r, "agy", m, now); err == nil && !held.IsZero() {
 			if soonest.IsZero() || held.Before(soonest) {
 				soonest = held
 			}
@@ -372,7 +372,7 @@ func (d *Daemon) copilotAvailable(r store.Reader, tier string) (bool, string) {
 			return false, fmt.Sprintf("every model of the copilot %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
 		}
 	}
-	if held, _, err := r.ModelHold(copilot.Kind, holdAll, d.now()); err == nil && !held.IsZero() {
+	if held, err := d.anyAccountFree(r, copilot.Kind, holdAll, d.now()); err == nil && !held.IsZero() {
 		return false, fmt.Sprintf("copilot is at its limit until %s", held.UTC().Format(time.RFC3339))
 	}
 	return true, ""
@@ -386,7 +386,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	if tier == "" {
 		// No tier names the CLI's default model, whose price is unknown, so an account-wide hold still stops it.
 		// With a tier the chain below decides model by model, and a model free on its plan is outside that hold.
-		if allHeld, _, err := r.ModelHold(opencode.Kind, holdAll, now); err == nil && !allHeld.IsZero() {
+		if allHeld, err := d.anyAccountFree(r, opencode.Kind, holdAll, now); err == nil && !allHeld.IsZero() {
 			return false, fmt.Sprintf("opencode is at its limit until %s", allHeld.UTC().Format(time.RFC3339))
 		}
 		return true, ""
@@ -430,7 +430,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
-		if held, _, err := d.modelHoldFor(r, opencode.Kind, m, now); err == nil && !held.IsZero() {
+		if held, err := d.anyAccountFree(r, opencode.Kind, m, now); err == nil && !held.IsZero() {
 			if soonest.IsZero() || held.Before(soonest) {
 				soonest = held
 			}

@@ -1170,6 +1170,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 			}
 		}
 	}
+	d.applyAccountEnv(a, env) // before the `--agent-env` extras and cfg.Env below, which win last
 	env["TERM"], env["COLORTERM"] = "xterm-256color", "truecolor"
 	env[client.TokenEnv], env[client.StateEnv] = token, d.paths.Dir
 	env["AGENT_MESH_AGENT"], env["AGENT_MESH_RUN"] = a.Id, a.RunId
@@ -1386,6 +1387,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// mutation-replay check so a retry never fails on a later quota change. A named tier or model takes the tier
 	// path below instead.
 	rolePicked, researcherModel, researcherEffort, pickNote := false, "", "", ""
+	pickedAccount := ""
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
 		repoForPick := strings.TrimSpace(m.Repo)
 		if repoForPick == "" {
@@ -1393,11 +1395,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				repoForPick = root.Repo
 			}
 		}
-		k, mo, e, note, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
+		k, mo, e, note, acct, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
 		pickNote = note
 		if err != nil {
 			return nil, err
 		}
+		pickedAccount = acct
 		if k != kind {
 			kind = k
 			if ad, err = d.rt.adapters.Get(kind); err != nil {
@@ -1427,6 +1430,20 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if t, err := d.repoTop(ctx, m.Repo); err == nil {
 			freeRepo, freeOff = t, d.freeModelsOff(r, t)
 		}
+	}
+	// The account it is bound to: one of the CLI's added accounts, named and pinned there (never walked off at a
+	// limit), else the one the pick lands on. Naming `default` (the user's own login) is no pin: the pick may still
+	// move it past at a limit.
+	account, accountPinned := "", false
+	if s := strings.TrimSpace(m.Account); s != "" {
+		if account, err = d.resolveAccount(r, kind, s); err != nil {
+			return nil, err
+		}
+		accountPinned = account != ""
+	}
+	pin := ""
+	if accountPinned {
+		pin = account
 	}
 	// What it runs on: a tier, or a model the user named; never a default (bin/mesh's need_tier). A root's model
 	// is the user's own (design §9): it launches on the CLI's default unless a tier or model is named.
@@ -1459,8 +1476,17 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			effort = m.Effort
 		} else if rolePicked {
 			model, effort = researcherModel, researcherEffort
-		} else if model, effort, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob); err != nil {
-			return nil, err
+			if !accountPinned {
+				account = pickedAccount
+			}
+		} else {
+			var pickedAcct string
+			if model, effort, pickedAcct, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin); err != nil {
+				return nil, err
+			}
+			if !accountPinned {
+				account = pickedAcct
+			}
 		}
 	}
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
@@ -1623,7 +1649,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	now := d.now()
 	tier, profileField := spawnTier(m, profileTier, profileName)
-	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind,
+	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
@@ -1803,6 +1829,12 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, false, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	if a.Account != "" {
+		// The launch refuses an account it cannot bind (a missing key or login), rather than run on the daemon's own.
+		if err := d.accountEnv(ctx, a, env); err != nil {
+			return nil, false, fmt.Errorf("binding %s to %s account %s: %w", a.Name, a.Kind, a.Account, err)
+		}
+	}
 	d.compactEnv(d.store.Read(ctx), a, env)
 	// A Go model's own window replaces the variables compactEnv set: claudeGoEnv deletes them and sets them from the
 	// model, capped at the agent's window.

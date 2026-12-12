@@ -48,6 +48,10 @@ func configFile(env map[string]string) (string, error) {
 	return filepath.Join(configDir, ".claude.json"), nil
 }
 
+// ConfigFile is configFile for callers outside this package: the file Claude Code itself reads for an environment
+// (the daemon shares it into an added account's dir).
+func ConfigFile(env map[string]string) (string, error) { return configFile(env) }
+
 // canonicalRoot is the main checkout of a linked worktree (Claude keys a project by it), or "" when dir isn't
 // one: its `.git` file names a gitdir whose `commondir` is the main checkout's `.git`.
 func canonicalRoot(dir string) string {

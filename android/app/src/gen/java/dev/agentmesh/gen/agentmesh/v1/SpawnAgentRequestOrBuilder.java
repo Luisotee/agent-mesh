@@ -622,4 +622,28 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getJobBytes();
+
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

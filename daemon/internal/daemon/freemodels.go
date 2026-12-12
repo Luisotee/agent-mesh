@@ -258,8 +258,14 @@ func (d *Daemon) pickFor(r store.Reader, a *v1.Agent, tier, model, effort, what 
 // pickForJob is pickFor with a named effort kept apart from a fallback (the tier's execution or review effort,
 // its role's), for one `models.efforts` job.
 func (d *Daemon) pickForJob(r store.Reader, a *v1.Agent, tier, model, named, fallback, what, job string) (string, string, error) {
+	m, e, _, err := d.pickForJobOn(r, a, tier, model, named, fallback, what, job, "")
+	return m, e, err
+}
+
+// pickForJobOn is pickForJob, and the account it picked the model on (a pin when one is given).
+func (d *Daemon) pickForJobOn(r store.Reader, a *v1.Agent, tier, model, named, fallback, what, job, pin string) (string, string, string, error) {
 	off := d.freeOffAgent(r, a)
-	return d.pickInJob(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job)
+	return d.pickInJobOn(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job, pin)
 }
 
 // freeModelsNote words why OpenCode is out of a reviewer round for a repo.

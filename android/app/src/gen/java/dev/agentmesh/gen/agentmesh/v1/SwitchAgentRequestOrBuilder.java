@@ -173,4 +173,28 @@ public interface SwitchAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

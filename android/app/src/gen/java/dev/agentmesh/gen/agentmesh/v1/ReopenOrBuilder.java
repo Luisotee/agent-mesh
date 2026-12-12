@@ -134,4 +134,24 @@ public interface ReopenOrBuilder extends
    * @return The fresh.
    */
   boolean getFresh();
+
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

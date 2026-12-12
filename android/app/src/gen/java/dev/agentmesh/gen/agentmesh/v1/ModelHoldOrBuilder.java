@@ -88,4 +88,24 @@ public interface ModelHoldOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * The account of the kind the hold is on: an `Account.id`, or "" for the implicit `default` account.
+   * </pre>
+   *
+   * <code>string account = 5 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account of the kind the hold is on: an `Account.id`, or "" for the implicit `default` account.
+   * </pre>
+   *
+   * <code>string account = 5 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

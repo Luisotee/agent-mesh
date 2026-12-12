@@ -1392,6 +1392,101 @@ public class MeshServiceClient(
 
 
   /**
+   *  The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
+   *  first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+   */
+  override suspend fun listAccounts(request: ListAccountsRequest, headers: Headers): ResponseMessage<ListAccountsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListAccounts",
+      dev.agentmesh.gen.agentmesh.v1.ListAccountsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListAccountsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
+   *  a root; the setup and browser agents add accounts this way.
+   */
+  override suspend fun addAccount(request: AddAccountRequest, headers: Headers): ResponseMessage<AddAccountResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddAccount",
+      dev.agentmesh.gen.agentmesh.v1.AddAccountRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddAccountResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Rename an account, move it in the pick order, or mark it paid or free.
+   */
+  override suspend fun updateAccount(request: UpdateAccountRequest, headers: Headers): ResponseMessage<UpdateAccountResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/UpdateAccount",
+      dev.agentmesh.gen.agentmesh.v1.UpdateAccountRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.UpdateAccountResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
+   *  The implicit default account cannot be removed.
+   */
+  override suspend fun removeAccount(request: RemoveAccountRequest, headers: Headers): ResponseMessage<RemoveAccountResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RemoveAccount",
+      dev.agentmesh.gen.agentmesh.v1.RemoveAccountRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RemoveAccountResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
+   *  `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
+   */
+  override suspend fun loginAccount(request: LoginAccountRequest, headers: Headers): ResponseMessage<LoginAccountResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/LoginAccount",
+      dev.agentmesh.gen.agentmesh.v1.LoginAccountRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.LoginAccountResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Store an account's API key, read from stdin (`&#64;-`) and never returned. The daemon checks it before saving it when
+   *  the provider has a check, and refuses a key that fails.
+   */
+  override suspend fun setAccountKey(request: SetAccountKeyRequest, headers: Headers): ResponseMessage<SetAccountKeyResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetAccountKey",
+      dev.agentmesh.gen.agentmesh.v1.SetAccountKeyRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetAccountKeyResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
    *  caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
    *  size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
@@ -1451,6 +1546,21 @@ public class MeshServiceClient(
     "agentmesh.v1.MeshService/ClearModelHold",
       dev.agentmesh.gen.agentmesh.v1.ClearModelHoldRequest::class,
       dev.agentmesh.gen.agentmesh.v1.ClearModelHoldResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+   */
+  override suspend fun setModelHold(request: SetModelHoldRequest, headers: Headers): ResponseMessage<SetModelHoldResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetModelHold",
+      dev.agentmesh.gen.agentmesh.v1.SetModelHoldRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetModelHoldResponse::class,
       StreamType.UNARY,
     ),
   )

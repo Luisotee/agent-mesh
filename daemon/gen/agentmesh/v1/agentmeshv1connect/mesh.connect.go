@@ -253,6 +253,23 @@ const (
 	MeshServiceTailnetStatusProcedure = "/agentmesh.v1.MeshService/TailnetStatus"
 	// MeshServiceGetUsageProcedure is the fully-qualified name of the MeshService's GetUsage RPC.
 	MeshServiceGetUsageProcedure = "/agentmesh.v1.MeshService/GetUsage"
+	// MeshServiceListAccountsProcedure is the fully-qualified name of the MeshService's ListAccounts
+	// RPC.
+	MeshServiceListAccountsProcedure = "/agentmesh.v1.MeshService/ListAccounts"
+	// MeshServiceAddAccountProcedure is the fully-qualified name of the MeshService's AddAccount RPC.
+	MeshServiceAddAccountProcedure = "/agentmesh.v1.MeshService/AddAccount"
+	// MeshServiceUpdateAccountProcedure is the fully-qualified name of the MeshService's UpdateAccount
+	// RPC.
+	MeshServiceUpdateAccountProcedure = "/agentmesh.v1.MeshService/UpdateAccount"
+	// MeshServiceRemoveAccountProcedure is the fully-qualified name of the MeshService's RemoveAccount
+	// RPC.
+	MeshServiceRemoveAccountProcedure = "/agentmesh.v1.MeshService/RemoveAccount"
+	// MeshServiceLoginAccountProcedure is the fully-qualified name of the MeshService's LoginAccount
+	// RPC.
+	MeshServiceLoginAccountProcedure = "/agentmesh.v1.MeshService/LoginAccount"
+	// MeshServiceSetAccountKeyProcedure is the fully-qualified name of the MeshService's SetAccountKey
+	// RPC.
+	MeshServiceSetAccountKeyProcedure = "/agentmesh.v1.MeshService/SetAccountKey"
 	// MeshServiceDiskProcedure is the fully-qualified name of the MeshService's Disk RPC.
 	MeshServiceDiskProcedure = "/agentmesh.v1.MeshService/Disk"
 	// MeshServiceRunHousekeepingProcedure is the fully-qualified name of the MeshService's
@@ -263,6 +280,9 @@ const (
 	// MeshServiceClearModelHoldProcedure is the fully-qualified name of the MeshService's
 	// ClearModelHold RPC.
 	MeshServiceClearModelHoldProcedure = "/agentmesh.v1.MeshService/ClearModelHold"
+	// MeshServiceSetModelHoldProcedure is the fully-qualified name of the MeshService's SetModelHold
+	// RPC.
+	MeshServiceSetModelHoldProcedure = "/agentmesh.v1.MeshService/SetModelHold"
 	// MeshServiceSetModeProcedure is the fully-qualified name of the MeshService's SetMode RPC.
 	MeshServiceSetModeProcedure = "/agentmesh.v1.MeshService/SetMode"
 	// MeshServiceAskProcedure is the fully-qualified name of the MeshService's Ask RPC.
@@ -772,6 +792,23 @@ type MeshServiceClient interface {
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
+	// first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	// Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
+	// a root; the setup and browser agents add accounts this way.
+	AddAccount(context.Context, *connect.Request[v1.AddAccountRequest]) (*connect.Response[v1.AddAccountResponse], error)
+	// Rename an account, move it in the pick order, or mark it paid or free.
+	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
+	// The implicit default account cannot be removed.
+	RemoveAccount(context.Context, *connect.Request[v1.RemoveAccountRequest]) (*connect.Response[v1.RemoveAccountResponse], error)
+	// Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
+	// `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
+	LoginAccount(context.Context, *connect.Request[v1.LoginAccountRequest]) (*connect.Response[v1.LoginAccountResponse], error)
+	// Store an account's API key, read from stdin (`@-`) and never returned. The daemon checks it before saving it when
+	// the provider has a check, and refuses a key that fails.
+	SetAccountKey(context.Context, *connect.Request[v1.SetAccountKeyRequest]) (*connect.Response[v1.SetAccountKeyResponse], error)
 	// What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
 	// caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
 	// size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
@@ -785,6 +822,8 @@ type MeshServiceClient interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
+	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
 	// Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -1572,6 +1611,42 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		listAccounts: connect.NewClient[v1.ListAccountsRequest, v1.ListAccountsResponse](
+			httpClient,
+			baseURL+MeshServiceListAccountsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListAccounts")),
+			connect.WithClientOptions(opts...),
+		),
+		addAccount: connect.NewClient[v1.AddAccountRequest, v1.AddAccountResponse](
+			httpClient,
+			baseURL+MeshServiceAddAccountProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAccount: connect.NewClient[v1.UpdateAccountRequest, v1.UpdateAccountResponse](
+			httpClient,
+			baseURL+MeshServiceUpdateAccountProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("UpdateAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		removeAccount: connect.NewClient[v1.RemoveAccountRequest, v1.RemoveAccountResponse](
+			httpClient,
+			baseURL+MeshServiceRemoveAccountProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RemoveAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		loginAccount: connect.NewClient[v1.LoginAccountRequest, v1.LoginAccountResponse](
+			httpClient,
+			baseURL+MeshServiceLoginAccountProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("LoginAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		setAccountKey: connect.NewClient[v1.SetAccountKeyRequest, v1.SetAccountKeyResponse](
+			httpClient,
+			baseURL+MeshServiceSetAccountKeyProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetAccountKey")),
+			connect.WithClientOptions(opts...),
+		),
 		disk: connect.NewClient[v1.DiskRequest, v1.DiskResponse](
 			httpClient,
 			baseURL+MeshServiceDiskProcedure,
@@ -1594,6 +1669,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceClearModelHoldProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ClearModelHold")),
+			connect.WithClientOptions(opts...),
+		),
+		setModelHold: connect.NewClient[v1.SetModelHoldRequest, v1.SetModelHoldResponse](
+			httpClient,
+			baseURL+MeshServiceSetModelHoldProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetModelHold")),
 			connect.WithClientOptions(opts...),
 		),
 		setMode: connect.NewClient[v1.SetModeRequest, v1.SetModeResponse](
@@ -2251,10 +2332,17 @@ type meshServiceClient struct {
 	startSetup            *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
 	tailnetStatus         *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
 	getUsage              *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	listAccounts          *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	addAccount            *connect.Client[v1.AddAccountRequest, v1.AddAccountResponse]
+	updateAccount         *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
+	removeAccount         *connect.Client[v1.RemoveAccountRequest, v1.RemoveAccountResponse]
+	loginAccount          *connect.Client[v1.LoginAccountRequest, v1.LoginAccountResponse]
+	setAccountKey         *connect.Client[v1.SetAccountKeyRequest, v1.SetAccountKeyResponse]
 	disk                  *connect.Client[v1.DiskRequest, v1.DiskResponse]
 	runHousekeeping       *connect.Client[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse]
 	setReserve            *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
 	clearModelHold        *connect.Client[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse]
+	setModelHold          *connect.Client[v1.SetModelHoldRequest, v1.SetModelHoldResponse]
 	setMode               *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
 	ask                   *connect.Client[v1.AskRequest, v1.AskResponse]
 	recordVerdict         *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
@@ -2781,6 +2869,36 @@ func (c *meshServiceClient) GetUsage(ctx context.Context, req *connect.Request[v
 	return c.getUsage.CallUnary(ctx, req)
 }
 
+// ListAccounts calls agentmesh.v1.MeshService.ListAccounts.
+func (c *meshServiceClient) ListAccounts(ctx context.Context, req *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error) {
+	return c.listAccounts.CallUnary(ctx, req)
+}
+
+// AddAccount calls agentmesh.v1.MeshService.AddAccount.
+func (c *meshServiceClient) AddAccount(ctx context.Context, req *connect.Request[v1.AddAccountRequest]) (*connect.Response[v1.AddAccountResponse], error) {
+	return c.addAccount.CallUnary(ctx, req)
+}
+
+// UpdateAccount calls agentmesh.v1.MeshService.UpdateAccount.
+func (c *meshServiceClient) UpdateAccount(ctx context.Context, req *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
+	return c.updateAccount.CallUnary(ctx, req)
+}
+
+// RemoveAccount calls agentmesh.v1.MeshService.RemoveAccount.
+func (c *meshServiceClient) RemoveAccount(ctx context.Context, req *connect.Request[v1.RemoveAccountRequest]) (*connect.Response[v1.RemoveAccountResponse], error) {
+	return c.removeAccount.CallUnary(ctx, req)
+}
+
+// LoginAccount calls agentmesh.v1.MeshService.LoginAccount.
+func (c *meshServiceClient) LoginAccount(ctx context.Context, req *connect.Request[v1.LoginAccountRequest]) (*connect.Response[v1.LoginAccountResponse], error) {
+	return c.loginAccount.CallUnary(ctx, req)
+}
+
+// SetAccountKey calls agentmesh.v1.MeshService.SetAccountKey.
+func (c *meshServiceClient) SetAccountKey(ctx context.Context, req *connect.Request[v1.SetAccountKeyRequest]) (*connect.Response[v1.SetAccountKeyResponse], error) {
+	return c.setAccountKey.CallUnary(ctx, req)
+}
+
 // Disk calls agentmesh.v1.MeshService.Disk.
 func (c *meshServiceClient) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
 	return c.disk.CallUnary(ctx, req)
@@ -2799,6 +2917,11 @@ func (c *meshServiceClient) SetReserve(ctx context.Context, req *connect.Request
 // ClearModelHold calls agentmesh.v1.MeshService.ClearModelHold.
 func (c *meshServiceClient) ClearModelHold(ctx context.Context, req *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
 	return c.clearModelHold.CallUnary(ctx, req)
+}
+
+// SetModelHold calls agentmesh.v1.MeshService.SetModelHold.
+func (c *meshServiceClient) SetModelHold(ctx context.Context, req *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
+	return c.setModelHold.CallUnary(ctx, req)
 }
 
 // SetMode calls agentmesh.v1.MeshService.SetMode.
@@ -3537,6 +3660,23 @@ type MeshServiceHandler interface {
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
+	// first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	// Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
+	// a root; the setup and browser agents add accounts this way.
+	AddAccount(context.Context, *connect.Request[v1.AddAccountRequest]) (*connect.Response[v1.AddAccountResponse], error)
+	// Rename an account, move it in the pick order, or mark it paid or free.
+	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
+	// The implicit default account cannot be removed.
+	RemoveAccount(context.Context, *connect.Request[v1.RemoveAccountRequest]) (*connect.Response[v1.RemoveAccountResponse], error)
+	// Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
+	// `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
+	LoginAccount(context.Context, *connect.Request[v1.LoginAccountRequest]) (*connect.Response[v1.LoginAccountResponse], error)
+	// Store an account's API key, read from stdin (`@-`) and never returned. The daemon checks it before saving it when
+	// the provider has a check, and refuses a key that fails.
+	SetAccountKey(context.Context, *connect.Request[v1.SetAccountKeyRequest]) (*connect.Response[v1.SetAccountKeyResponse], error)
 	// What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
 	// caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
 	// size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
@@ -3550,6 +3690,8 @@ type MeshServiceHandler interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
+	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
 	// Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -4333,6 +4475,42 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListAccountsHandler := connect.NewUnaryHandler(
+		MeshServiceListAccountsProcedure,
+		svc.ListAccounts,
+		connect.WithSchema(meshServiceMethods.ByName("ListAccounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceAddAccountHandler := connect.NewUnaryHandler(
+		MeshServiceAddAccountProcedure,
+		svc.AddAccount,
+		connect.WithSchema(meshServiceMethods.ByName("AddAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceUpdateAccountHandler := connect.NewUnaryHandler(
+		MeshServiceUpdateAccountProcedure,
+		svc.UpdateAccount,
+		connect.WithSchema(meshServiceMethods.ByName("UpdateAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRemoveAccountHandler := connect.NewUnaryHandler(
+		MeshServiceRemoveAccountProcedure,
+		svc.RemoveAccount,
+		connect.WithSchema(meshServiceMethods.ByName("RemoveAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceLoginAccountHandler := connect.NewUnaryHandler(
+		MeshServiceLoginAccountProcedure,
+		svc.LoginAccount,
+		connect.WithSchema(meshServiceMethods.ByName("LoginAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetAccountKeyHandler := connect.NewUnaryHandler(
+		MeshServiceSetAccountKeyProcedure,
+		svc.SetAccountKey,
+		connect.WithSchema(meshServiceMethods.ByName("SetAccountKey")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceDiskHandler := connect.NewUnaryHandler(
 		MeshServiceDiskProcedure,
 		svc.Disk,
@@ -4355,6 +4533,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceClearModelHoldProcedure,
 		svc.ClearModelHold,
 		connect.WithSchema(meshServiceMethods.ByName("ClearModelHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetModelHoldHandler := connect.NewUnaryHandler(
+		MeshServiceSetModelHoldProcedure,
+		svc.SetModelHold,
+		connect.WithSchema(meshServiceMethods.ByName("SetModelHold")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceSetModeHandler := connect.NewUnaryHandler(
@@ -5095,6 +5279,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceTailnetStatusHandler.ServeHTTP(w, r)
 		case MeshServiceGetUsageProcedure:
 			meshServiceGetUsageHandler.ServeHTTP(w, r)
+		case MeshServiceListAccountsProcedure:
+			meshServiceListAccountsHandler.ServeHTTP(w, r)
+		case MeshServiceAddAccountProcedure:
+			meshServiceAddAccountHandler.ServeHTTP(w, r)
+		case MeshServiceUpdateAccountProcedure:
+			meshServiceUpdateAccountHandler.ServeHTTP(w, r)
+		case MeshServiceRemoveAccountProcedure:
+			meshServiceRemoveAccountHandler.ServeHTTP(w, r)
+		case MeshServiceLoginAccountProcedure:
+			meshServiceLoginAccountHandler.ServeHTTP(w, r)
+		case MeshServiceSetAccountKeyProcedure:
+			meshServiceSetAccountKeyHandler.ServeHTTP(w, r)
 		case MeshServiceDiskProcedure:
 			meshServiceDiskHandler.ServeHTTP(w, r)
 		case MeshServiceRunHousekeepingProcedure:
@@ -5103,6 +5299,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetReserveHandler.ServeHTTP(w, r)
 		case MeshServiceClearModelHoldProcedure:
 			meshServiceClearModelHoldHandler.ServeHTTP(w, r)
+		case MeshServiceSetModelHoldProcedure:
+			meshServiceSetModelHoldHandler.ServeHTTP(w, r)
 		case MeshServiceSetModeProcedure:
 			meshServiceSetModeHandler.ServeHTTP(w, r)
 		case MeshServiceAskProcedure:
@@ -5644,6 +5842,30 @@ func (UnimplementedMeshServiceHandler) GetUsage(context.Context, *connect.Reques
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetUsage is not implemented"))
 }
 
+func (UnimplementedMeshServiceHandler) ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListAccounts is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddAccount(context.Context, *connect.Request[v1.AddAccountRequest]) (*connect.Response[v1.AddAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddAccount is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.UpdateAccount is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RemoveAccount(context.Context, *connect.Request[v1.RemoveAccountRequest]) (*connect.Response[v1.RemoveAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RemoveAccount is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) LoginAccount(context.Context, *connect.Request[v1.LoginAccountRequest]) (*connect.Response[v1.LoginAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.LoginAccount is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetAccountKey(context.Context, *connect.Request[v1.SetAccountKeyRequest]) (*connect.Response[v1.SetAccountKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetAccountKey is not implemented"))
+}
+
 func (UnimplementedMeshServiceHandler) Disk(context.Context, *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.Disk is not implemented"))
 }
@@ -5658,6 +5880,10 @@ func (UnimplementedMeshServiceHandler) SetReserve(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ClearModelHold is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetModelHold is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {

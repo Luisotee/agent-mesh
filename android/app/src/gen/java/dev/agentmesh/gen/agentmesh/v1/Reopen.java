@@ -25,6 +25,7 @@ public  final class Reopen extends
     effort_ = "";
     why_ = "";
     reason_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -486,6 +487,73 @@ public  final class Reopen extends
   private void clearFresh() {
 
     fresh_ = false;
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 10;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Reopen parseFrom(
@@ -1065,6 +1133,75 @@ public  final class Reopen extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+     * </pre>
+     *
+     * <code>string account = 10 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+     * </pre>
+     *
+     * <code>string account = 10 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+     * </pre>
+     *
+     * <code>string account = 10 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+     * </pre>
+     *
+     * <code>string account = 10 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
+     * </pre>
+     *
+     * <code>string account = 10 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Reopen)
   }
   @java.lang.Override
@@ -1091,10 +1228,12 @@ public  final class Reopen extends
             "requestedAt_",
             "requestedBy_",
             "fresh_",
+            "account_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u1009\u0000\b\u1009\u0001\t\u0007";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u1009\u0000\b\u1009\u0001\t\u0007\n\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -236,13 +236,14 @@ func (d *Daemon) runClaudeCanary(ctx context.Context, r store.Reader, model stri
 }
 
 // canaryRecord holds a failed model until retry, and lifts the hold after a pass. It is keyed exactly on the Claude
-// kind and the Go model, so it never stops a Claude plan model or an OpenCode Go pick.
+// kind and the Go model, so it never stops a Claude plan model or an OpenCode Go pick; the Go key is one per host,
+// the default account, so the hold sits on it.
 func (d *Daemon) canaryRecord(ctx context.Context, model, detail string, retry time.Time) error {
 	return d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		if detail != "" {
-			return tx.PutModelLimit(claude.Kind, model, retry)
+			return tx.PutModelLimit(claude.Kind, "", model, retry)
 		}
-		return tx.DeleteModelLimit(claude.Kind, model)
+		return tx.DeleteModelLimit(claude.Kind, "", model)
 	})
 }
 

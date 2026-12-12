@@ -227,7 +227,8 @@ func ReadInputBox(req *adapterv1.ReadInputBoxRequest, p inputbox.Profile) *adapt
 }
 
 // SecretGlobs are SecretPaths spelled as a pattern, where a folder holds a secret beside files an agent may read:
-// every agent's token (agents/<id>/token; the folder also holds OpenCode's config for that agent). `*` stands for one
+// every agent's token (agents/<id>/token; the folder also holds OpenCode's config for that agent) and an added
+// account's login or key (accounts/<cli>/<id>/; its agent reads and writes the rest of the dir). `*` stands for one
 // path element. A CLI whose rules take a pattern adds them; the hook's shell check reads them (`hook.secretRead`).
 func SecretGlobs(env map[string]string) []string {
 	return SecretGlobsOf(env["AGENT_MESH_STATE"])
@@ -239,10 +240,21 @@ func SecretGlobsOf(dir string) []string {
 	if !filepath.IsAbs(dir) {
 		return out
 	}
-	p := statedir.Paths{Dir: dir}
-	out = append(out, p.AgentToken("*"))
+	add := func(p statedir.Paths) {
+		out = append(out, p.AgentToken("*"))
+		// An account's dir is the CLI's config for that account, which its agent reads and writes (plans, saved
+		// output, skills), beside the one file that is the account's secret: its key, or the login its CLI writes.
+		out = append(out,
+			filepath.Join(p.Accounts(), "*", "*", "key"),
+			filepath.Join(p.Accounts(), "claude", "*", ".credentials.json"),
+			filepath.Join(p.Accounts(), "agy", "*", "home", ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+			filepath.Join(p.Accounts(), "copilot", "*", "config.json"),
+			filepath.Join(p.Accounts(), "codex", "*", "auth.json"),
+		)
+	}
+	add(statedir.Paths{Dir: dir})
 	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
-		out = append(out, statedir.Paths{Dir: real}.AgentToken("*"))
+		add(statedir.Paths{Dir: real})
 	}
 	return out
 }
@@ -264,7 +276,8 @@ func SecretPathsOf(dir string) []string {
 	p := statedir.Paths{Dir: dir}
 	var out []string
 	// The bearer tokens too: the host's device token (the user's own class), adopted sessions' identities and the
-	// terminal host's token. Each agent's own token is under agents/, beside its CLI's files: SecretGlobsOf.
+	// terminal host's token. Each agent's own token is under agents/, beside its CLI's files, and an added account's
+	// login or key under accounts/: both are patterns, in SecretGlobsOf, because those folders hold files agents read.
 	secrets := []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.RelayClientKey(), p.VAPIDKey(),
 		p.BreakGlass(), p.DeviceToken(), filepath.Dir(p.Adopted(0)), filepath.Join(p.Term(), "term.token")}
 	// The relay's folder (docs/relay.md: the relay secret, which reaches every host of the relay, and the Tailscale key

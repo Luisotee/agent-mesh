@@ -56,6 +56,7 @@ public  final class Agent extends
     atis_ = "";
     reviewRisk_ = "";
     job_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4290,6 +4291,119 @@ public  final class Agent extends
     checkByteStringIsUtf8(value);
     job_ = value.toStringUtf8();
 
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 68;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_PINNED_FIELD_NUMBER = 69;
+  private boolean accountPinned_;
+  /**
+   * <pre>
+   * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+   * account at a limit, as a named model is never walked to another model.
+   * </pre>
+   *
+   * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+   * @return The accountPinned.
+   */
+  @java.lang.Override
+  public boolean getAccountPinned() {
+    return accountPinned_;
+  }
+  /**
+   * <pre>
+   * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+   * account at a limit, as a named model is never walked to another model.
+   * </pre>
+   *
+   * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+   * @param value The accountPinned to set.
+   */
+  private void setAccountPinned(boolean value) {
+    
+    accountPinned_ = value;
+  }
+  /**
+   * <pre>
+   * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+   * account at a limit, as a named model is never walked to another model.
+   * </pre>
+   *
+   * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+   */
+  private void clearAccountPinned() {
+
+    accountPinned_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -8765,6 +8879,123 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+     * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+     * </pre>
+     *
+     * <code>string account = 68 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+     * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+     * </pre>
+     *
+     * <code>string account = 68 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+     * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+     * </pre>
+     *
+     * <code>string account = 68 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+     * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+     * </pre>
+     *
+     * <code>string account = 68 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+     * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+     * </pre>
+     *
+     * <code>string account = 68 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+     * account at a limit, as a named model is never walked to another model.
+     * </pre>
+     *
+     * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+     * @return The accountPinned.
+     */
+    @java.lang.Override
+    public boolean getAccountPinned() {
+      return instance.getAccountPinned();
+    }
+    /**
+     * <pre>
+     * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+     * account at a limit, as a named model is never walked to another model.
+     * </pre>
+     *
+     * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+     * @param value The accountPinned to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountPinned(boolean value) {
+      copyOnWrite();
+      instance.setAccountPinned(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+     * account at a limit, as a named model is never walked to another model.
+     * </pre>
+     *
+     * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccountPinned() {
+      copyOnWrite();
+      instance.clearAccountPinned();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8850,9 +9081,11 @@ public  final class Agent extends
             "atis_",
             "reviewRisk_",
             "job_",
+            "account_",
+            "accountPinned_",
           };
           java.lang.String info =
-              "\u0000C\u0000\u0001\u0001CC\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000E\u0000\u0001\u0001EE\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -8860,7 +9093,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208B\u0208" +
-              "C\u0208";
+              "C\u0208D\u0208E\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

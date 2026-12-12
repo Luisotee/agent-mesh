@@ -25,16 +25,16 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, r
 // instead of the run's mode (a `mesh route` preview), "" to use it.
 // askerChoiceIn is askerChoiceInNote without the fit note (most callers).
 func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff string, err error) {
-	k, m, e, _, err := d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, modeOverride)
+	k, m, e, _, _, err := d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, modeOverride)
 	return k, m, e, err
 }
 
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
-func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note string, err error) {
+func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
 	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, "")
 }
 
-func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note string, err error) {
+func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note, account string, err error) {
 	kinds := []string{only}
 	lean := modeOverride
 	if lean == "" {
@@ -48,7 +48,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	}
 	if only == "" {
 		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
-			return "", "", "", "", err
+			return "", "", "", "", "", err
 		}
 		// The mode (mode.go) shapes the role's default pick only: a named --kind is its own.
 		if lean == modeBudget {
@@ -101,7 +101,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 	}
 	if effort != "" && !validEffort(effort) {
-		return "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
+		return "", "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	var why []string
 	for _, k := range kinds {
@@ -171,23 +171,23 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			continue
 		}
 		var rerr error
-		for _, m := range cands {
+		for _, on := range cands {
 			// The effort is the picked model's for research (a named effort wins, else the map's, else the role's).
-			eff, note := d.jobEffort(ctx, r, k, m, "research", effort, e)
-			if rerr = d.reserveCheck(r, runID, k, m, eff, what, false); rerr == nil {
-				return k, m, eff, note, nil
+			eff, note := d.jobEffort(ctx, r, k, on.Model, "research", effort, e)
+			if rerr = d.reserveCheck(r, runID, k, on.Model, eff, what, false); rerr == nil {
+				return k, on.Model, eff, note, on.Account, nil
 			}
 		}
 		why = append(why, k+": "+lineOf(rerr.Error()))
 	}
 	if only != "" {
-		return "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(why, "; "), role, only)
+		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(why, "; "), role, only)
 	}
 	budget := ""
 	if lean == modeBudget {
 		budget = " in budget mode (`mesh mode`)"
 	}
-	return "", "", "", "", invalid("no CLI of `roles.%s.kinds` can take %s now%s (%s): name --tier or --model (or --kind) to choose another", role, roleNoun(role), budget, strings.Join(why, "; "))
+	return "", "", "", "", "", invalid("no CLI of `roles.%s.kinds` can take %s now%s (%s): name --tier or --model (or --kind) to choose another", role, roleNoun(role), budget, strings.Join(why, "; "))
 }
 
 // roleNoun is the role's name in an error: a researcher, else an asker.
@@ -198,17 +198,25 @@ func roleNoun(role string) string {
 	return "an asker"
 }
 
-// modelsWithQuota are the models of the chain, in order, with no hold on them and, for agy, under its quota reserve:
-// unlike firstFree it never lists a model that is held or spent.
-func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string) []string {
+// modelsWithQuota are the models of the chain, in order with the first account each has quota on, with no hold on
+// that account and, for agy, under its quota reserve: unlike firstFree it never lists a model that is held or spent
+// everywhere.
+func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string) []pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
-	var out []string
+	var out []pickOn
 	for _, m := range chain {
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
-		if until, _, err := d.modelHoldFor(r, kind, m, now); err != nil || !until.IsZero() {
+		free, on := false, ""
+		for _, account := range d.accountTryOrder(r, kind, m, "") {
+			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err == nil && until.IsZero() {
+				free, on = true, account
+				break
+			}
+		}
+		if !free {
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, false) != nil {
@@ -217,7 +225,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
-		out = append(out, m)
+		out = append(out, pickOn{m, on})
 	}
 	return out
 }

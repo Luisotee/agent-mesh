@@ -198,12 +198,12 @@ func (d *Daemon) wakeLimitedPass(ctx context.Context) {
 
 // wake is what limitWake decided for a retired agent.
 type wake struct {
-	ok                 bool
-	model, effort, why string
-	deny               bool
-	body               string
-	kept               error // the limit is over but the agent may not go back on its model (a free one its repo is set against)
-	err                error
+	ok                          bool
+	model, effort, account, why string
+	deny                        bool
+	body                        string
+	kept                        error // the limit is over but the agent may not go back on its model (a free one its repo is set against)
+	err                         error
 }
 
 // limitWake decides whether an agent retired at a limit comes back now, and on which model: its own once its limit
@@ -229,14 +229,21 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 		if err != nil {
 			return wake{err: err}
 		}
-		if next == "" && len(skipped) > 0 {
+		if next.Model == "" && len(skipped) > 0 {
 			w.why = "every other model is refused by `models.avoid`/`models.training`: " + strings.Join(skipped, "; ")
 		}
-		if next != "" {
-			w.ok, w.why, w.model = true, "quota", next
-			w.effort = d.effortForModel(context.Background(), r, a.Kind, next, a.Job, effort)
-			w.body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
-				"conversation. Continue exactly where you stopped.", model, next)
+		if next.Model != "" {
+			w.ok, w.why, w.model = true, "quota", next.Model
+			w.effort = d.effortForModel(context.Background(), r, a.Kind, next.Model, a.Job, effort)
+			if next.Account != a.Account {
+				w.account = next.Account
+				w.body = fmt.Sprintf("Your account (%s) hit its usage limit; you are now on %s on account %s, in the "+
+					"same conversation. Continue exactly where you stopped.", accountLabel(r, a.Kind, a.Account),
+					next.Model, accountLabel(r, a.Kind, next.Account))
+			} else {
+				w.body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
+					"conversation. Continue exactly where you stopped.", model, next.Model)
+			}
 		}
 	}
 	return w
@@ -333,6 +340,9 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		woken = a.Id
 		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, w.body); err != nil {
 			return err
+		}
+		if w.account != "" {
+			a.Account = w.account
 		}
 		if _, err := requestReopen(tx, a, w.model, w.effort, w.deny, w.why, "automatic: its usage limit"); err != nil {
 			return err
