@@ -1260,6 +1260,16 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
 		denyReadPaths(perm, m.Cwd, procedureReadPaths(env["AGENT_MESH_SHARE"])...)
 	}
+	// A first web search asks the `websearch` permission in V1 and nobody in a mesh answers a prompt the daemon does
+	// not hold, so allow it. The user's own `permission.websearch` (or the project's) wins: the launch's permission
+	// map comes in above theirs. V1 has no provider form.
+	cfgFiles := a.userMCPFiles(env)
+	if !adapter.Fenced(m.Role) {
+		cfgFiles = append(cfgFiles, repoMCPFiles(m.Cwd)...)
+	}
+	if !permissionWebsearchConfigured(cfgFiles) {
+		perm["websearch"] = "allow"
+	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also

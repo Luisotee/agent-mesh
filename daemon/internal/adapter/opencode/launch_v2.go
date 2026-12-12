@@ -303,6 +303,18 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	rules = append(rules, denyLast...)
 	cfg["permissions"] = rules
 
+	// The first web search asks which provider to use (a `forms.ask` dialog nobody in a mesh answers), unless the
+	// config names one: `random` picks an available provider and fails over on its limits. A user's own `websearch`
+	// (a provider, or `false` to turn the tool off) loads from their config or the project's and is left alone, since
+	// OPENCODE_CONFIG_CONTENT comes in above both.
+	cfgFiles := a.userMCPFiles(env)
+	if !adapter.Fenced(m.Role) {
+		cfgFiles = append(cfgFiles, repoMCPFiles(m.Cwd)...)
+	}
+	if !websearchConfigured(cfgFiles) {
+		cfg["websearch"] = map[string]any{"provider": "random"}
+	}
+
 	if filepath.IsAbs(share) && !m.Standalone {
 		plugins := []string{v2PluginURL(share, "mesh"), v2PluginURL(share, "kill-guard"), v2PluginURL(share, "guidance")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
