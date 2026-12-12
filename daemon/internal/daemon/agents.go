@@ -323,7 +323,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	idle := d.inactiveAtBoot(d.store.Read(ctx)) // before the loop records any exit (restart.go)
+	quiet := d.quietAtBoot(d.store.Read(ctx), d.lastAliveAt(ctx)) // before the loop records any exit (restart.go)
 	var adoptSweeps []*v1.Agent
 	for _, a := range agents {
 		if claimed[a.TerminalId] {
@@ -353,11 +353,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 		switch {
 		case !ok:
 			if want, rank := d.wantsBootResume(d.store.Read(ctx), a); want {
-				if idle[a.Id] {
-					d.noteBootIdle(a.Id)
-				} else {
-					d.noteBootResume(a, rank) // its exit alert waits for the resume (restart.go)
-				}
+				d.noteBootResume(a, rank, quiet[a.Id]) // its exit alert waits for the resume (restart.go)
 			}
 			if err := d.recordExit(ctx, a.TerminalId, "", "", -1, 0, "lost"); err != nil {
 				return err
@@ -564,6 +560,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 
 func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.restartAliveLoop(ctx) })    // the last-alive stamp those resumes are measured from (restart.go)
 	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
 	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
 	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
@@ -785,6 +782,9 @@ func (d *Daemon) watchTerminals(ctx context.Context) {
 				}
 			}
 			stream.Close()
+		}
+		if ctx.Err() == nil {
+			d.reconcileTerminals(ctx) // a replaced terminal host loses its agents at runtime too (restart.go)
 		}
 		select {
 		case <-ctx.Done():
