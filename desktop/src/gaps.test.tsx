@@ -50,7 +50,7 @@ function fixture() {
     readTranscript: vi.fn(async (_req: unknown) => create(ReadTranscriptResponseSchema, { supported: true })),
   }
   const host = { info: { id: 'h1', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { retryNow: vi.fn(), stop: vi.fn() }, loadMessages: vi.fn() } as unknown as HostRuntime
-  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi
+  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1' })
   const wrap = (ui: React.ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
@@ -216,7 +216,7 @@ describe('the sidebar tree', () => {
     render(wrap(<ProjectSidebar />))
     const group = screen.getByRole('listitem', { name: 'Super project shop' })
     await userEvent.click(within(group).getAllByRole('button', { name: /Agent/ })[0]!)
-    expect(open).toHaveBeenLastCalledWith('h1', { role: 'agent', kind: 'claude', group: 'shop' })
+    expect(open).toHaveBeenLastCalledWith('h1', { role: 'agent', group: 'shop' })
     await userEvent.click(within(group).getAllByRole('button', { name: /Lead/ })[0]!)
     expect(open).toHaveBeenLastCalledWith('h1', { role: 'lead', group: 'shop' })
     await userEvent.click(within(group).getAllByRole('button', { name: /Terminal/ })[0]!)

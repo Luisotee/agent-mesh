@@ -13,6 +13,7 @@ import type { HostRuntime } from '@/model'
 import { familiesOf, modelChoices, modelLabel, refusal } from '@/models'
 import { useModelsRead } from './model-menu'
 import { Markdown } from './markdown'
+import { tiersOf } from './spawn-dialogs'
 
 const LONG = 700
 /** The pick that keeps the plan's own model for the execution (no model named). */
@@ -113,6 +114,19 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
   const execKind = kind || planner?.kind || ''
   const { listed, load } = useModelsRead(host, execKind)
   const execModels = needsPick && planner ? modelChoices(settings, execKind, familiesOf(listed, execKind)) : []
+  const [tier, setTier] = useState('')
+  // The execution tier approval sends: the pick, else the preset, else the usual default (`mid`, else the CLI's first).
+  // A planner spawned without a preset exec tier has none for the host to fall back on, so approving it with no tier
+  // is refused (`name repo-planner's execution tier`): naming a tier by default (and offering the pick) makes
+  // the desktop's Approve work at all; the model pick above still covers a refusal that names a tier.
+  const chosenKind = kind || planner?.kind || ''
+  const tiers = planner ? tiersOf(settings, chosenKind) : []
+  const startTier = (cli: string): string => {
+    const have = tiersOf(settings, cli)
+    if (cli === planner?.kind) return planner.execTier || (have.includes('mid') ? 'mid' : (have[0] ?? ''))
+    return have.includes(planner?.execTier ?? '') ? planner!.execTier : (have.includes('mid') ? 'mid' : (have[0] ?? ''))
+  }
+  const execTier = planner ? (tier && tiers.includes(tier) ? tier : startTier(chosenKind)) : ''
   async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
@@ -150,14 +164,24 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
       <div className="flex flex-wrap items-center gap-2">
         {isPlan && (
           // Typed changes are not an approval: send them with Request changes, or clear the box to approve.
-          <Button disabled={busy || !!text.trim() || (needsPick && !exec)} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind, !needsPick ? {} : exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : answer(host.client, author, 'approved')))}>
+          <Button disabled={busy || !!text.trim() || (needsPick && !exec)} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind, !needsPick ? { tier: execTier } : exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : answer(host.client, author, 'approved')))}>
             Approve
           </Button>
+        )}
+        {planner && !planner.remoteId && (
+          <Select aria-label="Execution tier" title="The tier the plan executes on" className="w-auto" disabled={busy} value={execTier} onChange={(e) => setTier(e.target.value)}>
+            {tiers.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
         )}
         {planner && others.length > 0 && (
           <Select aria-label="Runs on" title="The CLI that carries out the plan" className="w-auto" disabled={busy} value={kind} onChange={(e) => {
             setKind(e.target.value)
             setExec('')
+            setTier('')
           }}>
             <option value="">{cliName(planner.kind)} (its own)</option>
             {others.map((k) => (

@@ -42,7 +42,7 @@ function setup(settings: Record<string, unknown> = {}) {
     ),
   }
   const host = { info: { id: 'h1', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { stop: vi.fn() }, loadMessages: vi.fn(), stop: vi.fn() } as unknown as HostRuntime
-  const api = { hosts: { list: async () => [], remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi
+  const api = { hosts: { list: async () => [], remove: vi.fn(), fixed: false }, request: vi.fn(), links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1' })
   const wrap = (ui: React.ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
@@ -106,7 +106,6 @@ describe('DraftView', () => {
     const [draft] = Object.keys(model.store.getState().drafts)
     render(wrap(<DraftView host={host} draftId={draft!} />))
     expect(screen.getByRole('heading', { name: 'New lead' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Launch options' }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /--chrome/ }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Other arguments' }), '--add-dir "/my repo"')

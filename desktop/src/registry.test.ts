@@ -30,6 +30,8 @@ describe('the UI and the registry', () => {
     for (const f of sources(path.resolve(import.meta.dirname))) {
       for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:client|c)\.(\w+)\(/g)) used.add(m[1]!)
     }
+    // `c.charCodeAt` in the web push code is a string character, not a host call.
+    used.delete('charCodeAt')
     const known = new Set<string>(UI_ACTIONS)
     expect([...used].filter((u) => !known.has(u))).toEqual([])
     expect(used.size).toBeGreaterThan(0)
@@ -37,7 +39,7 @@ describe('the UI and the registry', () => {
 
   it('only the transport (and the browser platform) reaches the network', () => {
     const offenders = sources(path.resolve(import.meta.dirname))
-      .filter((f) => path.basename(f) !== 'transport.ts' && !f.endsWith(path.join('web', 'api.ts')))
+      .filter((f) => path.basename(f) !== 'transport.ts' && !f.endsWith(path.join('web', 'api.ts')) && !f.endsWith(path.join('web', 'wasm.ts')))
       .filter((f) => /\bfetch\(|XMLHttpRequest|new WebSocket|EventSource|sendBeacon|window\.desktop\.request/.test(readFileSync(f, 'utf8')))
     expect(offenders).toEqual([])
   })

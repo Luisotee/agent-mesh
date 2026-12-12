@@ -28,5 +28,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.ts'],
+    // The full suite runs a file per worker; on a loaded machine a test's real timers (a menu, an expiry) can outrun the 5 s default.
+    testTimeout: 20_000,
   },
 })

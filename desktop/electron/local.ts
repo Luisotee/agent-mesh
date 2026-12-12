@@ -204,7 +204,9 @@ export class Local {
     const [native, wsl] = await Promise.all([this.scanWindows(), this.scanWsl()])
     const withMesh = wsl.filter((c) => c.state !== 'not-installed')
     if (native.state !== 'not-installed') return [native, ...withMesh]
-    return withMesh.length > 0 ? withMesh : [native]
+    // No native daemon: a distro that has agent-mesh is the answer on its own; with none, the not-installed
+    // candidates are where each install goes, so they stay (scanWsl's "shown alone, it is where to install").
+    return withMesh.length > 0 ? withMesh : [native, ...wsl]
   }
 
   // ── Linux and macOS: the state dir ──

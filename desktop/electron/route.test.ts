@@ -124,22 +124,36 @@ async function startHost(): Promise<{ server: https.Server; port: number; seen: 
   return { server, port: (server.address() as net.AddressInfo).port, seen }
 }
 
-/** The relay's raw TCP listener, as docs/relay.md has it: a line of preamble, then `OK` and the host's own stream. */
+/** The relay's raw TCP listener, as docs/relay.md has it: the MESH2 preamble (`CHAL`/`AUTH`), then `OK` and the host's own stream. */
 async function startRelay(answer: (line: string) => string | undefined, host?: https.Server): Promise<{ port: number; lines: string[] }> {
   const lines: string[] = []
   const server = net.createServer((sock) => {
     let buf = ''
+    let authed = false
     sock.on('data', function onData(c) {
       buf += c.toString('latin1')
-      const nl = buf.indexOf('\n')
+      let nl = buf.indexOf('\n')
       if (nl < 0) return
-      sock.off('data', onData)
-      const line = buf.slice(0, nl)
+      const line = buf.slice(0, nl).trim()
+      buf = buf.slice(nl + 1)
       lines.push(line)
-      const reply = answer(line)
-      if (reply === undefined) return
-      sock.write(`${reply}\n`)
-      if (reply === 'OK' && host) host.emit('connection', sock)
+      if (!authed) {
+        const reply = answer(line)
+        if (reply === undefined) return
+        // An accepted MESH2 preamble is challenged, not answered OK: the client replies AUTH, then OK follows.
+        if (reply === 'OK' && line.startsWith('MESH2 ')) {
+          authed = true
+          sock.write(`CHAL ${Buffer.alloc(32, 7).toString('base64url')}\n`)
+          return
+        }
+        sock.off('data', onData)
+        sock.write(`${reply}\n`)
+        if (reply === 'OK' && host) host.emit('connection', sock)
+        return
+      }
+      sock.off('data', onData)
+      sock.write('OK\n')
+      if (host) host.emit('connection', sock)
     })
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
@@ -252,7 +266,8 @@ describe('a paired host through the relay', () => {
     const relay = await startRelay(() => 'OK', h.server)
     const events = await request(paired({ hostId: 'h_9', fingerprint: pin, relay: { host: '127.0.0.1', port: relay.port, token: 'amr_tok' } }))
     expect(events.map((e) => e.type)).toEqual(['head', 'data', 'end'])
-    expect(relay.lines).toEqual(['MESH1 h_9 amr_tok'])
+    expect(relay.lines[0]).toBe('MESH2 h_9')
+    expect(relay.lines[1]).toMatch(/^AUTH [A-Za-z0-9_-]+$/)
     expect(h.seen).toHaveLength(1)
   })
 
@@ -310,10 +325,10 @@ describe('both routes', () => {
     const t0 = 1_000_000
     ;(await d.connect(t0)).destroy()
     expect(directTries).toBe(1)
-    expect(relay.lines).toHaveLength(1)
+    expect(relay.lines).toHaveLength(2) // MESH2 + AUTH
     ;(await d.connect(t0 + 30_000)).destroy()
     expect(directTries).toBe(1) // remembered
-    expect(relay.lines).toHaveLength(2)
+    expect(relay.lines).toHaveLength(4)
     ;(await d.connect(t0 + 61_000)).destroy()
     expect(directTries).toBe(2)
   })
@@ -356,7 +371,7 @@ describe('both routes', () => {
     socks.forEach((s) => s.destroy())
     expect(new Set(socks).size).toBe(3) // one socket each
     expect(directTries).toBe(1)
-    expect(relay.lines).toHaveLength(3)
+    expect(relay.lines).toHaveLength(6) // MESH2 + AUTH, three times
   }, 15_000)
 
   it('does not keep a failed attempt: the next call tries direct again', async () => {

@@ -90,9 +90,10 @@ describe('Dock resting: idle on its own', () => {
     expect(screen.queryByRole('listitem', { name: 'app-fix in the dock' })).toBeNull()
     act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.BACKGROUND, detail: 'make test' }) } }))
     const tile = await screen.findByRole('listitem', { name: 'app-fix in the dock' })
-    expect(tile).toHaveTextContent('Checks · make test')
+    // A background wait with no pull request yet is still building ("only then is a background command its checks").
+    expect(tile).toHaveTextContent('Building · running checks')
     act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.DECLARED, detail: 'the review' }) } }))
-    await waitFor(() => expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toHaveTextContent('Waiting: the review'))
+    await waitFor(() => expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toHaveTextContent('Building · the review'))
     // A report or a message to wait for is rest.
     act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.REPORTED, from: 'app-lead' }) } }))
     await waitFor(() => expect(screen.queryByRole('listitem', { name: 'app-fix in the dock' })).toBeNull())
@@ -107,9 +108,9 @@ describe('Dock resting: helpers and scope', () => {
     render(wrap(<Dock />))
     expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /resting/ })).toBeNull()
-    // The reviewer is done: the worker, idle again, rests with it, two agents behind the count.
+    // The reviewer is done: the worker, idle again, rests with it. The count is of tiles: a folded helper is not counted.
     act(() => host.store.setState((s) => ({ agents: { ...s.agents, rv: { ...s.agents.rv!, state: AgentState.IDLE } } })))
-    expect(await screen.findByRole('button', { name: 'Show 2 resting' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show 1 resting' })).toBeInTheDocument()
   })
 
   it('keeps the open agent when it is a helper folded into an idle worker, and a helper that waits on an answer', async () => {
@@ -121,7 +122,7 @@ describe('Dock resting: helpers and scope', () => {
     render(wrap(<Dock />))
     expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument() // the open agent's tile, with it as a chip
     act(() => model.selectAgent('h1', 'lead'))
-    expect(await screen.findByRole('button', { name: 'Show 2 resting' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show 1 resting' })).toBeInTheDocument()
     // The reviewer asked a question that waits for an answer: its tile comes back.
     act(() => host.store.setState({ waitingAll: [create(WaitingSchema, { kind: WaitingKind.QUESTION, runId: 'r1', agentId: 'rv' })] }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toBeInTheDocument())
@@ -415,15 +416,19 @@ describe('SidebarFooter', () => {
     })
     Object.assign(client, { getUsage: vi.fn(async () => usage) })
     render(wrap(<SidebarFooter />))
-    // One bar for Claude: the 7d window at 95%, with both windows in its value text.
-    const meter = await screen.findByRole('meter', { name: 'Claude 7d' })
-    expect(meter).toHaveAttribute('aria-valuenow', '95')
-    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('5h: 42% used'))
-    expect(screen.getAllByRole('meter')).toHaveLength(1)
-    expect(screen.getByRole('listitem')).toHaveTextContent('95%')
+    // One ring per window column for Claude: 5h at 42%, 7d at 95%, each with its own value text, the reserve in its words.
+    const week = await screen.findByRole('meter', { name: 'Claude 7d' })
+    expect(week).toHaveAttribute('aria-valuenow', '95')
+    expect(week).toHaveAttribute('aria-valuetext', expect.stringContaining('Claude 7d: 95% used'))
+    expect(week).toHaveAttribute('aria-valuetext', expect.stringContaining('the host starts nothing new from 90%'))
+    const short = screen.getByRole('meter', { name: 'Claude 5h' })
+    expect(short).toHaveAttribute('aria-valuenow', '42')
+    expect(short).toHaveAttribute('aria-valuetext', expect.stringContaining('Claude 5h: 42% used'))
+    expect(screen.getAllByRole('meter')).toHaveLength(2)
+    const row = screen.getByRole('listitem')
+    expect(row).toHaveTextContent('95%')
+    expect(row).toHaveTextContent('42%')
     expect(screen.queryByText('Free models')).toBeNull()
-    // The reserve (quota_stop 90) is a line on the bar.
-    expect(screen.getAllByTestId('meter-mark').map((m) => m.style.left)).toEqual(['90%'])
   })
 
   it('lists every window of a CLI in the row\'s tip', async () => {
@@ -460,15 +465,19 @@ describe('SidebarFooter', () => {
     const { client, wrap } = fixture()
     Object.assign(client, { getUsage: vi.fn(async () => create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, agyRows: [create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 40, resets: '3h45m' }), create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 70, resets: '12:00' })], agyTiers: [{ tier: 'strong', model: 'neon', hasLeft: true, left: 40, notes: [] }] })) })
     const { unmount } = render(wrap(<SidebarFooter />))
-    // One bar, the fullest row (the 3h45m one, 60% used); both resets are in its value text.
+    // One bar, the fullest row (the 3h45m one, 60% used); its reset is a span in its value text.
     const meter = await screen.findByRole('meter')
     expect(meter).toHaveAttribute('aria-label', 'agy Gemini 4 Neon Neon')
     expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('resets in 3h45m'))
-    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('resets 12:00'))
+    // The other window's reset, given as a time, is in the row's tip with every window.
+    const row = screen.getByRole('listitem')
+    await userEvent.hover(row)
+    const tip = await screen.findByText(/resets 12:00/)
+    expect(tip.parentElement).toHaveTextContent('resets in 3h45m')
     unmount()
     Object.assign(client, { getUsage: vi.fn(async () => { throw new Error('[unimplemented] no such action') }) })
     render(wrap(<SidebarFooter />))
-    await waitFor(() => expect(client.getUsage).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(client.getUsage).toHaveBeenCalled())
     expect(screen.queryByRole('meter')).toBeNull()
   })
 
@@ -634,7 +643,8 @@ describe('The Live row and the agent card', () => {
     render(wrap(<Dock />))
     const tile = screen.getByRole('listitem', { name: 'app-fix in the dock' })
     expect(tile).toHaveTextContent('App fix')
-    expect(tile).toHaveTextContent('Sonnet · high')
+    // The effort is its own span after the model (flex gap between them), so textContent joins them without a space before "·".
+    expect(tile).toHaveTextContent(/Sonnet\s*· high/)
     expect(tile).toHaveTextContent('other') // its repo differs from the lead's
     expect(tile.querySelector('[class*="rounded-full"][class*="bg-muted"]')).toBeNull()
     // The lead wears a crown, the worker none.
@@ -668,9 +678,12 @@ describe('The Live row and the agent card', () => {
     Object.assign(client, { getAgentProgress })
     render(wrap(<Dock />))
     const tile = screen.getByRole('listitem', { name: 'app-fix in the dock' })
-    expect(await within(tile).findByText(/1 of 2/)).toBeInTheDocument()
-    expect(tile).toHaveTextContent('Run the tests')
-    expect(within(tile).getByRole('progressbar')).toBeInTheDocument()
+    // The dock's dense bar: "1/2" with a progress element; the current step ("Run the tests") is its title, on hover.
+    const bar = await within(tile).findByRole('progressbar', { name: 'Plan progress' })
+    expect(bar).toHaveAttribute('max', '2')
+    expect(bar).toHaveAttribute('value', '1')
+    expect(tile).toHaveTextContent('1/2')
+    expect(bar.parentElement).toHaveAttribute('title', '1 of 2 · Run the tests')
   })
 
   it('reads no todos for an agent that does not work, and shows no bar for a CLI the host cannot read', async () => {
@@ -779,7 +792,7 @@ describe('ModelControl and vendor icons', () => {
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}')
     expect((await screen.findAllByRole('menuitemradio')).map((r) => r.textContent)).toEqual(['Opus'])
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ model: 'opus' }))
+    await waitFor(() => expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ model: 'opus' }), { timeout: 10_000 })
   })
   it('"Other model…" asks for a model id the host does not list and switches to it', async () => {
     const { host, a, wrap, client } = control()

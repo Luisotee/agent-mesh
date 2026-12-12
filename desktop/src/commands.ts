@@ -2,6 +2,7 @@ import { isShellTab, shellTabId } from './shells'
 import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
 import { canSignInBrowser } from './components/browser-code'
 import { canPair } from './components/pair-panel'
+import { tiersOf } from './components/spawn-dialogs'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
 import { joinWaiting, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
@@ -336,7 +337,12 @@ function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, r
   // Shut down is the daemon's process, and an adopted session is the user's own: there is none of the daemon's to stop.
   if (a.adoptedPid === 0) cmds.push(act('Shut down', stopAgent, { confirm: `Shut down ${a.name}? Its process ends.` }))
   if (a.state === AgentState.LIMITED) cmds.push(act('Switch', switchToNextModel, { title: `Move ${a.name} to its next model${on}` }))
-  if (hasPlan) cmds.push(act('Approve', approveAgent, { title: `Approve the plan of ${a.name}${on}`, confirm: `Approve ${a.name}'s plan? It goes on at its execution tier.` }))
+  if (hasPlan) {
+    // A planner with no preset execution tier: approval with no tier is refused, so name the usual default (as in messages-panel).
+    const tiers = tiersOf(h.store.getState().settings, a.kind)
+    const tier = a.execTier || (tiers.includes('mid') ? 'mid' : (tiers[0] ?? ''))
+    cmds.push({ id: `approve:${h.info.id}/${a.id}`, title: `Approve the plan of ${a.name}${on}`, group: 'Actions', detail, confirm: `Approve ${a.name}'s plan? It goes on at ${tier} on ${a.kind}.`, run: () => approveAgent(h.client, a.id, '', { tier }) })
+  }
   return cmds
 }
 

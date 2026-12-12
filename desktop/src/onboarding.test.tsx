@@ -26,6 +26,7 @@ function fakeApi(opts: { detect?: LocalCandidate[] | (() => Promise<LocalCandida
     openSocket: vi.fn(),
     links: { take: async () => undefined, onOpen: vi.fn(() => () => {}) },
     shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) },
+    recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) },
     local: { detect, connect: vi.fn(async (_id: string) => info), fix: vi.fn(async (_id: string, _fix: string): Promise<LocalCandidate[]> => []) },
   }
   return api

@@ -214,10 +214,11 @@ describe('ChatView', () => {
     const interruptAgent = vi.fn(async (_req: unknown) => ({ stopped: true }))
     const rewindAgent = vi.fn(async (_req: unknown) => ({ text: 'fix the typo', sessionId: 's2' }))
     const addAttachment = vi.fn(async (_req: { name: string; data: Uint8Array }) => ({ path: '/state/runs/r1/attachments/w1/i1.png' }))
+    const getAttachment = vi.fn(async (_req: unknown) => ({ data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mimeType: 'image/png' }))
     const sendPromptAnyway = vi.fn(async (_req: unknown): Promise<object> => ({ discarded: '' }))
-    Object.assign(f.client, { readTranscript, promptAgent, listPrompts, withdrawPrompt, interruptAgent, rewindAgent, addAttachment, sendPromptAnyway })
+    Object.assign(f.client, { readTranscript, promptAgent, listPrompts, withdrawPrompt, interruptAgent, rewindAgent, addAttachment, getAttachment, sendPromptAnyway })
     const ui = f.wrap(<ChatView host={f.host} agentId="w1" active />)
-    return { ...f, readTranscript, promptAgent, listPrompts, withdrawPrompt, interruptAgent, rewindAgent, addAttachment, sendPromptAnyway, ui }
+    return { ...f, readTranscript, promptAgent, listPrompts, withdrawPrompt, interruptAgent, rewindAgent, addAttachment, getAttachment, sendPromptAnyway, ui }
   }
 
   describe('prompts only the user answers', () => {
@@ -616,7 +617,7 @@ describe('ChatView', () => {
   })
 
   it('offers no attachments for a CLI not checked to read them', async () => {
-    const { ui } = chat({ agent: { kind: 'opencode' } })
+    const { ui } = chat({ agent: { kind: 'copilot' } })
     render(ui)
     await screen.findByRole('textbox', { name: 'Prompt' })
     expect(screen.getByRole('button', { name: 'Attach a file' })).toBeDisabled()
@@ -650,7 +651,7 @@ describe('ChatView', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /fix the typo/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rewind' }))
     await waitFor(() => expect(box).toHaveValue('fix the typo'))
-    expect(within(screen.getByRole('list', { name: 'Attachments' })).getByText('i9.png')).toBeInTheDocument()
+    expect(await within(screen.getByRole('list', { name: 'Attachments' })).findByRole('img', { name: 'i9.png' })).toBeInTheDocument()
   })
 
   it('shows the conversation as blocks, with tool calls folded, the reply as Markdown, and the doorbell until the messages are read', async () => {
@@ -946,7 +947,8 @@ describe('ChatView', () => {
   })
 
   it('sends now ahead of a working agent turn with the button or Ctrl+Enter, and never for Copilot or an idle agent', async () => {
-    const c = chat({ agent: { state: AgentState.WORKING } })
+    // A CLI that is not now-first (claude and agy send now on Enter): its button is "Send now", Ctrl+Enter sends now.
+    const c = chat({ agent: { state: AgentState.WORKING, kind: 'opencode' } })
     render(c.ui)
     const box = await screen.findByRole('textbox', { name: 'Prompt' })
     expect(screen.getByRole('button', { name: 'Send now' })).toBeDisabled() // nothing written

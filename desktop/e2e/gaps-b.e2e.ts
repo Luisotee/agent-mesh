@@ -12,7 +12,9 @@ let bins: string
 
 beforeAll(async () => {
   bins = testBinaries()
-  host = makeHost(bins)
+  // No relay at all (`--relay-url none`): a default host now resolves the hosted relay and always has a route,
+  // so without this the Pair screen below would mint a link instead of refusing.
+  host = makeHost(bins, { noRelay: true })
   // A list of the ignored files a new worktree gets a copy of (git-ignored by the repo's own exclude file).
   appendFileSync(path.join(host.repo, '.git', 'info', 'exclude'), '.env\n')
   writeFileSync(path.join(host.repo, '.worktreeinclude'), '.env\n')
