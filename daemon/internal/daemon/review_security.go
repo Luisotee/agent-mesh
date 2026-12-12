@@ -165,9 +165,15 @@ func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prIn
 	if agyFallback {
 		fallback = "The daemon does not use another model for it beyond agy, the fallback of a relay's Claude step, which could not run either"
 	}
+	// A logged-out Claude is fixed by logging in, not by waiting for the window; the question says which.
+	next := "Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; " +
+		"or take the repo out of `review.security.repos`, which ends the security requirement for it)."
+	if strings.Contains(why, "not logged in") {
+		next = "Log in to Claude on the host and start the step again, or decide otherwise " +
+			"(take the repo out of `review.security.repos`, which ends the security requirement for it)."
+	}
 	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
-		"%s, so the step is held. Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; "+
-		"or take the repo out of `review.security.repos`, which ends the security requirement for it).", pr.Number, repo, step, why, fallback)
+		"%s, so the step is held. %s", pr.Number, repo, step, why, fallback, next)
 	if root != nil {
 		var told *v1.Message
 		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {

@@ -216,7 +216,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if tier == "" {
 			tier = "mid"
 		}
-		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") && !d.kindOffFor(r, "claude", "build") {
+		if m.Kind == "" && m.Model == "" && job == "frontend" && d.usableCLI("claude") && !d.kindOffFor(r, "claude", "build") {
 			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}
 		}
 		kindJob := "build"
