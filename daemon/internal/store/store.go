@@ -1347,6 +1347,14 @@ func (t *Tx) SetModelLimitHitTokens(kind, model string, hitAt time.Time, tokens 
 	return err
 }
 
+// CloseModelLimitHit marks a free model's hits as over at `at`: the model answered before the reset they named, so
+// `mesh usage` shows no future reset and the next cap starts a new window instead of counting as a repeat.
+func (t *Tx) CloseModelLimitHit(kind, model string, at time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE model_limit_hits SET resets_at = ?
+		WHERE kind = ? AND model = ? AND resets_at > ?`, nanos(at), kind, model, nanos(at))
+	return err
+}
+
 // PruneModelLimitHits drops free-model hits older than `before` (they are only shown for 7 days).
 func (t *Tx) PruneModelLimitHits(before time.Time) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limit_hits WHERE hit_at < ?`, nanos(before))
@@ -1426,6 +1434,24 @@ func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, k
 		}
 	}
 	return until, known, rows.Err()
+}
+
+// ModelHoldRow returns exactly (kind, model)'s hold record (active or expired): its end and when it was last written.
+// The second result is false when there is none.
+func (r Reader) ModelHoldRow(kind, model string) (ModelLimit, bool, error) {
+	var l ModelLimit
+	var u, upd int64
+	err := r.q.QueryRowContext(r.ctx, `SELECT until, updated_at FROM model_limits WHERE kind = ? AND model = ?`,
+		kind, model).Scan(&u, &upd)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ModelLimit{}, false, nil
+	}
+	if err != nil {
+		return ModelLimit{}, false, err
+	}
+	l.Kind, l.Model = kind, model
+	l.Until, l.UpdatedAt = time.Unix(0, u), time.Unix(0, upd)
+	return l, true, nil
 }
 
 // ModelHoldExact returns the latest active hold end for exactly (kind, model), zero if none, and whether any hold

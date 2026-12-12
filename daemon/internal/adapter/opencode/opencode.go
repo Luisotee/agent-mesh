@@ -1748,11 +1748,19 @@ var (
 	// A usage-limit line may lead with the plan's own `Go limit reached / ` (the Go plan's weekly window drew
 	// `Go limit reached / weekly usage limit reached. It will reset in 3 days 18 hours. To continue using this model
 	// now, enable usage from your available balance [retrying in …]`).
-	paneFreeLimitRE   = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
-	paneRateRetryRE   = regexp.MustCompile(bannerStart + `(?:(?:\w+ ?)?Error:?\s+)?(?:429(?:\s+Too Many Requests)?\s*|(?:Too Many Requests|Rate limit (?:reached|exceeded))[^\n\[]{0,160}?)\[retrying[^\]]*attempt #(?:[3-9]|[1-9]\d+)\]`)
-	opencodeResetRE   = regexp.MustCompile(`(?i)(?:reset in|(?:Free (?:usage exceeded|limit reached)|usage limit (?:reached|exceeded)\s*\[)[^\n]*?retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
-	durationPartRE    = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(d|h|m|s)[a-z]*`)
-	modelUnavailRE    = regexp.MustCompile(`(?i)model is unavailable`)
+	paneFreeLimitRE = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
+	paneRateRetryRE = regexp.MustCompile(bannerStart + `(?:(?:\w+ ?)?Error:?\s+)?(?:429(?:\s+Too Many Requests)?\s*|(?:Too Many Requests|Rate limit (?:reached|exceeded))[^\n\[]{0,160}?)\[retrying[^\]]*attempt #(?:[3-9]|[1-9]\d+)\]`)
+	opencodeResetRE = regexp.MustCompile(`(?i)(?:reset in|(?:Free (?:usage exceeded|limit reached)|usage limit (?:reached|exceeded)\s*\[)[^\n]*?retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
+	durationPartRE  = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(d|h|m|s)[a-z]*`)
+	modelUnavailRE  = regexp.MustCompile(`(?i)model is unavailable`)
+	// A plain rate limit: the AI SDK's error name (`rate_limit_error`, V2's `RATE_LIMIT`) and the provider's own
+	// message ("Rate limit exceeded", "rate limit reached"). Free models report it with no 429 status and no usage
+	// error body, so without these it read as a plain failure and its model was never held.
+	rateLimitNameRE = regexp.MustCompile(`(?i)rate[ _-]?limit`)
+	rateLimitMsgRE  = regexp.MustCompile(`(?i)rate[ _-]?limit\s+(?:reached|exceeded)`)
+	// The end a limit message names for itself ("reset in 2h", "retrying in 30s", "resets in 9m"). A plain rate
+	// limit that names none is a cap on a free model, which the daemon holds far longer (NamedReset).
+	rateResetRE       = regexp.MustCompile(`(?i)(?:reset in|resets in|retrying in|try again in)\s*((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	squeezeSpaceRE    = regexp.MustCompile(`\s+`)
 	cursorPosEscRE    = regexp.MustCompile(`\x1b\[\d+(?:;\d+)?[Hf]`)
 	oscEscRE          = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
@@ -1785,13 +1793,32 @@ func ParseDuration(text string) time.Duration {
 	return time.Duration(total * float64(time.Second))
 }
 
+// NamedReset is the end a limit message names for itself ("reset in 2h", "resets in 9m", "try again in 20s"), or the
+// delay of a retry still in flight ("retrying in 30s"), and whether it named one. A rate limit that names none is a
+// cap on a free model, which the daemon holds far longer than a retry (noteLimit, opencode.DefaultLimitHold); one
+// that names a retry is left to the CLI, never stretched.
+func NamedReset(text string) (time.Duration, bool) {
+	m := rateResetRE.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
+	}
+	d := ParseDuration(m[1])
+	if d <= 0 {
+		return 0, false
+	}
+	return d, true
+}
+
 // ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, or
 // withdrawn model ("Upstream request failed: Model is unavailable").
 func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int) (LimitHit, bool) {
 	freeOrGo := strings.Contains(respBody, "FreeUsageLimitError") || strings.Contains(respBody, "GoUsageLimitError") ||
 		strings.Contains(errName, "go-limit") || strings.Contains(errName, "free-limit") // V2's names of the same errors
 	unavailable := modelUnavailRE.MatchString(errMsg) || modelUnavailRE.MatchString(respBody)
-	if !freeOrGo && !unavailable && statusCode != 429 {
+	// A plain rate limit (`rate_limit_error`, "Rate limit exceeded") is a limit too: a model at its cap reports it
+	// with no usage error body and no 429 status, and its model must be held like any other limit's.
+	rate := rateLimitNameRE.MatchString(errName) || rateLimitMsgRE.MatchString(errMsg)
+	if !freeOrGo && !unavailable && !rate && statusCode != 429 {
 		return LimitHit{}, false
 	}
 	text := firstLine(errMsg)
@@ -1805,10 +1832,15 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 			text = "limit reached"
 		}
 	}
-	isRate := statusCode == 429 && !freeOrGo && !unavailable
+	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable
 	hold := DefaultLimitHold
 	if isRate {
 		hold = DefaultRateHold
+		// A rate limit that names its own end takes that end when it is longer ("reset in 3 days"), never a shorter
+		// one: an in-flight retry's delay ("retrying in 5s") is not the end of the limit.
+		if d, ok := NamedReset(text); ok && d > hold {
+			hold = d
+		}
 	} else if rm := opencodeResetRE.FindStringSubmatch(text); rm != nil {
 		if d := ParseDuration(rm[1]); d > 0 {
 			hold = d
