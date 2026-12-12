@@ -27,13 +27,20 @@ class RunTree(
     val live: Int,
 )
 
-/** Roots first (the run's lead), then the rest in start order. */
+/** Roots first (the run's lead), then the rest in start order. A root that is not retired comes before a retired one: after
+ *  a lead switch the predecessor stays in the run, retired, and the successor leads. */
 private val AgentOrder = Comparator<Agent> { a, b ->
-    val lead = (if (b.role == AgentRole.AGENT_ROLE_ROOT) 1 else 0) - (if (a.role == AgentRole.AGENT_ROLE_ROOT) 1 else 0)
+    val lead = rank(a).compareTo(rank(b))
     if (lead != 0) lead else {
         val t = a.createdMillis.compareTo(b.createdMillis)
         if (t != 0) t else a.name.compareTo(b.name)
     }
+}
+
+private fun rank(a: Agent): Int = when {
+    a.role != AgentRole.AGENT_ROLE_ROOT -> 2
+    a.state == AgentState.AGENT_STATE_RETIRED -> 1
+    else -> 0
 }
 
 private val Run.createdSeconds: Long get() = if (hasCreatedAt()) createdAt.seconds else 0L
@@ -223,7 +230,7 @@ fun waitingOnYou(runs: Map<String, Run>, agents: Map<String, Agent>, messages: M
     val items = ArrayList<Waiting>()
     for (run in runs.values) {
         if (run.status != RunStatus.RUN_STATUS_OPEN) continue
-        val lead = agents.values.filter { it.runId == run.id && it.role == AgentRole.AGENT_ROLE_ROOT }.sortedWith(AgentOrder).firstOrNull() ?: continue
+        val lead = leadOf(agents.values.filter { it.runId == run.id }) ?: continue
         val msgs = byRun[run.id].orEmpty()
         for (m in msgs) {
             val kind = when (m.type) {

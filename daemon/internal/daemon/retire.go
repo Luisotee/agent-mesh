@@ -60,6 +60,30 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 	return true, nil
 }
 
+// retireStoppedTx marks a stopped agent retired anyway. retireTx leaves an EXITED one as it was (a crash is not a
+// retire), but a run's lead that a successor replaced must not keep a state `runRoot` reads as the live root, or the
+// run would keep answering to the agent the switch retired. Its mail and children are moved by the caller.
+func (d *Daemon) retireStoppedTx(tx *store.Tx, a *v1.Agent, reason string) error {
+	if err := cancelReopen(tx, a, "retired"); err != nil {
+		return err
+	}
+	a.State, a.NeedsInput, a.StateDetail = v1.AgentState_AGENT_STATE_RETIRED, 0, ""
+	a.StateBeforeCompact = v1.AgentState_AGENT_STATE_UNSPECIFIED
+	if err := tx.RevokeTokens(a.Id); err != nil {
+		return err
+	}
+	if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_AgentRetired{
+		AgentRetired: &v1.AgentRetired{Reason: reason}}}); err != nil {
+		return err
+	}
+	if err := tx.PutAgent(a); err != nil {
+		return err
+	}
+	id := a.Id
+	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "retire") }) // its size, for `mesh trials`
+	return nil
+}
+
 // retireWithHelpersTx is retireTx and its reviewers and peer askers too, in the same write
 // (stopping a run retires every agent of it on its own, so it uses retireTx).
 func (d *Daemon) retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {

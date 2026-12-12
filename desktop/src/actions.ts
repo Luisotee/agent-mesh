@@ -101,11 +101,13 @@ export const ringAgent = (c: MeshClient, agent: string) => c.ringAgent({ meta: m
 export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { tier?: string; model?: string; keepModel?: boolean } = {}) => c.approveAgent({ meta: meta(), agent, kind, ...pick })
 
 /**
- * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host
- * refuses what it can't do and says why (already on it, at the quota reserve, a free model of a repo that wants none).
+ * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). Another
+ * `kind` hands the work to a successor on that CLI: a worker's is retired behind it, and a run's lead is replaced by a new
+ * lead of the same run. The response names that successor as `executor`. The host refuses what it can't do and says why
+ * (already on it, an unavailable CLI, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; kind?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', kind: to.kind ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
 
 /** The model families each CLI lists (the host reuses a check up to a day old). */
 export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })

@@ -19,10 +19,23 @@ export interface RunTree {
 
 const ts = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor((a.createdAt?.nanos ?? 0) / 1e6)
 
-/** Roots first (the run's lead), then the rest in start order. */
+/**
+ * Roots first (the run's lead), then the rest in start order. A root that is not retired comes before a retired one: after
+ * a lead switch the predecessor stays in the run, retired, and the successor leads.
+ */
+const rank = (a: Agent) => (a.role !== AgentRole.ROOT ? 2 : a.state === AgentState.RETIRED ? 1 : 0)
 function order(a: Agent, b: Agent): number {
-  const lead = Number(b.role === AgentRole.ROOT) - Number(a.role === AgentRole.ROOT)
-  return lead || ts(a) - ts(b) || a.name.localeCompare(b.name)
+  return rank(a) - rank(b) || ts(a) - ts(b) || a.name.localeCompare(b.name)
+}
+
+/** A run's lead among the agents of one run: a root that is not retired when there is one, else the oldest root. */
+export function leadOf(agents: Iterable<Agent>): Agent | undefined {
+  let lead: Agent | undefined
+  for (const a of agents) {
+    if (a.role !== AgentRole.ROOT) continue
+    if (!lead || (lead.state === AgentState.RETIRED && a.state !== AgentState.RETIRED)) lead = a
+  }
+  return lead
 }
 
 /**

@@ -244,9 +244,12 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 		if isAdopted(a) && !stopped(a) && a.AdoptedPid == m.Pid && a.AdoptedPidStart == m.PidStartTicks && a.RunId != run.Id {
 			return nil, failedPrecondition("that session is the root of run %s: end that run's use of it first", a.RunId)
 		}
-		if a.RunId == run.Id && a.Role == v1.AgentRole_AGENT_ROLE_ROOT && root == nil {
-			root = a
-		}
+	}
+	// The run's live lead is the row this adoption takes over: after a lead switch the predecessor is retired behind
+	// the successor, and taking the predecessor's row would leave the run with two roots.
+	root, err = d.runRoot(r, run.Id)
+	if err != nil {
+		root = nil // the run has no agent yet: the adopted session becomes its root
 	}
 	if root != nil && isAdopted(root) && !stopped(root) && (root.AdoptedPid != m.Pid || root.AdoptedPidStart != m.PidStartTicks) &&
 		d.rt.sys.ProcAlive(int(root.AdoptedPid), root.AdoptedPidStart) {

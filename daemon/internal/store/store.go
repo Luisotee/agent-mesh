@@ -617,6 +617,24 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 	return t.trackWaiting(m)
 }
 
+// ReaddressMessage moves a message to the recipient its JSON now names, as a switch of a run's lead does with the
+// mail it had not read: the `to_id` column Inbox and Undelivered filter on, the `waiting` row that keys on it, and
+// the JSON's own delivery and read times, cleared so the new recipient's doorbell rings. PutMessage alone would keep
+// the old `to_id` column and so the old recipient's inbox.
+func (t *Tx) ReaddressMessage(m *v1.Message) error {
+	m.DeliveredAt, m.ReadAt = nil, nil
+	b, err := proto.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `UPDATE messages SET to_id = ?, delivered_at = NULL, read_at = NULL, data = ?
+		WHERE id = ?`, m.ToId, b, m.Id); err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET to_id = ? WHERE message_id = ?`, m.ToId, m.Id)
+	return err
+}
+
 // DeleteMessage removes a stored message (its duplicate was imported under another id).
 func (t *Tx) DeleteMessage(id string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)
@@ -1522,6 +1540,17 @@ func (t *Tx) PutAsk(a *v1.Ask) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET status = excluded.status, data = excluded.data`,
 		a.Id, a.RunId, a.CallerId, a.Pr, a.PrNumber, int32(a.Status), a.CreatedAt.AsTime().UnixNano(), b)
+	return err
+}
+
+// ReaddressAsk moves an open ask to another caller (a run's lead switched to a successor, so its members' answers
+// and its summary belong to the new lead): the column the purge counts by and the stored record both move.
+func (t *Tx) ReaddressAsk(a *v1.Ask) error {
+	b, err := proto.Marshal(a)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE asks SET caller_id = ?, data = ? WHERE id = ?`, a.CallerId, b, a.Id)
 	return err
 }
 

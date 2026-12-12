@@ -28,6 +28,28 @@ func (r Reader) QueuedPrompts(agentID string) ([]*v1.QueuedPrompt, error) {
 		[]any{agentID}, func() *v1.QueuedPrompt { return &v1.QueuedPrompt{} })
 }
 
+// MoveQueuedPrompts moves every queued prompt from one agent to another (a run's lead was switched to a successor): the
+// predecessor's process is gone, so its prompts would wait for a resume that a replaced lead never gets. The record and
+// the column both move, since a client keys its queue on the agent in it.
+func (t *Tx) MoveQueuedPrompts(from, to string) ([]*v1.QueuedPrompt, error) {
+	qs, err := t.Reader.QueuedPrompts(from)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range qs {
+		q.AgentId = to
+		b, err := proto.Marshal(q)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := t.tx.ExecContext(t.ctx, `UPDATE prompts SET agent_id = ?, data = ? WHERE id = ? AND state = 'queued'`,
+			to, b, q.Id); err != nil {
+			return nil, err
+		}
+	}
+	return qs, nil
+}
+
 // AgentsWithQueuedPrompts lists the agents with a terminal that have a prompt waiting to be typed: one with no
 // terminal (gone, retired) is left out, so the retry loop doesn't wake it for nothing; its prompts wait for a resume.
 func (r Reader) AgentsWithQueuedPrompts() ([]string, error) {

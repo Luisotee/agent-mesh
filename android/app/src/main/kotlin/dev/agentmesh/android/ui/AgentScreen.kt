@@ -170,7 +170,7 @@ fun AgentScreen(
                 label = "chat-or-terminal",
             ) { showTerminal ->
                 if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
-                else ChatTab(runtime, agentId, Modifier.widthIn(max = ReadingWidth).fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments)
+                else ChatTab(runtime, agentId, Modifier.widthIn(max = ReadingWidth).fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments, onOpenAgent = onAgent)
             }
         }
         if (details && !panel) DetailsSheetLive(

@@ -2,9 +2,11 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -135,6 +137,37 @@ func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 			return slug, nil
 		}
 		slug = fmt.Sprintf("%s-exec-%d", base, i)
+	}
+}
+
+// rootSlug is a new root's unique slug: the predecessor's own plus -2 (or -3, … when the name is taken by an agent,
+// retired ones included, or its branch by a standalone worktree).
+func rootSlug(r store.Reader, pred *v1.Agent) (string, error) {
+	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
+	// A successor's own name ends in the number it took (`lead-2`): the next one counts from `lead`, so a second
+	// switch gives `lead-3` rather than `lead-2-2`.
+	if i := strings.LastIndexByte(base, '-'); i > 0 {
+		if _, err := strconv.Atoi(base[i+1:]); err == nil {
+			base = base[:i]
+		}
+	}
+	for i := 2; ; i++ {
+		slug := fmt.Sprintf("%s-%d", base, i)
+		name := filepath.Base(pred.Repo) + "-" + slug
+		found, err := r.AgentsNamed(pred.RunId, name)
+		if err != nil {
+			return "", err
+		}
+		if len(found) > 0 {
+			continue
+		}
+		// The branch is mesh/<run>/<slug>: a standalone worktree of that slug already has it.
+		if _, err := r.GetWorktree(pred.RunId, slug); err == nil {
+			continue
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+		return slug, nil
 	}
 }
 
@@ -382,4 +415,186 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// switchRoot moves a run's lead to another CLI. A root has no branch to continue: the successor is a new root in the
+// same run, which rebuilds its picture from the root card, `mesh brief` and the run's notes (the task says so), and the
+// old lead is retired in the write that hands it the run. Unlike a worker's switch, a stopped root may move (it has no
+// turn to interrupt), its running helpers do not block it (they are re-parented, not swept), and a dirty worktree is
+// named in the task instead of refused (a root's worktree is a working copy, not the deliverable). A bridge or adopted
+// root is refused: neither has a successor the daemon can start.
+func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	if pred.Bridge || isAdopted(pred) {
+		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
+	}
+	if why := d.cliUnavailableReason(target); why != "" {
+		return nil, failedPrecondition("%s", why)
+	}
+	if !d.installed(target) {
+		return nil, failedPrecondition("%s is not installed on this host: install it, then try again", target)
+	}
+	wasStopped := stopped(pred)
+	if !wasStopped && !atPrompt(pred.State) {
+		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI", pred.Name)
+	}
+	r := d.store.Read(ctx)
+	slug, err := rootSlug(r, pred)
+	if err != nil {
+		return nil, err
+	}
+	tier := m.Tier
+	if tier == "" {
+		tier = pred.Tier
+	}
+	task := fmt.Sprintf("You are this run's lead now: you take over from %s (%s/%s), which was switched to %s and retired. "+
+		"Run `mesh brief` and act by the root card it prints; the run's `notes.md` says what the run is doing. Its workers, "+
+		"mail, plans and notes carried over unchanged, and anything %s had not read, or a prompt it had queued in its chat, "+
+		"is yours now. The askers, reviewers "+
+		"and researchers it had running now answer to you, so their questions and reports arrive here.",
+		pred.Name, pred.Kind, orDefaultModel(pred.Model), target, pred.Name)
+	if pred.Worktree != "" {
+		task += fmt.Sprintf(" Its worktree and branch (`%s`, `%s`) stay for reference: its commits and any uncommitted "+
+			"files did not carry into yours. Do not start it again.", pred.Worktree, pred.Branch)
+	}
+	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: m.Meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
+		Kind: target, Tier: tier, Model: m.Model, Effort: m.Effort, Task: task, Why: m.Why, About: pred.About,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	succ := res.Msg.Agent
+	// From here the predecessor is retired and its process stopped: hold its lock across the link write and
+	// finishRetire, as switchExecuting does, so a delivery or reopen typing into its terminal cannot race the stop.
+	mu := d.agentLock(pred.Id)
+	mu.Lock()
+	defer mu.Unlock()
+	out := &v1.SwitchAgentResponse{CacheLost: true}
+	err = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		p, err := tx.GetAgent(pred.Id)
+		if err != nil {
+			return err
+		}
+		e, err := tx.GetAgent(succ.Id)
+		if err != nil {
+			return err
+		}
+		// The spawn took time: recheck before retiring anything, or a turn started or a resume meanwhile would be
+		// lost behind a successor that already exists. Aborting here rolls the link back; the caller retires the
+		// successor.
+		// runRoot resolves to the oldest live root, so during the spawn it is still the predecessor; the successor
+		// itself is fine too, and any other root means a concurrent switch got there first.
+		if cur, err := d.runRoot(tx.Reader, p.RunId); err != nil {
+			return err
+		} else if cur.Id != p.Id && cur.Id != e.Id {
+			return failedPrecondition("%s is no longer the run's root: not switched to another CLI", p.Name)
+		}
+		if stopped(p) && !wasStopped {
+			return failedPrecondition("%s stopped while its successor was starting: not switched to another CLI", p.Name)
+		}
+		if !stopped(p) && !atPrompt(p.State) {
+			return failedPrecondition("%s started a turn while its successor was starting: not switched; let it finish, then switch it again", p.Name)
+		}
+		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parent them
+		// (retired ones too, so a resume or revive works) before the retire sweeps nothing that answers to a live lead.
+		// No event carries a parent: the apps list the agents again when the retire lands (desktop/src/refresh.ts,
+		// android .../store/HostRefresher.kt), so an open tree follows.
+		agents, err := tx.ListAgents(p.RunId)
+		if err != nil {
+			return err
+		}
+		for _, c := range agents {
+			if c.ParentId != p.Id {
+				continue
+			}
+			c.ParentId = e.Id
+			if err := tx.PutAgent(c); err != nil {
+				return err
+			}
+		}
+		// The mail it had not read is the run's live waits (plans and questions, ListWaiting, the keeper): the new
+		// lead answers it, so it is re-addressed and rings it. `Waiting` covers the read ones too (a plan the old
+		// lead opened and left unanswered), and a report's own read state does not matter. No event: the log is not
+		// a second source of message routing, and a client's cached copy says the old ToId until it refetches
+		// (daemon/README.md).
+		mail, err := tx.Inbox(p.Id, false)
+		if err != nil {
+			return err
+		}
+		waiting, err := tx.Waiting(p.Id)
+		if err != nil {
+			return err
+		}
+		for _, m := range append(mail, waiting...) {
+			if m.ToId == e.Id {
+				continue // the same message in both lists
+			}
+			m.ToId, m.ToName = e.Id, e.Name
+			if err := tx.ReaddressMessage(m); err != nil {
+				return err
+			}
+		}
+		// A round the old lead opened collects its members' answers by caller: without this they would settle to a
+		// retired agent and its summary would go nowhere.
+		asks, err := tx.OpenAsks()
+		if err != nil {
+			return err
+		}
+		for _, ask := range asks {
+			if ask.CallerId != p.Id {
+				continue
+			}
+			ask.CallerId, ask.CallerName = e.Id, e.Name
+			if err := tx.ReaddressAsk(ask); err != nil {
+				return err
+			}
+		}
+		// A prompt the user sent while the old lead was busy is queued in its chat: it belongs to whoever leads the
+		// run now, and the old lead's process is gone, so it would never be typed there. The queue's own events say
+		// it left one chat and joined the other, which is what a client draws.
+		queued, err := tx.MoveQueuedPrompts(p.Id, e.Id)
+		if err != nil {
+			return err
+		}
+		for _, q := range queued {
+			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: p.Id, Payload: &v1.Event_PromptWithdrawn{
+				PromptWithdrawn: &v1.PromptWithdrawn{PromptId: q.Id}}}); err != nil {
+				return err
+			}
+			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: e.Id, Payload: &v1.Event_PromptQueued{
+				PromptQueued: &v1.PromptQueued{Prompt: q}}}); err != nil {
+				return err
+			}
+		}
+		reason := "switched to " + e.Name + " on " + e.Kind
+		if stopped(p) {
+			// An exited lead is not retired by retireTx, and it would keep winning `runRoot`: retire it anyway.
+			if err := d.retireStoppedTx(tx, p, reason); err != nil {
+				return err
+			}
+		} else if _, err := d.retireTx(tx, p, reason); err != nil {
+			return err
+		}
+		out.Agent = d.view(p)
+		out.Executor = d.view(e)
+		return nil
+	})
+	if err != nil {
+		// The link did not land, but the successor is already running unlinked: retire it (best effort) so a
+		// retry starts clean instead of leaving two leads of one run.
+		_ = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+			e, gerr := tx.GetAgent(succ.Id)
+			if gerr != nil {
+				return gerr
+			}
+			_, rerr := d.retireTx(tx, e, "its switch from "+pred.Name+" did not complete")
+			return rerr
+		})
+		_ = d.finishRetire(ctx, succ.Id)
+		return nil, err
+	}
+	if err := d.finishRetire(ctx, pred.Id); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
 }

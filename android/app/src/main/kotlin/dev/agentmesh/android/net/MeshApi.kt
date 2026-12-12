@@ -309,8 +309,12 @@ interface MeshApi {
     /** Interrupts the agent's turn, as Esc does in its terminal; true once it was seen back at its prompt. */
     suspend fun interruptAgent(agent: String): Boolean
 
-    /** Reopens the agent's conversation on another tier, a model, or an effort alone; the host's refusal says why not. */
-    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = ""): SwitchAgentResponse
+    /**
+     * Reopens the agent's conversation on another tier, a model, or an effort alone; the host's refusal says why not.
+     * Another `kind` hands the work to a successor on that CLI: a worker's is retired behind it, and a run's lead is
+     * replaced by a new lead of the same run, named by the response's `executor`.
+     */
+    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = "", kind: String = ""): SwitchAgentResponse
 
     /** The model families each CLI lists on the host (a day-old answer unless the host checks again). */
     suspend fun checkModels(): CheckModelsResponse
@@ -665,8 +669,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun interruptAgent(agent: String): Boolean =
         service.interruptAgent(InterruptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().stopped
 
-    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String): SwitchAgentResponse =
-        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).build()).ok()
+    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String): SwitchAgentResponse =
+        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).build()).ok()
 
     override suspend fun checkModels(): CheckModelsResponse =
         service.checkModels(CheckModelsRequest.newBuilder().setMeta(newMeta()).build()).ok()

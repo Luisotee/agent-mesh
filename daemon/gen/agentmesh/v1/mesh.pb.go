@@ -9204,8 +9204,10 @@ type SwitchAgentRequest struct {
 	// Move the agent to this CLI (its kind, as in `ApproveAgentRequest.kind`). Naming the agent's own kind is a
 	// same-CLI switch; naming another moves the work to a successor worker there (see the response's `executor`)
 	// and retires this agent, except a planning agent with a plan, which stays read-only as on an approve
-	// hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
-	// launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
+	// hand-over. A run's root moves too: a new root of the same run takes the lead on this CLI, rebuilds from
+	// `mesh brief` and the run's notes, and the response's `executor` is that new lead. It may go with a tier, a
+	// model or an effort, as an approve does; not with a profile, `next` or launch arguments. Without it, a model
+	// whose prefix names another CLI (`opencode/…`) moves the same way.
 	Kind          string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9321,7 +9323,8 @@ type SwitchAgentResponse struct {
 	// same-model or launch-only switch. Defined by the model change, whatever a provider's cache keys on.
 	CacheLost bool `protobuf:"varint,4,opt,name=cache_lost,json=cacheLost,proto3" json:"cache_lost,omitempty"`
 	// The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
-	// same-CLI switch, which reopens `agent` in its own conversation.
+	// same-CLI switch, which reopens `agent` in its own conversation. For a run's root it is the run's new lead
+	// (the old one is retired), so a client showing the old lead's tab follows this agent.
 	Executor      *Agent `protobuf:"bytes,5,opt,name=executor,proto3" json:"executor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
