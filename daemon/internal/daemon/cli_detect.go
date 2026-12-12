@@ -1,10 +1,12 @@
 package daemon
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"strings"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -69,23 +71,26 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		return v1.CliLogin_CLI_LOGIN_OUT // no token file: agy is logged out (its probe is blocked on the same fact)
 	case "claude":
 		// A key or OAuth token in the daemon's environment is a login the credentials file never sees (an
-		// inherited ANTHROPIC_API_KEY is how many hosts run Claude). Bedrock and Vertex take cloud credentials
-		// that are not a file this can cheaply prove, so they stay unknown rather than guess.
+		// inherited ANTHROPIC_API_KEY is how many hosts run Claude). Bedrock, Vertex and Foundry take cloud
+		// credentials that are not a file this can cheaply prove, so they stay unknown rather than guess.
 		if d.usageEnv("CLAUDE_CODE_OAUTH_TOKEN") != "" || d.usageEnv("ANTHROPIC_API_KEY") != "" || d.usageEnv("ANTHROPIC_AUTH_TOKEN") != "" {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
-		if d.usageEnv("CLAUDE_CODE_USE_BEDROCK") != "" || d.usageEnv("CLAUDE_CODE_USE_VERTEX") != "" {
+		if d.usageEnv("CLAUDE_CODE_USE_BEDROCK") != "" || d.usageEnv("CLAUDE_CODE_USE_VERTEX") != "" || d.usageEnv("CLAUDE_CODE_USE_FOUNDRY") != "" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN
 		}
 		if goruntime.GOOS == "darwin" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN // macOS Claude keeps credentials in the Keychain, not only the file
 		}
-		_, _, creds := d.claudeUsagePaths()
+		dir, _, creds := d.claudeUsagePaths()
 		if creds == "" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN
 		}
 		if _, err := os.Stat(creds); err == nil {
 			return v1.CliLogin_CLI_LOGIN_IN
+		}
+		if claudeSettingsAuth(dir) {
+			return v1.CliLogin_CLI_LOGIN_UNKNOWN // an apiKeyHelper or an env key logs in without the file
 		}
 		return v1.CliLogin_CLI_LOGIN_OUT
 	case "codex":
@@ -94,9 +99,16 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		if d.usageEnv("OPENAI_API_KEY") != "" {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
-		auth := filepath.Join(codex.Home(d.cliBaseEnv()), "auth.json")
-		if _, err := os.Stat(auth); err == nil {
+		env := d.cliBaseEnv()
+		if h := d.usageEnv("CODEX_HOME"); h != "" {
+			env["CODEX_HOME"] = h // its own state folder, as the agent's environment gives it (cfg.Env wins)
+		}
+		home := codex.Home(env)
+		if _, err := os.Stat(filepath.Join(home, "auth.json")); err == nil {
 			return v1.CliLogin_CLI_LOGIN_IN
+		}
+		if codexConfigAuth(home) {
+			return v1.CliLogin_CLI_LOGIN_UNKNOWN // a keyring store or a provider's own env key needs no auth file
 		}
 		return v1.CliLogin_CLI_LOGIN_OUT
 	case "opencode":
@@ -125,6 +137,60 @@ func (d *Daemon) opencodeAuthPath() string {
 		return ""
 	}
 	return filepath.Join(home, ".local", "share", "opencode", "auth.json")
+}
+
+// claudeSettingsAuth reports whether Claude's user settings name another way in than the credentials file: an
+// apiKeyHelper command, or an env block with an auth variable. Settings this cannot parse count as one too: a
+// login guess must never lock a user out, and `unknown` only stops a picker from greying the CLI.
+func claudeSettingsAuth(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		return false
+	}
+	var s struct {
+		APIKeyHelper string            `json:"apiKeyHelper"`
+		Env          map[string]string `json:"env"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return true // unreadable as JSON: it may hold one of these, so do not call the CLI logged out
+	}
+	if strings.TrimSpace(s.APIKeyHelper) != "" {
+		return true
+	}
+	for _, k := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
+		"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"} {
+		if strings.TrimSpace(s.Env[k]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// codexConfigAuth reports whether codex's config names another way in than auth.json: a credential store of its
+// own (the keyring) or a model provider with its own env key.
+func codexConfigAuth(home string) bool {
+	b, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, _, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(key) {
+		case "cli_auth_credentials_store", "env_key":
+			return true
+		}
+	}
+	return false
 }
 
 // cliUnavailableReason is why a kind cannot start an agent here, or "" when it can. Only a known CLI with a
