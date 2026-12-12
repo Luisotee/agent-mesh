@@ -166,7 +166,8 @@ export default {
           if (agent && typeof ctx.session.get === "function") {
             const s = await ctx.session.get({ sessionID })
             const seen = s?.agent ?? s?.agentID ?? s?.agentId
-            if (seen && seen !== agent) throw new Error("session agent is " + seen + ", want " + agent)
+            // Only a string can be compared: a record without an agent field (or with a nested one) verifies nothing.
+            if (typeof seen === "string" && seen !== agent) throw new Error("session agent is " + seen + ", want " + agent)
           }
           if (mine) {
             try {
@@ -245,10 +246,6 @@ export default {
         rmSync(cmdDir, { recursive: true, force: true }) // commands of an earlier life of this agent are stale
         mkdirSync(cmdDir, { recursive: true, mode: 0o700 })
       } catch {}
-      // Ready is published only after a resumed session has been switched (applyStored, bounded): a prompt
-      // the daemon hands over the moment ready flips would otherwise race the switch and run against the
-      // name the session stored.
-      if (current) await applyStored(current)
       publish()
       timer = setInterval(() => {
         let names = []
@@ -426,6 +423,12 @@ export default {
           "`mesh send parent --type question --body \"…\"`, then end your turn and wait for the answer.",
       )
     })
+
+    // The resumed session's switch runs last and unawaited: awaiting it here would hold setup (and with it
+    // every hook above) for the whole retry budget, and `ready` would stay false while the daemon fell back
+    // to typing. The launch config defines every name the session may carry, so a prompt that races the
+    // switch still resolves through the stored name.
+    if (mine && current) void applyStored(current)
 
     return () => {
       if (timer) clearInterval(timer)
