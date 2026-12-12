@@ -481,7 +481,7 @@ func TestOpenCodeLimitsHoldModelsAndRotateInSameSession(t *testing.T) {
 	if re4.Model != "opencode/beam-free" || re4.SessionId != sid {
 		t.Fatalf("after switch --next: model=%q session=%q", re4.Model, re4.SessionId)
 	}
-	w.waitInfoDelivered(t, re4.Id, "beam-free")
+	// A manual switch is silent (reopen.go): no info doorbell, unlike the automatic rotations above.
 	// Normal turn still runs in the switched session without re-triggering earlier limits.
 	re4 = w.opencodeTurn(t, re4, "still works")
 	if re4.State != v1.AgentState_AGENT_STATE_IDLE || re4.Model != "opencode/beam-free" {
@@ -632,14 +632,13 @@ func TestOpenCodePaneBannerFiresAgainAfterSwitchBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	re1 := w.waitReopened(t, a.Id, oldTerm)
-	w.waitInfoDelivered(t, re1.Id, re1.Model)
+	// A manual switch is silent (reopen.go): no info doorbell to wait for.
 
 	oldTerm = re1.TerminalId
 	if _, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: re1.Id, Model: origModel})); err != nil {
 		t.Fatal(err)
 	}
 	re2 := w.waitReopened(t, re1.Id, oldTerm)
-	w.waitInfoDelivered(t, re2.Id, "now on "+origModel)
 
 	// The exact same pane banner on origModel must fire RateLimited again.
 	w.typeInto(re2, "/limit-pane\r")

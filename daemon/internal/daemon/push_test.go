@@ -329,6 +329,7 @@ func TestPushRetriesThenForgetsAGoneEndpoint(t *testing.T) {
 	}
 	run := startUserRun(t, h.device.Mesh)
 	lead := h.as(h.seedAgent(run.Id, "g-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT))
+	setPushSetting(t, h, "app.notify.events", []any{"report"}) // a report is Activity-only until chosen (schema.go, DefaultNotifyEvents)
 	askUser(t, &lead, v1.MessageType_MESSAGE_TYPE_INFO, "it broke")
 	waitFor(t, "the retried push", func() bool { return srv.delivered() == 1 })
 	srv.mu.Lock()

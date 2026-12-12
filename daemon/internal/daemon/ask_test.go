@@ -610,7 +610,7 @@ func TestAVerdictIsRecordedOnTheReviewersNewestRoundAndChecked(t *testing.T) {
 	}
 }
 
-func TestAMemberThatCrashesSettlesWithItsExitAlertInsteadOfRingingTheCaller(t *testing.T) {
+func TestAMemberThatCrashesIsReplacedInTheSameRoundInsteadOfSettlingLost(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
@@ -627,17 +627,36 @@ func TestAMemberThatCrashesSettlesWithItsExitAlertInsteadOfRingingTheCaller(t *t
 	w.quiet(t, claude.Id)
 	w.typeInto(w.agent(claude.Id), "/crash\r")
 	w.waitState(claude.Id, v1.AgentState_AGENT_STATE_EXITED)
-	w.say(t, agy.Id, v1.MessageType_MESSAGE_TYPE_DONE, "agy: fine")
-	waitFor(t, "the round's message", func() bool { return len(w.answers(t)) == 1 })
-	if body := w.answers(t)[0].Body; !strings.Contains(body, "1 of 2 reviewers answered") || !strings.Contains(body, "LOST, its answer is not coming: shop-api-review-7-claude exited with code 7 with no report to you.") {
-		t.Errorf("message %s", body)
+	// The crashed member is replaced in the same round (review_stuck.go): the caller is told it was replaced, and
+	// the round finishes when the replacement answers, not as a lost member.
+	var cur *v1.Ask
+	waitFor(t, "the crashed member replaced", func() bool {
+		cur, _ = w.d.Store().Read(context.Background()).GetAsk(res.Ask.Id)
+		return cur != nil && len(cur.Members) == 3 && cur.Members[2].Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING
+	})
+	repl := cur.Members[2]
+	if repl.Kind != "opencode" {
+		t.Fatalf("the replacement is %q, want the next family (opencode): %+v", repl.Kind, repl)
 	}
-	// The alert itself was not sent: the round's one message carries it.
 	msgs, _ := w.d.Store().Read(context.Background()).RunMessages(w.run.Id, "", -1)
+	var replacedNote string
 	for _, m := range msgs {
+		if m.ToId == w.lead.Id && strings.HasPrefix(m.Body, "[mesh alert replaced "+claude.Id+"]") {
+			replacedNote = m.Body
+		}
 		if m.ToId == w.lead.Id && strings.HasPrefix(m.Body, "[mesh alert exited") {
 			t.Errorf("the exit alert rang: %s", m.Body)
 		}
+	}
+	if !strings.Contains(replacedNote, "shop-api-review-7-claude exited before it answered") || !strings.Contains(replacedNote, "takes its place in the same round") {
+		t.Fatalf("the caller was told %+v, want the replaced note", replacedNote)
+	}
+	w.say(t, agy.Id, v1.MessageType_MESSAGE_TYPE_DONE, "agy: fine")
+	w.quiet(t, repl.AgentId)
+	w.say(t, repl.AgentId, v1.MessageType_MESSAGE_TYPE_DONE, "replacement: fine")
+	waitFor(t, "the round's message", func() bool { return len(w.answers(t)) == 1 })
+	if body := w.answers(t)[0].Body; !strings.Contains(body, "2 of 3 reviewers answered") || !strings.Contains(body, "no answer: exited before it answered and was replaced by "+repl.Name) {
+		t.Errorf("message %s", body)
 	}
 }
 
