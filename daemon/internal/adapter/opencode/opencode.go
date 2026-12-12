@@ -1421,6 +1421,10 @@ func DBPath(env map[string]string) string {
 	return (*Adapter)(nil).DBPath(env)
 }
 
+// DBEnv is the variable OpenCode itself reads to move its database (`packages/cli/src/database-path.ts`): the
+// mesh sets it so its agents run on a database of their own, apart from the user's own sessions.
+const DBEnv = "OPENCODE_DB"
+
 // DBPath returns the OpenCode SQLite database path from `env` (or XDG_DATA_HOME / HOME / UserHome).
 func (a *Adapter) DBPath(env map[string]string) string {
 	if p := env["AGENT_MESH_OPENCODE_DB"]; p != "" {
@@ -1429,6 +1433,29 @@ func (a *Adapter) DBPath(env map[string]string) string {
 	if p := env["MESH_OPENCODE_DB"]; p != "" {
 		return p
 	}
+	data := a.dataDir(env)
+	if p := env[DBEnv]; p != "" {
+		// OpenCode's own resolution: `:memory:` is not a file (nothing here can read it), an absolute path stays, and
+		// a bare name is resolved against the data dir, not against the daemon's cwd.
+		if p == ":memory:" {
+			return ""
+		}
+		if filepath.IsAbs(p) {
+			return p
+		}
+		if data == "" {
+			return ""
+		}
+		return filepath.Join(data, p)
+	}
+	if data == "" {
+		return ""
+	}
+	return filepath.Join(data, "opencode.db")
+}
+
+// dataDir is OpenCode's data dir (`Global.Path.data`): XDG_DATA_HOME, else ~/.local/share, then `opencode`.
+func (a *Adapter) dataDir(env map[string]string) string {
 	base := env["XDG_DATA_HOME"]
 	if base == "" {
 		home := env["HOME"]
@@ -1442,7 +1469,7 @@ func (a *Adapter) DBPath(env map[string]string) string {
 	if base == "" {
 		return ""
 	}
-	return filepath.Join(base, "opencode", "opencode.db")
+	return filepath.Join(base, "opencode")
 }
 
 func openDB(dbPath string) (*sql.DB, error) {
@@ -1452,7 +1479,7 @@ func openDB(dbPath string) (*sql.DB, error) {
 	if _, err := os.Stat(dbPath); err != nil {
 		return nil, err
 	}
-	uriPath := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.Clean(dbPath))
+	uriPath := sqliteFileURI(dbPath)
 	return sql.Open("sqlite", "file:"+uriPath+"?mode=ro&_pragma=busy_timeout(2000)")
 }
 

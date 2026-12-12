@@ -19,6 +19,17 @@ Checked on copies, in the throwaway install:
 - agent-mesh reads either line per session (a session's own row says which tables hold it), so one file with both is fine for the daemon.
 - 2.x keeps keys in the database's `credential` table; 1.x's `auth.json` stays where it was. The Go meter reads `auth.json` first and then the table (the table's `integration_id` for Go is assumed to be `opencode-go`: not checked against a real key, `TODO.md`).
 
+## The mesh's own database
+
+A 2.x TUI you open yourself starts one shared background service (port 49374) that every 2.x of yours then uses, and at its start it **resumes every session the database marks suspended**. An agent waiting between turns is marked suspended, so that service would pick up a mesh agent's session and run its next turn in your config, not the mesh's: the turn then dies with `Agent not found: "mesh-…"` (three agents did on 2026-12-12). agent-mesh's `--standalone` keeps each agent's own server private, but not the database file.
+
+So the mesh keeps its 2.x agents' sessions in `<state>/opencode/opencode.db` (the state dir is `~/.local/state/agent-mesh`), set through OpenCode's `OPENCODE_DB`, apart from `~/.local/share/opencode/opencode.db`:
+
+- The file is seeded once from yours: the tables, the migration journal and your `credential` rows, never a session, a message or a part. Your credentials are copied into it again before every launch, only rows it lacks, so a key you add later still reaches the agents. A host with no database of yours, or one whose schema cannot seed the mesh's (a 1.x database has no 2.x `migration` journal), gets no seed: OpenCode bootstraps the mesh's file itself.
+- A conversation that already exists stays where it is, in your database, until the agent gets a new one: retire and spawn it (or reset a root). New conversations go to the mesh's file.
+- Nothing changes for 1.x, which reads no `OPENCODE_DB`, and an `--agent-env OPENCODE_DB=…` of your own wins.
+- The file is counted by `mesh disk`; it is not pruned yet (`TODO.md`).
+
 ## Steps (in this order)
 
 1. **Stop and let finish** the OpenCode agents of every run (retire or wait for them); the daemon's own askers and reviewers on OpenCode count.
@@ -34,4 +45,5 @@ Checked on copies, in the throwaway install:
 - **A 2.x-created database blocks 1.x** (above). Back up first, and don't let 2.x create a fresh data dir if you still run 1.x.
 - **The name `opencode` changes meaning** with a global install or the curl installer, for your shells and for anything else that runs it. The steps above avoid both.
 - **The 2.x TUI differs**: no `--agent` or `-m` (a new session takes the config's `default_agent` and `model`; a resumed one keeps what it stored, which the mesh plugin overrides at start), permission rules are an ordered list with the shell's action called `shell`, no `OPENCODE_PERMISSION`, plugins are folders, and a root's `question` can't be forwarded to the app (2.x's plugin API has no way to answer its form): it is answered at the root's terminal; a worker's `question` is refused as before.
+- **The mesh's database holds a copy of your OpenCode credentials** (its `credential` rows; the file is `0600` in the state dir). A key you remove from your own database stays there until it is dropped by hand; removing the file makes the next launch seed a fresh one.
 - **Not checked**: a real Go provider (the Go window was at 100%: the limit's shape comes from 2.x's own `provider.go-limit` type through the fake, the meter key from the table is assumed), `OPENCODE_DISABLE_PROJECT_CONFIG`/`OPENCODE_CONFIG_PROJECT_DISABLE`/`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS` against a hostile repo (the names exist in the binary; the daemon still blanks the project's config files and quarantines `.opencode/` for read-only roles as for 1.x). `TODO.md`, "OpenCode 2, live Go check".
