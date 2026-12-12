@@ -1184,9 +1184,10 @@ public  final class HelloResponse extends
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.CliInfo> cliInfo_;
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1197,9 +1198,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1210,9 +1212,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1223,9 +1226,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1236,9 +1240,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1257,9 +1262,10 @@ public  final class HelloResponse extends
 
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1272,9 +1278,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1286,9 +1293,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1301,9 +1309,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1316,9 +1325,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -1328,9 +1338,10 @@ public  final class HelloResponse extends
   }
   /**
    * <pre>
-   * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-   * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-   * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2616,9 +2627,10 @@ public  final class HelloResponse extends
 
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2630,9 +2642,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2642,9 +2655,10 @@ public  final class HelloResponse extends
       return instance.getCliInfoCount();
     }/**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2655,9 +2669,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2670,9 +2685,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2686,9 +2702,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2700,9 +2717,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2715,9 +2733,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2730,9 +2749,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2746,9 +2766,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2761,9 +2782,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
@@ -2775,9 +2797,10 @@ public  final class HelloResponse extends
     }
     /**
      * <pre>
-     * Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-     * installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-     * it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+     * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+     * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+     * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+     * installed-only list.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
