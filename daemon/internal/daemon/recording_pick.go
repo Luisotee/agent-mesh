@@ -313,8 +313,8 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 // that interprets a recording opened in the scratch project (`recordings.scratch_model`).
 func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string) {
 	// 1. The free OpenCode models, when OpenCode lists them.
-	if !d.installed(opencode.Kind) {
-		skipped = append(skipped, "OpenCode: not installed here")
+	if reason := d.cliSkipReason(opencode.Kind); reason != "" {
+		skipped = append(skipped, "OpenCode: "+reason)
 	} else if costs, known := d.openCodeCosts(); !known {
 		skipped = append(skipped, "OpenCode: its model list is not read yet")
 	} else {
@@ -340,6 +340,8 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 	// 3. agy's cheapest model.
 	if _, ok := d.agyBinary(); !ok && d.rt.cfg.Binaries["agy"] == "" {
 		skipped = append(skipped, "agy: not installed here")
+	} else if d.cliLoggedOut("agy") {
+		skipped = append(skipped, "agy: installed but not logged in")
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
 		skipped = append(skipped, "agy: no Flash or Hydrogen model listed by `agy models`")
 	} else {
@@ -350,10 +352,10 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 		steps = append(steps, d.agyStep(id, label))
 	}
 	// 4. Claude Haiku on the user's own login.
-	if d.installed(claude.Kind) {
+	if reason := d.cliSkipReason(claude.Kind); reason == "" {
 		steps = append(steps, d.claudeStep("Claude Haiku", titleHaikuName, false, false))
 	} else {
-		skipped = append(skipped, "Claude: not installed here")
+		skipped = append(skipped, "Claude: "+reason)
 	}
 	// The cheap chain is a default pick: a CLI turned off, and a model a rule matches, are left out with
 	// the reason kept. A named `recordings.pick_model` is filtered the same way in recordingPickChain.
@@ -511,23 +513,31 @@ func (d *Daemon) recordingsRepo(ctx context.Context) (string, error) {
 	return dir, nil
 }
 
-// recordingKind is the CLI of the interpreting agent: the setting, else the first installed of claude, opencode, agy
-// (not copilot).
+// recordingKind is the CLI of the interpreting agent: the setting, else the first usable of claude, opencode,
+// agy (not copilot). A turned-off or known-logged-out CLI is passed by and taken only as the last resort, so
+// the spawn's refusal names it rather than the host being locked out with no answer.
 func (d *Daemon) recordingKind(r store.Reader) (string, error) {
 	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" && k != "auto" {
 		return strings.TrimSpace(k), nil
 	}
-	for _, pass := range []bool{false, true} { // first without the turned-off CLIs, then regardless: never locked out
-		for _, k := range []string{"claude", "opencode", "agy"} {
-			if !pass && d.kindOffFor(r, k, "ask") {
+	var found []string
+	for _, k := range []string{"claude", "opencode", "agy"} {
+		if _, err := d.rt.adapters.Get(k); err != nil {
+			continue
+		}
+		if _, ok := d.cliBinary(k); ok {
+			found = append(found, k)
+		}
+	}
+	for _, pass := range []int{0, 1, 2} {
+		for _, k := range found {
+			if pass == 0 && d.kindOffFor(r, k, "ask") {
 				continue
 			}
-			if _, err := d.rt.adapters.Get(k); err != nil {
+			if pass < 2 && d.cliLoggedOut(k) {
 				continue
 			}
-			if _, ok := d.cliBinary(k); ok {
-				return k, nil
-			}
+			return k, nil
 		}
 	}
 	return "", failedPrecondition("no agent CLI is installed (claude, opencode or agy) to interpret the recording")

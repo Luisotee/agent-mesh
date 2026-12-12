@@ -117,7 +117,8 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         val msg = text.text.toString()
         if (busy || msg.isBlank()) return
         if (kind.isEmpty() || kind in unavailable) {
-            error = "No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Cursor) and log in to it, then send again."
+            error = unavailable[kind]?.let { "${cliName(kind)} cannot start here: it is $it. Pick another CLI in the model sheet." }
+                ?: "No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Cursor) and log in to it, then send again."
             return
         }
         busy = true

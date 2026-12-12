@@ -128,8 +128,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 						if k == kind {
 							break
 						}
-						if !d.installed(k) {
-							skipped = append(skipped, k+": not installed")
+						if reason := d.cliSkipReason(k); reason != "" {
+							skipped = append(skipped, k+": "+reason)
 						} else if off, why := d.kindFiltered(r, k, askJob); off {
 							skipped = append(skipped, why)
 						}

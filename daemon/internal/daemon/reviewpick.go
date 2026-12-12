@@ -177,8 +177,8 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 		}
 		return reviewerPick{}, err.Error()
 	}
-	if !d.installed(rt.Kind) {
-		return reviewerPick{}, rt.Kind + " is not installed"
+	if reason := d.cliSkipReason(rt.Kind); reason != "" {
+		return reviewerPick{}, rt.Kind + " is " + reason
 	}
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"

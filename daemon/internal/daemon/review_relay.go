@@ -376,9 +376,11 @@ func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, fa
 func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
 	for _, e := range slot {
 		k, model := splitSlot(e)
-		if !profileEntry(k, model) && !d.installed(k) {
-			why = append(why, k+" is not installed")
-			continue
+		if !profileEntry(k, model) {
+			if reason := d.cliSkipReason(k); reason != "" {
+				why = append(why, k+" is "+reason)
+				continue
+			}
 		}
 		var p reviewerPick
 		if profileEntry(k, model) {

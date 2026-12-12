@@ -141,11 +141,27 @@ func (d *Daemon) cliUnavailableReason(kind string) string {
 	return ""
 }
 
+// cliLoggedOut reports whether the host has proof the kind is logged out. A default pick skips it (with the
+// reason, like a missing CLI) and a named one is refused.
+func (d *Daemon) cliLoggedOut(kind string) bool {
+	st, known := d.cliStateFor(kind)
+	return known && st.login == v1.CliLogin_CLI_LOGIN_OUT
+}
+
 // usableCLI reports whether a kind can start here: installed (adapter and binary) and not known logged out.
 func (d *Daemon) usableCLI(kind string) bool {
+	return d.installed(kind) && !d.cliLoggedOut(kind)
+}
+
+// cliSkipReason is why a kind cannot join a default pick, or "" when it can: not installed, or installed with
+// proof it is logged out. A named pick is refused by its own handler with the same words. Nothing is skipped
+// on a guess: only a proven state gets a reason.
+func (d *Daemon) cliSkipReason(kind string) string {
 	if !d.installed(kind) {
-		return false
+		return "not installed"
 	}
-	st, known := d.cliStateFor(kind)
-	return !known || st.login != v1.CliLogin_CLI_LOGIN_OUT
+	if d.cliLoggedOut(kind) {
+		return "installed but not logged in"
+	}
+	return ""
 }

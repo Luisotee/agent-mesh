@@ -89,8 +89,8 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		}
 	}
 	if kind == "" {
-		// First installed CLI that is not known logged out; if every installed CLI is known logged out, the
-		// first installed one still starts (its own chat shows the login it needs; a missing CLI never starts).
+		// First usable CLI: installed and not known logged out. A missing or logged-out CLI never starts the
+		// setup agent; when nothing can start, the error names the login that unblocks it.
 		for _, k := range setupKinds {
 			if d.usableCLI(k) {
 				kind = k
@@ -98,15 +98,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			}
 		}
 		if kind == "" {
-			for _, k := range setupKinds {
-				if d.installed(k) {
-					kind = k
-					break
-				}
-			}
-		}
-		if kind == "" {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no agent CLI is installed (claude, agy, opencode, copilot, codex or cursor-agent): install and log in to one, then start the setup again"))
+			return nil, d.setupNoCLI()
 		}
 	}
 	tier := req.Msg.Tier
@@ -173,6 +165,24 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 		return nil, err
 	}
 	return connect.NewResponse(&v1.StartSetupResponse{Agent: res.Msg.Agent, Run: run}), nil
+}
+
+// setupNoCLI is the refusal when no CLI can start the setup agent: none installed, or every installed one
+// proven logged out (the message names the login that unblocks it, rather than starting one that cannot run).
+func (d *Daemon) setupNoCLI() error {
+	var loggedOut []string
+	for _, k := range setupKinds {
+		if d.installed(k) {
+			loggedOut = append(loggedOut, binaryName(k))
+		}
+	}
+	if len(loggedOut) > 0 {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"every agent CLI installed here is logged out (%s): run one and log in, then start the setup again",
+			strings.Join(loggedOut, ", ")))
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, errors.New(
+		"no agent CLI is installed (claude, agy, opencode, copilot, codex or cursor-agent): install and log in to one, then start the setup again"))
 }
 
 // setupRun finds the open setup run or makes it.

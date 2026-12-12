@@ -420,9 +420,10 @@ type HelloResponse struct {
 	// re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
 	// host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
 	RelayClientToken string `protobuf:"bytes,16,opt,name=relay_client_token,json=relayClientToken,proto3" json:"relay_client_token,omitempty"`
-	// Every known CLI's state on this host (installed logs in too), in the usual order, for every kind whether
-	// installed or not: a client shows a missing or known-logged-out CLI greyed with the reason instead of hiding
-	// it. Present only from a daemon with the `cli_info` capability; `clis` above stays the installed-only list.
+	// Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+	// kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+	// instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+	// installed-only list.
 	CliInfo       []*CliInfo `protobuf:"bytes,17,rep,name=cli_info,json=cliInfo,proto3" json:"cli_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
