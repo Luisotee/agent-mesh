@@ -94,7 +94,7 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 		until, _, err = d.goEntryHold(r, kind, model, now)
 	}
 	if err == nil && !until.IsZero() {
-		return "held until " + until.Local().Format("15:04")
+		return "held until " + holdWhen(until, now)
 	}
 	if kind == "agy" && !lim.off() {
 		if hit := d.agyModelAtReserveCached(model, effort, lim, false); hit != nil {

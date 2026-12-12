@@ -847,7 +847,7 @@ func (d *Daemon) drainSpool(ctx context.Context) {
 
 // applyEvents runs an agent's events through the reducer and stores the result, with an event when the
 // state or the needs-input count changed, and one per payload that didn't decode.
-func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEvent) error {
+func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEvent, served ...turnServed) error {
 	before := reducer.Of(a)
 	s := before
 	for _, ev := range evs {
@@ -873,7 +873,7 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 		// A free model that answered is off its cap: its hold is over early (an agent whose turn end was already
 		// dropped as a failure never reaches here).
 		if ev.GetTurnEnded() != nil && prevState == v1.AgentState_AGENT_STATE_WORKING && s.State == v1.AgentState_AGENT_STATE_IDLE {
-			if err := d.clearFreeHold(tx, a); err != nil {
+			if err := d.clearFreeHold(tx, a, served...); err != nil {
 				return err
 			}
 		}

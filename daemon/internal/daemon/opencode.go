@@ -623,7 +623,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		}
 		var applyErr error
 		if len(events) > 0 {
-			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events)
+			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events, turnServed{model: info.ServedModel, completed: info.CompletedAt})
 			if applyErr == nil {
 				for _, ev := range events {
 					if ev.GetTurnEnded() != nil || ev.GetTurnFailed() != nil || ev.GetRateLimited() != nil {
@@ -662,7 +662,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 	}
 }
 
-func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID string, evs []*adapterv1.AgentEvent) error {
+func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID string, evs []*adapterv1.AgentEvent, served ...turnServed) error {
 	var becameDoorbellReady bool
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(agentID)
@@ -671,7 +671,7 @@ func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID st
 		}
 		before := cur.State
 		tx.Actor = &v1.Actor{Class: ClassOf(cur.Role), Id: cur.Id, Name: cur.Name, RunId: cur.RunId}
-		if err := d.applyEvents(tx, cur, evs); err != nil {
+		if err := d.applyEvents(tx, cur, evs, served...); err != nil {
 			return err
 		}
 		becameDoorbellReady = takesDoorbell(cur.State) && cur.State != before

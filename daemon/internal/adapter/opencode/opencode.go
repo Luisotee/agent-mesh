@@ -1756,8 +1756,11 @@ var (
 	// A plain rate limit: the AI SDK's error name (`rate_limit_error`, V2's `RATE_LIMIT`) and the provider's own
 	// message ("Rate limit exceeded", "rate limit reached"). Free models report it with no 429 status and no usage
 	// error body, so without these it read as a plain failure and its model was never held.
-	rateLimitNameRE   = regexp.MustCompile(`(?i)rate[ _-]?limit`)
-	rateLimitMsgRE    = regexp.MustCompile(`(?i)rate[ _-]?limit\s+(?:reached|exceeded)`)
+	rateLimitNameRE = regexp.MustCompile(`(?i)rate[ _-]?limit`)
+	rateLimitMsgRE  = regexp.MustCompile(`(?i)rate[ _-]?limit\s+(?:reached|exceeded)`)
+	// The end a limit message names for itself ("reset in 2h", "retrying in 30s", "resets in 9m"). A plain rate
+	// limit that names none is a cap on a free model, which the daemon holds far longer (NamedReset).
+	rateResetRE       = regexp.MustCompile(`(?i)(?:reset in|resets in|retrying in|try again in)\s*((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	squeezeSpaceRE    = regexp.MustCompile(`\s+`)
 	cursorPosEscRE    = regexp.MustCompile(`\x1b\[\d+(?:;\d+)?[Hf]`)
 	oscEscRE          = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
@@ -1790,6 +1793,22 @@ func ParseDuration(text string) time.Duration {
 	return time.Duration(total * float64(time.Second))
 }
 
+// NamedReset is the end a limit message names for itself ("reset in 2h", "resets in 9m", "try again in 20s"), or the
+// delay of a retry still in flight ("retrying in 30s"), and whether it named one. A rate limit that names none is a
+// cap on a free model, which the daemon holds far longer than a retry (noteLimit, opencode.DefaultLimitHold); one
+// that names a retry is left to the CLI, never stretched.
+func NamedReset(text string) (time.Duration, bool) {
+	m := rateResetRE.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
+	}
+	d := ParseDuration(m[1])
+	if d <= 0 {
+		return 0, false
+	}
+	return d, true
+}
+
 // ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, or
 // withdrawn model ("Upstream request failed: Model is unavailable").
 func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int) (LimitHit, bool) {
@@ -1817,6 +1836,11 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 	hold := DefaultLimitHold
 	if isRate {
 		hold = DefaultRateHold
+		// A rate limit that names its own end takes that end when it is longer ("reset in 3 days"), never a shorter
+		// one: an in-flight retry's delay ("retrying in 5s") is not the end of the limit.
+		if d, ok := NamedReset(text); ok && d > hold {
+			hold = d
+		}
 	} else if rm := opencodeResetRE.FindStringSubmatch(text); rm != nil {
 		if d := ParseDuration(rm[1]); d > 0 {
 			hold = d
