@@ -333,7 +333,7 @@ So Go doesn't noticeably lengthen app-building weeks.
 
 ## 11. December update (2026-12-11)
 
-As of: 2026-12-11. Source: the December effort page (share dated 2026-12-11) and a live check of `agy models` and OpenCode's cached model listing on this host. Its central recommendation, an effort per (model, job) instead of one effort per tier, is its own inference, not a measurement [Inference]; the daemon now ships it as `models.efforts` (serial 7), fitted to each model's `levels` fact. Tags: [Measured] independent benchmark or telemetry, [Vendor-stated] lab documentation, [Inference] reasoned from the numbers.
+As of: 2026-12-11; the Ember row was lowered in serial 9 on 2026-12-12 (see "Why, briefly" below). Source: the December effort page (share dated 2026-12-11) and a live check of `agy models` and OpenCode's cached model listing on this host. Its central recommendation, an effort per (model, job) instead of one effort per tier, is its own inference, not a measurement [Inference]; the daemon now ships it as `models.efforts` (serial 7), fitted to each model's `levels` fact. Tags: [Measured] independent benchmark or telemetry, [Vendor-stated] lab documentation, [Inference] reasoned from the numbers.
 
 **The effort map (`models.efforts`).** Jobs are `plan`, `build`, `build_ui`, `trivial`, `review_small`, `review_large`, `review_risky` and `research`. `skip` passes a model over in a chain walk for that job (Hydrogen planning); a model the caller names still runs. Claude `max` is never in the map [Inference: the page says to ban it; a named `max` still runs]. Tier, execution and review efforts stay as fallbacks for models with no entry.
 
