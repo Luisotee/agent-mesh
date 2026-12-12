@@ -84,7 +84,9 @@ func TestClaudeAddDirDialogForAnotherFolderIsLeftForAPerson(t *testing.T) {
 		!strings.Contains(a.StateDetail, "did not add") || !strings.Contains(a.StateDetail, extra) {
 		t.Fatalf("detail %q", a.StateDetail)
 	}
-	if s := w.screen(t, a); !strings.Contains(s, extra) || strings.Contains(s, "❯ Yes") {
+	// The folder's long path wraps over two screen rows, so its tail is what the screen shows whole; the detail
+	// above already pins the full path the daemon read off the wrapped dialog.
+	if s := w.screen(t, a); !strings.Contains(s, "unexpected") || strings.Contains(s, "❯ Yes") {
 		t.Fatalf("the daemon touched the dialog for %s:\n%s", extra, s)
 	}
 	tc, err := termclient.New(statedir.Paths{Dir: w.state}.Term())

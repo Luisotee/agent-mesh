@@ -228,11 +228,13 @@ func TestAFreshPanesPlaceholderNeverHoldsADoorbell(t *testing.T) {
 	_, asLead := w.root(t, run.Id)
 	worker := w.spawnUnder(t, asLead, "fresh", &v1.SpawnAgentRequest{About: "test worker"})
 
-	// The placeholder is on its screen.
-	screen := w.screen(t, worker)
-	if want := `Try "fix lint errors"`; !contains(screen, want) {
-		t.Fatalf("the fake claude drew no placeholder: %q", screen)
-	}
+	// The placeholder is on its screen. The fake fires its SessionStart hook (which makes the agent IDLE)
+	// before it draws the prompt, so wait for the draw instead of reading the screen once.
+	var screen string
+	waitFor(t, "the placeholder on screen", func() bool {
+		screen = w.screen(t, worker)
+		return contains(screen, `Try "fix lint errors"`)
+	})
 	for _, typ := range []v1.MessageType{v1.MessageType_MESSAGE_TYPE_TASK, v1.MessageType_MESSAGE_TYPE_INFO} {
 		sent := time.Now()
 		res, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: meta(""), To: worker.Id, Type: typ, Body: "hello"}))

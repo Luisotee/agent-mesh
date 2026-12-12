@@ -2,12 +2,14 @@ package daemon_test
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,6 +27,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/relay"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
 )
@@ -212,8 +215,14 @@ func TestDaemonThroughRelayPairingAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RedeemPairing over relay: %v", err)
 	}
-	// The link's relay token is the redeemed device's own, and the host-wide one no longer opens the relay.
-	if want := relay.DeviceToken(secret, info.DaemonID, red.Msg.DeviceId); p.RelayClientToken != want {
+	// The link's relay token is the redeemed device's own, derived from this host's key scoped to this relay
+	// (pairing.go relayDeviceToken), and the host-wide one no longer opens the relay.
+	key, err := os.ReadFile(statedir.Paths{Dir: h.state}.RelayClientKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := strings.TrimRight(strings.ToLower(strings.TrimSpace(p.RelayURL)), "/")
+	if want := relay.DeviceToken(hex.EncodeToString(key)+"@"+scope, info.DaemonID, red.Msg.DeviceId); p.RelayClientToken != want {
 		t.Fatalf("link relay token = %q, want the device's %q", p.RelayClientToken, want)
 	}
 	if _, err := relay.DialRelayTCP(ctx, p.RelayTCP, p.HostID, relay.ClientToken(secret, info.DaemonID), p.CertFingerprint, "h2"); !errors.Is(err, relay.ErrAuth) {

@@ -224,12 +224,27 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 	if err != nil || len(agents.Msg.Agents) != 1 || !agents.Msg.Agents[0].Bridge {
 		t.Fatalf("guest run agents = %+v, %v", agents, err)
 	}
-	// A retry replays the stored response, whose token was scrubbed from the mutation record: the token is not
-	// handed out again, and no second guest run is created.
-	if _, err := asHost.CreateGuestRun(context.Background(), connect.NewRequest(&v1.CreateGuestRunRequest{
+	// A retry replays the stored response, whose token was scrubbed from the mutation record: the same run and
+	// bridge agent come back with a fresh token (the previous one revoked), so a create the caller never saw
+	// answered is not a dead end, and no second guest run is created (hosts.go).
+	replay, err := asHost.CreateGuestRun(context.Background(), connect.NewRequest(&v1.CreateGuestRunRequest{
 		Meta: meta("guest-run"), Title: "remote work", Name: "bridge", About: "from A",
-	})); code(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("replayed CreateGuestRun = %v, want FailedPrecondition", err)
+	}))
+	if err != nil {
+		t.Fatalf("replayed CreateGuestRun = %v, want the same guest run with a fresh token", err)
+	}
+	if replay.Msg.Run.GetId() != guest.Msg.Run.Id || replay.Msg.Agent.GetId() != guest.Msg.Agent.Id ||
+		replay.Msg.Token == "" || replay.Msg.Token == guest.Msg.Token {
+		t.Fatalf("replayed CreateGuestRun = %+v, want run %s agent %s with a fresh token", replay.Msg, guest.Msg.Run.Id, guest.Msg.Agent.Id)
+	}
+	if _, err := asBridge.Hello(context.Background(), connect.NewRequest(&v1.HelloRequest{})); err == nil {
+		t.Fatal("the bridge root's first token still works after the replay regranted it")
+	}
+	asBridge2 := agentmeshv1connect.NewMeshServiceClient(hc, base,
+		connect.WithInterceptors(auth.ClientToken(replay.Msg.Token)))
+	hello, err = asBridge2.Hello(context.Background(), connect.NewRequest(&v1.HelloRequest{}))
+	if err != nil || hello.Msg.Actor.GetId() != guest.Msg.Agent.Id {
+		t.Fatalf("Hello as the regranted bridge root = %v, %v", hello, err)
 	}
 	runsAgain, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{}))
 	if err != nil || len(runsAgain.Msg.Runs) != len(runs.Msg.Runs) {

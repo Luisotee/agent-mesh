@@ -133,7 +133,37 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			// StopRun commits the RunStopped event (published to ch) before it disconnects the run's agents,
+			// which cancels this follow's context: both are then ready and select picks at random. Drain what is
+			// already queued first, so a stop that is there ends the follow cleanly, as the event case does.
+			for {
+				select {
+				case ev, ok := <-ch:
+					if !ok {
+						return connect.NewError(connect.CodeResourceExhausted, events.ErrSlow)
+					}
+					if ev.Seq <= lastSeq || ev.RunId != runID {
+						continue
+					}
+					lastSeq = ev.Seq
+					if sp := ev.GetAgentSpawned(); sp != nil && sp.Agent != nil {
+						agentNames[sp.Agent.Id] = sp.Agent.Name
+					}
+					if !events.VisibleTo(viewer, ev) {
+						continue
+					}
+					if entry, ok := logEntryFromEvent(events.Redact(viewer, ev), agentNames, filterID, filterName); ok {
+						if err := stream.Send(&v1.StreamLogResponse{Entry: entry}); err != nil {
+							return err
+						}
+					}
+					if ev.GetRunStopped() != nil {
+						return nil
+					}
+				default:
+					return ctx.Err()
+				}
+			}
 		case <-d.stopping:
 			return nil
 		case ev, ok := <-ch:
