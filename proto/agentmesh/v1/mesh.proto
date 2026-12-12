@@ -2745,7 +2745,8 @@ message StartRunResponse {
 
 message StartSetupRequest {
   RequestMeta meta = 1;
-  // The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+  // The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+  // and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
   string kind = 2;
   // The tier it runs on; empty means `mid`.
   string tier = 3;

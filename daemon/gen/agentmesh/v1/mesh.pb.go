@@ -2243,7 +2243,8 @@ func (x *StartRunResponse) GetModelNotice() string {
 type StartSetupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+	// The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+	// and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The tier it runs on; empty means `mid`.
 	Tier          string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`

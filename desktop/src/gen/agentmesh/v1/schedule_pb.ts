@@ -243,7 +243,8 @@ export type ScheduleTarget = Message<"agentmesh.v1.ScheduleTarget"> & {
   slug: string;
 
   /**
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    *
    * @generated from field: string cli = 6;
    */

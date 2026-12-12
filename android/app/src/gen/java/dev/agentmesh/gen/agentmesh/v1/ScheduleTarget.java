@@ -354,7 +354,8 @@ public  final class ScheduleTarget extends
   private java.lang.String cli_;
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -366,7 +367,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -379,7 +381,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -393,7 +396,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -404,7 +408,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -1597,7 +1602,8 @@ public  final class ScheduleTarget extends
 
     /**
      * <pre>
-     * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+     * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+     * logged out).
      * </pre>
      *
      * <code>string cli = 6 [json_name = "cli"];</code>
@@ -1609,7 +1615,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+     * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+     * logged out).
      * </pre>
      *
      * <code>string cli = 6 [json_name = "cli"];</code>
@@ -1622,7 +1629,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+     * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+     * logged out).
      * </pre>
      *
      * <code>string cli = 6 [json_name = "cli"];</code>
@@ -1637,7 +1645,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+     * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+     * logged out).
      * </pre>
      *
      * <code>string cli = 6 [json_name = "cli"];</code>
@@ -1650,7 +1659,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+     * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+     * logged out).
      * </pre>
      *
      * <code>string cli = 6 [json_name = "cli"];</code>

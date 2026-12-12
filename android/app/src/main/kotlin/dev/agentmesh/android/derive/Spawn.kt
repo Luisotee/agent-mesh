@@ -79,9 +79,12 @@ fun cliChoiceLabel(state: CliStateInfo): String = cliUnavailable(state)?.let { "
 fun cliChoices(settingKeys: Collection<String>, daemon: HelloResponse?): List<CliStateInfo> {
     fun rank(k: String) = CLI_KINDS.indexOf(k).let { if (it < 0) 99 else it }
     val byKind = LinkedHashMap<String, CliStateInfo>()
-    hostCliStates(daemon)?.forEach { byKind[it.kind] = it }
+    val reported = hostCliStates(daemon)
+    reported?.forEach { byKind[it.kind] = it }
     for (k in cliKinds(settingKeys, hostClis(daemon))) if (k !in byKind) byKind[k] = CliStateInfo(k, true, "unknown")
-    for (k in CLI_KINDS) if (k !in byKind) byKind[k] = CliStateInfo(k, false, "unknown")
+    // Only a daemon that reports each CLI's state can tell a missing one from one it merely has no tiers for:
+    // an older daemon keeps today's list, every entry as usable as it knows.
+    if (reported != null) for (k in CLI_KINDS) if (k !in byKind) byKind[k] = CliStateInfo(k, false, "unknown")
     return byKind.values.sortedWith(compareBy({ rank(it.kind) }, { it.kind }))
 }
 

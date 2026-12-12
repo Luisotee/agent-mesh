@@ -70,7 +70,9 @@ export function cliChoices(settings: Record<string, unknown>, daemon: { capabili
   const byKind = new Map<string, CliStateInfo>()
   if (reported) for (const s of reported) byKind.set(s.kind, s)
   for (const k of cliKinds(settings, hostClis(daemon))) if (!byKind.has(k)) byKind.set(k, { kind: k, installed: true, login: 'unknown' })
-  for (const k of ORDER) if (!byKind.has(k)) byKind.set(k, { kind: k, installed: false, login: 'unknown' })
+  // Only a daemon that reports each CLI's state can tell a missing one from one it merely has no tiers for:
+  // an older daemon keeps today's list, every entry as usable as it knows.
+  if (reported) for (const k of ORDER) if (!byKind.has(k)) byKind.set(k, { kind: k, installed: false, login: 'unknown' })
   return [...byKind.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind))
 }
 
