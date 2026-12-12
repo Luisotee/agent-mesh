@@ -82,6 +82,40 @@ func usageCall(line []byte) (Call, bool) {
 		Read: u.CacheReadTokens, Write: u.CacheWriteTokens, Output: u.OutputTokens, Premium: u.Cost}, true
 }
 
+// SessionCwd is the directory a session started in, from its `session.start` event ("" when the file has none).
+func SessionCwd(env map[string]string, sessionID string) string {
+	if sessionID == "" {
+		return ""
+	}
+	f, err := os.Open(EventsPath(env, sessionID))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 64<<10)
+	for {
+		line, err := r.ReadBytes('\n')
+		// A half-written last line is not trusted, as in SessionCalls.
+		if len(line) > 0 && line[len(line)-1] == '\n' && bytes.Contains(line, []byte(`"session.start"`)) {
+			var ev Event
+			if json.Unmarshal(line, &ev) == nil && ev.Type == "session.start" {
+				var d struct {
+					Context struct {
+						Cwd string `json:"cwd"`
+					} `json:"context"`
+				}
+				if json.Unmarshal(ev.Data, &d) == nil && d.Context.Cwd != "" {
+					return d.Context.Cwd
+				}
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	return ""
+}
+
 // RecentSessions lists the sessions whose events.jsonl was written at or after since (all when zero).
 func RecentSessions(env map[string]string, since time.Time) []string {
 	entries, err := os.ReadDir(filepath.Join(Home(env), "session-state"))
