@@ -137,7 +137,7 @@ public interface ReopenOrBuilder extends
 
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -146,7 +146,7 @@ public interface ReopenOrBuilder extends
   java.lang.String getAccount();
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>

@@ -493,7 +493,7 @@ public  final class Reopen extends
   private java.lang.String account_;
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -505,7 +505,7 @@ public  final class Reopen extends
   }
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -518,7 +518,7 @@ public  final class Reopen extends
   }
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -532,7 +532,7 @@ public  final class Reopen extends
   }
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -543,7 +543,7 @@ public  final class Reopen extends
   }
   /**
    * <pre>
-   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
    * </pre>
    *
    * <code>string account = 10 [json_name = "account"];</code>
@@ -1135,7 +1135,7 @@ public  final class Reopen extends
 
     /**
      * <pre>
-     * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
      * </pre>
      *
      * <code>string account = 10 [json_name = "account"];</code>
@@ -1147,7 +1147,7 @@ public  final class Reopen extends
     }
     /**
      * <pre>
-     * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
      * </pre>
      *
      * <code>string account = 10 [json_name = "account"];</code>
@@ -1160,7 +1160,7 @@ public  final class Reopen extends
     }
     /**
      * <pre>
-     * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
      * </pre>
      *
      * <code>string account = 10 [json_name = "account"];</code>
@@ -1175,7 +1175,7 @@ public  final class Reopen extends
     }
     /**
      * <pre>
-     * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
      * </pre>
      *
      * <code>string account = 10 [json_name = "account"];</code>
@@ -1188,7 +1188,7 @@ public  final class Reopen extends
     }
     /**
      * <pre>
-     * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+     * The account it comes back on, as the switch set it: the agent's own, unless the switch named another account.
      * </pre>
      *
      * <code>string account = 10 [json_name = "account"];</code>
