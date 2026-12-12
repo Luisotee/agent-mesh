@@ -2462,6 +2462,23 @@ message HelloRequest {
   int32 protocol_version = 2;
 }
 
+// Whether a CLI is logged in, as far as the host can tell without running it.
+enum CliLogin {
+  CLI_LOGIN_UNSPECIFIED = 0;
+  // A credential the CLI itself writes is present (or, for Codex, an API key is set).
+  CLI_LOGIN_IN = 1;
+  // Proof of logout: the credential file the CLI writes on login is absent where it must be present.
+  CLI_LOGIN_OUT = 2;
+  // No cheap proof either way (the CLI keeps its login elsewhere, or can run without one).
+  CLI_LOGIN_UNKNOWN = 3;
+}
+
+message CliInfo {
+  string kind = 1;
+  bool installed = 2;
+  CliLogin login = 3;
+}
+
 message HelloResponse {
   // Stable per host (kept in its state dir).
   string daemon_id = 1;
@@ -2500,6 +2517,11 @@ message HelloResponse {
   // re-dials with it. Per device, over the already authenticated and pinned connection, never logged. Empty when the
   // host has no relay, the caller may not see it, or the host predates per-move tokens (then the stored token stays).
   string relay_client_token = 16;
+  // Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+  // kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+  // instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+  // installed-only list.
+  repeated CliInfo cli_info = 17;
 }
 
 message UpdateDaemonRequest {
@@ -2723,7 +2745,8 @@ message StartRunResponse {
 
 message StartSetupRequest {
   RequestMeta meta = 1;
-  // The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+  // The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+  // and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
   string kind = 2;
   // The tier it runs on; empty means `mid`.
   string tier = 3;

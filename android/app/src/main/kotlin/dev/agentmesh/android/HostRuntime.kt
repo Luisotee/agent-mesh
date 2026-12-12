@@ -497,8 +497,8 @@ class HostRuntime(
     /** Restarts a live agent with other CLI arguments (`SwitchAgent.launch`), in the same conversation; an empty list clears them. */
     suspend fun restartWith(agentId: String, launch: List<String>) { connectedApi().restartWith(agentId, launch) }
 
-    /** Starts (or finds) the first-run setup assistant and returns its agent, which the drawer's Setup row opens. */
-    suspend fun startSetup(): Agent = connectedApi().startSetup().agent
+    /** Starts (or finds) the first-run setup assistant on [kind] and returns its agent, which the drawer's Setup row opens. */
+    suspend fun startSetup(kind: String = ""): Agent = connectedApi().startSetup(kind).agent
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same

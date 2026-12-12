@@ -586,8 +586,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				prof := profileEntry(k, model)
 				if prof {
 					k = "" // the profile names its kind: entry resolves it
-				} else if !d.installed(k) {
-					missing = append(missing, k)
+				} else if reason := d.cliSkipReason(k); reason != "" {
+					if d.installed(k) {
+						held = append(held, k+" is "+reason)
+					} else {
+						missing = append(missing, k)
+					}
 					continue
 				}
 				// A slot is a default pick: a CLI turned off (`agents.kinds_off`) is skipped here, with the
@@ -696,6 +700,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			if !d.installed(k) {
 				continue
 			}
+			if d.cliLoggedOut(k) {
+				notes = append(notes, k+" is installed but not logged in: not asked")
+				continue
+			}
 			if off, whyOff := d.kindFiltered(r, k, "review"); off {
 				offKinds = append(offKinds, k)
 				offNotes = append(offNotes, whyOff+": not asked")
@@ -742,6 +750,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			case e == "":
 			case !prof && !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
+			case !prof && d.cliLoggedOut(k):
+				notes = append(notes, fmt.Sprintf("%s is installed but not logged in: not asked", k))
 			case prof || model != "":
 				if p, ok, why := entry(e); !ok {
 					notes = append(notes, why+": not asked")
@@ -795,6 +805,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				notes = append(notes, whyOff+": not asked again")
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
+			case d.cliLoggedOut(k):
+				notes = append(notes, fmt.Sprintf("%s is installed but not logged in: not asked", k))
 			case k == opencode.Kind || k == copilot.Kind || k == codex.Kind || k == cursor.Kind || k == "agy" || k == "claude":
 				if ok, why := available(k); !ok {
 					if why != "" {

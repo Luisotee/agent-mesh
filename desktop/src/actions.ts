@@ -75,7 +75,7 @@ export const spawnAgent = (c: MeshClient, { launch, ...input }: SpawnInput) => c
  * Starts the setup agent, or lands on the one that runs: a lead agent in a run of its own that helps connect repos,
  * machines and devices (the host's `protocol/SETUP.md`). Asked again it returns the same agent.
  */
-export const startSetup = (c: MeshClient) => c.startSetup({ meta: meta() })
+export const startSetup = (c: MeshClient, kind = '', tier = '') => c.startSetup({ meta: meta(), kind, tier })
 
 export const stopAgent = (c: MeshClient, agent: string) => c.stopAgent({ meta: meta(), agent })
 

@@ -230,8 +230,8 @@ export interface AppModel {
   addHost(h: NewHost): Promise<void>
   /** Connects to the daemon found on this machine (`api.local`) and saves it as a host; `setup`: opens the setup chat on it. */
   connectLocal(id: string, setup?: boolean): Promise<void>
-  /** Opens the chat with the setup agent of a host, starting it if it isn't running. */
-  openSetup(hostId: string): Promise<void>
+  /** Opens the chat with the setup agent of a host, starting it if it isn't running. `kind` names its CLI (another CLI restarts setup on it); `tier` its model tier. */
+  openSetup(hostId: string, kind?: string, tier?: string): Promise<void>
   removeHost(id: string): Promise<void>
   selectHost(id: string): void
   selectAgent(hostId: string, agentId: string | undefined, tab?: AgentTab): void
@@ -558,11 +558,11 @@ export function createAppModel(api: DesktopApi): AppModel {
     async connectLocal(id, setup = false) {
       await adopt(await api.local.connect(id), setup)
     },
-    async openSetup(hostId) {
+    async openSetup(hostId, kind, tier) {
       const host = store.getState().hosts.find((h) => h.info.id === hostId)
       if (!host) return
       try {
-        const { agent, run } = await startSetup(host.client)
+        const { agent, run } = await startSetup(host.client, kind ?? '', tier ?? '')
         if (!agent) throw new Error('the host started no agent')
         // Put them in the host's state now, so the tab doesn't say "not on this host" until the event arrives.
         host.store.setState((st) => ({ agents: { ...st.agents, [agent.id]: agent }, runs: run ? { ...st.runs, [run.id]: run } : st.runs }))

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
-import { cliKinds, cliName, hostClis } from '@/cli'
+import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
 import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
@@ -32,12 +32,15 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const app = useApp()
   const draft = useAppState((s) => s.drafts[draftId])
   const settings = useHostState(host, (s) => s.settings)
-  const installed = useHostState(host, (s) => hostClis(s.daemon))
+  const daemon = useHostState(host, (s) => s.daemon)
   const synced = useHostState(host, (s) => s.synced)
-  const kinds = useMemo(() => cliKinds(settings, installed), [settings, installed])
+  const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
+  const kinds = useMemo(() => choices.map((c) => c.kind), [choices])
+  const unavailable = useMemo(() => Object.fromEntries(choices.flatMap((c) => { const why = cliUnavailable(c); return why ? [[c.kind, why] as const] : [] })), [choices])
+  const firstUsable = firstUsableCli(choices)
   const project = draft ? draftProject(draft) : ''
   const saved = useMemo(() => loadChoice(project), [project])
-  const first = saved.kind && kinds.includes(saved.kind) ? saved.kind : (kinds[0] ?? 'claude')
+  const first = saved.kind && kinds.includes(saved.kind) && !unavailable[saved.kind] ? saved.kind : (firstUsable ?? '')
   const [kind, setKind] = useState(draft?.kind || first)
   const [model, setModel] = useState(saved.kind === kind ? (saved.model ?? '') : '')
   const [effort, setEffort] = useState(saved.kind === kind ? (saved.effort ?? '') : '')
@@ -73,7 +76,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
 
   // One path for a send: the Enter key and the button both reach it (a "send now" key joins them here).
   async function send() {
-    if (busy || !text.trim() || !draft) return
+    if (busy || !text.trim() || !draft || !kind || unavailable[kind]) return
     setBusy(true)
     setError('')
     try {
@@ -117,7 +120,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
-            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
+            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} unavailable={unavailable} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
             {draft.role === 'worker' && pool.length > 0 && <HostPicker hosts={pool} value={on} onChange={setOn} disabled={busy} />}
             <LaunchOptions
               kind={kind}
@@ -132,13 +135,14 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             <span className="flex-1" />
             {/* Send shows once there is text; the mic beside it is always there. */}
             {text.trim() && (
-              <Button type="submit" size="sm" disabled={busy || !synced}>
+              <Button type="submit" size="sm" disabled={busy || !synced || !kind || !!unavailable[kind]}>
                 <Send /> {busy ? 'Starting…' : 'Send'}
               </Button>
             )}
             <VoiceButton host={host} runId={draft.role === 'worker' ? draft.runId : undefined} language={language || undefined} disabled={busy} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           </div>
         </div>
+        {!firstUsable && <p role="status" className="text-xs text-muted-foreground">No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Cursor) and log in to it, then send again.</p>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </form>
     </article>
@@ -151,7 +155,7 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is 
  * The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the cascading menu (the CLIs, each opening
  * its models; the effort). An empty model or effort is the host's default.
  */
-function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffort }: { host: HostRuntime; kinds: string[]; kind: string; model: string; effort: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void }) {
+function DraftPicker({ host, kinds, unavailable, kind, model, effort, onKind, onModel, onEffort }: { host: HostRuntime; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void }) {
   const settings = useHostState(host, (s) => s.settings)
   const { listed, loading, load } = useModelsRead(host)
   const entries = modelMenuEntries({
@@ -160,6 +164,7 @@ function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffo
     model,
     effort,
     draft: true,
+    unavailable,
     modelsOf: (k) => modelChoices(settings, k, familiesOf(listed, k)),
     loading,
     // A model of another CLI changes the CLI too (and resets what belonged to the old one).

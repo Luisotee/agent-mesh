@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +182,8 @@ internal fun ModelSheet(
     title: String, note: String, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
     modelsOf: (String) -> List<String>, enabled: Boolean, error: String, offline: Boolean,
     onModel: (kind: String, model: String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)? = null, onDismiss: () -> Unit,
+    /** Why a CLI cannot start here ("not installed on this host", "logged out on this host"), by kind: shown greyed with the reason, never hidden. */
+    unavailable: Map<String, String> = emptyMap(),
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
@@ -210,7 +213,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val g = groups.firstOrNull { it.key == key }
-                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }) { page = it.key }
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable) { page = it.key }
                 else SecondPage(g, kind, model, draft, enabled, onModel, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -227,7 +230,8 @@ internal fun ModelSheet(
 private fun FirstPage(
     title: String, note: String, groups: List<ModelGroup>, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
     modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
-    typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit, openGroup: (ModelGroup) -> Unit,
+    typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
+    unavailable: Map<String, String>, openGroup: (ModelGroup) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
@@ -236,13 +240,15 @@ private fun FirstPage(
             if (groups.isNotEmpty()) {
                 item { GroupLabel(if (kinds.size > 1) "CLI" else "Provider") }
                 items(groups, key = { it.key }) { g ->
+                    val why = unavailable[g.kind]
                     Row(
-                        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = { openGroup(g) }).padding(horizontal = 20.dp, vertical = 12.dp).testTag(g.key),
+                        Modifier.fillMaxWidth().clickable(enabled = enabled && why == null, onClick = { openGroup(g) }).padding(horizontal = 20.dp, vertical = 12.dp).testTag(g.key),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         VendorIcon(g.kind, vendor = g.vendor ?: vendorOfKind(g.kind), size = 16.dp)
-                        Text(g.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (g.hint.isNotEmpty()) Text(g.hint, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(g.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (why != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+                        if (why != null) Text(why, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        else if (g.hint.isNotEmpty()) Text(g.hint, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

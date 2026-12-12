@@ -82,7 +82,8 @@ message ScheduleTarget {
   // Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name).
   // A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
   string slug = 5;
-  // The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+  // The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+  // logged out).
   string cli = 6;
   // The tier (`light`, `mid`, `strong`, `top`) its model comes from; one of tier or model is needed for a worker.
   string tier = 7;

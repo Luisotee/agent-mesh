@@ -577,7 +577,8 @@ type ScheduleTarget struct {
 	// Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name).
 	// A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
 	Slug string `protobuf:"bytes,5,opt,name=slug,proto3" json:"slug,omitempty"`
-	// The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+	// The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+	// logged out).
 	Cli string `protobuf:"bytes,6,opt,name=cli,proto3" json:"cli,omitempty"`
 	// The tier (`light`, `mid`, `strong`, `top`) its model comes from; one of tier or model is needed for a worker.
 	Tier string `protobuf:"bytes,7,opt,name=tier,proto3" json:"tier,omitempty"`

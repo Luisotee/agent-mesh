@@ -70,7 +70,8 @@ public  final class StartSetupRequest extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -82,7 +83,8 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -95,7 +97,8 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -109,7 +112,8 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -120,7 +124,8 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+   * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+   * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -346,7 +351,8 @@ public  final class StartSetupRequest extends
 
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+     * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+     * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -358,7 +364,8 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+     * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+     * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -371,7 +378,8 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+     * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+     * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -386,7 +394,8 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+     * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+     * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -399,7 +408,8 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
+     * The CLI adapter; empty means the first usable of claude, agy, opencode, copilot, codex, cursor (installed
+     * and not known logged out). A missing or logged-out CLI is refused with the reason instead of started.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>

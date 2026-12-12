@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -77,9 +78,10 @@ import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.WorkerRow
 import dev.agentmesh.android.derive.buildProjects
-import dev.agentmesh.android.derive.cliKinds
+import dev.agentmesh.android.derive.cliChoices
+import dev.agentmesh.android.derive.CliStateInfo
 import dev.agentmesh.android.derive.cliName
-import dev.agentmesh.android.derive.hostClis
+import dev.agentmesh.android.derive.cliUnavailable
 import androidx.lifecycle.repeatOnLifecycle
 import dev.agentmesh.android.derive.anyWorking
 import dev.agentmesh.android.derive.helpersLabel
@@ -118,8 +120,8 @@ import kotlinx.coroutines.Dispatchers
 /** A host as the drawer shows it: [note] says why it is down, empty while it is up. */
 data class HostStatus(
     val hostId: String, val name: String, val up: Boolean, val loading: Boolean, val readOnly: Boolean, val note: String,
-    /** The CLIs it can launch a plain agent on (`HelloResponse.clis`, or its tiers on an older daemon). */
-    val clis: List<String> = emptyList(),
+    /** The CLIs it can launch a plain agent on, each with its detected state (`HelloResponse.cli_info`, else `clis`, else its tiers on an older daemon). */
+    val choices: List<CliStateInfo> = emptyList(),
 )
 
 /** One thing waiting on the user, on the host whose [runtime] it is. */
@@ -174,7 +176,7 @@ fun rememberSidebar(): SidebarModel {
                 status.add(
                     HostStatus(
                         rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, isReadOnlyDevice(s), noteOf(s.conn),
-                        cliKinds(s.settings.keys, hostClis(s.daemon)),
+                        cliChoices(s.settings.keys, s.daemon),
                     ),
                 )
                 w.forEach { waiting.add(WaitingItem(rt, it)) }
@@ -200,8 +202,8 @@ class SidebarActions(
     val addProject: (hostId: String) -> Unit,
     /** A draft in a super project: a lead when [kind] is empty, else a plain agent on that CLI. */
     val newInGroup: (hostId: String, group: String, kind: String) -> Unit = { _, _, _ -> },
-    /** The Setup row: starts the first-run assistant, or finds the one that runs, and opens its chat. */
-    val startSetup: (hostId: String) -> Unit = {},
+    /** The Setup row: starts the first-run assistant on [kind] (empty: the first CLI that can run here), or finds the one that runs, and opens its chat. */
+    val startSetup: (hostId: String, kind: String) -> Unit = { _, _ -> },
     /** A plain agent on [kind] in the project at [repo]: a CLI like in a terminal, no task and no mesh. */
     val newAgent: (hostId: String, repo: String, kind: String) -> Unit = { _, _, _ -> },
     /** The Activity list: what the hosts decided to tell the user. */
@@ -317,8 +319,18 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
 private fun NewMenuItems(h: HostStatus, many: Boolean, a: SidebarActions, dismiss: () -> Unit) {
     val on = if (many) " on ${h.name}" else ""
     DropdownMenuItem(text = { Text("New lead$on") }, onClick = { dismiss(); a.newLead(h.hostId, "") }, modifier = Modifier.testTag("new-lead-${h.hostId}"))
-    h.clis.forEach { kind ->
-        DropdownMenuItem(text = { Text("New ${cliName(kind)} agent$on") }, onClick = { dismiss(); a.newAgent(h.hostId, "", kind) }, modifier = Modifier.testTag("new-agent-${h.hostId}-$kind"))
+    h.choices.forEach { c ->
+        val why = cliUnavailable(c)
+        DropdownMenuItem(
+            text = {
+                Column {
+                    Text("New ${cliName(c.kind)} agent$on")
+                    if (why != null) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            enabled = why == null,
+            onClick = { dismiss(); a.newAgent(h.hostId, "", c.kind) }, modifier = Modifier.testTag("new-agent-${h.hostId}-${c.kind}"),
+        )
     }
     DropdownMenuItem(text = { Text(if (many) "Add a project on ${h.name}…" else "Add a project…") }, onClick = { dismiss(); a.addProject(h.hostId) })
 }
@@ -332,7 +344,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     val readOnly = host?.readOnly == true
     item(key = "host:${sec.hostId}", contentType = "host") { HostHeader(sec, host, model.many, readOnly, a) }
     // A search keeps the Setup chat only when it matched; the row that starts one is not a result.
-    if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a, model.agentWaits[sec.hostId].orEmpty()) }
+    if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a, model.agentWaits[sec.hostId].orEmpty(), host?.choices.orEmpty()) }
     sec.groups.forEach { g ->
         val open = searching || (listOfNotNull(g.own) + g.projects).any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
         item(key = "g:${g.key}", contentType = "group") { GroupHeader(g, host, open, readOnly, a) { flip(g.key) } }
@@ -360,21 +372,65 @@ private fun HostHeader(sec: HostSection, host: HostStatus?, many: Boolean, readO
     }
 }
 
-/** The first-run assistant, above the projects: a chat of its own. Tapping starts it (or finds the one that runs) and opens it. */
+/**
+ * The first-run assistant, above the projects: a chat of its own. Tapping opens it, or offers its CLI when none exists
+ * yet; a long press, or the ⋮, offers that CLI too, every CLI the host reports listed with its reason when it cannot
+ * start (missing or logged out) and never hidden.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, String>?, readOnly: Boolean, a: SidebarActions, waits: Map<String, AgentWait>) {
+private fun SetupRow(
+    sec: HostSection, many: Boolean, current: Pair<String, String>?, readOnly: Boolean, a: SidebarActions, waits: Map<String, AgentWait>,
+    choices: List<CliStateInfo>,
+) {
     val lead = sec.setup?.lead
     val workers = sec.setup?.workersBusy(waits) ?: 0
     val here = lead != null && current == (sec.hostId to lead.id)
-    Row(
-        Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
-            .clickable(enabled = lead != null || (!readOnly && sec.up)) { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else a.startSetup(sec.hostId) }
-            .padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("setup-${sec.hostName}"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null, workers), size = 18.dp, workers = workers)
-        else Text("✦", Modifier.width(18.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-        Text(if (many) "Setup · ${sec.hostName}" else "Setup", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    var menu by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf<CliStateInfo?>(null) }
+    fun start(c: CliStateInfo) {
+        // A setup already runs on another CLI: it is retired and started again on this one, said before it is touched.
+        if (lead != null && lead.kind != c.kind) confirming = c else a.startSetup(sec.hostId, c.kind)
+    }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                .combinedClickable(
+                    enabled = lead != null || (!readOnly && sec.up),
+                    onClick = { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else if (!readOnly && sec.up) menu = true },
+                    onLongClick = { if (!readOnly && sec.up) menu = true },
+                )
+                .padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).testTag("setup-${sec.hostName}"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null, workers), size = 18.dp, workers = workers)
+            else Text("✦", Modifier.width(18.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            Text(if (many) "Setup · ${sec.hostName}" else "Setup", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!readOnly && sec.up) IconButton(onClick = { menu = true }, Modifier.size(32.dp).testTag("setup-cli-${sec.hostName}")) {
+                Icon(Icons.Default.MoreVert, "The CLI setup runs on", Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(menu, { menu = false }) {
+            choices.forEach { c ->
+                val why = cliUnavailable(c)
+                DropdownMenuItem(
+                    text = { Text(if (why == null) "Setup on ${cliName(c.kind)}" else "Setup on ${cliName(c.kind)} ($why)") },
+                    enabled = why == null,
+                    onClick = { menu = false; start(c) }, modifier = Modifier.testTag("setup-on-${c.kind}"),
+                )
+            }
+        }
+        confirming?.let { c ->
+            AlertDialog(
+                onDismissRequest = { confirming = null },
+                title = { Text("Restart setup on ${cliName(c.kind)}?") },
+                text = { Text("This restarts setup on ${cliName(c.kind)}; the current setup chat ends.") },
+                confirmButton = {
+                    TextButton(onClick = { confirming = null; a.startSetup(sec.hostId, c.kind) }) { Text("Restart setup") }
+                },
+                dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+            )
+        }
     }
 }
 
@@ -403,8 +459,13 @@ private fun GroupHeader(g: GroupRow, host: HostStatus?, open: Boolean, readOnly:
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu of ${g.name}") }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("New lead here") }, onClick = { menu = false; a.newInGroup(g.hostId, g.name, "") }, modifier = Modifier.testTag("group-new-lead-${g.name}"))
-                host.clis.forEach { kind ->
-                    DropdownMenuItem(text = { Text("New ${cliName(kind)} agent here") }, onClick = { menu = false; a.newInGroup(g.hostId, g.name, kind) }, modifier = Modifier.testTag("group-new-agent-${g.name}-$kind"))
+                host.choices.forEach { c ->
+                    val why = cliUnavailable(c)
+                    DropdownMenuItem(
+                        text = { Text(if (why == null) "New ${cliName(c.kind)} agent here" else "New ${cliName(c.kind)} agent here ($why)") },
+                        enabled = why == null,
+                        onClick = { menu = false; a.newInGroup(g.hostId, g.name, c.kind) }, modifier = Modifier.testTag("group-new-agent-${g.name}-${c.kind}"),
+                    )
                 }
                 if (host.up) DropdownMenuItem(text = { Text("New terminal here") }, onClick = { menu = false; a.newShell(g.hostId, "", g.name) }, modifier = Modifier.testTag("group-new-shell-menu-${g.name}"))
             }
@@ -518,14 +579,15 @@ private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: 
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu of ${p.name}") }
             DropdownMenu(menu, { menu = false }) {
                 // A plain agent per CLI the host has installed: like claude in a terminal (no task, no mesh), in a worktree of its own.
-                val clis = model.hosts.firstOrNull { it.hostId == p.hostId }?.clis.orEmpty()
-                clis.forEach { kind ->
+                val choices = model.hosts.firstOrNull { it.hostId == p.hostId }?.choices.orEmpty()
+                choices.forEach { c ->
+                    val why = cliUnavailable(c)
                     DropdownMenuItem(
-                        text = { Text("New ${cliName(kind)} agent") }, enabled = !readOnly && p.repo.isNotEmpty() && p.up,
-                        onClick = { menu = false; a.newAgent(p.hostId, p.repo, kind) }, modifier = Modifier.testTag("new-agent-$kind"),
+                        text = { Text(if (why == null) "New ${cliName(c.kind)} agent" else "New ${cliName(c.kind)} agent ($why)") }, enabled = !readOnly && p.repo.isNotEmpty() && p.up && why == null,
+                        onClick = { menu = false; a.newAgent(p.hostId, p.repo, c.kind) }, modifier = Modifier.testTag("new-agent-${c.kind}"),
                     )
                 }
-                if (clis.isNotEmpty()) HorizontalDivider()
+                if (choices.isNotEmpty()) HorizontalDivider()
                 DropdownMenuItem(text = { Text("New lead here") }, enabled = !readOnly && p.repo.isNotEmpty(), onClick = { menu = false; a.newLead(p.hostId, p.repo) })
                 DropdownMenuItem(text = { Text("New terminal here") }, enabled = !readOnly && p.repo.isNotEmpty() && p.up, onClick = { menu = false; a.newShell(p.hostId, p.repo, "") })
                 DropdownMenuItem(text = { Text(if (p.pinned) "Unpin" else "Pin to the top") }, enabled = p.repo.isNotEmpty(), onClick = { menu = false; if (p.pinned) container.prefs.unpin(p.hostId, p.repo) else container.prefs.pin(p.hostId, p.repo) })

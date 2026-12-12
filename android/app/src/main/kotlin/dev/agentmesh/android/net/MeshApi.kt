@@ -481,8 +481,11 @@ interface MeshApi {
     /** [startRun] with the title left to the host: it names the run from the first message once it has read it (`auto_title`). */
     suspend fun startRun(title: String, autoTitle: Boolean): Run = startRun(title)
 
-    /** Starts the first-run setup assistant, or says it already runs (`already_running`): its agent and run. */
-    suspend fun startSetup(): StartSetupResponse = error("not supported")
+    /**
+     * Starts the first-run setup assistant on [kind] (empty: the first CLI that can run here), or says it already runs
+     * (`already_running`): its agent and run. A setup already running on another CLI is retired and started again on this one.
+     */
+    suspend fun startSetup(kind: String = ""): StartSetupResponse = error("not supported")
 
     /**
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
@@ -765,7 +768,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun startRun(title: String, autoTitle: Boolean): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).setAutoTitle(autoTitle).build()).ok().run
 
-    override suspend fun startSetup(): StartSetupResponse = service.startSetup(StartSetupRequest.newBuilder().setMeta(newMeta()).build()).ok()
+    override suspend fun startSetup(kind: String): StartSetupResponse = service.startSetup(StartSetupRequest.newBuilder().setMeta(newMeta()).setKind(kind).build()).ok()
 
     override suspend fun spawn(s: SpawnSpec): SpawnAgentResponse =
         service.spawnAgent(

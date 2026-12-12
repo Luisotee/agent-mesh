@@ -351,4 +351,39 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRelayClientTokenBytes();
+
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.CliInfo> 
+      getCliInfoList();
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.CliInfo getCliInfo(int index);
+  /**
+   * <pre>
+   * Every known CLI's state on this host (installed or not, and its login), in the usual order, for every
+   * kind whether installed or not: a client shows a missing or known-logged-out CLI greyed with the reason
+   * instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
+   * installed-only list.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
+   */
+  int getCliInfoCount();
 }

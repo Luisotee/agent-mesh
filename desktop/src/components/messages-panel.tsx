@@ -5,7 +5,7 @@ import { answer, approveAgent } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { cliKinds, cliName, hostClis } from '@/cli'
+import { cliChoiceLabel, cliName, cliChoices, cliUnavailable } from '@/cli'
 import { useApp, useAppState, useHostState } from '@/context'
 import { MESSAGE_LABEL } from '@/derive'
 import { AgentPhase, AgentRole, MessageType, type Message } from '@/gen/agentmesh/v1/types_pb'
@@ -101,11 +101,11 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
   const isPlan = m.type === MessageType.PLAN
   const agent = useHostState(host, (s) => s.agents[author])
   const settings = useHostState(host, (s) => s.settings)
-  const installed = useHostState(host, (s) => hostClis(s.daemon))
+  const daemon = useHostState(host, (s) => s.daemon)
   // A lead's plan to the user has no plan phase on the host: it stays a plain answer.
   const planner = isPlan && agent?.role === AgentRole.WORKER && agent.phase === AgentPhase.PLANNING ? agent : undefined
-  // Another host's agent cannot change CLI (the host refuses it).
-  const others = planner && !planner.remoteId ? cliKinds(settings, installed).filter((k) => k !== planner.kind) : []
+  // Another host's agent cannot change CLI (the host refuses it). A CLI that cannot start here stays listed, greyed.
+  const choices = planner && !planner.remoteId ? cliChoices(settings, daemon).filter((c) => c.kind !== planner.kind) : []
   const [kind, setKind] = useState('')
   // A plan with no execution tier set is refused until the user says what carries it out: the choice shows here, by Approve.
   const [needsPick, setNeedsPick] = useState(false)
@@ -185,16 +185,16 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
             ))}
           </Select>
         )}
-        {planner && others.length > 0 && (
+        {planner && choices.length > 0 && (
           <Select aria-label="Runs on" title="The CLI that carries out the plan" className="w-auto" disabled={busy} value={kind} onChange={(e) => {
             setKind(e.target.value)
             setExec('')
             setTier('')
           }}>
             <option value="">{cliName(planner.kind)} (its own)</option>
-            {others.map((k) => (
-              <option key={k} value={k}>
-                {cliName(k)}
+            {choices.map((c) => (
+              <option key={c.kind} value={c.kind} disabled={!!cliUnavailable(c)}>
+                {cliChoiceLabel(c)}
               </option>
             ))}
           </Select>

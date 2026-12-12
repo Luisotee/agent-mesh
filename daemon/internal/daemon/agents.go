@@ -1335,6 +1335,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err != nil {
 		return nil, err
 	}
+	if reason := d.cliUnavailableReason(kind); reason != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))
+	}
 	if !slugRE.MatchString(m.Slug) {
 		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
 	}

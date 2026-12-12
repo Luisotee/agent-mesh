@@ -48,6 +48,8 @@ export type ModelMenuInput = {
   effort: string
   /** A draft: the models and the effort may be left to the CLI ("Default"), and a model of another CLI changes the CLI too. */
   draft?: boolean
+  /** Why a CLI cannot start here ("not installed on this host", "logged out on this host"), by kind: shown greyed with the reason, never hidden. */
+  unavailable?: Readonly<Record<string, string>>
   modelsOf(kind: string): string[]
   loading?: boolean
   /** A model chosen, with the CLI it belongs to; an empty model is the CLI's own. */
@@ -94,15 +96,18 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       const models = o.modelsOf(k)
       const current = here ? currentModel(o.model, models) : undefined
       const groups = providerGroups(k, '', models)
+      const why = o.unavailable?.[k]
+      const row = (e: MenuEntry): MenuEntry => (why && e !== 'separator' && !('heading' in e) && !('loading' in e) ? { ...e, disabled: true } : e)
       return {
         label: cliName(k),
         icon: <VendorIcon kind={k} vendor={here ? modelVendor(k, o.model) : undefined} decorative />,
-        hint: here ? modelLabel(o.model) : undefined,
+        hint: why ?? (here ? modelLabel(o.model) : undefined),
+        disabled: !!why,
         submenu: [
-          defaultRow(k),
+          row(defaultRow(k)),
           ...(groups.length > 1
-            ? groups.flatMap((g): MenuEntry[] => [{ heading: VENDOR_NAME[g.vendor] }, ...g.models.map((m) => modelRow(k, m, current))])
-            : models.map((m) => modelRow(k, m, current))),
+            ? groups.flatMap((g): MenuEntry[] => [{ heading: VENDOR_NAME[g.vendor] }, ...g.models.map((m) => row(modelRow(k, m, current)))])
+            : models.map((m) => row(modelRow(k, m, current)))),
           ...(o.loading ? [LOADING] : []),
         ],
       }

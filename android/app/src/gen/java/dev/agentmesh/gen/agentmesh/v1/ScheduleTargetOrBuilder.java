@@ -105,7 +105,8 @@ public interface ScheduleTargetOrBuilder extends
 
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>
@@ -114,7 +115,8 @@ public interface ScheduleTargetOrBuilder extends
   java.lang.String getCli();
   /**
    * <pre>
-   * The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+   * The CLI adapter, such as "claude"; empty means the daemon's first usable one (installed and not known
+   * logged out).
    * </pre>
    *
    * <code>string cli = 6 [json_name = "cli"];</code>

@@ -28,7 +28,7 @@ import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { RecordControl } from './record-control'
 import { SidebarFooter } from './sidebar-footer'
-import { cliKinds, cliName, hostClis } from '@/cli'
+import { cliChoices, cliName, cliUnavailable } from '@/cli'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { shownEffort, shownModel } from '../models'
@@ -147,10 +147,10 @@ interface Scope { repo?: string; group?: string }
 /** The entries that start a chat: a lead, then a plain agent on each CLI the host has. One click opens a draft; nothing starts until its first message. */
 function startEntries(app: ReturnType<typeof useApp>, hostId: string, scope: Scope, disabled = false): MenuEntry[] {
   const h = hostOf(app, hostId)
-  const clis = cliKinds(h?.store.getState().settings ?? {}, hostClis(h?.store.getState().daemon))
+  const clis = cliChoices(h?.store.getState().settings ?? {}, h?.store.getState().daemon)
   return [
     { label: scope.group ? 'New lead here' : 'New lead', onSelect: () => app.openDraft(hostId, { role: 'lead', ...scope }), disabled },
-    ...clis.map((k): MenuEntry => ({ label: `New ${cliName(k)} agent`, onSelect: () => app.openDraft(hostId, { role: 'agent', kind: k, ...scope }), disabled })),
+    ...clis.map((c): MenuEntry => { const why = cliUnavailable(c); return { label: `New ${cliName(c.kind)} agent`, hint: why, onSelect: () => app.openDraft(hostId, { role: 'agent', kind: c.kind, ...scope }), disabled: disabled || !!why } }),
   ]
 }
 
