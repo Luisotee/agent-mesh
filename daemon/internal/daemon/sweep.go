@@ -27,6 +27,8 @@ var (
 		"claude":       true,
 		"agy":          true,
 		"copilot":      true,
+		"codex":        true,
+		"cursor-agent": true,
 		"opencode":     true,
 		"opencode.exe": true,
 	}

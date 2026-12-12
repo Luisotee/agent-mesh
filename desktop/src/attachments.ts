@@ -179,7 +179,7 @@ export function fetchThumb(client: MeshClient, agentId: string, path: string): P
 /**
  * Why an agent's CLI can't take attachments in a prompt, or '' when it can. Claude Code reads an image or any file with its
  * Read tool, agy with read_file (verified live on 1.5.27 for an outside-workspace PNG), and OpenCode reads the `@path`
- * mention a stored file is typed as (checked live on 1.19.6); Copilot's is not checked yet.
+ * mention a stored file is typed as (checked live on 1.19.6); Copilot's, Codex's and Cursor's are not checked yet.
  */
 export function imagesUnsupported(kind: string): string {
   return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Attachments aren't available for ${kind} yet: its CLI reading a file isn't checked.`

@@ -32,7 +32,7 @@ public interface GetGuidanceRequestOrBuilder extends
 
   /**
    * <pre>
-   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`), for a hook of the user's own session.
+   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`, `codex`, `cursor`), for a hook of the user's own session.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -41,7 +41,7 @@ public interface GetGuidanceRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`), for a hook of the user's own session.
+   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`, `codex`, `cursor`), for a hook of the user's own session.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>

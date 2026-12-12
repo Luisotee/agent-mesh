@@ -532,7 +532,7 @@ public  final class SecretInfo extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> kinds_;
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -544,7 +544,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -556,7 +556,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -569,7 +569,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -591,7 +591,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -606,7 +606,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -620,7 +620,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -634,7 +634,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -644,7 +644,7 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    * </pre>
    *
    * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2248,7 +2248,7 @@ public  final class SecretInfo extends
 
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2262,7 +2262,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2274,7 +2274,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2287,7 +2287,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2301,7 +2301,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2317,7 +2317,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2332,7 +2332,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2347,7 +2347,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>
@@ -2360,7 +2360,7 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+     * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
      * </pre>
      *
      * <code>repeated string kinds = 7 [json_name = "kinds"];</code>

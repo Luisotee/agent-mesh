@@ -70,7 +70,7 @@ public  final class StartSetupRequest extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -82,7 +82,7 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -95,7 +95,7 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -109,7 +109,7 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -120,7 +120,7 @@ public  final class StartSetupRequest extends
   }
   /**
    * <pre>
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -346,7 +346,7 @@ public  final class StartSetupRequest extends
 
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -358,7 +358,7 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -371,7 +371,7 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -386,7 +386,7 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -399,7 +399,7 @@ public  final class StartSetupRequest extends
     }
     /**
      * <pre>
-     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+     * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>

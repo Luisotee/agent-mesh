@@ -107,7 +107,7 @@ func main() {
 		fmt.Println(strings.TrimRight(sgr.ReplaceAllString(string(buf), ""), "\n "))
 	}
 	p := map[string]inputbox.Profile{"claude": inputbox.Claude, "agy": inputbox.Agy, "copilot": inputbox.Copilot,
-		"opencode": inputbox.OpenCode}[*profile]
+		"codex": inputbox.Codex, "cursor": inputbox.Cursor, "opencode": inputbox.OpenCode}[*profile]
 	r := inputbox.Read(buf, p, "")
 	fmt.Printf("--- inputbox(%s): %s %q\n", *profile, r.State, r.Text)
 }

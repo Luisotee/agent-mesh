@@ -19,6 +19,10 @@ var ownedLaunchFlags = map[string][]string{
 	"opencode": {"--agent", "--model", "-m", "--session", "-s", "--continue", "-c", "--auto", "--dangerously-skip-permissions"},
 	"copilot": {"--model", "--reasoning-effort", "--auto-tier", "--session-id", "--resume", "--continue", "--deny-tool",
 		"--yolo", "--allow-all", "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--prompt", "-p"},
+	"codex": {"--model", "-m", "-c", "--config", "--sandbox", "-s", "--ask-for-approval", "-a", "--full-auto",
+		"--dangerously-bypass-approvals-and-sandbox", "--dangerously-bypass-hook-trust", "--profile", "-p"},
+	"cursor": {"--model", "--resume", "-r", "--continue", "-c", "--mode", "--force", "-f", "--approve-mcps",
+		"--print", "-p", "--output-format", "--trust"},
 }
 
 // Launch argument limits: a list is a few flags, not a script.

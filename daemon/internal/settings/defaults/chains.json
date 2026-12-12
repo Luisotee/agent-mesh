@@ -65,7 +65,7 @@
   },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
   "plans": {
     "agy": {
       "free": {
@@ -209,7 +209,9 @@
         }
       }
     },
+    "codex": {},
     "copilot": {},
+    "cursor": {},
     "opencode": {
       "free": {
         "jobs": [
@@ -265,7 +267,7 @@
       }
     }
   },
-  "serial": 9,
+  "serial": 10,
   "settings": {
     "models.efforts": {
       "fable": {
@@ -482,12 +484,22 @@
     "roles.asker.claude.model": [
       "sonnet"
     ],
+    "roles.asker.codex.effort": "medium",
+    "roles.asker.codex.model": [
+      "auto"
+    ],
     "roles.asker.copilot.effort": "medium",
     "roles.asker.copilot.model": [
       "auto"
     ],
+    "roles.asker.cursor.effort": "medium",
+    "roles.asker.cursor.model": [
+      "auto"
+    ],
     "roles.asker.kinds": [
-      "opencode"
+      "opencode",
+      "codex",
+      "cursor"
     ],
     "roles.asker.opencode.effort": "high",
     "roles.asker.opencode.model": [
@@ -507,8 +519,16 @@
     "roles.researcher.claude.model": [
       "sonnet"
     ],
+    "roles.researcher.codex.effort": "high",
+    "roles.researcher.codex.model": [
+      "auto"
+    ],
     "roles.researcher.copilot.effort": "high",
     "roles.researcher.copilot.model": [
+      "auto"
+    ],
+    "roles.researcher.cursor.effort": "high",
+    "roles.researcher.cursor.model": [
       "auto"
     ],
     "roles.researcher.kinds": [
@@ -530,8 +550,16 @@
     "roles.understand.claude.model": [
       "sonnet"
     ],
+    "roles.understand.codex.effort": "medium",
+    "roles.understand.codex.model": [
+      "auto"
+    ],
     "roles.understand.copilot.effort": "medium",
     "roles.understand.copilot.model": [
+      "auto"
+    ],
+    "roles.understand.cursor.effort": "medium",
+    "roles.understand.cursor.model": [
       "auto"
     ],
     "roles.understand.kinds": [
@@ -598,6 +626,27 @@
     ],
     "tiers.claude.top.note": "only when the user names it",
     "tiers.claude.top.review_effort": "medium",
+    "tiers.codex.light.effort": "low",
+    "tiers.codex.light.exec_effort": "low",
+    "tiers.codex.light.model": [
+      "auto"
+    ],
+    "tiers.codex.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
+    "tiers.codex.light.review_effort": "low",
+    "tiers.codex.mid.effort": "medium",
+    "tiers.codex.mid.exec_effort": "medium",
+    "tiers.codex.mid.model": [
+      "auto"
+    ],
+    "tiers.codex.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.codex.mid.review_effort": "medium",
+    "tiers.codex.strong.effort": "high",
+    "tiers.codex.strong.exec_effort": "high",
+    "tiers.codex.strong.model": [
+      "auto"
+    ],
+    "tiers.codex.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
+    "tiers.codex.strong.review_effort": "high",
     "tiers.copilot.light.effort": "low",
     "tiers.copilot.light.exec_effort": "low",
     "tiers.copilot.light.model": [
@@ -619,6 +668,27 @@
     ],
     "tiers.copilot.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
     "tiers.copilot.strong.review_effort": "high",
+    "tiers.cursor.light.effort": "low",
+    "tiers.cursor.light.exec_effort": "low",
+    "tiers.cursor.light.model": [
+      "auto"
+    ],
+    "tiers.cursor.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
+    "tiers.cursor.light.review_effort": "low",
+    "tiers.cursor.mid.effort": "medium",
+    "tiers.cursor.mid.exec_effort": "medium",
+    "tiers.cursor.mid.model": [
+      "auto"
+    ],
+    "tiers.cursor.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
+    "tiers.cursor.mid.review_effort": "medium",
+    "tiers.cursor.strong.effort": "high",
+    "tiers.cursor.strong.exec_effort": "high",
+    "tiers.cursor.strong.model": [
+      "auto"
+    ],
+    "tiers.cursor.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
+    "tiers.cursor.strong.review_effort": "high",
     "tiers.opencode.light.effort": "low",
     "tiers.opencode.light.exec_effort": "low",
     "tiers.opencode.light.model": [

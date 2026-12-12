@@ -63,7 +63,7 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
   allow: string[];
 
   /**
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents may use it; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents may use it; empty is claude, agy and opencode.
    *
    * @generated from field: repeated string kinds = 7;
    */
@@ -219,7 +219,7 @@ export type ListSecretsRequest = Message<"agentmesh.v1.ListSecretsRequest"> & {
   name: string;
 
   /**
-   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`): it counts only from a
+   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): it counts only from a
    * paired host. An agent that calls itself is shown what its own CLI may use, whatever it asks.
    *
    * @generated from field: string kind = 2;

@@ -1,6 +1,6 @@
 /**
  * Which vendor a CLI or a model belongs to, for the icon beside it. A CLI is known by its kind (`claude`, `agy`,
- * `opencode`, `copilot`, `codex`); a model by its name, since every CLI can run another vendor's model.
+ * `opencode`, `copilot`, `codex`, `cursor`); a model by its name, since every CLI can run another vendor's model.
  */
 export type Vendor =
   | 'claude'

@@ -197,7 +197,7 @@ export type KnowledgeHost = Message<"agentmesh.v1.KnowledgeHost"> & {
   sshSecret: string;
 
   /**
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    *
    * @generated from field: repeated string kinds = 9;
    */
@@ -432,7 +432,7 @@ export type ListKnowledgeRequest = Message<"agentmesh.v1.ListKnowledgeRequest"> 
   name: string;
 
   /**
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    *
    * @generated from field: string kind = 2;
@@ -539,7 +539,7 @@ export type SetKnowledgeHostRequest = Message<"agentmesh.v1.SetKnowledgeHostRequ
   notes: string;
 
   /**
-   * The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+   * The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
    *
    * @generated from field: repeated string kinds = 9;
    */

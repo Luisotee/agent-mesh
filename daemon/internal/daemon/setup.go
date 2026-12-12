@@ -31,7 +31,7 @@ const (
 )
 
 // setupKinds is the order StartSetup picks a CLI in when none is named.
-var setupKinds = []string{"claude", "agy", "opencode", "copilot"}
+var setupKinds = []string{"claude", "agy", "opencode", "copilot", "codex", "cursor"}
 
 // isSetupRun reports whether a run is the setup run.
 func (d *Daemon) isSetupRun(r store.Reader, runID string) bool {
@@ -87,7 +87,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			}
 		}
 		if kind == "" {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no agent CLI is installed (claude, agy, opencode or copilot): install and log in to one, then start the setup again"))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no agent CLI is installed (claude, agy, opencode, copilot, codex or cursor-agent): install and log in to one, then start the setup again"))
 		}
 	}
 	tier := req.Msg.Tier

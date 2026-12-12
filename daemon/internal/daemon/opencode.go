@@ -116,20 +116,28 @@ func (d *Daemon) opencodeBinary() (string, bool) {
 	return d.cliBinary(opencode.Kind)
 }
 
+// binaryName is the executable a kind launches by default (Cursor's kind is its short name, its binary the long one).
+func binaryName(kind string) string {
+	if kind == "cursor" {
+		return "cursor-agent"
+	}
+	return kind
+}
+
 func (d *Daemon) cliBinary(kind string) (string, bool) {
 	if bin := d.rt.cfg.Binaries[kind]; bin != "" {
 		st, err := os.Stat(bin)
 		return bin, err == nil && fsutil.IsExecutable(bin, st)
 	}
 	if d.rt.cfg.LookPath != nil {
-		return d.rt.cfg.LookPath(kind)
+		return d.rt.cfg.LookPath(binaryName(kind))
 	}
 	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
-		if bin, ok := lookPath(kind, pathList); ok {
+		if bin, ok := lookPath(binaryName(kind), pathList); ok {
 			return bin, true
 		}
 	}
-	bin, err := exec.LookPath(kind)
+	bin, err := exec.LookPath(binaryName(kind))
 	return bin, err == nil
 }
 

@@ -314,7 +314,7 @@ type KnowledgeHost struct {
 	Notes string `protobuf:"bytes,7,opt,name=notes,proto3" json:"notes,omitempty"`
 	// The name of the secret that holds the host's ssh key. Set by the secrets feature; empty until then.
 	SshSecret string `protobuf:"bytes,8,opt,name=ssh_secret,json=sshSecret,proto3" json:"ssh_secret,omitempty"`
-	// The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+	// The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
 	Kinds     []string               `protobuf:"bytes,9,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The projects deployed on the host.
@@ -780,7 +780,7 @@ type ListKnowledgeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One host or note by name: its entry only. Empty lists everything the caller may see.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+	// Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
 	// gets its own kind applied whatever it asks.
 	Kind          string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -917,7 +917,7 @@ type SetKnowledgeHostRequest struct {
 	Services []*KnowledgeService `protobuf:"bytes,7,rep,name=services,proto3" json:"services,omitempty"`
 	// Free Markdown notes about the host.
 	Notes string `protobuf:"bytes,8,opt,name=notes,proto3" json:"notes,omitempty"`
-	// The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+	// The CLIs (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`) whose agents are told of this entry; empty is claude, agy and opencode.
 	Kinds []string `protobuf:"bytes,9,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	// The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
 	Projects []*KnowledgeProject `protobuf:"bytes,10,rep,name=projects,proto3" json:"projects,omitempty"`

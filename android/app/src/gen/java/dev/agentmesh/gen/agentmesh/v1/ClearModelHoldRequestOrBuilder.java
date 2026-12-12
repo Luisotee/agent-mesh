@@ -23,7 +23,7 @@ public interface ClearModelHoldRequestOrBuilder extends
 
   /**
    * <pre>
-   * The agent kind: "claude", "agy", "opencode" or "copilot".
+   * The agent kind: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -32,7 +32,7 @@ public interface ClearModelHoldRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The agent kind: "claude", "agy", "opencode" or "copilot".
+   * The agent kind: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>

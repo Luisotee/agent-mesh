@@ -89,7 +89,7 @@ public  final class ListKnowledgeRequest extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -102,7 +102,7 @@ public  final class ListKnowledgeRequest extends
   }
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -116,7 +116,7 @@ public  final class ListKnowledgeRequest extends
   }
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -131,7 +131,7 @@ public  final class ListKnowledgeRequest extends
   }
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -143,7 +143,7 @@ public  final class ListKnowledgeRequest extends
   }
   /**
    * <pre>
-   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+   * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
    * gets its own kind applied whatever it asks.
    * </pre>
    *
@@ -325,7 +325,7 @@ public  final class ListKnowledgeRequest extends
 
     /**
      * <pre>
-     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
      * gets its own kind applied whatever it asks.
      * </pre>
      *
@@ -338,7 +338,7 @@ public  final class ListKnowledgeRequest extends
     }
     /**
      * <pre>
-     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
      * gets its own kind applied whatever it asks.
      * </pre>
      *
@@ -352,7 +352,7 @@ public  final class ListKnowledgeRequest extends
     }
     /**
      * <pre>
-     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
      * gets its own kind applied whatever it asks.
      * </pre>
      *
@@ -368,7 +368,7 @@ public  final class ListKnowledgeRequest extends
     }
     /**
      * <pre>
-     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
      * gets its own kind applied whatever it asks.
      * </pre>
      *
@@ -382,7 +382,7 @@ public  final class ListKnowledgeRequest extends
     }
     /**
      * <pre>
-     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+     * Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`). Empty: every entry. An agent
      * gets its own kind applied whatever it asks.
      * </pre>
      *

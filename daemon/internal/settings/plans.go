@@ -1,7 +1,7 @@
 package settings
 
 // PlanKinds are the CLIs a host may describe the plan of (`plans.<kind>`), in the order the brief lists them.
-var PlanKinds = []string{"claude", "agy", "opencode", "copilot"}
+var PlanKinds = []string{"claude", "agy", "opencode", "copilot", "codex", "cursor"}
 
 // planLeaves are the host facts the root reads every run in `mesh brief`: what each CLI's plan is. The
 // `plans.<kind>` notes are host text (never feed-eligible: one account's words are not everyone's), except

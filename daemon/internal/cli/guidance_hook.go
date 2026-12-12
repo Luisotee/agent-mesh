@@ -46,7 +46,7 @@ func GuidanceHook(env Env, args []string) int {
 		Cwd   string `json:"cwd"`
 		Model string `json:"model"`
 	}
-	if kind == "claude" && env.Stdin != nil {
+	if (kind == "claude" || kind == "codex" || kind == "cursor") && env.Stdin != nil {
 		if f, ok := env.Stdin.(*os.File); !ok || !isTerminal(f) {
 			b, _ := io.ReadAll(io.LimitReader(env.Stdin, 1<<20))
 			_ = json.Unmarshal(b, &payload)

@@ -77,7 +77,7 @@ export interface FreeLimit {
 
 /** A model the host is not starting now because it hit a limit (or a canary failed): a device may lift it early. */
 export interface HoldRow {
-  /** The agent kind that reported it: "claude", "agy", "opencode" or "copilot". */
+  /** The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor". */
   kind: string
   /** The stored key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind. */
   model: string

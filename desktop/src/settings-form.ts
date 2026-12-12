@@ -138,7 +138,7 @@ const inGroup = (group: string) => (a: Listed, b: Listed): number =>
 export const PER_PROJECT = new Set(['repos.user_merges', 'repos.user_approves_plans', 'repos.no_free_models'])
 
 /** The CLIs whose settings repeat per CLI (`tiers.<cli>.<tier>.*`, `roles.<role>.<cli>.*`, `plans.<cli>`). */
-const CLI_KINDS = ['claude', 'agy', 'opencode', 'copilot']
+const CLI_KINDS = ['claude', 'agy', 'opencode', 'copilot', 'codex', 'cursor']
 /** From this many rows a CLI's settings in a group fold under its own name. */
 const CLI_FOLD_AT = 4
 

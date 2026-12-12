@@ -19,6 +19,8 @@ val LAUNCH_FLAGS: Map<String, List<LaunchFlag>> = mapOf(
         LaunchFlag("--print-logs", "Print logs to stderr"),
     ),
     "copilot" to emptyList(),
+    "codex" to emptyList(),
+    "cursor" to emptyList(),
 )
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Null for an unclosed quote. */

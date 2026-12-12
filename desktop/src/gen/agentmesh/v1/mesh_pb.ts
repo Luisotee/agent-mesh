@@ -127,7 +127,7 @@ export type HelloResponse = Message<"agentmesh.v1.HelloResponse"> & {
   serverTime?: Timestamp | undefined;
 
   /**
-   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`): those whose binary it finds, in
+   * The CLIs this host can launch an agent on (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): those whose binary it finds, in
    * that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
    * empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
    * offers every CLI the host has tiers for.
@@ -1075,7 +1075,7 @@ export type StartSetupRequest = Message<"agentmesh.v1.StartSetupRequest"> & {
   meta?: RequestMeta | undefined;
 
   /**
-   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot.
+   * The CLI adapter; empty means the first installed of claude, agy, opencode, copilot, codex, cursor.
    *
    * @generated from field: string kind = 2;
    */
@@ -6515,7 +6515,7 @@ export const SetReserveResponseSchema: GenMessage<SetReserveResponse> = /*@__PUR
  */
 export type ModelHold = Message<"agentmesh.v1.ModelHold"> & {
   /**
-   * The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+   * The agent kind that reported it: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    *
    * @generated from field: string kind = 1;
    */
@@ -6560,7 +6560,7 @@ export type ClearModelHoldRequest = Message<"agentmesh.v1.ClearModelHoldRequest"
   meta?: RequestMeta | undefined;
 
   /**
-   * The agent kind: "claude", "agy", "opencode" or "copilot".
+   * The agent kind: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
    *
    * @generated from field: string kind = 2;
    */

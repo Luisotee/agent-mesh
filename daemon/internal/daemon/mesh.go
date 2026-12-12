@@ -17,7 +17,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/events"
@@ -204,7 +206,7 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 // configured one, else the agents' PATH, else the daemon's).
 func (d *Daemon) installedCLIs() []string {
 	var out []string
-	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind, copilot.Kind} {
+	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind, copilot.Kind, codex.Kind, cursor.Kind} {
 		if _, ok := d.cliBinary(kind); ok {
 			out = append(out, kind)
 		}

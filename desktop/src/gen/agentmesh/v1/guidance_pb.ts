@@ -127,7 +127,7 @@ export type GetGuidanceRequest = Message<"agentmesh.v1.GetGuidanceRequest"> & {
   dir: string;
 
   /**
-   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`), for a hook of the user's own session.
+   * The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`, `codex`, `cursor`), for a hook of the user's own session.
    *
    * @generated from field: string kind = 2;
    */

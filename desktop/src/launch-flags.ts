@@ -21,6 +21,8 @@ export const LAUNCH_FLAGS: Record<string, LaunchFlag[]> = {
     { flag: '--print-logs', label: 'Print logs to stderr' },
   ],
   copilot: [],
+  codex: [],
+  cursor: [],
 }
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Undefined for an unclosed quote. */

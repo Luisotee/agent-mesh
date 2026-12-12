@@ -32,7 +32,7 @@ public interface ListSecretsRequestOrBuilder extends
 
   /**
    * <pre>
-   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`): it counts only from a
+   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): it counts only from a
    * paired host. An agent that calls itself is shown what its own CLI may use, whatever it asks.
    * </pre>
    *
@@ -42,7 +42,7 @@ public interface ListSecretsRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`): it counts only from a
+   * The CLI kind of the agent a paired host forwards for (`claude`, `agy`, `opencode`, `copilot`, `codex`, `cursor`): it counts only from a
    * paired host. An agent that calls itself is shown what its own CLI may use, whatever it asks.
    * </pre>
    *

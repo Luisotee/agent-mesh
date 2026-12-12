@@ -106,7 +106,7 @@ func (d *Daemon) claudeVersion(ctx context.Context) string {
 func (d *Daemon) cliVersionOf(ctx context.Context, kind string, timeout time.Duration) string {
 	bin := d.rt.cfg.Binaries[kind]
 	if bin == "" {
-		bin = kind
+		bin = binaryName(kind)
 	}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
