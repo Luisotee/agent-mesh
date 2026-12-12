@@ -179,9 +179,13 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 				return "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
 			eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
-			return chosen, eff, note, nil
+			return chosen, eff, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen)), nil
 		}
 		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
+		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
+		if until, _, err := d.modelHoldFor(r, kind, model, d.now()); err == nil && !until.IsZero() {
+			note = withNote(note, heldPickNote(model, until))
+		}
 		return model, eff, note, nil
 	}
 	if tier == "" {
@@ -201,7 +205,42 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
 	eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
-	return chosen, eff, note, nil
+	return chosen, eff, withNote(note, d.skippedHoldNote(r, kind, chain, chosen)), nil
+}
+
+// heldPickNote says why a named model at a limit runs anyway: the user chose it, so it is not refused, but the spawn
+// record warns that the limit may take it down again.
+func heldPickNote(model string, until time.Time) string {
+	return fmt.Sprintf("%s is held until %s (a limit: it may fail again)", model, until.Local().Format("15:04"))
+}
+
+// skippedHoldNote names what a chain walk passed because it is held at a limit, so the spawn or review record says
+// which was skipped and until when. When the whole chain was held (the walk took the one freed first), it says that
+// instead. A model skipped for any other reason is not named here: its refusal or note is its own.
+func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, chosen string) string {
+	now := d.now()
+	heldUntil := func(m string) time.Time {
+		until, _, err := d.modelHoldFor(r, kind, m, now)
+		if goModel(kind, m) {
+			until, _, err = d.goEntryHold(r, kind, m, now)
+		}
+		if err != nil {
+			return time.Time{}
+		}
+		return until
+	}
+	if until := heldUntil(chosen); !until.IsZero() {
+		return fmt.Sprintf("%s is held until %s (no model of the chain had quota: it may fail again)", chosen, until.Local().Format("15:04"))
+	}
+	for _, m := range chain {
+		if m == chosen {
+			return ""
+		}
+		if until := heldUntil(m); !until.IsZero() {
+			return fmt.Sprintf("%s held until %s (a limit), so %s was picked", m, until.Local().Format("15:04"), chosen)
+		}
+	}
+	return ""
 }
 
 // pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on

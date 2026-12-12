@@ -887,6 +887,9 @@ func withNote(note, more string) string {
 	if more == "" {
 		return note
 	}
+	if note == "" {
+		return more
+	}
 	return note + "; and " + more
 }
 

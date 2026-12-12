@@ -126,6 +126,14 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
 	now := d.now()
+	// A model free on its plan is capped per model for the day, not by a short rate window: a plain rate limit that
+	// named no reset (the classifier's DefaultRateHold) holds it like the plan's own usage limit, hours not minutes.
+	// A report that named a reset keeps it (the traffic is back then), and the cap below still bounds the hold.
+	if d.planFree(a.Kind, a.Model) && rl.ResetAt == nil && rl.ResetIn == opencode.DefaultRateHold.String() {
+		if t := at.Add(opencode.DefaultLimitHold); t.After(until) {
+			until = t
+		}
+	}
 	if !until.After(now) {
 		return nil // nothing to hold: the reset it named is already past
 	}
@@ -227,6 +235,20 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 		d.goBG(func() { d.goUsage(context.Background(), true, true) })
 	}
 	return nil
+}
+
+// clearFreeHold lifts a free model's hold once a turn through it ended on its own: the answer shows the cap is back.
+// Only the exact model row is read and deleted, never a paid model's, a kind-wide "*" or a provider group's (a model
+// free on its plan is outside those holds anyway). The poller never turns a failed turn into TurnEnded and the report
+// path drops a late idle on a limited agent, so a failure cannot clear its own hold (an interrupted turn can, once).
+func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent) error {
+	if a.Kind != opencode.Kind || a.Model == "" || !d.planFree(a.Kind, a.Model) {
+		return nil
+	}
+	if _, known, err := tx.ModelHoldExact(a.Kind, a.Model, d.now()); err != nil || !known {
+		return err
+	}
+	return tx.DeleteModelLimit(a.Kind, a.Model)
 }
 
 // ClearModelHold lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: the

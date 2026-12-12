@@ -868,7 +868,15 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 				return err
 			}
 		}
+		prevState := s.State
 		s = reducer.Reduce(s, ev)
+		// A free model that answered is off its cap: its hold is over early (an agent whose turn end was already
+		// dropped as a failure never reaches here).
+		if ev.GetTurnEnded() != nil && prevState == v1.AgentState_AGENT_STATE_WORKING && s.State == v1.AgentState_AGENT_STATE_IDLE {
+			if err := d.clearFreeHold(tx, a); err != nil {
+				return err
+			}
+		}
 		if prevID != "" && s.SessionID != prevID {
 			a.HadTurn = false // a new conversation (a /clear, a reset) has had no turn yet
 		}
