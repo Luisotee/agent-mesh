@@ -271,6 +271,26 @@ func recentSessionsV2(db *sql.DB, sinceMs int64) []string {
 	return out
 }
 
+// recentSessionMetasV2 is RecentSessionMetas for the 2.x tables.
+func recentSessionMetasV2(db *sql.DB, sinceMs int64) []SessionMeta {
+	rows, err := db.Query(`SELECT id, directory, parent_id FROM session_v2 WHERE time_updated >= ? ORDER BY time_updated, id`, sinceMs)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []SessionMeta
+	for rows.Next() {
+		var m SessionMeta
+		var dir, parent sql.NullString
+		if rows.Scan(&m.ID, &dir, &parent) != nil || m.ID == "" {
+			continue
+		}
+		m.Directory, m.ParentID = dir.String, parent.String
+		out = append(out, m)
+	}
+	return out
+}
+
 func modelTokensSinceV2(db *sql.DB, model string, since time.Time) int64 {
 	rows, err := db.Query(`SELECT data FROM session_message WHERE type = 'assistant' AND time_created >= ?
 		AND json_extract(data, '$.model.providerID') || '/' || json_extract(data, '$.model.id') = ?`, since.UnixMilli(), model)

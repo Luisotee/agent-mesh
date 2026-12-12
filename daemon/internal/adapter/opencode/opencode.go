@@ -2017,6 +2017,46 @@ func RecentSessions(dbPath string, since time.Time) []string {
 	return out
 }
 
+// SessionMeta is where a session ran and which session started it: the record `mesh cost` uses to place a session
+// the daemon never registered (a worker's own `opencode run` child).
+type SessionMeta struct {
+	ID        string
+	Directory string
+	ParentID  string
+}
+
+// RecentSessionMetas returns the metadata of every session updated at or after `since` (all if zero).
+func RecentSessionMetas(dbPath string, since time.Time) []SessionMeta {
+	db, err := openDB(dbPath)
+	if err != nil {
+		return nil
+	}
+	defer db.Close()
+	sinceMs := int64(0)
+	if !since.IsZero() {
+		sinceMs = since.UnixMilli()
+	}
+	var out []SessionMeta
+	if dbV2(db) {
+		out = recentSessionMetasV2(db, sinceMs)
+	}
+	rows, err := db.Query(`SELECT id, directory, parent_id FROM session WHERE time_updated >= ? ORDER BY time_updated, id`, sinceMs)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m SessionMeta
+		var dir, parent sql.NullString
+		if rows.Scan(&m.ID, &dir, &parent) != nil || m.ID == "" {
+			continue
+		}
+		m.Directory, m.ParentID = dir.String, parent.String
+		out = append(out, m)
+	}
+	return out
+}
+
 // ModelTokensSince is the tokens (input, cache writes, output and reasoning, as `mesh cost` counts them) the assistant
 // replies of `model` ("provider/model") used since `since`, across every session in `opencode.db`: what an OpenCode
 // free model spent toward its daily cap. 0 when the database can't be read.

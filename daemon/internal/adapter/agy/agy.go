@@ -1175,6 +1175,48 @@ func ConversationsDir(env map[string]string) string {
 	return filepath.Join(home, ".gemini", "antigravity-cli", "conversations")
 }
 
+// SummariesPath returns the path of agy's conversation index (`conversation_summaries.db`) for env.
+func SummariesPath(env map[string]string) string {
+	summaries, _ := sessionSources(env)
+	return summaries
+}
+
+// ConversationWorkspaces returns the directories each conversation was given, for the conversations last modified at
+// or after `since` (all if zero). Unlike `lookupInSummaries` it does not stop at `nesting_depth = 0`: a subagent
+// conversation that carries a workspace is placed like any other, and one the index does not list is absent.
+func ConversationWorkspaces(summariesPath string, since time.Time) map[string][]string {
+	if summariesPath == "" {
+		return nil
+	}
+	if _, err := os.Stat(summariesPath); err != nil {
+		return nil
+	}
+	uriPath := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.Clean(summariesPath))
+	db, err := sql.Open("sqlite", "file:"+uriPath+"?mode=ro&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return nil
+	}
+	defer db.Close()
+	rows, err := db.Query(`SELECT conversation_id, workspace_uris, CAST(last_modified_time AS TEXT) FROM conversation_summaries`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var conv string
+		var uris, modified sql.NullString
+		if err := rows.Scan(&conv, &uris, &modified); err != nil || conv == "" {
+			continue
+		}
+		if t, ok := parseAgyTime(modified.String); ok && !since.IsZero() && t.Before(since) {
+			continue
+		}
+		out[conv] = parseURIList(uris.String)
+	}
+	return out
+}
+
 // RecentConversations returns conversation ids whose `<session>.db` mtime is at or after `since` (all if zero).
 func RecentConversations(convDir string, since time.Time) []string {
 	if convDir == "" {
