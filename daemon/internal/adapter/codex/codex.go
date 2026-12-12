@@ -138,10 +138,10 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	flags := modelArgs(m.Model, m.Effort)
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits || m.PlanMode
 	switch {
+	case deny: // the fence wins over the host's skip-permissions, as the deny list does for Claude
+		flags = append(flags, "--sandbox", "read-only")
 	case m.SkipPermissions:
 		flags = append(flags, "--dangerously-bypass-approvals-and-sandbox")
-	case deny:
-		flags = append(flags, "--sandbox", "read-only")
 	}
 	if m.Standalone {
 		if m.ResumeSessionId == "" {
