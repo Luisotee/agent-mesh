@@ -146,6 +146,8 @@ type Daemon struct {
 	leaseHolds  leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	progress    claude.ProgressCache // the todo bars' session files (progress.go)
 	agyCreds    agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)
+	acctMu      sync.Mutex           // accountAuth: the cached login readings
+	acctAuth    map[string]accountAuthEntry
 	cfg         Config
 	paths       Paths
 	log         *slog.Logger

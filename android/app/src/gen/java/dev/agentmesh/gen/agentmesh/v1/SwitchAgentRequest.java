@@ -22,6 +22,7 @@ public  final class SwitchAgentRequest extends
     why_ = "";
     profile_ = "";
     kind_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -592,6 +593,83 @@ public  final class SwitchAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     kind_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 11;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+   * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+   * login, unpinned; empty keeps its account.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
 
   }
 
@@ -1284,6 +1362,85 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+     * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+     * login, unpinned; empty keeps its account.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+     * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+     * login, unpinned; empty keeps its account.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+     * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+     * login, unpinned; empty keeps its account.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+     * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+     * login, unpinned; empty keeps its account.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+     * conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+     * login, unpinned; empty keeps its account.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -1311,11 +1468,12 @@ public  final class SwitchAgentRequest extends
             "profile_",
             "launch_",
             "kind_",
+            "account_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001\n\u0208" +
-              "";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009" +
+              "\u0001\n\u0208\u000b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

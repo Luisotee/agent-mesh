@@ -60,4 +60,26 @@ public interface ClearModelHoldRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModelBytes();
+
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

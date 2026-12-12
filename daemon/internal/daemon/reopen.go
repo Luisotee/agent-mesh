@@ -107,45 +107,50 @@ func (d *Daemon) pickJob(r store.Reader, kind, tier, model, named, fallback, wha
 	return d.pickInJob(r, "", "", kind, tier, model, named, fallback, what, reviewer, job)
 }
 
-// pickInJob is the pick for work in a repo that may be set to keep its code from OpenCode's free models
+// pickInJobOn is the pick for work in a repo that may be set to keep its code from OpenCode's free models
 // (freemodels.go): `freeOff` is the setting's entry that lists the repo ("" when it may use them), and `repo`
 // names it in the error. Only the zero-cost models are held back: a named one that is free (or can't be told
 // from one) is refused, and a tier's chain loses its free models. It takes a `models.efforts` job and a fallback
-// effort kept apart from a named one: the effort
-// is decided once the model is picked (jobEffort). A fallback of "" leaves the tier's own effort (its chain's),
-// then a named model's own fixed effort, then `high`, as before.
-// pickInJob is pickInJobNote without the fit note (most callers).
+// effort kept apart from a named one: the effort is decided once the model is picked (jobEffort). A fallback of ""
+// leaves the tier's own effort (its chain's), then a named model's own fixed effort, then `high`, as before. It also
+// returns the account the model was picked on (a pin when one is given: a pinned agent stays on its account).
 func (d *Daemon) pickInJob(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job string) (string, string, error) {
-	m, e, _, err := d.pickInJobNote(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job)
+	m, e, _, err := d.pickInJobOn(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, "")
 	return m, e, err
 }
 
-func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job string) (string, string, string, error) {
+// pickInJobOn is pickInJob, and the account it picked the model on. It is pickInJobNote without the fit note.
+func (d *Daemon) pickInJobOn(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string) (string, string, string, error) {
+	m, e, account, _, err := d.pickInJobNote(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, pin)
+	return m, e, account, err
+}
+
+func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string) (string, string, string, string, error) {
 	if freeOff != "" && kind == opencode.Kind && model != "" {
 		if err := d.checkNotFree(repo, freeOff, model); err != nil {
-			return "", "", "", err
+			return "", "", "", "", err
 		}
 	}
 	// A named model a `models.avoid`/`models.training` rule matches is refused with the reason, never swapped.
 	if model != "" && model != opencode.FreeFamily {
 		if err := d.checkAvoidExplicit(r, kind, model); err != nil {
-			return "", "", "", err
+			return "", "", "", "", err
 		}
 	}
 	if named != "" && !validEffort(named) {
-		return "", "", "", invalid("effort %q: one of %s", named, strings.Join(settings.Efforts, ", "))
+		return "", "", "", "", invalid("effort %q: one of %s", named, strings.Join(settings.Efforts, ", "))
 	}
 	if model != "" {
 		if !d.goAllowed(r, model) {
-			return "", "", "", d.goRefusal(r, model)
+			return "", "", "", "", d.goRefusal(r, model)
 		}
 		if kind == claude.Kind && goModel(kind, model) {
 			// Naming a Go model is no way around a Go lockout, its 429 or the canary hold: the chain walk skips these,
 			// and a launch on a held model would fail or bypass the update check.
-			if until, _, err := d.goEntryHold(r, kind, model, d.now()); err != nil {
-				return "", "", "", err
+			if until, _, err := d.goEntryHold(r, kind, pin, model, d.now()); err != nil {
+				return "", "", "", "", err
 			} else if !until.IsZero() {
-				return "", "", "", invalid("%s is held until %s (the Go meter, its 429 or the Claude Code canary): pick another model or wait for the reset",
+				return "", "", "", "", invalid("%s is held until %s (the Go meter, its 429 or the Claude Code canary): pick another model or wait for the reset",
 					model, until.UTC().Format(time.RFC3339))
 			}
 		}
@@ -159,7 +164,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		if tier != "" {
 			_, e, err := d.tierChain(r, kind, tier)
 			if err != nil {
-				return "", "", "", err
+				return "", "", "", "", err
 			}
 			if fb == "" {
 				fb = e
@@ -172,36 +177,36 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 			expanded := d.expandChain(kind, []string{model})
 			expanded, skipped := d.filterChain(r, kind, expanded)
 			if len(expanded) == 0 {
-				return "", "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
+				return "", "", "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 			}
-			chosen := d.firstFreeJob(r, kind, fb, expanded, reviewer, job)
-			if chosen == "" {
-				return "", "", "", invalid("%s", d.openCodeNoFreeError())
+			chosen := d.firstFreeJob(r, kind, fb, expanded, reviewer, job, pin)
+			if chosen.Model == "" {
+				return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
-			eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
-			return chosen, eff, note, nil
+			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
+			return chosen.Model, eff, chosen.Account, note, nil
 		}
 		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
-		return model, eff, note, nil
+		return model, eff, pin, note, nil
 	}
 	if tier == "" {
-		return "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
+		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
 	chain, e, err := d.pickChain(r, repo, freeOff, kind, tier, reviewer)
 	if err != nil {
-		return "", "", "", err
+		return "", "", "", "", err
 	}
 	fb := fallback
 	if fb == "" {
 		fb = e
 	}
-	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job)
-	if chosen == "" {
-		return "", "", "", invalid("%s", d.openCodeNoFreeError())
+	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job, pin)
+	if chosen.Model == "" {
+		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
-	eff, note := d.jobEffort(context.Background(), r, kind, chosen, job, named, fb)
-	return chosen, eff, note, nil
+	eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
+	return chosen.Model, eff, chosen.Account, note, nil
 }
 
 // pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
@@ -466,7 +471,7 @@ func requestReopen(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, w
 // event it records says so.
 func requestReopenWith(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, why, reason string, fresh bool) (*v1.Reopen, error) {
 	r := &v1.Reopen{Id: ids.New("o", 10), Model: model, Effort: effort, DenyEdits: deny, Why: why, Reason: reason,
-		RequestedAt: timestamppb.New(tx.Now()), RequestedBy: tx.Actor, Fresh: fresh}
+		RequestedAt: timestamppb.New(tx.Now()), RequestedBy: tx.Actor, Fresh: fresh, Account: a.Account}
 	a.PendingReopen = r
 	_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_AgentReopenRequested{
 		AgentReopenRequested: &v1.AgentReopenRequested{Reopen: r}}})
@@ -936,8 +941,23 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened", a.Name)
 		}
 		was, wasEffort, deny := target(a)
+		wasAccount := a.Account
+		account := a.Account
 		model, effort := was, wasEffort
 		executing := a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
+		if m.Account != "" {
+			// A named added account pins the agent to it: a pinned agent is never walked off it at a limit. Naming
+			// `default` moves it back to the user's own login, unpinned, so the pick may pass it at a limit again.
+			if account, err = d.resolveAccount(tx.Reader, a.Kind, m.Account); err != nil {
+				return err
+			}
+			a.AccountPinned = account != ""
+		}
+		// A pinned account stays the only one a pick is made on.
+		pin := ""
+		if a.AccountPinned {
+			pin = account
+		}
 		wasProfile := a.Profile
 		if executing {
 			wasProfile = a.ExecProfile
@@ -951,7 +971,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
-			if model, effort, err = d.pickForJob(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job); err != nil {
+			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job, pin); err != nil {
 				return err
 			}
 			if executing {
@@ -974,7 +994,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
-			if model, effort, err = d.pickForJob(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job); err != nil {
+			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job, pin); err != nil {
 				return err
 			}
 			if executing {
@@ -1009,10 +1029,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if len(expanded) == 0 {
 					return invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 				}
-				model = d.firstFreeJob(tx.Reader, a.Kind, effort, expanded, isReviewer(a), a.Job)
-				if model == "" {
+				next := d.firstFreeJob(tx.Reader, a.Kind, effort, expanded, isReviewer(a), a.Job, pin)
+				if next.Model == "" {
 					return failedPrecondition("%s", d.openCodeNoFreeError())
 				}
+				model, account = next.Model, next.Account
 				if m.Effort != "" {
 					effort, _ = d.jobEffort(ctx, tx.Reader, a.Kind, model, a.Job, m.Effort, "")
 				} else {
@@ -1063,8 +1084,13 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if a.Kind == opencode.Kind {
 					// OpenCode's expanded `free` chain can change while running: take the first unheld model,
 					// or refuse with the soonest reset when every model in the chain is held.
-					if model = d.nextFreeJob(tx.Reader, a.Kind, effort, chain, -1, isReviewer(a), a.Job); model == "" {
-						if soonest := d.soonestHold(tx.Reader, a.Kind, chain); !soonest.IsZero() {
+					next := d.nextFreeJob(tx.Reader, a.Kind, effort, chain, -1, isReviewer(a), a.Job, wasAccount, pin)
+					model = next.Model
+					if model != "" {
+						account = next.Account
+					}
+					if model == "" {
+						if soonest := d.soonestHold(tx.Reader, a.Kind, chain, pin); !soonest.IsZero() {
 							return failedPrecondition("every model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain, ", "), soonest.UTC().Format(time.RFC3339))
 						}
@@ -1077,9 +1103,14 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			case i+1 < len(chain):
 				// Never back to one before: they were tried. The first with quota left, else the next one
 				// (OpenCode refuses instead of reopening onto a held model).
-				if model = d.nextFreeJob(tx.Reader, a.Kind, effort, chain, i, isReviewer(a), a.Job); model == "" {
+				next := d.nextFreeJob(tx.Reader, a.Kind, effort, chain, i, isReviewer(a), a.Job, wasAccount, pin)
+				model = next.Model
+				if model != "" {
+					account = next.Account
+				}
+				if model == "" {
 					if a.Kind == opencode.Kind {
-						if soonest := d.soonestHold(tx.Reader, a.Kind, chain[i+1:]); !soonest.IsZero() {
+						if soonest := d.soonestHold(tx.Reader, a.Kind, chain[i+1:], pin); !soonest.IsZero() {
 							return failedPrecondition("every remaining model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain[i+1:], ", "), soonest.UTC().Format(time.RFC3339))
 						}
@@ -1122,7 +1153,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			launchChanged = !slices.Equal(a.LaunchArgs, next)
 			a.LaunchArgs = next
 		}
-		if model == was && effort == wasEffort && nowProfile == wasProfile && !launchChanged {
+		if model == was && effort == wasEffort && account == wasAccount && nowProfile == wasProfile && !launchChanged {
 			if m.Launch != nil {
 				return failedPrecondition("%s already starts with these launch arguments", a.Name)
 			}
@@ -1138,6 +1169,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		// The cache verdict, by the model-change rule: a new model re-reads the prefix cold even though the
 		// conversation survives; the same model (an effort-only or launch-only switch) keeps it.
 		out.CacheLost = model != was
+		a.Account = account
 		// No info is stored: the switch is silent. The reopen moves the agent in its own conversation and the
 		// run's events plus this call's response say where it went; a doorbell would force a turn of its own
 		// for what needs no reply.
@@ -1982,6 +2014,7 @@ func (d *Daemon) reopen(ctx context.Context, a *v1.Agent) error {
 	}
 	next := proto.Clone(cur).(*v1.Agent)
 	next.Model, next.Effort, next.DenyEdits = r.Model, r.Effort, r.DenyEdits
+	next.Account = r.Account
 	resume := cur.SessionId
 	if r.Fresh {
 		resume = "" // a root's reset: a new conversation; the new process records its own id
@@ -2057,6 +2090,7 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 		}
 		// The state is what the new process's hooks made it: it was set STARTING before the launch.
 		a.TerminalId, a.Model, a.Effort, a.DenyEdits = tid, r.Model, r.Effort, r.DenyEdits
+		a.Account = r.Account
 		a.Archived = false // its worktree was made again before the launch
 		// The old process's doorbells it never read are the new one's to be rung for, and so is any other unread mail:
 		// this process has never been rung for it, however long ago the old one was told.

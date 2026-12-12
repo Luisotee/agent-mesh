@@ -64,8 +64,9 @@ func liveAgyRows(rows []agy.UsageRow, readingAt, now time.Time) []agy.UsageRow {
 
 // holdVerdict is what a reconciliation does to one hold.
 type holdVerdict struct {
-	model string
-	lift  bool
+	account string
+	model   string
+	lift    bool
 	// shorten, when not zero, is the earlier end to hold until instead.
 	shorten time.Time
 }
@@ -91,9 +92,9 @@ func decide(h store.ModelLimit, spent []bool, resets []time.Time, now time.Time)
 	}
 	switch {
 	case !any:
-		return holdVerdict{model: h.Model, lift: true}, true
+		return holdVerdict{account: h.Account, model: h.Model, lift: true}, true
 	case !unknown && !latest.IsZero() && latest.Before(h.Until):
-		return holdVerdict{model: h.Model, shorten: latest}, true
+		return holdVerdict{account: h.Account, model: h.Model, shorten: latest}, true
 	}
 	return holdVerdict{}, false
 }
@@ -109,7 +110,7 @@ func (d *Daemon) applyHoldVerdicts(ctx context.Context, kind string, verdicts []
 				until = v.shorten
 			}
 			// Checked again in the transaction: a limit hit recorded while the reading was being read is newer than it.
-			if _, err := tx.ReviseModelLimit(kind, v.model, until, readingAt); err != nil {
+			if _, err := tx.ReviseModelLimit(kind, v.account, v.model, until, readingAt); err != nil {
 				return err
 			}
 		}
@@ -130,7 +131,9 @@ func (d *Daemon) reconcileAgyHolds(ctx context.Context, rows []agy.UsageRow, rea
 	}
 	var verdicts []holdVerdict
 	for _, h := range limits {
-		if !h.Until.After(now) || !readingAt.After(h.UpdatedAt) {
+		// A usage reading is taken from the default login (""): an added account's holds are left to their own
+		// reset time, since no reading speaks for that login.
+		if h.Account != "" || !h.Until.After(now) || !readingAt.After(h.UpdatedAt) {
 			continue
 		}
 		cover := rows
@@ -175,7 +178,8 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsag
 	}
 	var verdicts []holdVerdict
 	for _, h := range limits {
-		if strings.HasPrefix(h.Model, opencodeGoPrefix) || !h.Until.After(now) || !snapAt.After(h.UpdatedAt) {
+		// The snapshot comes from the default login (""): an added account's holds keep their reset time.
+		if h.Account != "" || strings.HasPrefix(h.Model, opencodeGoPrefix) || !h.Until.After(now) || !snapAt.After(h.UpdatedAt) {
 			continue
 		}
 		var spent []bool

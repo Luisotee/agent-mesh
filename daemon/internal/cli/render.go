@@ -26,6 +26,7 @@ var renderers = map[string]struct {
 	text func(proto.Message, io.Writer)
 }{
 	"inbox":            {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
+	"accounts":         {func() proto.Message { return &v1.ListAccountsResponse{} }, renderAccounts},
 	"settings":         {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
 	"profiles":         {func() proto.Message { return &v1.ListProfilesResponse{} }, renderProfiles},
 	"usage":            {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
@@ -1200,6 +1201,66 @@ func renderProfiles(m proto.Message, w io.Writer) {
 			fmt.Fprintln(w)
 		}
 	}
+}
+
+// renderAccounts lists each CLI's accounts in pick order, one line each: its id, name, how it binds, its login, its
+// plan and how many agents run on it.
+func renderAccounts(m proto.Message, w io.Writer) {
+	as := m.(*v1.ListAccountsResponse).Accounts
+	if len(as) == 0 {
+		fmt.Fprintln(w, "no accounts")
+		return
+	}
+	cli := ""
+	for _, a := range as {
+		if a.Cli != cli {
+			if cli != "" {
+				fmt.Fprintln(w)
+			}
+			cli = a.Cli
+			fmt.Fprintln(w, cli)
+		}
+		var parts []string
+		name := a.Name
+		if a.Id == "" {
+			name = "default (your own login)"
+		} else if len(a.Name) == 0 {
+			name = a.Id
+		}
+		parts = append(parts, fmt.Sprintf("  %-28s", name))
+		if a.Id != "" {
+			parts = append(parts, a.Id)
+		}
+		parts = append(parts, accountLoginText(a))
+		if a.Id != "" {
+			if a.Paid {
+				parts = append(parts, "paid")
+			} else {
+				parts = append(parts, "free")
+			}
+		}
+		if a.Method == "key" {
+			parts = append(parts, "key")
+			if a.Provider != "" {
+				parts[len(parts)-1] = "key " + a.Provider
+			}
+		}
+		if a.InUse > 0 {
+			parts = append(parts, fmt.Sprintf("%d in use", a.InUse))
+		}
+		fmt.Fprintln(w, strings.Join(parts, "  "))
+	}
+}
+
+// accountLoginText is an account's login reading as one word.
+func accountLoginText(a *v1.Account) string {
+	switch a.Auth {
+	case v1.AccountAuth_ACCOUNT_AUTH_IN:
+		return "logged in"
+	case v1.AccountAuth_ACCOUNT_AUTH_OUT:
+		return "not logged in"
+	}
+	return ""
 }
 
 // premiumText is Copilot's premium requests as a cell ("12 req", "2.5 req").

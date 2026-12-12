@@ -340,4 +340,33 @@ public interface GetUsageResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
    */
   int getHoldsCount();
+
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.AccountUsage> 
+      getAccountsList();
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.AccountUsage getAccounts(int index);
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  int getAccountsCount();
 }

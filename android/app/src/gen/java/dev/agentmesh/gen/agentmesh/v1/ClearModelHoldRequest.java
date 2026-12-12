@@ -17,6 +17,7 @@ public  final class ClearModelHoldRequest extends
   private ClearModelHoldRequest() {
     kind_ = "";
     model_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -197,6 +198,78 @@ public  final class ClearModelHoldRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     model_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 4;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+   * hold on every account of the kind.
+   * </pre>
+   *
+   * <code>string account = 4 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
 
   }
 
@@ -482,6 +555,80 @@ public  final class ClearModelHoldRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+     * hold on every account of the kind.
+     * </pre>
+     *
+     * <code>string account = 4 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+     * hold on every account of the kind.
+     * </pre>
+     *
+     * <code>string account = 4 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+     * hold on every account of the kind.
+     * </pre>
+     *
+     * <code>string account = 4 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+     * hold on every account of the kind.
+     * </pre>
+     *
+     * <code>string account = 4 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+     * hold on every account of the kind.
+     * </pre>
+     *
+     * <code>string account = 4 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ClearModelHoldRequest)
   }
   @java.lang.Override
@@ -502,10 +649,11 @@ public  final class ClearModelHoldRequest extends
             "meta_",
             "kind_",
             "model_",
+            "account_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

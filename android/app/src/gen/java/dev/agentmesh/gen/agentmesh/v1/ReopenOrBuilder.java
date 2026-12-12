@@ -134,4 +134,24 @@ public interface ReopenOrBuilder extends
    * @return The fresh.
    */
   boolean getFresh();
+
+  /**
+   * <pre>
+   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account it comes back on: "" keeps the agent's own (a limit on its account that moved it to another).
+   * </pre>
+   *
+   * <code>string account = 10 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
 }

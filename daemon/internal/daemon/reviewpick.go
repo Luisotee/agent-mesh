@@ -119,7 +119,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if len(chain) == 0 {
 		return "", false
 	}
-	return d.firstFreeJob(r, kind, effort, chain, true, job), false
+	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false
 }
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
@@ -209,10 +209,10 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 		return reviewerPick{}, lineOf(err.Error())
 	}
 	now := d.now()
-	if until, _, err := d.modelHoldFor(r, kind, model, now); err == nil && !until.IsZero() {
+	if until, err := d.anyAccountFree(r, kind, model, now); err == nil && !until.IsZero() {
 		cheap := d.goCheapModel(r)
 		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
-			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
+			if gu, gerr := d.anyAccountFree(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
 				if d.goModelAtReserveCached(cheap, lim, true) == nil {
 					p := newPick(opencode.Kind, cheap, true)

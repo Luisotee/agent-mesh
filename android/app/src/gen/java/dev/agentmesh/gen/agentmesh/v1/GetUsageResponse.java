@@ -25,6 +25,7 @@ public  final class GetUsageResponse extends
     freeLimits_ = emptyProtobufList();
     goSource_ = "";
     holds_ = emptyProtobufList();
+    accounts_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -1468,6 +1469,155 @@ public  final class GetUsageResponse extends
   private void removeHolds(int index) {
     ensureHoldsIsMutable();
     holds_.remove(index);
+  }
+
+  public static final int ACCOUNTS_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AccountUsage> accounts_;
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.AccountUsage> getAccountsList() {
+    return accounts_;
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.AccountUsageOrBuilder> 
+      getAccountsOrBuilderList() {
+    return accounts_;
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public int getAccountsCount() {
+    return accounts_.size();
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AccountUsage getAccounts(int index) {
+    return accounts_.get(index);
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.AccountUsageOrBuilder getAccountsOrBuilder(
+      int index) {
+    return accounts_.get(index);
+  }
+  private void ensureAccountsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AccountUsage> tmp = accounts_;
+    if (!tmp.isModifiable()) {
+      accounts_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void setAccounts(
+      int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void addAccounts(dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.add(value);
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void addAccounts(
+      int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void addAllAccounts(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AccountUsage> values) {
+    ensureAccountsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, accounts_);
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void clearAccounts() {
+    accounts_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The default account's usage fields above, then each other account's own reading: one entry per account that has
+   * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+   */
+  private void removeAccounts(int index) {
+    ensureAccountsIsMutable();
+    accounts_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -3094,6 +3244,168 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.AccountUsage> getAccountsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAccountsList());
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public int getAccountsCount() {
+      return instance.getAccountsCount();
+    }/**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AccountUsage getAccounts(int index) {
+      return instance.getAccounts(index);
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder setAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+      copyOnWrite();
+      instance.setAccounts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder setAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAccounts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+      copyOnWrite();
+      instance.addAccounts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage value) {
+      copyOnWrite();
+      instance.addAccounts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        dev.agentmesh.gen.agentmesh.v1.AccountUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccounts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.AccountUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccounts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder addAllAccounts(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AccountUsage> values) {
+      copyOnWrite();
+      instance.addAllAccounts(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder clearAccounts() {
+      copyOnWrite();
+      instance.clearAccounts();
+      return this;
+    }
+    /**
+     * <pre>
+     * The default account's usage fields above, then each other account's own reading: one entry per account that has
+     * a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
+     */
+    public Builder removeAccounts(int index) {
+      copyOnWrite();
+      instance.removeAccounts(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -3135,12 +3447,14 @@ public  final class GetUsageResponse extends
             "goSource_",
             "holds_",
             dev.agentmesh.gen.agentmesh.v1.ModelHold.class,
+            "accounts_",
+            dev.agentmesh.gen.agentmesh.v1.AccountUsage.class,
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\b\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\t\u0000\u0001\u1009\u0000\u0002" +
               "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
               "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
-              "\u0208\u0012\u001b";
+              "\u0208\u0012\u001b\u0013\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

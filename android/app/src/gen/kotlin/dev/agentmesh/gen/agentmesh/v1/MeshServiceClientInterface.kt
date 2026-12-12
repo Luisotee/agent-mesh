@@ -528,6 +528,41 @@ public interface MeshServiceClientInterface {
   public suspend fun getUsage(request: GetUsageRequest, headers: Headers = emptyMap()): ResponseMessage<GetUsageResponse>
 
   /**
+   *  The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
+   *  first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+   */
+  public suspend fun listAccounts(request: ListAccountsRequest, headers: Headers = emptyMap()): ResponseMessage<ListAccountsResponse>
+
+  /**
+   *  Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
+   *  a root; the setup and browser agents add accounts this way.
+   */
+  public suspend fun addAccount(request: AddAccountRequest, headers: Headers = emptyMap()): ResponseMessage<AddAccountResponse>
+
+  /**
+   *  Rename an account, move it in the pick order, or mark it paid or free.
+   */
+  public suspend fun updateAccount(request: UpdateAccountRequest, headers: Headers = emptyMap()): ResponseMessage<UpdateAccountResponse>
+
+  /**
+   *  Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
+   *  The implicit default account cannot be removed.
+   */
+  public suspend fun removeAccount(request: RemoveAccountRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveAccountResponse>
+
+  /**
+   *  Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
+   *  `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
+   */
+  public suspend fun loginAccount(request: LoginAccountRequest, headers: Headers = emptyMap()): ResponseMessage<LoginAccountResponse>
+
+  /**
+   *  Store an account's API key, read from stdin (`&#64;-`) and never returned. The daemon checks it before saving it when
+   *  the provider has a check, and refuses a key that fails.
+   */
+  public suspend fun setAccountKey(request: SetAccountKeyRequest, headers: Headers = emptyMap()): ResponseMessage<SetAccountKeyResponse>
+
+  /**
    *  What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
    *  caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
    *  size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
@@ -551,6 +586,11 @@ public interface MeshServiceClientInterface {
    *  its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
    */
   public suspend fun clearModelHold(request: ClearModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<ClearModelHoldResponse>
+
+  /**
+   *  Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+   */
+  public suspend fun setModelHold(request: SetModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<SetModelHoldResponse>
 
   /**
    *  Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.

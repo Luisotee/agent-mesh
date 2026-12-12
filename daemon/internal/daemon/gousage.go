@@ -276,7 +276,7 @@ func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
 			until = d.now().Add(d.holdTime(d.store.Read(ctx)))
 		} else {
 			err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-				return tx.DeleteModelLimit(opencode.Kind, goGroup)
+				return tx.DeleteModelLimit(opencode.Kind, "", goGroup)
 			})
 			if err != nil && ctx.Err() == nil {
 				d.log.Warn("clearing the OpenCode Go lockout", "err", err)
@@ -285,7 +285,7 @@ func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
 		}
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		return tx.PutModelLimit(opencode.Kind, goGroup, until)
+		return tx.PutModelLimit(opencode.Kind, "", goGroup, until)
 	})
 	if err != nil && ctx.Err() == nil {
 		d.log.Warn("recording the OpenCode Go lockout", "err", err)

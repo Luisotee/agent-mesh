@@ -37,6 +37,7 @@ public  final class SpawnAgentRequest extends
     askerRole_ = "";
     risk_ = "";
     job_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -2070,6 +2071,83 @@ public  final class SpawnAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     job_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 31;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+   * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+   * pick may still pass it at a limit.
+   * </pre>
+   *
+   * <code>string account = 31 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
 
   }
 
@@ -4266,6 +4344,85 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+     * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+     * pick may still pass it at a limit.
+     * </pre>
+     *
+     * <code>string account = 31 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+     * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+     * pick may still pass it at a limit.
+     * </pre>
+     *
+     * <code>string account = 31 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+     * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+     * pick may still pass it at a limit.
+     * </pre>
+     *
+     * <code>string account = 31 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+     * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+     * pick may still pass it at a limit.
+     * </pre>
+     *
+     * <code>string account = 31 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+     * never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+     * pick may still pass it at a limit.
+     * </pre>
+     *
+     * <code>string account = 31 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -4313,13 +4470,15 @@ public  final class SpawnAgentRequest extends
             "risk_",
             "ui_",
             "job_",
+            "account_",
           };
           java.lang.String info =
-              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001f\u0000\u0001\u0001\u001f\u001f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
               "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u0007\u001e\u0208";
+              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u0007\u001e\u0208\u001f" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

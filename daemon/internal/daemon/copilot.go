@@ -262,7 +262,7 @@ func (d *Daemon) liftCopilotHolds(ctx context.Context, promptAt time.Time, model
 	}
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		for _, h := range stale {
-			if err := tx.DeleteModelLimit(h.Kind, h.Model); err != nil {
+			if err := tx.DeleteModelLimit(h.Kind, h.Account, h.Model); err != nil {
 				return err
 			}
 		}

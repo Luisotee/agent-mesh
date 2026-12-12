@@ -43,18 +43,26 @@ func holdGroup(model string) string {
 	return ""
 }
 
-// modelHoldFor is a model's active hold as that model sees it: a model free on its plan (planFree) is outside its
-// plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or its provider
-// group; any other model also sees those.
-func (d *Daemon) modelHoldFor(r store.Reader, kind, model string, now time.Time) (time.Time, bool, error) {
+// modelHoldFor is a model's active hold as that model sees it on one account: a model free on its plan (planFree)
+// is outside its plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or
+// its provider group; any other model also sees those.
+func (d *Daemon) modelHoldFor(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
 	if d.planFree(kind, model) {
-		return r.ModelHoldExact(kind, model, now)
+		return r.ModelHoldExact(kind, account, model, now)
 	}
-	return r.ModelHold(kind, model, now)
+	return r.ModelHold(kind, account, model, now)
 }
 
 // modelHoldLine is the line `mesh usage` shows for an active hold.
 func modelHoldLine(l store.ModelLimit) string {
+	line := modelHoldText(l)
+	if l.Account != "" {
+		return fmt.Sprintf("%s (account %s)", line, l.Account)
+	}
+	return line
+}
+
+func modelHoldText(l store.ModelLimit) string {
 	until := l.Until.UTC().Format(time.RFC3339)
 	switch {
 	case l.Kind == opencode.Kind && l.Model == goGroup:
@@ -79,7 +87,8 @@ func activeModelHolds(r store.Reader, now time.Time) ([]*v1.ModelHold, error) {
 	var out []*v1.ModelHold
 	for _, l := range limits {
 		if l.Until.After(now) {
-			out = append(out, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+			out = append(out, &v1.ModelHold{Kind: l.Kind, Account: l.Account, Model: l.Model,
+				Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
 		}
 	}
 	return out, nil
@@ -139,7 +148,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if (rl.AllModels || model == "") && !d.planFree(a.Kind, a.Model) {
 		model = holdAll
 	}
-	if err := tx.PutModelLimit(a.Kind, model, until); err != nil {
+	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
 		return err
 	}
 	// An OpenCode free model's daily cap is worth showing: record the hit, and count the tokens the model spent
@@ -220,7 +229,7 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 	if group {
 		model = goGroup
 	}
-	if err := tx.PutModelLimit(opencode.Kind, model, until); err != nil {
+	if err := tx.PutModelLimit(opencode.Kind, a.Account, model, until); err != nil {
 		return err
 	}
 	if group {
@@ -239,6 +248,11 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 		return nil, invalid("kind is required")
 	}
 	model := strings.TrimSpace(m.Model)
+	account := strings.TrimSpace(m.Account)
+	if account == "default" {
+		account = ""
+	}
+	onlyAccount := account != "" // "" here means every account: `--account default` names the default one
 	out := &v1.ClearModelHoldResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceClearModelHoldProcedure, out, func(tx *store.Tx) error {
 		now := d.nowTime()
@@ -248,25 +262,26 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 			return err
 		}
 		targets := map[string]bool{}
-		if model == "" {
-			for _, l := range limits {
-				targets[l.Model] = true
-			}
-		} else {
-			targets[model] = true
-			if g := holdGroup(model); g != "" {
-				targets[g] = true
-			}
-		}
+		group := holdGroup(model)
 		for _, l := range limits {
-			if !targets[l.Model] {
+			if onlyAccount && l.Account != account {
 				continue
 			}
-			if err := tx.DeleteModelLimit(l.Kind, l.Model); err != nil {
+			if model != "" && l.Model != model && (group == "" || l.Model != group) {
+				continue
+			}
+			targets[l.Account+"\x00"+l.Model] = true
+		}
+		for _, l := range limits {
+			if !targets[l.Account+"\x00"+l.Model] {
+				continue
+			}
+			if err := tx.DeleteModelLimit(l.Kind, l.Account, l.Model); err != nil {
 				return err
 			}
 			if l.Until.After(now) {
-				out.Released = append(out.Released, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+				out.Released = append(out.Released, &v1.ModelHold{Kind: l.Kind, Account: l.Account, Model: l.Model,
+					Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
 			}
 		}
 		out.Holds, err = activeModelHolds(tx.Reader, now)
@@ -278,12 +293,115 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 	return connect.NewResponse(out), nil
 }
 
-// firstFreeJob is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with
-// every one held or spent, the one freed first (or with the most quota left). Returns "" when no launchable
-// model is in `chain` (never the literal unexpanded `free` family). For a `models.efforts` job, a model whose entry is `skip` is passed
-// over when another model of the chain is not (never locking anyone out: a chain of only skipped models
-// still walks), and agy's reserve is checked at the effort the model would run at for this job.
-func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []string, reviewer bool, job string) string {
+// pickOn is a model and the account it runs on ("" is the CLI's implicit default account, the user's own login).
+type pickOn struct{ Model, Account string }
+
+// accountIDs is the order a CLI's accounts are tried: the user's own login (the default account, "") first, then
+// the added accounts in their position order. A pinned account is the only one tried.
+func (d *Daemon) accountIDs(r store.Reader, kind, pin string) []string {
+	if pin != "" {
+		return []string{pin}
+	}
+	ids := []string{""}
+	accounts, err := r.ListAccounts(kind)
+	if err != nil {
+		return ids
+	}
+	for _, a := range accounts {
+		ids = append(ids, a.ID)
+	}
+	return ids
+}
+
+// accountsAfter is the accounts tried after `account` in the pick order, ending with all of them when the account
+// is not in it (an account removed meanwhile): the full order.
+func (d *Daemon) accountsAfter(r store.Reader, kind, account string) []string {
+	all := d.accountIDs(r, kind, "")
+	for i, id := range all {
+		if id == account {
+			return all[i+1:]
+		}
+	}
+	return all
+}
+
+// settingOn reads a boolean setting, falling back to `def` when it is missing or holds another type.
+func (d *Daemon) settingOn(r store.Reader, key string, def bool) bool {
+	v, err := d.Setting(r, key)
+	if err != nil {
+		return def
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return def
+	}
+	return b
+}
+
+// accountName is an account's name for the user, its id when it has none, "" for the default account.
+func accountName(r store.Reader, kind, id string) string {
+	if id == "" {
+		return ""
+	}
+	a, err := r.GetAccount(kind, id)
+	if err != nil || a.Name == "" {
+		return id
+	}
+	return a.Name
+}
+
+// accountRotates reports whether a model may be moved *to* this account (it is not the agent's own, or the first of
+// a new pick) with `accounts.rotate_free` off (the default): a free account, or a model free on its plan, is never
+// one of those, because opening extra free accounts to get around a free tier's cap can break a provider's terms. A
+// paid account for a paid model always may. An agy account never rotates automatically unless `accounts.rotate.agy`
+// is on (Google may suspend accounts a tool switches by itself).
+func (d *Daemon) accountRotates(r store.Reader, kind, id, model string) bool {
+	if id == "" {
+		return true
+	}
+	if kind == agy.Kind && !d.settingOn(r, "accounts.rotate.agy", false) {
+		return false
+	}
+	if d.settingOn(r, "accounts.rotate_free", false) {
+		return true
+	}
+	if d.planFree(kind, model) {
+		return false
+	}
+	accounts, err := r.ListAccounts(kind)
+	if err != nil {
+		return false
+	}
+	for _, a := range accounts {
+		if a.ID == id {
+			return a.Paid
+		}
+	}
+	return false
+}
+
+// accountTryOrder is the accounts a model is tried on when it is picked anew: every account in order, minus the ones
+// the rotation gates keep out after the first.
+func (d *Daemon) accountTryOrder(r store.Reader, kind, model, pin string) []string {
+	ids := d.accountIDs(r, kind, pin)
+	out := ids[:0:0]
+	for i, id := range ids {
+		if i > 0 && !d.accountRotates(r, kind, id, model) {
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
+// firstFreeJob is the first (model, account) of a chain with quota left (not held in SQLite on that account and not
+// under agy's reserve); with every pair held or spent, the one freed first (or with the most quota left). Each chain
+// entry tries that CLI's accounts in their order (fill-first), and only then moves down the chain. Returns an empty
+// model when no launchable model is in `chain` (never the literal unexpanded `free` family). For a `models.efforts`
+// job, a model whose entry is `skip` is passed over when another model of the chain is not (never locking anyone
+// out: a chain of only skipped models still walks), and agy's reserve is checked at the effort the model would run
+// at for this job. A non-empty `pin` stays on that account.
+func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []string, reviewer bool, job, pin string) pickOn {
 	if job != "" {
 		var kept []string
 		for _, m := range chain {
@@ -297,11 +415,11 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 	}
 	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
 	now := d.nowTime()
-	var best string
+	var best pickOn
 	var bestAt time.Time
 	var agySpent *struct {
-		left  int
-		model string
+		left int
+		p    pickOn
 	}
 	lim := d.reserveLimits(r, kind)
 	for _, m := range chain {
@@ -318,72 +436,76 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 				}
 			}
 			glim := d.reserveLimits(r, opencode.Kind)
-			until, _, err := d.goEntryHold(r, kind, m, now)
+			for _, account := range d.accountTryOrder(r, kind, m, pin) {
+				until, _, err := d.goEntryHold(r, kind, account, m, now)
+				if err != nil {
+					continue
+				}
+				if until.IsZero() {
+					if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
+						continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
+					}
+					return pickOn{m, account}
+				}
+				if best.Model == "" || until.Before(bestAt) {
+					best, bestAt = pickOn{m, account}, until
+				}
+			}
+			continue
+		}
+		for _, account := range d.accountTryOrder(r, kind, m, pin) {
+			until, _, err := d.modelHoldFor(r, kind, account, m, now)
 			if err != nil {
 				continue
 			}
 			if until.IsZero() {
-				if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
-					continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
-				}
-				return m
-			}
-			if best == "" || until.Before(bestAt) {
-				best, bestAt = m, until
-			}
-			continue
-		}
-		until, _, err := d.modelHoldFor(r, kind, m, now)
-		if err != nil {
-			continue
-		}
-		if until.IsZero() {
-			if kind == "agy" && !lim.off() {
-				eff := effort
-				if job != "" {
-					eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
-				}
-				if hit := d.agyModelAtReserveCached(m, eff, lim, reviewer); hit != nil {
-					if agySpent == nil || hit.left > agySpent.left {
-						agySpent = &struct {
-							left  int
-							model string
-						}{hit.left, m}
+				if kind == "agy" && !lim.off() {
+					eff := effort
+					if job != "" {
+						eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
 					}
-					continue
+					if hit := d.agyModelAtReserveCached(m, eff, lim, reviewer); hit != nil {
+						if agySpent == nil || hit.left > agySpent.left {
+							agySpent = &struct {
+								left int
+								p    pickOn
+							}{hit.left, pickOn{m, account}}
+						}
+						continue
+					}
 				}
+				return pickOn{m, account}
 			}
-			return m
-		}
-		if best == "" || until.Before(bestAt) {
-			best, bestAt = m, until
+			if best.Model == "" || until.Before(bestAt) {
+				best, bestAt = pickOn{m, account}, until
+			}
 		}
 	}
 	if agySpent != nil {
-		return agySpent.model
+		return agySpent.p
 	}
 	return best
 }
 
-// goEntryHold is the end of the latest hold that stops a Go chain entry: the Go lockout on (opencode, goGroup), which
-// every Go model shares, a plain 429's hold on the model itself, and, for a Claude worker, a canary hold on
-// (claude, <model>). A hold on the Claude plan does not stop it.
-func (d *Daemon) goEntryHold(r store.Reader, kind, model string, now time.Time) (time.Time, bool, error) {
+// goEntryHold is the end of the latest hold that stops a Go chain entry on one account: the Go lockout on
+// (opencode, goGroup), which every Go model shares, a plain 429's hold on the model itself, and, for a Claude
+// worker, a canary hold on (claude, <model>). A hold on the Claude plan does not stop it.
+func (d *Daemon) goEntryHold(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
 	if kind != claude.Kind {
-		return d.modelHoldFor(r, kind, model, now)
+		return d.modelHoldFor(r, kind, account, model, now)
 	}
 	// A Go model free on its plan is outside Go's shared allowance, so the group lockout does not stop it.
 	var until time.Time
 	known := false
 	if !d.planFree(kind, model) {
 		var err error
-		until, known, err = r.ModelHoldExact(opencode.Kind, goGroup, now)
+		until, known, err = r.ModelHoldExact(opencode.Kind, account, goGroup, now)
 		if err != nil {
 			return time.Time{}, false, err
 		}
 	}
 	for _, key := range [][2]string{{opencode.Kind, model}, {claude.Kind, model}} {
-		u, k, err := r.ModelHoldExact(key[0], key[1], now)
+		u, k, err := r.ModelHoldExact(key[0], account, key[1], now)
 		if err != nil {
 			return time.Time{}, false, err
 		}
@@ -395,97 +517,161 @@ func (d *Daemon) goEntryHold(r store.Reader, kind, model string, now time.Time) 
 	return until, known, nil
 }
 
-// limitHolds is the active hold that decides what a limited agent does next, and the account-wide hold of its kind:
-// a Go model is stopped by the Go lockout, its own 429 and a canary hold, never by a Claude hold, and has no separate
-// account-wide entry because the group covers every Go model.
+// limitHolds is the active hold that decides what a limited agent does next, and the account-wide hold of its
+// account: a Go model is stopped by the Go lockout, its own 429 and a canary hold, never by a Claude hold, and has
+// no separate account-wide entry because the group covers every Go model.
 func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, allHeld time.Time, known bool, err error) {
 	if goModel(a.Kind, a.Model) {
-		held, known, err = d.goEntryHold(r, a.Kind, a.Model, now)
+		held, known, err = d.goEntryHold(r, a.Kind, a.Account, a.Model, now)
 		return
 	}
 	if d.planFree(a.Kind, a.Model) {
 		// A model free on its plan is outside the plan's shared allowance: only its own hold stops it, and there
 		// is no account-wide hold for it.
-		held, known, err = r.ModelHoldExact(a.Kind, a.Model, now)
+		held, known, err = r.ModelHoldExact(a.Kind, a.Account, a.Model, now)
 		return
 	}
-	if held, known, err = r.ModelHold(a.Kind, a.Model, now); err != nil {
+	if held, known, err = r.ModelHold(a.Kind, a.Account, a.Model, now); err != nil {
 		return
 	}
-	allHeld, _, err = r.ModelHold(a.Kind, holdAll, now)
+	allHeld, _, err = r.ModelHold(a.Kind, a.Account, holdAll, now)
 	return
 }
 
-// soonestHold returns the earliest active hold expiry among models in `chain`, or zero if none are held.
-func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string) time.Time {
+// anyAccountFree is whether one account of a CLI has this model (or holdAll) free now: the "can this CLI run this
+// model" checks use it, because a hold on one account never stops the model on another. It returns the earliest
+// time the model would be free on its first account (zero when one has it free now).
+func (d *Daemon) anyAccountFree(r store.Reader, kind, model string, now time.Time) (time.Time, error) {
+	var soonest time.Time
+	for _, account := range d.accountIDs(r, kind, "") {
+		until, _, err := d.modelHoldFor(r, kind, account, model, now)
+		if err != nil {
+			return soonest, err
+		}
+		if until.IsZero() {
+			return time.Time{}, nil
+		}
+		if soonest.IsZero() || until.Before(soonest) {
+			soonest = until
+		}
+	}
+	return soonest, nil
+}
+
+// soonestHold returns the earliest active hold expiry among models in `chain` on any of the CLI's accounts (or only
+// `pin`'s), or zero if none are held.
+func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string, pin string) time.Time {
 	now := d.now()
 	var soonest time.Time
-	for _, m := range chain {
-		until, _, err := d.modelHoldFor(r, kind, m, now)
-		if goModel(kind, m) {
-			until, _, err = d.goEntryHold(r, kind, m, now)
-		}
-		if err == nil && !until.IsZero() && (soonest.IsZero() || until.Before(soonest)) {
-			soonest = until
+	for _, account := range d.accountIDs(r, kind, pin) {
+		for _, m := range chain {
+			until, _, err := d.modelHoldFor(r, kind, account, m, now)
+			if goModel(kind, m) {
+				until, _, err = d.goEntryHold(r, kind, account, m, now)
+			}
+			if err == nil && !until.IsZero() && (soonest.IsZero() || until.Before(soonest)) {
+				soonest = until
+			}
 		}
 	}
 	return soonest
 }
 
-// nextFreeJob is the first model after position i of a chain with quota left (not held and not under agy's
-// reserve), or "". For a `models.efforts` job, models after i whose entry for the job is `skip` are
-// passed over when another is not, and agy's reserve is checked at each model's mapped effort.
-func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job string) string {
+// nextFreeJob is the first (model, account) with quota left after the current pair: the same model on the next
+// account of the chain's entry first, then the following models across every account. `i` is the current model's
+// position in `chain` (-1 when it is not in it) and `account` the account it runs on. Returns an empty model when
+// nothing is free. For a `models.efforts` job, models after i whose entry for the job is `skip` are passed over when
+// another is not, and agy's reserve is checked at each model's mapped effort. A non-empty `pin` stays on that
+// account.
+func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string) pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
-	rest := chain[i+1:]
+	// rest is the models to walk, each with the accounts to try: the current model's remaining accounts, then every
+	// account of every later model.
+	type entry struct {
+		model    string
+		accounts []string
+	}
+	// `accounts.switch` off keeps a limited agent on its own login: only another model is offered.
+	switchOn := pin == "" && d.settingOn(r, "accounts.switch", true)
+	var rest []entry
+	if i >= 0 && i < len(chain) {
+		if after := d.accountsAfter(r, kind, account); len(after) > 0 {
+			kept := make([]string, 0, len(after))
+			for _, id := range after {
+				if switchOn && d.accountRotates(r, kind, id, chain[i]) {
+					kept = append(kept, id)
+				}
+			}
+			if len(kept) > 0 {
+				rest = append(rest, entry{chain[i], kept})
+			}
+		}
+	}
+	later := chain[i+1:]
 	if job != "" {
 		var kept []string
-		for _, m := range rest {
+		for _, m := range later {
 			if !d.skipForJob(r, kind, m, job) {
 				kept = append(kept, m)
 			}
 		}
 		if len(kept) > 0 {
-			rest = kept
+			later = kept
 		}
 	}
-	for _, m := range rest {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
+	for _, m := range later {
+		var all []string
+		if pin != "" {
+			all = []string{pin}
+		} else if switchOn {
+			all = d.accountTryOrder(r, kind, m, "")
+		} else {
+			all = []string{account}
+		}
+		rest = append(rest, entry{m, all})
+	}
+	for _, e := range rest {
+		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) {
 			continue
 		}
-		if goModel(kind, m) {
+		if goModel(kind, e.model) {
 			if kind == claude.Kind {
 				if _, err := d.goKey(); err != nil {
 					continue // no key: the allowance can't be spent
 				}
 			}
 			glim := d.reserveLimits(r, opencode.Kind)
-			until, _, err := d.goEntryHold(r, kind, m, now)
+			for _, acct := range e.accounts {
+				until, _, err := d.goEntryHold(r, kind, acct, e.model, now)
+				if err != nil || !until.IsZero() {
+					continue
+				}
+				if !glim.off() && d.goModelAtReserveCached(e.model, glim, reviewer) != nil {
+					continue
+				}
+				return pickOn{e.model, acct}
+			}
+			continue
+		}
+		for _, acct := range e.accounts {
+			until, _, err := d.modelHoldFor(r, kind, acct, e.model, now)
 			if err != nil || !until.IsZero() {
 				continue
 			}
-			if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
-				continue
+			if kind == "agy" && !lim.off() {
+				eff := effort
+				if job != "" {
+					eff = d.effortForModel(context.Background(), r, kind, e.model, job, effort)
+				}
+				if d.agyModelAtReserveCached(e.model, eff, lim, reviewer) != nil {
+					continue
+				}
 			}
-			return m
+			return pickOn{e.model, acct}
 		}
-		until, _, err := d.modelHoldFor(r, kind, m, now)
-		if err != nil || !until.IsZero() {
-			continue
-		}
-		if kind == "agy" && !lim.off() {
-			eff := effort
-			if job != "" {
-				eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
-			}
-			if d.agyModelAtReserveCached(m, eff, lim, reviewer) != nil {
-				continue
-			}
-		}
-		return m
 	}
-	return ""
+	return pickOn{}
 }
 
 // limitsAuto is the `limits.auto` policy: "off", "continue" or "switch"; anything else counts as off.
@@ -616,7 +802,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			if goModel(a.Kind, a.Model) {
 				kind = opencode.Kind
 			}
-			if err := tx.PutModelLimit(kind, model, now.Add(d.holdTime(tx.Reader))); err != nil {
+			if err := tx.PutModelLimit(kind, a.Account, model, now.Add(d.holdTime(tx.Reader))); err != nil {
 				return err
 			}
 			held, allHeld, _, err = d.limitHolds(tx.Reader, a, now)
@@ -627,25 +813,49 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		model, effort, deny := target(a)
 		var body, why string
 		switch {
-		case auto == "switch" && !held.IsZero() && allHeld.IsZero():
-			// The limit is the model's own: the next model of the chain that has quota left.
+		case auto == "switch" && !held.IsZero():
+			// The limit is on the model, or on the account's whole allowance: the same model on the next account
+			// that has quota left, then the next model of the chain.
 			next, skipped, err := d.nextOnChain(tx.Reader, a, model, effort)
 			if err != nil {
 				return err
 			}
-			if next == "" { // no chain, or nothing free after it: wait for the reset
+			if next.Model == "" { // no chain, or nothing free after it: wait for the reset
 				reason := "no other model to move to"
 				if len(skipped) > 0 {
 					reason = "every other model is refused by `models.avoid`/`models.training`: " + strings.Join(skipped, "; ")
 				}
-				settled, err = d.settleLimitedMember(tx, a, held, reason, false)
+				until := held
+				if allHeld.After(until) {
+					until = allHeld
+				}
+				settled, err = d.settleLimitedMember(tx, a, until, reason, false)
 				return err
 			}
 			why = "quota"
-			body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
-				"conversation. Continue exactly where you stopped.", model, next)
-			model = next
-			effort = d.effortForModel(ctx, tx.Reader, a.Kind, next, a.Job, effort)
+			if next.Account != a.Account {
+				acct := next.Account
+				if name := accountName(tx.Reader, a.Kind, acct); name != "" {
+					acct = name
+				}
+				if next.Model == model {
+					body = fmt.Sprintf("Your account (%s) hit its usage limit; you are now on the same model, %s, "+
+						"on account %s, in the same conversation. Continue exactly where you stopped.", a.Model, next.Model, acct)
+				} else {
+					body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s on account %s, "+
+						"in the same conversation. Continue exactly where you stopped.", model, next.Model, acct)
+				}
+			} else if next.Model == model {
+				// Same model, same account: nothing to move to (defensive; next is never the current pair).
+				settled, err = d.settleLimitedMember(tx, a, held, "no other model to move to", false)
+				return err
+			} else {
+				body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
+					"conversation. Continue exactly where you stopped.", model, next.Model)
+			}
+			a.Account = next.Account
+			model = next.Model
+			effort = d.effortForModel(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort)
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
@@ -745,11 +955,17 @@ func limitDetail(a *v1.Agent) string {
 	return "usage limit"
 }
 
-// nextOnChain is the model after the agent's own on its phase tier's chain that has quota left, "" when there is
-// none, and an error only for a store failure; an agent on a named model has no chain. The models the acceptance
-// rules refused come back too when they emptied the chain (not when kept models were merely held), so a
-// chain they emptied settles with the reason, not a generic line.
-func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, []string, error) {
+// nextOnChain is the (model, account) after the agent's own on its phase tier's chain that has quota left: the same
+// model on the next account first, then the next models. An empty model when there is none, and an error only for a
+// store failure; an agent on a named model has no chain. The models the acceptance rules refused come back too when
+// they emptied the chain (not when kept models were merely held), so a chain they emptied settles with the reason,
+// not a generic line.
+func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (pickOn, []string, error) {
+	// A pinned agent stays on its account: only another model is offered, never another login.
+	pin := ""
+	if a.AccountPinned {
+		pin = a.Account
+	}
 	tier := phaseRoute(a)
 	if tier == "" {
 		// A role-path asker or researcher (no tier: `roles.asker.*`, `roles.understand.*` or `roles.researcher.*`)
@@ -757,7 +973,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		// Go model), then agy, then Claude on a fresh ask. A reviewer and a worker always have a tier; a named-model
 		// asker has no chain.
 		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER {
-			return "", nil, nil
+			return pickOn{}, nil, nil
 		}
 		role := a.AskerRole
 		if role == "" {
@@ -768,7 +984,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
 		if serr != nil || len(chain) == 0 {
-			return "", nil, nil
+			return pickOn{}, nil, nil
 		}
 		chain = d.expandChain(a.Kind, chain)
 		chain, skipped := d.filterChain(r, a.Kind, chain)
@@ -779,12 +995,12 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if off := d.freeOffAgent(r, a); off != "" {
 			kept, derr := d.dropFree(a.Repo, off, chain)
 			if derr != nil {
-				return "", nil, nil
+				return pickOn{}, nil, nil
 			}
 			chain = kept
 		}
 		if len(chain) == 0 {
-			return "", refused, nil
+			return pickOn{}, refused, nil
 		}
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
@@ -793,13 +1009,13 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if i < 0 {
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
-			return "", nil, nil
+			return pickOn{}, nil, nil
 		}
-		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job), nil, nil
+		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {
-		return "", nil, nil // a tier the settings no longer have: nothing to walk
+		return pickOn{}, nil, nil // a tier the settings no longer have: nothing to walk
 	}
 	chain = d.expandChain(a.Kind, chain)
 	if isReviewer(a) && a.Kind == opencode.Kind {
@@ -818,12 +1034,12 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	if off := d.freeOffAgent(r, a); off != "" {
 		kept, err := d.dropFree(a.Repo, off, chain)
 		if err != nil {
-			return "", nil, nil
+			return pickOn{}, nil, nil
 		}
 		chain = kept
 	}
 	if len(chain) == 0 {
-		return "", refused, nil
+		return pickOn{}, refused, nil
 	}
 	if effort == "" {
 		effort = tierEffort
@@ -831,11 +1047,11 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	i := index(chain, model)
 	if i < 0 {
 		if a.Kind == opencode.Kind && len(chain) > 0 {
-			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job), nil, nil
+			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
 		}
-		return "", nil, nil
+		return pickOn{}, nil, nil
 	}
-	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job), nil, nil
+	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
 }
 
 // isReviewer reports whether an agent is a PR reviewer: the one sort of work a model at its reviews-only line

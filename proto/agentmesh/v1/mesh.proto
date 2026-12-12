@@ -1190,6 +1190,93 @@ service MeshService {
     };
   }
 
+  // The accounts of each installed CLI, in pick order, with the implicit `default` account (the user's own login)
+  // first: the one that has no id and cannot be removed. Readable by every agent, so a setup agent can see them.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "accounts"
+      summary: "List each CLI's accounts, in pick order"
+    };
+  }
+
+  // Add an account of a CLI: a name, whether it is paid, and how it binds (a home login or an API key). A device or
+  // a root; the setup and browser agents add accounts this way.
+  rpc AddAccount(AddAccountRequest) returns (AddAccountResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "account-add"
+      summary: "Add an account of a CLI (a login home or an API key)"
+    };
+  }
+
+  // Rename an account, move it in the pick order, or mark it paid or free.
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "account-update"
+      summary: "Rename an account, move it, or mark it paid or free"
+    };
+  }
+
+  // Remove an account and its private dir. Refused while an agent is bound to it, naming the agents: move them first.
+  // The implicit default account cannot be removed.
+  rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "account-remove"
+      summary: "Remove an account (refused while an agent uses it)"
+    };
+  }
+
+  // Log an account's CLI in, in a daemon terminal the user or a browser agent drives: opens a terminal named
+  // `login-<cli>-<id>` and answers the first https URL its screen shows, so a browser agent can open it unseen.
+  rpc LoginAccount(LoginAccountRequest) returns (LoginAccountResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "account-login"
+      summary: "Log an account in, in a terminal (answers the login URL)"
+    };
+  }
+
+  // Store an account's API key, read from stdin (`@-`) and never returned. The daemon checks it before saving it when
+  // the provider has a check, and refuses a key that fails.
+  rpc SetAccountKey(SetAccountKeyRequest) returns (SetAccountKeyResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "account-key"
+      summary: "Store an account's API key from stdin (checked before saving)"
+    };
+  }
+
   // What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
   // caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
   // size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
@@ -1242,6 +1329,16 @@ service MeshService {
       write: true
       cli: "clear-hold"
       summary: "Lift a usage-limit hold now instead of at its reset"
+    };
+  }
+
+  // Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+  rpc SetModelHold(SetModelHoldRequest) returns (SetModelHoldResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "set-hold"
+      summary: "Set a usage-limit hold by hand (a CLI whose limit nothing detects)"
     };
   }
 
@@ -2892,6 +2989,10 @@ message SpawnAgentRequest {
   // review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
   // the plan phase and the tier.
   string job = 30;
+  // Pin the agent to one of its CLI's added accounts (`Account.id` or its name, `mesh accounts`): a pinned agent is
+  // never walked to another account at a limit. Empty, or `default`, is the user's own login, which is no pin: the
+  // pick may still pass it at a limit.
+  string account = 31;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -3786,6 +3887,10 @@ message SwitchAgentRequest {
   // hand-over. It may go with a tier, a model or an effort, as an approve does; not with a profile, `next` or
   // launch arguments. Without it, a model whose prefix names another CLI (`opencode/…`) moves the same way.
   string kind = 10;
+  // Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
+  // conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
+  // login, unpinned; empty keeps its account.
+  string account = 11;
 }
 
 message SwitchAgentResponse {
@@ -4226,6 +4331,106 @@ message GetUsageResponse {
   // Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
   // ClearModelHold.
   repeated ModelHold holds = 18;
+  // The default account's usage fields above, then each other account's own reading: one entry per account that has
+  // a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
+  repeated AccountUsage accounts = 19;
+}
+
+// AccountUsage is one account's usage reading, for the CLIs that have a meter (Claude, agy, OpenCode Go).
+message AccountUsage {
+  // The account's id ("" for the implicit default account, which the top-level fields also carry).
+  string account = 1;
+  string cli = 2;
+  string name = 3;
+  ClaudeUsage claude = 4;
+  repeated AgyUsageRow agy_rows = 5;
+  repeated GoUsageWindow go = 6;
+  repeated ModelHold holds = 7;
+}
+
+message ListAccountsRequest {}
+
+message ListAccountsResponse {
+  // Each installed CLI's accounts in pick order, the implicit default account first.
+  repeated Account accounts = 1;
+}
+
+message AddAccountRequest {
+  RequestMeta meta = 1;
+  // The CLI: "claude", "agy", "opencode", "copilot", "codex" or "cursor".
+  string cli = 2;
+  // The name the user gave it (used to make its id).
+  string name = 3;
+  // Whether the user marked it paid.
+  bool paid = 4;
+  // How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
+  // a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+  string method = 5;
+  // OpenCode only: the provider the key is for (`opencode-go`, `opencode`).
+  string provider = 6;
+}
+
+message AddAccountResponse {
+  Account account = 1;
+  // Where to make the key (OpenCode Go/Zen), for the browser agent that adds a key account; empty otherwise.
+  string key_url = 2;
+}
+
+message UpdateAccountRequest {
+  RequestMeta meta = 1;
+  // The CLI and the account (`Account.id`, "" for the implicit default account).
+  string cli = 2;
+  string id = 3;
+  // A new name; empty keeps it.
+  string name = 4;
+  // Where it goes in the pick order: 1 is first, 2 second; 0 keeps it where it is.
+  int32 position = 5;
+  // Whether it is free or paid; unspecified keeps it. A free account is not picked as the next account for a model
+  // unless `accounts.rotate_free` is on.
+  AccountPlan plan = 6;
+}
+
+message UpdateAccountResponse {
+  Account account = 1;
+}
+
+message RemoveAccountRequest {
+  RequestMeta meta = 1;
+  string cli = 2;
+  // The account to remove; "" (the implicit default account) is refused.
+  string id = 3;
+}
+
+message RemoveAccountResponse {
+  // The agents still bound to it, when it was refused: empty on success.
+  repeated Agent in_use = 1;
+}
+
+message LoginAccountRequest {
+  RequestMeta meta = 1;
+  string cli = 2;
+  string id = 3;
+}
+
+message LoginAccountResponse {
+  Account account = 1;
+  // The daemon terminal the login runs in; `mesh open` attaches to it.
+  string terminal_id = 2;
+  // The first https URL the login screen showed, for a browser agent to open without seeing the screen. Empty if it
+  // showed none yet.
+  string url = 3;
+}
+
+message SetAccountKeyRequest {
+  RequestMeta meta = 1;
+  string cli = 2;
+  string id = 3;
+  // The key, read from stdin (`mesh account-key <id> --key @-`) and never returned or echoed.
+  string key = 4;
+}
+
+message SetAccountKeyResponse {
+  Account account = 1;
 }
 
 // One of OpenCode Go's meter windows.
@@ -4291,6 +4496,8 @@ message ModelHold {
   google.protobuf.Timestamp until = 3;
   // The line `mesh usage` shows for it.
   string about = 4;
+  // The account of the kind the hold is on: an `Account.id`, or "" for the implicit `default` account.
+  string account = 5;
 }
 
 message ClearModelHoldRequest {
@@ -4299,12 +4506,36 @@ message ClearModelHoldRequest {
   string kind = 2;
   // The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
   string model = 3;
+  // The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
+  // hold on every account of the kind.
+  string account = 4;
 }
 
 message ClearModelHoldResponse {
   // The holds this call lifted, each as `mesh usage` showed it.
   repeated ModelHold released = 1;
   // The holds still active afterwards.
+  repeated ModelHold holds = 2;
+}
+
+// SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor).
+message SetModelHoldRequest {
+  RequestMeta meta = 1;
+  // The agent kind.
+  string kind = 2;
+  // The model (an id, a provider group or "*" for every model of the kind).
+  string model = 3;
+  // The account: an `Account.id`, or "" for the implicit `default` account.
+  string account = 4;
+  // When it is free again.
+  google.protobuf.Timestamp until = 5;
+  // Why, in one line, for `mesh usage`.
+  string why = 6;
+}
+
+message SetModelHoldResponse {
+  ModelHold hold = 1;
+  // The holds active afterwards.
   repeated ModelHold holds = 2;
 }
 

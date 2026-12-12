@@ -89,12 +89,25 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 	if ok, why := d.pickAllowed(r, kind, model); !ok {
 		return "refused by `models.avoid`/`models.training`: " + why
 	}
-	until, _, err := d.modelHoldFor(r, kind, model, now)
-	if goModel(kind, model) {
-		until, _, err = d.goEntryHold(r, kind, model, now)
+	// Any account with quota keeps a model standing: the caller picks the account later (firstFreeJob). Held on
+	// every account, it says the first time one of them frees it.
+	var heldUntil time.Time
+	for _, account := range d.accountIDs(r, kind, "") {
+		until, _, err := d.modelHoldFor(r, kind, account, model, now)
+		if goModel(kind, model) {
+			until, _, err = d.goEntryHold(r, kind, account, model, now)
+		}
+		if err != nil || until.IsZero() {
+			// Unknown, or free on this account: never claim a hold.
+			heldUntil = time.Time{}
+			break
+		}
+		if heldUntil.IsZero() || until.Before(heldUntil) {
+			heldUntil = until
+		}
 	}
-	if err == nil && !until.IsZero() {
-		return "held until " + until.Local().Format("15:04")
+	if !heldUntil.IsZero() {
+		return "held until " + heldUntil.Local().Format("15:04")
 	}
 	if kind == "agy" && !lim.off() {
 		if hit := d.agyModelAtReserveCached(model, effort, lim, false); hit != nil {

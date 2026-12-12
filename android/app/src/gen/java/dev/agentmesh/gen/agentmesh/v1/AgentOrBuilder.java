@@ -1229,4 +1229,37 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getJobBytes();
+
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account (subscription login) it is bound to: an `Account.id` of its CLI, or "" for the user's own login (the
+   * implicit `default` account). Set at spawn or by a model change, and kept across reopens and limit moves.
+   * </pre>
+   *
+   * <code>string account = 68 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
+
+  /**
+   * <pre>
+   * Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
+   * account at a limit, as a named model is never walked to another model.
+   * </pre>
+   *
+   * <code>bool account_pinned = 69 [json_name = "accountPinned"];</code>
+   * @return The accountPinned.
+   */
+  boolean getAccountPinned();
 }

@@ -1305,22 +1305,24 @@ func (t *Tx) DeleteSetting(key string) error {
 
 // ── model limits ──
 
-// ModelLimit is one held model (or "*" for every model of a kind) until a reset time.
+// ModelLimit is one held model (or "*" for every model of a kind) until a reset time. Account is the account the
+// hold was read on: "" is the CLI's own login (the implicit `default` account).
 type ModelLimit struct {
 	Kind      string
+	Account   string
 	Model     string
 	Until     time.Time
 	UpdatedAt time.Time
 }
 
-// PutModelLimit records or extends a usage-limit hold for (kind, model) until `until`.
-func (t *Tx) PutModelLimit(kind, model string, until time.Time) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limits (kind, model, until, updated_at)
-		VALUES (?, ?, ?, ?)
-		ON CONFLICT (kind, model) DO UPDATE SET
+// PutModelLimit records or extends a usage-limit hold for (kind, account, model) until `until`.
+func (t *Tx) PutModelLimit(kind, account, model string, until time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limits (kind, account, model, until, updated_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (kind, account, model) DO UPDATE SET
 			until = CASE WHEN excluded.until > model_limits.until THEN excluded.until ELSE model_limits.until END,
 			updated_at = excluded.updated_at`,
-		kind, model, nanos(until), nanos(t.now))
+		kind, account, model, nanos(until), nanos(t.now))
 	return err
 }
 
@@ -1378,9 +1380,9 @@ func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, e
 // before `readingAt`: a limit hit recorded since is newer than the reading and is left alone. An `until` that has
 // passed lifts the hold but keeps the row, so a limited agent reads "a hold is known, none is active" and resumes
 // (a missing row reads as a limit nothing recorded, and is held again). It reports whether the row changed.
-func (t *Tx) ReviseModelLimit(kind, model string, until, readingAt time.Time) (bool, error) {
-	res, err := t.tx.ExecContext(t.ctx, `UPDATE model_limits SET until = ? WHERE kind = ? AND model = ? AND updated_at < ?`,
-		nanos(until), kind, model, nanos(readingAt))
+func (t *Tx) ReviseModelLimit(kind, account, model string, until, readingAt time.Time) (bool, error) {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE model_limits SET until = ? WHERE kind = ? AND account = ? AND model = ? AND updated_at < ?`,
+		nanos(until), kind, account, model, nanos(readingAt))
 	if err != nil {
 		return false, err
 	}
@@ -1388,9 +1390,10 @@ func (t *Tx) ReviseModelLimit(kind, model string, until, readingAt time.Time) (b
 	return n > 0, err
 }
 
-// DeleteModelLimit removes the hold recorded for (kind, model): the CLI answered again, so the limit is over.
-func (t *Tx) DeleteModelLimit(kind, model string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limits WHERE kind = ? AND model = ?`, kind, model)
+// DeleteModelLimit removes the hold recorded for (kind, account, model): the CLI answered again, so the limit is over.
+func (t *Tx) DeleteModelLimit(kind, account, model string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limits WHERE kind = ? AND account = ? AND model = ?`,
+		kind, account, model)
 	return err
 }
 
@@ -1404,12 +1407,12 @@ func modelGroup(model string) string {
 	return ""
 }
 
-// ModelHold returns the latest active hold end (zero if none is after `now`) for (kind, model) counting a
+// ModelHold returns the latest active hold end (zero if none is after `now`) for (kind, account, model) counting a
 // kind-wide "*" hold and a hold on the model's provider group ("opencode-go/*"), and whether any hold record
 // (active or expired) exists for any of the keys.
-func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, known bool, err error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model IN (?, '*', ?)`,
-		kind, model, modelGroup(model))
+func (r Reader) ModelHold(kind, account, model string, now time.Time) (until time.Time, known bool, err error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND account = ? AND model IN (?, '*', ?)`,
+		kind, account, model, modelGroup(model))
 	if err != nil {
 		return time.Time{}, false, err
 	}
@@ -1428,11 +1431,12 @@ func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, k
 	return until, known, rows.Err()
 }
 
-// ModelHoldExact returns the latest active hold end for exactly (kind, model), zero if none, and whether any hold
-// record (active or expired) exists. It counts neither a kind-wide "*" hold nor the model's provider group: a Claude
-// agent on a Go model must not be stopped by a hold on the Claude plan, only by its own canary hold.
-func (r Reader) ModelHoldExact(kind, model string, now time.Time) (until time.Time, known bool, err error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model = ?`, kind, model)
+// ModelHoldExact returns the latest active hold end for exactly (kind, account, model), zero if none, and whether any
+// hold record (active or expired) exists. It counts neither a kind-wide "*" hold nor the model's provider group: a
+// Claude agent on a Go model must not be stopped by a hold on the Claude plan, only by its own canary hold.
+func (r Reader) ModelHoldExact(kind, account, model string, now time.Time) (until time.Time, known bool, err error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND account = ? AND model = ?`,
+		kind, account, model)
 	if err != nil {
 		return time.Time{}, false, err
 	}
@@ -1453,10 +1457,10 @@ func (r Reader) ModelHoldExact(kind, model string, now time.Time) (until time.Ti
 
 // ModelLimits returns all recorded holds for kind (or every kind when empty).
 func (r Reader) ModelLimits(kind string) ([]ModelLimit, error) {
-	query := `SELECT kind, model, until, updated_at FROM model_limits ORDER BY kind, model`
+	query := `SELECT kind, account, model, until, updated_at FROM model_limits ORDER BY kind, account, model`
 	var args []any
 	if kind != "" {
-		query = `SELECT kind, model, until, updated_at FROM model_limits WHERE kind = ? ORDER BY model`
+		query = `SELECT kind, account, model, until, updated_at FROM model_limits WHERE kind = ? ORDER BY account, model`
 		args = []any{kind}
 	}
 	rows, err := r.q.QueryContext(r.ctx, query, args...)
@@ -1468,7 +1472,7 @@ func (r Reader) ModelLimits(kind string) ([]ModelLimit, error) {
 	for rows.Next() {
 		var l ModelLimit
 		var u, upd int64
-		if err := rows.Scan(&l.Kind, &l.Model, &u, &upd); err != nil {
+		if err := rows.Scan(&l.Kind, &l.Account, &l.Model, &u, &upd); err != nil {
 			return nil, err
 		}
 		l.Until = time.Unix(0, u)

@@ -84,6 +84,13 @@ func (p Paths) AgentTemps() string { return filepath.Join(p.Dir, "tmp") }
 // AgentTemp is one agent's temp dir: TMPDIR, TEMP, TMP, GOTMPDIR and CLAUDE_CODE_TMPDIR at its launch.
 func (p Paths) AgentTemp(id string) string { return filepath.Join(p.AgentTemps(), id) }
 
+// Accounts holds the private dirs of the accounts added to each CLI, one per (cli, id): <state>/accounts/<cli>/<id>/.
+// Each holds that account's login or key (0600), so every agent's deny rules name the folder.
+func (p Paths) Accounts() string { return filepath.Join(p.Dir, "accounts") }
+
+// Account is one added account's dir: its environment's home or its key, made with the account.
+func (p Paths) Account(cli, id string) string { return filepath.Join(p.Accounts(), cli, id) }
+
 // PeerFences is where a registered peer's checkout keeps what its read-only fences set aside (`ro-fences.json` and
 // `quarantine/`): one record per checkout (key names it), as a checkout is shared by all its askers.
 func (p Paths) PeerFences(key string) string { return filepath.Join(p.Dir, "peer-fences", key) }
