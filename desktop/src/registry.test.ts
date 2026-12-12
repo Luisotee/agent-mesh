@@ -28,10 +28,10 @@ describe('the UI and the registry', () => {
   it('the code calls no host method outside that list', () => {
     const used = new Set<string>()
     for (const f of sources(path.resolve(import.meta.dirname))) {
-      for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:client|c)\.(\w+)\(/g)) used.add(m[1]!)
+      // `c.charCodeAt` in the web push code is a string character, not a host call; exempt only that file.
+      const push = f.endsWith(path.join('web', 'push.ts'))
+      for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:client|c)\.(\w+)\(/g)) if (push && m[1] === 'charCodeAt') continue; else used.add(m[1]!)
     }
-    // `c.charCodeAt` in the web push code is a string character, not a host call.
-    used.delete('charCodeAt')
     const known = new Set<string>(UI_ACTIONS)
     expect([...used].filter((u) => !known.has(u))).toEqual([])
     expect(used.size).toBeGreaterThan(0)

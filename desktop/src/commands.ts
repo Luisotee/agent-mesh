@@ -6,7 +6,7 @@ import { tiersOf } from './components/spawn-dialogs'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
 import { joinWaiting, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
-import { AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
 import { MAX_SIDE_PANES, cycleTab as nextTab } from './workspace'
@@ -338,10 +338,15 @@ function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, r
   if (a.adoptedPid === 0) cmds.push(act('Shut down', stopAgent, { confirm: `Shut down ${a.name}? Its process ends.` }))
   if (a.state === AgentState.LIMITED) cmds.push(act('Switch', switchToNextModel, { title: `Move ${a.name} to its next model${on}` }))
   if (hasPlan) {
-    // A planner with no preset execution tier: approval with no tier is refused, so name the usual default (as in messages-panel).
+    // Only a planner in its plan phase executes on approval: any other agent's plan is approved as a plain
+    // answer, with an empty pick (the host refuses a tier there). A planner with a preset execution tier or
+    // profile (or on another host) also gets an empty pick, so the host's fallback honours the preset — naming
+    // its tier would drop a preset profile's tools. Only a preset-less planner needs the usual default named,
+    // or approval is refused (as in messages-panel).
+    const presetLess = a.phase === AgentPhase.PLANNING && !a.execTier && !a.execProfile && !a.remoteId
     const tiers = tiersOf(h.store.getState().settings, a.kind)
-    const tier = a.execTier || (tiers.includes('mid') ? 'mid' : (tiers[0] ?? ''))
-    cmds.push({ id: `approve:${h.info.id}/${a.id}`, title: `Approve the plan of ${a.name}${on}`, group: 'Actions', detail, confirm: `Approve ${a.name}'s plan? It goes on at ${tier} on ${a.kind}.`, run: () => approveAgent(h.client, a.id, '', { tier }) })
+    const tier = presetLess ? (tiers.includes('mid') ? 'mid' : (tiers[0] ?? '')) : ''
+    cmds.push({ id: `approve:${h.info.id}/${a.id}`, title: `Approve the plan of ${a.name}${on}`, group: 'Actions', detail, confirm: tier ? `Approve ${a.name}'s plan? It goes on at ${tier} on ${a.kind}.` : `Approve ${a.name}'s plan?`, run: () => approveAgent(h.client, a.id, '', tier ? { tier } : {}) })
   }
   return cmds
 }

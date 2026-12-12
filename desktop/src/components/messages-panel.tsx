@@ -127,6 +127,12 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
     return have.includes(planner?.execTier ?? '') ? planner!.execTier : (have.includes('mid') ? 'mid' : (have[0] ?? ''))
   }
   const execTier = planner ? (tier && tiers.includes(tier) ? tier : startTier(chosenKind)) : ''
+  // A preset execution tier/profile is the host's fallback to honour: naming that tier drops a preset profile
+  // (its tools never load), and a remote planner's settings are not these, so send no pick there either — unless
+  // the user actually changed the tier here, or picked another CLI to carry it out. Only a preset-less planner
+  // gets the default tier named for it (above).
+  const preset = !!planner && !(kind && kind !== planner.kind) && (!!planner.execTier || !!planner.execProfile || !!planner.remoteId)
+  const approvePick = needsPick ? (exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : tier || !preset ? { tier: execTier } : {}
   async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
@@ -164,11 +170,11 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
       <div className="flex flex-wrap items-center gap-2">
         {isPlan && (
           // Typed changes are not an approval: send them with Request changes, or clear the box to approve.
-          <Button disabled={busy || !!text.trim() || (needsPick && !exec)} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind, !needsPick ? { tier: execTier } : exec === KEEP_MODEL ? { keepModel: true } : { model: exec }) : answer(host.client, author, 'approved')))}>
+          <Button disabled={busy || !!text.trim() || (needsPick && !exec)} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind, approvePick) : answer(host.client, author, 'approved')))}>
             Approve
           </Button>
         )}
-        {planner && !planner.remoteId && (
+        {planner && !planner.remoteId && !needsPick && (
           <Select aria-label="Execution tier" title="The tier the plan executes on" className="w-auto" disabled={busy} value={execTier} onChange={(e) => setTier(e.target.value)}>
             {tiers.map((t) => (
               <option key={t} value={t}>
