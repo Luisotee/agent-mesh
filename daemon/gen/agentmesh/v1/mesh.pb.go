@@ -13738,8 +13738,8 @@ type ClearModelHoldRequest struct {
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
 	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	// The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-	// hold on every account of the kind.
+	// The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+	// model's hold on every account of the kind.
 	Account       string `protobuf:"bytes,4,opt,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

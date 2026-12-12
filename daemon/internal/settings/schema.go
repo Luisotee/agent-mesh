@@ -885,8 +885,9 @@ func DefaultLeaves() []Leaf {
 			Summary: "whether a free account, or a model free on its plan, may be picked after the first one to get around its cap; " +
 				"off by default, because opening extra free accounts for that can break a provider's terms (Google's, among them)"},
 		Leaf{Key: "accounts.rotate.agy", Label: "Let agy accounts rotate automatically", Group: GroupLimits, Advanced: true, Type: Bool, Default: false,
-			Summary: "whether an agy agent stopped at a limit moves to another agy account by itself; off by default, because Google " +
-				"may suspend accounts a tool switches automatically. A manual switch (`mesh switch --account`) works either way"},
+			Summary: "whether an agy agent stopped at a limit moves to another agy account by itself; off by default, because a Google " +
+				"staff reply says switching accounts automatically \"will trigger abuse detection and result in permanent suspensions " +
+				"across those accounts\" (https://discuss.ai.google.dev/t/185460). A manual switch (`mesh switch --account`) works either way"},
 		Leaf{Key: "inbox.summary_over", Label: "Summarise long inbox items over", Group: GroupDelivery, Advanced: true, Type: Int, Default: 2000.0,
 			Summary: "characters above which a root's `mesh inbox` shows a plan or a `done` as a summary (its key parts, its file, and " +
 				"`mesh inbox --id <id>` for the whole text) instead of the whole body; 0 always prints whole bodies"},

@@ -240,7 +240,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ClaudeUsageWindow.resets_at":              "When the window resets, if known.",
 	"agentmesh.v1.ClaudeUsageWindow.used":                   "Percent of the window used (0 to 100).",
 	"agentmesh.v1.ClaudeUsageWindow.worth":                  "What the percent left is worth in the unit of `GetUsageResponse.unit` (\"≈ 3% of a Claude week\"), or \"not measured yet\".",
-	"agentmesh.v1.ClearModelHoldRequest.account":            "The account to lift it on: an `Account.id`, or \"\" for the implicit `default` account; empty lifts the model's hold on every account of the kind.",
+	"agentmesh.v1.ClearModelHoldRequest.account":            "The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the model's hold on every account of the kind.",
 	"agentmesh.v1.ClearModelHoldRequest.kind":               "The agent kind: \"claude\", \"agy\", \"opencode\", \"copilot\", \"codex\" or \"cursor\".",
 	"agentmesh.v1.ClearModelHoldRequest.model":              "The model to lift (an id, a provider group or \"*\" for every model of the kind); empty lifts every hold of the kind.",
 	"agentmesh.v1.ClearModelHoldResponse.holds":             "The holds still active afterwards.",

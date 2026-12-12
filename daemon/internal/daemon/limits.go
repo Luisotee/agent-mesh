@@ -43,6 +43,16 @@ func holdGroup(model string) string {
 	return ""
 }
 
+// goHoldAccount is the account of the OpenCode login a Go model draws on: the agent's own account when the agent is an
+// OpenCode one, else the default OpenCode login, because a Claude (or other) agent's account names a login of its own
+// CLI. The Go allowance is one per host, so a Claude worker's Go entry is still stopped by a hold on `""`.
+func goHoldAccount(kind, account string) string {
+	if kind == opencode.Kind {
+		return account
+	}
+	return ""
+}
+
 // modelHoldFor is a model's active hold as that model sees it on one account: a model free on its plan (planFree)
 // is outside its plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or
 // its provider group; any other model also sees those.
@@ -229,7 +239,7 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 	if group {
 		model = goGroup
 	}
-	if err := tx.PutModelLimit(opencode.Kind, a.Account, model, until); err != nil {
+	if err := tx.PutModelLimit(opencode.Kind, goHoldAccount(a.Kind, a.Account), model, until); err != nil {
 		return err
 	}
 	if group {
@@ -249,10 +259,12 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 	}
 	model := strings.TrimSpace(m.Model)
 	account := strings.TrimSpace(m.Account)
-	if account == "default" {
+	// "" on the wire means every account, so `default` names the implicit default account (id ""): the two meanings of
+	// "" would otherwise collide, and `--account default` would lift the hold everywhere.
+	onlyAccount := account != ""
+	if account == accountDefaultName {
 		account = ""
 	}
-	onlyAccount := account != "" // "" here means every account: `--account default` names the default one
 	out := &v1.ClearModelHoldResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceClearModelHoldProcedure, out, func(tx *store.Tx) error {
 		now := d.nowTime()
@@ -488,24 +500,38 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 }
 
 // goEntryHold is the end of the latest hold that stops a Go chain entry on one account: the Go lockout on
-// (opencode, goGroup), which every Go model shares, a plain 429's hold on the model itself, and, for a Claude
-// worker, a canary hold on (claude, <model>). A hold on the Claude plan does not stop it.
+// (opencode, goGroup), which every Go model shares and one host draws, a plain 429's hold on the model itself, and,
+// for a Claude worker, a canary hold on (claude, <model>). The per-model hold sits on the OpenCode login the entry
+// draws on (goHoldAccount), while the group lockout and the canary are host-wide on the default account. A hold on
+// the Claude plan does not stop a Go entry.
 func (d *Daemon) goEntryHold(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
-	if kind != claude.Kind {
-		return d.modelHoldFor(r, kind, account, model, now)
-	}
-	// A Go model free on its plan is outside Go's shared allowance, so the group lockout does not stop it.
 	var until time.Time
 	known := false
-	if !d.planFree(kind, model) {
+	if kind != claude.Kind {
+		// An OpenCode agent sees its own account's model and group holds; the host-wide lockout is added below.
 		var err error
-		until, known, err = r.ModelHoldExact(opencode.Kind, account, goGroup, now)
-		if err != nil {
+		if until, known, err = d.modelHoldFor(r, kind, account, model, now); err != nil {
 			return time.Time{}, false, err
 		}
 	}
-	for _, key := range [][2]string{{opencode.Kind, model}, {claude.Kind, model}} {
-		u, k, err := r.ModelHoldExact(key[0], account, key[1], now)
+	// A Go model free on its plan is outside Go's shared allowance, so the group lockout does not stop it.
+	if !d.planFree(kind, model) {
+		u, k, err := r.ModelHoldExact(opencode.Kind, "", goGroup, now)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		known = known || k
+		if u.After(until) {
+			until = u
+		}
+	}
+	keys := [][2]string{{opencode.Kind, goHoldAccount(kind, account)}}
+	if kind == claude.Kind {
+		// A Claude worker's Go entry can also carry the daemon's canary hold, on the default account.
+		keys = append(keys, [2]string{claude.Kind, ""})
+	}
+	for _, key := range keys {
+		u, k, err := r.ModelHoldExact(key[0], key[1], model, now)
 		if err != nil {
 			return time.Time{}, false, err
 		}
@@ -540,7 +566,7 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 
 // anyAccountFree is whether one account of a CLI has this model (or holdAll) free now: the "can this CLI run this
 // model" checks use it, because a hold on one account never stops the model on another. It returns the earliest
-// time the model would be free on its first account (zero when one has it free now).
+// time the model would be free on any account (zero when one has it free now).
 func (d *Daemon) anyAccountFree(r store.Reader, kind, model string, now time.Time) (time.Time, error) {
 	var soonest time.Time
 	for _, account := range d.accountIDs(r, kind, "") {
@@ -798,11 +824,11 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		if held.IsZero() && !known {
 			// A limit with no recorded hold (e.g. a legacy DB before migration): hold it briefly, on the Go group for
 			// a Go model: a Claude hold on the model would read as a canary failure and never stop the Go entry.
-			kind, model := a.Kind, a.Model
+			kind, model, acct := a.Kind, a.Model, a.Account
 			if goModel(a.Kind, a.Model) {
-				kind = opencode.Kind
+				kind, acct = opencode.Kind, goHoldAccount(a.Kind, a.Account)
 			}
-			if err := tx.PutModelLimit(kind, a.Account, model, now.Add(d.holdTime(tx.Reader))); err != nil {
+			if err := tx.PutModelLimit(kind, acct, model, now.Add(d.holdTime(tx.Reader))); err != nil {
 				return err
 			}
 			held, allHeld, _, err = d.limitHolds(tx.Reader, a, now)

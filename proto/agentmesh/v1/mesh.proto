@@ -4506,8 +4506,8 @@ message ClearModelHoldRequest {
   string kind = 2;
   // The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
   string model = 3;
-  // The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-  // hold on every account of the kind.
+  // The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+  // model's hold on every account of the kind.
   string account = 4;
 }
 

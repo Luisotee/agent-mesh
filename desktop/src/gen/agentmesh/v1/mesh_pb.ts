@@ -7031,8 +7031,8 @@ export type ClearModelHoldRequest = Message<"agentmesh.v1.ClearModelHoldRequest"
   model: string;
 
   /**
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    *
    * @generated from field: string account = 4;
    */

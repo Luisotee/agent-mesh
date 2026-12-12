@@ -205,8 +205,8 @@ public  final class ClearModelHoldRequest extends
   private java.lang.String account_;
   /**
    * <pre>
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    * </pre>
    *
    * <code>string account = 4 [json_name = "account"];</code>
@@ -218,8 +218,8 @@ public  final class ClearModelHoldRequest extends
   }
   /**
    * <pre>
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    * </pre>
    *
    * <code>string account = 4 [json_name = "account"];</code>
@@ -232,8 +232,8 @@ public  final class ClearModelHoldRequest extends
   }
   /**
    * <pre>
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    * </pre>
    *
    * <code>string account = 4 [json_name = "account"];</code>
@@ -247,8 +247,8 @@ public  final class ClearModelHoldRequest extends
   }
   /**
    * <pre>
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    * </pre>
    *
    * <code>string account = 4 [json_name = "account"];</code>
@@ -259,8 +259,8 @@ public  final class ClearModelHoldRequest extends
   }
   /**
    * <pre>
-   * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-   * hold on every account of the kind.
+   * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+   * model's hold on every account of the kind.
    * </pre>
    *
    * <code>string account = 4 [json_name = "account"];</code>
@@ -557,8 +557,8 @@ public  final class ClearModelHoldRequest extends
 
     /**
      * <pre>
-     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-     * hold on every account of the kind.
+     * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+     * model's hold on every account of the kind.
      * </pre>
      *
      * <code>string account = 4 [json_name = "account"];</code>
@@ -570,8 +570,8 @@ public  final class ClearModelHoldRequest extends
     }
     /**
      * <pre>
-     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-     * hold on every account of the kind.
+     * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+     * model's hold on every account of the kind.
      * </pre>
      *
      * <code>string account = 4 [json_name = "account"];</code>
@@ -584,8 +584,8 @@ public  final class ClearModelHoldRequest extends
     }
     /**
      * <pre>
-     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-     * hold on every account of the kind.
+     * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+     * model's hold on every account of the kind.
      * </pre>
      *
      * <code>string account = 4 [json_name = "account"];</code>
@@ -600,8 +600,8 @@ public  final class ClearModelHoldRequest extends
     }
     /**
      * <pre>
-     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-     * hold on every account of the kind.
+     * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+     * model's hold on every account of the kind.
      * </pre>
      *
      * <code>string account = 4 [json_name = "account"];</code>
@@ -614,8 +614,8 @@ public  final class ClearModelHoldRequest extends
     }
     /**
      * <pre>
-     * The account to lift it on: an `Account.id`, or "" for the implicit `default` account; empty lifts the model's
-     * hold on every account of the kind.
+     * The account to lift it on: an `Account.id`, or `default` for the implicit default account; empty lifts the
+     * model's hold on every account of the kind.
      * </pre>
      *
      * <code>string account = 4 [json_name = "account"];</code>
