@@ -192,6 +192,15 @@ func (d *Daemon) agyConversationsDir() string {
 	return agy.ConversationsDir(env)
 }
 
+// agySummariesPath is agy's conversation index, where each conversation's workspace is recorded.
+func (d *Daemon) agySummariesPath() string {
+	env := d.costEnv()
+	if testing.Testing() && env["AGENT_MESH_AGY_SUMMARIES"] == "" && env["HOME"] == "" {
+		return ""
+	}
+	return agy.SummariesPath(env)
+}
+
 func (d *Daemon) opencodeDBPathForCost() string {
 	env := d.costEnv()
 	if testing.Testing() && env["AGENT_MESH_OPENCODE_DB"] == "" && env["MESH_OPENCODE_DB"] == "" && env["XDG_DATA_HOME"] == "" && env["HOME"] == "" {
@@ -397,6 +406,29 @@ func readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
 	return calls, info
 }
 
+// claudeFileCwd is the directory a Claude transcript ran in, read from its first line that names one: run scope probes
+// a transcript before parsing it, to decide whether a child session belongs to the run.
+func claudeFileCwd(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	reader := bufio.NewReaderSize(f, 64*1024)
+	for {
+		line, err := reader.ReadBytes('\n')
+		if len(line) > 0 && bytes.Contains(line, []byte(`"cwd"`)) {
+			var rec rawClaudeRecord
+			if json.Unmarshal(line, &rec) == nil && rec.Cwd != "" {
+				return rec.Cwd
+			}
+		}
+		if err != nil {
+			return ""
+		}
+	}
+}
+
 func parseClaudeTimestamp(s string) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, errors.New("empty timestamp")
@@ -432,6 +464,8 @@ type costSegment struct {
 	cli         string
 	prs         []string
 	cwds        []string
+	worktree    string // the agent's own checkout: a session found inside it is its own
+	repo        string // the shared main checkout: never a place of its own (every worker of a repo shares it)
 	who         string
 	models      []modelMark
 	agentID     string
@@ -957,6 +991,8 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 				cli:         orClaude(a.Kind),
 				prs:         prs,
 				cwds:        cwds,
+				worktree:    a.Worktree,
+				repo:        a.Repo,
 				who:         oneAgent(a.Id),
 				models:      models,
 				agentID:     a.Id,
@@ -1027,6 +1063,171 @@ func segmentAt(segs []*costSegment, t time.Time) *costSegment {
 		}
 	}
 	return chosen
+}
+
+// unattributedKind is the kind `mesh cost` shows for spend that belongs to a run but to no agent it can name: a CLI
+// session a worker started that no record ties to it, found only by running in the run's own folder.
+const unattributedKind = "unattributed"
+
+// costPlace is one directory that says which agent a session belongs to: its worktree, its temp dir, its state folder,
+// or its attachments folder, with the agent's segments (one key, one run).
+type costPlace struct {
+	dir  string
+	segs []*costSegment
+}
+
+// costIndex attributes a session the daemon never registered (a worker's own `opencode run` child, a `claude -p` it
+// started): the session that started it, else the agent whose own directory it ran in, else the run's folder.
+type costIndex struct {
+	segments  map[string][]*costSegment // registered session -> its agents' segments
+	places    []costPlace               // an agent's own directories
+	parents   map[string]string         // OpenCode session -> the session that started it
+	runs      map[string]bool           // known run ids: a folder names a run only when it is one
+	runsDir   string
+	worktrees string
+}
+
+// newCostIndex builds the resolution index once per report, from the segments of every run (an agent with no session
+// on record is absent, as it can have no registered session either).
+func (d *Daemon) newCostIndex(segments map[string][]*costSegment, windows map[string]*runWindow) *costIndex {
+	ix := &costIndex{
+		segments:  segments,
+		parents:   map[string]string{},
+		runs:      make(map[string]bool, len(windows)),
+		runsDir:   d.paths.Runs(),
+		worktrees: d.worktrees(),
+	}
+	for id := range windows {
+		ix.runs[id] = true
+	}
+	byAgent := map[string][]*costSegment{}
+	for _, segs := range segments {
+		for _, seg := range segs {
+			if seg.agentID != "" {
+				byAgent[seg.agentID] = append(byAgent[seg.agentID], seg)
+			}
+		}
+	}
+	// The agent's directories are the same across its segments; its segments travel with each place so a call takes
+	// the one of its own time, as the parent chain does.
+	for id, segs := range byAgent {
+		first := segs[0]
+		if first.worktree != "" && (first.repo == "" || !sameDir(first.worktree, first.repo)) {
+			ix.places = append(ix.places, costPlace{dir: first.worktree, segs: segs})
+		}
+		ix.places = append(ix.places,
+			costPlace{dir: d.paths.AgentTemp(id), segs: segs},
+			costPlace{dir: d.paths.Agent(id), segs: segs},
+			costPlace{dir: filepath.Join(d.paths.RunDir(first.run), "attachments", id), segs: segs},
+		)
+	}
+	return ix
+}
+
+// addOpenCodeMetas records the parent links of an OpenCode session: a `task` child names the session that started it.
+func (ix *costIndex) addOpenCodeMetas(metas []opencode.SessionMeta) {
+	for _, m := range metas {
+		if m.ID != "" && m.ParentID != "" {
+			ix.parents[m.ID] = m.ParentID
+		}
+	}
+}
+
+// ancestor walks an OpenCode session's parent chain (at most 8 hops) to the first session the daemon registered.
+func (ix *costIndex) ancestor(session string, t time.Time) *costSegment {
+	cur := session
+	for hops := 0; hops < 8; hops++ {
+		cur = ix.parents[cur]
+		if cur == "" {
+			return nil
+		}
+		if segs := ix.segments[cur]; len(segs) > 0 {
+			return segmentForOpaque(segs, t)
+		}
+	}
+	return nil
+}
+
+// segmentForOpaque is the agent's segment at a call's time, else its segment with the latest end: a child can spend
+// before its parent's first recorded call, and the agent's own place still decides whose spend it is.
+func segmentForOpaque(segs []*costSegment, t time.Time) *costSegment {
+	if seg := segmentAt(segs, t); seg != nil {
+		return seg
+	}
+	var latest *costSegment
+	for _, seg := range segs {
+		if latest == nil || seg.end.After(latest.end) {
+			latest = seg
+		}
+	}
+	return latest
+}
+
+// placeOpaque places a session the daemon never registered. Rule 2 is the OpenCode parent chain; rule 3 an agent's own
+// directory (its worktree, temp or state folder, or its attachments); rule 4 a run's folder, which names the run but
+// no agent: in a run-scoped report the run's worktrees count too, in a window only the run folder does.
+func (ix *costIndex) placeOpaque(session string, cwds []string, t time.Time, runID string) (*costSegment, string) {
+	if seg := ix.ancestor(session, t); seg != nil {
+		return seg, ""
+	}
+	for _, cwd := range cwds {
+		if cwd == "" {
+			continue
+		}
+		for _, pl := range ix.places {
+			if pl.dir != "" && within(cwd, pl.dir) {
+				return segmentForOpaque(pl.segs, t), ""
+			}
+		}
+	}
+	for _, cwd := range cwds {
+		if cwd == "" {
+			continue
+		}
+		if run := ix.runUnder(cwd, ix.runsDir); run != "" {
+			return nil, run
+		}
+		if runID != "" {
+			if run := ix.runUnder(cwd, ix.worktrees); run != "" {
+				return nil, run
+			}
+		}
+	}
+	return nil, ""
+}
+
+// includeRun reports whether a session found only in a CLI's metadata belongs in a run-scoped report: it places to an
+// agent of this run, or to this run's own folder. Anything else is another run's or the person's own work.
+func (ix *costIndex) includeRun(session string, cwds []string, runID string, t time.Time) bool {
+	seg, unattr := ix.placeOpaque(session, cwds, t, runID)
+	if seg != nil {
+		return seg.run == runID
+	}
+	return unattr == runID
+}
+
+// runUnder is the known run a directory names, below root: `root/<run>/...` or root/<run> itself.
+func (ix *costIndex) runUnder(cwd, root string) string {
+	if root == "" {
+		return ""
+	}
+	c, r := filepath.Clean(cwd), filepath.Clean(root)
+	var name string
+	switch {
+	case filepath.Dir(c) == r:
+		name = filepath.Base(c)
+	case within(c, r):
+		name = strings.TrimPrefix(c, r+string(filepath.Separator))
+		if i := strings.IndexRune(name, filepath.Separator); i >= 0 {
+			name = name[:i]
+		}
+	default:
+		return ""
+	}
+	if name != "" && ix.runs[name] {
+		return name
+	}
+	return ""
 }
 
 func rootFallback(windows map[string]*runWindow, cwd string, t time.Time) *costSegment {
@@ -1291,6 +1492,51 @@ type placedCall struct {
 	seg         *costSegment // nil outside any run
 }
 
+// placedIn places a call in one of an agent's segments: the model the call itself names, the agent's recorded one where
+// the call names none (fillModel: a Claude record always names its own), and the agent's effort unless the call ran
+// another model family than the one recorded.
+func placedIn(seg *costSegment, c costCall, fillModel bool) *placedCall {
+	segModel, effort := modelEffortAt(seg, c.t)
+	m := c.model
+	if m == "" {
+		if fillModel {
+			m = segModel
+		}
+	} else if segModel != "" && costModelFamily(m) != costModelFamily(segModel) {
+		effort = "" // the conversation ran another model than the one recorded: its effort is not known
+	}
+	return &placedCall{
+		seg:         seg,
+		kind:        seg.kind,
+		agent:       agentKey{run: seg.run, name: seg.name},
+		phase:       phaseAt(seg.marks, c.t),
+		profile:     seg.profile,
+		execProfile: seg.execProfile,
+		model:       m,
+		effort:      effort,
+	}
+}
+
+// placeUnregistered places a call of a session the daemon never registered (a worker's own child CLI session) through
+// the index: an agent's segment (by parent chain or its own directory), the run a folder names (`unattributed`), or
+// nothing known (ok false: the report's usual label for that CLI decides).
+func (ix *costIndex) placeUnregistered(session string, cwds []string, c costCall, runID string, fillModel bool) (*placedCall, bool) {
+	seg, unattr := ix.placeOpaque(session, cwds, c.t, runID)
+	if seg != nil {
+		if runID != "" && seg.run != runID {
+			return nil, true
+		}
+		return placedIn(seg, c, fillModel), true
+	}
+	if unattr != "" {
+		if runID != "" && unattr != runID {
+			return nil, true
+		}
+		return &placedCall{kind: unattributedKind, agent: agentKey{run: unattr, name: unattributedKind}}, true
+	}
+	return nil, false
+}
+
 func tallySession(ct *costTally, session string, calls []costCall, sub bool, place func(costCall) *placedCall, since, until time.Time, seen map[string]bool) {
 	ttl := costCacheTTL
 	var last time.Time
@@ -1471,11 +1717,28 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	projectsDir := d.claudeProjectsDir()
 	worktreesSanitized := sanitizeClaudeCwd(d.worktrees())
+	openCodeDB := d.opencodeDBPathForCost()
+	agyConvDir := d.agyConversationsDir()
+	agySumPath := d.agySummariesPath()
+	copilotEnv := d.copilotEnvForCost()
 
 	claudeFiles := map[string]bool{}
-	agySessions := map[string]string{}    // session -> kind ("agy")
-	openCodeSessions := map[string]bool{} // session -> true
-	copilotSessions := map[string]bool{}  // session -> true
+	agySessions := map[string]string{}     // session -> kind ("agy")
+	openCodeSessions := map[string]bool{}  // session -> true
+	copilotSessions := map[string]bool{}   // session -> true
+	openCodeDirs := map[string]string{}    // session -> the directory it ran in
+	agyWorkspaces := map[string][]string{} // session -> the directories it was given
+	copilotDirs := map[string]string{}     // session -> the directory it started in
+	copilotCwd := func(session string) string {
+		if cwd, ok := copilotDirs[session]; ok {
+			return cwd
+		}
+		cwd := copilot.SessionCwd(copilotEnv, session)
+		copilotDirs[session] = cwd
+		return cwd
+	}
+
+	ix := d.newCostIndex(segments, windows)
 
 	if runID != "" {
 		w := windows[runID]
@@ -1498,7 +1761,12 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				}
 			}
 		}
+
+		// A CLI session the daemon never registered (a worker's own `opencode run` or `claude -p` child) is read when
+		// its metadata places it in this run: a registered one is its own run's, never this one's.
 		if projectsDir != "" {
+			// The root's own checkout first, as before: a transcript the run's own cwds name belongs to the run, and
+			// its calls fall to the root (rootFallback) when nothing else places them.
 			for _, cwd := range w.cwds {
 				if cwd == "" {
 					continue
@@ -1508,26 +1776,75 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 					claudeFiles[p] = true
 				}
 			}
+			glob, _ := filepath.Glob(filepath.Join(projectsDir, "*", "*.jsonl"))
+			for _, p := range recentFiles(glob, w.start) {
+				sess := strings.TrimSuffix(filepath.Base(p), ".jsonl")
+				if claudeFiles[p] || segments[sess] != nil {
+					continue
+				}
+				if ix.includeRun(sess, []string{claudeFileCwd(p)}, runID, w.start) {
+					claudeFiles[p] = true
+				}
+			}
+		}
+		if openCodeDB != "" {
+			metas := opencode.RecentSessionMetas(openCodeDB, w.start)
+			ix.addOpenCodeMetas(metas)
+			for _, meta := range metas {
+				openCodeDirs[meta.ID] = meta.Directory
+				if openCodeSessions[meta.ID] || segments[meta.ID] != nil {
+					continue
+				}
+				if ix.includeRun(meta.ID, []string{meta.Directory}, runID, w.start) {
+					openCodeSessions[meta.ID] = true
+				}
+			}
+		}
+		if agyConvDir != "" {
+			agyWorkspaces = agy.ConversationWorkspaces(agySumPath, w.start)
+			for _, s := range agy.RecentConversations(agyConvDir, w.start) {
+				if agySessions[s] != "" || segments[s] != nil {
+					continue
+				}
+				if ix.includeRun(s, agyWorkspaces[s], runID, w.start) {
+					agySessions[s] = agy.Kind
+				}
+			}
+		}
+		if copilotEnv != nil {
+			for _, s := range copilot.RecentSessions(copilotEnv, w.start) {
+				if copilotSessions[s] || segments[s] != nil {
+					continue
+				}
+				if ix.includeRun(s, []string{copilotCwd(s)}, runID, w.start) {
+					copilotSessions[s] = true
+				}
+			}
 		}
 	} else {
+		// Windowed scope reads every recent session, as today; placement only decides what each one is called.
 		if projectsDir != "" {
 			glob, _ := filepath.Glob(filepath.Join(projectsDir, "*", "*.jsonl"))
 			for _, p := range recentFiles(glob, since) {
 				claudeFiles[p] = true
 			}
 		}
-		if convDir := d.agyConversationsDir(); convDir != "" {
-			for _, s := range agy.RecentConversations(convDir, since) {
+		if agyConvDir != "" {
+			agyWorkspaces = agy.ConversationWorkspaces(agySumPath, since)
+			for _, s := range agy.RecentConversations(agyConvDir, since) {
 				agySessions[s] = agy.Kind
 			}
 		}
-		if dbPath := d.opencodeDBPathForCost(); dbPath != "" {
-			for _, s := range opencode.RecentSessions(dbPath, since) {
-				openCodeSessions[s] = true
+		if openCodeDB != "" {
+			metas := opencode.RecentSessionMetas(openCodeDB, since)
+			ix.addOpenCodeMetas(metas)
+			for _, meta := range metas {
+				openCodeDirs[meta.ID] = meta.Directory
+				openCodeSessions[meta.ID] = true
 			}
 		}
-		if env := d.copilotEnvForCost(); env != nil {
-			for _, s := range copilot.RecentSessions(env, since) {
+		if copilotEnv != nil {
+			for _, s := range copilot.RecentSessions(copilotEnv, since) {
 				copilotSessions[s] = true
 			}
 		}
@@ -1588,10 +1905,14 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	for _, rd := range reads {
 		mine := segments[rd.session]
+		sess := rd.session
+		cwds := []string{rd.info.cwd}
 		place := func(c costCall) *placedCall {
 			var seg *costSegment
 			if len(mine) > 0 {
 				seg = segmentAt(mine, c.t)
+			} else if p, ok := ix.placeUnregistered(sess, cwds, c, runID, false); ok {
+				return p
 			}
 			if seg == nil && rd.info.rootCommands {
 				seg = rootFallback(windows, rd.info.cwd, c.t)
@@ -1610,21 +1931,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 					}
 					reviewed[pr][who] = true
 				}
-				// The model stays the call's own (a Claude record names it); the effort is the agent's at that time,
-				// unless the record names another model than the one the agent was on.
-				segModel, effort := modelEffortAt(seg, c.t)
-				if segModel != "" && c.model != "" && costModelFamily(c.model) != costModelFamily(segModel) {
-					effort = ""
-				}
-				return &placedCall{
-					seg:         seg,
-					kind:        seg.kind,
-					agent:       agentKey{run: seg.run, name: seg.name},
-					phase:       phaseAt(seg.marks, c.t),
-					profile:     seg.profile,
-					execProfile: seg.execProfile,
-					effort:      effort,
-				}
+				return placedIn(seg, c, false)
 			}
 			if runID != "" {
 				return nil
@@ -1640,46 +1947,32 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		tallySession(tally, rd.session, rd.calls, rd.sub, place, since, until, seenClaudeIDs)
 	}
 
-	if convDir := d.agyConversationsDir(); convDir != "" {
+	if agyConvDir != "" {
 		sessList := make([]string, 0, len(agySessions))
 		for s := range agySessions {
 			sessList = append(sessList, s)
 		}
 		sort.Strings(sessList)
 		for _, sess := range sessList {
-			rawCalls := agy.ConversationCalls(convDir, sess)
+			rawCalls := agy.ConversationCalls(agyConvDir, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
 				calls[i] = costCall{t: rc.Time, model: rc.Model, cli: "agy", input: rc.Input, read: rc.Read, output: rc.Output}
 			}
 			mine := segments[sess]
+			cwds := agyWorkspaces[sess]
 			place := func(c costCall) *placedCall {
 				var seg *costSegment
 				if len(mine) > 0 {
 					seg = segmentAt(mine, c.t)
+				} else if p, ok := ix.placeUnregistered(sess, cwds, c, runID, true); ok {
+					return p
 				}
 				if seg != nil {
 					if runID != "" && seg.run != runID {
 						return nil
 					}
-					// The model the conversation's own record names; the agent's recorded model only where it names none.
-					m := c.model
-					segModel, effort := modelEffortAt(seg, c.t)
-					if m == "" {
-						m = segModel
-					} else if segModel != "" && costModelFamily(m) != costModelFamily(segModel) {
-						effort = "" // the conversation ran another model than the one recorded: its effort is not known
-					}
-					return &placedCall{
-						seg:         seg,
-						kind:        seg.kind,
-						agent:       agentKey{run: seg.run, name: seg.name},
-						phase:       phaseAt(seg.marks, c.t),
-						profile:     seg.profile,
-						execProfile: seg.execProfile,
-						model:       m,
-						effort:      effort,
-					}
+					return placedIn(seg, c, true)
 				}
 				if runID != "" {
 					return nil
@@ -1715,32 +2008,19 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "opencode", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, usd: usd}
 			}
 			mine := segments[sess]
+			cwds := []string{openCodeDirs[sess]}
 			place := func(c costCall) *placedCall {
 				var seg *costSegment
 				if len(mine) > 0 {
 					seg = segmentAt(mine, c.t)
+				} else if p, ok := ix.placeUnregistered(sess, cwds, c, runID, true); ok {
+					return p
 				}
 				if seg != nil {
 					if runID != "" && seg.run != runID {
 						return nil
 					}
-					m := c.model
-					segModel, effort := modelEffortAt(seg, c.t)
-					if m == "" {
-						m = segModel
-					} else if segModel != "" && costModelFamily(m) != costModelFamily(segModel) {
-						effort = "" // the conversation ran another model than the one recorded: its effort is not known
-					}
-					return &placedCall{
-						seg:         seg,
-						kind:        seg.kind,
-						agent:       agentKey{run: seg.run, name: seg.name},
-						phase:       phaseAt(seg.marks, c.t),
-						profile:     seg.profile,
-						execProfile: seg.execProfile,
-						model:       m,
-						effort:      effort,
-					}
+					return placedIn(seg, c, true)
 				}
 				if runID != "" {
 					return nil
@@ -1764,32 +2044,19 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "copilot", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, premium: rc.Premium}
 			}
 			mine := segments[sess]
+			cwds := []string{copilotCwd(sess)}
 			place := func(c costCall) *placedCall {
 				var seg *costSegment
 				if len(mine) > 0 {
 					seg = segmentAt(mine, c.t)
+				} else if p, ok := ix.placeUnregistered(sess, cwds, c, runID, true); ok {
+					return p
 				}
 				if seg != nil {
 					if runID != "" && seg.run != runID {
 						return nil
 					}
-					m := c.model
-					segModel, effort := modelEffortAt(seg, c.t)
-					if m == "" {
-						m = segModel
-					} else if segModel != "" && costModelFamily(m) != costModelFamily(segModel) {
-						effort = "" // the conversation ran another model than the one recorded: its effort is not known
-					}
-					return &placedCall{
-						seg:         seg,
-						kind:        seg.kind,
-						agent:       agentKey{run: seg.run, name: seg.name},
-						phase:       phaseAt(seg.marks, c.t),
-						profile:     seg.profile,
-						execProfile: seg.execProfile,
-						model:       m,
-						effort:      effort,
-					}
+					return placedIn(seg, c, true)
 				}
 				if runID != "" {
 					return nil

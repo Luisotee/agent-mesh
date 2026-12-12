@@ -980,6 +980,11 @@ func renderSwitch(m proto.Message, w io.Writer) {
 		name = r.Agent.GetId()
 	}
 	if r.Executor != nil {
+		if r.Agent.GetRole() == v1.AgentRole_AGENT_ROLE_ROOT {
+			fmt.Fprintf(w, "the lead moved to %s: %s (%s/%s) is the run's lead now; %s\n",
+				r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache)
+			return
+		}
 		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s\n",
 			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache)
 		return

@@ -184,9 +184,13 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 				return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
 			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
-			return chosen.Model, eff, chosen.Account, note, nil
+			return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen.Model, job)), nil
 		}
 		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
+		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
+		if until, _, err := d.modelHoldFor(r, kind, pin, model, d.now()); err == nil && !until.IsZero() {
+			note = withNote(note, heldPickNote(model, until, d.now()))
+		}
 		return model, eff, pin, note, nil
 	}
 	if tier == "" {
@@ -206,7 +210,59 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
 	eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
-	return chosen.Model, eff, chosen.Account, note, nil
+	return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
+}
+
+// holdWhen is a hold's end as a note says it: the clock when it is today, with the date when it is not (a hold can
+// run up to eight days, so "until 15:04" would read as today).
+func holdWhen(until, now time.Time) string {
+	u, n := until.Local(), now.Local()
+	if u.Year() == n.Year() && u.YearDay() == n.YearDay() {
+		return u.Format("15:04")
+	}
+	return u.Format("2006-01-02 15:04")
+}
+
+// heldPickNote says why a named model at a limit runs anyway: the user chose it, so it is not refused, but the spawn
+// record warns that the limit may take it down again.
+func heldPickNote(model string, until, now time.Time) string {
+	return fmt.Sprintf("%s is held until %s (a limit: it may fail again)", model, holdWhen(until, now))
+}
+
+// skippedHoldNote names what a chain walk passed because it is held at a limit, so the spawn or review record says
+// which was skipped and until when. When the whole chain was held (the walk took the one freed first), it says that
+// instead. A model skipped for any other reason is not named here: its refusal or note is its own.
+func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, chosen, job string) string {
+	// The walk firstFreeJob made: a model its job skips, or a Go one the host doesn't allow, never reaches the
+	// hold test, so naming it as held would be wrong.
+	if job != "" {
+		var kept []string
+		for _, m := range chain {
+			if !d.skipForJob(r, kind, m, job) {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) > 0 {
+			chain = kept
+		}
+	}
+	chain = d.allowGoChain(r, chain)
+	now := d.now()
+	heldUntil := func(m string) time.Time {
+		return d.modelHeldOnAll(r, kind, m, now)
+	}
+	if until := heldUntil(chosen); !until.IsZero() {
+		return fmt.Sprintf("%s is held until %s (no model of the chain had quota: it may fail again)", chosen, holdWhen(until, now))
+	}
+	for _, m := range chain {
+		if m == chosen {
+			return ""
+		}
+		if until := heldUntil(m); !until.IsZero() {
+			return fmt.Sprintf("%s held until %s (a limit), so %s was picked", m, holdWhen(until, now), chosen)
+		}
+	}
+	return ""
 }
 
 // pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
@@ -590,13 +646,12 @@ func switchTargetKind(a *v1.Agent, m *v1.SwitchAgentRequest) (string, bool, erro
 	return a.Kind, false, nil
 }
 
-// switchKindRefusal refuses a cross-CLI switch of an agent that has no worker task to hand over: the root, a
-// plain agent (the user's own conversation), a peer's agent, and the short-lived read-only roles (they start
-// fresh anyway). Same-CLI switching is unaffected for all of them.
+// switchKindRefusal refuses a cross-CLI switch of an agent that has no successor the daemon can start: a plain
+// agent (the user's own conversation), a peer's agent, and the short-lived read-only roles (they start fresh
+// anyway). A root is not refused: it moves by a new root in the same run (switchRoot). Same-CLI switching is
+// unaffected for all of them.
 func switchKindRefusal(a *v1.Agent) error {
 	switch {
-	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
-		return failedPrecondition("%s is the root: it cannot be switched to another CLI", a.Name)
 	case a.Plain:
 		return failedPrecondition("%s is a plain agent (your own conversation): it cannot be switched to another CLI", a.Name)
 	case a.Peer:
@@ -851,7 +906,8 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 // SwitchAgent moves an agent to another tier, model or effort, or to the next model of its chain, in its own
 // conversation. A move to another CLI (--kind, or a model whose prefix names one) hands the work to a linked
 // successor there instead: a planning agent's plan goes as an approve hand-over does, an executing worker's
-// committed work is its successor's base and it is retired. The response says whether the prompt cache was lost.
+// committed work is its successor's base and it is retired, and a run's root gets a new root in the same run
+// (switchRoot). The response says whether the prompt cache was lost.
 func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.SwitchAgentRequest]) (*connect.Response[v1.SwitchAgentResponse], error) {
 	m := req.Msg
 	picks := 0
@@ -904,6 +960,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				}
 				if err := switchKindRefusal(a); err != nil {
 					return nil, err
+				}
+				if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+					// A root has no branch or worker task to hand over: a new root in the same run takes the lead
+					// and rebuilds its picture (switchRoot).
+					return d.switchRoot(ctx, actor, a, target, m)
 				}
 				if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 					// A planning agent with a plan is handed over exactly as an approve is (it stays read-only
@@ -1273,6 +1334,21 @@ func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID strin
 	return nil
 }
 
+// replacedLeadRefusal refuses resuming a run's lead that a successor replaced (switchRoot): the run has its lead, and a
+// second live one would answer to the same workers. A retired lead of a run whose roots are all retired (a stopped run,
+// never switched) resumes as before, since runRoot then names that same agent.
+func (d *Daemon) replacedLeadRefusal(r store.Reader, a *v1.Agent) error {
+	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State != v1.AgentState_AGENT_STATE_RETIRED {
+		return nil
+	}
+	cur, err := d.runRoot(r, a.RunId)
+	if err != nil || cur.Id == a.Id {
+		return nil
+	}
+	return failedPrecondition("%s was replaced as this run's lead by %s: it stays retired (switch %s to %s to lead with that CLI again)",
+		a.Name, cur.Name, cur.Name, cliLabel(a.Kind))
+}
+
 func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpec) (string, string, error) {
 	model, effort, _ := target(a)
 	// A caller-named effort on the kept model is fitted for it here, as reviveAs fits it, so the
@@ -1378,6 +1454,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
+	}
+	if err := d.replacedLeadRefusal(r0, a0); err != nil {
+		return nil, err
 	}
 	if m.Launch != nil {
 		if err := d.checkLaunch(a0.Kind, m.Launch.Args); err != nil {
@@ -1499,6 +1578,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			}
 			if !stopped(a) {
 				return failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a.Name)
+			}
+			if err := d.replacedLeadRefusal(tx.Reader, a); err != nil {
+				return err
 			}
 			if err := d.hasProcessOnSessionOrWorktree(tx.Reader, a); err != nil {
 				return err

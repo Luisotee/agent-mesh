@@ -95,12 +95,16 @@ func (d *Daemon) messagesAgent(ctx context.Context, actor *v1.Actor, runID, targ
 	if err != nil {
 		return nil, err
 	}
-	for _, a := range agents {
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			return a, nil
-		}
+	if len(agents) == 0 {
+		return nil, notFound("run %s has no lead", target)
 	}
-	return nil, notFound("run %s has no lead", target)
+	// The run's live lead: after a lead switch the oldest root is the retired predecessor, not the one whose chat
+	// a run's id opens.
+	root, err := d.runRoot(r, target)
+	if err != nil {
+		return nil, notFound("run %s has no lead", target)
+	}
+	return root, nil
 }
 
 // newestPlan is the plan an agent sent last, in its run's stored messages.

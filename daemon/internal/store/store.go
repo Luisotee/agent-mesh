@@ -617,6 +617,24 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 	return t.trackWaiting(m)
 }
 
+// ReaddressMessage moves a message to the recipient its JSON now names, as a switch of a run's lead does with the
+// mail it had not read: the `to_id` column Inbox and Undelivered filter on, the `waiting` row that keys on it, and
+// the JSON's own delivery and read times, cleared so the new recipient's doorbell rings. PutMessage alone would keep
+// the old `to_id` column and so the old recipient's inbox.
+func (t *Tx) ReaddressMessage(m *v1.Message) error {
+	m.DeliveredAt, m.ReadAt = nil, nil
+	b, err := proto.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `UPDATE messages SET to_id = ?, delivered_at = NULL, read_at = NULL, data = ?
+		WHERE id = ?`, m.ToId, b, m.Id); err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET to_id = ? WHERE message_id = ?`, m.ToId, m.Id)
+	return err
+}
+
 // DeleteMessage removes a stored message (its duplicate was imported under another id).
 func (t *Tx) DeleteMessage(id string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)
@@ -1349,6 +1367,14 @@ func (t *Tx) SetModelLimitHitTokens(kind, model string, hitAt time.Time, tokens 
 	return err
 }
 
+// CloseModelLimitHit marks a free model's hits as over at `at`: the model answered before the reset they named, so
+// `mesh usage` shows no future reset and the next cap starts a new window instead of counting as a repeat.
+func (t *Tx) CloseModelLimitHit(kind, model string, at time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE model_limit_hits SET resets_at = ?
+		WHERE kind = ? AND model = ? AND resets_at > ?`, nanos(at), kind, model, nanos(at))
+	return err
+}
+
 // PruneModelLimitHits drops free-model hits older than `before` (they are only shown for 7 days).
 func (t *Tx) PruneModelLimitHits(before time.Time) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limit_hits WHERE hit_at < ?`, nanos(before))
@@ -1431,6 +1457,24 @@ func (r Reader) ModelHold(kind, account, model string, now time.Time) (until tim
 	return until, known, rows.Err()
 }
 
+// ModelHoldRow returns exactly (kind, account, model)'s hold record (active or expired): its end and when it was
+// last written. The second result is false when there is none.
+func (r Reader) ModelHoldRow(kind, account, model string) (ModelLimit, bool, error) {
+	var l ModelLimit
+	var u, upd int64
+	err := r.q.QueryRowContext(r.ctx, `SELECT until, updated_at FROM model_limits WHERE kind = ? AND account = ? AND model = ?`,
+		kind, account, model).Scan(&u, &upd)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ModelLimit{}, false, nil
+	}
+	if err != nil {
+		return ModelLimit{}, false, err
+	}
+	l.Kind, l.Account, l.Model = kind, account, model
+	l.Until, l.UpdatedAt = time.Unix(0, u), time.Unix(0, upd)
+	return l, true, nil
+}
+
 // ModelHoldExact returns the latest active hold end for exactly (kind, account, model), zero if none, and whether any
 // hold record (active or expired) exists. It counts neither a kind-wide "*" hold nor the model's provider group: a
 // Claude agent on a Go model must not be stopped by a hold on the Claude plan, only by its own canary hold.
@@ -1500,6 +1544,17 @@ func (t *Tx) PutAsk(a *v1.Ask) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET status = excluded.status, data = excluded.data`,
 		a.Id, a.RunId, a.CallerId, a.Pr, a.PrNumber, int32(a.Status), a.CreatedAt.AsTime().UnixNano(), b)
+	return err
+}
+
+// ReaddressAsk moves an open ask to another caller (a run's lead switched to a successor, so its members' answers
+// and its summary belong to the new lead): the column the purge counts by and the stored record both move.
+func (t *Tx) ReaddressAsk(a *v1.Ask) error {
+	b, err := proto.Marshal(a)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE asks SET caller_id = ?, data = ? WHERE id = ?`, a.CallerId, b, a.Id)
 	return err
 }
 

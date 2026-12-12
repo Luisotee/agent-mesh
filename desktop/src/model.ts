@@ -19,7 +19,7 @@ import { AgentRole } from './gen/agentmesh/v1/types_pb'
 import { activate, cycleTab, closeTab, projectTabs, emptyWorkspace, focusPane, forgetHost, noteSpawned, pinSplit, pruneDismissed, setPaneTab, splitAtEdge, tabKey, unsplit, type Edge, type SplitDir, type TabRef, type WorkspaceState } from './workspace'
 import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layout'
 import { agentProject } from './sidebar'
-import { repoName, type JumpTarget } from './derive'
+import { repoName, leadOf, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
 import { closeShell as callCloseShell, listShells, openShell, promptAgent, setLanguage, setSetting, spawnAgent, startRun, stopRun } from './actions'
 import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
@@ -397,7 +397,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       app.setPanel(true)
       return
     case 'run': {
-      const lead = Object.values(s.agents).find((a) => a.runId === v.target && a.role === AgentRole.ROOT)
+      const lead = leadOf(Object.values(s.agents).filter((a) => a.runId === v.target))
       // The run's summary is the side panel of its lead's chat (a run with no agent yet has none: the project shows).
       if (lead) {
         app.selectAgent(hostId, lead.id)

@@ -1,5 +1,5 @@
 import { AgentRole, AgentState, RunStatus, type Agent, type Run } from './gen/agentmesh/v1/types_pb'
-import { buildTrees, exitKind, repoName, type TreeNode } from './derive'
+import { buildTrees, exitKind, leadOf, repoName, type TreeNode } from './derive'
 
 /** What the sidebar needs of one host. */
 export interface SidebarHost {
@@ -121,7 +121,7 @@ export const projectKey = (hostId: string, repo: string) => `${hostId}\n${repo}`
 export function agentProject(hostId: string, agents: Record<string, Agent> | undefined, agentId: string): string | undefined {
   const a = agents?.[agentId]
   if (!a) return undefined
-  const lead = Object.values(agents!).find((x) => x.runId === a.runId && x.role === AgentRole.ROOT)
+  const lead = leadOf(Object.values(agents!).filter((x) => x.runId === a.runId))
   return projectKey(hostId, lead?.repo || a.repo)
 }
 

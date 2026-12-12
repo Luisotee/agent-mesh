@@ -38,7 +38,8 @@ private const val RETRY_PRS_MS = 1_000L
  *
  * An agent that went quiet shows as `unknown` only when the host is asked (the state is derived from the time and the
  * terminal's output when read, never stored or sent as an event), so the agents are listed again every [agentsEveryMs];
- * an agent an event touched meanwhile keeps what the event said.
+ * an agent an event touched meanwhile keeps what the event said. A retire lists them again after the pause too: the
+ * write that retires a replaced lead also re-parents the run's agents to its successor, and no event carries a parent.
  *
  * Unlike the desktop's single thread, events, the connection and the tickers come on several: the counters and flags are
  * atomic or kept under [lock], and everything it launches belongs to one job per lifetime, cancelled by [stop], so a
@@ -64,6 +65,7 @@ class HostRefresher(
     private val agentTouches = AtomicInteger(0)
     private val prTouches = AtomicInteger(0)
     private var pause: Job? = null
+    private var agentsPause: Job? = null
     // The epoch of the call that is out, or -1: a call of an older epoch doesn't count, and its answer is dropped.
     private var waitingLoading = -1
     private var prsLoading = -1
@@ -138,6 +140,18 @@ class HostRefresher(
                 synchronized(lock) { pause = null }
                 loadWaiting()
                 loadAgentWaits()
+            }
+        }
+    }
+
+    /** A retire can re-parent the run's agents (a lead switched CLI): the list is read again, so the tree follows. */
+    private fun scheduleAgents() {
+        synchronized(lock) {
+            if (stopped || agentsPause?.isActive == true) return
+            agentsPause = launch {
+                delay(debounceMs)
+                synchronized(lock) { agentsPause = null }
+                loadAgents()
             }
         }
     }
@@ -299,10 +313,18 @@ class HostRefresher(
                 if (changesWaiting) waitingTouches.incrementAndGet()
                 if (changesWaiting || changesWaits) schedule()
             }
-            Event.PayloadCase.AGENT_SPAWNED, Event.PayloadCase.AGENT_STATE_CHANGED, Event.PayloadCase.AGENT_EXITED, Event.PayloadCase.AGENT_RETIRED -> {
+            Event.PayloadCase.AGENT_SPAWNED, Event.PayloadCase.AGENT_STATE_CHANGED, Event.PayloadCase.AGENT_EXITED -> {
                 agentTouches.incrementAndGet()
                 waitingTouches.incrementAndGet()
                 schedule()
+            }
+            // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), and no
+            // event carries a parent: the list is read again, not only what waits.
+            Event.PayloadCase.AGENT_RETIRED -> {
+                agentTouches.incrementAndGet()
+                waitingTouches.incrementAndGet()
+                schedule()
+                scheduleAgents()
             }
             // These change an agent the state holds too, so a list of the agents that was on its way is older than them.
             Event.PayloadCase.AGENT_REOPEN_REQUESTED, Event.PayloadCase.AGENT_REOPEN_DROPPED, Event.PayloadCase.AGENT_REOPENED,
@@ -351,6 +373,8 @@ class HostRefresher(
             waitsAgain = false
             pause?.cancel()
             pause = null
+            agentsPause?.cancel()
+            agentsPause = null
         }
     }
 
@@ -380,6 +404,7 @@ class HostRefresher(
             permAgain = false
             life.cancel()
             pause = null
+            agentsPause = null
             tickers = emptyList()
         }
     }

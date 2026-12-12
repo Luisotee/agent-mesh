@@ -83,31 +83,38 @@ func (d *Daemon) warmForPick(ctx context.Context, kind, tier, model, effort stri
 	d.warmOpenCodeModels(ctx, kind)
 }
 
+// modelHeldOnAll is when a model is free again if every account a pick would try holds it (the earliest such end),
+// or zero when one of them has it free now or a reading fails: never claim a hold otherwise.
+func (d *Daemon) modelHeldOnAll(r store.Reader, kind, model string, now time.Time) time.Time {
+	var heldUntil time.Time
+	for _, account := range d.accountTryOrder(r, kind, model, "") {
+		var until time.Time
+		var err error
+		if goModel(kind, model) {
+			until, _, err = d.goEntryHold(r, kind, account, model, now)
+		} else {
+			until, _, err = d.modelHoldFor(r, kind, account, model, now)
+		}
+		if err != nil || until.IsZero() {
+			return time.Time{}
+		}
+		if heldUntil.IsZero() || until.Before(heldUntil) {
+			heldUntil = until
+		}
+	}
+	return heldUntil
+}
+
 // standing is why a spawn would skip a model of a chain: held at a limit, or (agy) at the quota reserve; empty
 // when it has quota.
 func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserveLimits, now time.Time) string {
 	if ok, why := d.pickAllowed(r, kind, model); !ok {
 		return "refused by `models.avoid`/`models.training`: " + why
 	}
-	// Any account with quota keeps a model standing: the caller picks the account later (firstFreeJob). Held on
-	// every account, it says the first time one of them frees it.
-	var heldUntil time.Time
-	for _, account := range d.accountIDs(r, kind, "") {
-		until, _, err := d.modelHoldFor(r, kind, account, model, now)
-		if goModel(kind, model) {
-			until, _, err = d.goEntryHold(r, kind, account, model, now)
-		}
-		if err != nil || until.IsZero() {
-			// Unknown, or free on this account: never claim a hold.
-			heldUntil = time.Time{}
-			break
-		}
-		if heldUntil.IsZero() || until.Before(heldUntil) {
-			heldUntil = until
-		}
-	}
-	if !heldUntil.IsZero() {
-		return "held until " + heldUntil.Local().Format("15:04")
+	// Any account a pick would use with quota keeps a model standing: the caller picks the account later
+	// (firstFreeJob). Held on every such account, it says the first time one of them frees it.
+	if heldUntil := d.modelHeldOnAll(r, kind, model, now); !heldUntil.IsZero() {
+		return "held until " + holdWhen(heldUntil, now)
 	}
 	if kind == "agy" && !lim.off() {
 		if hit := d.agyModelAtReserveCached(model, effort, lim, false); hit != nil {

@@ -5,8 +5,8 @@ import { canPair } from './components/pair-panel'
 import { tiersOf } from './components/spawn-dialogs'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
-import { joinWaiting, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
-import { AgentPhase, AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
+import { joinWaiting, leadOf, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
+import { AgentPhase, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
 import { MAX_SIDE_PANES, cycleTab as nextTab } from './workspace'
@@ -275,7 +275,7 @@ export function buildCommands(app: AppModel): Command[] {
     const hs = h.store.getState()
     if (many) out.push({ id: `host:${h.info.id}`, title: `Go to host ${h.info.name}`, group: 'Hosts', run: () => app.selectHost(h.info.id) })
     for (const run of Object.values(hs.runs).sort((a, b) => Number(a.status === RunStatus.CLOSED) - Number(b.status === RunStatus.CLOSED) || a.title.localeCompare(b.title))) {
-      const lead = Object.values(hs.agents).find((a) => a.runId === run.id && a.role === AgentRole.ROOT)
+      const lead = leadOf(Object.values(hs.agents).filter((a) => a.runId === run.id))
       if (run.status !== RunStatus.CLOSED) {
         out.push({
           id: `add-agent:${h.info.id}/${run.id}`,

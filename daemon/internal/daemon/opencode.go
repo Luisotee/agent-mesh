@@ -47,6 +47,10 @@ type openCodePollState struct {
 	awaiting    bool
 	limitedUser string
 	beforeUser  string
+	// dialog: the name of the interactive form (`opencode.MatchPaneDialog`) the last screen read found waiting on an
+	// answer ("" when none). It is no prompt the daemon holds, so the state detail says so and no answer releases it;
+	// a later read that finds no form (it was answered) clears it.
+	dialog string
 }
 
 type openCodeEvidenceKey struct {
@@ -445,6 +449,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			continue
 		}
 		since, prevMsgID, prevMsgStatus := ps.since, ps.lastMsgID, ps.lastMsgStatus
+		prevDialog := ps.dialog
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED {
 			ps.awaiting = false
 		}
@@ -487,50 +492,77 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 
 		nextMsgID, nextMsgStatus := prevMsgID, prevMsgStatus
 		paneHit := false
+		dialogReason := ""
+		paneRead := false
 		var markedEvidence string
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED && (dbErr != nil || info.Status == "" || info.Status == "working") {
 			if raw, serr := d.readScreen(ctx, a.TerminalId); serr == nil {
-				if hit, ok := opencode.MatchPaneLimit(opencode.ScreenLines(raw)); ok {
-					// A live footer banner is this turn's whatever the DB says: an agent opened at its limit has a user message and
-					// no reply of this model (the first reply never got a row), and waiting for one is how its parent was told
-					// half an hour late.
-					gate := dbErr != nil || info.HasModelReply || hit.Live
-					if !gate && goModel(a.Kind, a.Model) {
-						// A Go usage window is shared: the line counts even with no assistant row for the model
-						// yet, and a locked meter agrees with it.
-						if goUsageWindow(hit.Message) {
-							gate = true
-						} else if m, mok := d.goUsage(ctx, false, false); mok && goMeterLocked(m, d.now()) {
-							gate = true
-						}
-					}
-					if gate && !d.seenOpenCodeEvidence(a.Id, a.TerminalId, a.Model, hit.Evidence) {
-						markedEvidence = hit.Evidence
+				paneRead = true
+				lines := opencode.ScreenLines(raw)
+				if reason, ok := opencode.MatchPaneDialog(lines); ok {
+					// An interactive form (the web search provider of the first search, and the like) waits on someone
+					// at the terminal; nothing in the mesh answers it and the DB still calls the turn working, so
+					// nobody would be told. The state says where it stopped; no card can answer it, so the detail
+					// names the terminal. A second form (the provider picker after the first) is told too, its name
+					// replacing the one before.
+					dialogReason = reason
+					if reason != prevDialog || a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT {
 						events = append(events, &adapterv1.AgentEvent{
 							Time: timestamppb.New(now),
-							Kind: &adapterv1.AgentEvent_RateLimited{
-								RateLimited: &adapterv1.RateLimited{Message: hit.Message, ResetIn: hit.ResetIn},
-							},
+							Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: dialogDetail + reason}},
 						})
-						if dbErr == nil && info.MessageID != "" {
-							nextMsgID = info.MessageID
-							if info.LastRole == "user" {
-								// Its reply has no row yet: the one that comes is this turn's, still at its limit.
-								nextMsgID = ""
+					}
+				} else {
+					if prevDialog != "" && a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+						// The form was answered: the turn is moving again, and the DB switch sends nothing while its
+						// message id is unchanged, so say it here (as releaseInput does for a card).
+						events = append(events, &adapterv1.AgentEvent{
+							Time: timestamppb.New(now),
+							Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "opencode"}},
+						})
+					}
+					if hit, ok := opencode.MatchPaneLimit(lines); ok {
+						// A live footer banner is this turn's whatever the DB says: an agent opened at its limit has a user message and
+						// no reply of this model (the first reply never got a row), and waiting for one is how its parent was told
+						// half an hour late.
+						gate := dbErr != nil || info.HasModelReply || hit.Live
+						if !gate && goModel(a.Kind, a.Model) {
+							// A Go usage window is shared: the line counts even with no assistant row for the model
+							// yet, and a locked meter agrees with it.
+							if goUsageWindow(hit.Message) {
+								gate = true
+							} else if m, mok := d.goUsage(ctx, false, false); mok && goMeterLocked(m, d.now()) {
+								gate = true
 							}
 						}
-						nextMsgStatus = "limited"
-						paneHit = true
-						// Which prompt is the limited one: the open turn's or one still without a reply, else a prompt the DB
-						// doesn't have yet.
-						awaiting, limitedUser, beforeUser = true, "", lastUser
-						switch {
-						case dbErr == nil && (info.Status == "working" || info.LastRole == "user"):
-							limitedUser, beforeUser = info.LastUserID, ""
-						case dbErr == nil:
-							beforeUser = info.LastUserID
-						case prevMsgStatus == "working":
-							limitedUser, beforeUser = lastUser, ""
+						if gate && !d.seenOpenCodeEvidence(a.Id, a.TerminalId, a.Model, hit.Evidence) {
+							markedEvidence = hit.Evidence
+							events = append(events, &adapterv1.AgentEvent{
+								Time: timestamppb.New(now),
+								Kind: &adapterv1.AgentEvent_RateLimited{
+									RateLimited: &adapterv1.RateLimited{Message: hit.Message, ResetIn: hit.ResetIn},
+								},
+							})
+							if dbErr == nil && info.MessageID != "" {
+								nextMsgID = info.MessageID
+								if info.LastRole == "user" {
+									// Its reply has no row yet: the one that comes is this turn's, still at its limit.
+									nextMsgID = ""
+								}
+							}
+							nextMsgStatus = "limited"
+							paneHit = true
+							// Which prompt is the limited one: the open turn's or one still without a reply, else a prompt the DB
+							// doesn't have yet.
+							awaiting, limitedUser, beforeUser = true, "", lastUser
+							switch {
+							case dbErr == nil && (info.Status == "working" || info.LastRole == "user"):
+								limitedUser, beforeUser = info.LastUserID, ""
+							case dbErr == nil:
+								beforeUser = info.LastUserID
+							case prevMsgStatus == "working":
+								limitedUser, beforeUser = lastUser, ""
+							}
 						}
 					}
 				}
@@ -554,7 +586,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			}
 		}
 
-		if !paneHit && !hold && dbErr == nil {
+		// A form read off this screen is a wait on a human, not a turn starting: no event of the DB switch may start
+		// one, and a failed read keeps the last read's finding (a form is up until a screen shows it gone).
+		dialogUp := dialogReason != "" || (!paneRead && prevDialog != "")
+		if !paneHit && !hold && dialogReason == "" && dbErr == nil {
 			switch info.Status {
 			case "working":
 				if a.State == v1.AgentState_AGENT_STATE_LIMITED && info.MessageID == prevMsgID {
@@ -568,8 +603,9 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 					}
 					break
 				}
-				if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && d.perms.hasFor(a.Id) {
-					// A prompt the daemon holds: the reply is still open (the DB says working), and the answer moves it on.
+				if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && (d.perms.hasFor(a.Id) || prevDialog != "") {
+					// A prompt the daemon holds, or a form the last screen read saw: the reply is still open (the DB
+					// says working), and the answer moves it on.
 				} else if a.State != v1.AgentState_AGENT_STATE_WORKING {
 					events = append(events, &adapterv1.AgentEvent{
 						Time: timestamppb.New(now),
@@ -618,12 +654,12 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			}
 		}
 
-		if !paneHit && dbErr == nil {
+		if !paneHit && !dialogUp && dbErr == nil {
 			d.openCodeStalled(ctx, a, info)
 		}
 		var applyErr error
 		if len(events) > 0 {
-			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events)
+			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events, turnServed{model: info.ServedModel, completed: info.CompletedAt})
 			if applyErr == nil {
 				for _, ev := range events {
 					if ev.GetTurnEnded() != nil || ev.GetTurnFailed() != nil || ev.GetRateLimited() != nil {
@@ -643,6 +679,9 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 				curPS.lastMsgID = nextMsgID
 				curPS.lastMsgStatus = nextMsgStatus
 				curPS.awaiting, curPS.limitedUser, curPS.beforeUser = awaiting, limitedUser, beforeUser
+				if paneRead {
+					curPS.dialog = dialogReason
+				}
 				if info.LastUserID != "" {
 					curPS.lastUserID = info.LastUserID
 				}
@@ -658,11 +697,19 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 				curPS.awaiting, curPS.limitedUser, curPS.beforeUser = awaiting, limitedUser, beforeUser
 			}
 			d.rt.openCode.mu.Unlock()
+		} else if dbErr != nil && paneRead && applyErr == nil {
+			// The DB could not be read: a form read off the screen is still remembered, so the next read compares to
+			// it instead of reporting the same form again.
+			d.rt.openCode.mu.Lock()
+			if curPS := d.rt.openCode.polled[a.Id]; curPS != nil && curPS.terminalID == a.TerminalId {
+				curPS.dialog = dialogReason
+			}
+			d.rt.openCode.mu.Unlock()
 		}
 	}
 }
 
-func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID string, evs []*adapterv1.AgentEvent) error {
+func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID string, evs []*adapterv1.AgentEvent, served ...turnServed) error {
 	var becameDoorbellReady bool
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(agentID)
@@ -671,7 +718,7 @@ func (d *Daemon) applyOpenCodeEvents(ctx context.Context, agentID, terminalID st
 		}
 		before := cur.State
 		tx.Actor = &v1.Actor{Class: ClassOf(cur.Role), Id: cur.Id, Name: cur.Name, RunId: cur.RunId}
-		if err := d.applyEvents(tx, cur, evs); err != nil {
+		if err := d.applyEvents(tx, cur, evs, served...); err != nil {
 			return err
 		}
 		becameDoorbellReady = takesDoorbell(cur.State) && cur.State != before

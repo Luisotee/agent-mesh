@@ -58,7 +58,8 @@ public interface SwitchAgentResponseOrBuilder extends
   /**
    * <pre>
    * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
-   * same-CLI switch, which reopens `agent` in its own conversation.
+   * same-CLI switch, which reopens `agent` in its own conversation. For a run's root it is the run's new lead
+   * (the old one is retired), so a client showing the old lead's tab follows this agent.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>
@@ -68,7 +69,8 @@ public interface SwitchAgentResponseOrBuilder extends
   /**
    * <pre>
    * The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
-   * same-CLI switch, which reopens `agent` in its own conversation.
+   * same-CLI switch, which reopens `agent` in its own conversation. For a run's root it is the run's new lead
+   * (the old one is retired), so a client showing the old lead's tab follows this agent.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 5 [json_name = "executor"];</code>

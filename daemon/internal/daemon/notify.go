@@ -381,15 +381,18 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 		return nil, false
 	}
 	// An idle agent counts as done once it told its own parent so after the last task it was given: the lead for a
-	// worker, the worker for the reviewer or asker it started.
+	// worker, the worker for the reviewer or asker it started. The lead may have been switched: a report sent to a
+	// previous lead of the run still says the worker is done, so every root of the run is read, not only the parent.
 	reported := map[string]bool{}
+	var roots []string
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			roots = append(roots, a.Id)
+		}
+	}
 	for _, a := range agents {
 		if a.Id == lead.Id || a.State != v1.AgentState_AGENT_STATE_IDLE || a.ParentId == "" {
 			continue
-		}
-		inbox, err := r.Inbox(a.ParentId, true)
-		if err != nil {
-			return nil, false
 		}
 		mine, err := r.Inbox(a.Id, true)
 		if err != nil {
@@ -402,10 +405,21 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 				lastTask = m
 			}
 		}
-		for _, m := range inbox {
-			if m.GetFrom().GetId() == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED) &&
-				(lastTask == nil || laterThan(m, lastTask)) {
-				reported[a.Id] = true
+		seen := map[string]bool{}
+		for _, to := range append([]string{a.ParentId}, roots...) {
+			if seen[to] {
+				continue
+			}
+			seen[to] = true
+			inbox, err := r.Inbox(to, true)
+			if err != nil {
+				return nil, false
+			}
+			for _, m := range inbox {
+				if m.GetFrom().GetId() == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED) &&
+					(lastTask == nil || laterThan(m, lastTask)) {
+					reported[a.Id] = true
+				}
 			}
 		}
 	}

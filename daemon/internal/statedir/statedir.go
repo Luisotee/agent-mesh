@@ -67,9 +67,12 @@ func (p Paths) Plugins() string { return filepath.Join(p.Dir, "plugins") }
 // Plugin is one installed plugin's folder.
 func (p Paths) Plugin(name string) string { return filepath.Join(p.Plugins(), name) }
 
+// Runs is where every run's own folder lives.
+func (p Paths) Runs() string { return filepath.Join(p.Dir, "runs") }
+
 // RunDir is a run's own folder, where its agents write plans, reports and tasks (and the root its notes): the
 // protocol's `$(mesh dir)`. The daemon makes it with the run, and names it to every agent in $AGENT_MESH_RUN_DIR.
-func (p Paths) RunDir(run string) string { return filepath.Join(p.Dir, "runs", run) }
+func (p Paths) RunDir(run string) string { return filepath.Join(p.Runs(), run) }
 
 // RunFolders are the folders every run's dir holds.
 var RunFolders = []string{"plans", "reports", "tasks"}

@@ -14,9 +14,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,17 +71,20 @@ import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.providersOf
 import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
  * The CLI, model and effort an agent runs on, as a chip by the composer: its vendor's mark and what it runs on, or what a
  * reopen under way will run on. For a device that may act, a tap opens the choices, and every one is a single `SwitchAgent`
- * (the host reopens the same conversation): a tier, a model the host lists for the CLI, or an effort.
+ * (the host reopens the same conversation): a tier, a model the host lists for the CLI, or an effort. A run's lead may
+ * also move to another CLI, which hands the run to a new lead there ([onOpenAgent] opens it).
  */
 @Composable
-fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier) {
+fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier, onOpenAgent: (String) -> Unit = {}) {
     var open by rememberSaveable(agent.id) { mutableStateOf(false) }
     val pending = pendingText(agent)
     // The label, short ("Opus 5.5 · high"); a reopen under way reads "→ Opus 5.5", in full to a screen reader.
@@ -96,7 +102,7 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: 
             )
         }
     }
-    if (open) ChangeModelSheet(runtime, agent) { open = false }
+    if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
 
 /** The chip of a draft: the vendor's mark and the CLI or model it starts on (with its effort); a tap opens the same two-page sheet. */
@@ -115,24 +121,39 @@ fun DraftModelChip(kind: String, model: String, effort: String, modifier: Modifi
  * A live agent's choices, as the two-page [ModelSheet]: its CLI's providers (when more than one) each opening its models, the
  * effort and any other model id. A tap is one `SwitchAgent` and closes the sheet; the host's refusal (already on it, at the
  * quota reserve) stays in the sheet. A named model leaves the tiers' quota fallbacks: the mode chooses the class of model.
+ *
+ * A run's lead's sheet lists every CLI the host knows instead (one that cannot start is greyed with the reason), and a pick on
+ * another one asks once before handing the run over: the new lead rebuilds from the run's notes, and [onOpenAgent] opens it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
+private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (String) -> Unit, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val listed = rememberModelsRead(runtime)
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // A pick on another CLI, waiting for the one confirmation ("the lead restarts on …").
+    var confirm by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    fun pick(model: String = "", effort: String = "") {
+    // A lead may move to another CLI; a plain agent (a root of a run of its own) or a retired predecessor may not.
+    val root = isLead(agent) && agent.state != AgentState.AGENT_STATE_RETIRED
+    // A lead's own CLI first, then every other the host knows (a missing one greyed, never hidden); any other agent keeps its own.
+    val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
+    val kinds = remember(root, agent.kind, choices) { if (root) listOf(agent.kind) + choices.map { it.kind }.filter { it != agent.kind } else listOf(agent.kind) }
+    val unavailable: Map<String, String> = remember(root, choices) {
+        if (root) choices.mapNotNull { c -> cliUnavailable(c)?.let { why -> c.kind to why } }.toMap() else emptyMap()
+    }
+    fun pick(kind: String = agent.kind, model: String = "", effort: String = "") {
         if (busy) return
         busy = true
         error = ""
         scope.launch {
             try {
-                runtime.connectedApi().switchAgent(agent.id, model = model, effort = effort)
+                val next = runtime.connectedApi().switchAgent(agent.id, kind = kind, model = model, effort = effort).executor
                 onDismiss()
+                // A successor (a new lead) is where the work is now: the screen follows it, as the desktop's tab does.
+                if (next.id.isNotEmpty() && next.id != agent.id) onOpenAgent(next.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -143,17 +164,32 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
             }
         }
     }
+    // A model of the agent's own CLI reopens it in place; one of another CLI (a lead's) hands the run over after the confirmation.
+    fun choose(kind: String, model: String) {
+        if (kind != agent.kind) confirm = kind to model else pick(kind = kind, model = model)
+    }
     ModelSheet(
-        title = "Change ${agent.name}'s model",
-        note = "Each pick reopens the same conversation: nothing is briefed again. Now: ${modelLine(agent)}",
-        kinds = listOf(agent.kind), kind = agent.kind, model = agent.model, effort = agent.effort, draft = false,
+        title = if (root) "Change ${agent.name}'s model or CLI" else "Change ${agent.name}'s model",
+        note = if (root) "A model of its own CLI reopens the same conversation; another CLI hands the run to a new lead there, which rebuilds from the run's notes. Now: ${modelLine(agent)}"
+        else "Each pick reopens the same conversation: nothing is briefed again. Now: ${modelLine(agent)}",
+        kinds = kinds, kind = agent.kind, model = agent.model, effort = agent.effort, draft = false,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
         enabled = connected && !busy, error = error, offline = !connected,
-        onModel = { _, m -> pick(model = m) },
+        onModel = { k, m -> choose(k, m) },
         onEffort = { e -> if (agent.effort != e) pick(effort = e) },
         onOther = { m -> pick(model = m) },
         onDismiss = { if (!busy) onDismiss() },
+        unavailable = unavailable,
     )
+    confirm?.let { (kind, model) ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Move the lead to ${cliName(kind)}") },
+            text = { Text("The lead restarts on ${cliName(kind)} and rebuilds from the run's notes: workers, mail and notes carry over. Its conversation and any half-typed message stay behind.") },
+            confirmButton = { TextButton(onClick = { confirm = null; pick(kind = kind, model = model) }) { Text("Switch") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 /** The host's model lists for every CLI, read once when the sheet opens (null until then, or when the host won't say: a model is then typed). */

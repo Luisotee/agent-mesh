@@ -145,6 +145,17 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
 	now := d.now()
+	// A model free on its plan is capped per model for the day, not by a short rate window: a plain rate limit that
+	// named no reset (the classifier's DefaultRateHold) holds it like the plan's own usage limit, hours not minutes.
+	// One that named a reset keeps it (the traffic is back then, and a retry still in flight is the CLI's), and the
+	// cap below still bounds the hold.
+	if d.planFree(a.Kind, a.Model) && rl.ResetAt == nil && rl.ResetIn == opencode.DefaultRateHold.String() {
+		if _, named := opencode.NamedReset(rl.Message); !named {
+			if t := at.Add(opencode.DefaultLimitHold); t.After(until) {
+				until = t
+			}
+		}
+	}
 	if !until.After(now) {
 		return nil // nothing to hold: the reset it named is already past
 	}
@@ -246,6 +257,44 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 		d.goBG(func() { d.goUsage(context.Background(), true, true) })
 	}
 	return nil
+}
+
+// turnServed is a turn's end as the caller saw it: the model that served the reply and when it completed. A poll
+// knows both; a hook fires at the turn's end and knows neither.
+type turnServed struct {
+	model     string
+	completed time.Time
+}
+
+// clearFreeHold lifts a free model's hold once a turn through it ended on its own: the answer shows the cap is back.
+// Only the exact model row is read and deleted, never a paid model's, a kind-wide "*" or a provider group's (a model
+// free on its plan is outside those holds anyway). The poller never turns a failed turn into TurnEnded and the report
+// path drops a late idle on a limited agent, so a failure cannot clear its own hold (an interrupted turn can, once).
+// A poll's TurnEnded carries the reply it read (turnServed): only a reply that model served, completed after the hold
+// was written, is the model answering again. A teammate's reply on the same model, or one that finished before the
+// hold, is polled late and must not lift it.
+func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) error {
+	if a.Kind != opencode.Kind || a.Model == "" || !d.planFree(a.Kind, a.Model) {
+		return nil
+	}
+	hold, known, err := tx.ModelHoldRow(a.Kind, a.Account, a.Model)
+	if err != nil || !known {
+		return err
+	}
+	if len(served) > 0 {
+		if served[0].model != "" && served[0].model != a.Model {
+			return nil
+		}
+		if served[0].completed.IsZero() || !served[0].completed.After(hold.UpdatedAt) {
+			return nil
+		}
+	}
+	if err := tx.DeleteModelLimit(a.Kind, a.Account, a.Model); err != nil {
+		return err
+	}
+	// The cap is over for `mesh usage` too: a hit that still says it resets later would show that reset and make
+	// the next cap inside it count as a repeat (no tokens counted).
+	return tx.CloseModelLimitHit(a.Kind, a.Model, d.now())
 }
 
 // ClearModelHold lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: the
