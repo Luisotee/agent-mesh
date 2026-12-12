@@ -66,9 +66,9 @@ describe('dockTiles', () => {
     )
     expect(tiles.map((t) => [t.agent.id, t.stage])).toEqual([
       ['ask', 'needs'],
-      ['chk', 'checks'],
       ['plan', 'planning'],
       ['build', 'building'],
+      ['chk', 'building'],
       ['idle', undefined],
       ['dn', 'done'],
     ])
@@ -145,10 +145,10 @@ describe('treeTiles', () => {
     none,
     0,
   )
-  it('shows the open agent\'s run, a reviewer folded into its worker, and one whose agent is not there on its own', () => {
+  it('shows the open agent\'s run and a reviewer folded into its worker; a helper whose agent is not there has no tile of its own', () => {
     const t = treeTiles(tiles, { hostId: 'h', runId: 'r1' })
-    expect(t.map((x) => [x.tile.agent.id, x.helpers.map((a) => a.id)])).toEqual(expect.arrayContaining([['lead', []], ['w', ['rv']], ['ask', []]]))
-    expect(t).toHaveLength(3)
+    expect(t.map((x) => [x.tile.agent.id, x.helpers.map((a) => a.id)])).toEqual(expect.arrayContaining([['lead', []], ['w', ['rv']]]))
+    expect(t).toHaveLength(2)
   })
   it('shows every live lead with no agent open', () => {
     expect(treeTiles(tiles).map((x) => x.tile.agent.id).sort()).toEqual(['lead', 'other'])

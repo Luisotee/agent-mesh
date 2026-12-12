@@ -38,11 +38,11 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
         if (req.repo) modes.project = req.mode === 'inherit' ? '' : req.mode
         else modes.run = req.mode === 'inherit' ? '' : req.mode
       }
-      return create(SetModeResponseSchema, { mode: modes.run || modes.project || 'balanced', source: modes.run ? 'run' : modes.project ? `project ${'/w/app'}` : 'host', projectMode: modes.project })
+      return create(SetModeResponseSchema, { mode: modes.run || modes.project || 'standard', source: modes.run ? 'run' : modes.project ? `project ${'/w/app'}` : 'host', projectMode: modes.project })
     }),
   }
   const host = { info: { id: 'h1', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { retryNow: vi.fn(), stop: vi.fn() }, loadMessages: vi.fn() } as unknown as HostRuntime
-  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi
+  const api = { hosts: { list: async () => [], add: vi.fn(), remove: vi.fn(), fixed: false }, request: vi.fn(), shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) }, recorder: { systemAudio: async () => ({ method: 'none' as const }), state: vi.fn(), onStopRequest: vi.fn(() => () => {}) } } as unknown as DesktopApi
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1' })
   const wrap = (ui: React.ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
@@ -88,8 +88,8 @@ describe('RunPanel', () => {
     expect(screen.getByText(/from the host default$/)).toBeInTheDocument()
     expect(screen.getByText("app project's default")).toBeInTheDocument()
     expect(screen.getByText('All its runs without their own mode')).toBeInTheDocument()
-    await userEvent.click(within(group).getByRole('button', { name: 'Quality' }))
-    expect(client.setMode).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'quality' }))
+    await userEvent.click(within(group).getByRole('button', { name: 'Budget' }))
+    expect(client.setMode).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'budget' }))
     expect(await screen.findByText('Set for this run')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Follow the project' }))
     expect(client.setMode).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'inherit' }))

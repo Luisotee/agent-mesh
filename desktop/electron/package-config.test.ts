@@ -13,9 +13,11 @@ describe('the installers (electron-builder.json)', () => {
     // deb's `MimeType=x-scheme-handler/<scheme>` (checked on a real deb: `pnpm pack:check`).
     expect(builder.protocols).toHaveLength(1)
     expect(builder.protocols[0].schemes).toEqual([PROTOCOL])
-    expect(builder.mac.target).toContain('dmg')
-    expect(builder.win.target).toContain('nsis')
-    expect(builder.linux.target).toContain('deb')
+    const names = (t: unknown): string[] => (Array.isArray(t) ? t : [t]).map((x) => (typeof x === 'string' ? x : (x as { target: string }).target))
+    // macOS ships ad-hoc-signed zips only (no dmg: docs/releases.md); Windows the NSIS installer and zips.
+    expect(names(builder.mac.target)).toContain('zip')
+    expect(names(builder.win.target)).toContain('nsis')
+    expect(names(builder.linux.target)).toContain('deb')
   })
 
   it('ship the built app: the main entry, the preload, the page', () => {
@@ -26,12 +28,13 @@ describe('the installers (electron-builder.json)', () => {
   })
 
   it('carry only what the main process needs at run time (the page is bundled)', () => {
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(['electron-updater', 'ws'])
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['@noble/hashes', 'electron-updater', 'ws'])
   })
 
   it('publish to GitHub Releases, where the app looks for updates', () => {
     expect(builder.publish).toEqual([{ provider: 'github', owner: 'Luisotee', repo: 'agent-mesh' }])
-    expect(builder.win.target).toEqual(expect.arrayContaining(['nsis']))
+    const names = (Array.isArray(builder.win.target) ? builder.win.target : [builder.win.target]).map((x: unknown) => (typeof x === 'string' ? x : (x as { target: string }).target))
+    expect(names).toEqual(expect.arrayContaining(['nsis']))
   })
 
   it('name the desktop entry the deb installs, so a window groups under its icon', () => {

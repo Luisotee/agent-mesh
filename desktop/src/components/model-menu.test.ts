@@ -25,7 +25,7 @@ describe('modelMenuEntries', () => {
     expect(labels(sub(e, 'Claude'))).toEqual(['Default', 'Opus', 'Sonnet'])
     // agy's models come from two vendors: headings, no third level.
     expect(labels(sub(e, 'agy'))).toEqual(['Default', '# Google Gemini', 'Neon', 'Hydrogen', '# Anthropic Claude', 'Opus'])
-    expect(labels(sub(e, 'Effort'))).toEqual(['Default', 'low', 'medium', 'high', 'xhigh', 'max'])
+    expect(labels(sub(e, 'Effort'))).toEqual(['Default', 'Low', 'Medium', 'High', 'Extra high', 'Max'])
     // A pick says its CLI: another CLI's model changes both.
     action(sub(e, 'agy'), 'Hydrogen').onSelect()
     expect(onModel).toHaveBeenCalledWith('agy', 'hydrogen')
@@ -39,7 +39,7 @@ describe('modelMenuEntries', () => {
     expect(claude).toMatchObject({ hint: 'Sonnet' })
     expect(e.find((x) => typeof x === 'object' && 'label' in x && x.label === 'agy')).toMatchObject({ hint: undefined })
     expect(sub(e, 'Claude').filter((x) => typeof x === 'object' && 'checked' in x && x.checked).map((x) => (x as { label: string }).label)).toEqual(['Sonnet'])
-    expect(sub(e, 'Effort').filter((x) => typeof x === 'object' && 'checked' in x && x.checked).map((x) => (x as { label: string }).label)).toEqual(['low'])
+    expect(sub(e, 'Effort').filter((x) => typeof x === 'object' && 'checked' in x && x.checked).map((x) => (x as { label: string }).label)).toEqual(['Low'])
     // A default model is the checked "Default" of the current CLI only.
     const d = modelMenuEntries(input({ draft: true, kinds: ['claude', 'agy'], model: '' }))
     expect(sub(d, 'Claude')[0]).toMatchObject({ label: 'Default', checked: true })
@@ -50,8 +50,8 @@ describe('modelMenuEntries', () => {
     const onOther = vi.fn()
     const e = modelMenuEntries(input({ onOther }))
     expect(labels(e)).toEqual(['Opus', 'Sonnet', '—', 'Effort', 'Other model…'])
-    expect(labels(sub(e, 'Effort'))).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
-    expect(e.find((x) => typeof x === 'object' && 'label' in x && x.label === 'Effort')).toMatchObject({ hint: 'high' })
+    expect(labels(sub(e, 'Effort'))).toEqual(['Low', 'Medium', 'High', 'Extra high', 'Max'])
+    expect(e.find((x) => typeof x === 'object' && 'label' in x && x.label === 'Effort')).toMatchObject({ hint: 'High' })
     action(e, 'Other model…').onSelect()
     expect(onOther).toHaveBeenCalled()
   })

@@ -28,7 +28,9 @@ describe('the UI and the registry', () => {
   it('the code calls no host method outside that list', () => {
     const used = new Set<string>()
     for (const f of sources(path.resolve(import.meta.dirname))) {
-      for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:client|c)\.(\w+)\(/g)) used.add(m[1]!)
+      // `c.charCodeAt` in the web push code is a string character, not a host call; exempt only that file.
+      const push = f.endsWith(path.join('web', 'push.ts'))
+      for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:client|c)\.(\w+)\(/g)) if (push && m[1] === 'charCodeAt') continue; else used.add(m[1]!)
     }
     const known = new Set<string>(UI_ACTIONS)
     expect([...used].filter((u) => !known.has(u))).toEqual([])
@@ -37,7 +39,7 @@ describe('the UI and the registry', () => {
 
   it('only the transport (and the browser platform) reaches the network', () => {
     const offenders = sources(path.resolve(import.meta.dirname))
-      .filter((f) => path.basename(f) !== 'transport.ts' && !f.endsWith(path.join('web', 'api.ts')))
+      .filter((f) => path.basename(f) !== 'transport.ts' && !f.endsWith(path.join('web', 'api.ts')) && !f.endsWith(path.join('web', 'wasm.ts')))
       .filter((f) => /\bfetch\(|XMLHttpRequest|new WebSocket|EventSource|sendBeacon|window\.desktop\.request/.test(readFileSync(f, 'utf8')))
     expect(offenders).toEqual([])
   })

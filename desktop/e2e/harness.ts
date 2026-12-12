@@ -132,6 +132,8 @@ export interface HostOptions {
   /** meshd's `--listen` address (TLS, loopback in tests). */
   listen?: string
   relay?: Pick<Relay, 'url' | 'tcp' | 'tokenFile'>
+  /** Keeps the host off every relay (`--relay-url none`): a default host otherwise resolves the hosted relay, so it always has a route to pair over. */
+  noRelay?: boolean
   hostName?: string
   /** Gives meshd the repo's own `daemon/share` (the protocol and the setup agent's instructions). */
   share?: boolean
@@ -183,7 +185,8 @@ export function makeHost(bins: string, opts: HostOptions = {}): Host {
           ...(opts.listen ? ['--listen', opts.listen] : []),
           ...(opts.hostName ? ['--host-name', opts.hostName] : []),
           ...(opts.share ? ['--share', path.join(daemonDir, 'share')] : []),
-          ...(opts.relay ? ['--relay-url', opts.relay.url, '--relay-tcp', opts.relay.tcp, '--relay-token-file', opts.relay.tokenFile] : [])],
+          ...(opts.relay ? ['--relay-url', opts.relay.url, '--relay-tcp', opts.relay.tcp, '--relay-token-file', opts.relay.tokenFile] : []),
+          ...(opts.noRelay ? ['--relay-url', 'none'] : [])],
         { env: { ...baseEnv(), HOME: home, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }, stdio: ['ignore', 'ignore', 'pipe'] },
       )
       let err = ''

@@ -151,9 +151,9 @@ describe("the footer's quota sections", () => {
   })
 
   it('shows the fullest agy row when no tier says which one is used, and an unused pool at the reserve', () => {
-    expect(quotaSections(base({ agyTiers: [] })).sections[1]!.lines.map((l) => l.label)).toEqual(['Neon'])
+    expect(quotaSections(base({ agyTiers: [] })).sections[1]!.lines.map((l) => l.label)).toEqual(['Neon', 'Shared'])
     const spent = base({ agyRows: [create(AgyUsageRowSchema, { group: 'Gemini and Claude models', label: 'Shared', left: 5, atReserve: true }), create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 60 })] })
-    expect(quotaSections(spent).sections[1]!.lines.map((l) => [l.label, l.atReserve])).toEqual([['Shared', true], ['Neon', false]])
+    expect(quotaSections(spent).sections[1]!.lines.map((l) => [l.label, l.atReserve])).toEqual([['Neon', false], ['Shared', true]])
   })
 
   it('shows the fullest agy row when no tier names one (the real rows are "Gemini Models", the tiers\' models "flash")', () => {
@@ -163,7 +163,7 @@ describe("the footer's quota sections", () => {
       agyTiers: [{ tier: 'light', model: 'flash', hasLeft: true, left: 70, notes: [] }],
     })
     const q = quotaSections(real)
-    expect(q.sections.map((s) => [s.name, s.lines.map((l) => [l.label, l.used])])).toEqual([['agy', [['Five Hour Limit Remaining', 60]]]])
+    expect(q.sections.map((s) => [s.name, s.lines.map((l) => [l.label, l.used])])).toEqual([['agy', [['Weekly Limit Remaining', 30]]]])
   })
 
   it('shows the row the host matched to a tier, where the names say nothing', () => {
@@ -181,7 +181,7 @@ describe("the footer's quota sections", () => {
   })
 
   it('draws a provider from its worst window: used up, then at the reserve or kept for reviews, then the fullest', () => {
-    const line = (label: string, used: number, over: Partial<QuotaLine> = {}): QuotaLine => ({ label, title: label, used, atReserve: false, reserve: 90, reviewsOnly: false, ...over })
+    const line = (label: string, used: number, over: Partial<QuotaLine> = {}): QuotaLine => ({ label, title: label, used, atReserve: false, reserve: 90, reviewsOnly: false, elapsed: 0, pace: '', worth: '', ...over })
     expect(quotaWorst([line('5h', 20), line('7d', 40)]).label).toBe('7d')
     expect(quotaWorst([line('5h', 20, { atReserve: true }), line('7d', 60)]).label).toBe('5h')
     expect(quotaWorst([line('5h', 30, { reviewsOnly: true }), line('7d', 60)]).label).toBe('5h')

@@ -4,6 +4,8 @@ import { canSelfUpdate, startUpdates, type Updater } from './updates'
 afterEach(() => vi.useRealTimers())
 
 const win = { platform: 'win32', env: {}, nsis: true }
+/** A download is installed only after its signature verifies; these fakes pass verification. */
+const sig = { verify: async () => 'abc123', unchanged: () => true, onQuit: vi.fn() }
 const fake = (fail?: Error) => {
   const updater: Updater = { checkForUpdates: vi.fn(async () => { if (fail) throw fail; return null }) }
   return { updater, load: vi.fn(async () => updater) }
@@ -25,7 +27,7 @@ describe('startUpdates', () => {
   it('does nothing in a dev run, or one with its own user-data dir (the tests)', () => {
     for (const [packaged, isolated] of [[false, false], [true, true], [false, true]] as const) {
       const f = fake()
-      startUpdates({ packaged, isolated, ...win, load: f.load, log: vi.fn() })()
+      startUpdates({ packaged, isolated, ...win, ...sig, load: f.load, log: vi.fn() })()
       expect(f.load).not.toHaveBeenCalled()
     }
   })
@@ -33,7 +35,7 @@ describe('startUpdates', () => {
   it('does nothing in an install that cannot update itself (a deb, a dmg, the Windows zip)', () => {
     for (const p of [{ platform: 'linux', env: {}, nsis: false }, { platform: 'darwin', env: {}, nsis: false }, { platform: 'win32', env: {}, nsis: false }]) {
       const f = fake()
-      startUpdates({ packaged: true, isolated: false, ...p, load: f.load, log: vi.fn() })()
+      startUpdates({ packaged: true, isolated: false, ...p, ...sig, load: f.load, log: vi.fn() })()
       expect(f.load).not.toHaveBeenCalled()
     }
   })
@@ -41,7 +43,7 @@ describe('startUpdates', () => {
   it('checks at start and then every interval, until stopped', async () => {
     vi.useFakeTimers()
     const f = fake()
-    const stop = startUpdates({ packaged: true, isolated: false, ...win, load: f.load, log: vi.fn(), everyMs: 1000 })
+    const stop = startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: f.load, log: vi.fn(), everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(0)
     expect(f.updater.checkForUpdates).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(2500)
@@ -55,7 +57,7 @@ describe('startUpdates', () => {
     vi.useFakeTimers()
     let release!: () => void
     const updater: Updater = { checkForUpdates: vi.fn(() => new Promise<null>((r) => { release = () => r(null) })) }
-    startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log: vi.fn(), everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log: vi.fn(), everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(3500)
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
     release()
@@ -67,7 +69,7 @@ describe('startUpdates', () => {
     vi.useFakeTimers()
     const f = fake(new Error('offline'))
     const log = vi.fn()
-    startUpdates({ packaged: true, isolated: false, ...win, load: f.load, log, everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: f.load, log, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(1500)
     expect(log).toHaveBeenCalledTimes(2)
     expect(log).toHaveBeenCalledWith('update check failed: offline')
@@ -82,7 +84,7 @@ describe('startUpdates', () => {
     const updater: Updater = { checkForUpdates: vi.fn(async () => ({ downloadPromise, updateInfo: { version: '0.2.0' } })) }
     const log = vi.fn()
     const notify = vi.fn()
-    startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log, notify, everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log, notify, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(2500)
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
     fail(new Error('sha512 mismatch'))
@@ -98,7 +100,7 @@ describe('startUpdates', () => {
     vi.useFakeTimers()
     const updater: Updater = { checkForUpdates: vi.fn(async () => ({ downloadPromise: Promise.resolve(['x']), updateInfo: { version: '0.2.0' } })) }
     const notify = vi.fn()
-    startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(0)
     expect(notify).toHaveBeenCalledWith('0.2.0')
   })
@@ -107,7 +109,7 @@ describe('startUpdates', () => {
     vi.useFakeTimers()
     const updater: Updater = { checkForUpdates: vi.fn(async () => ({ downloadPromise: Promise.resolve(['x']), updateInfo: { version: '0.2.0' } })) }
     const notify = vi.fn()
-    startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(3500)
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(4)
     expect(notify).toHaveBeenCalledTimes(1)
@@ -117,7 +119,7 @@ describe('startUpdates', () => {
     vi.useFakeTimers()
     const updater: Updater = { checkForUpdates: vi.fn(async () => ({ downloadPromise: Promise.resolve(['x']) })) }
     const notify = vi.fn()
-    startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
+    startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(3500)
     expect(notify).toHaveBeenCalledTimes(1)
   })
@@ -128,7 +130,7 @@ describe('startUpdates', () => {
     const downloadPromise = new Promise<unknown>((r) => { done = () => r(['x']) })
     const updater: Updater = { checkForUpdates: vi.fn(async () => ({ downloadPromise, updateInfo: { version: '0.2.0' } })) }
     const notify = vi.fn()
-    const stop = startUpdates({ packaged: true, isolated: false, ...win, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
+    const stop = startUpdates({ packaged: true, isolated: false, ...win, ...sig, load: async () => updater, log: vi.fn(), notify, everyMs: 1000 })
     await vi.advanceTimersByTimeAsync(0)
     stop()
     done()
