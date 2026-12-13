@@ -27,9 +27,10 @@ import (
 // Where a finished recording's agent opens. A recording is about something: a project, or a super project of several.
 // The agent opens in THAT place (its folder, so it gets the project's rules files, guidance notes and skills), picked
 // from the transcript by a small model; when nothing fits, a scratch project of the daemon's. The pick's models are the
-// cheap ones, the free OpenCode models first (the user accepted that a recording's text goes to them, 2026-12-04, which
-// reversed the earlier "never a free model"); the guidance notes and the text of a repo kept from free models are not
-// sent to one.
+// cheap ones of the asker chain the user already edits (`roles.asker.*`, shaped by budget mode like any default
+// pick), with that chain's free models first on most hosts (the user accepted that a recording's text goes to them,
+// 2026-12-04, which reversed the earlier "never a free model"); the guidance notes and the text of a repo kept from
+// free models are not sent to one.
 
 const (
 	pickTimeout = 60 * time.Second
@@ -244,13 +245,9 @@ func pickAnswerReadable(out string) bool {
 	return json.Unmarshal([]byte(out[i:j+1]), &v) == nil && v.Kind != ""
 }
 
-// recordingFreeModels are the free OpenCode models the cheap chain tries first, in the order of the reviews' free
-// models (settings/plans.go): the strongest free model, then the fast one.
-var recordingFreeModels = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
-
 // recordingPickChain is the models that read a recording's text to pick its project, in the order to try them, and the
-// ones left out with why. `recordings.pick_model`: `off` none; `auto` (the default) the cheap chain (cheapChain); one
-// model just that one: `opencode/<id>`, `agy:<id>`, else a Claude model id (an OpenCode Go one runs through Claude).
+// ones left out with why. `recordings.pick_model`: `off` none; `auto` (the default) the derived chain (recordingChain);
+// one model just that one: `opencode/<id>`, `agy:<id>`, else a Claude model id (an OpenCode Go one runs through Claude).
 func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string, off bool) {
 	v, _ := d.settingString(r, "recordings.pick_model")
 	v = strings.TrimSpace(v)
@@ -266,7 +263,7 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 	case v == "off":
 		return nil, nil, true
 	case v == "auto" || v == "":
-		steps, skipped = d.cheapChain(ctx, r)
+		steps, skipped = d.recordingChain(ctx, r, "")
 		return steps, skipped, false
 	case strings.HasPrefix(v, "opencode/"):
 		return named(opencode.Kind, v, d.openCodeStep(v, d.freeModel(opencode.Kind, v)))
@@ -306,44 +303,168 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 	}}
 }
 
-// cheapChain is the cheap models a recording uses, in the order to try them, and the ones left out with why (a CLI the
-// host lacks is skipped with its reason, never a block), in the user's order (2026-12-04): the free OpenCode models,
-// the cheap paid Go model when the host has a key and room, agy's cheapest model (a Flash if `agy models` lists one, else
-// Hydrogen at its lowest effort), and last Claude Haiku on the user's own login. It picks the project, and runs the agent
-// that interprets a recording opened in the scratch project (`recordings.scratch_model`).
-func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string) {
-	// 1. The free OpenCode models, when OpenCode lists them.
-	if reason := d.cliSkipReason(opencode.Kind); reason != "" {
-		skipped = append(skipped, "OpenCode: "+reason)
-	} else if costs, known := d.openCodeCosts(); !known {
-		skipped = append(skipped, "OpenCode: its model list is not read yet")
-	} else {
-		for _, m := range recordingFreeModels {
-			if costs[m] == "" {
-				skipped = append(skipped, m+": not listed by `opencode models`")
-				continue
-			}
-			steps = append(steps, d.openCodeStep(m, costs[m] == opencode.CostZero))
+// recordingKindOrder is the order a recording derives its CLIs from: `roles.asker.kinds`, the chain the user already
+// edits and the setup agent fits to their plans, shaped by budget mode like any default pick (`budgetKinds`). repo is
+// the place's folder (empty for the pick itself, a group or scratch, which reads as host mode). When none of the
+// listed CLIs is usable, the other installed CLIs follow in setup order, as in askerChoiceInNote, so a host is never
+// locked out because the maintainers' chain names only CLIs it lacks.
+func (d *Daemon) recordingKindOrder(r store.Reader, repo string) []string {
+	kinds, err := d.settingStrings(r, "roles.asker.kinds")
+	if err != nil {
+		d.log.Warn("recording: roles.asker.kinds could not be read; using the installed CLIs", "err", err)
+		kinds = nil
+	}
+	if mode, _ := d.modeFor(r, "", repo); leanOf(mode, "") == modeBudget {
+		kinds = budgetKinds("asker", kinds)
+	}
+	usable := false
+	for _, k := range kinds {
+		if d.usableCLI(k) {
+			usable = true
+			break
 		}
 	}
-	// 2. OpenCode Go, when its key is there, the cheap model is allowed and its weekly meter has room.
-	cheap := d.goCheapModel(r)
-	if _, err := d.goKey(); err != nil {
-		skipped = append(skipped, "OpenCode Go: no key on this host")
-	} else if !d.goAllowed(r, cheap) {
-		skipped = append(skipped, "OpenCode Go: "+cheap+" is not allowed here")
-	} else if m, ok := d.goUsage(ctx, "", false, false); ok && goMeterLocked(m, d.now()) {
-		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
-	} else {
-		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(cheap)+")", cheap, true, false))
+	if !usable {
+		kinds = append(kinds, setupKinds...)
 	}
-	// 3. agy's cheapest model.
-	if _, ok := d.agyBinary(); !ok && d.rt.cfg.Binaries["agy"] == "" {
-		skipped = append(skipped, "agy: not installed here")
-	} else if d.cliLoggedOut("agy") {
-		skipped = append(skipped, "agy: installed but not logged in")
+	seen := map[string]bool{}
+	var out []string
+	for _, k := range kinds {
+		if k != "" && !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// recordingChain is the models a recording uses, in the order to try them, and the ones left out with why (a CLI the
+// host lacks is skipped with its reason, never a block): the models of `roles.asker.<kind>.model` for each CLI of
+// recordingKindOrder, as a default pick treats them (a CLI turned off for `ask`, a model a rule matches and a Go model
+// the host does not allow are left out with the reason kept). It picks the project and runs the agent that interprets
+// a recording opened in the scratch project (`recordings.scratch_model`). Unlike an asker pick it does not pre-filter
+// by quota: the walk here is a short headless turn that moves to the next step when one fails.
+func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string) (steps []recPickStep, skipped []string) {
+	seen := map[string]bool{}
+	// Every OpenCode Go model draws one shared allowance and runs here through Claude Code's gateway, so the key, the
+	// meter and Claude's own presence are checked once for all of them.
+	goDone, goReason := false, ""
+	goUsable := func() string {
+		if goDone {
+			return goReason
+		}
+		goDone = true
+		if _, err := d.goKey(); err != nil {
+			goReason = "no key on this host"
+		} else if reason := d.cliSkipReason(claude.Kind); reason != "" {
+			goReason = "runs through Claude, which is " + reason
+		} else if m, ok := d.goUsage(ctx, "", false, false); ok && goMeterLocked(m, d.now()) {
+			goReason = "its usage limit is reached"
+		}
+		return goReason
+	}
+	for _, k := range d.recordingKindOrder(r, repo) {
+		if off, why := d.kindFiltered(r, k, "ask"); off {
+			skipped = append(skipped, k+": "+why)
+			continue
+		}
+		switch k {
+		case opencode.Kind, agy.Kind, claude.Kind:
+		default:
+			skipped = append(skipped, k+": no headless recording turn for this CLI")
+			continue
+		}
+		if reason := d.cliSkipReason(k); reason != "" {
+			skipped = append(skipped, k+": "+reason)
+			continue
+		}
+		chain, err := d.settingStrings(r, "roles.asker."+k+".model")
+		if err != nil {
+			skipped = append(skipped, k+": "+errText(err))
+			continue
+		}
+		chain = d.expandChain(k, chain)
+		var why []string
+		chain, why = d.filterChain(r, k, chain)
+		for _, w := range why {
+			skipped = append(skipped, k+": "+w)
+		}
+		allowed := d.allowGoChain(r, chain)
+		if len(allowed) != len(chain) {
+			kept := map[string]bool{}
+			for _, m := range allowed {
+				kept[m] = true
+			}
+			for _, m := range chain {
+				if !kept[m] {
+					skipped = append(skipped, m+": not allowed here (`opencode.go_models`)")
+				}
+			}
+			chain = allowed
+		}
+		effort := ""
+		if k == agy.Kind {
+			effort, _ = d.settingString(r, "roles.asker.agy.effort")
+		}
+		for _, m := range chain {
+			if m == "" || seen[k+"\x00"+m] {
+				continue
+			}
+			seen[k+"\x00"+m] = true
+			st, reason, ok := d.recordingStepFor(ctx, k, m, effort, goUsable)
+			if !ok {
+				skipped = append(skipped, m+": "+reason)
+				continue
+			}
+			steps = append(steps, st)
+		}
+	}
+	if len(steps) == 0 {
+		steps, skipped = d.recordingChainTail(ctx, r, skipped)
+	}
+	return steps, skipped
+}
+
+// recordingStepFor is the headless turn of one model of the asker chain on its CLI, or the reason it cannot run here:
+// an OpenCode Go model runs through Claude Code's gateway, agy's family names are resolved the way an asker pick's
+// model is resolved for a launch, and a failed turn simply moves the walk to the next step.
+func (d *Daemon) recordingStepFor(ctx context.Context, kind, m, effort string, goUsable func() string) (recPickStep, string, bool) {
+	if goModel(kind, m) {
+		if reason := goUsable(); reason != "" {
+			return recPickStep{}, reason, false
+		}
+		return d.claudeStep("OpenCode Go ("+bareGoModel(m)+")", m, true, d.freeModel(opencode.Kind, m)), "", true
+	}
+	switch kind {
+	case opencode.Kind:
+		return d.openCodeStep(m, d.freeModel(opencode.Kind, m)), "", true
+	case agy.Kind:
+		id, label := m, "agy "+m
+		if got, disp := d.resolveAgyModelDisplay(ctx, m, effort, true); got != "" {
+			id = got
+			if disp != "" {
+				label = "agy " + disp
+			}
+		}
+		return d.agyStep(id, label), "", true
+	default: // Claude
+		return d.claudeStep("Claude "+m, m, false, d.freeModel(claude.Kind, m)), "", true
+	}
+}
+
+// recordingChainTail is the last resort of recordingChain, used only when the user's chains yield no step at all:
+// agy's cheapest listed model (discovered from `agy models`, not a list) and Claude Haiku on the user's own login,
+// each with its skip reason kept, so a host whose chains name nothing usable still records.
+func (d *Daemon) recordingChainTail(ctx context.Context, r store.Reader, skipped []string) ([]recPickStep, []string) {
+	var steps []recPickStep
+	if off, why := d.kindFiltered(r, agy.Kind, "ask"); off {
+		skipped = append(skipped, "agy: "+why)
+	} else if reason := d.cliSkipReason(agy.Kind); reason != "" {
+		skipped = append(skipped, "agy: "+reason)
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
 		skipped = append(skipped, "agy: no Flash or Hydrogen model listed by `agy models`")
+	} else if ok, why := d.pickAllowed(r, agy.Kind, id); !ok {
+		skipped = append(skipped, "agy "+id+": "+why)
 	} else {
 		label := "agy " + id
 		if display != "" {
@@ -351,27 +472,16 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 		}
 		steps = append(steps, d.agyStep(id, label))
 	}
-	// 4. Claude Haiku on the user's own login.
-	if reason := d.cliSkipReason(claude.Kind); reason == "" {
-		steps = append(steps, d.claudeStep("Claude Haiku", titleHaikuName, false, false))
-	} else {
+	if off, why := d.kindFiltered(r, claude.Kind, "ask"); off {
+		skipped = append(skipped, "Claude: "+why)
+	} else if reason := d.cliSkipReason(claude.Kind); reason != "" {
 		skipped = append(skipped, "Claude: "+reason)
+	} else if ok, why := d.pickAllowed(r, claude.Kind, titleHaikuName); !ok {
+		skipped = append(skipped, "Claude Haiku: "+why)
+	} else {
+		steps = append(steps, d.claudeStep("Claude Haiku", titleHaikuName, false, false))
 	}
-	// The cheap chain is a default pick: a CLI turned off, and a model a rule matches, are left out with
-	// the reason kept. A named `recordings.pick_model` is filtered the same way in recordingPickChain.
-	var kept []recPickStep
-	for _, s := range steps {
-		if off, whyOff := d.kindFiltered(r, s.kind, "ask"); off {
-			skipped = append(skipped, s.name+": "+whyOff)
-			continue
-		}
-		if ok, why := d.pickAllowed(r, s.kind, s.model); !ok {
-			skipped = append(skipped, s.name+": "+why)
-			continue
-		}
-		kept = append(kept, s)
-	}
-	return kept, skipped
+	return steps, skipped
 }
 
 // pickCandidates lists the places a recording may be about, by the name the model answers with, and the text that
@@ -513,15 +623,17 @@ func (d *Daemon) recordingsRepo(ctx context.Context) (string, error) {
 	return dir, nil
 }
 
-// recordingKind is the CLI of the interpreting agent: the setting, else the first usable of claude, opencode,
-// agy (not copilot). A turned-off or known-logged-out CLI is passed by and taken only as the last resort, so
-// the spawn's refusal names it rather than the host being locked out with no answer.
-func (d *Daemon) recordingKind(r store.Reader) (string, error) {
+// recordingKind is the CLI of the interpreting agent: the setting, else the first usable of the derived order
+// (recordingKindOrder for the place's repo: the asker kinds, budget-shaped, with the installed CLIs behind them). A
+// turned-off or known-logged-out CLI is passed by and taken only as the last resort, so the spawn's refusal names it
+// rather than the host being locked out with no answer.
+func (d *Daemon) recordingKind(r store.Reader, repo string) (string, error) {
 	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" && k != "auto" {
 		return strings.TrimSpace(k), nil
 	}
+	order := d.recordingKindOrder(r, repo)
 	var found []string
-	for _, k := range []string{"claude", "opencode", "agy"} {
+	for _, k := range order {
 		if _, err := d.rt.adapters.Get(k); err != nil {
 			continue
 		}
@@ -540,7 +652,7 @@ func (d *Daemon) recordingKind(r store.Reader) (string, error) {
 			return k, nil
 		}
 	}
-	return "", failedPrecondition("no agent CLI is installed (claude, opencode or agy) to interpret the recording")
+	return "", failedPrecondition("no agent CLI is installed (%s) to interpret the recording", strings.Join(order, ", "))
 }
 
 type recordingOpen struct {
@@ -564,7 +676,7 @@ type openedRecording struct{ runID, agentID string }
 // is cleaned up with the run whichever project the agent opened in.
 func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (*openedRecording, error) {
 	r := d.store.Read(ctx)
-	kind, err := d.recordingKind(r)
+	kind, err := d.recordingKind(r, at.path)
 	if err != nil {
 		return nil, err
 	}
@@ -635,11 +747,13 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 type recordingSpawn struct{ kind, model, tier string }
 
 // recordingModels is the ways to start the agent of a recording, best first; the first that starts is used. In a
-// project or a super project it is the `mid` tier of the CLI (`recordings.kind`, else the first installed): the agent
-// works inside the place with its rules. In the scratch project nothing is worked on but the transcript, so
-// `recordings.scratch_model` says: `auto` (the default) the cheap chain's first model (cheapChain; of the CLI
-// `recordings.kind` names, when it names one), `mid` the same tier as in a project, or `<kind>:<model>`. Last come the
-// CLI's `light` tier, its `mid` tier and its own default model, which a CLI with no tier set up still has.
+// project or a super project it is the `mid` tier of the CLI (`recordings.kind`, else the first usable of the derived
+// order), then that CLI's own default model, then the `mid` tiers of the CLIs behind it in the same order, so a first
+// CLI whose spawn fails cannot lose the recording: the agent works inside the place with its rules. In the scratch
+// project nothing is worked on but the transcript, so `recordings.scratch_model` says: `auto` (the default) the
+// derived chain's models (recordingChain; of the CLI `recordings.kind` names, when it names one), `mid` the same tier
+// as in a project, or `<kind>:<model>`. Last come the CLI's `light` tier, its `mid` tier and its own default model,
+// which a CLI with no tier set up still has.
 func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
 	tiers := []recordingSpawn{{kind: kind, tier: "mid"}}
 	// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
@@ -649,6 +763,12 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 		tiers = append(tiers, recordingSpawn{kind: kind})
 	}
 	if at.kind != "scratch" {
+		for _, k := range d.recordingKindOrder(r, at.path) {
+			if k == kind || d.kindOffFor(r, k, "ask") || !d.usableCLI(k) {
+				continue
+			}
+			tiers = append(tiers, recordingSpawn{kind: k, tier: "mid"})
+		}
 		return tiers
 	}
 	setting, _ := d.settingString(r, "recordings.scratch_model")
@@ -664,7 +784,7 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 	default:
 		forced, _ := d.settingString(r, "recordings.kind")
 		forced = strings.TrimSpace(forced)
-		steps, _ := d.cheapChain(ctx, r)
+		steps, _ := d.recordingChain(ctx, r, at.path)
 		for _, st := range steps {
 			if forced == "" || forced == "auto" || forced == st.kind {
 				out = append(out, recordingSpawn{kind: st.kind, model: st.model})

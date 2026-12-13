@@ -7926,8 +7926,11 @@ func (x *SetSettingRequest) GetValue() *structpb.Value {
 }
 
 type SetSettingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Setting       *Setting               `protobuf:"bytes,1,opt,name=setting,proto3" json:"setting,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Setting *Setting               `protobuf:"bytes,1,opt,name=setting,proto3" json:"setting,omitempty"`
+	// A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+	// chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+	Note          string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7967,6 +7970,13 @@ func (x *SetSettingResponse) GetSetting() *Setting {
 		return x.Setting
 	}
 	return nil
+}
+
+func (x *SetSettingResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 type ResetSettingRequest struct {
@@ -16769,9 +16779,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x11SetSettingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12,\n" +
-	"\x05value\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x05value\"E\n" +
+	"\x05value\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x05value\"Y\n" +
 	"\x12SetSettingResponse\x12/\n" +
-	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"V\n" +
+	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\x12\x12\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\"V\n" +
 	"\x13ResetSettingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"G\n" +

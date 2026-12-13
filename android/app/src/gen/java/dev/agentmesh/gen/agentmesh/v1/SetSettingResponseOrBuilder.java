@@ -20,4 +20,26 @@ public interface SetSettingResponseOrBuilder extends
    * @return The setting.
    */
   dev.agentmesh.gen.agentmesh.v1.Setting getSetting();
+
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }
