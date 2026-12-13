@@ -21,7 +21,7 @@ export function ModelBadge({ kind, model, effort, atis, account, className, icon
       <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className={iconClassName} />
       <span className="truncate">{line}</span>
       {experiment && (
-        <span className="shrink-0" title={experiment} role="img" aria-label={experiment}>
+        <span className="pointer-events-auto relative shrink-0" title={experiment} role="img" aria-label={experiment}>
           <FlaskConical aria-hidden className="size-3.5 text-state-needs" />
         </span>
       )}

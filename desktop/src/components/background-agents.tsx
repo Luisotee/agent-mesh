@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { FlaskConical } from 'lucide-react'
 import { useApp } from '@/context'
 import { backgroundLabel, backgroundSubject, statusSentence } from '@/derive'
 import type { Tile } from '@/dock'
@@ -33,13 +34,14 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected, resting }: {
         <div className="flex max-w-72 flex-col gap-0.5">
           <span className="font-medium">{label}{subject ? `: ${subject}` : ''}</span>
           <span className="text-muted-foreground">{modelLine(a)}</span>
+          {a.atis && <span>Running in a Claude A/B experiment (atis {a.atis})</span>}
           <span>{state}</span>
         </div>
       }
     >
       <button
         type="button"
-        aria-label={`Open ${label}${subject ? `: ${subject}` : ''}, ${modelLine(a)}, ${state}`}
+        aria-label={`Open ${label}${subject ? `: ${subject}` : ''}, ${modelLine(a)}${a.atis ? `, Running in a Claude A/B experiment (atis ${a.atis})` : ''}, ${state}`}
         onClick={() => app.selectAgent(tile.hostId, a.id)}
         className={cn(
           'flex h-6 min-w-0 items-center gap-1.5 rounded-full bg-muted/60 px-2 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring coarse:h-11',
@@ -49,6 +51,11 @@ const BackgroundRow = memo(function BackgroundRow({ tile, selected, resting }: {
       >
         <AgentStateIcon hostId={tile.hostId} agent={a} />
         <VendorIcon kind={a.kind} vendor={modelVendor(a.kind, model)} decorative />
+        {a.atis && (
+          <span className="shrink-0" title={`Running in a Claude A/B experiment (atis ${a.atis})`} role="img" aria-label={`Running in a Claude A/B experiment (atis ${a.atis})`}>
+            <FlaskConical aria-hidden className="size-3.5 text-state-needs" />
+          </span>
+        )}
         <span className="shrink-0 font-medium">{label}</span>
         {subject && <span className="min-w-0 truncate text-muted-foreground">{subject}</span>}
       </button>
