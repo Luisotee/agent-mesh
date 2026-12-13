@@ -248,10 +248,7 @@ func (d *Daemon) stepDownEffort(ctx context.Context, r store.Reader, kind, model
 	if i := slices.Index(levels, fitted); i > 0 {
 		return levels[i-1]
 	}
-	if len(levels) > 0 && slices.Contains(levels, fitted) {
-		return fitted // already at the lowest level the model offers
-	}
-	return fitted
+	return fitted // already at the lowest level the model offers (or not among them)
 }
 
 // jobEffort is the effort a picked model runs at for a job: a named effort wins, else
