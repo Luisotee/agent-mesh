@@ -81,6 +81,7 @@ fun DetailsSheet(
             KeyValue("Run", run?.title?.ifEmpty { run.id } ?: agent.runId)
             KeyValue("Project", repoName(agent.repo))
             KeyValue("Runs on", modelLine(agent))
+            if (agent.atis.isNotEmpty()) KeyValue("Experiment", "atis ${agent.atis}", mono = true)
             KeyValue("Branch", agent.branch, mono = true)
             KeyValue("Last activity", if (agent.hasLastActivity()) DateFormat.getDateTimeInstance().format(Date(agent.lastActivity.toMillis() - skewMs)) else "")
             Row(verticalAlignment = Alignment.CenterVertically) {

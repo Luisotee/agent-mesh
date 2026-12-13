@@ -101,9 +101,10 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, account: S
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             VendorIcon(agent.kind, agent.model, size = 14.dp)
             Text(
-                text, Modifier.testTag("runs-on"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                text, Modifier.weight(1f, fill = false).testTag("runs-on"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (pending.isNotEmpty()) stateColors.needs else MaterialTheme.colorScheme.onSurface,
             )
+            if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
         }
     }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }

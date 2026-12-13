@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, FlaskConical } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { switchAgent } from '@/actions'
 import { accountName } from '@/accounts'
@@ -112,7 +112,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
         <button
           type="button"
           disabled={disabled}
-          aria-label={`Model: ${runsOn(agent) || agent.kind}`}
+          aria-label={`Model: ${runsOn(agent) || agent.kind}${agent.atis ? `, Running in a Claude A/B experiment (atis ${agent.atis})` : ''}`}
           title={pending || (root ? 'Change the model or effort, or move the lead to another CLI' : 'Change the model or effort: the same conversation goes on')}
           onClick={load}
           onPointerEnter={load}
@@ -123,6 +123,11 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
               <span className="flex items-center gap-1">
                 <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.pendingReopen?.model || agent.model)} />
                 <span className="truncate text-state-needs">{pendingLabel(agent)}</span>
+                {agent.atis && (
+                  <span className="pointer-events-auto relative shrink-0" title={`Running in a Claude A/B experiment (atis ${agent.atis})`} role="img" aria-label={`Running in a Claude A/B experiment (atis ${agent.atis})`}>
+                    <FlaskConical aria-hidden className="size-3.5 text-state-needs" />
+                  </span>
+                )}
               </span>
             ) : (
               <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} account={accountName(accounts, agent.kind, agent.account)} />

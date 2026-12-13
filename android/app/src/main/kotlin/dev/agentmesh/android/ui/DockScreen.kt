@@ -173,10 +173,13 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
                     )
                 }
             }
-            Text(
-                listOfNotNull(modelLine(a), repoName(a.repo).ifEmpty { null }?.takeIf { t.leadRepo != null && !sameRepo(a.repo, t.leadRepo) }, a.hostName.ifEmpty { null }?.let { "on $it" }, t.hostName.ifEmpty { null }).joinToString(" \u00B7 "),
-                Modifier.testTag("tile-foot"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (a.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${a.atis})", size = 12.dp)
+                Text(
+                    listOfNotNull(modelLine(a), repoName(a.repo).ifEmpty { null }?.takeIf { t.leadRepo != null && !sameRepo(a.repo, t.leadRepo) }, a.hostName.ifEmpty { null }?.let { "on $it" }, t.hostName.ifEmpty { null }).joinToString(" \u00B7 "),
+                    Modifier.weight(1f, fill = false).testTag("tile-foot"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
