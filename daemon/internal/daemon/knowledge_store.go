@@ -330,10 +330,10 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 			return kcaller{}, denied("no agent %s", a.Id)
 		}
 		if !d.knowledgeHolder(r, me) && (write || d.leaseFor(r, me) == nil) {
-			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may (askers and reviewers never; a free model only when `models.training` is `accept_all`)")
+			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker in the trusted tier may (a free model when `models.training` is `accept_all`; askers and reviewers never)")
 		}
 		if write && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId)) {
-			return kcaller{}, denied("only the user and the setup agent change what is the user's alone (secret policy, who owns a host; storing a secret's value also admits the run's lead on a paid model): bring the user to the screen in the app instead")
+			return kcaller{}, denied("only the user and the setup agent change what is the user's alone (secret policy, who owns a host; storing a secret's value also admits the run's lead — a free-model lead when `models.training` is `accept_all`): bring the user to the screen in the app instead")
 		}
 		d.markTold(r, me)
 		if err := d.markStoreRead(r, me); err != nil { // what it reads or signs with from here on keeps it off free models
@@ -670,7 +670,7 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 			return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: leaseStatus(held)}), nil
 		}
 		if !d.knowledgeHolder(r, me) {
-			return nil, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may")
+			return nil, denied("this agent may not be told the user's knowledge: only a root or worker in the trusted tier may (a free model when `models.training` is `accept_all`; askers and reviewers never)")
 		}
 	}
 	if local, _, _ := d.knowledgeHome(r); !local && !req.Msg.Local {

@@ -307,12 +307,12 @@ func grantHosts(grants []*v1.SecretGrant) []string {
 }
 
 // secretCaller is knowledgeCaller for the secrets, and who the call is for in the home's record. Its one
-// write call (SetSecret, the value itself) also admits the run's lead on a paid model, announced by
+// write call (SetSecret, the value itself) also admits the run's lead in the trusted tier, announced by
 // tellSecretChange: approval (DecideSecretUse) and policy (SetSecretPolicy) stay device-only and never come
 // through here with write set.
 func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, forwardedKind, forwardedFor string) (kcaller, error) {
 	who, err := d.knowledgeCaller(ctx, r, write)
-	if err != nil && write && d.isPaidRoot(ctx) {
+	if err != nil && write && d.isTrustedRoot(ctx) {
 		who, err = d.knowledgeCaller(ctx, r, false) // a holder like any other: the write check above is the only bar lifted
 	}
 	if err != nil {
@@ -744,7 +744,7 @@ func (d *Daemon) DeleteSecret(ctx context.Context, req *connect.Request[v1.Delet
 	return connect.NewResponse(out), nil
 }
 
-// homeDeviceOrTrusted is homeDeviceOnly for the calls the run's lead on a paid model may make for the user
+// homeDeviceOrTrusted is homeDeviceOnly for the calls the run's lead in the trusted tier may make for the user
 // (storing or deleting a secret's value, revoking a grant): the lead acts only at the home, what it did is
 // announced (tellSecretChange), and approval itself (DecideSecretUse) and policy (SetSecretPolicy) stay
 // device-only below.

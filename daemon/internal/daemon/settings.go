@@ -247,9 +247,6 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
-	if err := d.refuseFreeSetupAcceptAll(ctx, l.Key, v); err != nil {
-		return nil, err
-	}
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
 	}
@@ -275,7 +272,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return nil
 	})
 	if err == nil {
-		if changed && (sensitiveLeadSettings[l.Key] || plainPaidSettings[l.Key]) {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
 			d.tellSettingChange(ctx, l.Key, false)
 		}
 		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
@@ -326,7 +323,7 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		return nil
 	})
 	if err == nil {
-		if changed && (sensitiveLeadSettings[l.Key] || plainPaidSettings[l.Key]) {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
 			d.tellSettingChange(ctx, l.Key, true)
 		}
 		d.restartForSetting(l, changed, replayed)
@@ -355,10 +352,11 @@ var keptDeviceOnlySettings = map[string]bool{
 	"relay.tcp":             true,
 }
 
-// sensitiveLeadSettings an agent may change only as the run's lead on a paid model (or, for the former user-only
-// keys, the setup agent on the user's yes): each decides what agents may do to the user's screen, machine, store
-// or secrets. A paired device is still refused the host-only ones (editor.command, push.allow_private_endpoints);
-// a change an agent makes is announced to the user (tellSettingChange).
+// sensitiveLeadSettings an agent may change only as the run's lead in the trusted tier (a paid model, or a free
+// one when `models.training` is `accept_all`; `models.training` itself any lead may set, below): each decides
+// what agents may do to the user's screen, machine, store or secrets. A paired device is still refused the
+// host-only ones (editor.command, push.allow_private_endpoints); a change an agent makes is announced to the
+// user (tellSettingChange).
 var sensitiveLeadSettings = map[string]bool{
 	"app.open_views":               true, // whether an agent's OpenView may switch the user's view by itself (view.go)
 	"secrets.run_timeout":          true, // how long a program with a secret may run
@@ -370,10 +368,10 @@ var sensitiveLeadSettings = map[string]bool{
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
 }
 
-// plainPaidSettings an agent may change as a root or worker on a paid model: which model/CLI reads a recording and
-// where it is opened. A free-model value is not refused here: the separate recordings work keeps recordings away
-// from training models with its own user setting, and this lift just follows it.
-var plainPaidSettings = map[string]bool{
+// plainTrustedSettings an agent may change as a root or worker in the trusted tier: which model/CLI reads a
+// recording and where it is opened. A free-model value is not refused here: the separate recordings work keeps
+// recordings away from training models with its own user setting, and this lift just follows it.
+var plainTrustedSettings = map[string]bool{
 	"recordings.pick_model":    true,
 	"recordings.project":       true,
 	"recordings.kind":          true,
@@ -381,8 +379,8 @@ var plainPaidSettings = map[string]bool{
 }
 
 // setupExceptionSettings keep the setup agent's old right (it records the user's yes in the chat): the setup root
-// may set these even though another lead would need a paid model (a free setup root still may not set
-// `models.training` to `accept_all`: refuseFreeSetupAcceptAll).
+// may set these even though another lead would need the trusted tier. `models.training` is also settable by any
+// lead (hostOnly), since the lead sets it when the user tells it to.
 var setupExceptionSettings = map[string]bool{
 	"models.training":  true,
 	"knowledge.leases": true,
@@ -392,7 +390,7 @@ var setupExceptionSettings = map[string]bool{
 
 // hostOnlySettings may be changed by a device only from the host itself (never a paired device): each guards the
 // host against a paired device (a device could otherwise turn the guard off itself). editor.command and
-// push.allow_private_endpoints are also in sensitiveLeadSettings, which admits the host's paid-model lead; the
+// push.allow_private_endpoints are also in sensitiveLeadSettings, which admits the host's trusted-tier lead; the
 // relay keys stay device-only (keptDeviceOnlySettings).
 var hostOnlySettings = map[string]bool{
 	"push.allow_private_endpoints": true,
@@ -400,29 +398,6 @@ var hostOnlySettings = map[string]bool{
 	"relay.hosted":                 true,
 	"relay.url":                    true,
 	"relay.tcp":                    true,
-}
-
-// refuseFreeSetupAcceptAll refuses `models.training` `accept_all` from any root on a free model: recording the
-// user's yes is a paid-model lead's (or the setup agent's) job, but a free-model root must not widen its own
-// exposure (it would then be told of the store and may use stored secrets through agent-mesh). The user sets
-// `accept_all` in an app, or a lead on a paid model does; `accept` and every other value, and a device caller,
-// are unaffected.
-func (d *Daemon) refuseFreeSetupAcceptAll(ctx context.Context, key string, v any) error {
-	if key != "models.training" {
-		return nil
-	}
-	s, ok := v.(string)
-	if !ok || s != "accept_all" {
-		return nil
-	}
-	a := auth.ActorFrom(ctx)
-	if a == nil || !IsAgent(a.Class) || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
-		return nil
-	}
-	if _, paid := d.paidAgentRow(ctx, a); !paid {
-		return denied("models.training accept_all may not be set by a root on a free model (it would widen that agent's own access to the knowledge store and stored secrets): bring the user to the setting in the app (`mesh open-view --view settings --key models.training`), or set it there as a device")
-	}
-	return nil
 }
 
 // tellSettingChange announces an agent's change to a lifted setting, so lifting the gate never makes it silent:
@@ -470,20 +445,27 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
 	}
+	if key == "models.training" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+		// Any lead may set it (announced, like the other lifted settings): the user's own lead sets
+		// `accept_all` when the user tells it to, which is what then admits a free-model lead to the tier.
+		if _, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
+			return nil
+		}
+	}
 	if sensitiveLeadSettings[key] {
 		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
 			return nil
 		}
-		if d.isPaidRoot(ctx) {
+		if d.isTrustedRoot(ctx) {
 			return nil
 		}
-		return denied("%s may be changed by an agent only from the run's lead on a paid model: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+		return denied("%s may be changed by an agent only from the run's lead (a free-model lead qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
-	if plainPaidSettings[key] {
-		if d.isPaidAgent(ctx) {
+	if plainTrustedSettings[key] {
+		if d.isTrustedAgent(ctx) {
 			return nil
 		}
-		return denied("%s may be changed by an agent only on a paid model: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+		return denied("%s may be changed by an agent only by a root or worker in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
 	return nil
 }

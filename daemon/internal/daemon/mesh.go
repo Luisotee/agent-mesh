@@ -57,68 +57,91 @@ func ClassOf(role v1.AgentRole) v1.ActorClass {
 	return v1.ActorClass_ACTOR_CLASS_UNSPECIFIED
 }
 
-// restrictedViewer is the agent id whose own text-bearing events are all an actor may read: an asker or a reviewer
-// (read-only, short-lived, and may run on a third-party model, so the run's other messages are not theirs to read:
-// ListMessages withholds them from every agent but the root too), and a worker on a free model, whose provider may
-// keep what it reads (and one whose row can't be read, so a store error widens nothing). A stream decides this when it
-// starts. Empty: the actor sees the run's events whole.
+// restrictedViewer is the agent id whose own text-bearing events are all an actor may read: an asker, a reviewer or
+// a researcher (read-only, short-lived, and may run on a third-party model, so the run's other messages are not
+// theirs to read: ListMessages withholds them from every agent but the root too), and a worker on a free model,
+// whose provider may keep what it reads — unless `models.training` is `accept_all` and the worker is no guest or
+// recording agent, when it is trusted like a paid worker (trustedAgentRow's widening; a row that can't be read
+// widens nothing). A stream decides this when it starts. Empty: the actor sees the run's events whole.
 func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 	switch actor.GetClass() {
 	case v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER, v1.ActorClass_ACTOR_CLASS_RESEARCHER:
 		return actor.Id
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
-		if a, err := d.store.Read(ctx).GetAgent(actor.Id); err != nil || d.freeModel(a.Kind, a.Model) {
+		r := d.store.Read(ctx)
+		a, err := r.GetAgent(actor.Id)
+		if err != nil || a == nil {
 			return actor.Id
+		}
+		if d.freeModel(a.Kind, a.Model) {
+			mode, read := d.trainingModeRead(r)
+			if !read || mode != "accept_all" || d.recordingRun(r, a.RunId) || d.guestBarred(r, a) {
+				return actor.Id
+			}
 		}
 	}
 	return ""
 }
 
-// paidAgentRow is the caller's own agent row when it runs on a model that is not a free (training-on-prompts)
-// model: the trusted tier an agent acting for the user qualifies for. Fail-closed: no row loaded is not paid.
-func (d *Daemon) paidAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agent, bool) {
-	if actor == nil || !IsAgent(actor.Class) || d.store == nil {
+// trustedAgentRow is the caller's own agent row when it is one of the user's own agents in the trusted tier: a
+// root or worker (never an asker, reviewer or researcher, which read other people's text by design) on a model
+// that is not a free (training-on-prompts) model, or on a free model when `models.training` is `accept_all` (the
+// user accepted that a free model of their own agent may be told and trusted like a paid one; on a host that has
+// not accepted, a free model keeps the old limits). The free-model widening mirrors knowledgeHolder: no agent of
+// a guest run led by a host this host does not mark owned, and none opened on a recording. Fail-closed: no row
+// loaded is not trusted, and an unreadable `models.training` accepts nothing.
+func (d *Daemon) trustedAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agent, bool) {
+	if actor == nil || (actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && actor.Class != v1.ActorClass_ACTOR_CLASS_WORKER) || d.store == nil {
 		return nil, false
 	}
-	a, err := d.store.Read(ctx).GetAgent(actor.Id)
-	if err != nil || a == nil || d.freeModel(a.Kind, a.Model) {
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(actor.Id)
+	if err != nil || a == nil {
+		return nil, false
+	}
+	if !d.freeModel(a.Kind, a.Model) {
+		return a, true
+	}
+	mode, read := d.trainingModeRead(r)
+	if !read || mode != "accept_all" || d.recordingRun(r, a.RunId) || d.guestBarred(r, a) {
 		return nil, false
 	}
 	return a, true
 }
 
-// isPaidRoot reports whether the caller is the run's lead on a paid model (the trusted tier for sensitive lifts).
-func (d *Daemon) isPaidRoot(ctx context.Context) bool {
+// isTrustedRoot reports whether the caller is the run's lead in the trusted tier (the tier for sensitive lifts).
+func (d *Daemon) isTrustedRoot(ctx context.Context) bool {
 	a := auth.ActorFrom(ctx)
 	if a == nil || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
 		return false
 	}
-	_, ok := d.paidAgentRow(ctx, a)
+	_, ok := d.trustedAgentRow(ctx, a)
 	return ok
 }
 
-// isPaidAgent reports whether the caller is a root or worker on a paid model (the trusted tier for plain lifts).
-func (d *Daemon) isPaidAgent(ctx context.Context) bool {
+// isTrustedAgent reports whether the caller is a root or worker in the trusted tier (the tier for plain lifts).
+func (d *Daemon) isTrustedAgent(ctx context.Context) bool {
 	a := auth.ActorFrom(ctx)
 	if a == nil || (a.Class != v1.ActorClass_ACTOR_CLASS_ROOT && a.Class != v1.ActorClass_ACTOR_CLASS_WORKER) {
 		return false
 	}
-	_, ok := d.paidAgentRow(ctx, a)
+	_, ok := d.trustedAgentRow(ctx, a)
 	return ok
 }
 
-// requireTrustedRoot admits a device (unchanged) or the run's lead on a paid model, and refuses every other agent:
-// free-model roots, workers the registry admitted, askers, reviewers and researchers keep being refused, and the
-// refusal names the bring-to-screen move instead of sending anyone to their own terminal.
+// requireTrustedRoot admits a device (unchanged) or the run's lead in the trusted tier, and refuses every other
+// agent: a free-model lead on a host that has not set `models.training` to `accept_all`, workers the registry
+// admitted, askers, reviewers and researchers keep being refused, and the refusal names the setting that would
+// allow it and the bring-to-screen move instead of sending anyone to their own terminal.
 func (d *Daemon) requireTrustedRoot(ctx context.Context) error {
 	a := auth.ActorFrom(ctx)
 	if a == nil || !IsAgent(a.Class) {
 		return nil
 	}
-	if d.isPaidRoot(ctx) {
+	if d.isTrustedRoot(ctx) {
 		return nil
 	}
-	return denied("only the run's lead on a paid model may do this for you (a device may): free-model and other agents are refused, so bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
+	return denied("only the run's lead may do this for you (a device may): a lead on a free model qualifies when `models.training` is `accept_all`, and askers, reviewers and researchers never; bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
 }
 
 func notFound(format string, args ...any) error {
