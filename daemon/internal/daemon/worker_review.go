@@ -607,13 +607,17 @@ const noRoundWord = "asked no review round"
 
 // gitFacts is what a `done`'s outcome lines need that only git or GitHub can say, read before the store write (a
 // write runs no git): whether the worker's branch has commits, and by PR key how many commits the PR's head has past
-// the head its newest review round covered (-1: the head differs and the count can't be told).
+// the head its newest review round covered (-1: the head differs and the count can't be told). secNoUsable is the
+// same kind of pre-read: whether `review.security.chain` has no usable reviewer, whose pick warms usage readings
+// (store writes), so only the pre-write caller computes it; a read path (reviewWord) leaves it false, which names
+// the same NEEDS YOU either way.
 type gitFacts struct {
-	hasWork    bool
-	userBranch string // the branch checked out in the repo's main checkout (userCheckoutBranch)
-	userKnown  bool   // git could say
-	after      map[string]int
-	over       map[string]bool // by PR key, the PRs of its rounds that are merged or closed
+	hasWork     bool
+	userBranch  string // the branch checked out in the repo's main checkout (userCheckoutBranch)
+	userKnown   bool   // git could say
+	after       map[string]int
+	over        map[string]bool // by PR key, the PRs of its rounds that are merged or closed
+	secNoUsable bool            // no usable security reviewer on this host, computed outside the write
 }
 
 // secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
@@ -794,7 +798,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)])
+		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable)
 		outs = append(outs, outcome{l, st, others})
 	}
 	for _, u := range urls {
@@ -847,7 +851,7 @@ func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int) (line, state string, othersAsked bool) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int, secNoUsable bool) (line, state string, othersAsked bool) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
@@ -856,11 +860,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
 	required := d.securityRequired(r, self, sec)
-	noUsable := false
-	if required && len(sec) == 0 {
-		noUsable = !d.hasUsableSecurityReviewer(context.Background(), r, self.RunId, self.Repo)
-	}
-	secWhy, secSettled := securityOutcome(self, url, sec, required, noUsable)
+	// secNoUsable is computed by the caller outside any store write (the pick warms usage readings, which write):
+	// the `done` path pre-reads it into gitFacts; computing it here deadlocked on the write lock the `done` holds.
+	secWhy, secSettled := securityOutcome(self, url, sec, required, secNoUsable)
 	secNote := ""
 	if len(secWhy) > 0 {
 		secNote = "; " + strings.Join(secWhy, "; ")

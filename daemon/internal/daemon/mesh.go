@@ -571,6 +571,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			facts.hasWork = hasBranchWork(ctx, self)
 			facts.after, facts.over = d.commitsAfterReview(ctx, self)
 			facts.userBranch, facts.userKnown = userCheckoutBranch(ctx, self.Repo)
+			// Whether any `review.security.chain` entry could run now: the pick warms usage readings (store
+			// writes), so it runs here, outside the write, never inside reviewFooter (which holds the lock).
+			rd := d.store.Read(ctx)
+			facts.secNoUsable = d.securityRequired(rd, self, nil) && !d.hasUsableSecurityReviewer(ctx, rd, self.RunId, self.Repo)
 		}
 	}
 	d.learnSession(ctx, actor, req.Msg.To, func(to *v1.Agent) bool {

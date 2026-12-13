@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -243,8 +244,11 @@ func (d *Daemon) securityNearReserve(ctx context.Context, r store.Reader, kind, 
 		}
 	case kind == "agy":
 		rows, _ := d.cachedAgyUsageRows("", d.now())
-		lim = lim.forModel(model)
-		for _, row := range rows {
+		// Only the entry's own model rows count, as in agyModelAtReserveCached: another model's near-reserve
+		// row must not drop this entry's headroom.
+		id, disp := d.resolveAgyModelDisplay(ctx, model, "", false)
+		lim = lim.forModel(id, disp)
+		for _, row := range agy.ModelRows(id, disp, rows) {
 			if near(100-float64(row.Left), row.Weekly()) {
 				return true
 			}

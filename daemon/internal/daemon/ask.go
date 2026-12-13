@@ -513,7 +513,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	kind = orClaude(kind)
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
+	spawnProfile := m.Profile
 	var secNotes []string
+	var pickEffort string
 	if sec {
 		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
 		// `review.security.chain` (a worker naming --kind/--model was refused above, and a worker's
@@ -532,6 +534,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if pick.pinned {
 				spawnModel = pick.Model
 			}
+			// A `kind:@profile` chain entry: the profile and its review effort travel with the pick, as on the
+			// round path, not just its model and tier class.
+			spawnProfile, pickEffort = pick.Profile, pick.Effort
 			askTier, tierKey = pick.Tier, pick.Tier
 			if askTier == "" {
 				askTier, tierKey = "strong", "strong"
@@ -564,6 +569,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	fallback, ferr := d.reviewEffort(r, kind, tierKey, false)
 	if ferr != nil {
 		return nil, ferr
+	}
+	if pickEffort != "" {
+		fallback = pickEffort // the picked profile's own review effort, as on the round path
 	}
 	effort := m.Effort
 	if spawnModel != "" {
@@ -598,11 +606,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	spawnTier := askTier
-	if m.Profile != "" {
+	if spawnProfile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
 	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: spawnModel, Effort: m.Effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: spawnModel, Effort: m.Effort, Tier: spawnTier, Profile: spawnProfile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
 	if err != nil {
 		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
