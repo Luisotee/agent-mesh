@@ -405,8 +405,7 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 			why = append(why, e+" already ran in this step without a report")
 			continue
 		}
-		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
-		// (the fallback a security relay's Claude step has is agy's Hydrogen).
+		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step.
 		if err := d.reserveCheck(r, runID, k, "", model, "", "a relay reviewer in "+top, true); err != nil {
 			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
 			continue
