@@ -16,6 +16,10 @@ One **mode** (`standard`, `budget`: `mesh mode`, per run, per repo or as the hos
 
 A host reaches its apps and the web client through agent-mesh's hosted relay by default, with nothing to set up: the pairing link already names it. The relay carries only the tunnel, with the traffic TLS-encrypted and pinned inside it, so it can't read what passes; what it does see is connection metadata, and nothing is stored ([relay-privacy.md](relay-privacy.md)). [`relay.md`](relay.md#the-hosted-relay) says how to turn it off (`relay.hosted`) or point the host at a relay of your own (`relay.url`, `relay.tcp`), which is also how to self-host one ([self-hosting.md](self-hosting.md)). Those settings are host-only: a paired app can't move the host onto another relay.
 
+## Voice and dictation
+
+Voice messages and recordings are transcribed by the service the `transcribe.*` settings name (`transcribe.provider`: Groq, OpenAI, or any OpenAI-compatible server at `transcribe.url`, with its key in `transcribe.key_secret`); the audio is sent there and dropped, never stored here. With no `transcribe.model`, Groq is asked for `whisper-large-v3`, the more accurate model (your own choice in `transcribe.model` still wins). Every transcription request carries a short vocabulary as its `prompt`, so names are spelled the way you say them: your own words from `transcribe.vocabulary` (comma-separated) in priority over agent-mesh's terms, the spoken names of the models your settings know, your projects' names and your live agents' titles, trimmed to fit so your words are kept. On a host that forwards dictation to your knowledge home, set `transcribe.vocabulary` there: the home transcribes with its own settings. The prompt goes to the transcription service too, so keep `transcribe.vocabulary` to words you are happy to send there; a service that refuses the `prompt` gets the same audio again without it.
+
 ## What it costs
 
 Every worker and reviewer is a full Claude Code or agy session drawing on your own subscription, so a task with its reviewer is two or more sessions. agent-mesh keeps that down:

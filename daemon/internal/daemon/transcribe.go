@@ -12,13 +12,18 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -30,6 +35,10 @@ import (
 // `custom` server on this machine, with no second code path. The API key is an `env` secret of the knowledge store,
 // opened here and sent only as the Authorization header of this one request; it is never given to an agent.
 //
+// Every request carries a vocabulary `prompt` (`transcriptionPrompt`, built from `transcribe.vocabulary`, the
+// agent-mesh built-ins, the models the settings know, project names and live agents' titles, trimmed to fit); a
+// service that refuses it is asked once more without it.
+//
 // A host that is not the knowledge home does not hold the key: with `transcribe.key_secret` set it forwards the audio
 // to the home over its owned host link (`forwardTranscribe`), and the home transcribes with its own `transcribe.*`
 // settings.
@@ -39,7 +48,7 @@ const (
 	transcribeBodyMax = 8 << 20         // the most of an answer read
 	maxVoiceAudio     = 10 << 20        // a voice message or a recording segment, like an attachment
 	groqBase          = "https://api.groq.com/openai/v1"
-	groqModel         = "whisper-large-v3-turbo"
+	groqModel         = "whisper-large-v3"
 	openaiBase        = "https://api.openai.com/v1"
 	openaiModel       = "whisper-1"
 )
@@ -88,6 +97,8 @@ type transcribeTarget struct {
 	// diarizeModel is the model that separates speakers ("" when the host has none or its provider cannot).
 	diarizeModel string
 	diarizeWhy   string // why there is none, when diarization was asked for
+	// prompt is the vocabulary hint sent with the request (`transcriptionPrompt`); "" sends none.
+	prompt string
 }
 
 var audioExt = map[string]string{".webm": "audio/webm", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4",
@@ -179,7 +190,226 @@ func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader, opts tran
 		}
 		t.key = bytes.TrimSpace(append([]byte(nil), val.expose()...))
 	}
+	t.prompt = d.transcriptionPrompt(ctx, r)
 	return t, nil
+}
+
+// vocabularyBuiltins are the agent-mesh words dictation must spell right, whatever the host.
+var vocabularyBuiltins = []string{
+	"agent-mesh", "mesh", "meshd", "Claude Code", "Opus", "Sonnet", "Haiku", "agy", "Antigravity",
+	"OpenCode", "OpenCode Go", "Copilot", "Codex", "Cursor", "worker", "lead", "root", "PR",
+}
+
+// transcriptionPrompt builds the request's `prompt`: the user's own words first (`transcribe.vocabulary`), then the
+// built-ins, the spoken names of the models the settings know, the host's project and super project names, and its
+// live agents' titles. It never fails a dictation: a source that cannot be read is dropped, and an empty result
+// means no `prompt` field is sent at all. Nothing private goes in by construction: no guidance, knowledge notes or
+// secrets, only names the user already sees in the apps (an agent title can name a server or client, as written).
+func (d *Daemon) transcriptionPrompt(ctx context.Context, r store.Reader) string {
+	var terms []string
+	if v, _ := d.settingString(r, "transcribe.vocabulary"); v != "" {
+		// Comma-separated by the setting's contract, but newlines and semicolons split too: a vocabulary pasted
+		// without commas is still the user's words, and an over-long one is cut, never dropped whole.
+		for _, w := range strings.FieldsFunc(v, func(c rune) bool { return c == ',' || c == ';' || c == '\n' || c == '\r' }) {
+			terms = append(terms, truncRunes(strings.TrimSpace(w), 80))
+		}
+	}
+	terms = append(terms, vocabularyBuiltins...)
+	terms = append(terms, d.vocabularyModelWords(r)...)
+	if paths, used, _, err := d.projectPaths(ctx); err == nil {
+		// Most recently used first (projectPaths ranges over a map), and folders that are gone — or the daemon's
+		// own recordings scratch project — are not vocabulary.
+		slices.SortFunc(paths, func(a, b string) int {
+			if c := used[b].Compare(used[a]); c != 0 {
+				return c
+			}
+			return strings.Compare(strings.ToLower(filepath.Base(a)), strings.ToLower(filepath.Base(b)))
+		})
+		recordings := filepath.Join(d.paths.Dir, "recordings-project")
+		paths = slices.DeleteFunc(paths, func(p string) bool {
+			if _, err := os.Stat(p); err != nil {
+				return true
+			}
+			return d.isSetupFolder(p) || d.isGroupFolder(p) || filepath.Clean(p) == recordings
+		})
+		for _, p := range paths {
+			terms = append(terms, filepath.Base(p))
+		}
+	}
+	if v, err := d.Setting(r, "projects.groups"); err == nil {
+		if groups, ok := v.(map[string]any); ok {
+			names := make([]string, 0, len(groups))
+			for name := range groups {
+				names = append(names, name)
+			}
+			slices.Sort(names)
+			terms = append(terms, names...)
+		}
+	}
+	if agents, err := r.ListAgents(""); err == nil {
+		for _, a := range agents {
+			if !hasProcess(a) {
+				continue
+			}
+			terms = append(terms, firstNonEmpty(a.Title, a.Name))
+		}
+	}
+	return joinVocabulary(terms)
+}
+
+func firstNonEmpty(ss ...string) string {
+	for _, s := range ss {
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// vocabularyModelWords are the names a user would actually say for the models the settings know: the effective
+// chain and reviewer-slot values and the `models.facts` keys, reduced to their spoken family words (Ember and
+// Muse from `muse-ember-1.1-free`, Flash from `hy4-flash-free`, Hydrogen from a Gemini id) — never the raw id,
+// which wastes the prompt's small budget and is never said aloud.
+func (d *Daemon) vocabularyModelWords(r store.Reader) []string {
+	var ids []string
+	for _, l := range settings.DefaultLeaves() {
+		if l.Type != settings.Chain && l.Type != settings.Slots {
+			continue
+		}
+		if v, err := d.Setting(r, l.Key); err == nil {
+			collectStrings(v, &ids)
+		}
+	}
+	if v, ok := d.rawSetting(r, "models.facts"); ok {
+		if facts, ok2 := v.(map[string]any); ok2 {
+			keys := make([]string, 0, len(facts))
+			for k := range facts {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			ids = append(ids, keys...)
+		}
+	}
+	var out []string
+	for _, id := range ids {
+		out = append(out, spokenModelWords(id)...)
+	}
+	return out
+}
+
+// collectStrings gathers every string in a setting's decoded value, in order.
+func collectStrings(v any, out *[]string) {
+	switch t := v.(type) {
+	case string:
+		*out = append(*out, t)
+	case []any:
+		for _, e := range t {
+			collectStrings(e, out)
+		}
+	case map[string]any:
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			collectStrings(t[k], out)
+		}
+	}
+}
+
+// spokenModelWords shrinks one model id to the words of it a person says. Provider/host prefixes, version numbers
+// and tier suffixes ("free") are dropped; a Hunyuan guess (`hy4-…`) is named Hunyuan.
+func spokenModelWords(id string) []string {
+	m := strings.ToLower(strings.TrimSpace(id))
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		m = m[i+1:]
+	}
+	if i := strings.LastIndex(m, ":"); i >= 0 {
+		m = m[i+1:]
+	}
+	var out []string
+	if hasHy(m) {
+		out = append(out, "Hunyuan")
+	}
+	var word strings.Builder
+	flush := func() {
+		w := word.String()
+		word.Reset()
+		if len(w) < 3 || w == "free" || w == "auto" || w == "contributor" || w == "the" {
+			return
+		}
+		out = append(out, spokenWord(w))
+	}
+	for _, ch := range m {
+		if unicode.IsLetter(ch) {
+			word.WriteRune(ch)
+		} else {
+			flush()
+		}
+	}
+	flush()
+	return out
+}
+
+// spokenWord cases a family word the way it is written (DeepSeek, OpenAI, GPT), else plainly capitalised.
+func spokenWord(w string) string {
+	switch w {
+	case "deepseek":
+		return "DeepSeek"
+	case "openai":
+		return "OpenAI"
+	case "gpt":
+		return "GPT"
+	case "glm":
+		return "GLM"
+	}
+	r := []rune(w)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
+}
+
+// truncRunes cuts s to at most n runes.
+func truncRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		r = r[:n]
+	}
+	return strings.TrimSpace(string(r))
+}
+
+// joinVocabulary joins terms into the prompt string: deduped case-insensitively (the first, highest-priority
+// spelling wins), empties and over-long terms skipped, and selected in priority order only up to 500 characters —
+// a low estimate of Whisper's ~224-token prompt limit — so the lowest-priority sources are what is trimmed, never
+// the user's words or the built-ins. The kept terms are then emitted in reverse priority: Whisper's decoder keeps
+// the last tokens of an over-long prompt, so the user's words go last and survive any truncation a hosted service
+// does instead of being cut first.
+func joinVocabulary(terms []string) string {
+	seen := map[string]bool{}
+	var out []string
+	n := 0
+	for _, term := range terms {
+		term = strings.TrimSpace(term)
+		if term == "" || len(term) > 80 {
+			continue
+		}
+		key := strings.ToLower(term)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		add := len(term)
+		if len(out) > 0 {
+			add += 2 // ", "
+		}
+		if n+add > 500 {
+			break
+		}
+		n += add
+		out = append(out, term)
+	}
+	slices.Reverse(out)
+	return strings.Join(out, ", ")
 }
 
 // transcribe sends audio to the service and returns what it heard. The key stays out of every error text.
@@ -312,8 +542,18 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 	return out, nil
 }
 
-// transcribeOnce makes one request and returns the HTTP status with an error for a non-200.
+// transcribeOnce makes one request and returns the HTTP status with an error for a non-200. A service that
+// refuses the vocabulary `prompt` (400 or 422) is asked once more, without it, so the hint never fails a
+// dictation; every other refusal stands as it is.
 func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data []byte, format string, clips []speakerClip) (*spoken, int, error) {
+	out, status, err := transcribeOncePrompt(ctx, t, name, data, format, clips, t.prompt)
+	if err != nil && t.prompt != "" && (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) {
+		return transcribeOncePrompt(ctx, t, name, data, format, clips, "")
+	}
+	return out, status, err
+}
+
+func transcribeOncePrompt(ctx context.Context, t *transcribeTarget, name string, data []byte, format string, clips []speakerClip, prompt string) (*spoken, int, error) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	file := audioName(name)
@@ -342,6 +582,9 @@ func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data 
 	}
 	if t.language != "" {
 		fields = append(fields, [2]string{"language", t.language})
+	}
+	if prompt != "" {
+		fields = append(fields, [2]string{"prompt", prompt})
 	}
 	for _, f := range fields {
 		if err := mw.WriteField(f[0], f[1]); err != nil {
