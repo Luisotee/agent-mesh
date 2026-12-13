@@ -1205,10 +1205,12 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits("opencode"); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) {
-				who := ""
 				if l.Account != "" {
-					who = " of account " + accountLabel(r, "opencode", l.Account)
+					// An added account's hold rides its own usage block and the Holds objects below; Held is
+					// the default login's lines, so naming it here too would print the same hold twice.
+					continue
 				}
+				who := ""
 				if l.Model == goGroup {
 					out.Held = append(out.Held, fmt.Sprintf("every OpenCode Go model%s until %s", who, l.Until.UTC().Format(time.RFC3339)))
 					continue
@@ -1225,10 +1227,10 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits(claude.Kind); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) && strings.HasPrefix(l.Model, opencodeGoPrefix) {
-				who := ""
 				if l.Account != "" {
-					who = " on account " + accountLabel(r, claude.Kind, l.Account)
+					continue // as above: an added account's canary hold rides its own block and Holds
 				}
+				who := ""
 				out.Held = append(out.Held, fmt.Sprintf("Claude Code on %s failed the canary%s until %s",
 					bareGoModel(l.Model), who, l.Until.UTC().Format(time.RFC3339)))
 			}

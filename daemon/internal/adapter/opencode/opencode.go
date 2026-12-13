@@ -1551,7 +1551,10 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		argv := []string{bin, "--agent", agentName}
 		if model != "" {
-			argv = append(argv, "-m", model)
+			// The bound ref, as on the normal path below: on an added account the canonical ref would select
+			// the canonical provider and spend the default login's stored credential instead of the picked
+			// account's key.
+			argv = append(argv, "-m", refModel)
 		}
 		argv = append(argv, "-s", m.ResumeSessionId)
 		argv = append(argv, m.ExtraArgs...)
