@@ -208,9 +208,16 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 		pred.LeadEntry:               true,
 		pred.Kind + "|" + pred.Model: true,
 	}
-	// The predecessor's account rides along as the pin: a pinned lead is never walked off its account at a
-	// limit, so only entries on that account (resolved per entry's CLI) can take over.
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pred.Account)
+	// Only a pinned predecessor pins the walk (as nextOnChain does): a pinned lead is never walked off its
+	// account at a limit, so only entries on that account (resolved per entry's CLI) can take over. A merely
+	// picked account does not pin: the walk may land on another account or CLI with headroom, and the pick's
+	// account is still carried into the successor (without becoming its pin; switchRootFor restores the
+	// predecessor's pinned status on it).
+	pin := ""
+	if pred.AccountPinned {
+		pin = pred.Account
+	}
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pin)
 	if !pick.OK {
 		d.log.Info("lead chain: no usable entry to move the lead to", "agent", pred.Name, "reason", reason, "note", pick.Note)
 		return nil

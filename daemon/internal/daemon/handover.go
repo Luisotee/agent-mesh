@@ -471,7 +471,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 	spawnAccount := ""
 	if stamp != "" {
 		spawnCtx = context.WithValue(ctx, leadChosenCtxKey{}, true)
-		spawnAccount = m.Account // the account leadChoice picked (for a pinned lead, its own): the successor must not re-pick onto the held/limited account the failover left
+		spawnAccount = m.Account // the account leadChoice picked: the successor must not re-pick onto the held/limited account the failover left (its pinned status is the predecessor's, restored at the stamp below — carrying an account alone does not pin it)
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: m.Meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
@@ -491,6 +491,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 				return gerr
 			}
 			e.LeadEntry = stamp
+			// The successor inherits the predecessor's pinning, not the spawn's: SpawnAgent pins any named
+			// non-default account, so a merely picked account would otherwise become a permanent pin.
+			e.AccountPinned = pred.AccountPinned
 			return tx.PutAgent(e)
 		}); serr != nil {
 			d.log.Warn("lead switch: stamping the successor's chain provenance", "agent", succ.Name, "err", serr)
