@@ -67,34 +67,31 @@ func currentTask(r store.Reader, a *v1.Agent) (task, answer *v1.Message, err err
 	return task, answer, nil
 }
 
-// workerPhase says where a worker is in its task, by its newest report and its phase (bin/mesh's worker_phase).
+// workerPhase says where a worker is in its task, by its newest report and its phase. The card named in the
+// reminder carries the steps; this stays a phase name plus the one constraint that phase turns on.
 func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	if report != nil {
 		switch report.Type {
 		case v1.MessageType_MESSAGE_TYPE_PLAN:
-			return "your plan is waiting for its answer: change nothing until it says approved"
+			return "plan waiting: change nothing until it says approved"
 		case v1.MessageType_MESSAGE_TYPE_QUESTION:
-			return "your question is waiting for its answer"
+			return "question waiting for its answer"
 		default:
-			return fmt.Sprintf("you reported `%s` on it: wait for a new task or answer", strings.ToLower(strings.TrimPrefix(report.Type.String(), "MESSAGE_TYPE_")))
+			return fmt.Sprintf("reported `%s`: wait for a new task or answer", strings.ToLower(strings.TrimPrefix(report.Type.String(), "MESSAGE_TYPE_")))
 		}
 	}
 	task = strings.TrimSpace(task)
 	switch {
 	case adapter.ReadOnly(a.Role) || isReadOnlyTask(task):
-		return "a read-only task: change nothing, and report one `done` with the answer"
+		return "read-only: change nothing, report one `done`"
 	case isDirectTask(task):
-		return "a direct task (no plan review by your parent): make the change, verify it, open the PR, run the `self-review` skill on it, report `done`"
+		return "direct task (no planned step): WORKER.md steps 2–3, 7–10"
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING:
-		s := "planning: research, write the plan, run the `check-plan` skill on it, then send it as a `plan`, and change nothing until it is approved"
-		if a.DenyEdits {
-			s += " (until then mesh denies edits to your worktree and `git push`: a denial is expected, not something to work around; if your plan is approved while you are still in your turn, end your turn to pick up edit rights: you relaunch with edits allowed and your plan back)"
-		}
-		return s
+		return "planning (WORKER.md steps 3–5): change nothing until approved"
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING:
-		return "executing your approved plan: finish, verify, open the PR, run the `self-review` skill on it, then report `done`"
+		return "executing your approved plan (WORKER.md steps 7–10)"
 	}
-	return "working on it: report `done` or `failed` with `mesh send parent` when it's finished (stuck: send a `question`)"
+	return "working: finish, then `done` (stuck: `question`)"
 }
 
 // reminderText is what a session that lost its context is told: a Claude session that started again (source: compact,
@@ -125,13 +122,15 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 		strings.ToLower(strings.TrimPrefix(a.Role.String(), "AGENT_ROLE_")), a.RunId, parent, dir)
 	if share := d.rt.cfg.Share; filepath.IsAbs(share) {
 		card := "PROTOCOL.md"
-		if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		switch a.Role {
+		case v1.AgentRole_AGENT_ROLE_REVIEWER:
+			card = "REVIEWER.md"
+		case v1.AgentRole_AGENT_ROLE_RESEARCHER:
 			card = "RESEARCHER.md"
+		case v1.AgentRole_AGENT_ROLE_WORKER:
+			card = "WORKER.md"
 		}
-		line += " Protocol: " + filepath.Join(share, "protocol", "PROTOCOL.md") + "."
-		if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
-			line += " Card: " + filepath.Join(share, "protocol", card) + "."
-		}
+		line += " Card: " + filepath.Join(share, "protocol", card) + " (it names the protocol parts to read)."
 	}
 	lines := []string{line}
 	task, answer, err := currentTask(r, a)

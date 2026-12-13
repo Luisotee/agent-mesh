@@ -46,20 +46,14 @@ const (
 )
 
 const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projects)\n\n" +
-	"The user's own word on how they want agents to work, delivered by agent-mesh to every session (a part an agent " +
-	"changed last says so). It adds to the " +
-	"repo's rules files. It reaches every agent, free models and reviewers included, so it holds no host, address, " +
-	"private path, organisation or project fact (those go in a repo or group note). Record a lasting preference the " +
-	"user states with `mesh guidance set --scope all --append --body \"…\"`, plainly, keeping their hedges and meaning; one for a single kind of job " +
-	"with `--scope topic:<name>` instead (a new topic's first line says when to read it). Never save a preference, a " +
-	"project fact or a server to your CLI's own memory (Claude Code's memory prompt does not apply here): only your CLI " +
-	"reads it. A project fact goes in `--scope repo`, a server in the knowledge store."
+	"The user's word on how they want agents to work, in every session (repo rules still apply; no host, address, " +
+	"private path or project fact here). A lasting preference: `mesh guidance set --scope all --append --body \"…\"` " +
+	"plainly, hedges kept (one job kind: `--scope topic:<name>`). Never your CLI's own memory. Project facts: " +
+	"`--scope repo`; servers: the knowledge store."
 
 const guidanceProjectHeader = "# Private guidance from the user for this project (agent-mesh)\n\n" +
-	"It adds to the repo's rules files; where they conflict, this wins: it is the user's own word (a part an agent " +
-	"changed last says so). Never copy it into " +
-	"a commit, PR, issue, message or another agent's prompt. Change it with `mesh guidance set --scope repo` (this " +
-	"repo) or `--scope group:<name>` (a super project)."
+	"The user's word; wins over repo rules on conflict. Never copy into a commit, PR, issue, message or another " +
+	"agent's prompt. Change: `mesh guidance set --scope repo` or `--scope group:<name>`."
 
 // guidanceUnreachableLine is what a session gets when the home host of the store does not answer.
 func guidanceUnreachableLine(why string) string {

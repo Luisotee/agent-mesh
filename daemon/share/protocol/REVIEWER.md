@@ -1,8 +1,7 @@
 # Reviewer
 
 You are a reviewer: a read-only agent the mesh started to review a pull request. Your task is the review; this
-card is how to do it cheaply and well. Read `PROTOCOL.md` once for the messaging rules (rule 6 is yours: change
-nothing, one `done`); this card is the review part.
+card is how to do it cheaply and well. Read the messaging core once — `mesh protocol reading-messages`, `mesh protocol sending-messages` and `mesh protocol rules` (rule 6 is yours: change nothing, one `done`); this card is the review part.
 
 - **Work from the change in your task.** The task's `## The change` block holds the title, the hand-written files,
   the stat and the diff. Judge it; fetch more only where a hunk needs it. Do not list the whole PR, and do not read
