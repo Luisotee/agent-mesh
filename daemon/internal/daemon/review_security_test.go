@@ -196,7 +196,7 @@ func TestASecuritySensitivePRIsNotSettledUntilItsSecurityReviewIsJudged(t *testi
 }
 
 // A PR that is not marked, or whose repo is in `review.security.skip`, is not held for a security review.
-func TestAPRNotMarkedOrNotOptedInIsNotHeldForASecurityReview(t *testing.T) {
+func TestAPRNotMarkedOrInTheSkipListIsNotHeldForASecurityReview(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ marked, skipped bool }{"not marked": {false, false}, "in the skip list": {true, true}} {
 		t.Run(name, func(t *testing.T) {
