@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -202,19 +203,35 @@ var vocabularyBuiltins = []string{
 // transcriptionPrompt builds the request's `prompt`: the user's own words first (`transcribe.vocabulary`), then the
 // built-ins, the spoken names of the models the settings know, the host's project and super project names, and its
 // live agents' titles. It never fails a dictation: a source that cannot be read is dropped, and an empty result
-// means no `prompt` field is sent at all. Nothing private goes in: no guidance, knowledge notes, secrets or server
-// names, only names the user already sees in the apps.
+// means no `prompt` field is sent at all. Nothing private goes in by construction: no guidance, knowledge notes or
+// secrets, only names the user already sees in the apps (an agent title can name a server or client, as written).
 func (d *Daemon) transcriptionPrompt(ctx context.Context, r store.Reader) string {
 	var terms []string
 	if v, _ := d.settingString(r, "transcribe.vocabulary"); v != "" {
-		for _, w := range strings.Split(v, ",") {
-			terms = append(terms, strings.TrimSpace(w))
+		// Comma-separated by the setting's contract, but newlines and semicolons split too: a vocabulary pasted
+		// without commas is still the user's words, and an over-long one is cut, never dropped whole.
+		for _, w := range strings.FieldsFunc(v, func(c rune) bool { return c == ',' || c == ';' || c == '\n' || c == '\r' }) {
+			terms = append(terms, truncRunes(strings.TrimSpace(w), 80))
 		}
 	}
 	terms = append(terms, vocabularyBuiltins...)
 	terms = append(terms, d.vocabularyModelWords(r)...)
-	if paths, _, _, err := d.projectPaths(ctx); err == nil {
-		paths = slices.DeleteFunc(paths, func(p string) bool { return d.isSetupFolder(p) || d.isGroupFolder(p) })
+	if paths, used, _, err := d.projectPaths(ctx); err == nil {
+		// Most recently used first (projectPaths ranges over a map), and folders that are gone — or the daemon's
+		// own recordings scratch project — are not vocabulary.
+		slices.SortFunc(paths, func(a, b string) int {
+			if c := used[b].Compare(used[a]); c != 0 {
+				return c
+			}
+			return strings.Compare(strings.ToLower(filepath.Base(a)), strings.ToLower(filepath.Base(b)))
+		})
+		recordings := filepath.Join(d.paths.Dir, "recordings-project")
+		paths = slices.DeleteFunc(paths, func(p string) bool {
+			if _, err := os.Stat(p); err != nil {
+				return true
+			}
+			return d.isSetupFolder(p) || d.isGroupFolder(p) || filepath.Clean(p) == recordings
+		})
 		for _, p := range paths {
 			terms = append(terms, filepath.Base(p))
 		}
@@ -319,7 +336,7 @@ func spokenModelWords(id string) []string {
 	flush := func() {
 		w := word.String()
 		word.Reset()
-		if len(w) < 3 || w == "free" || w == "the" {
+		if len(w) < 3 || w == "free" || w == "auto" || w == "contributor" || w == "the" {
 			return
 		}
 		out = append(out, spokenWord(w))
@@ -352,10 +369,21 @@ func spokenWord(w string) string {
 	return string(r)
 }
 
-// joinVocabulary joins terms into the prompt string, highest priority first: deduped case-insensitively (the first,
-// highest-priority spelling wins), empties and over-long terms skipped, and stopped before Whisper's ~224-token
-// prompt limit — at a low 800-character estimate, so the lowest-priority sources are what is trimmed, never the
-// user's words or the built-ins.
+// truncRunes cuts s to at most n runes.
+func truncRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		r = r[:n]
+	}
+	return strings.TrimSpace(string(r))
+}
+
+// joinVocabulary joins terms into the prompt string: deduped case-insensitively (the first, highest-priority
+// spelling wins), empties and over-long terms skipped, and selected in priority order only up to 500 characters —
+// a low estimate of Whisper's ~224-token prompt limit — so the lowest-priority sources are what is trimmed, never
+// the user's words or the built-ins. The kept terms are then emitted in reverse priority: Whisper's decoder keeps
+// the last tokens of an over-long prompt, so the user's words go last and survive any truncation a hosted service
+// does instead of being cut first.
 func joinVocabulary(terms []string) string {
 	seen := map[string]bool{}
 	var out []string
@@ -374,12 +402,13 @@ func joinVocabulary(terms []string) string {
 		if len(out) > 0 {
 			add += 2 // ", "
 		}
-		if n+add > 800 {
+		if n+add > 500 {
 			break
 		}
 		n += add
 		out = append(out, term)
 	}
+	slices.Reverse(out)
 	return strings.Join(out, ", ")
 }
 
@@ -423,9 +452,6 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 		if err != nil && note == "" {
 			return nil, err
 		}
-		if note != "" {
-			t.prompt = "" // a fallback is a later attempt at the same audio: it goes without the prompt
-		}
 	} else {
 		note = t.diarizeWhy
 	}
@@ -434,7 +460,6 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 		out, status, err = transcribeOnce(ctx, t, name, data, "verbose_json", nil)
 		if err != nil && status == http.StatusBadRequest {
 			// A server that has no verbose_json (some local ones) is asked again for the plain answer: no timings.
-			t.prompt = ""
 			out, _, err = transcribeOnce(ctx, t, name, data, "json", nil)
 		}
 		if err != nil {
