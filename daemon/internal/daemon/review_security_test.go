@@ -32,7 +32,8 @@ func startSecAuthor(t *testing.T, reviews string, marked, skipped bool, tweaks .
 	return a
 }
 
-// A security review is one fresh Claude reviewer on the security task: scanners, then /security-review.
+// A security review is one fresh reviewer picked from `review.security.chain` (here the default chain's first,
+// Claude) on the security task: scanners, then the security review itself.
 func TestASecurityReviewIsOneStrongClaudeReviewerOnTheSecurityTask(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
@@ -66,8 +67,6 @@ func TestASecurityReviewTakesNoneOfTheOtherAsksAndRefusesWhatItCannotCombineWith
 	for name, req := range map[string]*v1.AskRequest{
 		"relay":     {Repo: w.pr.repo, Review: "7", Security: true, Relay: true, Risk: "security"},
 		"reviewers": {Repo: w.pr.repo, Review: "7", Security: true, Reviewers: "all"},
-		"kind":      {Repo: w.pr.repo, Review: "7", Security: true, Kind: "agy"},
-		"model":     {Repo: w.pr.repo, Review: "7", Security: true, Model: "sonnet"},
 		"size":      {Repo: w.pr.repo, Review: "7", Security: true, Size: "small"},
 		"no review": {Repo: w.pr.repo, Security: true, Body: "a question"},
 		"peers":     {Review: "7", Security: true, Peers: "orchestrators"},
@@ -147,7 +146,7 @@ func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	if _, err := relay(); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "has not reported yet") {
 		t.Fatalf("relay step 1 while the security review is running: %v", err)
 	}
-	a.say(t, sec.Agents[0].Id, v1.MessageType_MESSAGE_TYPE_DONE, "Security review: scanners ran; /security-review ran")
+	a.say(t, sec.Agents[0].Id, v1.MessageType_MESSAGE_TYPE_DONE, "Security review: scanners ran; review step ran")
 	s1, err := relay()
 	if err != nil {
 		t.Fatalf("relay step 1 after it: %v", err)

@@ -369,7 +369,9 @@ public interface AskOrBuilder extends
 
   /**
    * <pre>
-   * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+   * A security review of the PR (AskRequest.security): one fresh reviewer, picked from `review.security.chain` unless
+   * the ask names a kind, model or tier, on scanners and the security review itself (`/security-review` on Claude,
+   * the bundled security-review skill on any other CLI).
    * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
    * until its findings are judged.
    * </pre>

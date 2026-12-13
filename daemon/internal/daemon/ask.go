@@ -118,9 +118,9 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue || m.Tier != "" || m.Model != "" || m.Profile != "") {
 		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
 	}
-	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" || m.Kind != "" || m.Model != "" ||
+	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" ||
 		m.Profile != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
-		return nil, invalid("a security review is one fresh Claude reviewer of a pull request: give --repo and --review (and optionally --tier and --body), and no agent, peers, relay, reviewers, kind, model, profile, effort, size or mcp")
+		return nil, invalid("a security review is one fresh reviewer of a pull request, picked from `review.security.chain` unless --kind, --model or --tier names it: give --repo and --review (and optionally --kind, --model, --tier and --body), and no agent, peers, relay, reviewers, profile, effort, size or mcp")
 	}
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
@@ -507,10 +507,35 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	kind = orClaude(kind)
 	askTier, tierKey := m.Tier, m.Tier
+	spawnModel := m.Model
+	var secNotes []string
 	if sec {
-		kind = "claude" // it needs `/security-review` and the Skill tool
-		if askTier == "" {
-			askTier, tierKey = "strong", "strong"
+		// An explicit --kind/--model/--tier always wins over `review.security.chain`; a tier named alone
+		// keeps the old meaning (Claude at that tier). Otherwise the chain pick chooses, scored by strength
+		// times headroom, and no usable entry is a notice, never a hold.
+		if m.Kind == "" && m.Model == "" && m.Tier == "" {
+			author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
+			pick, notes, ok := d.pickSecurityReviewer(ctx, r, actor.RunId, top, "", author)
+			secNotes = notes
+			if !ok {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+					"no usable security reviewer: %s (the PR's review line says so); go on with the PR's other reviews", strings.Join(notes, "; ")))
+			}
+			kind = pick.Kind
+			if pick.pinned {
+				spawnModel = pick.Model
+			}
+			askTier, tierKey = pick.Tier, pick.Tier
+			if askTier == "" {
+				askTier, tierKey = "strong", "strong"
+			}
+		} else {
+			if m.Kind == "" && m.Model == "" {
+				kind = "claude"
+			}
+			if askTier == "" {
+				askTier, tierKey = "strong", "strong"
+			}
 		}
 	}
 	if m.Profile != "" {
@@ -534,8 +559,8 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, ferr
 	}
 	effort := m.Effort
-	if m.Model != "" {
-		effort, _ = d.jobEffort(ctx, r, kind, m.Model, revJob, m.Effort, fallback)
+	if spawnModel != "" {
+		effort, _ = d.jobEffort(ctx, r, kind, spawnModel, revJob, m.Effort, fallback)
 	} else if effort == "" {
 		effort = fallback
 	}
@@ -559,17 +584,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if !replay {
 		d.warmOpenCodeModels(ctx, kind)
-		if sec {
-			if !d.installed("claude") {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-					"no Claude: the security review needs Claude, which this host has not installed, so it is not run (the PR's review line says so); go on with the PR's other reviews"))
-			}
-			// No other model stands in for a security review: a Claude that cannot run it holds the PR and asks the user.
-			if why := d.claudeBlocked(ctx, d.store.Read(ctx), actor.RunId); why != "" {
-				return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", why, false)
-			}
-		}
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, "", m.Model, effort, "a reviewer in "+top, true); err != nil {
+		// The chain pick already passed by every entry at a limit or reserve (headroom 0), so the
+		// security review is never held for one: an explicit pick that ReserveGuard refuses is refused.
+		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, "", spawnModel, effort, "a reviewer in "+top, true); err != nil {
 			return nil, err
 		}
 	}
@@ -578,15 +595,13 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
 	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: m.Effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: spawnModel, Effort: m.Effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
 	if err != nil {
 		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
-			return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", firstLine(err.Error()), false)
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+				"the security reviewer could not start (%s): passed by, not held (the PR's review line says so); go on with the PR's other reviews", firstLine(err.Error())))
 		}
 		return nil, err
-	}
-	if sec {
-		d.clearSecurityHold(ctx, actor.RunId, pr.URL, "security review")
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
@@ -596,7 +611,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		Members: []*v1.AskMember{{AgentId: res.Msg.Agent.Id, Name: res.Msg.Agent.Name, Kind: res.Msg.Agent.Kind, How: "fresh",
 			Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, Line: "asked alone: its `done` comes to you directly",
 			Model: res.Msg.Agent.Model, Effort: res.Msg.Agent.Effort, Tier: askTier, Head: pr.Head}}}
-	out := &v1.AskResponse{Ask: ask, Agents: []*v1.Agent{res.Msg.Agent}}
+	out := &v1.AskResponse{Ask: ask, Agents: []*v1.Agent{res.Msg.Agent}, Notes: secNotes}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAskProcedure, out, func(tx *store.Tx) error {
 		// The check again, where the ask is stored: another request may have stored one since the first.

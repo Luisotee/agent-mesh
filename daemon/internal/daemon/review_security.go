@@ -8,7 +8,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -77,10 +76,10 @@ func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask)
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
 // not judged yet, a blocking finding declined) and the fragment SETTLED shows. required says the PR needs one.
-func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noClaude bool) (why []string, settled string) {
+func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noUsableReviewer bool) (why []string, settled string) {
 	if len(sec) == 0 {
-		if required && noClaude {
-			why = append(why, "security review not run: no Claude on this host (the PR's own review went on without it)")
+		if required && noUsableReviewer {
+			why = append(why, "security review not run: no usable reviewer on this host (the PR's own review went on without it)")
 		} else if required {
 			why = append(why, fmt.Sprintf("it is security-sensitive and has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
 		}
@@ -132,115 +131,236 @@ func securityReported(r store.Reader, a *v1.Ask) bool {
 	return false
 }
 
-// securityHoldMeta is the key under which a held step's question is remembered, so the user is asked once for a step of a
-// PR, not at every retry.
-func securityHoldMeta(runID, pr, step string) string {
-	return "security_hold:" + runID + ":" + pr + ":" + step
+// The security chain's scoring (`review.security.chain`): strength class times quota headroom, in one place.
+const (
+	securityStrengthStrong = 3
+	securityStrengthMid    = 2
+	securityStrengthLight  = 1
+	// A bare kind entry takes its strong class.
+	securityStrengthBare = securityStrengthStrong
+
+	securityHeadroomFull    = 1.0
+	securityHeadroomNear    = 0.4
+	securityHeadroomBlocked = 0.0
+	// securityNearReservePct is how many points under a window's reserve line count as near it.
+	securityNearReservePct = 10.0
+)
+
+// securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way).
+func (d *Daemon) securityChain(r store.Reader) []string {
+	v, err := d.Setting(r, "review.security.chain")
+	if err != nil {
+		return nil
+	}
+	slots, _ := v.([]any)
+	if len(slots) == 0 {
+		return nil
+	}
+	if sl, ok := slots[0].([]any); ok {
+		var out []string
+		for _, x := range sl {
+			if e, ok := x.(string); ok && e != "" {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	var out []string
+	for _, x := range slots {
+		if e, ok := x.(string); ok && e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
-// holdSecurityStep is the answer to a Claude step of a security-sensitive PR that cannot run now (Claude is at a limit or
-// its reserve): the daemon never swaps in another model for it (the user's rule: a risky, security-sensitive PR does not go
-// on without Claude's security review, and agy is the only fallback of a relay's Claude steps, taken by the
-// slot itself). The step is held: the run's lead is told, and the user is asked, once per step of the PR, what is blocked and
-// why, to postpone it until Claude's quota returns or to decide otherwise. The returned error is the caller's answer:
-// nothing was started, and it is not to review the PR another way.
-func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prInfo, repo, step, why string, agyFallback bool) error {
-	r := d.store.Read(ctx)
-	key := securityHoldMeta(actor.RunId, pr.URL, step)
-	if v, err := r.Meta(key); err == nil && v != "" {
-		return d.securityHeldError(pr, step, why, false)
+func sameTierModel(a, b string) bool {
+	return a == b || strings.HasSuffix(a, "/"+b) || strings.HasSuffix(b, "/"+a)
+}
+
+// securityStrength is an entry's strength class: tier membership in the feed's tier chains (strong 3, mid 2,
+// light 1), or, for a bare kind with no model to tell, its tier's class (a bare kind: its strong class).
+func (d *Daemon) securityStrength(r store.Reader, kind, model, tier string) int {
+	if model != "" {
+		for _, tc := range []struct {
+			name  string
+			score int
+		}{{"strong", securityStrengthStrong}, {"mid", securityStrengthMid}, {"light", securityStrengthLight}} {
+			chain, _, err := d.tierChain(r, kind, tc.name)
+			if err != nil {
+				continue
+			}
+			for _, m := range chain {
+				if sameTierModel(m, model) {
+					return tc.score
+				}
+			}
+		}
+		return securityStrengthLight
 	}
-	asked := false
-	var root *v1.Agent
-	if agents, err := r.ListAgents(actor.RunId); err == nil {
-		for _, a := range agents {
-			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !stopped(a) {
-				root = a
-				break
+	switch tier {
+	case "strong", "top":
+		return securityStrengthBare
+	case "mid":
+		return securityStrengthMid
+	default:
+		return securityStrengthLight
+	}
+}
+
+// securityNearReserve reports whether a window the model draws on is within securityNearReservePct points of
+// its reserve line, on the readings the reserve check already uses.
+func (d *Daemon) securityNearReserve(ctx context.Context, r store.Reader, kind, model string) bool {
+	limKind := kind
+	if goModel(kind, model) {
+		limKind = "opencode"
+	}
+	lim := d.reserveLimits(r, limKind)
+	if lim.off() {
+		return false
+	}
+	near := func(used float64, weekly bool) bool {
+		return used >= lim.stopLine(weekly)-securityNearReservePct
+	}
+	switch {
+	case goModel(kind, model):
+		meter, _ := d.goUsage(ctx, goHoldAccount(kind, ""), false, false)
+		for _, w := range meter.Windows {
+			if near(w.Percent, w.Key != "rolling") {
+				return true
+			}
+		}
+	case kind == "claude":
+		snap := d.claudeUsage(ctx, "", false, false)
+		if snap == nil {
+			return false
+		}
+		now := d.now()
+		for key, w := range snap.Windows {
+			if claudeWindowApplies(key, model) && !claudeWindowStale(w, now) && near(w.Used, key != "five_hour") {
+				return true
+			}
+		}
+	case kind == "agy":
+		rows, _ := d.cachedAgyUsageRows("", d.now())
+		lim = lim.forModel(model)
+		for _, row := range rows {
+			if near(100-float64(row.Left), row.Weekly()) {
+				return true
 			}
 		}
 	}
-	fallback := "The daemon does not use another model for it"
-	if agyFallback {
-		fallback = "The daemon does not use another model for it beyond agy, the fallback of a relay's Claude step, which could not run either"
+	return false
+}
+
+// securityHeadroom is an entry's quota headroom: 0 when ReserveGuard refuses it (at a limit or its reserve,
+// held pools included via the pick checks), 0.4 near a reserve, 1 otherwise.
+func (d *Daemon) securityHeadroom(ctx context.Context, r store.Reader, runID, kind, model string) float64 {
+	if err := d.ReserveGuard(ctx, r, runID, kind, "", model, "", "the security review", true); err != nil {
+		return securityHeadroomBlocked
 	}
-	// A logged-out Claude is fixed by logging in, not by waiting for the window; the question says which.
-	next := "Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; " +
-		"or add the repo to `review.security.skip`, which ends the security requirement for it)."
-	if strings.Contains(why, "not logged in") {
-		next = "Log in to Claude on the host and start the step again, or decide otherwise " +
-			"(add the repo to `review.security.skip`, which ends the security requirement for it)."
+	if d.securityNearReserve(ctx, r, kind, model) {
+		return securityHeadroomNear
 	}
-	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
-		"%s, so the step is held. %s", pr.Number, repo, step, why, fallback, next)
-	if root != nil {
-		var told *v1.Message
-		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			if err := tx.PutMeta(key, "1"); err != nil {
-				return err
+	return securityHeadroomFull
+}
+
+// pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: mode shaping
+// (`modeSlot`, `modeTier` in budget) and `authorLast` first, then each usable entry scored strength times
+// headroom, ties by chain order. Entries that cannot run now are passed by with their reason in notes,
+// never held; a CLI off for reviews by default is used only when nothing else is usable (never lock the
+// host out). ok is false with every entry's reason in notes when none is usable.
+func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor) (reviewerPick, []string, bool) {
+	chain := d.securityChain(r)
+	if len(chain) == 0 {
+		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
+	}
+	mode, _ := d.modeFor(r, runID, top)
+	tierBase := explicitTier
+	if tierBase == "" {
+		tierBase = "strong"
+	}
+	tier := modeTier(mode, tierBase)
+	chain = authorLast(modeSlot(mode, chain), author)
+	off := d.freeModelsOff(r, top)
+	resolveEntry := func(e string) (reviewerPick, string) {
+		k, model := splitSlot(e)
+		if profileEntry(k, model) {
+			p, why := d.profilePick(r, k, orDefault(model, k), top, off)
+			if why != "" {
+				return reviewerPick{}, why
 			}
-			// Put as a question of the run's lead to the user, so it waits in the user's list and the apps' notice as any
-			// lead's question does.
-			msg := &v1.Message{Id: ids.New("m", 10), RunId: root.RunId, ToId: userRecipient, ToName: userRecipient,
-				From: &v1.Actor{Id: root.Id, Name: root.Name, Class: v1.ActorClass_ACTOR_CLASS_ROOT, RunId: root.RunId},
-				Type: v1.MessageType_MESSAGE_TYPE_QUESTION, Body: question, CreatedAt: tsOf(tx.Now()), DeliveredAt: tsOf(tx.Now())}
-			if err := tx.PutMessage(msg); err != nil {
-				return err
+			if p.Tier == "" {
+				p.Tier = tier
 			}
-			if _, err := tx.AppendEvent(&v1.Event{RunId: root.RunId, AgentId: root.Id,
-				Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
-				return err
+			return p, ""
+		}
+		if reason := d.cliSkipReason(k); reason != "" {
+			return reviewerPick{}, k + " is " + reason
+		}
+		if model != "" {
+			return d.pinnedPick(r, k, model, top, off)
+		}
+		if ok, why := d.kindAvailableJob(r, k, tier, top, off, "review_risky"); !ok {
+			if why != "" {
+				return reviewerPick{}, why
 			}
-			cur, err := tx.GetAgent(root.Id)
-			if err != nil || stopped(cur) {
-				return nil
+			return reviewerPick{}, e + " has no model to start on now"
+		}
+		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", map[string]bool{}, author)
+		if !ok {
+			return reviewerPick{}, e + " has no model to start on now"
+		}
+		p.Tier = tier
+		return p, ""
+	}
+	var notes []string
+	var best, offBest reviewerPick
+	bestScore, offBestScore := -1.0, -1.0
+	for _, e := range chain {
+		p, why := resolveEntry(e)
+		if p.Kind == "" {
+			if why != "" {
+				notes = append(notes, why)
 			}
-			told, err = tellTx(tx, cur, fmt.Sprintf("The %s of PR #%d is held (Claude cannot run it: %s) and the user was asked what to do. "+
-				"Do not review the PR another way; wait for the user's answer.", step, pr.Number, why))
-			return err
-		})
-		if err != nil {
-			d.log.Warn("could not ask the user about a held security step", "pr", pr.URL, "step", step, "err", err)
-		} else {
-			asked = true
-			if told != nil && d.notify != nil {
-				d.notify(root.Id)
+			continue
+		}
+		model := p.Model
+		if model == "" {
+			_, model = splitSlot(e)
+		}
+		headroom := d.securityHeadroom(ctx, r, runID, p.Kind, model)
+		if headroom == securityHeadroomBlocked {
+			notes = append(notes, fmt.Sprintf("%s (%s) is at its limit or reserve: passed by", e, p.Kind))
+			continue
+		}
+		score := float64(d.securityStrength(r, p.Kind, model, p.Tier)) * headroom
+		if offForReview, _ := d.kindFiltered(r, p.Kind, "review"); offForReview {
+			if score > offBestScore {
+				offBest, offBestScore = p, score
 			}
+			continue
+		}
+		if score > bestScore {
+			best, bestScore = p, score
 		}
 	}
-	return d.securityHeldError(pr, step, why, asked)
+	if best.Kind == "" && offBest.Kind != "" {
+		best = offBest
+		notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other entry of `review.security.chain` is usable: it is asked anyway", offBest.Kind))
+	}
+	if best.Kind == "" {
+		if len(notes) == 0 {
+			notes = []string{"no entry of `review.security.chain` is installed or free"}
+		}
+		return reviewerPick{}, notes, false
+	}
+	return best, notes, true
 }
 
-// clearSecurityHold forgets that a step was held, once it could start: a later block of the same step asks again.
-func (d *Daemon) clearSecurityHold(ctx context.Context, runID, pr, step string) {
-	key := securityHoldMeta(runID, pr, step)
-	if v, err := d.store.Read(ctx).Meta(key); err != nil || v == "" {
-		return
-	}
-	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(key, "") })
-}
-
-func (d *Daemon) securityHeldError(pr *prInfo, step, why string, asked bool) error {
-	told := "the user was asked earlier"
-	if asked {
-		told = "the user was asked what to do"
-	}
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"held: PR #%d is security-sensitive and its %s needs Claude, which cannot now (%s); %s. Do not review it another way: report `done` saying the step is held and wait for the user's answer",
-		pr.Number, step, why, told))
-}
-
-// claudeBlocked says why Claude cannot start a reviewer now for a run: its models are all held at a limit, or its quota
-// is at the reserve (`ReserveGuard`). "" when it can.
-func (d *Daemon) claudeBlocked(ctx context.Context, r store.Reader, runID string) string {
-	if !d.installed("claude") {
-		return "" // not a wait that ends: a host with no Claude is not held (the caller says so)
-	}
-	if until, err := d.anyAccountFree(r, "claude", holdAll, d.now()); err == nil && !until.IsZero() {
-		return "Claude is at its usage limit until " + until.Local().Format("2006-01-02 15:04 -0700")
-	}
-	if err := d.ReserveGuard(ctx, r, runID, "claude", "", "", "", "the security review", true); err != nil {
-		return firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: "))
-	}
-	return ""
+// hasUsableSecurityReviewer reports whether the chain pick would find a reviewer now (used to skip, never
+// hold, a step that needs one on a host with none).
+func (d *Daemon) hasUsableSecurityReviewer(ctx context.Context, r store.Reader, runID, top string) bool {
+	_, _, ok := d.pickSecurityReviewer(ctx, r, runID, top, "", reviewerAuthor{})
+	return ok
 }
