@@ -208,12 +208,14 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 		pred.LeadEntry:               true,
 		pred.Kind + "|" + pred.Model: true,
 	}
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude)
+	// The predecessor's account rides along as the pin: a pinned lead is never walked off its account at a
+	// limit, so only entries on that account (resolved per entry's CLI) can take over.
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pred.Account)
 	if !pick.OK {
 		d.log.Info("lead chain: no usable entry to move the lead to", "agent", pred.Name, "reason", reason, "note", pick.Note)
 		return nil
 	}
-	m := &v1.SwitchAgentRequest{Model: pick.Model, Effort: pick.Effort, Why: "automatic lead failover: " + reason}
+	m := &v1.SwitchAgentRequest{Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: "automatic lead failover: " + reason}
 	res, err := d.switchRootFor(ctx, meshdActor, pred, pick.Kind, m, reason, pick.Stamp)
 	if err != nil {
 		return err

@@ -468,12 +468,14 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 		task += " meshd moved you here automatically because " + reason + "."
 	}
 	spawnCtx := ctx
+	spawnAccount := ""
 	if stamp != "" {
 		spawnCtx = context.WithValue(ctx, leadChosenCtxKey{}, true)
+		spawnAccount = m.Account // the account leadChoice picked (for a pinned lead, its own): the successor must not re-pick onto the held/limited account the failover left
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: m.Meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
-		Kind: target, Tier: tier, Model: m.Model, Effort: m.Effort, Task: task, Why: m.Why, About: pred.About,
+		Kind: target, Tier: tier, Model: m.Model, Effort: m.Effort, Account: spawnAccount, Task: task, Why: m.Why, About: pred.About,
 	}))
 	if err != nil {
 		return nil, err
