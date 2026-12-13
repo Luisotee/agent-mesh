@@ -598,7 +598,7 @@ type ScheduleTarget struct {
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
 	Reviews string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"`
-	// The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+	// The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo not in `review.security.skip` it gets a
 	// security review. A WORKER schedule only.
 	Security bool `protobuf:"varint,16,opt,name=security,proto3" json:"security,omitempty"`
 	// The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`

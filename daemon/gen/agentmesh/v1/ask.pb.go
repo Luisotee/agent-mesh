@@ -567,7 +567,9 @@ type Ask struct {
 	// steps are not counted as rounds.
 	RelayStep int32  `protobuf:"varint,25,opt,name=relay_step,json=relayStep,proto3" json:"relay_step,omitempty"`
 	RelayOf   string `protobuf:"bytes,26,opt,name=relay_of,json=relayOf,proto3" json:"relay_of,omitempty"`
-	// A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+	// A security review of the PR (AskRequest.security): one fresh reviewer, picked from `review.security.chain` unless
+	// the user or a run's lead names a kind, model or tier (a worker's is picked from the chain), on scanners and the
+	// security review itself (`/security-review` on Claude, the bundled security-review skill on any other CLI).
 	// It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
 	// until its findings are judged.
 	Security bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
@@ -868,10 +870,14 @@ type AskRequest struct {
 	// review" note are set for you). Run it again once the author has pushed the fixes of the last step; at most
 	// 3 steps.
 	Relay bool `protobuf:"varint,18,opt,name=relay,proto3" json:"relay,omitempty"`
-	// A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
-	// installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
-	// blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-	// A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+	// A security review of a PR (needs `repo` and `review`): one fresh reviewer, picked from `review.security.chain`
+	// (scored by strength and quota headroom) unless the user or a run's lead names it with --kind, --model or --tier
+	// (a worker's is picked from the chain), runs the installed scanners
+	// (gitleaks, osv-scanner, govulncheck) on the PR's changes, then the security review itself (`/security-review`
+	// on Claude, the bundled security-review skill on any other CLI), and reports blocking findings (a HIGH or MEDIUM
+	// finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more). With no usable entry it is not
+	// run and not held: the outcome line says so.
+	// A worker may ask it for its own PR in any repo not in `review.security.skip`; a root, for any PR of any repo.
 	// It is no round and no relay step, and it may be asked beside either.
 	Security bool `protobuf:"varint,22,opt,name=security,proto3" json:"security,omitempty"`
 	// With `peers`: continue each named peer's last conversation (this run's agent, or an earlier run's resumed) on that

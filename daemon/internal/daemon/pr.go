@@ -127,8 +127,8 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	return pr, nil
 }
 
-// ensureOriginHead points `origin/HEAD` at the PR's base branch when the repo has none: Claude Code's
-// `/security-review` runs `git log origin/HEAD...` and fails to start without it (live, 2026-12-03: a repo made by
+// ensureOriginHead points `origin/HEAD` at the PR's base branch when the repo has none: the security review
+// (Claude's `/security-review` and the bundled skill alike) runs `git log origin/HEAD...` and fails without it (live, 2026-12-03: a repo made by
 // `git init` and `git remote add`, or cloned while its remote was empty, has no such ref; a clone of a hosted repo
 // does). Best effort, never over a value the repo already has, and only a ref: no file or config of the user's changes.
 func ensureOriginHead(ctx context.Context, repo string, pr *prInfo) {
