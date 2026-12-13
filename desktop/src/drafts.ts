@@ -32,6 +32,8 @@ export interface DraftSend {
   kind: string
   model?: string
   effort?: string
+  /** The account the agent runs on (an added one); empty or unset is the CLI's own login. */
+  account?: string
   /** The branch or commit the agent's worktree starts from; empty: the repo's default branch. */
   base?: string
   /** Extra CLI arguments; unset takes the project's or the host's. */

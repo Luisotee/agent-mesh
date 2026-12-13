@@ -13,6 +13,7 @@ import type { HostRuntime } from '@/model'
 import { KnowledgePanel } from './knowledge-panel'
 import { AppUpdate } from './app-update'
 import { BrowserNotify } from './browser-notify'
+import { AccountsPanel } from './accounts-panel'
 import { PluginsPanel } from './plugins-panel'
 import { ShortcutField } from './shortcut-field'
 import { cleanPath, knownRepos, repoName, sameRepo } from '@/derive'
@@ -26,6 +27,8 @@ const json = (v: Setting['value']): unknown => (v ? toJson(ValueSchema, v) : und
 const PLUGINS = 'Plugins'
 /** The nav entry for the knowledge store and its secrets: also a screen of its own. */
 const KNOWLEDGE = 'Knowledge'
+/** The nav entry for the CLIs' accounts: also a screen of its own. */
+const ACCOUNTS = 'Accounts'
 const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /**
@@ -52,7 +55,8 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
   const current = sections.find((x) => x.group === picked) ?? sections[0]
   const onPlugins = picked === PLUGINS && !listing
   const onKnowledge = picked === KNOWLEDGE && !listing
-  const onScreen = onPlugins || onKnowledge
+  const onAccounts = picked === ACCOUNTS && !listing
+  const onScreen = onPlugins || onKnowledge || onAccounts
   const shown = listing ? sections : current ? [current] : []
   const go = (group: string) => {
     setPicked(group)
@@ -91,7 +95,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
                 <span className="text-xs tabular-nums text-muted-foreground">{x.count}</span>
               </button>
             ))}
-            {[PLUGINS, KNOWLEDGE].map((name) => (
+            {[ACCOUNTS, PLUGINS, KNOWLEDGE].map((name) => (
               <button
                 key={name}
                 type="button"
@@ -108,6 +112,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
             ))}
           </nav>
           <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 pb-6">
+            {onAccounts && <AccountsPanel key={host.info.id} host={host} />}
             {onPlugins && <PluginsPanel key={host.info.id} host={host} />}
             {onKnowledge && <KnowledgePanel key={host.info.id} host={host} />}
             {!onScreen && shown.map((x) => (

@@ -922,8 +922,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.Kind != "" && (m.Profile != "" || m.Next || m.Launch != nil) {
 		return nil, invalid("a --kind switch takes a tier, a model or an effort, not a profile, next or launch arguments")
 	}
-	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" {
-		return nil, invalid("give a tier, a model, an effort, launch arguments, a kind, or next (the next model of its chain)")
+	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" {
+		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, or next (the next model of its chain)")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
 		return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))

@@ -6,7 +6,7 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addAttachment, openShellTerminal, openTerminal } from '@/actions'
+import { addAttachment, openLoginTerminal, openShellTerminal, openTerminal } from '@/actions'
 import { attachName, attachProblem, pastedFiles, terminalAttachText } from '@/attachments'
 import { useApp, useHostState } from '@/context'
 import { Button } from '@/components/ui/button'
@@ -49,10 +49,11 @@ export function termStatus(s: TermState): string {
 }
 
 /**
- * An agent's terminal, or a project shell's (`shellId`: the same stream, another ticket): xterm.js on the terminal stream. The session (src/terminal/session.ts) speaks the protocol;
+ * An agent's terminal, or a project shell's (`shellId`), or an account's login (`loginId`): the same stream, another ticket.
+ * xterm.js on the terminal stream. The session (src/terminal/session.ts) speaks the protocol;
  * this wires it to xterm, sizes the terminal to its box, and adds search and links.
  */
-export function TerminalView({ host, agentId = '', shellId = '', active }: { host: HostRuntime; agentId?: string; shellId?: string; active: boolean }) {
+export function TerminalView({ host, agentId = '', shellId = '', loginId = '', active }: { host: HostRuntime; agentId?: string; shellId?: string; loginId?: string; active: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>(null)
   const search = useRef<SearchAddon>(null)
@@ -124,7 +125,7 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
     // Paste and copy keys: xterm would send Ctrl+V and Ctrl+C to the program. Returning false leaves the key to the browser, whose paste
     // event xterm then takes (`terminalKey` says which keys, and where).
     t.attachCustomKeyEventHandler((e) => {
-      const what = terminalKey(e, { shell: !!shellId, selection: t.hasSelection() })
+      const what = terminalKey(e, { shell: !!shellId || !!loginId, selection: t.hasSelection() })
       if (what === 'copy') {
         e.preventDefault()
         void app.copyText(t.getSelection(), 'the selection')
@@ -160,7 +161,7 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
     const tell = (cols: number, rows: number) => (sent = clampSize(cols, rows))
     const session = new TerminalSession({
       ticket: async () => {
-        const r = shellId ? await openShellTerminal(host.client, shellId, true) : await openTerminal(host.client, agentId, true)
+        const r = loginId ? await openLoginTerminal(host.client, loginId, true) : shellId ? await openShellTerminal(host.client, shellId, true) : await openTerminal(host.client, agentId, true)
         return { path: r.path, input: r.input }
       },
       socket: (path, onEvent) => host.openSocket(path, onEvent),
@@ -234,7 +235,7 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
       search.current = null
       refitRef.current = undefined
     }
-  }, [host, agentId, shellId])
+  }, [host, agentId, shellId, loginId])
 
   useEffect(() => {
     if (active) {

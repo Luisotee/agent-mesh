@@ -17,12 +17,13 @@ public  final class OpenTerminalRequest extends
   private OpenTerminalRequest() {
     agent_ = "";
     shell_ = "";
+    login_ = "";
   }
   public static final int AGENT_FIELD_NUMBER = 1;
   private java.lang.String agent_;
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -34,7 +35,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -47,7 +48,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -61,7 +62,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -72,7 +73,7 @@ public  final class OpenTerminalRequest extends
   }
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -190,6 +191,78 @@ public  final class OpenTerminalRequest extends
 
   }
 
+  public static final int LOGIN_FIELD_NUMBER = 4;
+  private java.lang.String login_;
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @return The login.
+   */
+  @java.lang.Override
+  public java.lang.String getLogin() {
+    return login_;
+  }
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @return The bytes for login.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLoginBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(login_);
+  }
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @param value The login to set.
+   */
+  private void setLogin(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    login_ = value;
+  }
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   */
+  private void clearLogin() {
+
+    login_ = getDefaultInstance().getLogin();
+  }
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @param value The bytes for login to set.
+   */
+  private void setLoginBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    login_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.OpenTerminalRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -289,7 +362,7 @@ public  final class OpenTerminalRequest extends
 
     /**
      * <pre>
-     * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+     * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
      * </pre>
      *
      * <code>string agent = 1 [json_name = "agent"];</code>
@@ -301,7 +374,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+     * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
      * </pre>
      *
      * <code>string agent = 1 [json_name = "agent"];</code>
@@ -314,7 +387,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+     * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
      * </pre>
      *
      * <code>string agent = 1 [json_name = "agent"];</code>
@@ -329,7 +402,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+     * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
      * </pre>
      *
      * <code>string agent = 1 [json_name = "agent"];</code>
@@ -342,7 +415,7 @@ public  final class OpenTerminalRequest extends
     }
     /**
      * <pre>
-     * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+     * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
      * </pre>
      *
      * <code>string agent = 1 [json_name = "agent"];</code>
@@ -465,6 +538,80 @@ public  final class OpenTerminalRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+     * </pre>
+     *
+     * <code>string login = 4 [json_name = "login"];</code>
+     * @return The login.
+     */
+    @java.lang.Override
+    public java.lang.String getLogin() {
+      return instance.getLogin();
+    }
+    /**
+     * <pre>
+     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+     * </pre>
+     *
+     * <code>string login = 4 [json_name = "login"];</code>
+     * @return The bytes for login.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLoginBytes() {
+      return instance.getLoginBytes();
+    }
+    /**
+     * <pre>
+     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+     * </pre>
+     *
+     * <code>string login = 4 [json_name = "login"];</code>
+     * @param value The login to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLogin(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLogin(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+     * </pre>
+     *
+     * <code>string login = 4 [json_name = "login"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLogin() {
+      copyOnWrite();
+      instance.clearLogin();
+      return this;
+    }
+    /**
+     * <pre>
+     * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+     * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+     * </pre>
+     *
+     * <code>string login = 4 [json_name = "login"];</code>
+     * @param value The bytes for login to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLoginBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLoginBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OpenTerminalRequest)
   }
   @java.lang.Override
@@ -484,10 +631,11 @@ public  final class OpenTerminalRequest extends
             "agent_",
             "input_",
             "shell_",
+            "login_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
-              "\u0003\u0208";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+              "\u0003\u0208\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

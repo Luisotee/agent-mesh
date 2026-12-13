@@ -2,6 +2,7 @@ import { CircleCheck, CircleX, Copy, ExternalLink, Hand, LoaderCircle, MessageSq
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useMemo, useState } from 'react'
 import { holdPullRequest, sendMessage } from '@/actions'
+import { accountName } from '@/accounts'
 import { RUN_LEVEL_LABEL, runLevelOf } from '@/autonomy'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -81,6 +82,7 @@ function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
 function Details({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const app = useApp()
   const run = useHostState(host, (s) => s.runs[agent.runId])
+  const accounts = useHostState(host, (s) => s.accounts)
   const canTerminal = useHostState(host, (s) => !!s.daemon?.capabilities.includes('terminals'))
   const own = runLevelOf(run?.autonomy)
   const rows: Array<[string, string, boolean?]> = [
@@ -115,7 +117,7 @@ function Details({ host, agent }: { host: HostRuntime; agent: Agent }) {
           </>
         )}
       </dl>
-      <ModelControl agent={agent} className="mt-1.5" />
+      <ModelControl agent={agent} account={accountName(accounts, agent.kind, agent.account)} className="mt-1.5" />
       <div className="mt-2 flex gap-1.5">
         {canTerminal && agent.terminalId && (
           <Button size="sm" variant="outline" onClick={() => app.selectAgent(host.info.id, agent.id, 'terminal')}>

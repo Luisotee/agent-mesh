@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.EFFORTS
+import dev.agentmesh.android.derive.accountsOf
 import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.Vendor
@@ -72,6 +73,7 @@ import dev.agentmesh.android.derive.providersOf
 import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import kotlinx.coroutines.CancellationException
@@ -79,16 +81,18 @@ import kotlinx.coroutines.launch
 
 /**
  * The CLI, model and effort an agent runs on, as a chip by the composer: its vendor's mark and what it runs on, or what a
- * reopen under way will run on. For a device that may act, a tap opens the choices, and every one is a single `SwitchAgent`
- * (the host reopens the same conversation): a tier, a model the host lists for the CLI, or an effort. A run's lead may
- * also move to another CLI, which hands the run to a new lead there ([onOpenAgent] opens it).
+ * reopen under way will run on. [account] is the added account's name, drawn after the effort; the implicit default stays
+ * silent, so a single-account host looks as it did. For a device that may act, a tap opens the choices, and every one is a
+ * single `SwitchAgent` (the host reopens the same conversation): a tier, a model the host lists for the CLI, or an effort. A
+ * run's lead may also move to another CLI, which hands the run to a new lead there ([onOpenAgent] opens it).
  */
 @Composable
-fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier, onOpenAgent: (String) -> Unit = {}) {
+fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, account: String = "", modifier: Modifier = Modifier, onOpenAgent: (String) -> Unit = {}) {
     var open by rememberSaveable(agent.id) { mutableStateOf(false) }
     val pending = pendingText(agent)
     // The label, short ("Opus 5.5 · high"); a reopen under way reads "→ Opus 5.5", in full to a screen reader.
-    val text = if (pending.isNotEmpty()) pending.replace(Regex("^Switching to "), "→ ").replace(Regex(" \\(.*\\)…$|…$"), "") else modelLine(agent)
+    val base = if (pending.isNotEmpty()) pending.replace(Regex("^Switching to "), "→ ").replace(Regex(" \\(.*\\)…$|…$"), "") else modelLine(agent)
+    val text = if (account.isNotEmpty()) "$base · $account" else base
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.then(if (canChange) Modifier.clickable { open = true }.testTag("change-model") else Modifier)
@@ -105,13 +109,13 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: 
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
 
-/** The chip of a draft: the vendor's mark and the CLI or model it starts on (with its effort); a tap opens the same two-page sheet. */
+/** The chip of a draft: the vendor's mark and the CLI or model it starts on (with its effort and any added account); a tap opens the same two-page sheet. */
 @Composable
-fun DraftModelChip(kind: String, model: String, effort: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             VendorIcon(kind, model, size = 14.dp)
-            Text(listOf(if (model.isEmpty()) cliName(kind) else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(if (model.isEmpty()) cliName(kind) else modelLabel(model), effort, account).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp))
         }
     }
@@ -164,6 +168,24 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
             }
         }
     }
+    // The account alone: a SwitchAgent that names no kind, model or effort leaves those as they are.
+    fun pickAccount(account: String) {
+        if (busy || account == agent.account) return
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                runtime.connectedApi().switchAgent(agent.id, account = account)
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = say(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
     // A model of the agent's own CLI reopens it in place; one of another CLI (a lead's) hands the run over after the confirmation.
     fun choose(kind: String, model: String) {
         if (kind != agent.kind) confirm = kind to model else pick(kind = kind, model = model)
@@ -173,10 +195,12 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
         note = if (root) "A model of its own CLI reopens the same conversation; another CLI hands the run to a new lead there, which rebuilds from the run's notes. Now: ${modelLine(agent)}"
         else "Each pick reopens the same conversation: nothing is briefed again. Now: ${modelLine(agent)}",
         kinds = kinds, kind = agent.kind, model = agent.model, effort = agent.effort, draft = false,
+        accounts = state.accounts, account = agent.account,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
         enabled = connected && !busy, error = error, offline = !connected,
         onModel = { k, m -> choose(k, m) },
         onEffort = { e -> if (agent.effort != e) pick(effort = e) },
+        onAccount = { a -> pickAccount(a) },
         onOther = { m -> pick(model = m) },
         onDismiss = { if (!busy) onDismiss() },
         unavailable = unavailable,
@@ -220,6 +244,12 @@ internal fun ModelSheet(
     onModel: (kind: String, model: String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)? = null, onDismiss: () -> Unit,
     /** Why a CLI cannot start here ("not installed on this host", "logged out on this host"), by kind: shown greyed with the reason, never hidden. */
     unavailable: Map<String, String> = emptyMap(),
+    /** The host's accounts: a CLI with more than one gets an Account choice, which picks the one an agent runs on. */
+    accounts: List<Account> = emptyList(),
+    /** The account chosen now ("" is the implicit default, the user's own login). */
+    account: String = "",
+    /** An account chosen for this CLI; "" is the implicit default. Given only when the account may be picked. */
+    onAccount: ((String) -> Unit)? = null,
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
@@ -249,7 +279,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val g = groups.firstOrNull { it.key == key }
-                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable) { page = it.key }
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable, accounts, account, onAccount) { page = it.key }
                 else SecondPage(g, kind, model, draft, enabled, onModel, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -267,7 +297,7 @@ private fun FirstPage(
     title: String, note: String, groups: List<ModelGroup>, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
     modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
-    unavailable: Map<String, String>, openGroup: (ModelGroup) -> Unit,
+    unavailable: Map<String, String>, accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, openGroup: (ModelGroup) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
@@ -315,6 +345,24 @@ private fun FirstPage(
                     if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text("Default") }, modifier = Modifier.testTag("effort-default"))
                     EFFORTS.forEach { e ->
                         FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
+                    }
+                }
+            }
+            // The account choice appears only where there is one: the CLI's own login is always the first account.
+            if (onAccount != null) {
+                val own = accountsOf(accounts, kind)
+                if (own.size > 1) {
+                    item { GroupLabel("Account") }
+                    item {
+                        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            own.forEach { a ->
+                                FilterChip(
+                                    selected = account == a.id, onClick = { onAccount(a.id) }, enabled = enabled && account != a.id,
+                                    label = { Text(if (a.id.isEmpty()) "Default" else a.name) },
+                                    modifier = Modifier.testTag("account-${a.id.ifEmpty { "default" }}"),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { switchAgent } from '@/actions'
+import { accountName } from '@/accounts'
 import { cliName, cliChoices, cliUnavailable } from '@/cli'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -42,6 +43,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const app = useApp()
   const settings = useHostState(host, (s) => s.settings)
   const daemon = useHostState(host, (s) => s.daemon)
+  const accounts = useHostState(host, (s) => s.accounts)
   // The host's list is read the first time the chip is used, not for every composer drawn; the menu shows a skeleton
   // until it is here.
   const { listed, loading, load } = useModelsRead(host, agent.kind)
@@ -66,7 +68,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
     app.selectAgent(host.info.id, to.id)
     app.closeTab({ hostId: host.info.id, agentId: agent.id }, true)
   }
-  const pick = async (to: { kind?: string; model?: string; effort?: string }) => {
+  const pick = async (to: { kind?: string; model?: string; effort?: string; account?: string }) => {
     try {
       follow((await switchAgent(host.client, agent.id, to)).executor)
     } catch (e) {
@@ -93,11 +95,14 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
         model: agent.model,
         effort: agent.effort,
         unavailable: root ? unavailable : undefined,
+        accounts,
+        account: agent.account,
         modelsOf,
         loading,
         onModel: choose,
         // The effort already chosen is not sent again.
         onEffort: (effort) => agent.effort !== effort && void pick({ effort }),
+        onAccount: (account) => agent.account !== account && void pick({ account }),
         onOther: () => setOther(''),
       })}
       onOpenChange={(open) => {
@@ -120,7 +125,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
                 <span className="truncate text-state-needs">{pendingLabel(agent)}</span>
               </span>
             ) : (
-              <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} />
+              <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} account={accountName(accounts, agent.kind, agent.account)} />
             )}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />

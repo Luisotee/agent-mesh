@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.agentmesh.android.derive.hueOf
+import dev.agentmesh.android.derive.accountName
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -172,6 +173,7 @@ import dev.agentmesh.android.ui.messages.isLong
 import dev.agentmesh.android.ui.messages.preview
 import dev.agentmesh.android.ui.ModelChip
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
+import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -423,7 +425,7 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, agent, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = onOpenAgent)
+        PromptComposer(runtime, agent, screen.accounts, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = onOpenAgent)
     }
 }
 
@@ -576,7 +578,7 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun PromptComposer(
-    runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
+    runtime: HostRuntime, agent: Agent, accounts: List<Account>, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
     onSending: () -> Unit, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
 ) {
@@ -819,7 +821,7 @@ private fun PromptComposer(
                     DropdownMenuItem(text = { Text("File") }, modifier = Modifier.testTag("attach-file"), onClick = { attachMenu = false; files.launch(arrayOf("*/*")) })
                 }
             }
-            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, modifier = Modifier.widthIn(max = 190.dp), onOpenAgent = onOpenAgent)
+            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, account = accountName(accounts, agent.kind, agent.account), modifier = Modifier.widthIn(max = 190.dp), onOpenAgent = onOpenAgent)
             DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)

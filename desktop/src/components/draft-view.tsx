@@ -18,6 +18,7 @@ import { dictationDefault } from '@/language'
 import { LanguageChip } from './language-chip'
 import { LaunchOptions } from './launch-options'
 import { modelMenuEntries, useModelsRead } from './model-menu'
+import { accountName } from '@/accounts'
 import { VendorIcon } from './vendor-icon'
 import { VoiceButton } from './voice-button'
 
@@ -44,6 +45,9 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const [kind, setKind] = useState(draft?.kind || first)
   const [model, setModel] = useState(saved.kind === kind ? (saved.model ?? '') : '')
   const [effort, setEffort] = useState(saved.kind === kind ? (saved.effort ?? '') : '')
+  // The account the new agent runs on: "" is the CLI's own login, and a CLI with one account never shows the choice.
+  const [account, setAccount] = useState('')
+  const accounts = useHostState(host, (s) => s.accounts)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -81,7 +85,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
     setError('')
     try {
       if (remember && launch && draft.repo) await setSetting(host.client, 'launch.projects', withProjectLaunch(projectSetting, draft.repo, kind, launch))
-      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined, language: language || undefined, host: draft.role === 'worker' ? on || undefined : undefined })
+      await app.sendDraft(draftId, { text, kind, model, effort, account: account || undefined, launch, base: base.trim() || undefined, language: language || undefined, host: draft.role === 'worker' ? on || undefined : undefined })
       saveChoice(project, { kind, model, effort })
     } catch (e) {
       setError(refusal(e))
@@ -120,7 +124,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
-            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} unavailable={unavailable} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
+            <DraftPicker host={host} accounts={accounts} kinds={lockedKind ? [kind] : kinds} unavailable={unavailable} kind={kind} model={model} effort={effort} account={account} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setAccount(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} onAccount={setAccount} />
             {draft.role === 'worker' && pool.length > 0 && <HostPicker hosts={pool} value={on} onChange={setOn} disabled={busy} />}
             <LaunchOptions
               kind={kind}
@@ -155,7 +159,7 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is 
  * The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the cascading menu (the CLIs, each opening
  * its models; the effort). An empty model or effort is the host's default.
  */
-function DraftPicker({ host, kinds, unavailable, kind, model, effort, onKind, onModel, onEffort }: { host: HostRuntime; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void }) {
+function DraftPicker({ host, accounts, kinds, unavailable, kind, model, effort, account, onKind, onModel, onEffort, onAccount }: { host: HostRuntime; accounts: import('@/gen/agentmesh/v1/types_pb').Account[]; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; account: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void; onAccount(a: string): void }) {
   const settings = useHostState(host, (s) => s.settings)
   const { listed, loading, load } = useModelsRead(host)
   const entries = modelMenuEntries({
@@ -165,6 +169,8 @@ function DraftPicker({ host, kinds, unavailable, kind, model, effort, onKind, on
     effort,
     draft: true,
     unavailable,
+    accounts,
+    account,
     modelsOf: (k) => modelChoices(settings, k, familiesOf(listed, k)),
     loading,
     // A model of another CLI changes the CLI too (and resets what belonged to the old one).
@@ -173,7 +179,9 @@ function DraftPicker({ host, kinds, unavailable, kind, model, effort, onKind, on
       onModel(m)
     },
     onEffort,
+    onAccount,
   })
+  const accountNow = accountName(accounts, kind, account)
   return (
     <ActionMenu
       side="top"
@@ -184,14 +192,14 @@ function DraftPicker({ host, kinds, unavailable, kind, model, effort, onKind, on
       trigger={
         <button
           type="button"
-          aria-label={`Model: ${[kind, model, effort].filter(Boolean).join(' · ')}`}
-          title="Choose the CLI, model and effort this agent starts with"
+          aria-label={`Model: ${[kind, model, effort, accountNow].filter(Boolean).join(' · ')}`}
+          title="Choose the CLI, model, effort and account this agent starts with"
           onPointerEnter={load}
           className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-md px-1.5 text-xs coarse:h-10 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground')}
         >
           <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className="size-3.5 shrink-0" />
           <span data-testid="model-chip" className="min-w-0">
-            {modelLine({ kind, model, effort })}
+            {[modelLine({ kind, model, effort }), accountNow].filter(Boolean).join(' · ')}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>

@@ -54,7 +54,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, onBack: () -> Unit) {
+fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // A key chord (`app.keys.*`) is set by pressing it: listed only while a hardware keyboard is there to press it on.
     val keyboard = hasKeyboard()
@@ -72,6 +72,12 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowl
         } else {
             LazyColumn(Modifier.inScaffold(pad).fillMaxSize()) {
                 if (state.daemon?.updateAvailable == true) item(key = "update") { UpdateRow(runtime) }
+                item(key = "accounts") {
+                    Column(Modifier.fillMaxWidth().clickable(onClick = onAccounts).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-accounts")) {
+                        Text("Accounts", style = MaterialTheme.typography.bodyMedium)
+                        Text("The subscriptions agents may run on, beside your own login: add, rename, order, log in, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 item(key = "plugins") {
                     Column(Modifier.fillMaxWidth().clickable(onClick = onPlugins).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-plugins")) {
                         Text("Plugins", style = MaterialTheme.typography.bodyMedium)

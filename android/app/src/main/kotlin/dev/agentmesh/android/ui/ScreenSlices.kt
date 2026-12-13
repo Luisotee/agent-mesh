@@ -13,6 +13,7 @@ import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -43,6 +44,8 @@ data class ChatScreenState(
     val snapshots: Int,
     val clockSkewMs: Long,
     val readOnly: Boolean,
+    /** The host's accounts, so the model chip can name the added one an agent is bound to. */
+    val accounts: List<Account>,
 )
 
 fun HostState.chatScreenState(agentId: String): ChatScreenState {
@@ -60,6 +63,7 @@ fun HostState.chatScreenState(agentId: String): ChatScreenState {
         snapshots = snapshots,
         clockSkewMs = clockSkewMs,
         readOnly = isReadOnlyDevice(this),
+        accounts = accounts,
     )
 }
 

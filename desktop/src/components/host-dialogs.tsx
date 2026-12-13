@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { OpenedLink } from '../../shared/api'
 import { clearModelHold } from '@/actions'
+import { accountName } from '@/accounts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/label'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useApp } from '@/context'
+import { useApp, useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
 import { HostedSignIn } from './hosted-sign-in'
 import { holdModel, holdText, type HoldRow } from '@/usage'
@@ -147,13 +148,15 @@ export function HoldsDialog({ host, holds, open, onOpenChange, onLifted }: {
   /** After a lift: read the usage again, so the rows (and the footer) follow. */
   onLifted: () => void
 }) {
+  const accounts = useHostState(host, (s) => s.accounts)
   const [lifting, setLifting] = useState('')
   const [error, setError] = useState('')
   async function lift(h: HoldRow) {
-    setLifting(h.kind + ' ' + h.model)
+    setLifting(h.kind + ' ' + h.model + ' ' + h.account)
     setError('')
     try {
-      await clearModelHold(host.client, h.kind, h.model)
+      // "" in the hold is the implicit default account; an empty request would lift it on every account.
+      await clearModelHold(host.client, h.kind, h.model, h.account || 'default')
       onLifted()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -167,8 +170,11 @@ export function HoldsDialog({ host, holds, open, onOpenChange, onLifted }: {
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <ul className="flex flex-col gap-2">
           {holds.map((h) => (
-            <li key={h.kind + ' ' + h.model} className="flex items-center gap-2 text-xs">
-              <span className="min-w-0 flex-1 truncate" title={h.about}>{holdModel(h)}</span>
+            <li key={`${h.kind} ${h.model} ${h.account}`} className="flex items-center gap-2 text-xs">
+              <span className="min-w-0 flex-1 truncate" title={h.about}>
+                {holdModel(h)}
+                {h.account && <span className="text-muted-foreground"> · {accountName(accounts, h.kind, h.account)}</span>}
+              </span>
               <span className="shrink-0 text-muted-foreground">{holdText(h)}</span>
               <Button size="sm" variant="outline" disabled={lifting !== ''} onClick={() => void lift(h)}>Lift</Button>
             </li>

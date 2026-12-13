@@ -7283,12 +7283,15 @@ func (x *GetBriefResponse) GetText() string {
 
 type OpenTerminalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The agent whose terminal to open. Exactly one of `agent` and `shell`.
+	// The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
 	Agent string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
 	// Ask for input rights; granted only to actors with the terminal.input right.
 	Input bool `protobuf:"varint,2,opt,name=input,proto3" json:"input,omitempty"`
 	// A project shell's id (`ListShells`): a ticket for `/v1/shell/<id>`. Devices only.
-	Shell         string `protobuf:"bytes,3,opt,name=shell,proto3" json:"shell,omitempty"`
+	Shell string `protobuf:"bytes,3,opt,name=shell,proto3" json:"shell,omitempty"`
+	// A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
+	// sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+	Login         string `protobuf:"bytes,4,opt,name=login,proto3" json:"login,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7340,6 +7343,13 @@ func (x *OpenTerminalRequest) GetInput() bool {
 func (x *OpenTerminalRequest) GetShell() string {
 	if x != nil {
 		return x.Shell
+	}
+	return ""
+}
+
+func (x *OpenTerminalRequest) GetLogin() string {
+	if x != nil {
+		return x.Login
 	}
 	return ""
 }
@@ -16720,11 +16730,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\"&\n" +
 	"\x10GetBriefResponse\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"W\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"m\n" +
 	"\x13OpenTerminalRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x14\n" +
 	"\x05input\x18\x02 \x01(\bR\x05input\x12\x14\n" +
-	"\x05shell\x18\x03 \x01(\tR\x05shell\"u\n" +
+	"\x05shell\x18\x03 \x01(\tR\x05shell\x12\x14\n" +
+	"\x05login\x18\x04 \x01(\tR\x05login\"u\n" +
 	"\x10OpenShellRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1c\n" +
 	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x14\n" +

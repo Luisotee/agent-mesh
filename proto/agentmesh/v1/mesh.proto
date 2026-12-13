@@ -3633,12 +3633,15 @@ message GetBriefResponse {
 }
 
 message OpenTerminalRequest {
-  // The agent whose terminal to open. Exactly one of `agent` and `shell`.
+  // The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
   string agent = 1;
   // Ask for input rights; granted only to actors with the terminal.input right.
   bool input = 2;
   // A project shell's id (`ListShells`): a ticket for `/v1/shell/<id>`. Devices only.
   string shell = 3;
+  // A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/<id>`. It shows an account's
+  // sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+  string login = 4;
 }
 
 message OpenShellRequest {

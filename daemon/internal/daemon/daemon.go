@@ -325,6 +325,7 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	d.mux.HandleFunc("/v1/term/{agent}", d.serveTerminal)
 	d.mux.HandleFunc("/v1/shell/{id}", d.serveShell)
+	d.mux.HandleFunc("/v1/login/{id}", d.serveLogin)
 	if d.daemonID, err = d.loadDaemonID(); err != nil {
 		return nil, err
 	}

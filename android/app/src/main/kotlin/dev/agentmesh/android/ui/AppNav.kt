@@ -42,8 +42,10 @@ import dev.agentmesh.android.notify.Tab
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.agentmesh.android.ui.settings.DeviceSettingsScreen
+import dev.agentmesh.android.ui.settings.AccountsScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.android.ui.settings.KnowledgeScreen
+import dev.agentmesh.android.ui.settings.LoginScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 
 object Routes {
@@ -60,6 +62,10 @@ object Routes {
     const val HOST_SETTINGS = "host/{id}/settings"
     const val PLUGINS = "host/{id}/plugins"
     const val KNOWLEDGE = "host/{id}/knowledge"
+    /** The host's accounts: each CLI's, in pick order (`AccountsScreen`). */
+    const val ACCOUNTS = "host/{id}/accounts"
+    /** An account's login terminal, started by `LoginAccount` (`LoginScreen`). */
+    const val LOGIN = "host/{id}/login/{login}?url={url}"
     const val DOCK_ALL = "live"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
     const val SETTINGS = "settings"
@@ -74,6 +80,8 @@ object Routes {
     fun hostSettings(id: String) = "host/$id/settings"
     fun plugins(id: String) = "host/$id/plugins"
     fun knowledge(id: String) = "host/$id/knowledge"
+    fun accounts(id: String) = "host/$id/accounts"
+    fun login(id: String, login: String, url: String = "") = "host/$id/login/$login?url=${android.net.Uri.encode(url)}"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun draft(d: DraftSpec): String {
@@ -280,9 +288,14 @@ private fun Routed(
         composable(Routes.SETTINGS) { DeviceSettingsScreen(onBack = { nav.popBackStack() }, onHosts = { nav.navigate(Routes.HOSTS) }) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
-        composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.ACCOUNTS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> AccountsScreen(rt, onBack = { nav.popBackStack() }, onLogin = { id, url -> nav.navigate(Routes.login(rt.hostId, id, url)) }) } ?: Gone { nav.popBackStack() } }
+        composable(Routes.LOGIN, arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })) { e ->
+            val host = e.arguments!!.getString("id")!!
+            runtimes[host]?.let { rt -> LoginScreen(rt, e.arguments!!.getString("login")!!, e.arguments?.getString("url").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() }
+        }
         composable(
             Routes.DRAFT,
             arguments = listOf("kind", "repo", "group", "run").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },

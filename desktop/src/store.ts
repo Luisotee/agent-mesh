@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { equals } from '@bufbuild/protobuf'
 import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -31,6 +31,8 @@ export interface HostState {
   settings: Record<string, Setting>
   /** The host's agent profiles (ListProfiles), reloaded when the `profiles` setting changes. */
   profiles: Profile[]
+  /** Each installed CLI's accounts (ListAccounts), the implicit `default` first: read with the snapshot and by the Accounts screen (accounts emit no event). */
+  accounts: Account[]
   /** What the host says waits on the user (ListWaiting), kept up to date by `refresh.ts`; empty until it first answers. */
   waiting: WaitingRow[]
   /** Every row the host listed, `for_user` or not: a plan or question the lead decides is still the user's to answer from its author's chat. */
@@ -121,7 +123,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -441,6 +443,11 @@ export function setSettings(list: Setting[]): Partial<HostState> {
 
 export function setProfiles(list: Profile[]): Partial<HostState> {
   return { profiles: list }
+}
+
+/** A fresh listing of accounts replaces what we have (they emit no event, so the screen and a snapshot refresh it). */
+export function setAccounts(list: Account[]): Partial<HostState> {
+  return { accounts: list }
 }
 
 export function createHostStore(): HostStore {

@@ -29,6 +29,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -629,6 +630,44 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 
 // accountLoginKind labels a login terminal, so the apps can find it.
 const accountLoginKind = "account-login"
+
+// openLoginTerminal is OpenTerminal for a login terminal: a ticket for /v1/login/<id>. The screen shows a sign-in URL, a
+// device code or a key prompt, so attaching is watching a credential: a device with the right to type into a terminal
+// only, and never an agent.
+func (d *Daemon) openLoginTerminal(ctx context.Context, req *v1.OpenTerminalRequest) (*connect.Response[v1.OpenTerminalResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if IsAgent(actor.Class) || !d.reg.Has("terminal.input", actor.Class) {
+		return nil, denied("only a device with the terminal.input right opens a login terminal")
+	}
+	if d.rt == nil || d.rt.term == nil {
+		return nil, failedPrecondition("this host runs no terminal host")
+	}
+	res, err := d.rt.term.API.ListTerminals(ctx, connect.NewRequest(&termv1.ListTerminalsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range res.Msg.Terminals {
+		if t.Id != req.Login || t.Labels["kind"] != accountLoginKind {
+			continue
+		}
+		if t.Exited {
+			return nil, failedPrecondition("login terminal %s has ended: open a new one with `mesh account login`", req.Login)
+		}
+		path, tk, input, exp := d.issueTicket(actor, ticket{loginID: t.Id, terminalID: t.Id}, true, "/v1/login/"+t.Id)
+		return connect.NewResponse(&v1.OpenTerminalResponse{Path: path, Ticket: tk, Input: input, ExpiresAt: timestamppb.New(exp)}), nil
+	}
+	return nil, notFound("no login terminal %q: open one with `mesh account login`", req.Login)
+}
+
+// loginExited forgets a login terminal that ended: nothing is stored for it, as for a shell, so only the host's copy goes
+// (and a ticket can no longer be issued for it).
+func (d *Daemon) loginExited(ctx context.Context, id string) error {
+	_, err := d.rt.term.API.AckExit(ctx, connect.NewRequest(&termv1.AckExitRequest{Id: id}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil // forgotten already
+	}
+	return err
+}
 
 // accountLogin is the command that signs an account in, and the environment it runs with.
 func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, error) {
