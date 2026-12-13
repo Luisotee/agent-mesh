@@ -328,8 +328,6 @@ func renderUsage(m proto.Message, w io.Writer) {
 			fmt.Fprintln(w, "agy (default)")
 		}
 		usageAgyRows(w, u.AgyRows)
-	} else if len(u.Notes) == 0 {
-		fmt.Fprintln(w, "agy: `agy -p /usage` gave no quota rows")
 	}
 	for _, n := range u.Notes {
 		fmt.Fprintln(w, n)

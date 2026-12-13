@@ -170,6 +170,11 @@ func planPool(r store.Reader, plan string) string {
 		}
 		var found string
 		for _, p := range pools {
+			// An added account's row keeps its samples (pace, resets) but is not the plan's share of the default
+			// login's window: the account's tokens have no attribution yet (TODO.md).
+			if accountOfPool(p) != "" {
+				continue
+			}
 			if kindOfPool(p) == "agy" && strings.Contains(strings.ToLower(p), "week") {
 				if found != "" {
 					return ""

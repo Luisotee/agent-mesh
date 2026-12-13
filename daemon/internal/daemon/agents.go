@@ -1452,6 +1452,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if accountPinned {
 		pin = account
 	}
+	warmedAccount := account
 	// The reading the pick below sees is the account's it may land on (the named one, else the default until the pick
 	// names one: a pick walks the accounts from the default on).
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
@@ -1545,6 +1546,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// The reserve, cap and memory floor, early, before a worktree is made for nothing; the launch checks cap and
 	// memory again where the agent is stored (reserving its memory then).
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
+		if account != warmedAccount {
+			// An unpinned pick may land on an account the warm-up above did not read: the reserve check below only sees
+			// what was read, so that account's meter (and the model's place on it) is read first.
+			d.warmUsage(ctx, r, kind, account, agyResolveKey{model: model, effort: effort})
+			r = d.store.Read(ctx) // a reading can lift or set a hold: the checks below read the store again
+		}
 		if err := d.reserveCheck(r, runID, kind, account, model, effort, "an agent in "+m.Repo, role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
 			return nil, err
 		}

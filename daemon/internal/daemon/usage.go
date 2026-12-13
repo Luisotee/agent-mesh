@@ -50,6 +50,8 @@ const (
 	claudeUsageBeta      = "oauth-2025-04-20"
 	reserveAlertEvery    = 15 * time.Minute
 	reserveAlertCooldown = time.Hour
+	// agyNoRowsNote is the default login's note when an agy probe answered with no quota row and no login is owed.
+	agyNoRowsNote = "agy: `agy -p /usage` gave no quota rows"
 )
 
 // UsageOps overrides external usage, model listing, and GitHub CLI calls (for tests).
@@ -579,6 +581,27 @@ var lookAgy = func() (string, error) {
 		return "", exec.ErrNotFound
 	}
 	return exec.LookPath("agy")
+}
+
+// forgetAccountUsage drops one account's readings: its files and the rows kept in memory, so an account re-added
+// under the same id starts with no meter of its own (RemoveAccount).
+func (d *Daemon) forgetAccountUsage(id string) {
+	if id == "" {
+		return
+	}
+	p := d.paths
+	for _, f := range []string{
+		p.ClaudeUsageFor(id), p.ClaudeUsageFailedFor(id),
+		p.AgyUsageFor(id), p.AgyUsageFailedFor(id),
+		p.GoUsageFor(id), p.GoUsageFailedFor(id),
+		p.AgyLoginNeededFor(id),
+	} {
+		_ = os.Remove(f)
+	}
+	d.rt.usage.mu.Lock()
+	delete(d.rt.usage.agyRows, id)
+	delete(d.rt.usage.agyFetched, id)
+	d.rt.usage.mu.Unlock()
 }
 
 // noteAgyRows keeps the newest rows a reading gave for one account in memory, so a pick or a guard between two
@@ -1160,8 +1183,15 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 
 	rows, agyAt := d.agyUsageRows(ctx, "", true, refresh)
+	loggedOut := false
 	if since, _ := d.agyLoginState("", d.now()); !since.IsZero() {
 		out.Notes = append(out.Notes, agyLoginNote)
+		loggedOut = true
+	}
+	if len(rows) == 0 && !loggedOut {
+		// The default login's own say, whatever an added account's rows or notes are: an account's login note says
+		// nothing of the default's probe.
+		out.Notes = append(out.Notes, agyNoRowsNote)
 	}
 	out.AgyRows = d.agyRowsProto(r, "", rows, agyAt, alimits)
 	d.recordUsage(ctx, "", snap, rows, agyAt)

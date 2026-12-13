@@ -194,8 +194,8 @@ func roleNoun(role string) string {
 }
 
 // modelsWithQuota are the models of the chain, in order with the first account each has quota on, with no hold on
-// that account and, for agy, under its quota reserve: unlike firstFree it never lists a model that is held or spent
-// everywhere.
+// that account and, for agy and Go, under its quota reserve there: unlike firstFree it never lists a model that is
+// held or spent everywhere.
 func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string) []pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
@@ -206,18 +206,20 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		}
 		free, on := false, ""
 		for _, account := range d.accountTryOrder(r, kind, m, "") {
-			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err == nil && until.IsZero() {
-				free, on = true, account
-				break
+			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err != nil || !until.IsZero() {
+				continue
 			}
+			// The reserve is the account's own: one account at it says nothing of the others.
+			if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(account, m, effort, lim, false) != nil {
+				continue
+			}
+			if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(goHoldAccount(kind, account), m, lim, false) != nil {
+				continue
+			}
+			free, on = true, account
+			break
 		}
 		if !free {
-			continue
-		}
-		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(on, m, effort, lim, false) != nil {
-			continue
-		}
-		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(goHoldAccount(kind, on), m, lim, false) != nil {
 			continue
 		}
 		out = append(out, pickOn{m, on})

@@ -564,6 +564,7 @@ func (d *Daemon) RemoveAccount(ctx context.Context, req *connect.Request[v1.Remo
 		if err := tx.DeleteAccount(kind, id); err != nil {
 			return err
 		}
+		d.forgetAccountUsage(id) // the account's readings go with it, or a re-added id would read the old meter
 		return os.RemoveAll(d.accountDir(kind, id))
 	})
 	if err != nil {
@@ -1194,8 +1195,8 @@ func (d *Daemon) seedClaudeAccount(id string) error {
 }
 
 // mergeClaudeAccountJSON writes the account's `.claude.json`: the user's own copy, minus the entries that are one
-// login's, with the account's own `oauthAccount` kept when it has one. An atomic write replaces the file the CLI
-// rewrote, so the merge runs again at each launch.
+// login's (its `oauthAccount`, `userID` and cached usage, which the account's own copy supplies when it has them).
+// An atomic write replaces the file the CLI rewrote, so the merge runs again at each launch.
 func (d *Daemon) mergeClaudeAccountJSON(id string) error {
 	env := d.cliBaseEnv()
 	real := claude.ConfigHome(env)
@@ -1231,6 +1232,13 @@ func (d *Daemon) mergeClaudeAccountJSON(id string) error {
 		if _, ok := own[k]; !ok {
 			delete(merged, k)
 		}
+	}
+	// The cached usage is one login's plan too: the user's copy's would be read as this account's own reading when no
+	// fresher one exists (usage.go's fallback), so only the account's own is kept.
+	if v, ok := own["cachedUsageUtilization"]; ok {
+		merged["cachedUsageUtilization"] = v
+	} else {
+		delete(merged, "cachedUsageUtilization")
 	}
 	return writeJSONFile(dst, merged)
 }
