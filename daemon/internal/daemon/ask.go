@@ -516,10 +516,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	var secNotes []string
 	if sec {
 		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
-		// `review.security.chain` (a worker naming one was refused above); a tier named alone
-		// keeps the old meaning (Claude at that tier). Otherwise the chain pick chooses, scored by strength
+		// `review.security.chain` (a worker naming --kind/--model was refused above, and a worker's
+		// --tier strong is the chain pick too, never Claude by right); a tier named alone by the user
+		// or a lead keeps the old meaning (Claude at that tier). Otherwise the chain pick chooses, scored by strength
 		// times headroom, and no usable entry is a notice, never a hold.
-		if m.Kind == "" && m.Model == "" && m.Tier == "" {
+		if m.Kind == "" && m.Model == "" && (m.Tier == "" || d.selfWorker(r, actor) != nil) {
 			author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
 			pick, notes, ok := d.pickSecurityReviewer(ctx, r, actor.RunId, top, "", author)
 			secNotes = notes

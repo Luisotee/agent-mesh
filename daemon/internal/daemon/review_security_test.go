@@ -311,7 +311,7 @@ func TestASettledLineCountsCommitsAfterTheSecurityReview(t *testing.T) {
 	}
 }
 
-// A worker's security review runs on the strong tier; the root may pick another.
+// A worker's security review refuses a weaker tier (its strong is the chain pick); the root may pick another.
 func TestAWorkersSecurityReviewRefusesAWeakerTier(t *testing.T) {
 	t.Parallel()
 	a := startSecAuthor(t, "", true, false)
