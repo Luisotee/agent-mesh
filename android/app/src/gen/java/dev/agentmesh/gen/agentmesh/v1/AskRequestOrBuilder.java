@@ -355,7 +355,8 @@ public interface AskRequestOrBuilder extends
   /**
    * <pre>
    * A security review of a PR (needs `repo` and `review`): one fresh reviewer, picked from `review.security.chain`
-   * (scored by strength and quota headroom) unless --kind, --model or --tier names it, runs the installed scanners
+   * (scored by strength and quota headroom) unless the user or a run's lead names it with --kind, --model or --tier
+   * (a worker's is picked from the chain), runs the installed scanners
    * (gitleaks, osv-scanner, govulncheck) on the PR's changes, then the security review itself (`/security-review`
    * on Claude, the bundled security-review skill on any other CLI), and reports blocking findings (a HIGH or MEDIUM
    * finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more). With no usable entry it is not

@@ -120,7 +120,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	}
 	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" ||
 		m.Profile != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
-		return nil, invalid("a security review is one fresh reviewer of a pull request, picked from `review.security.chain` unless --kind, --model or --tier names it: give --repo and --review (and optionally --kind, --model, --tier and --body), and no agent, peers, relay, reviewers, profile, effort, size or mcp")
+		return nil, invalid("a security review is one fresh reviewer of a pull request, picked from `review.security.chain` unless the user or a run's lead names it with --kind, --model or --tier: give --repo and --review (and optionally --kind, --model, --tier and --body), and no agent, peers, relay, reviewers, profile, effort, size or mcp")
 	}
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
@@ -481,6 +481,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		if m.Tier != "" && m.Tier != "strong" && d.selfWorker(d.store.Read(ctx), actor) != nil {
 			return nil, invalid("a worker's security review runs on the strong tier: leave --tier out (your parent may pick another)")
 		}
+		if (m.Kind != "" || m.Model != "") && d.selfWorker(d.store.Read(ctx), actor) != nil {
+			// A worker naming its own model would bypass the chain's author-last pick and could review its own PR
+			// in its own family: only the user or a run's lead names a security reviewer explicitly.
+			return nil, invalid("a worker's security review is picked from `review.security.chain`: leave --kind and --model out (your parent may name another)")
+		}
 	}
 	if err := d.workerRepoGuard(ctx, d.store.Read(ctx), actor, top, m.Review); err != nil {
 		return nil, err
@@ -510,7 +515,8 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	spawnModel := m.Model
 	var secNotes []string
 	if sec {
-		// An explicit --kind/--model/--tier always wins over `review.security.chain`; a tier named alone
+		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
+		// `review.security.chain` (a worker naming one was refused above); a tier named alone
 		// keeps the old meaning (Claude at that tier). Otherwise the chain pick chooses, scored by strength
 		// times headroom, and no usable entry is a notice, never a hold.
 		if m.Kind == "" && m.Model == "" && m.Tier == "" {

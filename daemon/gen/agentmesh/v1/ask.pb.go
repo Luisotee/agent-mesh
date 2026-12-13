@@ -568,8 +568,8 @@ type Ask struct {
 	RelayStep int32  `protobuf:"varint,25,opt,name=relay_step,json=relayStep,proto3" json:"relay_step,omitempty"`
 	RelayOf   string `protobuf:"bytes,26,opt,name=relay_of,json=relayOf,proto3" json:"relay_of,omitempty"`
 	// A security review of the PR (AskRequest.security): one fresh reviewer, picked from `review.security.chain` unless
-	// the ask names a kind, model or tier, on scanners and the security review itself (`/security-review` on Claude,
-	// the bundled security-review skill on any other CLI).
+	// the user or a run's lead names a kind, model or tier (a worker's is picked from the chain), on scanners and the
+	// security review itself (`/security-review` on Claude, the bundled security-review skill on any other CLI).
 	// It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
 	// until its findings are judged.
 	Security bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
@@ -871,7 +871,8 @@ type AskRequest struct {
 	// 3 steps.
 	Relay bool `protobuf:"varint,18,opt,name=relay,proto3" json:"relay,omitempty"`
 	// A security review of a PR (needs `repo` and `review`): one fresh reviewer, picked from `review.security.chain`
-	// (scored by strength and quota headroom) unless --kind, --model or --tier names it, runs the installed scanners
+	// (scored by strength and quota headroom) unless the user or a run's lead names it with --kind, --model or --tier
+	// (a worker's is picked from the chain), runs the installed scanners
 	// (gitleaks, osv-scanner, govulncheck) on the PR's changes, then the security review itself (`/security-review`
 	// on Claude, the bundled security-review skill on any other CLI), and reports blocking findings (a HIGH or MEDIUM
 	// finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more). With no usable entry it is not
