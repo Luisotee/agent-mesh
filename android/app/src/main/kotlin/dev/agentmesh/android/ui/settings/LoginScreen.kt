@@ -67,10 +67,14 @@ fun LoginScreen(runtime: HostRuntime, loginId: String, url: String, onBack: () -
                         Text(url, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         OutlinedButton(
                             onClick = {
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                } catch (_: ActivityNotFoundException) {
-                                    // No browser: the URL is on screen to copy.
+                                // The URL comes from the CLI's screen: only a web sign-in is opened, never another scheme.
+                                val link = Uri.parse(url)
+                                if (link.scheme == "https") {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    } catch (_: ActivityNotFoundException) {
+                                        // No browser: the URL is on screen to copy.
+                                    }
                                 }
                             },
                             modifier = Modifier.heightIn(min = 44.dp).testTag("login-open-url"),

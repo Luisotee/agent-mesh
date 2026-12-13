@@ -653,7 +653,7 @@ func (d *Daemon) openLoginTerminal(ctx context.Context, req *v1.OpenTerminalRequ
 		if t.Exited {
 			return nil, failedPrecondition("login terminal %s has ended: open a new one with `mesh account login`", req.Login)
 		}
-		path, tk, input, exp := d.issueTicket(actor, ticket{loginID: t.Id, terminalID: t.Id}, true, "/v1/login/"+t.Id)
+		path, tk, input, exp := d.issueTicket(actor, ticket{loginID: t.Id, terminalID: t.Id}, req.Input, "/v1/login/"+t.Id)
 		return connect.NewResponse(&v1.OpenTerminalResponse{Path: path, Ticket: tk, Input: input, ExpiresAt: timestamppb.New(exp)}), nil
 	}
 	return nil, notFound("no login terminal %q: open one with `mesh account login`", req.Login)
