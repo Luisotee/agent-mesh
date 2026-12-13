@@ -770,7 +770,13 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 		spawn.Repo = repo
 	}
 	var res *connect.Response[v1.SpawnAgentResponse]
-	for _, c := range d.recordingModels(ctx, r, at, kind) {
+	models := d.recordingModels(ctx, r, at, kind)
+	if len(models) == 0 {
+		// `recordings.no_training_models` kept every candidate out: say so rather than falling through to a
+		// nil response or opening the recording on a model that may train.
+		err = invalid("no model may interpret this recording: every candidate may train on or keep prompts (`recordings.no_training_models`); turn it off or allow a model that does not train")
+	}
+	for _, c := range models {
 		try := proto.Clone(spawn).(*v1.SpawnAgentRequest)
 		try.Kind, try.Tier, try.Model, try.Slug = c.kind, c.tier, c.model, c.kind
 		if res, err = d.SpawnAgent(ctx, connect.NewRequest(try)); err == nil {
@@ -793,6 +799,36 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 // recordingSpawn is one way to start the interpreting agent: a CLI with a model named, else with a tier.
 type recordingSpawn struct{ kind, model, tier string }
 
+// recordingTierSpawns is the models of one tier chain (`tiers.<kind>.<tier>.model`) as spawns, best first, with
+// the acceptance filters and the OpenCode Go allow-list applied and a model that may train dropped when
+// `recordings.no_training_models` is on (its reason logged). A tier spawn cannot be used for that setting: the
+// spawn would pick inside SpawnAgent by `models.training`, which the setting outranks for a transcript, so the
+// interpreting agent's tiers are named model by model here instead.
+func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) []recordingSpawn {
+	chain, err := d.settingStrings(r, "tiers."+kind+"."+tier+".model")
+	if err != nil {
+		d.log.Warn("recording: a tier chain could not be read", "kind", kind, "tier", tier, "err", err)
+		return nil
+	}
+	chain = d.expandChain(kind, chain)
+	chain, _ = d.filterChain(r, kind, chain)
+	chain = d.allowGoChain(r, chain)
+	seen := map[string]bool{}
+	var out []recordingSpawn
+	for _, m := range chain {
+		if m == "" || seen[m] {
+			continue
+		}
+		seen[m] = true
+		if d.recordingTrainsModel(r, kind, m) {
+			d.log.Warn("recording: a model is kept out of the interpreting agent", "model", recordingTrainsWhy(m))
+			continue
+		}
+		out = append(out, recordingSpawn{kind: kind, model: m})
+	}
+	return out
+}
+
 // recordingModels is the ways to start the agent of a recording, best first; the first that starts is used. In a
 // project or a super project it is the `mid` tier of the CLI (`recordings.kind`, else the first usable of the derived
 // order), then that CLI's own default model, then the `mid` tiers of the CLIs behind it in the same order, so a first
@@ -800,21 +836,34 @@ type recordingSpawn struct{ kind, model, tier string }
 // project nothing is worked on but the transcript, so `recordings.scratch_model` says: `auto` (the default) the
 // derived chain's models (recordingChain; of the CLI `recordings.kind` names, when it names one), `mid` the same tier
 // as in a project, or `<kind>:<model>`. Last come the CLI's `light` tier, its `mid` tier and its own default model,
-// which a CLI with no tier set up still has.
+// which a CLI with no tier set up still has. With `recordings.no_training_models` on, every tier above is named
+// model by model (recordingTierSpawns, a model that may train kept out, the next model tried) and a CLI's own
+// default model is not offered, since it can't be told from a training one; when nothing is left the caller
+// reports it rather than opening the recording on a training model.
 func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
-	tiers := []recordingSpawn{{kind: kind, tier: "mid"}}
-	// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
-	// acceptance rules in force it is not offered: its default model can't be told from a refused one,
-	// so the tier spawns above (which the filters do check) are the last resort instead.
-	if !(kind == opencode.Kind && len(d.avoidRules(r)) > 0) {
-		tiers = append(tiers, recordingSpawn{kind: kind})
+	noTraining := d.recordingNoTraining(r)
+	var tiers []recordingSpawn
+	if noTraining {
+		tiers = d.recordingTierSpawns(r, kind, "mid")
+	} else {
+		tiers = []recordingSpawn{{kind: kind, tier: "mid"}}
+		// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
+		// acceptance rules in force it is not offered: its default model can't be told from a refused one,
+		// so the tier spawns above (which the filters do check) are the last resort instead.
+		if !(kind == opencode.Kind && len(d.avoidRules(r)) > 0) {
+			tiers = append(tiers, recordingSpawn{kind: kind})
+		}
 	}
 	if at.kind != "scratch" {
 		for _, k := range d.recordingKindOrder(r, at.path) {
 			if k == kind || d.kindOffFor(r, k, "ask") || !d.usableCLI(k) {
 				continue
 			}
-			tiers = append(tiers, recordingSpawn{kind: k, tier: "mid"})
+			if noTraining {
+				tiers = append(tiers, d.recordingTierSpawns(r, k, "mid")...)
+			} else {
+				tiers = append(tiers, recordingSpawn{kind: k, tier: "mid"})
+			}
 		}
 		return tiers
 	}
@@ -825,8 +874,12 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 	case setting == "mid":
 		return tiers
 	case setting != "" && setting != "auto":
-		if k, m := splitSlot(setting); k != "" && m != "" && !d.recordingTrainsModel(r, k, m) {
-			out = append(out, recordingSpawn{kind: k, model: m})
+		if k, m := splitSlot(setting); k != "" && m != "" {
+			if d.recordingTrainsModel(r, k, m) {
+				d.log.Warn("recording: a model is kept out of the interpreting agent", "model", recordingTrainsWhy(m))
+			} else {
+				out = append(out, recordingSpawn{kind: k, model: m})
+			}
 		}
 	default:
 		forced, _ := d.settingString(r, "recordings.kind")
@@ -837,6 +890,9 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 				out = append(out, recordingSpawn{kind: st.kind, model: st.model})
 			}
 		}
+	}
+	if noTraining {
+		return append(append(out, d.recordingTierSpawns(r, kind, "light")...), tiers...)
 	}
 	return append(append(out, recordingSpawn{kind: kind, tier: "light"}), tiers...)
 }
