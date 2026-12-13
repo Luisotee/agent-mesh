@@ -172,6 +172,9 @@ func (d *Daemon) AddRecordingFile(ctx context.Context, req *connect.Request[v1.A
 		if err != nil {
 			return err
 		}
+		if err := recordingOwn(ctx, rec); err != nil {
+			return err
+		}
 		if rec.Finished || rec.Cutting {
 			return failedPrecondition("this recording is finished or still cutting a file: start another")
 		}

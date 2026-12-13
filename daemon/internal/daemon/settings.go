@@ -368,9 +368,11 @@ var sensitiveLeadSettings = map[string]bool{
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
 }
 
-// plainTrustedSettings an agent may change as a root or worker in the trusted tier: which model/CLI reads a
-// recording and where it is opened. A free-model value is not refused here: the separate recordings work keeps
-// recordings away from training models with its own user setting, and this lift just follows it.
+// plainTrustedSettings an agent may change as the run's lead in the trusted tier (the gate below asks
+// isTrustedAgent, but a worker has no SetSetting in the registry, so in effect only a root reaches it): which
+// model/CLI reads a recording and where it is opened. A free-model value is not refused here: the separate
+// recordings work keeps recordings away from training models with its own user setting, and this lift just
+// follows it.
 var plainTrustedSettings = map[string]bool{
 	"recordings.pick_model":    true,
 	"recordings.project":       true,
@@ -471,7 +473,7 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		if d.isTrustedAgent(ctx) {
 			return nil
 		}
-		return denied("%s may be changed by an agent only by a root or worker in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+		return denied("%s may be changed by an agent only by the run's lead in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
 	return nil
 }

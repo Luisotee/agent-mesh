@@ -288,9 +288,8 @@ func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 	}
 }
 
-// scheduleOwnedBy reports whether an agent caller may touch (or read) a schedule: only one it created itself,
-// or one whose target is a worker in its own run. A schedule fires as its creator, so rewriting one a device
-// made would let the agent become the device at fire time; a device may touch any schedule.
+// scheduleOwnedBy reports whether an agent caller may read a schedule: only one it created itself, or one
+// whose target is a worker in its own run. A device may read any schedule.
 func scheduleOwnedBy(actor *v1.Actor, s *v1.Schedule) bool {
 	if actor == nil || !IsAgent(actor.Class) {
 		return true
@@ -304,8 +303,20 @@ func scheduleOwnedBy(actor *v1.Actor, s *v1.Schedule) bool {
 	return false
 }
 
+// scheduleWritableBy reports whether an agent caller may change a schedule (update, enable, disable, delete):
+// only one it created itself. A schedule fires as its creator, so rewriting one a device made would let the
+// agent become the device at fire time (StartRun and SpawnAgent under the device actor). The target-run clause
+// above is for reads only. A device may change any schedule.
+func scheduleWritableBy(actor *v1.Actor, s *v1.Schedule) bool {
+	if actor == nil || !IsAgent(actor.Class) {
+		return true
+	}
+	cb := s.GetCreatedBy()
+	return cb != nil && cb.Id != "" && cb.Id == actor.Id && cb.Class == actor.Class
+}
+
 func scheduleOwnDenied() error {
-	return denied("an agent changes only a schedule it created or one whose target run is its own run: bring the user to Schedules in the app instead")
+	return denied("an agent changes only a schedule it created itself: bring the user to Schedules in the app instead")
 }
 
 // scheduleTargetOwn refuses an agent naming another run as a schedule's worker target.
@@ -353,7 +364,7 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		if err != nil {
 			return err
 		}
-		if !scheduleOwnedBy(actor, old) {
+		if !scheduleWritableBy(actor, old) {
 			return scheduleOwnDenied()
 		}
 		if err := scheduleTargetOwn(actor, req.Msg.RunId); err != nil {
@@ -432,7 +443,7 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 		if err != nil {
 			return err
 		}
-		if !scheduleOwnedBy(actor, s) {
+		if !scheduleWritableBy(actor, s) {
 			return scheduleOwnDenied()
 		}
 		s.Enabled = enabled
@@ -493,7 +504,7 @@ func (d *Daemon) DeleteSchedule(ctx context.Context, req *connect.Request[v1.Del
 		if err != nil {
 			return err
 		}
-		if !scheduleOwnedBy(actor, s) {
+		if !scheduleWritableBy(actor, s) {
 			return scheduleOwnDenied()
 		}
 		return t.DeleteSchedule(req.Msg.Id)

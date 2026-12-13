@@ -426,7 +426,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
     case 'settings':
       app.selectHost(hostId)
       // A named key filters to its row and marks it: the user lands on the setting, not a search box.
-      app.openSettings(true, v.key ?? v.target, v.key || undefined)
+      app.openSettings(true, v.key || v.target, v.key || undefined)
   }
 }
 
