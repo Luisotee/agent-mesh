@@ -430,14 +430,14 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	// unset and no local store: a new machine pairing its home). The request discloses nothing to it; the
 	// user's yes decides. Told of private guidance alone (`models.training` `accept`) does not count.
 	if !d.storeTold(r, a) && !(d.noKnowledgeYet(r) && d.knowledgeHolder(r, a)) {
-		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: ask the user to run `mesh host add`")
+		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: the request is held for the user in the app; ask there, never ask them to run a command in their own terminal")
 	}
 	if n := len([]rune(strings.TrimSpace(msg.Name))); n > maxHostLabel {
 		return nil, invalid("a host's name is at most %d characters (this one has %d)", maxHostLabel, n)
 	}
 	wait := d.permissionWait(r, true)
 	if wait <= 0 {
-		return nil, failedPrecondition("permission.user_wait is 0, so nothing is held for the user: ask the user to run `mesh host add`")
+		return nil, failedPrecondition("permission.user_wait is 0, so nothing is held for the user in the app: turn waiting on in Settings and ask again")
 	}
 	// The home it would replace, by the name the user knows it by.
 	var replaces string
@@ -707,7 +707,11 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 // unreachable with why and the call fails with the same reason; the failure is stored on the host but not under
 // the mutation id, so a retry dials again instead of replaying the failure.
 func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
-	if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+	} else if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
 		return nil, err
 	}
 	read := d.store.Read(ctx)

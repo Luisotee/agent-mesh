@@ -290,6 +290,9 @@ func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 
 // CreateSchedule stores a schedule.
 func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	actor := auth.ActorFrom(ctx)
 	out := &v1.CreateScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateScheduleProcedure, out, func(t *store.Tx) error {
@@ -309,6 +312,9 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 
 // UpdateSchedule replaces a schedule's fields. Trigger, target and name are all needed, as on create.
 func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	out := &v1.UpdateScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateScheduleProcedure, out, func(t *store.Tx) error {
 		old, err := t.GetSchedule(req.Msg.Id)
@@ -333,6 +339,9 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 
 // ListSchedules lists every schedule with its newest firing.
 func (d *Daemon) ListSchedules(ctx context.Context, req *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	r := d.store.Read(ctx)
 	all, err := r.ListSchedules()
 	if err != nil {
@@ -348,6 +357,9 @@ func (d *Daemon) ListSchedules(ctx context.Context, req *connect.Request[v1.List
 
 // GetSchedule returns one schedule with its newest firing.
 func (d *Daemon) GetSchedule(ctx context.Context, req *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	r := d.store.Read(ctx)
 	s, err := r.GetSchedule(req.Msg.Id)
 	if err != nil {
@@ -394,6 +406,9 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 
 // EnableSchedule turns a schedule on, with its next fire from now.
 func (d *Daemon) EnableSchedule(ctx context.Context, req *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	s, err := d.setScheduleEnabled(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceEnableScheduleProcedure, req.Msg.Id, true)
 	if err != nil {
 		return nil, err
@@ -403,6 +418,9 @@ func (d *Daemon) EnableSchedule(ctx context.Context, req *connect.Request[v1.Ena
 
 // DisableSchedule turns a schedule off. A fire under way is not cancelled.
 func (d *Daemon) DisableSchedule(ctx context.Context, req *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	s, err := d.setScheduleEnabled(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDisableScheduleProcedure, req.Msg.Id, false)
 	if err != nil {
 		return nil, err
@@ -412,6 +430,9 @@ func (d *Daemon) DisableSchedule(ctx context.Context, req *connect.Request[v1.Di
 
 // DeleteSchedule removes a schedule and its history.
 func (d *Daemon) DeleteSchedule(ctx context.Context, req *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	out := &v1.DeleteScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteScheduleProcedure, out, func(t *store.Tx) error {
 		if _, err := t.GetSchedule(req.Msg.Id); err != nil {
@@ -424,6 +445,9 @@ func (d *Daemon) DeleteSchedule(ctx context.Context, req *connect.Request[v1.Del
 
 // ListScheduleRuns lists a schedule's history, newest first.
 func (d *Daemon) ListScheduleRuns(ctx context.Context, req *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	runs, err := d.store.Read(ctx).ScheduleRuns(req.Msg.ScheduleId, int(req.Msg.Limit))
 	if err != nil {
 		return nil, err

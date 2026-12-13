@@ -47,11 +47,12 @@ The message is stored when `mesh send` returns, and your parent's doorbell rings
 
 ## How do I …
 
-A map from what someone wants to the command. `mesh help <command>` has the flags. **Tell the user** means you can't run it (a person's terminal or the app can): say the command, never "there is no way".
+A map from what someone wants to the command. `mesh help <command>` has the flags. When something truly needs the user's hand, bring the exact screen to theirs (`mesh open-view …` below) and name the one step there; never send them to type a command in their own terminal, and never say "there is no way".
 
 | I want to … | Command |
 |---|---|
-| Watch an agent's terminal or type to it | **Tell the user**: `mesh open <agent>` attaches their terminal (`Ctrl-]` detaches); a retired agent's conversation reopens in it. Or the app. Never type into it yourself. |
+| Watch an agent's terminal or type to it | Bring it to the user's screen: `mesh open-view --view agent --target <agent>` (their app shows it; `mesh open <agent>` in their terminal attaches it, `Ctrl-]` detaches). Never type into it yourself. |
+| Bring the user to a setting only they may change | `mesh open-view --view settings --key <setting key>`: their app opens Settings at that setting, marked. A run's lead on a paid model may instead set the lifted settings itself (`mesh set --key …`); the change is announced to the user. The few that stay device-only (the transcription destination, `knowledge.home`, the relay) are refused with this command in the error. |
 | Send an agent a message | `mesh send <agent> --type task\|answer\|info --body …` (`parent` for your parent; `planner`/`executor` for a handed-over plan's pair; an agent of another run by id or `<run>/<name>`, a root only, in a `question`, `answer` or `info`) |
 | Read my mail | `mesh inbox`; a root also `mesh brief` |
 | See the run's agents and their states | `mesh agents`; one: `mesh agent <agent>`; the timeline: `mesh log` (`--follow`) |

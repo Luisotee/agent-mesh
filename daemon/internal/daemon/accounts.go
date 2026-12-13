@@ -837,6 +837,9 @@ func (d *Daemon) readAccountKey(kind, id string) (string, error) {
 // SetModelHold sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor) or a limit the user knows
 // about before the CLI reports it.
 func (d *Daemon) SetModelHold(ctx context.Context, req *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	kind := accountKind(m.Kind)
 	if kind == "" {

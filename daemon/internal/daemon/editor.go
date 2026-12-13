@@ -20,12 +20,20 @@ import (
 // The command is split on spaces and run with no shell, the path as its one extra argument, which is absolute (so it can't be
 // read as an option) and is resolved through symlinks: it must be the worktree or something inside it.
 func (d *Daemon) OpenInEditor(ctx context.Context, req *connect.Request[v1.OpenInEditorRequest]) (*connect.Response[v1.OpenInEditorResponse], error) {
-	if err := requireHostDevice(ctx, "open the host's editor"); err != nil {
+	actor := auth.ActorFrom(ctx)
+	if actor != nil && IsAgent(actor.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+	} else if err := requireHostDevice(ctx, "open the host's editor"); err != nil {
 		return nil, err
 	}
-	a, err := d.findAgentCrossRun(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg.Agent)
+	a, err := d.findAgentCrossRun(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
 		return nil, err
+	}
+	if actor != nil && IsAgent(actor.Class) && a.RunId != actor.RunId {
+		return nil, denied("an agent opens the editor only in its own run")
 	}
 	if a.Worktree == "" || a.Peer {
 		return nil, failedPrecondition("%s has no worktree of its own to open", a.Name)

@@ -138,6 +138,9 @@ func (d *Daemon) loadClips(m *recMeta) []speakerClip {
 // AddRecordingFile receives a whole audio file for a recording in chunks. The last chunk has the host cut it into
 // segments, in the background (a long file takes a while): the recording is not finished until the cut is done.
 func (d *Daemon) AddRecordingFile(ctx context.Context, req *connect.Request[v1.AddRecordingFileRequest]) (*connect.Response[v1.AddRecordingFileResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	if err := checkRecordingID(m.Id); err != nil {
 		return nil, err

@@ -90,7 +90,11 @@ func (d *Daemon) shells(ctx context.Context) ([]*termv1.Terminal, error) {
 
 func (d *Daemon) OpenShell(ctx context.Context, req *connect.Request[v1.OpenShellRequest]) (*connect.Response[v1.OpenShellResponse], error) {
 	actor := auth.ActorFrom(ctx)
-	if IsAgent(actor.Class) || !d.reg.Has("terminal.input", actor.Class) {
+	if IsAgent(actor.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+	} else if !d.reg.Has("terminal.input", actor.Class) {
 		return nil, denied("only a device with the terminal.input right opens a shell")
 	}
 	group := strings.TrimSpace(req.Msg.Group)
@@ -177,6 +181,9 @@ func (d *Daemon) dropShell(id string) {
 }
 
 func (d *Daemon) ListShells(ctx context.Context, _ *connect.Request[v1.ListShellsRequest]) (*connect.Response[v1.ListShellsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	ts, err := d.shells(ctx)
 	if err != nil {
 		return nil, err
@@ -189,6 +196,9 @@ func (d *Daemon) ListShells(ctx context.Context, _ *connect.Request[v1.ListShell
 }
 
 func (d *Daemon) CloseShell(ctx context.Context, req *connect.Request[v1.CloseShellRequest]) (*connect.Response[v1.CloseShellResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	out := &v1.CloseShellResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCloseShellProcedure, out, func(*store.Tx) error {
 		// Looked up here, after a replay of an applied request is answered: a retry of a close that worked is not "no such shell".

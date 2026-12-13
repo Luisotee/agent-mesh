@@ -192,6 +192,9 @@ func recView(m *recMeta) *v1.Recording {
 
 // StartRecording makes a recording's folder.
 func (d *Daemon) StartRecording(ctx context.Context, req *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := &recMeta{ID: ids.New("r", 10), Title: strings.TrimSpace(req.Msg.Title), StartedAt: d.now(), Segs: map[string]*recSeg{}}
 	if len([]rune(m.Title)) > 120 {
 		return nil, invalid("the title is at most 120 characters")
@@ -223,6 +226,9 @@ func (d *Daemon) StartRecording(ctx context.Context, req *connect.Request[v1.Sta
 // AddRecordingSegment stores a segment's audio and has it transcribed. A segment sent again replaces the one with its
 // number (a client's retry after a lost answer).
 func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	if err := checkRecordingID(m.Id); err != nil {
 		return nil, err
@@ -281,6 +287,9 @@ func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v
 // FinishRecording ends the capture. Segments that failed are tried again, and once every one is transcribed the host
 // merges the transcript and opens the agent.
 func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkRecordingID(req.Msg.Id); err != nil {
 		return nil, err
 	}
@@ -319,6 +328,9 @@ func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.Fi
 
 // DiscardRecording deletes a recording and everything kept of it.
 func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkRecordingID(req.Msg.Id); err != nil {
 		return nil, err
 	}
@@ -338,6 +350,9 @@ func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.D
 
 // ListRecordings lists the recordings that are not yet an agent's run, newest first.
 func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	d.recordingsSweep()
 	d.recMu.Lock()
 	defer d.recMu.Unlock()

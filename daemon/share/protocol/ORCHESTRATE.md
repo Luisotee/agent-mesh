@@ -8,7 +8,7 @@ The procedure for a run on the agent-mesh daemon (`meshd`): changes in several r
 
 Read `PROTOCOL.md` as well: it applies to you too, and `ROOT_CARD.md` is the part you act on every turn. A root never reads this file or `docs/design.md` whole: read the part for the step you are at (`mesh protocol <part>`), and send design-doc reading to an asker (`mesh ask`).
 
-**The policy is this host's:** what each tier runs per CLI, the reviewers per review size, review rounds, how long an idle agent stays open, the agent cap and the limit handling are daemon settings. `mesh settings [--prefix tiers]` lists them with their values; `mesh set --key <key> --value <value>` and `mesh unset --key <key>` change one (when the user asks). Read the tiers once per run: this file names settings (`tiers.claude.strong.model`, `review.rounds.small`, `idle_retire`, …), not their values.
+**The policy is this host's:** what each tier runs per CLI, the reviewers per review size, review rounds, how long an idle agent stays open, the agent cap and the limit handling are daemon settings. `mesh settings [--prefix tiers]` lists them with their values; `mesh set --key <key> --value <value>` and `mesh unset --key <key>` change one (when the user asks; as the run's lead on a paid model you may also set the lifted settings yourself, and the change is announced to the user — a setting that stays device-only brings the user to it instead: `mesh open-view --view settings --key <key>`). Read the tiers once per run: this file names settings (`tiers.claude.strong.model`, `review.rounds.small`, `idle_retire`, …), not their values.
 
 ## Modes
 

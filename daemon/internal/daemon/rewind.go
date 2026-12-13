@@ -35,6 +35,9 @@ import (
 // a written file stay), and the prompt text comes back to the composer; a stopped OpenCode agent is not rewound (resume
 // it first).
 func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
@@ -271,6 +274,9 @@ var attachmentExt = regexp.MustCompile(`^\.[A-Za-z0-9]{1,10}$`)
 // (`attachments/<agent>/<id>.<ext>`), on the host, which may not be the machine the app runs on: the prompt names the
 // path, and the CLI reads it with its file tool. A file named like an image must be that image.
 func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {

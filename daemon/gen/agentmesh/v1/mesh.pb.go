@@ -1989,7 +1989,9 @@ type OpenViewRequest struct {
 	// "run"; a settings section for "settings" (may be empty); a pull request's URL or `#number` for "pr".
 	Target string `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
 	// The run the target is in, when `target` is an agent's name.
-	RunId         string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+	Key           string `protobuf:"bytes,5,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2052,6 +2054,13 @@ func (x *OpenViewRequest) GetRunId() string {
 	return ""
 }
 
+func (x *OpenViewRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
 type OpenViewResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// How many apps were sent it (live subscribers of a device's token). Zero means no app is connected. An app acts on
@@ -2110,7 +2119,9 @@ type ViewRequest struct {
 	// For "plan": the plan message to show (`target` is its author's id).
 	MessageId string `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// For "pr": the agent that owns the pull request (`target` is its URL).
-	AgentId       string `protobuf:"bytes,6,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentId string `protobuf:"bytes,6,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	// For "settings": the full setting key to highlight (e.g. `recordings.kind`); empty asks for the screen as before.
+	Key           string `protobuf:"bytes,7,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2183,6 +2194,13 @@ func (x *ViewRequest) GetMessageId() string {
 func (x *ViewRequest) GetAgentId() string {
 	if x != nil {
 		return x.AgentId
+	}
+	return ""
+}
+
+func (x *ViewRequest) GetKey() string {
+	if x != nil {
+		return x.Key
 	}
 	return ""
 }
@@ -16367,14 +16385,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06closed\x18\x02 \x01(\x05R\x06closed\x12\x18\n" +
 	"\astarted\x18\x03 \x01(\x05R\astarted\x12\x12\n" +
 	"\x04done\x18\x04 \x01(\x05R\x04done\x12\x16\n" +
-	"\x06failed\x18\x05 \x01(\x05R\x06failed\"\x83\x01\n" +
+	"\x06failed\x18\x05 \x01(\x05R\x06failed\"\x95\x01\n" +
 	"\x0fOpenViewRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04view\x18\x02 \x01(\tR\x04view\x12\x16\n" +
 	"\x06target\x18\x03 \x01(\tR\x06target\x12\x15\n" +
-	"\x06run_id\x18\x04 \x01(\tR\x05runId\"0\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12\x10\n" +
+	"\x03key\x18\x05 \x01(\tR\x03key\"0\n" +
 	"\x10OpenViewResponse\x12\x1c\n" +
-	"\tdelivered\x18\x01 \x01(\x05R\tdelivered\"\x9e\x01\n" +
+	"\tdelivered\x18\x01 \x01(\x05R\tdelivered\"\xb0\x01\n" +
 	"\vViewRequest\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\tR\x04view\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12\x15\n" +
@@ -16382,7 +16401,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04from\x18\x04 \x01(\tR\x04from\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x05 \x01(\tR\tmessageId\x12\x19\n" +
-	"\bagent_id\x18\x06 \x01(\tR\aagentId\"Z\n" +
+	"\bagent_id\x18\x06 \x01(\tR\aagentId\x12\x10\n" +
+	"\x03key\x18\a \x01(\tR\x03key\"Z\n" +
 	"\x10StartRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12!\n" +
 	"\fmodel_notice\x18\x02 \x01(\tR\vmodelNotice\"j\n" +
@@ -17415,7 +17435,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xac\xfb\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xd1\xfb\x01\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -17451,11 +17471,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eRecordDecision\x12#.agentmesh.v1.RecordDecisionRequest\x1a$.agentmesh.v1.RecordDecisionResponse\"C\x8a\xb5\x18?\n" +
 	"\x02\x01\x05\x10\x01\x1a\bdecision\"-Record a decision for the user (what and why)\x12\xcd\x01\n" +
 	"\x0eGetRunOverview\x12#.agentmesh.v1.GetRunOverviewRequest\x1a$.agentmesh.v1.GetRunOverviewResponse\"p\x8a\xb5\x18l\n" +
-	"\a\x01\x02\x03\x04\t\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xb2\x01\n" +
-	"\bOpenView\x12\x1d.agentmesh.v1.OpenViewRequest\x1a\x1e.agentmesh.v1.OpenViewResponse\"g\x8a\xb5\x18c\n" +
-	"\x02\x01\x05\x10\x01\x1a\topen-view\"PAsk the user's app to show a view (an agent's chat or terminal, settings, a run)\x12\x87\x01\n" +
-	"\aStopRun\x12\x1c.agentmesh.v1.StopRunRequest\x1a\x1d.agentmesh.v1.StopRunResponse\"?\x8a\xb5\x18;\n" +
-	"\x01\x05\x10\x01\x1a\bstop-run\"*Stop a run: retire its agents and close it\x12\xba\x01\n" +
+	"\a\x01\x02\x03\x04\t\x05\x06\x1a\boverview\"WShow a run's overview: what waits, what broke, who does what, what merged, what is next\x12\xb3\x01\n" +
+	"\bOpenView\x12\x1d.agentmesh.v1.OpenViewRequest\x1a\x1e.agentmesh.v1.OpenViewResponse\"h\x8a\xb5\x18d\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\topen-view\"PAsk the user's app to show a view (an agent's chat or terminal, settings, a run)\x12\x88\x01\n" +
+	"\aStopRun\x12\x1c.agentmesh.v1.StopRunRequest\x1a\x1d.agentmesh.v1.StopRunResponse\"@\x8a\xb5\x18<\n" +
+	"\x02\x01\x05\x10\x01\x1a\bstop-run\"*Stop a run: retire its agents and close it\x12\xba\x01\n" +
 	"\tDeleteRun\x12\x1e.agentmesh.v1.DeleteRunRequest\x1a\x1f.agentmesh.v1.DeleteRunResponse\"l\x8a\xb5\x18h\n" +
 	"\x01\x05\x10\x01\x1a\n" +
 	"delete-run\"UDelete an ended run and its agents, messages and files (work in git is never removed)\x12\xd6\x01\n" +
@@ -17479,9 +17499,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\n" +
 	"start-hold\".Ask the lead to start a held piece of work now\x12v\n" +
 	"\tReadInbox\x12\x1e.agentmesh.v1.ReadInboxRequest\x1a\x1f.agentmesh.v1.ReadInboxResponse\"(\x8a\xb5\x18$\n" +
-	"\x05\x01\x02\x03\x04\t\x10\x01\x1a\x05inbox\"\x12Read your messages\x12\x95\x01\n" +
-	"\fAdoptSession\x12!.agentmesh.v1.AdoptSessionRequest\x1a\".agentmesh.v1.AdoptSessionResponse\">\x8a\xb5\x18:\n" +
-	"\x01\x05\x10\x01\x1a\x05adopt\",Make this Claude Code session the run's root\x12\x87\x01\n" +
+	"\x05\x01\x02\x03\x04\t\x10\x01\x1a\x05inbox\"\x12Read your messages\x12\x96\x01\n" +
+	"\fAdoptSession\x12!.agentmesh.v1.AdoptSessionRequest\x1a\".agentmesh.v1.AdoptSessionResponse\"?\x8a\xb5\x18;\n" +
+	"\x02\x01\x05\x10\x01\x1a\x05adopt\",Make this Claude Code session the run's root\x12\x87\x01\n" +
 	"\n" +
 	"CheckAgent\x12\x1f.agentmesh.v1.CheckAgentRequest\x1a .agentmesh.v1.CheckAgentResponse\"6\x8a\xb5\x182\n" +
 	"\x03\x01\x05\x06\x1a\x05check\"$Check a worker's branch, diff and PR\x12\x86\x01\n" +
@@ -17495,9 +17515,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\a\x01\x02\x03\x04\t\x05\x06\x1a\bsettings\"\rList settings\x12o\n" +
 	"\n" +
 	"SetSetting\x12\x1f.agentmesh.v1.SetSettingRequest\x1a .agentmesh.v1.SetSettingResponse\"\x1e\x8a\xb5\x18\x1a\n" +
-	"\x02\x01\x05\x10\x01\x1a\x03set\"\rSet a setting\x12\xc6\x01\n" +
-	"\x0eImportSettings\x12#.agentmesh.v1.ImportSettingsRequest\x1a$.agentmesh.v1.ImportSettingsResponse\"i\x8a\xb5\x18e\n" +
-	"\x01\x05\x10\x01\x1a\x0fimport-settings\"MImport bin/mesh's policy file (agent-mesh.json) into the settings (read only)\x12\x9b\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x03set\"\rSet a setting\x12\xc7\x01\n" +
+	"\x0eImportSettings\x12#.agentmesh.v1.ImportSettingsRequest\x1a$.agentmesh.v1.ImportSettingsResponse\"j\x8a\xb5\x18f\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0fimport-settings\"MImport bin/mesh's policy file (agent-mesh.json) into the settings (read only)\x12\x9b\x01\n" +
 	"\x0fGetDefaultsFeed\x12$.agentmesh.v1.GetDefaultsFeedRequest\x1a%.agentmesh.v1.GetDefaultsFeedResponse\";\x8a\xb5\x187\n" +
 	"\x02\x01\x05\x1a\bdefaults\"'Show the maintainers' model chains feed\x12\xa9\x01\n" +
 	"\x11CheckDefaultsFeed\x12&.agentmesh.v1.CheckDefaultsFeedRequest\x1a'.agentmesh.v1.CheckDefaultsFeedResponse\"C\x8a\xb5\x18?\n" +
@@ -17528,16 +17548,16 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"ReportHook\x12\x1f.agentmesh.v1.ReportHookRequest\x1a .agentmesh.v1.ReportHookResponse\";\x8a\xb5\x187\n" +
 	"\x05\x01\x02\x03\x04\t\x10\x01\",Report a CLI hook (used by the hook command)\x12\x8d\x01\n" +
 	"\fOpenTerminal\x12!.agentmesh.v1.OpenTerminalRequest\x1a\".agentmesh.v1.OpenTerminalResponse\"6\x8a\xb5\x182\n" +
-	"\x03\x01\x05\x06\"+Get a ticket for an agent's terminal stream\x12\x94\x01\n" +
-	"\tOpenShell\x12\x1e.agentmesh.v1.OpenShellRequest\x1a\x1f.agentmesh.v1.OpenShellResponse\"F\x8a\xb5\x18B\n" +
-	"\x01\x05\x10\x01\x1a\n" +
-	"open-shell\"/Start a shell in a project's folder on the host\x12\x81\x01\n" +
+	"\x03\x01\x05\x06\"+Get a ticket for an agent's terminal stream\x12\x95\x01\n" +
+	"\tOpenShell\x12\x1e.agentmesh.v1.OpenShellRequest\x1a\x1f.agentmesh.v1.OpenShellResponse\"G\x8a\xb5\x18C\n" +
+	"\x02\x01\x05\x10\x01\x1a\n" +
+	"open-shell\"/Start a shell in a project's folder on the host\x12\x82\x01\n" +
 	"\n" +
-	"ListShells\x12\x1f.agentmesh.v1.ListShellsRequest\x1a .agentmesh.v1.ListShellsResponse\"0\x8a\xb5\x18,\n" +
-	"\x02\x05\x06\x1a\x06shells\"\x1eList the host's project shells\x12|\n" +
+	"ListShells\x12\x1f.agentmesh.v1.ListShellsRequest\x1a .agentmesh.v1.ListShellsResponse\"1\x8a\xb5\x18-\n" +
+	"\x03\x01\x05\x06\x1a\x06shells\"\x1eList the host's project shells\x12}\n" +
 	"\n" +
-	"CloseShell\x12\x1f.agentmesh.v1.CloseShellRequest\x1a .agentmesh.v1.CloseShellResponse\"+\x8a\xb5\x18'\n" +
-	"\x01\x05\x10\x01\x1a\vclose-shell\"\x13End a project shell\x12\xa7\x01\n" +
+	"CloseShell\x12\x1f.agentmesh.v1.CloseShellRequest\x1a .agentmesh.v1.CloseShellResponse\",\x8a\xb5\x18(\n" +
+	"\x02\x01\x05\x10\x01\x1a\vclose-shell\"\x13End a project shell\x12\xa7\x01\n" +
 	"\x0eReadTranscript\x12#.agentmesh.v1.ReadTranscriptRequest\x1a$.agentmesh.v1.ReadTranscriptResponse\"J\x8a\xb5\x18F\n" +
 	"\x03\x01\x05\x06\x1a\n" +
 	"transcript\"3Show an agent's conversation as its CLI recorded it\x12\xb1\x01\n" +
@@ -17545,45 +17565,45 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03\x01\x05\x06\x1a\bcommands\"6List the commands an agent's CLI accepts at its prompt\x12\xaf\x01\n" +
 	"\x13GetPromptSuggestion\x12(.agentmesh.v1.GetPromptSuggestionRequest\x1a).agentmesh.v1.GetPromptSuggestionResponse\"C\x8a\xb5\x18?\n" +
 	"\x03\x01\x05\x06\x1a\n" +
-	"suggestion\",Show the prompt an agent's CLI suggests next\x12\xba\x01\n" +
-	"\vPromptAgent\x12 .agentmesh.v1.PromptAgentRequest\x1a!.agentmesh.v1.PromptAgentResponse\"f\x8a\xb5\x18b\n" +
-	"\x01\x05\x10\x01\x1a\x06prompt\"SType a prompt into an agent's terminal as the user (queued while it can't take one)\x12\x99\x01\n" +
+	"suggestion\",Show the prompt an agent's CLI suggests next\x12\xbb\x01\n" +
+	"\vPromptAgent\x12 .agentmesh.v1.PromptAgentRequest\x1a!.agentmesh.v1.PromptAgentResponse\"g\x8a\xb5\x18c\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06prompt\"SType a prompt into an agent's terminal as the user (queued while it can't take one)\x12\x99\x01\n" +
 	"\vListPrompts\x12 .agentmesh.v1.ListPromptsRequest\x1a!.agentmesh.v1.ListPromptsResponse\"E\x8a\xb5\x18A\n" +
-	"\x02\x05\x06\x1a\aprompts\"2List the prompts waiting to be typed into an agent\x12\xb0\x01\n" +
-	"\x0eWithdrawPrompt\x12#.agentmesh.v1.WithdrawPromptRequest\x1a$.agentmesh.v1.WithdrawPromptResponse\"S\x8a\xb5\x18O\n" +
-	"\x01\x05\x10\x01\x1a\x0fwithdraw-prompt\"7Take back a prompt that waits to be typed into an agent\x12\xc5\x01\n" +
-	"\x10SendPromptAnyway\x12%.agentmesh.v1.SendPromptAnywayRequest\x1a&.agentmesh.v1.SendPromptAnywayResponse\"b\x8a\xb5\x18^\n" +
-	"\x01\x05\x10\x01\x1a\x12send-prompt-anyway\"CType a held prompt now, clearing the draft in the agent's input box\x12\xaa\x01\n" +
+	"\x02\x05\x06\x1a\aprompts\"2List the prompts waiting to be typed into an agent\x12\xb1\x01\n" +
+	"\x0eWithdrawPrompt\x12#.agentmesh.v1.WithdrawPromptRequest\x1a$.agentmesh.v1.WithdrawPromptResponse\"T\x8a\xb5\x18P\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0fwithdraw-prompt\"7Take back a prompt that waits to be typed into an agent\x12\xc6\x01\n" +
+	"\x10SendPromptAnyway\x12%.agentmesh.v1.SendPromptAnywayRequest\x1a&.agentmesh.v1.SendPromptAnywayResponse\"c\x8a\xb5\x18_\n" +
+	"\x02\x01\x05\x10\x01\x1a\x12send-prompt-anyway\"CType a held prompt now, clearing the draft in the agent's input box\x12\xaa\x01\n" +
 	"\x0eInterruptAgent\x12#.agentmesh.v1.InterruptAgentRequest\x1a$.agentmesh.v1.InterruptAgentResponse\"M\x8a\xb5\x18I\n" +
-	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"6Interrupt an agent's turn, as Esc does in its terminal\x12\xa5\x01\n" +
-	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"Q\x8a\xb5\x18M\n" +
-	"\x01\x05\x10\x01\x1a\x06rewind\">Take an agent's conversation back to before one of its prompts\x12\xb6\x01\n" +
-	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"\\\x8a\xb5\x18X\n" +
-	"\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xac\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"6Interrupt an agent's turn, as Esc does in its terminal\x12\xa6\x01\n" +
+	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"R\x8a\xb5\x18N\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06rewind\">Take an agent's conversation back to before one of its prompts\x12\xb7\x01\n" +
+	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"]\x8a\xb5\x18Y\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xac\x01\n" +
 	"\rGetAttachment\x12\".agentmesh.v1.GetAttachmentRequest\x1a#.agentmesh.v1.GetAttachmentResponse\"R\x8a\xb5\x18N\n" +
-	"\x02\x05\x06\x1a\x0eget-attachment\"8Read a stored image attachment of an agent from the host\x12\xc6\x01\n" +
-	"\x0fTranscribeAudio\x12$.agentmesh.v1.TranscribeAudioRequest\x1a%.agentmesh.v1.TranscribeAudioResponse\"f\x8a\xb5\x18b\n" +
-	"\x02\x05\a\x1a\n" +
-	"transcribe\"PTranscribe a voice message (audio to text) with the host's transcription service\x12\xaf\x01\n" +
-	"\x0eStartRecording\x12#.agentmesh.v1.StartRecordingRequest\x1a$.agentmesh.v1.StartRecordingResponse\"R\x8a\xb5\x18N\n" +
-	"\x01\x05\x10\x01\x1a\x0frecording-start\"6Start a recording whose segments the client then sends\x12\xaf\x01\n" +
-	"\x13AddRecordingSegment\x12(.agentmesh.v1.AddRecordingSegmentRequest\x1a).agentmesh.v1.AddRecordingSegmentResponse\"C\x8a\xb5\x18?\n" +
-	"\x01\x05\x10\x01\x1a\x11recording-segment\"%Add a segment of audio to a recording\x12\xcc\x01\n" +
-	"\x0fFinishRecording\x12$.agentmesh.v1.FinishRecordingRequest\x1a%.agentmesh.v1.FinishRecordingResponse\"l\x8a\xb5\x18h\n" +
-	"\x01\x05\x10\x01\x1a\x10recording-finish\"OFinish a recording: transcribe what is left and open an agent on the transcript\x12\xae\x01\n" +
-	"\x10DiscardRecording\x12%.agentmesh.v1.DiscardRecordingRequest\x1a&.agentmesh.v1.DiscardRecordingResponse\"K\x8a\xb5\x18G\n" +
-	"\x01\x05\x10\x01\x1a\x11recording-discard\"-Discard a recording and everything kept of it\x12\x9b\x01\n" +
-	"\x0eListRecordings\x12#.agentmesh.v1.ListRecordingsRequest\x1a$.agentmesh.v1.ListRecordingsResponse\">\x8a\xb5\x18:\n" +
-	"\x01\x05\x1a\n" +
+	"\x02\x05\x06\x1a\x0eget-attachment\"8Read a stored image attachment of an agent from the host\x12\xc7\x01\n" +
+	"\x0fTranscribeAudio\x12$.agentmesh.v1.TranscribeAudioRequest\x1a%.agentmesh.v1.TranscribeAudioResponse\"g\x8a\xb5\x18c\n" +
+	"\x03\x01\x05\a\x1a\n" +
+	"transcribe\"PTranscribe a voice message (audio to text) with the host's transcription service\x12\xb0\x01\n" +
+	"\x0eStartRecording\x12#.agentmesh.v1.StartRecordingRequest\x1a$.agentmesh.v1.StartRecordingResponse\"S\x8a\xb5\x18O\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0frecording-start\"6Start a recording whose segments the client then sends\x12\xb0\x01\n" +
+	"\x13AddRecordingSegment\x12(.agentmesh.v1.AddRecordingSegmentRequest\x1a).agentmesh.v1.AddRecordingSegmentResponse\"D\x8a\xb5\x18@\n" +
+	"\x02\x01\x05\x10\x01\x1a\x11recording-segment\"%Add a segment of audio to a recording\x12\xcd\x01\n" +
+	"\x0fFinishRecording\x12$.agentmesh.v1.FinishRecordingRequest\x1a%.agentmesh.v1.FinishRecordingResponse\"m\x8a\xb5\x18i\n" +
+	"\x02\x01\x05\x10\x01\x1a\x10recording-finish\"OFinish a recording: transcribe what is left and open an agent on the transcript\x12\xaf\x01\n" +
+	"\x10DiscardRecording\x12%.agentmesh.v1.DiscardRecordingRequest\x1a&.agentmesh.v1.DiscardRecordingResponse\"L\x8a\xb5\x18H\n" +
+	"\x02\x01\x05\x10\x01\x1a\x11recording-discard\"-Discard a recording and everything kept of it\x12\x9c\x01\n" +
+	"\x0eListRecordings\x12#.agentmesh.v1.ListRecordingsRequest\x1a$.agentmesh.v1.ListRecordingsResponse\"?\x8a\xb5\x18;\n" +
+	"\x02\x01\x05\x1a\n" +
 	"recordings\")List the recordings in progress or failed\x12\xbf\x01\n" +
 	"\x0fReopenRecording\x12$.agentmesh.v1.ReopenRecordingRequest\x1a%.agentmesh.v1.ReopenRecordingResponse\"_\x8a\xb5\x18[\n" +
-	"\x02\x01\x05\x10\x01\x1a\x10recording-reopen\"AOpen a recording's transcript in another project or super project\x12\xbe\x01\n" +
-	"\x10AddRecordingFile\x12%.agentmesh.v1.AddRecordingFileRequest\x1a&.agentmesh.v1.AddRecordingFileResponse\"[\x8a\xb5\x18W\n" +
-	"\x01\x05\x10\x01\x1a\x0erecording-file\"@Add an audio file to a recording (cut into segments by the host)\x12\xbf\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x10recording-reopen\"AOpen a recording's transcript in another project or super project\x12\xbf\x01\n" +
+	"\x10AddRecordingFile\x12%.agentmesh.v1.AddRecordingFileRequest\x1a&.agentmesh.v1.AddRecordingFileResponse\"\\\x8a\xb5\x18X\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0erecording-file\"@Add an audio file to a recording (cut into segments by the host)\x12\xbf\x01\n" +
 	"\x15NameRecordingSpeakers\x12*.agentmesh.v1.NameRecordingSpeakersRequest\x1a+.agentmesh.v1.NameRecordingSpeakersResponse\"M\x8a\xb5\x18I\n" +
-	"\x02\x01\x05\x10\x01\x1a\x12recording-speakers\"-Name the speakers of a recording's transcript\x12\xa4\x01\n" +
-	"\vSetLanguage\x12 .agentmesh.v1.SetLanguageRequest\x1a!.agentmesh.v1.SetLanguageResponse\"P\x8a\xb5\x18L\n" +
-	"\x01\x05\x10\x01\x1a\blanguage\";Set the language the user dictates in for a run or an agent\x12\xac\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x12recording-speakers\"-Name the speakers of a recording's transcript\x12\xa5\x01\n" +
+	"\vSetLanguage\x12 .agentmesh.v1.SetLanguageRequest\x1a!.agentmesh.v1.SetLanguageResponse\"Q\x8a\xb5\x18M\n" +
+	"\x02\x01\x05\x10\x01\x1a\blanguage\";Set the language the user dictates in for a run or an agent\x12\xac\x01\n" +
 	"\rCreatePairing\x12\".agentmesh.v1.CreatePairingRequest\x1a#.agentmesh.v1.CreatePairingResponse\"R\x8a\xb5\x18N\n" +
 	"\x02\x01\x05\x10\x01\x1a\x04pair\"@Create a one-time pairing token and QR/link payload for a device\x12\x9c\x01\n" +
 	"\vPairBrowser\x12 .agentmesh.v1.PairBrowserRequest\x1a!.agentmesh.v1.PairBrowserResponse\"H\x8a\xb5\x18D\n" +
@@ -17627,12 +17647,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\fhousekeeping\"#Run the disk housekeeping rules now\x12\xa2\x01\n" +
 	"\n" +
 	"SetReserve\x12\x1f.agentmesh.v1.SetReserveRequest\x1a .agentmesh.v1.SetReserveResponse\"Q\x8a\xb5\x18M\n" +
-	"\x02\x01\x05\x10\x01\x1a\areserve\"<Let a run past the quota reserve (off) or hold it to it (on)\x12\xa7\x01\n" +
-	"\x0eClearModelHold\x12#.agentmesh.v1.ClearModelHoldRequest\x1a$.agentmesh.v1.ClearModelHoldResponse\"J\x8a\xb5\x18F\n" +
-	"\x01\x05\x10\x01\x1a\n" +
-	"clear-hold\"3Lift a usage-limit hold now instead of at its reset\x12\xae\x01\n" +
-	"\fSetModelHold\x12!.agentmesh.v1.SetModelHoldRequest\x1a\".agentmesh.v1.SetModelHoldResponse\"W\x8a\xb5\x18S\n" +
-	"\x01\x05\x10\x01\x1a\bset-hold\"BSet a usage-limit hold by hand (a CLI whose limit nothing detects)\x12\x96\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\areserve\"<Let a run past the quota reserve (off) or hold it to it (on)\x12\xa8\x01\n" +
+	"\x0eClearModelHold\x12#.agentmesh.v1.ClearModelHoldRequest\x1a$.agentmesh.v1.ClearModelHoldResponse\"K\x8a\xb5\x18G\n" +
+	"\x02\x01\x05\x10\x01\x1a\n" +
+	"clear-hold\"3Lift a usage-limit hold now instead of at its reset\x12\xaf\x01\n" +
+	"\fSetModelHold\x12!.agentmesh.v1.SetModelHoldRequest\x1a\".agentmesh.v1.SetModelHoldResponse\"X\x8a\xb5\x18T\n" +
+	"\x02\x01\x05\x10\x01\x1a\bset-hold\"BSet a usage-limit hold by hand (a CLI whose limit nothing detects)\x12\x96\x01\n" +
 	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"N\x8a\xb5\x18J\n" +
 	"\x02\x01\x05\x10\x01\x1a\x04mode\"<Read or set the mode (standard or budget) of a run or a repo\x12\xb4\x01\n" +
 	"\x03Ask\x12\x18.agentmesh.v1.AskRequest\x1a\x19.agentmesh.v1.AskResponse\"x\x8a\xb5\x18t\n" +
@@ -17657,34 +17677,34 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"RemovePeer\x12\x1f.agentmesh.v1.RemovePeerRequest\x1a .agentmesh.v1.RemovePeerResponse\"&\x8a\xb5\x18\"\n" +
 	"\x02\x01\x05\x10\x01\x1a\vremove-peer\"\rRemove a peer\x12\xa3\x01\n" +
 	"\vImportPeers\x12 .agentmesh.v1.ImportPeersRequest\x1a!.agentmesh.v1.ImportPeersResponse\"O\x8a\xb5\x18K\n" +
-	"\x02\x01\x05\x10\x01\x1a\fimport-peers\"5Import the peers of bin/mesh's peers.json (read only)\x12\xc0\x01\n" +
-	"\x0eCreateSchedule\x12#.agentmesh.v1.CreateScheduleRequest\x1a$.agentmesh.v1.CreateScheduleResponse\"c\x8a\xb5\x18_\n" +
-	"\x01\x05\x10\x01\x1a\fschedule-add\"JCreate a schedule that starts a run or a worker on a cron spec or an event\x12\xa0\x01\n" +
-	"\x0eUpdateSchedule\x12#.agentmesh.v1.UpdateScheduleRequest\x1a$.agentmesh.v1.UpdateScheduleResponse\"C\x8a\xb5\x18?\n" +
-	"\x01\x05\x10\x01\x1a\x0fschedule-update\"'Replace a schedule's trigger and target\x12\x99\x01\n" +
-	"\rListSchedules\x12\".agentmesh.v1.ListSchedulesRequest\x1a#.agentmesh.v1.ListSchedulesResponse\"?\x8a\xb5\x18;\n" +
-	"\x01\x05\x1a\rschedule-list\"'List the schedules and their newest run\x12}\n" +
-	"\vGetSchedule\x12 .agentmesh.v1.GetScheduleRequest\x1a!.agentmesh.v1.GetScheduleResponse\")\x8a\xb5\x18%\n" +
-	"\x01\x05\x1a\rschedule-show\"\x11Show one schedule\x12\xc6\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\fimport-peers\"5Import the peers of bin/mesh's peers.json (read only)\x12\xc1\x01\n" +
+	"\x0eCreateSchedule\x12#.agentmesh.v1.CreateScheduleRequest\x1a$.agentmesh.v1.CreateScheduleResponse\"d\x8a\xb5\x18`\n" +
+	"\x02\x01\x05\x10\x01\x1a\fschedule-add\"JCreate a schedule that starts a run or a worker on a cron spec or an event\x12\xa1\x01\n" +
+	"\x0eUpdateSchedule\x12#.agentmesh.v1.UpdateScheduleRequest\x1a$.agentmesh.v1.UpdateScheduleResponse\"D\x8a\xb5\x18@\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0fschedule-update\"'Replace a schedule's trigger and target\x12\x9a\x01\n" +
+	"\rListSchedules\x12\".agentmesh.v1.ListSchedulesRequest\x1a#.agentmesh.v1.ListSchedulesResponse\"@\x8a\xb5\x18<\n" +
+	"\x02\x01\x05\x1a\rschedule-list\"'List the schedules and their newest run\x12~\n" +
+	"\vGetSchedule\x12 .agentmesh.v1.GetScheduleRequest\x1a!.agentmesh.v1.GetScheduleResponse\"*\x8a\xb5\x18&\n" +
+	"\x02\x01\x05\x1a\rschedule-show\"\x11Show one schedule\x12\xc6\x01\n" +
 	"\fRecordDeploy\x12!.agentmesh.v1.RecordDeployRequest\x1a\".agentmesh.v1.RecordDeployResponse\"o\x8a\xb5\x18k\n" +
-	"\x03\x01\x02\x05\x10\x01\x1a\bdeployed\"XReport that a repository was deployed to a host (for an event schedule of kind DEPLOYED)\x12\x8a\x01\n" +
-	"\x0eEnableSchedule\x12#.agentmesh.v1.EnableScheduleRequest\x1a$.agentmesh.v1.EnableScheduleResponse\"-\x8a\xb5\x18)\n" +
-	"\x01\x05\x10\x01\x1a\x0fschedule-enable\"\x11Enable a schedule\x12\x8f\x01\n" +
-	"\x0fDisableSchedule\x12$.agentmesh.v1.DisableScheduleRequest\x1a%.agentmesh.v1.DisableScheduleResponse\"/\x8a\xb5\x18+\n" +
-	"\x01\x05\x10\x01\x1a\x10schedule-disable\"\x12Disable a schedule\x12\x9a\x01\n" +
-	"\x0eDeleteSchedule\x12#.agentmesh.v1.DeleteScheduleRequest\x1a$.agentmesh.v1.DeleteScheduleResponse\"=\x8a\xb5\x189\n" +
-	"\x01\x05\x10\x01\x1a\x0fschedule-remove\"!Delete a schedule and its history\x12\x98\x01\n" +
-	"\x10ListScheduleRuns\x12%.agentmesh.v1.ListScheduleRunsRequest\x1a&.agentmesh.v1.ListScheduleRunsResponse\"5\x8a\xb5\x181\n" +
-	"\x01\x05\x1a\rschedule-runs\"\x1dList a schedule's run history\x12\x82\x01\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\bdeployed\"XReport that a repository was deployed to a host (for an event schedule of kind DEPLOYED)\x12\x8b\x01\n" +
+	"\x0eEnableSchedule\x12#.agentmesh.v1.EnableScheduleRequest\x1a$.agentmesh.v1.EnableScheduleResponse\".\x8a\xb5\x18*\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0fschedule-enable\"\x11Enable a schedule\x12\x90\x01\n" +
+	"\x0fDisableSchedule\x12$.agentmesh.v1.DisableScheduleRequest\x1a%.agentmesh.v1.DisableScheduleResponse\"0\x8a\xb5\x18,\n" +
+	"\x02\x01\x05\x10\x01\x1a\x10schedule-disable\"\x12Disable a schedule\x12\x9b\x01\n" +
+	"\x0eDeleteSchedule\x12#.agentmesh.v1.DeleteScheduleRequest\x1a$.agentmesh.v1.DeleteScheduleResponse\">\x8a\xb5\x18:\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0fschedule-remove\"!Delete a schedule and its history\x12\x99\x01\n" +
+	"\x10ListScheduleRuns\x12%.agentmesh.v1.ListScheduleRunsRequest\x1a&.agentmesh.v1.ListScheduleRunsResponse\"6\x8a\xb5\x182\n" +
+	"\x02\x01\x05\x1a\rschedule-runs\"\x1dList a schedule's run history\x12\x82\x01\n" +
 	"\aAddHost\x12\x1c.agentmesh.v1.AddHostRequest\x1a\x1d.agentmesh.v1.AddHostResponse\":\x8a\xb5\x186\n" +
 	"\x02\x01\x05\x10\x01\x1a\bhost-add\"$Pair another host from its host link\x12\x84\x01\n" +
 	"\tListHosts\x12\x1e.agentmesh.v1.ListHostsRequest\x1a\x1f.agentmesh.v1.ListHostsResponse\"6\x8a\xb5\x182\n" +
 	"\x02\x01\x05\x1a\thost-list\"!List the hosts paired to this one\x12}\n" +
 	"\n" +
 	"RemoveHost\x12\x1f.agentmesh.v1.RemoveHostRequest\x1a .agentmesh.v1.RemoveHostResponse\",\x8a\xb5\x18(\n" +
-	"\x01\x05\x10\x01\x1a\vhost-remove\"\x14Forget a paired host\x12\x97\x01\n" +
-	"\bPingHost\x12\x1d.agentmesh.v1.PingHostRequest\x1a\x1e.agentmesh.v1.PingHostResponse\"L\x8a\xb5\x18H\n" +
-	"\x01\x05\x10\x01\x1a\thost-ping\"6Check that a paired host answers over its stored route\x12\xa9\x01\n" +
+	"\x01\x05\x10\x01\x1a\vhost-remove\"\x14Forget a paired host\x12\x98\x01\n" +
+	"\bPingHost\x12\x1d.agentmesh.v1.PingHostRequest\x1a\x1e.agentmesh.v1.PingHostResponse\"M\x8a\xb5\x18I\n" +
+	"\x02\x01\x05\x10\x01\x1a\thost-ping\"6Check that a paired host answers over its stored route\x12\xa9\x01\n" +
 	"\rListKnowledge\x12\".agentmesh.v1.ListKnowledgeRequest\x1a#.agentmesh.v1.ListKnowledgeResponse\"O\x8a\xb5\x18K\n" +
 	"\x06\x01\x02\x05\x06\a\b\x1a\tknowledge\"6Read the user's knowledge store: their hosts and notes\x12\xbd\x01\n" +
 	"\x0fKnowledgeStatus\x12$.agentmesh.v1.KnowledgeStatusRequest\x1a%.agentmesh.v1.KnowledgeStatusResponse\"]\x8a\xb5\x18Y\n" +
@@ -17730,9 +17750,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06\x01\x02\x05\x06\a\b\x1a\vsecret-list\"KList the user's secrets: what they are and what may use them, never a value\x12\xaa\x01\n" +
 	"\tSetSecret\x12\x1e.agentmesh.v1.SetSecretRequest\x1a\x1f.agentmesh.v1.SetSecretResponse\"\\\x8a\xb5\x18X\n" +
 	"\x03\x01\x05\a\x10\x01\x1a\n" +
-	"secret-set\"CStore a secret's value (no echo prompt, --from-file or --from-scan)\x12\x8f\x01\n" +
-	"\fDeleteSecret\x12!.agentmesh.v1.DeleteSecretRequest\x1a\".agentmesh.v1.DeleteSecretResponse\"8\x8a\xb5\x184\n" +
-	"\x01\x05\x10\x01\x1a\tsecret-rm\"\"Delete a secret (on the home host)\x12\xa6\x01\n" +
+	"secret-set\"CStore a secret's value (no echo prompt, --from-file or --from-scan)\x12\x90\x01\n" +
+	"\fDeleteSecret\x12!.agentmesh.v1.DeleteSecretRequest\x1a\".agentmesh.v1.DeleteSecretResponse\"9\x8a\xb5\x185\n" +
+	"\x02\x01\x05\x10\x01\x1a\tsecret-rm\"\"Delete a secret (on the home host)\x12\xa6\x01\n" +
 	"\x0fSetSecretPolicy\x12$.agentmesh.v1.SetSecretPolicyRequest\x1a%.agentmesh.v1.SetSecretPolicyResponse\"F\x8a\xb5\x18B\n" +
 	"\x01\x05\x10\x01\x1a\rsecret-policy\",Say what may use a secret (on the home host)\x12\xac\x01\n" +
 	"\fSSHPublicKey\x12!.agentmesh.v1.SSHPublicKeyRequest\x1a\".agentmesh.v1.SSHPublicKeyResponse\"U\x8a\xb5\x18Q\n" +
@@ -17747,9 +17767,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x10RequestSecretUse\x12%.agentmesh.v1.RequestSecretUseRequest\x1a&.agentmesh.v1.RequestSecretUseResponse\"d\x8a\xb5\x18`\n" +
 	"\x04\x01\x02\x05\a\x1a\x0esecret-request\"HAsk the user to allow a program on a host in a directory to use a secret\x12\xab\x01\n" +
 	"\x0fDecideSecretUse\x12$.agentmesh.v1.DecideSecretUseRequest\x1a%.agentmesh.v1.DecideSecretUseResponse\"K\x8a\xb5\x18G\n" +
-	"\x02\x05\a\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xce\x01\n" +
-	"\x11RevokeSecretGrant\x12&.agentmesh.v1.RevokeSecretGrantRequest\x1a'.agentmesh.v1.RevokeSecretGrantResponse\"h\x8a\xb5\x18d\n" +
-	"\x01\x05\x10\x01\x1a\rsecret-revoke\"NRevoke an approved program/host/directory pair for a secret (on the home host)\x12\xd0\x01\n" +
+	"\x02\x05\a\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xcf\x01\n" +
+	"\x11RevokeSecretGrant\x12&.agentmesh.v1.RevokeSecretGrantRequest\x1a'.agentmesh.v1.RevokeSecretGrantResponse\"i\x8a\xb5\x18e\n" +
+	"\x02\x01\x05\x10\x01\x1a\rsecret-revoke\"NRevoke an approved program/host/directory pair for a secret (on the home host)\x12\xd0\x01\n" +
 	"\rAddBreakGlass\x12\".agentmesh.v1.AddBreakGlassRequest\x1a#.agentmesh.v1.AddBreakGlassResponse\"v\x8a\xb5\x18r\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\x0fbreak-glass-add\"XMake a break-glass ssh key for a knowledge host, so mesh ssh works when the home is down\x12\xc3\x01\n" +
 	"\x0eListBreakGlass\x12#.agentmesh.v1.ListBreakGlassRequest\x1a$.agentmesh.v1.ListBreakGlassResponse\"f\x8a\xb5\x18b\n" +
@@ -17772,13 +17792,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"RenewLease\x12\x1f.agentmesh.v1.RenewLeaseRequest\x1a .agentmesh.v1.RenewLeaseResponse\"\"\x8a\xb5\x18\x1e\n" +
 	"\x01\a\x10\x01\"\x17Renew a knowledge lease\x12\x8b\x01\n" +
 	"\vRevokeLease\x12 .agentmesh.v1.RevokeLeaseRequest\x1a!.agentmesh.v1.RevokeLeaseResponse\"7\x8a\xb5\x183\n" +
-	"\x02\x05\a\x10\x01\x1a\flease-revoke\"\x1dEnd a knowledge lease at once\x12\xa2\x01\n" +
+	"\x02\x05\a\x10\x01\x1a\flease-revoke\"\x1dEnd a knowledge lease at once\x12\xa3\x01\n" +
 	"\n" +
-	"ListLeases\x12\x1f.agentmesh.v1.ListLeasesRequest\x1a .agentmesh.v1.ListLeasesResponse\"Q\x8a\xb5\x18M\n" +
-	"\x01\x05\x1a\n" +
-	"lease-list\"<List the knowledge leases of workers on hosts you do not own\x12\x95\x01\n" +
-	"\bLeaseLog\x12\x1d.agentmesh.v1.LeaseLogRequest\x1a\x1e.agentmesh.v1.LeaseLogResponse\"J\x8a\xb5\x18F\n" +
-	"\x01\x05\x1a\tlease-log\"6Show the record of the knowledge leases and their uses\x12\x99\x01\n" +
+	"ListLeases\x12\x1f.agentmesh.v1.ListLeasesRequest\x1a .agentmesh.v1.ListLeasesResponse\"R\x8a\xb5\x18N\n" +
+	"\x02\x01\x05\x1a\n" +
+	"lease-list\"<List the knowledge leases of workers on hosts you do not own\x12\x96\x01\n" +
+	"\bLeaseLog\x12\x1d.agentmesh.v1.LeaseLogRequest\x1a\x1e.agentmesh.v1.LeaseLogResponse\"K\x8a\xb5\x18G\n" +
+	"\x02\x01\x05\x1a\tlease-log\"6Show the record of the knowledge leases and their uses\x12\x99\x01\n" +
 	"\tHoldLease\x12\x1e.agentmesh.v1.HoldLeaseRequest\x1a\x1f.agentmesh.v1.HoldLeaseResponse\"K\x8a\xb5\x18G\n" +
 	"\x01\x01\"BHold a knowledge lease for a guest run's worker (bridge root only)\x12\xa4\x01\n" +
 	"\tLeaseHeld\x12\x1e.agentmesh.v1.LeaseHeldRequest\x1a\x1f.agentmesh.v1.LeaseHeldResponse\"V\x8a\xb5\x18R\n" +
@@ -17820,11 +17840,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x10GetAgentProgress\x12%.agentmesh.v1.GetAgentProgressRequest\x1a&.agentmesh.v1.GetAgentProgressResponse\"Y\x8a\xb5\x18U\n" +
 	"\x03\x01\x05\x06\x1a\bprogress\"DShow an agent's plan progress and context size from its CLI's record\x12\x91\x01\n" +
 	"\x0eListAgentWaits\x12#.agentmesh.v1.ListAgentWaitsRequest\x1a$.agentmesh.v1.ListAgentWaitsResponse\"4\x8a\xb5\x180\n" +
-	"\x03\x01\x05\x06\x1a\x05waits\"\"List what each idle agent waits on\x12\xd2\x01\n" +
-	"\fArchiveAgent\x12!.agentmesh.v1.ArchiveAgentRequest\x1a\".agentmesh.v1.ArchiveAgentResponse\"{\x8a\xb5\x18w\n" +
-	"\x01\x05\x10\x01\x1a\aarchive\"gRetire an agent and remove its worktree, keeping its branch (refused with uncommitted or unpushed work)\x12\xa9\x01\n" +
-	"\fOpenInEditor\x12!.agentmesh.v1.OpenInEditorRequest\x1a\".agentmesh.v1.OpenInEditorResponse\"R\x8a\xb5\x18N\n" +
-	"\x01\x05\x10\x01\x1a\x0eopen-in-editor\"7Open a path of an agent's worktree in the host's editor\x12\xa2\x01\n" +
+	"\x03\x01\x05\x06\x1a\x05waits\"\"List what each idle agent waits on\x12\xd3\x01\n" +
+	"\fArchiveAgent\x12!.agentmesh.v1.ArchiveAgentRequest\x1a\".agentmesh.v1.ArchiveAgentResponse\"|\x8a\xb5\x18x\n" +
+	"\x02\x01\x05\x10\x01\x1a\aarchive\"gRetire an agent and remove its worktree, keeping its branch (refused with uncommitted or unpushed work)\x12\xaa\x01\n" +
+	"\fOpenInEditor\x12!.agentmesh.v1.OpenInEditorRequest\x1a\".agentmesh.v1.OpenInEditorResponse\"S\x8a\xb5\x18O\n" +
+	"\x02\x01\x05\x10\x01\x1a\x0eopen-in-editor\"7Open a path of an agent's worktree in the host's editor\x12\xa2\x01\n" +
 	"\n" +
 	"SetTailnet\x12\x1f.agentmesh.v1.SetTailnetRequest\x1a .agentmesh.v1.SetTailnetResponse\"Q\x8a\xb5\x18M\n" +
 	"\x01\x05\x10\x01\x1a\vset-tailnet\"9Turn the host's Tailscale node on or off (meshd restarts)\x12\x8a\x01\n" +

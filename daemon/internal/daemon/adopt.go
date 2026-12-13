@@ -178,8 +178,16 @@ func (d *Daemon) claudeEnv() map[string]string {
 // AdoptSession makes a running Claude Code, Antigravity (agy) or OpenCode session the root of a run.
 func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.AdoptSessionRequest]) (*connect.Response[v1.AdoptSessionResponse], error) {
 	m := req.Msg
-	// A paired phone must not register this machine's processes as roots: the host's own device only.
-	if actor := auth.ActorFrom(ctx); actor == nil || actor.Id != localDeviceID {
+	// A paired phone must not register this machine's processes as roots: the host's own device only, or the
+	// run's lead on a paid model adopting a session into its own run.
+	if actor := auth.ActorFrom(ctx); actor != nil && IsAgent(actor.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+		if m.RunId != actor.RunId {
+			return nil, denied("an agent adopts a session only into its own run")
+		}
+	} else if actor == nil || actor.Id != localDeviceID {
 		return nil, denied("only the host's own device may adopt a session")
 	}
 	if m.RunId == "" {

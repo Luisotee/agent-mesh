@@ -31,6 +31,9 @@ import (
 // The call is recorded (its mutation, `archived`, the event) in one write, after the worktree is gone: a call that fails
 // half way is retired, not archived, and a retry carries on; a retry of one that finished gets its first answer.
 func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.ArchiveAgentRequest]) (*connect.Response[v1.ArchiveAgentResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	return d.archiveAgent(ctx, req, false)
 }
 

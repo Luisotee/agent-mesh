@@ -45,8 +45,10 @@ import dev.agentmesh.android.ui.settings.DeviceSettingsScreen
 import dev.agentmesh.android.ui.settings.AccountsScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.android.ui.settings.KnowledgeScreen
+import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.ui.settings.LoginScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
+import dev.agentmesh.android.ui.settings.asBool
 
 object Routes {
     /** Home: what waits on the user and the live runs. The drawer holds the projects. */
@@ -59,7 +61,8 @@ object Routes {
     const val BROWSER = "browser?host={host}"
     const val EDIT = "host/{id}/edit"
     const val LOG = "host/{id}/log"
-    const val HOST_SETTINGS = "host/{id}/settings"
+    /** A host's settings; `key` (an `OpenView` ask's `--key`) names the setting to scroll to and mark. */
+    const val HOST_SETTINGS = "host/{id}/settings?key={key}"
     const val PLUGINS = "host/{id}/plugins"
     const val KNOWLEDGE = "host/{id}/knowledge"
     /** The host's accounts: each CLI's, in pick order (`AccountsScreen`). */
@@ -77,7 +80,7 @@ object Routes {
     fun browser(id: String?) = "browser?host=${android.net.Uri.encode(id.orEmpty())}"
     fun edit(id: String) = "host/$id/edit"
     fun log(id: String) = "host/$id/log"
-    fun hostSettings(id: String) = "host/$id/settings"
+    fun hostSettings(id: String, key: String = "") = "host/$id/settings?key=${android.net.Uri.encode(key)}"
     fun plugins(id: String) = "host/$id/plugins"
     fun knowledge(id: String) = "host/$id/knowledge"
     fun accounts(id: String) = "host/$id/accounts"
@@ -127,6 +130,58 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val browserLink by container.browserLink.collectAsStateWithLifecycleCompat()
     LaunchedEffect(browserLink) {
         if (browserLink != null && nav.currentDestination?.route != Routes.BROWSER) nav.navigate(Routes.browser(null)) { launchSingleTop = true }
+    }
+    // An agent asked the app to show something (`OpenView`): the desktop's rule — a dialog the user opens or dismisses,
+    // switching at once only when that host's `app.open_views` is on. Showing a login terminal pane asks nothing more:
+    // the host validated it, and starting a login stays the device's.
+    var pendingView by remember { mutableStateOf<dev.agentmesh.android.ViewAsk?>(null) }
+    fun showView(ask: dev.agentmesh.android.ViewAsk) {
+        val state = runtimes[ask.hostId]?.state?.value ?: return
+        val v = ask.request
+        val agent = state.agents[v.target]
+        when (v.view) {
+            "agent" -> if (agent != null) openAgent(ask.hostId, v.target, Tab.Chat)
+            "terminal" -> if (agent != null) openAgent(ask.hostId, v.target, Tab.Terminal)
+            "messages", "plan" -> if (agent != null) openAgent(ask.hostId, v.target, Tab.Chat)
+            "pr" -> if (v.agentId in state.agents) openAgent(ask.hostId, v.agentId, Tab.Details)
+            "run" -> dev.agentmesh.android.derive.leadOf(state.agents.values.filter { it.runId == v.target })
+                ?.let { openAgent(ask.hostId, it.id, Tab.Details) }
+            "settings" -> nav.navigate(Routes.hostSettings(ask.hostId, v.key.ifEmpty { v.target })) { launchSingleTop = true }
+            else -> nav.navigate(Routes.login(ask.hostId, v.target)) { popUpTo(Routes.HOME); launchSingleTop = true }
+        }
+    }
+    val viewAsk by container.viewAsk.collectAsStateWithLifecycleCompat()
+    LaunchedEffect(viewAsk) {
+        val ask = viewAsk ?: return@LaunchedEffect
+        container.viewAsk.value = null
+        val openViews = runtimes[ask.hostId]?.state?.value?.settings?.get("app.open_views")?.value?.toJson()?.asBool() == true
+        if (openViews) showView(ask) else pendingView = ask
+    }
+    pendingView?.let { ask ->
+        val state = runtimes[ask.hostId]?.state?.value
+        val v = ask.request
+        fun name(id: String) = state?.agents?.get(id)?.name
+        val what = when (v.view) {
+            "agent" -> "${name(v.target) ?: "an agent"}'s chat"
+            "terminal" -> if (v.target in state?.agents.orEmpty()) "${name(v.target)}'s terminal" else "a sign-in terminal"
+            "messages" -> "${name(v.target) ?: "an agent"}'s messages"
+            "plan" -> "${name(v.target) ?: "an agent"}'s plan"
+            "pr" -> "pull request ${v.target.substringAfterLast('/')}"
+            "run" -> "the run ${state?.runs?.get(v.target)?.title ?: ""}".trim()
+            "settings" -> if (v.key.isNotEmpty()) "the settings (${v.key})" else "the settings"
+            else -> "something"
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingView = null },
+            title = { Text("An agent asks for your attention") },
+            text = { Text("${v.from.ifEmpty { "An agent" }} wants to show you $what.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingView = null; showView(ask) }) { Text("Open") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingView = null }) { Text("Dismiss") }
+            },
+        )
     }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -288,7 +343,7 @@ private fun Routed(
         composable(Routes.SETTINGS) { DeviceSettingsScreen(onBack = { nav.popBackStack() }, onHosts = { nav.navigate(Routes.HOSTS) }) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
-        composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.ACCOUNTS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> AccountsScreen(rt, onBack = { nav.popBackStack() }, onLogin = { id, url -> nav.navigate(Routes.login(rt.hostId, id, url)) }) } ?: Gone { nav.popBackStack() } }

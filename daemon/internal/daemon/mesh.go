@@ -74,6 +74,65 @@ func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 	return ""
 }
 
+// paidAgentRow is the caller's own agent row when it runs on a model that is not a free (training-on-prompts)
+// model: the trusted tier an agent acting for the user qualifies for. Fail-closed: no row loaded is not paid.
+func (d *Daemon) paidAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agent, bool) {
+	if actor == nil || !IsAgent(actor.Class) || d.store == nil {
+		return nil, false
+	}
+	a, err := d.store.Read(ctx).GetAgent(actor.Id)
+	if err != nil || a == nil || d.freeModel(a.Kind, a.Model) {
+		return nil, false
+	}
+	return a, true
+}
+
+// isPaidRoot reports whether the caller is the run's lead on a paid model (the trusted tier for sensitive lifts).
+func (d *Daemon) isPaidRoot(ctx context.Context) bool {
+	a := auth.ActorFrom(ctx)
+	if a == nil || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
+		return false
+	}
+	_, ok := d.paidAgentRow(ctx, a)
+	return ok
+}
+
+// isPaidAgent reports whether the caller is a root or worker on a paid model (the trusted tier for plain lifts).
+func (d *Daemon) isPaidAgent(ctx context.Context) bool {
+	a := auth.ActorFrom(ctx)
+	if a == nil || (a.Class != v1.ActorClass_ACTOR_CLASS_ROOT && a.Class != v1.ActorClass_ACTOR_CLASS_WORKER) {
+		return false
+	}
+	_, ok := d.paidAgentRow(ctx, a)
+	return ok
+}
+
+// requireTrustedRoot admits a device (unchanged) or the run's lead on a paid model, and refuses every other agent:
+// free-model roots, workers the registry admitted, askers, reviewers and researchers keep being refused, and the
+// refusal names the bring-to-screen move instead of sending anyone to their own terminal.
+func (d *Daemon) requireTrustedRoot(ctx context.Context) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	if d.isPaidRoot(ctx) {
+		return nil
+	}
+	return denied("only the run's lead on a paid model may do this for you (a device may): free-model and other agents are refused, so bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
+}
+
+// requireTrustedAgent is requireTrustedRoot for calls a paid worker may also make (plain settings lifts).
+func (d *Daemon) requireTrustedAgent(ctx context.Context) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	if d.isPaidAgent(ctx) {
+		return nil
+	}
+	return denied("only an agent on a paid model may do this (a device may): free-model agents are refused, so bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting)")
+}
+
 func notFound(format string, args ...any) error {
 	return connect.NewError(connect.CodeNotFound, fmt.Errorf(format, args...))
 }

@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -168,6 +169,29 @@ func (d *Daemon) pullRequestForView(ctx context.Context, actor *v1.Actor, runID,
 	return found[0], nil
 }
 
+// loginTerminalForView reports whether id is a live account-login terminal, the same label check
+// openLoginTerminal makes before issuing a ticket (which stays device-only). An ended login is
+// FailedPrecondition: there is nothing to show, and the agent starts a new one instead.
+func (d *Daemon) loginTerminalForView(ctx context.Context, id string) (bool, error) {
+	if d.rt == nil || d.rt.term == nil {
+		return false, nil
+	}
+	res, err := d.rt.term.API.ListTerminals(ctx, connect.NewRequest(&termv1.ListTerminalsRequest{}))
+	if err != nil {
+		return false, err
+	}
+	for _, t := range res.Msg.Terminals {
+		if t.Id != id || t.Labels["kind"] != accountLoginKind {
+			continue
+		}
+		if t.Exited {
+			return false, failedPrecondition("login terminal %s has ended: start a new login (`mesh account login`) and bring the user to it", id)
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 // OpenView asks the user's app to show a view. The request goes to the apps connected now and is never stored: an
 // app shows it as a toast the user opens or dismisses, and switches by itself only when the user turned `app.open_views` on (and
 // then never while they type), so an agent can point the
@@ -184,16 +208,44 @@ func (d *Daemon) OpenView(ctx context.Context, req *connect.Request[v1.OpenViewR
 	if err != nil {
 		return nil, err
 	}
+	key := strings.TrimSpace(m.Key)
+	if len(key) > 200 {
+		return nil, invalid("the key is too long")
+	}
+	if key != "" && view != "settings" {
+		return nil, invalid("--key names a setting to highlight: it goes with --view settings")
+	}
 	frame := &v1.ViewRequest{View: view, Target: target, From: actor.Name}
 	switch view {
 	case "settings":
+		if key != "" {
+			if _, err := d.leaf(key); err != nil {
+				return nil, err
+			}
+			frame.Key = key
+		}
 	case "agent", "terminal":
 		if target == "" {
 			return nil, invalid("name the agent to show (--target)")
 		}
 		a, err := d.agentForView(ctx, actor, runID, target)
 		if err != nil {
-			return nil, err
+			// A terminal view may instead name an account-login terminal the agent started
+			// (`mesh account login`): bring the user to that pane, validated by its label as
+			// openLoginTerminal does. Opening the login itself stays device-only (accounts.go);
+			// this only points the app at it.
+			if view != "terminal" || connect.CodeOf(err) != connect.CodeNotFound {
+				return nil, err
+			}
+			login, lerr := d.loginTerminalForView(ctx, target)
+			if lerr != nil {
+				return nil, lerr
+			}
+			if !login {
+				return nil, err
+			}
+			frame.Target = target
+			break
 		}
 		frame.Target, frame.RunId = a.Id, a.RunId
 	case "run":

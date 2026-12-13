@@ -47,6 +47,7 @@ import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.UpdateDaemonResponse
+import dev.agentmesh.gen.agentmesh.v1.ViewRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,15 @@ class HostRuntime(
 
     /** Once per connection that became ready (a state flow would fold a quick reconnect into "still ready"). */
     val connected: SharedFlow<Unit> get() = _connected
+
+    private val _viewAsks = MutableSharedFlow<ViewRequest>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * An agent or the CLI asked the app to show a view (`OpenView`): ephemeral, like the desktop's `view` frame, so it
+     * rides a flow of its own and never the snapshot state (a replayed stream must not ask again). The UI acts on it as a
+     * toast it opens or dismisses, or at once when this host's `app.open_views` is on.
+     */
+    val viewAsks: SharedFlow<ViewRequest> get() = _viewAsks
 
     // One per snapshot or resume: what is loaded for a connection is loaded for each one, however quickly a drop and a
     // return follow each other (a state flow of "synced" would fold them into "still synced").
@@ -640,6 +650,8 @@ class HostRuntime(
     }
 
     override fun onFrame(frame: Frame) {
+        // Straight off the frame, never stored: a reconnect would fold a state flow, and a replay must not re-ask.
+        if (frame.hasView()) _viewAsks.tryEmit(frame.view)
         if (frame.hasEvent()) {
             val s = _state.value
             noticeFor(frame.event, now(), s.clockSkewMs)?.let { _notices.tryEmit(it) }

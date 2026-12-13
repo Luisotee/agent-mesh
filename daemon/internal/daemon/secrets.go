@@ -306,9 +306,15 @@ func grantHosts(grants []*v1.SecretGrant) []string {
 	return ids
 }
 
-// secretCaller is knowledgeCaller for the secrets, and who the call is for in the home's record.
+// secretCaller is knowledgeCaller for the secrets, and who the call is for in the home's record. Its one
+// write call (SetSecret, the value itself) also admits the run's lead on a paid model, announced by
+// tellSecretChange: approval (DecideSecretUse) and policy (SetSecretPolicy) stay device-only and never come
+// through here with write set.
 func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, forwardedKind, forwardedFor string) (kcaller, error) {
 	who, err := d.knowledgeCaller(ctx, r, write)
+	if err != nil && write && d.isPaidRoot(ctx) {
+		who, err = d.knowledgeCaller(ctx, r, false) // a holder like any other: the write check above is the only bar lifted
+	}
 	if err != nil {
 		return who, err
 	}
@@ -499,11 +505,16 @@ func (d *Daemon) SetSecret(ctx context.Context, req *connect.Request[v1.SetSecre
 		if err != nil {
 			return nil, err
 		}
+		d.tellSecretChange(ctx, "stored", name)
 		return connect.NewResponse(out), nil
 	}
 	// A new value for a key: the break-glass lines put in with the old one come off while it can still log in.
 	d.breakGlassBeforeSecretGone(ctx, name)
-	return d.storeSecret(ctx, r, m, name, kind, value)
+	resp, err := d.storeSecret(ctx, r, m, name, kind, value)
+	if err == nil {
+		d.tellSecretChange(ctx, "stored", name)
+	}
+	return resp, err
 }
 
 func copySetSecret(m *v1.SetSecretRequest) *v1.SetSecretRequest {
@@ -520,7 +531,7 @@ func wipeBytes(b []byte) {
 // secretFromSource reads the value from a file or a scan of this host. Only the user and the setup agent may.
 func (d *Daemon) secretFromSource(ctx context.Context, a *v1.Actor, m *v1.SetSecretRequest) ([]byte, error) {
 	if IsAgent(a.Class) && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)) {
-		return nil, denied("only the user and the setup agent import a secret from a file or a scan")
+		return nil, denied("only the user and the setup agent import a secret from a file or a scan: give the value directly, or bring the user to this host's app")
 	}
 	if m.FromScan != "" {
 		i := strings.LastIndex(m.FromScan, ":")
@@ -617,7 +628,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 					if kind == "sudo" {
 						what = "a new sudo password is not the one"
 					}
-					out.Note = what + " " + old.SshHost + " was confirmed for: confirm it again on the home host (`mesh secret policy --name " + name + " --ssh-host " + old.SshHost + "`)"
+					out.Note = what + " " + old.SshHost + " was confirmed for: confirm it again in this host's app (Settings \u203a Knowledge)"
 				}
 			}
 			if info.About == "" {
@@ -639,10 +650,10 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			switch kind {
 			case "ssh_key", "sudo":
 				if info.SshHost == "" {
-					out.Note = "stored. A device confirms which host it belongs to on this host: `mesh secret policy --name " + name + " --ssh-host <host>`"
+					out.Note = "stored. A device confirms which host it belongs to in this host's app (Settings \u203a Knowledge)"
 				}
 			default:
-				out.Note = "stored. Nothing may use it yet: a device sets the programs on this host: `mesh secret policy --name " + name + " --allow <absolute path> --inject-as <VARIABLE>`"
+				out.Note = "stored. Nothing may use it yet: the user sets the programs allowed to use it in this host's app (Settings \u203a Knowledge)"
 			}
 		}
 		_, err := t.AppendEvent(&v1.Event{Payload: &v1.Event_SecretChanged{SecretChanged: &v1.SecretChanged{Name: name, Change: "set"}}})
@@ -687,10 +698,11 @@ func normalizeSSHKey(pemBytes, passphrase []byte) ([]byte, ssh.PublicKey, error)
 	return pem.EncodeToMemory(block), signer.PublicKey(), nil
 }
 
-// DeleteSecret removes a secret and the host links that named it. Only a device of the home host.
+// DeleteSecret removes a secret and the host links that named it. Only a device of the home host, or the run's
+// lead on a paid model acting for the user (announced by tellSecretChange).
 func (d *Daemon) DeleteSecret(ctx context.Context, req *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error) {
 	m := req.Msg
-	if err := d.homeDeviceOnly(ctx, "delete a secret"); err != nil {
+	if err := d.homeDeviceOrTrusted(ctx, "delete a secret"); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(m.Name)
@@ -728,7 +740,48 @@ func (d *Daemon) DeleteSecret(ctx context.Context, req *connect.Request[v1.Delet
 	if err != nil {
 		return nil, err
 	}
+	d.tellSecretChange(ctx, "deleted", name)
 	return connect.NewResponse(out), nil
+}
+
+// homeDeviceOrTrusted is homeDeviceOnly for the calls the run's lead on a paid model may make for the user
+// (storing or deleting a secret's value, revoking a grant): the lead acts only at the home, what it did is
+// announced (tellSecretChange), and approval itself (DecideSecretUse) and policy (SetSecretPolicy) stay
+// device-only below.
+func (d *Daemon) homeDeviceOrTrusted(ctx context.Context, what string) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return d.homeDeviceOnly(ctx, what)
+	}
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return err
+	}
+	local, h, err := d.knowledgeHome(d.store.Read(ctx))
+	if err != nil {
+		return err
+	}
+	if !local {
+		return failedPrecondition("secrets are kept on %s: %s there (bring the user to the Knowledge screen in the app connected to it)", h.Name, what)
+	}
+	return nil
+}
+
+// tellSecretChange announces an agent's store or delete of a secret, so lifting it for the trusted tier never
+// makes it silent. The secret's value is never in the notice.
+func (d *Daemon) tellSecretChange(ctx context.Context, what, name string) {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) || d.push == nil {
+		return
+	}
+	runID := a.RunId
+	if _, err := d.store.Read(ctx).GetRun(runID); err != nil {
+		runID = ""
+	}
+	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
+		Kind: notice.Notify, Title: a.Name + " " + what + " a secret you may want to check",
+		Body:    what + " the secret " + name + " at your agent's request on this host; the Knowledge panel shows its policy",
+		Tab:     notice.TabOverview,
+		ForUser: true, Tag: "secret:" + what + ":" + name})
 }
 
 // homeDeviceOnly refuses all but a device of this host when this host is the home: what a secret may be used for is
@@ -743,7 +796,7 @@ func (d *Daemon) homeDeviceOnly(ctx context.Context, what string) error {
 		return err
 	}
 	if !local {
-		return failedPrecondition("secrets are kept on %s: %s there (a shell on that host, or an app connected to it)", h.Name, what)
+		return failedPrecondition("secrets are kept on %s: %s there (bring the user to the Knowledge screen in the app connected to that host)", h.Name, what)
 	}
 	return nil
 }

@@ -247,7 +247,7 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 			return gcaller{}, denied("this host is not the home of the knowledge store")
 		}
 		if owned, _ := r.HostOwned(a.Id); !owned {
-			return gcaller{}, denied("host %s is not marked as owned on this host, so it may not use its guidance (`mesh host own`)", a.Name)
+			return gcaller{}, denied("host %s is not marked as owned on this host, so it may not use its guidance (the user marks it owned in the app's Knowledge panel)", a.Name)
 		}
 		return gcaller{host: true, private: true, by: "host " + a.Name}, nil
 	}

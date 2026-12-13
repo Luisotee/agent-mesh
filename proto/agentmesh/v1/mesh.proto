@@ -272,6 +272,7 @@ service MeshService {
     option (action) = {
       actors: [
         ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE
       ]
       write: true
@@ -284,7 +285,7 @@ service MeshService {
   // it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
   rpc StopRun(StopRunRequest) returns (StopRunResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "stop-run"
       summary: "Stop a run: retire its agents and close it"
@@ -455,7 +456,7 @@ service MeshService {
   // it runs in.
   rpc AdoptSession(AdoptSessionRequest) returns (AdoptSessionResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "adopt"
       summary: "Make this Claude Code session the run's root"
@@ -562,7 +563,7 @@ service MeshService {
   // `overwrite`. The file is only read; a key that can't be imported is reported and skipped.
   rpc ImportSettings(ImportSettingsRequest) returns (ImportSettingsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "import-settings"
       summary: "Import bin/mesh's policy file (agent-mesh.json) into the settings (read only)"
@@ -777,7 +778,7 @@ service MeshService {
   // host knows (a folder of `repos.dir`, or a repo an agent worked in: what `ListProjects` draws on).
   rpc OpenShell(OpenShellRequest) returns (OpenShellResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "open-shell"
       summary: "Start a shell in a project's folder on the host"
@@ -787,7 +788,7 @@ service MeshService {
   // The shells that are running (or exited and not yet seen to), oldest first.
   rpc ListShells(ListShellsRequest) returns (ListShellsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE, ACTOR_CLASS_READ_ONLY_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_READ_ONLY_DEVICE]
       cli: "shells"
       summary: "List the host's project shells"
     };
@@ -796,7 +797,7 @@ service MeshService {
   // End a shell: SIGHUP, as closing a terminal window does (the shell passes it to its background jobs), then SIGTERM and SIGKILL after 3 s if it is still there; the host forgets it. A ticket already issued for it stops working.
   rpc CloseShell(CloseShellRequest) returns (CloseShellResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "close-shell"
       summary: "End a project shell"
@@ -853,7 +854,7 @@ service MeshService {
   // queued (the answer's `queued`) and typed at its next idle. Refused only for an agent with no terminal.
   rpc PromptAgent(PromptAgentRequest) returns (PromptAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "prompt"
       summary: "Type a prompt into an agent's terminal as the user (queued while it can't take one)"
@@ -877,7 +878,7 @@ service MeshService {
   // once the daemon has started typing it, so a prompt is either withdrawn or typed, never both.
   rpc WithdrawPrompt(WithdrawPromptRequest) returns (WithdrawPromptResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "withdraw-prompt"
       summary: "Take back a prompt that waits to be typed into an agent"
@@ -889,7 +890,7 @@ service MeshService {
   // when the box holds anything else by now, when someone is typing in the terminal, or when the agent is not at its prompt.
   rpc SendPromptAnyway(SendPromptAnywayRequest) returns (SendPromptAnywayResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "send-prompt-anyway"
       summary: "Type a held prompt now, clearing the draft in the agent's input box"
@@ -918,7 +919,7 @@ service MeshService {
   // first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
   rpc RewindAgent(RewindAgentRequest) returns (RewindAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "rewind"
       summary: "Take an agent's conversation back to before one of its prompts"
@@ -931,7 +932,7 @@ service MeshService {
   // WebP) must be that image.
   rpc AddAttachment(AddAttachmentRequest) returns (AddAttachmentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "attach"
       summary: "Store a file (an image or any other) on the host for a prompt to an agent"
@@ -958,6 +959,7 @@ service MeshService {
   rpc TranscribeAudio(TranscribeAudioRequest) returns (TranscribeAudioResponse) {
     option (action) = {
       actors: [
+        ACTOR_CLASS_ROOT,
         ACTOR_CLASS_DEVICE,
         ACTOR_CLASS_HOST
       ]
@@ -969,7 +971,7 @@ service MeshService {
   // Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
   rpc StartRecording(StartRecordingRequest) returns (StartRecordingResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "recording-start"
       summary: "Start a recording whose segments the client then sends"
@@ -979,7 +981,7 @@ service MeshService {
   // Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
   rpc AddRecordingSegment(AddRecordingSegmentRequest) returns (AddRecordingSegmentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "recording-segment"
       summary: "Add a segment of audio to a recording"
@@ -990,7 +992,7 @@ service MeshService {
   // project or super project it is about, and opens a plain agent there that interprets the transcript.
   rpc FinishRecording(FinishRecordingRequest) returns (FinishRecordingResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "recording-finish"
       summary: "Finish a recording: transcribe what is left and open an agent on the transcript"
@@ -1000,7 +1002,7 @@ service MeshService {
   // Throw a recording away: its audio, its transcripts and its folder.
   rpc DiscardRecording(DiscardRecordingRequest) returns (DiscardRecordingResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "recording-discard"
       summary: "Discard a recording and everything kept of it"
@@ -1010,7 +1012,7 @@ service MeshService {
   // The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
   rpc ListRecordings(ListRecordingsRequest) returns (ListRecordingsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "recordings"
       summary: "List the recordings in progress or failed"
     };
@@ -1032,7 +1034,7 @@ service MeshService {
   // it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
   rpc AddRecordingFile(AddRecordingFileRequest) returns (AddRecordingFileResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "recording-file"
       summary: "Add an audio file to a recording (cut into segments by the host)"
@@ -1052,7 +1054,7 @@ service MeshService {
   // Set the language the user dictates in for a run or for one agent of it (empty clears it).
   rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "language"
       summary: "Set the language the user dictates in for a run or an agent"
@@ -1325,7 +1327,7 @@ service MeshService {
   // its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
   rpc ClearModelHold(ClearModelHoldRequest) returns (ClearModelHoldResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "clear-hold"
       summary: "Lift a usage-limit hold now instead of at its reset"
@@ -1335,7 +1337,7 @@ service MeshService {
   // Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
   rpc SetModelHold(SetModelHoldRequest) returns (SetModelHoldResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "set-hold"
       summary: "Set a usage-limit hold by hand (a CLI whose limit nothing detects)"
@@ -1520,7 +1522,7 @@ service MeshService {
   // not a run's work); a schedule records its creator and stops when that device is revoked.
   rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "schedule-add"
       summary: "Create a schedule that starts a run or a worker on a cron spec or an event"
@@ -1531,7 +1533,7 @@ service MeshService {
   // recomputes its next fire from now.
   rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "schedule-update"
       summary: "Replace a schedule's trigger and target"
@@ -1541,7 +1543,7 @@ service MeshService {
   // Every schedule, enabled or not, newest first.
   rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "schedule-list"
       summary: "List the schedules and their newest run"
     };
@@ -1550,7 +1552,7 @@ service MeshService {
   // One schedule by id.
   rpc GetSchedule(GetScheduleRequest) returns (GetScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "schedule-show"
       summary: "Show one schedule"
     };
@@ -1572,7 +1574,7 @@ service MeshService {
   // not replayed).
   rpc EnableSchedule(EnableScheduleRequest) returns (EnableScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "schedule-enable"
       summary: "Enable a schedule"
@@ -1582,7 +1584,7 @@ service MeshService {
   // Turn a schedule off. A fire already under way is not cancelled.
   rpc DisableSchedule(DisableScheduleRequest) returns (DisableScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "schedule-disable"
       summary: "Disable a schedule"
@@ -1592,7 +1594,7 @@ service MeshService {
   // Delete a schedule and its history. A fire already under way is not cancelled.
   rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "schedule-remove"
       summary: "Delete a schedule and its history"
@@ -1602,7 +1604,7 @@ service MeshService {
   // A schedule's run history, newest first.
   rpc ListScheduleRuns(ListScheduleRunsRequest) returns (ListScheduleRunsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "schedule-runs"
       summary: "List a schedule's run history"
     };
@@ -1644,7 +1646,7 @@ service MeshService {
   // Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
   rpc PingHost(PingHostRequest) returns (PingHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "host-ping"
       summary: "Check that a paired host answers over its stored route"
@@ -1959,7 +1961,7 @@ service MeshService {
   // Delete a secret. Only a device of the home host.
   rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "secret-rm"
       summary: "Delete a secret (on the home host)"
@@ -2060,7 +2062,7 @@ service MeshService {
   // drop a pair whose program was never in allow.
   rpc RevokeSecretGrant(RevokeSecretGrantRequest) returns (RevokeSecretGrantResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "secret-revoke"
       summary: "Revoke an approved program/host/directory pair for a secret (on the home host)"
@@ -2204,7 +2206,7 @@ service MeshService {
   // On the home: the knowledge leases, live ones first.
   rpc ListLeases(ListLeasesRequest) returns (ListLeasesResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "lease-list"
       summary: "List the knowledge leases of workers on hosts you do not own"
     };
@@ -2213,7 +2215,7 @@ service MeshService {
   // On the home: the record of the leases: minted, revoked, expired, and every use.
   rpc LeaseLog(LeaseLogRequest) returns (LeaseLogResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "lease-log"
       summary: "Show the record of the knowledge leases and their uses"
     };
@@ -2521,7 +2523,7 @@ service MeshService {
   // ResumeAgent brings it back: the worktree is made again from the branch.
   rpc ArchiveAgent(ArchiveAgentRequest) returns (ArchiveAgentResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "archive"
       summary: "Retire an agent and remove its worktree, keeping its branch (refused with uncommitted or unpushed work)"
@@ -2532,7 +2534,7 @@ service MeshService {
   // path as one argument). The host's own device only: it runs a program on the host's machine.
   rpc OpenInEditor(OpenInEditorRequest) returns (OpenInEditorResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "open-in-editor"
       summary: "Open a path of an agent's worktree in the host's editor"
@@ -2848,6 +2850,8 @@ message OpenViewRequest {
   string target = 3;
   // The run the target is in, when `target` is an agent's name.
   string run_id = 4;
+  // For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+  string key = 5;
 }
 
 message OpenViewResponse {
@@ -2868,6 +2872,8 @@ message ViewRequest {
   string message_id = 5;
   // For "pr": the agent that owns the pull request (`target` is its URL).
   string agent_id = 6;
+  // For "settings": the full setting key to highlight (e.g. `recordings.kind`); empty asks for the screen as before.
+  string key = 7;
 }
 
 message StartRunResponse {
