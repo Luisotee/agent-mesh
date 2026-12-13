@@ -1134,8 +1134,10 @@ const accountProviderAlias = "mesh-opencode-go"
 // zenAccountProviderAlias is the same device for an added account's Zen free models (`opencode/*-free`): the
 // canonical Zen provider under a name of the launch's own, carrying the account's key, so the free model's quota
 // is spent on the picked account — never silently on the default login's stored credential, which outranks a
-// config key on the canonical provider. Checked live on 2.5.1 (direct `opencode run`, isolated HOMEs): the alias
-// with the account's key file answered at cost 0 and used tools, and the same config with a bogus key file failed
+// config key on the canonical provider. Checked live on 2.5.1 (direct `opencode run`, isolated HOMEs), with the
+// exact launch-config shape written here (canonical + settings + declared models, no `npm`/`api` override — V2
+// inherits the canonical provider's definition for an alias): the alias with the account's key file answered at
+// cost 0 and used tools, and the same config with a bogus key file failed
 // 401, so the key is really the one sent. A paid Zen model keeps its canonical ref: an added Go key is not a Zen
 // workspace credential for those.
 const zenAccountProviderAlias = "mesh-opencode-zen"
