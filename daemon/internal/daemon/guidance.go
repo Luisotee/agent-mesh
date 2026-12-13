@@ -247,7 +247,7 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 			return gcaller{}, denied("this host is not the home of the knowledge store")
 		}
 		if owned, _ := r.HostOwned(a.Id); !owned {
-			return gcaller{}, denied("host %s is not marked as owned on this host, so it may not use its guidance (`mesh host own`)", a.Name)
+			return gcaller{}, denied("host %s is not marked as owned on this host, so it may not use its guidance (the user marks it owned in the app's Knowledge panel)", a.Name)
 		}
 		return gcaller{host: true, private: true, by: "host " + a.Name}, nil
 	}
@@ -266,8 +266,8 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (gcaller, error) {
 	paid := !d.freeModel(me.Kind, me.Model)
 	// `models.training` `accept` (design 5b): a free model may read the user's private project guidance.
-	// It never lifts a guest bar, and it does not let a free model *change* guidance (the write gate below
-	// still asks for a paid model): the knowledge store, secrets and ssh stay paid-only regardless.
+	// It never lifts a guest bar, and it does not let a free model *change* guidance: only `accept_all`
+	// does (the write gate below), as it admits a free-model root or worker to the knowledge store too.
 	private := paid
 	barred := d.guestBarred(r, me)
 	if barred {
@@ -286,12 +286,12 @@ func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (
 	by += ")"
 	switch me.Role {
 	case v1.AgentRole_AGENT_ROLE_ROOT, v1.AgentRole_AGENT_ROLE_WORKER:
-		if write && !paid {
-			return gcaller{}, denied("an agent on a free model may not change guidance: ask the user, or a lead on a paid model")
+		if write && !paid && !d.trainingAcceptAll(r) {
+			return gcaller{}, denied("an agent on a free model may not change guidance unless `models.training` is `accept_all`: bring the user to the setting (`mesh open-view --view settings --key models.training`) instead")
 		}
 		if write && d.recordingRun(store.Reader{}, me.RunId) {
 			return gcaller{}, denied("an agent opened on a recording may not change guidance (its transcript is anyone's speech): " +
-				"give the user the `mesh guidance set …` command to run")
+				"bring the user to the app to change it instead")
 		}
 		return gcaller{agent: me, private: private, by: by}, nil
 	case v1.AgentRole_AGENT_ROLE_ASKER, v1.AgentRole_AGENT_ROLE_RESEARCHER:

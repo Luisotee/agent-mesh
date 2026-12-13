@@ -454,7 +454,7 @@ func (d *Daemon) MintLease(ctx context.Context, req *connect.Request[v1.MintLeas
 		return nil, denied("only a paired host mints a lease")
 	}
 	if owned, _ := d.store.Read(ctx).HostOwned(a.Id); !owned {
-		return nil, denied("host %s is not marked as owned on this host, so it may not lend its knowledge (`mesh host own`)", a.Name)
+		return nil, denied("host %s is not marked as owned on this host, so it may not lend its knowledge (the user marks it owned in the app's Knowledge panel)", a.Name)
 	}
 	out, err := d.mintLease(ctx, a.Id, a.Name, req.Msg)
 	if err != nil {
@@ -497,6 +497,9 @@ func (d *Daemon) RevokeLease(ctx context.Context, req *connect.Request[v1.Revoke
 
 // ListLeases lists the leases this home keeps.
 func (d *Daemon) ListLeases(ctx context.Context, req *connect.Request[v1.ListLeasesRequest]) (*connect.Response[v1.ListLeasesResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	ls, err := d.store.Read(ctx).ListLeases(req.Msg.All)
 	if err != nil {
 		return nil, err
@@ -506,6 +509,9 @@ func (d *Daemon) ListLeases(ctx context.Context, req *connect.Request[v1.ListLea
 
 // LeaseLog lists the record of the leases, newest first.
 func (d *Daemon) LeaseLog(ctx context.Context, req *connect.Request[v1.LeaseLogRequest]) (*connect.Response[v1.LeaseLogResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	limit := int(req.Msg.Limit)
 	if limit <= 0 {
 		limit = leaseLogDefault

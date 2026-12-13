@@ -1010,7 +1010,7 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 	}
 	if goModel(kind, model) {
 		if hit := d.goModelAtReserveCached(goHoldAccount(kind, account), model, lim, reviewer); hit != nil {
-			return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or run `mesh reserve off`",
+			return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or the run's lead runs `mesh reserve off`",
 				what, hit.key, hit.used, stopKey(hit.key != "rolling"), planOfModel(kind, model), hit.line, hit.resets.UTC().Format(time.RFC3339))
 		}
 		return nil
@@ -1023,10 +1023,10 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 				resetPart = ", resets " + h.resets
 			}
 			if h.reviewsOnly {
-				return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s): claude takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
+				return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s): claude takes only PR reviews now; use another CLI, wait for reset or the run's lead runs `mesh reserve off`",
 					what, h.label, h.used, h.reviewsKey, h.line, resetPart)
 			}
-			return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s); wait for reset or run `mesh reserve off`",
+			return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
 				what, h.label, h.used, stopKey(h.key != "five_hour"), h.line, resetPart)
 		}
 	case "agy":
@@ -1040,10 +1040,10 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 				resetPart = ", resets " + hit.resets
 			}
 			if hit.reviewsOnly {
-				return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s): agy takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
+				return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s): agy takes only PR reviews now; use another CLI, wait for reset or the run's lead runs `mesh reserve off`",
 					what, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
 			}
-			return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s); wait for reset or run `mesh reserve off`",
+			return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
 				what, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
 		}
 	}
@@ -1625,12 +1625,12 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						resetPart = ", resets " + w.Resets
 					}
 					body := fmt.Sprintf("[mesh alert reserve claude-%s] claude %s%s is at %.0f%% (%s %.0f%%%s). "+
-						"New tasks on claude%s are held until reset or `mesh reserve off`.",
+						"New tasks on claude%s are held until reset or the run's lead runs `mesh reserve off`.",
 						meta.key, meta.label, who, w.Used, stopKey(weekly), stopLine, resetPart, who)
 					if reviewsOnly {
 						dedupeKey += ":reviews"
 						body = fmt.Sprintf("[mesh alert reserve claude-%s] claude %s%s is at %.0f%% (%s %.0f%%%s). "+
-							"Claude%s now starts only PR reviews: send tasks to another CLI, wait for reset or `mesh reserve off`.",
+							"Claude%s now starts only PR reviews: send tasks to another CLI, wait for reset or the run's lead runs `mesh reserve off`.",
 							meta.key, meta.label, who, w.Used, reviewsKey, reviewsAt, resetPart, who)
 					}
 					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
@@ -1668,12 +1668,12 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						resetPart = ", resets " + hit.resets
 					}
 					body := fmt.Sprintf("[mesh alert reserve agy-%s] agy%s %s has %d%% left (%s, %s %.0f%%%s). "+
-						"Consider switching models or `mesh reserve off`.",
+						"Consider switching models, or ask the run's lead to run `mesh reserve off`.",
 						hit.model, who, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
 					if hit.reviewsOnly {
 						dedupeKey += ":reviews"
 						body = fmt.Sprintf("[mesh alert reserve agy-%s] agy%s %s has %d%% left (%s, %s %.0f%%%s). "+
-							"This model now starts only PR reviews: send tasks to another model or CLI, wait for reset or `mesh reserve off`.",
+							"This model now starts only PR reviews: send tasks to another model or CLI, wait for reset or the run's lead runs `mesh reserve off`.",
 							hit.model, who, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
 					}
 					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
@@ -1692,7 +1692,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						expiresAt = min
 					}
 					body := fmt.Sprintf("[mesh alert reserve opencode-go-%s] OpenCode Go's %s window%s is at %.0f%% (%s.opencode-go %.0f%%, resets %s). "+
-						"New tasks on OpenCode Go%s are held until reset or `mesh reserve off`.",
+						"New tasks on OpenCode Go%s are held until reset or the run's lead runs `mesh reserve off`.",
 						hit.key, hit.key, who, hit.used, stopKey(hit.key != "rolling"), hit.line, hit.resets.UTC().Format(time.RFC3339), who)
 					key := "go:" + hit.key
 					if account != "" {

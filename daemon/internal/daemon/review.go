@@ -86,7 +86,7 @@ const securityReview = "\n\nThis PR is marked security-sensitive: it could let s
 	"2. Run the security review itself on the PR's changes: on Claude, `/security-review` (the Skill tool, skill `security-review`); on any other CLI, the bundled security-review skill appended below (run the git commands it names where it shows them inline, then follow it). Never with `--fix` or any posting: " +
 	"you change and post nothing, and a tool denied to you is expected, not something to work around. Its findings are candidates: trace each " +
 	"one in the code at the PR head, drop the ones you refute (one line each, saying why), mark a HIGH or MEDIUM finding you confirmed " +
-	"**blocking**, a LOW one **advisory**, and add what you found yourself. If it is not available, review the change yourself for the same classes.\n" +
+	"**blocking**, a LOW one **advisory**, and add what you found yourself. First read `SECURITY.md`\u2019s \"Accepted risks\": a finding matching an entry is reported as `accepted risk: consider \u2026`, non-blocking; it still blocks if the change widens the risk beyond its entry (it becomes the default for everyone, or is lifted without the setting that bounds it). If it is not available, review the change yourself for the same classes.\n" +
 	"3. Run no code from the PR (no build, test or script of it): read it. Never connect to a server or send anything out, beyond those database lookups.\n" +
 	"A review that could not run its scanners or the review step is not a clean one: say it first, so the author does not read it as one."
 

@@ -95,11 +95,11 @@ func resolveRunOn(r store.Reader, refs []string) ([]string, error) {
 			return nil, invalid("%s is not a host link", ref)
 		}
 		if !found.Owned {
-			return nil, denied("host %s is not marked as owned, so a secret may not run on it (`mesh host own`)", found.Name)
+			return nil, denied("host %s is not marked as owned, so a secret may not run on it (the user marks it owned in the app's Knowledge panel)", found.Name)
 		}
 		owned, peerID, _, err := r.HostPeer(found.Id)
 		if err != nil || !owned {
-			return nil, denied("host %s is not marked as owned, so a secret may not run on it (`mesh host own`)", found.Name)
+			return nil, denied("host %s is not marked as owned, so a secret may not run on it (the user marks it owned in the app's Knowledge panel)", found.Name)
 		}
 		if strings.TrimSpace(peerID) == "" {
 			return nil, failedPrecondition("host %s needs re-pairing before a secret may run on it", found.Name)
@@ -373,8 +373,8 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if displayDir == "" {
 		displayDir = "a scratch directory"
 	}
-	body := fmt.Sprintf("%s asks for %s with %s on %s in %s (variable %s), because: %s. Approve on %s: `mesh secret approve --id %s` or the desktop's Knowledge panel.",
-		who.name, prog, name, displayHost, displayDir, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName, id)
+	body := fmt.Sprintf("%s asks for %s with %s on %s in %s (variable %s), because: %s. Approve or decline it in the app's Knowledge panel on %s.",
+		who.name, prog, name, displayHost, displayDir, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName)
 	n := &notice.Notice{Kind: notice.Notify, Title: "Secret use asked: " + name, Body: body,
 		Tab: notice.TabOverview, ForUser: true, Tag: secretReqTagPref + id, Notify: true}
 	if _, rerr := d.record(ctx, "", n); rerr != nil {
@@ -550,7 +550,7 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 // allow (when it was there) or whose host left run_on (home grants excepted).
 func (d *Daemon) RevokeSecretGrant(ctx context.Context, req *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error) {
 	m := req.Msg
-	if err := d.homeDeviceOnly(ctx, "revoke a secret's approved pair"); err != nil {
+	if err := d.homeDeviceOrTrusted(ctx, "revoke a secret's approved pair"); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(m.Name)
@@ -594,5 +594,6 @@ func (d *Daemon) RevokeSecretGrant(ctx context.Context, req *connect.Request[v1.
 		return nil, err
 	}
 	out.Secret = d.secretViewHome(d.store.Read(ctx), out.Secret)
+	d.tellSecretChange(ctx, "revoked an approved pair for", name)
 	return connect.NewResponse(out), nil
 }

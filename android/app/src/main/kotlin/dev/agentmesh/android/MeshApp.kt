@@ -34,7 +34,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import dev.agentmesh.gen.agentmesh.v1.ViewRequest
 import java.io.File
+
+/** An `OpenView` ask and the host it came from: where the UI takes it (a toast, or at once when `app.open_views` is on). */
+data class ViewAsk(val hostId: String, val request: ViewRequest)
 
 /**
  * What lives as long as the process: the host list and one [HostRuntime] per host, kept connected while the app
@@ -63,6 +67,9 @@ class AppContainer(
 
     /** Where to go once the UI is up: a tapped notification's agent. */
     val deepLink = MutableStateFlow<DeepLink?>(null)
+
+    /** The latest `OpenView` ask from any host, until the UI has taken it (the last one wins, as a toast would). */
+    val viewAsk = MutableStateFlow<ViewAsk?>(null)
 
     /** A pairing link opened from outside (an `agentmesh://pair` link): the pairing screen takes it, and asks before using it. */
     val pairLink = MutableStateFlow<String?>(null)
@@ -141,7 +148,10 @@ class AppContainer(
     /** What happens on a host that the user may want to hear about: the notices the host marked `notify` (its own settings). */
     private fun watchNotices(rt: HostRuntime) {
         noticeJobs[rt.hostId] = scope.launch {
-            rt.notices.collect { n -> show(rt.hostId, n) }
+            kotlinx.coroutines.coroutineScope {
+                launch { rt.notices.collect { n -> show(rt.hostId, n) } }
+                launch { rt.viewAsks.collect { viewAsk.value = ViewAsk(rt.hostId, it) } }
+            }
         }
     }
 

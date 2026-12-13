@@ -81,10 +81,13 @@ type recMeta struct {
 	Finished  bool               `json:"finished"`
 	Err       string             `json:"err,omitempty"`
 	Segs      map[string]*recSeg `json:"segs"`
-	RunID     string             `json:"run_id,omitempty"`
-	AgentID   string             `json:"agent_id,omitempty"`
-	OpenedIn  string             `json:"opened_in,omitempty"`
-	OpenedWhy string             `json:"opened_why,omitempty"`
+	// StartedBy is the actor id that started the recording (empty for one a pre-field host started). An agent
+	// caller touches only a recording it started itself; a device any.
+	StartedBy string `json:"started_by,omitempty"`
+	RunID     string `json:"run_id,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+	OpenedIn  string `json:"opened_in,omitempty"`
+	OpenedWhy string `json:"opened_why,omitempty"`
 	// Opening is the run started for the agent before RunID is known to be saved: a restart that finds it stops that run
 	// first, so a crash between the spawn and the save never leaves two agents on one recording.
 	Opening string `json:"opening,omitempty"`
@@ -112,6 +115,19 @@ func (d *Daemon) isRecordingsFolder(p string) bool {
 }
 
 func (d *Daemon) recordingsRepoDir() string { return filepath.Join(d.paths.Dir, "recordings-project") }
+
+// recordingOwn refuses an agent caller touching a recording it did not start: a device may touch any, an
+// agent only its own (a recording started before StartedBy existed has no starter, so only a device touches it).
+func recordingOwn(ctx context.Context, m *recMeta) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	if m.StartedBy != "" && m.StartedBy == a.Id {
+		return nil
+	}
+	return denied("an agent touches only a recording it started itself: bring the user to the recording in the app instead")
+}
 
 func checkRecordingID(id string) error {
 	if !recordingID.MatchString(id) {
@@ -192,7 +208,14 @@ func recView(m *recMeta) *v1.Recording {
 
 // StartRecording makes a recording's folder.
 func (d *Daemon) StartRecording(ctx context.Context, req *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error) {
-	m := &recMeta{ID: ids.New("r", 10), Title: strings.TrimSpace(req.Msg.Title), StartedAt: d.now(), Segs: map[string]*recSeg{}}
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	startedBy := ""
+	if a := auth.ActorFrom(ctx); a != nil {
+		startedBy = a.Id
+	}
+	m := &recMeta{ID: ids.New("r", 10), Title: strings.TrimSpace(req.Msg.Title), StartedAt: d.now(), StartedBy: startedBy, Segs: map[string]*recSeg{}}
 	if len([]rune(m.Title)) > 120 {
 		return nil, invalid("the title is at most 120 characters")
 	}
@@ -223,6 +246,9 @@ func (d *Daemon) StartRecording(ctx context.Context, req *connect.Request[v1.Sta
 // AddRecordingSegment stores a segment's audio and has it transcribed. A segment sent again replaces the one with its
 // number (a client's retry after a lost answer).
 func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	if err := checkRecordingID(m.Id); err != nil {
 		return nil, err
@@ -245,6 +271,9 @@ func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v
 		defer d.recMu.Unlock()
 		rec, err := d.recLoad(m.Id)
 		if err != nil {
+			return err
+		}
+		if err := recordingOwn(ctx, rec); err != nil {
 			return err
 		}
 		if rec.Finished {
@@ -281,6 +310,9 @@ func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v
 // FinishRecording ends the capture. Segments that failed are tried again, and once every one is transcribed the host
 // merges the transcript and opens the agent.
 func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkRecordingID(req.Msg.Id); err != nil {
 		return nil, err
 	}
@@ -290,6 +322,9 @@ func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.Fi
 		defer d.recMu.Unlock()
 		rec, err := d.recLoad(req.Msg.Id)
 		if err != nil {
+			return err
+		}
+		if err := recordingOwn(ctx, rec); err != nil {
 			return err
 		}
 		if rec.Cutting {
@@ -319,6 +354,9 @@ func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.Fi
 
 // DiscardRecording deletes a recording and everything kept of it.
 func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	if err := checkRecordingID(req.Msg.Id); err != nil {
 		return nil, err
 	}
@@ -326,7 +364,11 @@ func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.D
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDiscardRecordingProcedure, out, func(*store.Tx) error {
 		d.recMu.Lock()
 		defer d.recMu.Unlock()
-		if _, err := d.recLoad(req.Msg.Id); err != nil {
+		rec, err := d.recLoad(req.Msg.Id)
+		if err != nil {
+			return err
+		}
+		if err := recordingOwn(ctx, rec); err != nil {
 			return err
 		}
 		return os.RemoveAll(d.recordingDir(req.Msg.Id))
@@ -338,6 +380,9 @@ func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.D
 
 // ListRecordings lists the recordings that are not yet an agent's run, newest first.
 func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	d.recordingsSweep()
 	d.recMu.Lock()
 	defer d.recMu.Unlock()
@@ -357,6 +402,9 @@ func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListR
 	sort.Slice(all, func(i, j int) bool { return all[i].StartedAt.After(all[j].StartedAt) })
 	out := &v1.ListRecordingsResponse{}
 	for _, m := range all {
+		if recordingOwn(ctx, m) != nil {
+			continue // an agent lists only recordings it started itself
+		}
 		out.Recordings = append(out.Recordings, recView(m))
 	}
 	return connect.NewResponse(out), nil

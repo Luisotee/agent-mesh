@@ -229,6 +229,9 @@ func (d *Daemon) ListPrompts(ctx context.Context, req *connect.Request[v1.ListPr
 
 // WithdrawPrompt takes back a queued prompt (the newest when none is named) before it is typed.
 func (d *Daemon) WithdrawPrompt(ctx context.Context, req *connect.Request[v1.WithdrawPromptRequest]) (*connect.Response[v1.WithdrawPromptResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	actor := auth.ActorFrom(ctx)
 	a, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
@@ -596,7 +599,11 @@ func (d *Daemon) recordInterrupted(ctx context.Context, agentID string) error {
 // not discarded. A retry with the same mutation id gets the first answer.
 func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.SendPromptAnywayRequest]) (*connect.Response[v1.SendPromptAnywayResponse], error) {
 	actor := auth.ActorFrom(ctx)
-	if !d.reg.Has("terminal.input", actor.Class) {
+	if IsAgent(actor.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+	} else if !d.reg.Has("terminal.input", actor.Class) {
 		return nil, denied("%s may not type into a terminal", actor.Class)
 	}
 	if req.Msg.PromptId == "" {

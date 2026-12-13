@@ -234,7 +234,7 @@ func (d *Daemon) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.
 		// The text is the user's own notes: only the setup agent, and only on a model that may be told of them; it then
 		// holds what the file said, so it stays off free models.
 		if !d.setupMaySeePrivate(ctx, actor) {
-			return nil, denied("only the user and the setup agent on a paid model may read a file for the knowledge store")
+			return nil, denied("only the user and the setup agent on a paid model (or any model when `models.training` is `accept_all`) may read a file for the knowledge store: bring the user to the setting (`mesh open-view --view settings --key models.training`) instead")
 		}
 		if err := d.markSetupTold(ctx); err != nil {
 			return nil, err

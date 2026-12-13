@@ -1,7 +1,9 @@
 import { Eye, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useApp, useAppState } from '@/context'
 import type { ViewRequestRow } from '@/model'
+import { TerminalView } from './terminal-view'
 
 /** What a request asks to show, in words: "Fix's chat", "the settings". */
 export function describeView(r: ViewRequestRow, agentName: (hostId: string, id: string) => string | undefined, runTitle: (hostId: string, id: string) => string | undefined): string {
@@ -20,7 +22,7 @@ export function describeView(r: ViewRequestRow, agentName: (hostId: string, id: 
     case 'run':
       return `the run ${runTitle(r.hostId, v.target) ?? ''}`.trim()
     default:
-      return v.target ? `the settings (${v.target})` : 'the settings'
+      return v.key ? `the settings (${v.key})` : v.target ? `the settings (${v.target})` : 'the settings'
   }
 }
 
@@ -49,5 +51,32 @@ export function ViewToasts() {
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * An account-login terminal an agent started and brought the user to (`mesh open-view --view terminal` naming it):
+ * the pane the host validated, already running — the user just signs in here. Starting a login stays the device's.
+ */
+export function LoginTerminalDialog() {
+  const app = useApp()
+  const loginView = useAppState((s) => s.loginView)
+  const hosts = useAppState((s) => s.hosts)
+  const host = loginView ? hosts.find((h) => h.info.id === loginView.hostId) : undefined
+  const close = () => app.store.setState({ loginView: undefined })
+  return (
+    <Dialog open={!!loginView && !!host} onOpenChange={(o) => !o && close()}>
+      <DialogContent
+        className="w-[min(48rem,calc(100vw-2rem))]"
+        title="Sign in"
+        description="An agent started this sign-in on the host and brought you to it: follow what it shows to finish logging in."
+      >
+        {host && loginView && (
+          <div className="h-72 min-h-0">
+            <TerminalView key={loginView.terminalId} host={host} loginId={loginView.terminalId} active />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

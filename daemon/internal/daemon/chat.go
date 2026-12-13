@@ -83,7 +83,11 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 // and a request past its expiry sends nothing.
 func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.PromptAgentRequest]) (*connect.Response[v1.PromptAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
-	if !d.reg.Has("terminal.input", actor.Class) {
+	if IsAgent(actor.Class) {
+		if err := d.requireTrustedRoot(ctx); err != nil {
+			return nil, err
+		}
+	} else if !d.reg.Has("terminal.input", actor.Class) {
 		return nil, denied("%s may not type into a terminal", actor.Class)
 	}
 	text := CleanPrompt(req.Msg.Text)

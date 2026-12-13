@@ -69,7 +69,13 @@ func (d *Daemon) dictationLanguage(ctx context.Context, req *v1.TranscribeAudioR
 
 // SetLanguage sets the language the user dictates in for a run or one of its agents, and tells the apps by an event.
 func (d *Daemon) SetLanguage(ctx context.Context, req *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) && m.RunId != "" && m.RunId != a.RunId {
+		return nil, denied("an agent sets the language only for its own run")
+	}
 	lang, err := cleanLanguage(m.Language)
 	if err != nil {
 		return nil, err
