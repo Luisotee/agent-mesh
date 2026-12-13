@@ -245,6 +245,31 @@ func pickAnswerReadable(out string) bool {
 	return json.Unmarshal([]byte(out[i:j+1]), &v) == nil && v.Kind != ""
 }
 
+// recordingNoTraining is `recordings.no_training_models`: for recordings only, a model that may train on or keep
+// prompts never reads a transcript, even when the user accepted training elsewhere (`models.training` `accept`) or
+// left it out of `models.avoid`.
+func (d *Daemon) recordingNoTraining(r store.Reader) bool {
+	return d.settingBool(r, "recordings.no_training_models")
+}
+
+// recordingTrainsModel reports whether `model` on `kind` may train on or keep prompts, for
+// recordingNoTraining: the `models.facts` reading (`trains`, with the live OpenCode Go catalog winning for a Go
+// model), failing closed for an OpenCode model no facts clear, as the `trains` acceptance rule does.
+func (d *Daemon) recordingTrainsModel(r store.Reader, kind, model string) bool {
+	if !d.recordingNoTraining(r) {
+		return false
+	}
+	f := d.factsFor(r, model)
+	if f.unreadable || !f.hasTrain {
+		return openCodeModel(kind, model)
+	}
+	return f.trains
+}
+
+func recordingTrainsWhy(model string) string {
+	return model + " may train on or keep prompts (`recordings.no_training_models`)"
+}
+
 // recordingPickChain is the models that read a recording's text to pick its project, in the order to try them, and the
 // ones left out with why. `recordings.pick_model`: `off` none; `auto` (the default) the derived chain (recordingChain);
 // one model just that one: `opencode/<id>`, `agy:<id>`, else a Claude model id (an OpenCode Go one runs through Claude).
@@ -254,6 +279,9 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 	// A named pick model is the user's own setting, but a transcript still does not go to a model a rule
 	// refuses: it is skipped with the reason kept in the scratch line, never silently swapped for another.
 	named := func(kind, model string, step recPickStep) ([]recPickStep, []string, bool) {
+		if d.recordingTrainsModel(r, kind, model) {
+			return nil, []string{recordingTrainsWhy(step.name)}, false
+		}
 		if ok, why := d.pickAllowed(r, kind, model); !ok {
 			return nil, []string{step.name + ": " + why}, false
 		}
@@ -402,6 +430,21 @@ func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string
 			}
 			chain = allowed
 		}
+		// `recordings.no_training_models` outranks the acceptance settings for a transcript: a model that may
+		// train is dropped here even when `models.training` accepted training (so `filterChain` kept it), always
+		// with its reason kept. This one filter serves the pick, `auto`, and the scratch interpreter, which all
+		// derive from this chain.
+		if d.recordingNoTraining(r) {
+			var kept []string
+			for _, m := range chain {
+				if d.recordingTrainsModel(r, k, m) {
+					skipped = append(skipped, recordingTrainsWhy(m))
+				} else {
+					kept = append(kept, m)
+				}
+			}
+			chain = kept
+		}
 		effort := ""
 		if k == agy.Kind {
 			effort, _ = d.settingString(r, "roles.asker.agy.effort")
@@ -463,6 +506,8 @@ func (d *Daemon) recordingChainTail(ctx context.Context, r store.Reader, skipped
 		skipped = append(skipped, "agy: "+reason)
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
 		skipped = append(skipped, "agy: no Flash or Hydrogen model listed by `agy models`")
+	} else if d.recordingTrainsModel(r, agy.Kind, id) {
+		skipped = append(skipped, recordingTrainsWhy("agy "+id))
 	} else if ok, why := d.pickAllowed(r, agy.Kind, id); !ok {
 		skipped = append(skipped, "agy "+id+": "+why)
 	} else {
@@ -476,6 +521,8 @@ func (d *Daemon) recordingChainTail(ctx context.Context, r store.Reader, skipped
 		skipped = append(skipped, "Claude: "+why)
 	} else if reason := d.cliSkipReason(claude.Kind); reason != "" {
 		skipped = append(skipped, "Claude: "+reason)
+	} else if d.recordingTrainsModel(r, claude.Kind, titleHaikuName) {
+		skipped = append(skipped, recordingTrainsWhy("Claude Haiku"))
 	} else if ok, why := d.pickAllowed(r, claude.Kind, titleHaikuName); !ok {
 		skipped = append(skipped, "Claude Haiku: "+why)
 	} else {
@@ -778,7 +825,7 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 	case setting == "mid":
 		return tiers
 	case setting != "" && setting != "auto":
-		if k, m := splitSlot(setting); k != "" && m != "" {
+		if k, m := splitSlot(setting); k != "" && m != "" && !d.recordingTrainsModel(r, k, m) {
 			out = append(out, recordingSpawn{kind: k, model: m})
 		}
 	default:
