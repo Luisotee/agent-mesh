@@ -172,7 +172,7 @@ func (d *Daemon) pullRequestForView(ctx context.Context, actor *v1.Actor, runID,
 // loginTerminalForView reports whether id is a live account-login terminal, the same label check
 // openLoginTerminal makes before issuing a ticket (which stays device-only). An ended login is
 // FailedPrecondition: there is nothing to show, and the agent starts a new one instead.
-func (d *Daemon) loginTerminalForView(ctx context.Context, id string) (bool, error) {
+func (d *Daemon) loginTerminalForView(ctx context.Context, actor *v1.Actor, id string) (bool, error) {
 	if d.rt == nil || d.rt.term == nil {
 		return false, nil
 	}
@@ -186,6 +186,14 @@ func (d *Daemon) loginTerminalForView(ctx context.Context, id string) (bool, err
 		}
 		if t.Exited {
 			return false, failedPrecondition("login terminal %s has ended: start a new login (`mesh account login`) and bring the user to it", id)
+		}
+		if actor != nil && IsAgent(actor.Class) {
+			// An agent shows only a login it (or its run) started: labelling the starter at LoginAccount keeps
+			// a device-started login — the user's own sign-in — from being waved at by any agent that learns
+			// its id. A login started before the label existed is a device's alone.
+			if t.Labels["started_by"] != actor.Id && !(actor.RunId != "" && t.Labels["started_run"] == actor.RunId) {
+				return false, nil
+			}
 		}
 		return true, nil
 	}
@@ -237,7 +245,7 @@ func (d *Daemon) OpenView(ctx context.Context, req *connect.Request[v1.OpenViewR
 			if view != "terminal" || connect.CodeOf(err) != connect.CodeNotFound {
 				return nil, err
 			}
-			login, lerr := d.loginTerminalForView(ctx, target)
+			login, lerr := d.loginTerminalForView(ctx, actor, target)
 			if lerr != nil {
 				return nil, lerr
 			}

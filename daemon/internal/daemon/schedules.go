@@ -319,6 +319,17 @@ func scheduleOwnDenied() error {
 	return denied("an agent changes only a schedule it created itself: bring the user to Schedules in the app instead")
 }
 
+// scheduleModeOwn refuses an agent making a run-mode schedule: firing one calls StartRun as its creator (a
+// root actor), bypassing the registry's mayStart — and the spawn of the new run's root then fails, leaving an
+// empty run behind. Only a creator that may start a root (a device) makes a run-mode schedule; an agent makes
+// worker schedules into its own run.
+func scheduleModeOwn(actor *v1.Actor, mode v1.ScheduleMode) error {
+	if actor != nil && IsAgent(actor.Class) && mode == v1.ScheduleMode_SCHEDULE_MODE_RUN && !mayStart(actor.Class, v1.AgentRole_AGENT_ROLE_ROOT) {
+		return denied("an agent makes no run-mode schedule (it would fire as a new run's root, which an agent may not start): bring the user to Schedules in the app instead")
+	}
+	return nil
+}
+
 // scheduleTargetOwn refuses an agent naming another run as a schedule's worker target.
 func scheduleTargetOwn(actor *v1.Actor, runID string) error {
 	if actor != nil && IsAgent(actor.Class) && runID != "" && runID != actor.GetRunId() {
@@ -333,6 +344,9 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 		return nil, err
 	}
 	if err := scheduleTargetOwn(auth.ActorFrom(ctx), req.Msg.RunId); err != nil {
+		return nil, err
+	}
+	if err := scheduleModeOwn(auth.ActorFrom(ctx), req.Msg.Mode); err != nil {
 		return nil, err
 	}
 	actor := auth.ActorFrom(ctx)
@@ -368,6 +382,9 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 			return scheduleOwnDenied()
 		}
 		if err := scheduleTargetOwn(actor, req.Msg.RunId); err != nil {
+			return err
+		}
+		if err := scheduleModeOwn(actor, req.Msg.Mode); err != nil {
 			return err
 		}
 		s, err := d.buildSchedule(ctx, scheduleInputOfUpdate(req.Msg), t.Now())
@@ -852,6 +869,11 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	}
 	runID := t.RunId
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
+		if !mayStart(actor.Class, v1.AgentRole_AGENT_ROLE_ROOT) {
+			// A run-mode schedule whose creator may not start a root (made before the create-time refusal):
+			// refuse before StartRun, so no empty run is left behind.
+			return v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_FAILED, "the schedule's creator may not start a run", "", ""
+		}
 		res, err := d.StartRun(actx, connect.NewRequest(&v1.StartRunRequest{Meta: meta("run"), Title: t.Title}))
 		if err != nil {
 			return scheduleFireError(err)

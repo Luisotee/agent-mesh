@@ -67,6 +67,15 @@ func shellOf(t *termv1.Terminal) *v1.Shell {
 	return &v1.Shell{Id: t.Id, Repo: t.Labels["repo"], StartedAt: t.StartedAt, Exited: t.Exited, ExitCode: t.ExitCode}
 }
 
+// shellOwn reports whether an agent caller may list or close a shell: only one it opened itself (labelled at
+// open). A device may list and close any; a shell opened before the label existed is a device's alone.
+func shellOwn(actor *v1.Actor, t *termv1.Terminal) bool {
+	if actor == nil || !IsAgent(actor.Class) {
+		return true
+	}
+	return t.Labels["opened_by"] != "" && t.Labels["opened_by"] == actor.Id
+}
+
 // shells are the host's terminals labelled as shells, oldest first.
 func (d *Daemon) shells(ctx context.Context) ([]*termv1.Terminal, error) {
 	if d.rt.term == nil {
@@ -154,7 +163,7 @@ func (d *Daemon) OpenShell(ctx context.Context, req *connect.Request[v1.OpenShel
 		}
 		res, err := d.rt.term.API.CreateTerminal(ctx, connect.NewRequest(&termv1.CreateTerminalRequest{
 			Argv: shellArgv(), Env: d.shellEnv(), Cwd: top, Cols: 120, Rows: 40,
-			Labels: map[string]string{"kind": shellKind, "repo": top}}))
+			Labels: map[string]string{"kind": shellKind, "repo": top, "opened_by": actor.Id, "opened_run": actor.RunId}}))
 		if err != nil {
 			return err
 		}
@@ -190,6 +199,9 @@ func (d *Daemon) ListShells(ctx context.Context, _ *connect.Request[v1.ListShell
 	}
 	out := &v1.ListShellsResponse{}
 	for _, t := range ts {
+		if !shellOwn(auth.ActorFrom(ctx), t) {
+			continue // an agent lists only shells it opened itself
+		}
 		out.Shells = append(out.Shells, shellOf(t))
 	}
 	return connect.NewResponse(out), nil
@@ -209,7 +221,7 @@ func (d *Daemon) CloseShell(ctx context.Context, req *connect.Request[v1.CloseSh
 			return err
 		}
 		i := slices.IndexFunc(ts, func(t *termv1.Terminal) bool { return t.Id == req.Msg.Id })
-		if i < 0 {
+		if i < 0 || !shellOwn(auth.ActorFrom(ctx), ts[i]) {
 			return notFound("no shell %q (`mesh shells`)", req.Msg.Id)
 		}
 		t := ts[i]
