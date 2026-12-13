@@ -27,6 +27,7 @@ Every worker and reviewer is a full Claude Code or agy session drawing on your o
 - **A quota reserve:** it plans on the best model with quota left, the root moves an agy worker that hits a quota to the next model (a Claude worker is continued at the reset), and by default nothing new starts on a quota window once it is 90% used. The five-hour and weekly windows have a reserve each (`quota_stop`, `quota_stop_weekly`), and an optional reviews-only line per CLI (`quota_reviews_only.claude`, `.agy`, off by default) keeps a nearly spent CLI for PR reviews.
 - **`mesh cost`** shows the tokens each agent of a run used, by phase, model and effort, for Claude, agy and OpenCode (cache reads apart), with Claude's API-equivalent dollars beside them; its review rows are per model and effort too.
 - **`mesh usage`** shows each plan's windows with their pace (a warning when use runs ahead of the clock) and, once the daemon has measured them from its own readings, what is left of each in one unit ("≈ 3% of a Claude week").
+- **Several accounts of one CLI** (`mesh accounts`): each login's windows are read on that login and `mesh usage` shows a block per account, with a hold on one account stopping only that account's launches. The readings are kept per account, but a percent of a plan window is measured for the default login only, because `mesh cost` sums a whole CLI's tokens with no account attribution; an added account's pace and reset still show, its size estimate waits for that (see `TODO.md`).
 
 ## Bug reports
 

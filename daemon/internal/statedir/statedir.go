@@ -36,6 +36,81 @@ func (p Paths) AgyUsageFailed() string { return filepath.Join(p.Dir, "agy-usage.
 func (p Paths) GoUsage() string        { return filepath.Join(p.Dir, "go-usage.json") }
 func (p Paths) GoUsageFailed() string  { return filepath.Join(p.Dir, "go-usage.failed") }
 
+// UsageDir holds the readings of the accounts added to a CLI: the default account's stay in the state dir's root
+// (the files above), so a host with one account per CLI reads and writes exactly what it did before accounts existed.
+func (p Paths) UsageDir() string { return filepath.Join(p.Dir, "usage") }
+
+// ClaudeUsageFor is the Claude reading of an account ("" is the default login).
+func (p Paths) ClaudeUsageFor(account string) string {
+	if account == "" {
+		return p.ClaudeUsage()
+	}
+	return filepath.Join(p.UsageDir(), "claude-"+account+".json")
+}
+
+// ClaudeUsageFailedFor is the file that keeps a failed Claude reading of an account out of the network for a while.
+func (p Paths) ClaudeUsageFailedFor(account string) string {
+	if account == "" {
+		return p.ClaudeUsageFailed()
+	}
+	return filepath.Join(p.UsageDir(), "claude-"+account+".failed")
+}
+
+// AgyUsageFor is the agy reading of an account ("" is the default login).
+func (p Paths) AgyUsageFor(account string) string {
+	if account == "" {
+		return p.AgyUsage()
+	}
+	return filepath.Join(p.UsageDir(), "agy-"+account+".txt")
+}
+
+// AgyUsageFailedFor is the file that keeps a failed agy probe of an account from repeating at once.
+func (p Paths) AgyUsageFailedFor(account string) string {
+	if account == "" {
+		return p.AgyUsageFailed()
+	}
+	return filepath.Join(p.UsageDir(), "agy-"+account+".failed")
+}
+
+// GoUsageFor is the OpenCode Go reading of an account ("" is the daemon's own login).
+func (p Paths) GoUsageFor(account string) string {
+	if account == "" {
+		return p.GoUsage()
+	}
+	return filepath.Join(p.UsageDir(), "go-"+account+".json")
+}
+
+// GoUsageFailedFor is the file that keeps a failed Go read of an account from repeating at once.
+func (p Paths) GoUsageFailedFor(account string) string {
+	if account == "" {
+		return p.GoUsageFailed()
+	}
+	return filepath.Join(p.UsageDir(), "go-"+account+".failed")
+}
+
+// AgyLoginNeededFor records that a probe of one agy account tried to open a login (its time and a signature of that
+// account's token file).
+func (p Paths) AgyLoginNeededFor(account string) string {
+	if account == "" {
+		return p.AgyLoginNeeded()
+	}
+	return filepath.Join(p.UsageDir(), "agy-login-needed-"+account)
+}
+
+// SafeAccountID reports whether an account id can name a file in the state dir: the lowercase slug the daemon makes
+// for an account (letters, digits and dashes), which never escapes a directory.
+func SafeAccountID(id string) bool {
+	if id == "" || len(id) > 40 {
+		return false
+	}
+	for _, r := range id {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 // GoModels is the OpenCode Go model watch snapshot (`go-models.json`): the last
 // good `GET .../go/v1/models` reading plus the free `opencode/` models, so the
 // daily watch can tell what changed.

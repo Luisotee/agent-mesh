@@ -182,9 +182,9 @@ func (d *Daemon) wakeLimitedPass(ctx context.Context) {
 		if _, ok := limitRetiredUntil(a); !ok || a.PendingReopen != nil {
 			continue
 		}
-		if !warmed[a.Kind] {
-			d.warmUsage(ctx, r, a.Kind) // a fresh reading lifts a hold the plan has since reset early
-			warmed[a.Kind] = true
+		if key := a.Kind + "\x00" + a.Account; !warmed[key] {
+			d.warmUsage(ctx, r, a.Kind, a.Account) // a fresh reading lifts a hold the plan has since reset early
+			warmed[key] = true
 			r = d.store.Read(ctx)
 		}
 		if w := d.limitWake(r, a, now, auto); w.err != nil || !w.ok && w.kept == nil {

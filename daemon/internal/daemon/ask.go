@@ -248,6 +248,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	// A question that names no tier, model or profile runs on the asker role (`roles.asker.*`), on the CLI named
 	// if any (the user's MCP servers are Claude's); research runs on `roles.researcher.*`.
 	kind, model, effort := m.Kind, m.Model, m.Effort
+	account := ""
 	roleForPick := askerRole(m.Question)
 	roleLabel := "an asker in " + top
 	taskPrefix := askPrefix
@@ -282,7 +283,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			if only == "" && len(mcpNames) > 0 {
 				only = "claude"
 			}
-			if kind, model, effort, err = d.askerChoice(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil); err != nil {
+			if kind, model, effort, _, account, err = d.askerChoiceNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil); err != nil {
 				return nil, err
 			}
 		}
@@ -290,7 +291,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		if slug, err = d.freeSlug(r, actor.RunId, top, slug); err != nil {
 			return nil, err
 		}
-		if err := d.ReserveGuard(ctx, r, actor.RunId, orClaude(kind), model, effort, roleLabel, false); err != nil {
+		if err := d.ReserveGuard(ctx, r, actor.RunId, orClaude(kind), account, model, effort, roleLabel, false); err != nil {
 			return nil, err
 		}
 	}
@@ -435,7 +436,7 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 	default:
 		task = withOpenCodeBodyNote(a.Kind, task)
 	}
-	if err := d.ReserveGuard(ctx, d.store.Read(ctx), a.RunId, a.Kind, a.Model, a.Effort, "asking "+a.Name, isReviewer(a)); err != nil {
+	if err := d.ReserveGuard(ctx, d.store.Read(ctx), a.RunId, a.Kind, a.Account, a.Model, a.Effort, "asking "+a.Name, isReviewer(a)); err != nil {
 		return nil, err
 	}
 	res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: m.Meta, To: a.Id,
@@ -568,7 +569,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 				return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", why, false)
 			}
 		}
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, m.Model, effort, "a reviewer in "+top, true); err != nil {
+		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, "", m.Model, effort, "a reviewer in "+top, true); err != nil {
 			return nil, err
 		}
 	}
@@ -692,7 +693,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	d.warmOpenCodeModels(ctx, "opencode")
-	d.warmUsage(ctx, r, "agy") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
+	d.warmUsage(ctx, r, "agy", "") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
 	var picks []reviewerPick
 	var notes []string
 	if relay != nil && relay.pick != nil {
@@ -1039,7 +1040,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if reuse != nil {
 		member.Name = reuse.Name
 		model, effort, _ := target(reuse) // where it will run, when a reopen is pending
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, reuse.Kind, model, effort, "asking "+reuse.Name, isReviewer(reuse)); err != nil {
+		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, reuse.Kind, reuse.Account, model, effort, "asking "+reuse.Name, isReviewer(reuse)); err != nil {
 			return fail(reuse.Name, err.Error())
 		}
 		spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: reviewedAt, reused: true,
@@ -1152,7 +1153,7 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 			return fail(j.kind, err.Error())
 		}
 		member.Name = filepath.Base(j.top) + "-" + slug
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, j.kind, j.pinnedModel(), effort, "a "+j.kind+" reviewer in "+j.top, true); err != nil {
+		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, j.kind, "", j.pinnedModel(), effort, "a "+j.kind+" reviewer in "+j.top, true); err != nil {
 			return fail(member.Name, err.Error())
 		}
 	} else {

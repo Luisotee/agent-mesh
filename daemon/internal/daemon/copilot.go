@@ -233,7 +233,7 @@ func (d *Daemon) pollCopilotAgent(ctx context.Context, a *v1.Agent, started time
 	// It answered a prompt typed after a hold was set: the quota is back (topped up, or the policy changed), so
 	// lift the hold. An answer to an earlier prompt (a turn that was running when the quota ran out) says nothing.
 	if st.Limit == nil && !st.PromptAt.IsZero() {
-		d.liftCopilotHolds(ctx, st.PromptAt, a.Model)
+		d.liftCopilotHolds(ctx, a.Account, st.PromptAt, a.Model)
 	}
 	d.rt.copilot.mu.Lock()
 	if cur := d.rt.copilot.polled[a.Id]; cur != nil && cur.terminalID == a.TerminalId {
@@ -243,17 +243,17 @@ func (d *Daemon) pollCopilotAgent(ctx context.Context, a *v1.Agent, started time
 }
 
 // liftCopilotHolds deletes the Copilot holds an answer disproves: those recorded before promptAt, the time of the
-// prompt that was answered, on the model that answered (a per-model hold) or on every model (`holdAll`: a quota or
-// policy hold is the account's, so an answer on any model disproves it). Another model's hold stays: this answer
-// says nothing of it.
-func (d *Daemon) liftCopilotHolds(ctx context.Context, promptAt time.Time, model string) {
+// prompt that was answered, on the agent's account, on the model that answered (a per-model hold) or on every model
+// (`holdAll`: a quota or policy hold is the account's, so an answer on any model disproves it). Another model's or
+// account's hold stays: this answer says nothing of it.
+func (d *Daemon) liftCopilotHolds(ctx context.Context, account string, promptAt time.Time, model string) {
 	holds, err := d.store.Read(ctx).ModelLimits(copilot.Kind)
 	if err != nil {
 		return
 	}
 	var stale []store.ModelLimit
 	for _, h := range holds {
-		if (h.Model == holdAll || h.Model == model) && h.UpdatedAt.Before(promptAt) && h.Until.After(d.now()) {
+		if h.Account == account && (h.Model == holdAll || h.Model == model) && h.UpdatedAt.Before(promptAt) && h.Until.After(d.now()) {
 			stale = append(stale, h)
 		}
 	}

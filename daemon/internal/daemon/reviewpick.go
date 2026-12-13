@@ -214,7 +214,7 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
 			if gu, gerr := d.anyAccountFree(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
-				if d.goModelAtReserveCached(cheap, lim, true) == nil {
+				if d.goModelAtReserveCached("", cheap, lim, true) == nil {
 					p := newPick(opencode.Kind, cheap, true)
 					p.note = model + " is held: this slot runs on the cheap paid Go model"
 					return p, ""

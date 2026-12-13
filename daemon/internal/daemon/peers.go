@@ -994,6 +994,7 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 		kind = profKind
 	}
 	var mine *v1.Agent
+	var model, effort, account string
 	if from != nil {
 		// A stuck asker's replacement: it never re-asks the stopped record in place. `--continue` resumes its
 		// conversation in a new record; a fresh ask starts its own; and it answers the way the asker it replaces did.
@@ -1044,13 +1045,12 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 				return fail(why)
 			}
 		}
-		kind = mine.Kind
+		kind, account = mine.Kind, mine.Account
 	}
 	role := askerRole(m.Question)
 	if from != nil && from.AskerRole != "" {
 		role = from.AskerRole // the asker it replaces answered this way
 	}
-	var model, effort string
 	if mine == nil {
 		var err error
 		// agy writes its hooks into the checkout it works in: not into the user's own clone, and not where another agy
@@ -1060,7 +1060,7 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 			skip["agy"] = why
 		}
 		tierKey := routeKey(storedTier, profRef)
-		if kind, model, effort, err = d.askerFor(ctx, r, askerRole(m.Question), actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
+		if kind, model, effort, account, err = d.askerFor(ctx, r, askerRole(m.Question), actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
 			var ce *connect.Error
 			msg := err.Error()
 			if errors.As(err, &ce) {
@@ -1072,11 +1072,12 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 	if why := skipAgy(r, p, kind, mine); why != "" {
 		return fail(why + ": ask on another CLI")
 	}
-	guardModel, guardEffort := model, effort
+	guardModel, guardEffort, guardAccount := model, effort, account
 	if mine != nil {
 		guardModel, guardEffort, _ = target(mine) // the asker given the question runs on its own model
+		guardAccount = mine.Account
 	}
-	if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, guardModel, guardEffort, "asking "+p.Name, false); err != nil {
+	if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, guardAccount, guardModel, guardEffort, "asking "+p.Name, false); err != nil {
 		return fail(err.Error())
 	}
 	before, _ := git(ctx, p.Worktree, "rev-parse", "HEAD")
@@ -1124,7 +1125,7 @@ func (d *Daemon) startPeerFrom(ctx context.Context, actor *v1.Actor, p *v1.Peer,
 		agent = d.view(cur)
 		member.AgentId, member.Kind, member.Model, member.Effort = mine.Id, mine.Kind, mine.Model, mine.Effort
 	} else {
-		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task, role)
+		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, account, model, effort, storedTier, profRef, session, task, role)
 		if err != nil {
 			restore()
 			var ce *connect.Error
@@ -1358,7 +1359,7 @@ func (d *Daemon) dropStoredTask(ctx context.Context, actor *v1.Actor, agentID, m
 // `<peer>-2`, …), in the peer's own worktree, on the kind, model and effort chosen. With a session it resumes that
 // conversation (an earlier run's); without, it starts a fresh one. missing says the conversation was asked for and
 // is gone.
-func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, model, effort, tier, profile, session, task, role string) (*v1.Agent, bool, error) {
+func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, account, model, effort, tier, profile, session, task, role string) (*v1.Agent, bool, error) {
 	if d.rt.term == nil {
 		return nil, false, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
@@ -1367,7 +1368,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		return nil, false, err
 	}
 	r := d.store.Read(ctx)
-	if err := d.reserveCheck(r, actor.RunId, kind, model, effort, "asking "+p.Name, false); err != nil {
+	if err := d.reserveCheck(r, actor.RunId, kind, account, model, effort, "asking "+p.Name, false); err != nil {
 		return nil, false, err
 	}
 	if err := d.capGuard(r, "peer "+p.Name, ""); err != nil {
@@ -1386,7 +1387,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	token := auth.NewToken()
 	now := d.now()
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: actor.RunId, Name: name, Role: v1.AgentRole_AGENT_ROLE_ASKER, ParentId: actor.Id,
-		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile, Job: "research",
+		Kind: kind, Account: account, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile, Job: "research",
 		AskerRole: role,
 		State:     v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		DenyEdits: true, Peer: true, SessionId: session}

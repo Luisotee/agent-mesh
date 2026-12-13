@@ -240,7 +240,7 @@ func (d *Daemon) claudeBlocked(ctx context.Context, r store.Reader, runID string
 	if until, err := d.anyAccountFree(r, "claude", holdAll, d.now()); err == nil && !until.IsZero() {
 		return "Claude is at its usage limit until " + until.Local().Format("2006-01-02 15:04 -0700")
 	}
-	if err := d.ReserveGuard(ctx, r, runID, "claude", "", "", "the security review", true); err != nil {
+	if err := d.ReserveGuard(ctx, r, runID, "claude", "", "", "", "the security review", true); err != nil {
 		return firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: "))
 	}
 	return ""

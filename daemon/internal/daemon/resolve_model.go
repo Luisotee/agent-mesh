@@ -79,7 +79,7 @@ func (d *Daemon) warmForPick(ctx context.Context, kind, tier, model, effort stri
 			}
 		}
 	}
-	d.warmUsage(ctx, r, kind, extra...)
+	d.warmUsage(ctx, r, kind, "", extra...)
 	d.warmOpenCodeModels(ctx, kind)
 }
 
@@ -117,7 +117,7 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 		return "held until " + holdWhen(heldUntil, now)
 	}
 	if kind == "agy" && !lim.off() {
-		if hit := d.agyModelAtReserveCached(model, effort, lim, false); hit != nil {
+		if hit := d.agyModelAtReserveCached("", model, effort, lim, false); hit != nil {
 			if hit.reviewsOnly {
 				return fmt.Sprintf("takes only PR reviews (%d%% left)", hit.left)
 			}
@@ -125,7 +125,7 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 		}
 	}
 	if goModel(kind, model) && !lim.off() {
-		if hit := d.goModelAtReserveCached(model, lim, false); hit != nil {
+		if hit := d.goModelAtReserveCached("", model, lim, false); hit != nil {
 			return fmt.Sprintf("at the reserve (%s at %.0f%%)", hit.key, hit.used)
 		}
 	}

@@ -30,7 +30,9 @@ func (d *Daemon) agySmallModel(ctx context.Context) (id, display string, ok bool
 // can never open a login, and agy with no token is not run at all. No `--dangerously-skip-permissions`: a pick needs no
 // tool, so any tool call is denied. The system text goes ahead of the task in the one prompt, agy having no flag for it.
 func (d *Daemon) agyHeadlessTurn(ctx context.Context, model, system, text string, timeout time.Duration) (string, error) {
-	if d.agyProbeBlocked() {
+	// The daemon's own agy login: a title or a recording's project pick is the daemon's question, never an agent's
+	// account (plan: "agy_headless.go stays on the default login").
+	if d.agyProbeBlocked("") {
 		return "", errors.New("agy is not logged in on this host")
 	}
 	bin, ok := d.agyBinary()
@@ -50,7 +52,7 @@ func (d *Daemon) agyHeadlessTurn(ctx context.Context, model, system, text string
 	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"--model", model, "-p", system + "\n\n" + text},
 		Env: envSlice(env), Cwd: work, Dir: d.paths.Probe(), Timeout: timeout})
 	if errors.Is(err, probe.ErrLoginNeeded) {
-		d.noteAgyLogin()
+		d.noteAgyLogin("")
 		return "", errors.New("agy needs a login")
 	}
 	if err != nil {

@@ -132,6 +132,15 @@ func (d *Daemon) goKey() (string, error) {
 	return "", err
 }
 
+// goKeyFor reads the key of the login a Go meter belongs to: the default account's own auth file, or an added
+// account's stored key. It is never logged or kept: read at the moment of a fetch.
+func (d *Daemon) goKeyFor(account string) (string, error) {
+	if account != "" {
+		return d.readAccountKey(opencode.Kind, account)
+	}
+	return d.goKey()
+}
+
 func (d *Daemon) goHTTPClient() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second}
 }
@@ -188,24 +197,25 @@ func parseGoMeter(body []byte) (goMeter, error) {
 	return m, nil
 }
 
-// goUsage returns Go's newest meter: a fresh cache, a live read when network is set, else the cached one. It
-// returns false when no key is configured, so nothing is fetched and nothing is logged.
-func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, bool) {
+// goUsage returns Go's newest meter for an account ("" is the daemon's own key): a fresh cache, a live read when
+// network is set, else the cached one. It returns false when no key is configured, so nothing is fetched and nothing
+// is logged.
+func (d *Daemon) goUsage(ctx context.Context, account string, network, force bool) (goMeter, bool) {
 	now := d.now()
-	usageFile, failedFile := d.paths.GoUsage(), d.paths.GoUsageFailed()
+	usageFile, failedFile := d.paths.GoUsageFor(account), d.paths.GoUsageFailedFor(account)
 	disk, diskOK := readGoMeter(usageFile)
 	if !force && diskOK && now.Sub(disk.FetchedAt) <= goUsageTTL {
 		if network && goMeterLocked(disk, now) {
-			d.applyGoMeterHolds(ctx, disk) // heal a cache written without its hold (a crash between the two)
+			d.applyGoMeterHolds(ctx, account, disk) // heal a cache written without its hold (a crash between the two)
 		}
 		disk.Source = "cache"
 		return disk, true
 	}
-	key, kerr := d.goKey()
+	key, kerr := d.goKeyFor(account)
 	if kerr == nil && network && (force || !failedWithin(failedFile, usageFailureTTL, now)) {
 		var m goMeter
 		var err error
-		if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.FetchGoUsage != nil {
+		if account == "" && d.rt.cfg.Usage != nil && d.rt.cfg.Usage.FetchGoUsage != nil {
 			m, err = d.rt.cfg.Usage.FetchGoUsage(ctx)
 		} else {
 			m, err = d.fetchGoUsage(ctx, key)
@@ -220,8 +230,8 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 				_ = fsutil.WriteAtomic(usageFile, b, 0o600)
 				_ = os.Remove(failedFile)
 			}
-			d.applyGoMeterHolds(ctx, m)
-			d.recordGoUsage(ctx, m)
+			d.applyGoMeterHolds(ctx, account, m)
+			d.recordGoUsage(ctx, account, m)
 			return m, true
 		}
 	}
@@ -238,14 +248,14 @@ const goWeeklyPool = "opencode-go:weekly"
 // recordGoUsage keeps a live reading of Go's weekly and five-hour windows (usage_samples), as the Claude and agy
 // readings are, so the size of a window can be worked out, a run's Go tokens shown as a share of it, and Go's billing of
 // cache hits regressed (`mesh trials`).
-func (d *Daemon) recordGoUsage(ctx context.Context, m goMeter) {
+func (d *Daemon) recordGoUsage(ctx context.Context, account string, m goMeter) {
 	for _, w := range m.Windows {
-		pool := goWeeklyPool
+		pool := goWeeklyPoolOf(account)
 		switch {
 		case w.ResetsAt.IsZero():
 			continue
 		case w.Key == "rolling": // the five-hour window: the Go billing regression of `mesh trials` reads it
-			pool = goRollingPool
+			pool = goRollingPoolOf(account)
 		case w.Key != "weekly":
 			continue
 		}
@@ -258,8 +268,8 @@ func (d *Daemon) recordGoUsage(ctx context.Context, m goMeter) {
 	}
 }
 
-// applyGoMeterHolds holds every Go model when the meter reads locked, until that window resets.
-func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
+// applyGoMeterHolds holds every Go model of an account when the meter reads locked, until that window resets.
+func (d *Daemon) applyGoMeterHolds(ctx context.Context, account string, m goMeter) {
 	var until time.Time
 	for _, w := range m.Windows {
 		locked := w.Status != "" && w.Status != "ok"
@@ -276,7 +286,7 @@ func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
 			until = d.now().Add(d.holdTime(d.store.Read(ctx)))
 		} else {
 			err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-				return tx.DeleteModelLimit(opencode.Kind, "", goGroup)
+				return tx.DeleteModelLimit(opencode.Kind, account, goGroup)
 			})
 			if err != nil && ctx.Err() == nil {
 				d.log.Warn("clearing the OpenCode Go lockout", "err", err)
@@ -285,7 +295,7 @@ func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
 		}
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		return tx.PutModelLimit(opencode.Kind, "", goGroup, until)
+		return tx.PutModelLimit(opencode.Kind, account, goGroup, until)
 	})
 	if err != nil && ctx.Err() == nil {
 		d.log.Warn("recording the OpenCode Go lockout", "err", err)
@@ -395,11 +405,11 @@ type goReserveHit struct {
 
 // goModelAtReserveCached reads the cached meter (no network) and says whether a Go model is at its plan's reserve:
 // the rolling window at the short line, or the weekly or monthly window at the weekly line.
-func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewer bool) *goReserveHit {
+func (d *Daemon) goModelAtReserveCached(account, model string, lim reserveLimits, reviewer bool) *goReserveHit {
 	if !strings.HasPrefix(model, opencodeGoPrefix) || lim.off() || d.planFree(opencode.Kind, model) {
 		return nil // a model free on its plan draws nothing from the Go allowance, so its reserve never stops it
 	}
-	m, ok := readGoMeter(d.paths.GoUsage())
+	m, ok := readGoMeter(d.paths.GoUsageFor(account))
 	if !ok {
 		return nil
 	}
