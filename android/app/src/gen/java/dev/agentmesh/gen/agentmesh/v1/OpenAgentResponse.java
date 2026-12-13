@@ -20,6 +20,7 @@ public  final class OpenAgentResponse extends
     cwd_ = "";
     branch_ = "";
     notes_ = emptyProtobufList();
+    unsetEnv_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -616,6 +617,144 @@ java.lang.String defaultValue) {
     checkByteStringIsUtf8(value);
     ensureNotesIsMutable();
     notes_.add(value.toStringUtf8());
+  }
+
+  public static final int UNSET_ENV_FIELD_NUMBER = 10;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> unsetEnv_;
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @return A list containing the unsetEnv.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getUnsetEnvList() {
+    return unsetEnv_;
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @return The count of unsetEnv.
+   */
+  @java.lang.Override
+  public int getUnsetEnvCount() {
+    return unsetEnv_.size();
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param index The index of the element to return.
+   * @return The unsetEnv at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getUnsetEnv(int index) {
+    return unsetEnv_.get(index);
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the unsetEnv at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getUnsetEnvBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        unsetEnv_.get(index));
+  }
+  private void ensureUnsetEnvIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        unsetEnv_;  if (!tmp.isModifiable()) {
+      unsetEnv_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param index The index to set the value at.
+   * @param value The unsetEnv to set.
+   */
+  private void setUnsetEnv(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureUnsetEnvIsMutable();
+    unsetEnv_.set(index, value);
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param value The unsetEnv to add.
+   */
+  private void addUnsetEnv(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureUnsetEnvIsMutable();
+    unsetEnv_.add(value);
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param values The unsetEnv to add.
+   */
+  private void addAllUnsetEnv(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureUnsetEnvIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, unsetEnv_);
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   */
+  private void clearUnsetEnv() {
+    unsetEnv_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param value The bytes of the unsetEnv to add.
+   */
+  private void addUnsetEnvBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureUnsetEnvIsMutable();
+    unsetEnv_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.OpenAgentResponse parseFrom(
@@ -1324,6 +1463,143 @@ java.lang.String defaultValue) {
       return this;
     }
 
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @return A list containing the unsetEnv.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getUnsetEnvList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getUnsetEnvList());
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @return The count of unsetEnv.
+     */
+    @java.lang.Override
+    public int getUnsetEnvCount() {
+      return instance.getUnsetEnvCount();
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param index The index of the element to return.
+     * @return The unsetEnv at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getUnsetEnv(int index) {
+      return instance.getUnsetEnv(index);
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the unsetEnv at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getUnsetEnvBytes(int index) {
+      return instance.getUnsetEnvBytes(index);
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param index The index to set the value at.
+     * @param value The unsetEnv to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnsetEnv(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setUnsetEnv(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param value The unsetEnv to add.
+     * @return This builder for chaining.
+     */
+    public Builder addUnsetEnv(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addUnsetEnv(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param values The unsetEnv to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllUnsetEnv(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllUnsetEnv(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnsetEnv() {
+      copyOnWrite();
+      instance.clearUnsetEnv();
+      return this;
+    }
+    /**
+     * <pre>
+     * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+     * added account's binding strips them, and the env overrides cannot carry a deletion).
+     * </pre>
+     *
+     * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+     * @param value The bytes of the unsetEnv to add.
+     * @return This builder for chaining.
+     */
+    public Builder addUnsetEnvBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addUnsetEnvBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OpenAgentResponse)
   }
   @java.lang.Override
@@ -1351,10 +1627,11 @@ java.lang.String defaultValue) {
             "branch_",
             "worktreeRecreated_",
             "notes_",
+            "unsetEnv_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0001\u0002\u0000\u0001\u1009\u0000\u0002\f\u0003" +
-              "\u0208\u0004\u021a\u00052\u0006\u0208\u0007\u0208\b\u0007\t\u021a";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0001\u0003\u0000\u0001\u1009\u0000\u0002\f\u0003" +
+              "\u0208\u0004\u021a\u00052\u0006\u0208\u0007\u0208\b\u0007\t\u021a\n\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

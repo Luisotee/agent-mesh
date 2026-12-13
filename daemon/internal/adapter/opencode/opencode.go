@@ -157,13 +157,16 @@ func ReadAdoptHint(path string, maxAge time.Duration) (h AdoptHint, ok bool) {
 }
 
 // SessionExists reports whether the OpenCode database at dbPath has a session row for sessionID, in either line's
-// tables. An unreadable database is an error, not a false answer.
+// tables. An unreadable database is an error, not a false answer; a database that is not there has no session.
 func SessionExists(dbPath, sessionID string) (bool, error) {
 	if sessionID == "" {
 		return false, nil
 	}
 	db, err := openDB(dbPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	defer db.Close()
@@ -1121,6 +1124,101 @@ func expandEnv(s string, env map[string]string) string {
 	})
 }
 
+// accountProviderAlias is the provider an added OpenCode Go account's key runs a launch on: the canonical Go
+// provider's definition under a name of the launch's own. A stored credential outranks a config key of the canonical
+// provider (checked live on 2.5.1: a bogus `settings.apiKey` there still sent `Invalid credential` from the stored
+// key), so the key goes on a provider of its own. Sessions, cost and the database stay shared; a model ref the
+// launch records under the alias is read back as `opencode-go/<id>` (`CanonicalModelRef`).
+const accountProviderAlias = "mesh-opencode-go"
+
+// accountKeyEnvVar carries the added account's key file path to this adapter, never the key. It is removed from the
+// launch's environment, and the config references the file (`{file:…}`), so no child of the CLI (the agent's own
+// shell included) holds the key.
+const accountKeyEnvVar = "AGENT_MESH_OPENCODE_KEY_FILE"
+
+// goProviderAPI is OpenCode Go's inference endpoint, as models.dev lists the provider.
+const goProviderAPI = "https://opencode.ai/inference/go/openai/v1"
+
+// accountModelRef rewrites the canonical `opencode-go/<id>` ref to the launch's account provider when the launch
+// carries an added account's key. Every other model keeps its ref: a free `opencode/<id>` model needs no key.
+func accountModelRef(model, keyFile string) string {
+	if keyFile == "" || !strings.HasPrefix(model, "opencode-go/") {
+		return model
+	}
+	return accountProviderAlias + "/" + strings.TrimPrefix(model, "opencode-go/")
+}
+
+// CanonicalModelRef maps a ref an added account's launch recorded under its own provider back to
+// `opencode-go/<id>`: the model the daemon asked for and the one holds and the `opencode-go` group name.
+func CanonicalModelRef(ref string) string {
+	provider, id, ok := strings.Cut(ref, "/")
+	if !ok || provider != accountProviderAlias {
+		return ref
+	}
+	return "opencode-go/" + id
+}
+
+// tokenRefs are the refs a model's token rows may carry: its canonical one, and the alias one when a launch on an
+// added account recorded it under its own provider ("" when the model never goes through the alias).
+func tokenRefs(model string) (string, string) {
+	if provider, id, ok := strings.Cut(model, "/"); ok && provider == "opencode-go" {
+		return model, accountProviderAlias + "/" + id
+	}
+	return model, ""
+}
+
+// addAccountProvider puts the added account's Go key in a launch's config: the alias provider, canonical Go's
+// definition and models, with the key as its apiKey (V2's `settings.apiKey`, V1's `options.apiKey`), given as the
+// config's `{file:…}` reference to the account's key file so the key itself never enters the environment. Both lines
+// need the models declared: a provider that only names its canonical one does not inherit them.
+func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[string]string, cfg map[string]any, keyFile, model string, v2 bool) {
+	providersKey := "provider"
+	if v2 {
+		providersKey = "providers"
+	}
+	providers, _ := cfg[providersKey].(map[string]any)
+	if providers == nil {
+		providers = map[string]any{}
+		cfg[providersKey] = providers
+	}
+	entry, _ := providers[accountProviderAlias].(map[string]any)
+	if entry == nil {
+		entry = map[string]any{}
+		providers[accountProviderAlias] = entry
+	}
+	entry["npm"] = "@ai-sdk/openai-compatible"
+	entry["api"] = goProviderAPI
+	keyRef := "{file:" + keyFile + "}"
+	if v2 {
+		entry["canonical"] = "opencode-go"
+		entry["settings"] = map[string]any{"apiKey": keyRef}
+	} else {
+		entry["options"] = map[string]any{"apiKey": keyRef}
+	}
+	models, _ := entry["models"].(map[string]any)
+	if models == nil {
+		models = map[string]any{}
+		entry["models"] = models
+	}
+	// A minimal entry is enough (checked live): the launch's own model always, and the rest of Go's when the listing
+	// knows them, so the model picker still shows every Go model on this account.
+	id := strings.TrimPrefix(model, "opencode-go/")
+	if _, have := models[id]; !have {
+		models[id] = map[string]any{"id": id}
+	}
+	if listing, err := a.listModels(ctx, bin, env); err == nil {
+		for ref := range listing {
+			provider, mid, ok := strings.Cut(ref, "/")
+			if !ok || provider != "opencode-go" {
+				continue
+			}
+			if _, have := models[mid]; !have {
+				models[mid] = map[string]any{"id": mid}
+			}
+		}
+	}
+}
+
 // PlanLaunch builds the OpenCode launch command and per-launch environment (`OPENCODE_CONFIG_CONTENT`,
 // `OPENCODE_DISABLE_AUTOUPDATE`, and `OPENCODE_PERMISSION` when read-only or planning).
 func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1.PlanLaunchRequest]) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
@@ -1132,6 +1230,20 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v
+	}
+	// The added account's Go key file is this launch's provider only: its path is taken here and never handed to the
+	// CLI's own process environment (nor to the agent's shell), the version and model probes included.
+	accountKey := env[accountKeyEnvVar]
+	delete(env, accountKeyEnvVar)
+	// A conversation the database no longer has (deleted by hand, or a database replaced) starts fresh instead of
+	// failing the reopen: the daemon tells the agent, and attaches its last task (tellContextLost). The plugin
+	// reports the new session it starts.
+	missing := false
+	if m.ResumeSessionId != "" && !m.Standalone {
+		if exists, err := SessionExists(a.DBPath(env), m.ResumeSessionId); err == nil && !exists {
+			missing = true
+			m.ResumeSessionId = ""
+		}
 	}
 	model := m.Model
 	if model == FreeFamily {
@@ -1152,14 +1264,19 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		agentName = PlanAgentName(model, effort)
 	}
 	if a.LineOf(ctx, bin, env) == LineV2 {
-		return a.planLaunchV2(ctx, m, bin, env, model, effort, agentName)
+		res, err := a.planLaunchV2(ctx, m, bin, env, model, effort, agentName, accountKey)
+		if res != nil {
+			res.Msg.ResumeMissing = missing
+		}
+		return res, err
 	}
+	refModel := accountModelRef(model, accountKey)
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
 	var offered map[string]any
 	if model != "" {
-		agentCfg["model"] = model
+		agentCfg["model"] = refModel
 		if effort != "" {
 			if listing, err := a.listModels(ctx, bin, env); err == nil {
 				if info, ok := listing[model]; ok {
@@ -1319,11 +1436,18 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 				}
 			}
 			if provider != "opencode" || listed {
-				cfg["provider"] = map[string]any{provider: map[string]any{"models": map[string]any{
+				entryProvider := provider
+				if accountKey != "" && provider == "opencode-go" {
+					entryProvider = accountProviderAlias
+				}
+				cfg["provider"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
 					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 				}}}
 			}
 		}
+	}
+	if accountKey != "" && strings.HasPrefix(model, "opencode-go/") {
+		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, false)
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
 	// name, so its stored name resolves in this process even before the plugin switches it (`aliasAgentsTo`).
@@ -1377,7 +1501,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 
 	argv := []string{bin, "--agent", agentName}
 	if model != "" {
-		argv = append(argv, "-m", model)
+		argv = append(argv, "-m", refModel)
 	}
 	if m.ResumeSessionId != "" {
 		argv = append(argv, "-s", m.ResumeSessionId)
@@ -1394,6 +1518,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		Argv:          argv,
 		Env:           env,
 		WorktreeFiles: readOnlyFiles(m),
+		ResumeMissing: missing,
 	}), nil
 }
 
@@ -1638,7 +1763,7 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 			out.LastUserID = id
 		}
 		if m.Role == "assistant" {
-			msgModel := m.ProviderID + "/" + m.ModelID
+			msgModel := CanonicalModelRef(m.ProviderID + "/" + m.ModelID)
 			if m.ProviderID != "" && m.ModelID != "" {
 				out.ServedModel = msgModel
 			}
@@ -1676,7 +1801,7 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 	if lastMsg.Role == "assistant" && lastMsg.Error != nil {
 		// Only treat a reply error as belonging to the agent's current model (after a switch, an old reply may
 		// still be on the previous model).
-		msgModel := lastMsg.ProviderID + "/" + lastMsg.ModelID
+		msgModel := CanonicalModelRef(lastMsg.ProviderID + "/" + lastMsg.ModelID)
 		if model != "" && msgModel != "/" && msgModel != model {
 			return out, nil
 		}
@@ -2107,9 +2232,12 @@ func ModelTokensSince(dbPath, model string, since time.Time) int64 {
 	if dbV2(db) {
 		total = modelTokensSinceV2(db, model, since)
 	}
+	// A launch on an added account records its own provider under the same model id: both refs are the same model.
+	ref, alias := tokenRefs(model)
 	rows, err := db.Query(`SELECT data FROM message WHERE time_created >= ?
 		AND json_extract(data, '$.role') = 'assistant'
-		AND json_extract(data, '$.providerID') || '/' || json_extract(data, '$.modelID') = ?`, since.UnixMilli(), model)
+		AND json_extract(data, '$.providerID') || '/' || json_extract(data, '$.modelID') IN (?, ?)`,
+		since.UnixMilli(), ref, alias)
 	if err != nil {
 		return total
 	}
@@ -2159,7 +2287,7 @@ func SessionCalls(dbPath, session string) []SessionCall {
 		}
 		model := m.ModelID
 		if m.ProviderID != "" && m.ModelID != "" {
-			model = m.ProviderID + "/" + m.ModelID
+			model = CanonicalModelRef(m.ProviderID + "/" + m.ModelID)
 		}
 		calls = append(calls, SessionCall{
 			ID:     id,

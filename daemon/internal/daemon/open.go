@@ -152,6 +152,16 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		return nil, err
 	}
 	baseEnv := standaloneBaseEnv(a)
+	// The TUI resumes this agent's conversation, which lives in its account's home: bind the account as a launch does
+	// (shadow home, key, the credential variables it outranks), or the CLI would look in the user's own login and start
+	// fresh. The delta below is computed against `baseEnv`, so the binding reaches the TUI's environment.
+	launchEnv := make(map[string]string, len(baseEnv))
+	for k, v := range baseEnv {
+		launchEnv[k] = v
+	}
+	if err := d.accountEnv(ctx, a, launchEnv); err != nil {
+		return nil, err
+	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId:         a.Id,
 		AgentName:       a.Name,
@@ -162,7 +172,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		Model:           model,
 		Effort:          effort,
 		Binary:          d.rt.cfg.Binaries[a.Kind],
-		Env:             baseEnv,
+		Env:             launchEnv,
 		ResumeSessionId: a.SessionId,
 		Standalone:      true,
 		CompactAt:       d.openCodeCompactAt(r, a, model),
@@ -198,7 +208,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		}
 	}
 	if plan.Msg.ResumeMissing && a.HadTurn {
-		notes = append(notes, "its conversation was not found where Claude Code keeps it (it deletes old ones): this starts a fresh conversation under the same id, with no memory of the earlier one")
+		notes = append(notes, "its conversation was not found where "+cliLabel(a.Kind)+" keeps it: this starts a fresh conversation, with no memory of the earlier one")
 	}
 	argv := append([]string{}, plan.Msg.Argv...)
 	argv = append(argv, m.ExtraArgs...)
@@ -209,12 +219,25 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 			envDelta[k] = v
 		}
 	}
+	// An added account's binding deletes the inherited credentials that would outrank it, and a map cannot carry a
+	// deletion: the TUI starts from the user's terminal environment, where those variables may be set (a GH_TOKEN, an
+	// ANTHROPIC_API_KEY). They are named here and removed by the CLI. One the plan sets again stays (it is the
+	// account's own binding, an empty value included).
+	var unsetEnv []string
+	if a.Account != "" {
+		for _, k := range accountCredentialEnv[a.Kind] {
+			if _, set := envDelta[k]; !set {
+				unsetEnv = append(unsetEnv, k)
+			}
+		}
+	}
 
 	return connect.NewResponse(&v1.OpenAgentResponse{
 		Agent:             d.view(a),
 		Mode:              v1.OpenMode_OPEN_MODE_EXEC,
 		Argv:              argv,
 		Env:               envDelta,
+		UnsetEnv:          unsetEnv,
 		Cwd:               a.Worktree,
 		Branch:            branch,
 		WorktreeRecreated: recreated,

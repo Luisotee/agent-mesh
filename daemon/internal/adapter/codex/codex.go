@@ -137,6 +137,13 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	flags := modelArgs(m.Model, m.Effort)
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits || m.PlanMode
+	// A conversation Codex no longer keeps starts fresh instead of failing the reopen: the daemon tells the agent,
+	// and attaches its last task (tellContextLost). The fresh launch reports its new id through the SessionStart hook.
+	resume := m.ResumeSessionId
+	missing := resume != "" && !m.Standalone && SessionFile(env, resume) == ""
+	if missing {
+		resume = ""
+	}
 	switch {
 	case deny: // the fence wins over the host's skip-permissions, as the deny list does for Claude
 		flags = append(flags, "--sandbox", "read-only")
@@ -151,8 +158,8 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId}), nil
 	}
 	var argv []string
-	if m.ResumeSessionId != "" {
-		argv = append(argv, bin, "resume", m.ResumeSessionId)
+	if resume != "" {
+		argv = append(argv, bin, "resume", resume)
 	} else {
 		argv = append(argv, bin)
 	}
@@ -175,7 +182,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			files = append(files, nf)
 		}
 	}
-	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, WorktreeFiles: files}), nil
+	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: resume, ResumeMissing: missing, WorktreeFiles: files}), nil
 }
 
 // payload is the part of a Codex hook's stdin the adapter reads (Codex mirrors Claude Code's field names, with
@@ -274,6 +281,10 @@ func SessionFile(env map[string]string, sessionID string) string {
 		return ""
 	}
 	root := filepath.Join(Home(env), "sessions")
+	// An added account's home links sessions to the user's own: WalkDir does not descend into a symlink root.
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
 	var found string
 	_ = filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
 		if err == nil && strings.HasSuffix(path, "-"+sessionID+".jsonl") && strings.HasPrefix(filepath.Base(path), "rollout-") {

@@ -60,7 +60,7 @@ func TestBuildStandaloneEnvStripsMeshAndSessionVars(t *testing.T) {
 	env := buildStandaloneEnv(hostEnv, map[string]string{
 		"OPENCODE_CONFIG_CONTENT":     `{"agent":{}}`,
 		"OPENCODE_DISABLE_AUTOUPDATE": "1",
-	})
+	}, nil)
 	joined := strings.Join(env, "\n")
 	for _, banned := range []string{"AGENT_MESH_STATE=", "AGENT_MESH_TOKEN=", "MESH_RUN=", "CLAUDECODE=", "CLAUDE_PID=", "ANTIGRAVITY_AGENT=", "ANTIGRAVITY_CSRF_TOKEN="} {
 		if strings.Contains(joined, banned) {

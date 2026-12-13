@@ -68,7 +68,7 @@ func execOpen(res *v1.OpenAgentResponse, env Env) error {
 	if environFn == nil {
 		environFn = os.Environ
 	}
-	childEnv := buildStandaloneEnv(environFn(), res.Env)
+	childEnv := buildStandaloneEnv(environFn(), res.Env, res.UnsetEnv)
 	execFn := env.Exec
 	if execFn == nil {
 		execFn = defaultExec
@@ -76,8 +76,13 @@ func execOpen(res *v1.OpenAgentResponse, env Env) error {
 	return execFn(res.Argv, childEnv, res.Cwd)
 }
 
-func buildStandaloneEnv(hostEnv []string, overrides map[string]string) []string {
-	drop := make(map[string]bool, len(claude.SessionVars)+len(agy.SessionVars))
+// buildStandaloneEnv is the TUI's environment: the user's own minus the mesh's session variables, minus `unset`
+// (the credential variables an added account's binding drops; a map cannot carry a deletion), plus the overrides.
+func buildStandaloneEnv(hostEnv []string, overrides map[string]string, unset []string) []string {
+	drop := make(map[string]bool)
+	for _, k := range unset {
+		drop[k] = true
+	}
 	for _, k := range claude.SessionVars {
 		drop[k] = true
 	}

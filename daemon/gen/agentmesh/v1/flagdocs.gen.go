@@ -615,6 +615,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.OpenAgentRequest.run_id":                  "Look only in this run (default: newest match across runs).",
 	"agentmesh.v1.OpenAgentResponse.argv":                   "For OPEN_MODE_EXEC: command line, environment overrides, working directory, branch and notes.",
 	"agentmesh.v1.OpenAgentResponse.terminal_path":          "For OPEN_MODE_ATTACH: WebSocket path on the daemon's listener, ticket included (with input=true).",
+	"agentmesh.v1.OpenAgentResponse.unset_env":              "For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an added account's binding strips them, and the env overrides cannot carry a deletion).",
 	"agentmesh.v1.OpenInEditorRequest.path":                 "A path under the agent's worktree (relative to it, or absolute); empty opens the worktree itself.",
 	"agentmesh.v1.OpenInEditorResponse.opened":              "What was opened, as an absolute path.",
 	"agentmesh.v1.OpenShellRequest.group":                   "Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.",

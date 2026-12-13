@@ -630,8 +630,11 @@ type OpenAgentResponse struct {
 	Branch            string            `protobuf:"bytes,7,opt,name=branch,proto3" json:"branch,omitempty"`
 	WorktreeRecreated bool              `protobuf:"varint,8,opt,name=worktree_recreated,json=worktreeRecreated,proto3" json:"worktree_recreated,omitempty"`
 	Notes             []string          `protobuf:"bytes,9,rep,name=notes,proto3" json:"notes,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+	// added account's binding strips them, and the env overrides cannot carry a deletion).
+	UnsetEnv      []string `protobuf:"bytes,10,rep,name=unset_env,json=unsetEnv,proto3" json:"unset_env,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OpenAgentResponse) Reset() {
@@ -727,6 +730,13 @@ func (x *OpenAgentResponse) GetNotes() []string {
 	return nil
 }
 
+func (x *OpenAgentResponse) GetUnsetEnv() []string {
+	if x != nil {
+		return x.UnsetEnv
+	}
+	return nil
+}
+
 var File_agentmesh_v1_commands_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_commands_proto_rawDesc = "" +
@@ -770,7 +780,7 @@ const file_agentmesh_v1_commands_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x1d\n" +
 	"\n" +
-	"extra_args\x18\x05 \x03(\tR\textraArgs\"\x86\x03\n" +
+	"extra_args\x18\x05 \x03(\tR\textraArgs\"\xa3\x03\n" +
 	"\x11OpenAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12*\n" +
 	"\x04mode\x18\x02 \x01(\x0e2\x16.agentmesh.v1.OpenModeR\x04mode\x12#\n" +
@@ -780,7 +790,9 @@ const file_agentmesh_v1_commands_proto_rawDesc = "" +
 	"\x03cwd\x18\x06 \x01(\tR\x03cwd\x12\x16\n" +
 	"\x06branch\x18\a \x01(\tR\x06branch\x12-\n" +
 	"\x12worktree_recreated\x18\b \x01(\bR\x11worktreeRecreated\x12\x14\n" +
-	"\x05notes\x18\t \x03(\tR\x05notes\x1a6\n" +
+	"\x05notes\x18\t \x03(\tR\x05notes\x12\x1b\n" +
+	"\tunset_env\x18\n" +
+	" \x03(\tR\bunsetEnv\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*O\n" +

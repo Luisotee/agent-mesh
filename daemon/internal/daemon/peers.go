@@ -1409,11 +1409,14 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	}
 	missing := session != "" && plan.ResumeMissing
 	resumed := session != "" && !plan.ResumeMissing
-	if session == "" {
+	if session == "" || plan.ResumeMissing {
+		// A fresh launch: the CLI picks its conversation and reports it through its SessionStart hook. A missing one
+		// is the same, its old id is a conversation this process does not have.
 		agent.SessionId = plan.SessionId
-	} else if plan.ResumeMissing {
-		// Its conversation is gone (Claude Code deletes old ones): it answers from its worktree only, and says so.
-		task = "Your earlier conversation was not found where Claude Code keeps it, so you start with no memory of it: answer from " +
+	}
+	if session != "" && plan.ResumeMissing {
+		// Its conversation is gone: it answers from its worktree only, and says so.
+		task = "Your earlier conversation was not found where " + cliLabel(kind) + " keeps it, so you start with no memory of it: answer from " +
 			"your worktree and what you can read there, and say in your answer that your earlier research is not in your context.\n\n" + task
 	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {

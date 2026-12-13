@@ -621,8 +621,19 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env}), nil
 	}
 	argv := []string{bin}
-	if m.ResumeSessionId != "" {
-		argv = append(argv, "--conversation", m.ResumeSessionId)
+	// A conversation agy no longer keeps starts fresh instead of failing the reopen: the daemon tells the agent, and
+	// attaches its last task (tellContextLost). The fresh launch's id is reported by the startup hook.
+	conversation := m.ResumeSessionId
+	missing := conversation != "" && !m.Standalone
+	if missing {
+		if _, serr := os.Stat(conversationFile(env, conversation)); serr == nil {
+			missing = false
+		} else {
+			conversation = ""
+		}
+	}
+	if conversation != "" {
+		argv = append(argv, "--conversation", conversation)
 	}
 	if resolvedModel != "" {
 		argv = append(argv, "--model", resolvedModel)
@@ -641,7 +652,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	if m.PlanMode {
 		argv = append(argv, "--mode", "plan")
-	} else if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_WORKER && !m.DenyEdits && m.ResumeSessionId != "" {
+	} else if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_WORKER && !m.DenyEdits && conversation != "" {
 		// Mirror Claude's resume guard (claude.go:426): explicitly leave plan mode when reopening an approved worker.
 		argv = append(argv, "--mode", "auto")
 	}
@@ -719,6 +730,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		Argv:          argv,
 		Env:           env,
 		WorktreeFiles: files,
+		ResumeMissing: missing,
 	}), nil
 }
 
