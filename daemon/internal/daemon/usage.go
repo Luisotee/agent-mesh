@@ -1324,13 +1324,16 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					entry.Go = d.goWindowsProto(am, golim)
 				}
 			}
-			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 {
-				continue // nothing read yet: no empty block
-			}
+			// The account's own holds ride along even when it has no reading this time: an account at a limit
+			// (its Go month spent, its meter backed off) is exactly the one `mesh usage` must still name, as its
+			// own block rather than only in the top-level holds.
 			for _, h := range out.Holds {
-				if h.Account == ac.ID {
+				if h.Account == ac.ID && h.Kind == kind {
 					entry.Holds = append(entry.Holds, h)
 				}
+			}
+			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 && len(entry.Holds) == 0 {
+				continue // nothing read and nothing held: no empty block
 			}
 			out.Accounts = append(out.Accounts, entry)
 		}

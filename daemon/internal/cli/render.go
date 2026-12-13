@@ -305,12 +305,18 @@ func renderUsage(m proto.Message, w io.Writer) {
 		}
 		fmt.Fprintln(w, "Free models: "+strings.Join(parts, " · "))
 	}
-	// Each added account's own meter, after the default's.
+	// Each added account's own meter, after the default's, with its own holds under it.
+	accountHolds := map[string]bool{}
 	for _, a := range u.Accounts {
 		name := a.Name
 		if name == "" {
 			name = a.Account
 		}
+		blockName := map[string]string{"claude": "Claude", "opencode": "OpenCode Go", "agy": "agy"}[a.Cli]
+		if blockName == "" {
+			blockName = a.Cli
+		}
+		hasMeter := (a.Claude != nil && len(a.Claude.Windows) > 0) || len(a.Go) > 0 || len(a.AgyRows) > 0
 		if c := a.Claude; c != nil && len(c.Windows) > 0 {
 			usageClaudeBlock(w, "Claude ("+name+")", c)
 		}
@@ -320,6 +326,18 @@ func renderUsage(m proto.Message, w io.Writer) {
 		if len(a.AgyRows) > 0 {
 			fmt.Fprintf(w, "\nagy (%s)\n", name)
 			usageAgyRows(w, a.AgyRows)
+		}
+		if len(a.Holds) > 0 {
+			if !hasMeter {
+				// Held and unread: the account still gets its block, named, so `second` is not only a hold line.
+				fmt.Fprintf(w, "%s (%s): no reading\n", blockName, name)
+			}
+			for _, h := range a.Holds {
+				if h.About != "" {
+					fmt.Fprintln(w, "  held at a limit: "+h.About)
+					accountHolds[h.About] = true
+				}
+			}
 		}
 	}
 	if len(u.AgyRows) > 0 {
@@ -364,8 +382,8 @@ func renderUsage(m proto.Message, w io.Writer) {
 		// are named here rather than left without a line of their own.
 		extra := false
 		for _, h := range u.Holds {
-			if h.About == "" || held[h.About] {
-				continue
+			if h.About == "" || held[h.About] || accountHolds[h.About] {
+				continue // already printed under its account above
 			}
 			if !extra {
 				fmt.Fprintln(w)
