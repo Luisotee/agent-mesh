@@ -164,6 +164,17 @@ var modeGuidance = map[string]string{
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 	mode, source := d.modeFor(r, runID, "")
 	out := []string{fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeGuidance[mode])}
+	if chain, err := d.leadChain(r); err == nil && len(chain) > 0 {
+		var entries []string
+		for _, e := range chain {
+			s := e.Kind + "/" + orDefaultModel(e.Model)
+			if e.Effort != "" {
+				s += "@" + e.Effort
+			}
+			entries = append(entries, s)
+		}
+		out = append(out, "lead chain (`leads.chain`, first usable entry wins for a new lead; budget steps its effort one level down and never reorders it): "+strings.Join(entries, " → "))
+	}
 	if v, err := d.Setting(r, "mode.projects"); err == nil {
 		if m, _ := v.(map[string]any); len(m) > 0 {
 			keys := make([]string, 0, len(m))

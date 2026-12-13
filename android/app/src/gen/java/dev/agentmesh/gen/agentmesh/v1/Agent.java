@@ -57,6 +57,7 @@ public  final class Agent extends
     reviewRisk_ = "";
     job_ = "";
     account_ = "";
+    leadEntry_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4404,6 +4405,83 @@ public  final class Agent extends
   private void clearAccountPinned() {
 
     accountPinned_ = false;
+  }
+
+  public static final int LEAD_ENTRY_FIELD_NUMBER = 70;
+  private java.lang.String leadEntry_;
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @return The leadEntry.
+   */
+  @java.lang.Override
+  public java.lang.String getLeadEntry() {
+    return leadEntry_;
+  }
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @return The bytes for leadEntry.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeadEntryBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(leadEntry_);
+  }
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @param value The leadEntry to set.
+   */
+  private void setLeadEntry(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    leadEntry_ = value;
+  }
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   */
+  private void clearLeadEntry() {
+
+    leadEntry_ = getDefaultInstance().getLeadEntry();
+  }
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @param value The bytes for leadEntry to set.
+   */
+  private void setLeadEntryBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    leadEntry_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -8996,6 +9074,85 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+     * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+     * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+     * </pre>
+     *
+     * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+     * @return The leadEntry.
+     */
+    @java.lang.Override
+    public java.lang.String getLeadEntry() {
+      return instance.getLeadEntry();
+    }
+    /**
+     * <pre>
+     * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+     * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+     * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+     * </pre>
+     *
+     * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+     * @return The bytes for leadEntry.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeadEntryBytes() {
+      return instance.getLeadEntryBytes();
+    }
+    /**
+     * <pre>
+     * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+     * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+     * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+     * </pre>
+     *
+     * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+     * @param value The leadEntry to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadEntry(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLeadEntry(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+     * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+     * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+     * </pre>
+     *
+     * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadEntry() {
+      copyOnWrite();
+      instance.clearLeadEntry();
+      return this;
+    }
+    /**
+     * <pre>
+     * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+     * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+     * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+     * </pre>
+     *
+     * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+     * @param value The bytes for leadEntry to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadEntryBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLeadEntryBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -9083,9 +9240,10 @@ public  final class Agent extends
             "job_",
             "account_",
             "accountPinned_",
+            "leadEntry_",
           };
           java.lang.String info =
-              "\u0000E\u0000\u0001\u0001EE\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000F\u0000\u0001\u0001FF\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -9093,7 +9251,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004@\u0208A\u0208B\u0208" +
-              "C\u0208D\u0208E\u0007";
+              "C\u0208D\u0208E\u0007F\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

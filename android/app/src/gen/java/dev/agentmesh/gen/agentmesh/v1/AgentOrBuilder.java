@@ -1262,4 +1262,28 @@ public interface AgentOrBuilder extends
    * @return The accountPinned.
    */
   boolean getAccountPinned();
+
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @return The leadEntry.
+   */
+  java.lang.String getLeadEntry();
+  /**
+   * <pre>
+   * The `leads.chain` entry (`&lt;kind&gt;|&lt;model&gt;`) this root was picked from at an unnamed-kind chain spawn: only a
+   * root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+   * pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+   * </pre>
+   *
+   * <code>string lead_entry = 70 [json_name = "leadEntry"];</code>
+   * @return The bytes for leadEntry.
+   */
+  com.google.protobuf.ByteString
+      getLeadEntryBytes();
 }

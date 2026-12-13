@@ -812,6 +812,22 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	warmedOpenCode := false
 	warmedUsage := map[string]bool{}
 	for _, a := range agents {
+		if a.State == v1.AgentState_AGENT_STATE_LIMITED && a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			// A chain lead at its limit moves to the next usable entry under `limits.auto` `switch` — only
+			// one stamped `lead_entry` at an unnamed-kind chain spawn. Every other root keeps today's
+			// hands-off rule ("the root's model is the user's"), and with no entry usable the lead stays
+			// LIMITED (the existing lead-limit notice stands).
+			if auto == "switch" && !a.Plain && leadEntryOf(a) != "" && a.PendingReopen == nil && atPrompt(a.State) {
+				reason := "its pool reached its usage limit"
+				if s := strings.TrimSpace(a.StateDetail); s != "" {
+					reason += ": " + s
+				}
+				if err := d.switchLead(ctx, a, reason); err != nil && ctx.Err() == nil {
+					d.log.Warn("lead failover", "agent", a.Name, "err", err)
+				}
+			}
+			continue
+		}
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.PendingReopen != nil {
 			continue
 		}
@@ -835,6 +851,41 @@ func (d *Daemon) limitPass(ctx context.Context) {
 		}
 		if err := d.settleLimit(ctx, a.Id, auto); err != nil && ctx.Err() == nil {
 			d.log.Warn("limit pass", "agent", a.Name, "err", err)
+		}
+	}
+	d.leadReservePass(ctx, auto)
+}
+
+// leadReservePass is the between-turns half of lead failover: an idle chain lead at its prompt whose
+// pool is at (or over) its plan's reserve is moved to the next usable entry before its next turn starts
+// spending again. Never mid-turn (only IDLE here) and never for a root that carries no `lead_entry`.
+// It runs on the limit pass's cadence, off the main loop (limitPass is called from a background
+// goroutine), reusing reserveCheck's own cached readings, warmed once per kind/account like the workers.
+func (d *Daemon) leadReservePass(ctx context.Context, auto string) {
+	if auto != "switch" {
+		return
+	}
+	r := d.store.Read(ctx)
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return
+	}
+	warmed := map[string]bool{}
+	for _, a := range agents {
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.Plain || leadEntryOf(a) == "" ||
+			a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
+			continue
+		}
+		key := a.Kind + "\x00" + a.Account
+		if !warmed[key] {
+			d.warmUsage(ctx, r, a.Kind, a.Account)
+			r = d.store.Read(ctx) // a reading can lift or set a hold: the checks below read the store again
+			warmed[key] = true
+		}
+		if rerr := d.reserveCheck(r, a.RunId, a.Kind, a.Account, a.Model, a.Effort, "the lead "+a.Name, false); rerr != nil {
+			if err := d.switchLead(ctx, a, "its pool is at its reserve between turns ("+rerr.Error()+")"); err != nil && ctx.Err() == nil {
+				d.log.Warn("lead reserve failover", "agent", a.Name, "err", err)
+			}
 		}
 	}
 }
