@@ -1110,6 +1110,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.SetSecretRequest.source":                  "Where the value was imported from (a path or `~/.oci/config`), for the user's own bookkeeping.",
 	"agentmesh.v1.SetSecretRequest.value":                   "The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.",
 	"agentmesh.v1.SetSecretResponse.note":                   "What the user must do next, in words (for example confirm an ssh key for its host on the home).",
+	"agentmesh.v1.SetSettingResponse.note":                  "A reminder when the set chain gained a model other chains of the same CLI do not have (\"\" when none). Only a chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.",
 	"agentmesh.v1.SetTailnetResponse.enabled":               "The setting now (kept in the host's state dir).",
 	"agentmesh.v1.SetTailnetResponse.note":                  "Nothing was changed, and why (already on or off; the node is on because meshd was started with --tailscale).",
 	"agentmesh.v1.SetTailnetResponse.restart_needed":        "It takes effect when meshd is next restarted (it does not run under a service manager).",
