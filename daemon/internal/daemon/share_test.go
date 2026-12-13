@@ -67,7 +67,7 @@ func TestAgentsGetTheShareFolderTheSkillsAndTheProtocolInTheirFirstDoorbell(t *t
 	if !strings.Contains(string(raw), "AGENT_MESH_PLUGIN_DIRS="+share) {
 		t.Fatalf("the agent's environment lacks AGENT_MESH_PLUGIN_DIRS with the share: %v %.200s", err, raw)
 	}
-	pointer := "firstonehere:read" + flat(filepath.Join(share, "protocol", "PROTOCOL.md"))
+	pointer := "firstonehere:read" + flat(filepath.Join(share, "protocol", "WORKER.md"))
 	waitFor(t, "the first doorbell naming the protocol", func() bool { return strings.Contains(flat(w.screen(t, worker)), pointer) })
 	// A second doorbell of the same process doesn't repeat it.
 	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)

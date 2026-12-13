@@ -437,8 +437,13 @@ var (
 		"fewer-permission-prompts", "claude-approvals", "update-config"}
 	// Bare names only: Claude Code applies skillOverrides to the user's and project's skills, not to a plugin's, so
 	// `agent-mesh:<name>` keys hide nothing (live check 2026-12-03, Claude Code 2.1.335). The mesh's own copies
-	// are in the root-only plugin, which a worker's launch doesn't load; these hide the user's installed links.
-	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers"}
+	// of the root four are in the root-only plugin, which a worker's launch doesn't load; these hide the user's
+	// installed links. interpret-recording and frontend-ui-engineering ship in the core plugin, so on Claude
+	// this hides only their linked copies (the plugin copies still list for a worker, and naming one still
+	// loads it); OpenCode has no plugin copy, so there hiding is whole — interpret-recording is hidden there
+	// (a recording's interpreter is a root-role plain agent, unaffected), but frontend-ui-engineering is not
+	// in the OpenCode hidden default, so an OpenCode UI worker can load the skill its step names.
+	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers", "interpret-recording", "frontend-ui-engineering"}
 	leanPlugins      = []string{"pr-review-toolkit", "feature-dev", "claude-code-setup"}
 )
 
@@ -772,7 +777,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "more tools a lean OpenCode asker or reviewer starts without: a read-only agent cannot edit (its permission rules deny it), and it starts no agents; a root does not get these"},
 		Leaf{Key: "opencode.skills_hidden", Label: "Skills hidden from OpenCode agents", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(),
 			Summary: "skill IDs hidden from a lean OpenCode agent's listing (a root included); the user can still not type them, OpenCode has no slash commands for skills"},
-		Leaf{Key: "opencode.worker_skills_hidden", Label: "Skills hidden from OpenCode workers", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain("delegate", "delegate-review", "find-peers", "harvest-peers"),
+		Leaf{Key: "opencode.worker_skills_hidden", Label: "Skills hidden from OpenCode workers", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain("delegate", "delegate-review", "find-peers", "harvest-peers", "interpret-recording"),
 			Summary: "skills also hidden from a lean OpenCode agent that is not a root: only a root starts a mesh"},
 		Leaf{Key: "plan_mode.opencode", Label: "Plan as OpenCode's mesh plan agent", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "an OpenCode worker in its plan phase runs as the mesh's plan agent — its own agent name per model and effort, so a re-plan or a quota switch holds its model — with its edits denied outside the run's plans; the deny list stays the enforcement and the plan report is still `mesh send --type plan`. false: the plain worker agent. Read at each launch"},

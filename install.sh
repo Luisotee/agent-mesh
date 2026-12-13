@@ -25,10 +25,13 @@ STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
 OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
 OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
-SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording)
-OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise)
+SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording code-simplification diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering source-driven-development)
+OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise code-simplification diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering source-driven-development)
 # Which Claude Code plugin ships a skill: the share folder's plugin carries the worker's skills (check-plan,
-# self-review, server-audit, interpret-recording), `agent-mesh-root` the four only a root uses (delegate,
+# self-review, server-audit, interpret-recording, and the bundled community skills code-simplification,
+# diagnosing-bugs, verification-before-completion, codebase-design, frontend-ui-engineering,
+# source-driven-development: each folder's
+# UPSTREAM.md names its source, commit and licence), `agent-mesh-root` the four only a root uses (delegate,
 # delegate-review, find-peers, harvest-peers: meshd loads it for a root's launch alone) and make-concise its own.
 # They are separate marketplace plugins (and separate skill links), so an install of one does not stand in for
 # another.

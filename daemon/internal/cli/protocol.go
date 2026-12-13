@@ -104,6 +104,12 @@ func Sections(dir string) (names []string, parts map[string]string) {
 	if b, err := os.ReadFile(filepath.Join(dir, "RESEARCHER.md")); err == nil {
 		add("researcher", strings.TrimRight(string(b), " \t\r\n"))
 	}
+	if b, err := os.ReadFile(filepath.Join(dir, "WORKER.md")); err == nil {
+		add("worker-card", strings.TrimRight(string(b), " \t\r\n"))
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "KNOWLEDGE.md")); err == nil {
+		add("knowledge-and-secrets", strings.TrimRight(string(b), " \t\r\n"))
+	}
 	if b, err := os.ReadFile(filepath.Join(dir, "PROTOCOL.md")); err == nil {
 		add("protocol", strings.TrimRight(string(b), " \t\r\n")) // reserved: all of PROTOCOL.md
 	}
