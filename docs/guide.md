@@ -55,7 +55,7 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 - **`/self-review`**: a worker reviews its own diff against the task before it reports done, and fixes what holds up.
 - **`/check-plan`**, **`/make-concise`** and **`/server-audit`**: below.
 - **`/interpret-recording`**: the agent a recording's transcript is sent to uses it (see Voice and recordings).
-- **`/code-simplification`**, **`/diagnosing-bugs`**, **`/verification-before-completion`**, **`/codebase-design`** and **`/frontend-ui-engineering`**: bundled community skills (MIT, each folder's `UPSTREAM.md` names its source and commit) for simplifying a diff, diagnosing a hard bug, verifying before claiming done, designing a module's interface, and building a user interface; the worker procedure names the step for each.
+- **`/code-simplification`**, **`/diagnosing-bugs`**, **`/verification-before-completion`**, **`/codebase-design`** and **`/frontend-ui-engineering`** and **`source-driven-development`**: bundled community skills (MIT, each folder's `UPSTREAM.md` names its source and commit) for simplifying a diff, diagnosing a hard bug, verifying before claiming done, designing a module's interface, and building a user interface; the worker procedure names the step for each.
 
 #### The ones that work on their own
 
