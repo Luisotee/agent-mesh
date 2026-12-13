@@ -79,7 +79,7 @@ func execOpen(res *v1.OpenAgentResponse, env Env) error {
 // buildStandaloneEnv is the TUI's environment: the user's own minus the mesh's session variables, minus `unset`
 // (the credential variables an added account's binding drops; a map cannot carry a deletion), plus the overrides.
 func buildStandaloneEnv(hostEnv []string, overrides map[string]string, unset []string) []string {
-	drop := make(map[string]bool, len(claude.SessionVars)+len(agy.SessionVars)+len(unset))
+	drop := make(map[string]bool)
 	for _, k := range unset {
 		drop[k] = true
 	}
