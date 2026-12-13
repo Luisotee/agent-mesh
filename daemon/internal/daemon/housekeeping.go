@@ -945,6 +945,7 @@ func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 	state := d.paths.Dir
 	add("database", d.paths.DB(), "the daemon's records; compacted every `housekeeping.vacuum_days`", globSize(ctx, d.paths.DB())+globSize(ctx, d.paths.DB()+"-*"))
 	add("database backups", d.paths.DB()+".bak-v*", "one per schema migration; the newest two and the last `housekeeping.db_backup_keep_days` days are kept", globSize(ctx, d.paths.DB()+".bak-v*"))
+	add("OpenCode database", d.paths.OpenCodeDB(), "the mesh's own OpenCode 2 sessions, kept apart from your own OpenCode database so its shared service never drains them; not pruned yet", globSize(ctx, d.paths.OpenCodeDB())+globSize(ctx, d.paths.OpenCodeDB()+"-*"))
 	add("agents", filepath.Join(state, "agents"), "a folder per agent: an OpenCode config copy and a token; trimmed once the agent is retired (`housekeeping.agent_dir_trim_hours`)", cachedSize(ctx, filepath.Join(state, "agents")))
 	add("runs", filepath.Join(state, "runs"), "each run's plans, reports, attachments; an ended run's files go after `housekeeping.run_files_days`, the run itself after `housekeeping.prune_ended_runs_days`", cachedSize(ctx, filepath.Join(state, "runs")))
 	if peers, err := r.ListPeers(""); err == nil {

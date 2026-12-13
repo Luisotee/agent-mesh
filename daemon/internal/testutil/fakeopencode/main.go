@@ -561,6 +561,19 @@ func dbPath() string {
 			base = filepath.Join(home, ".local", "share")
 		}
 	}
+	if p := os.Getenv("OPENCODE_DB"); p != "" {
+		// OpenCode's own resolution: `:memory:` is not a file, an absolute path stays, a bare name is in the data dir.
+		if p == ":memory:" {
+			return ""
+		}
+		if filepath.IsAbs(p) {
+			return p
+		}
+		if base == "" {
+			return ""
+		}
+		return filepath.Join(base, "opencode", p)
+	}
 	if base == "" {
 		return ""
 	}

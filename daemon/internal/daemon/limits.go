@@ -217,12 +217,15 @@ func (d *Daemon) limitWindowStart(r store.Reader, model string, at time.Time) (s
 // countLimitHitTokens counts what `model` spent since `since` in OpenCode's database and writes it onto the hit
 // recorded at `hitAt`, in the background (the daemon's quota estimate reads it back: `mesh usage`).
 func (d *Daemon) countLimitHitTokens(model string, hitAt, since time.Time) {
-	dbPath := d.opencodeDBPathForCost()
-	if dbPath == "" {
+	dbPaths := d.opencodeDBPathsForCost()
+	if len(dbPaths) == 0 {
 		return
 	}
 	d.goBG(func() {
-		n := opencode.ModelTokensSince(dbPath, model, since)
+		var n int64
+		for _, dbPath := range dbPaths {
+			n += opencode.ModelTokensSince(dbPath, model, since)
+		}
 		if n <= 0 {
 			return
 		}

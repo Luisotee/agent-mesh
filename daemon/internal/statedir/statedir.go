@@ -61,6 +61,10 @@ func (p Paths) Term() string { return filepath.Join(p.Dir, "term") }
 // Worktrees is where agents' worktrees go unless the daemon is told otherwise.
 func (p Paths) Worktrees() string { return filepath.Join(p.Dir, "worktrees") }
 
+// OpenCodeDB is the mesh's own OpenCode 2 database (`OPENCODE_DB` of every mesh OpenCode 2 launch): sessions in it
+// are out of the user's shared OpenCode service, whose boot drains every suspended session of the database it opens.
+func (p Paths) OpenCodeDB() string { return filepath.Join(p.Dir, "opencode", "opencode.db") }
+
 // Plugins is where installed declarative plugins live, one folder each (`internal/plugin`).
 func (p Paths) Plugins() string { return filepath.Join(p.Dir, "plugins") }
 

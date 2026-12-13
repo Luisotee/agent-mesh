@@ -1195,6 +1195,11 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v
 	}
+	// An OpenCode 2 agent on the mesh's own database: every reader of its sessions (chat, delivery, transcript, the
+	// control channel) follows it, not only the launch. The `--agent-env` above, which may set it, wins.
+	if _, ok := env[opencode.DBEnv]; !ok && d.openCodeDBIsMesh(a) {
+		env[opencode.DBEnv] = d.paths.OpenCodeDB()
+	}
 	// The folder of the host's own `mesh` goes first on the agent's PATH, so a bare `mesh` is this daemon's CLI
 	// whatever else is installed.
 	if m := d.rt.cfg.Mesh; filepath.IsAbs(m) {
@@ -1844,6 +1849,29 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		}
 	}
 	v2 := a.Kind == opencode.Kind && d.opencodeLine(ctx, env) == opencode.LineV2
+	// OpenCode 2's own database: a mesh session stays out of the user's, whose shared service resumes every suspended
+	// session it finds at boot. An explicit `--agent-env OPENCODE_DB` wins and is never seeded or overwritten.
+	if a.Kind == opencode.Kind && !isAdopted(a) && !d.explicitOpenCodeDBEnv() {
+		if v2 {
+			userDB := userOpenCodeDB(env)
+			db, own := d.openCodeDBFor(a, resume, userDB)
+			if own && d.prepareMeshOpenCodeDB(userDB) {
+				env[opencode.DBEnv] = db
+			} else if own && resume != "" && openCodeSessionIn(db, resume) {
+				// The seed or the credentials could not be refreshed, but the conversation is in a database that is
+				// there: resume it (the record `openCodeDBFor` wrote already points at it) rather than open another
+				// database, which would start a fresh conversation and strand this one.
+				env[opencode.DBEnv] = db
+			} else {
+				delete(env, opencode.DBEnv)
+				if own { // nothing usable was made: this agent stays on the user's database, and its readers must agree
+					d.writeOpenCodeDBRecord(a, openCodeDBRecord{DB: openCodeDBRecordUser, Session: resume})
+				}
+			}
+		} else {
+			delete(env, opencode.DBEnv) // a binary swapped back to 1.x reads no OPENCODE_DB
+		}
+	}
 	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
