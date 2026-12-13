@@ -28,6 +28,7 @@ var renderers = map[string]struct {
 	"inbox":            {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
 	"accounts":         {func() proto.Message { return &v1.ListAccountsResponse{} }, renderAccounts},
 	"settings":         {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
+	"set":              {func() proto.Message { return &v1.SetSettingResponse{} }, renderSetSetting},
 	"profiles":         {func() proto.Message { return &v1.ListProfilesResponse{} }, renderProfiles},
 	"usage":            {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
 	"disk":             {func() proto.Message { return &v1.DiskResponse{} }, renderDisk},
@@ -173,6 +174,22 @@ func renderSettings(m proto.Message, w io.Writer) {
 			line += "   (set; default " + jsonOf(s.Default) + ")"
 		}
 		fmt.Fprintln(w, line)
+	}
+}
+
+// renderSetSetting prints the setting that was set, and its chain-drift note when the set chain gained a model
+// other chains of the same CLI do not have.
+func renderSetSetting(m proto.Message, w io.Writer) {
+	res := m.(*v1.SetSettingResponse)
+	if s := res.Setting; s != nil {
+		line := s.Key + " = " + jsonOf(s.Value)
+		if s.IsSet {
+			line += "   (set; default " + jsonOf(s.Default) + ")"
+		}
+		fmt.Fprintln(w, line)
+	}
+	if res.Note != "" {
+		fmt.Fprintln(w, "note: "+res.Note)
 	}
 }
 

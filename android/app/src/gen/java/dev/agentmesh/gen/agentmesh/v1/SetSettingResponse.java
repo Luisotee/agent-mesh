@@ -15,6 +15,7 @@ public  final class SetSettingResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.SetSettingResponse)
     SetSettingResponseOrBuilder {
   private SetSettingResponse() {
+    note_ = "";
   }
   private int bitField0_;
   public static final int SETTING_FIELD_NUMBER = 1;
@@ -62,6 +63,78 @@ public  final class SetSettingResponse extends
   private void clearSetting() {
     setting_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 2;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+   * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+   * </pre>
+   *
+   * <code>string note = 2 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SetSettingResponse parseFrom(
@@ -208,6 +281,80 @@ public  final class SetSettingResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+     * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+     * </pre>
+     *
+     * <code>string note = 2 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+     * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+     * </pre>
+     *
+     * <code>string note = 2 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+     * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+     * </pre>
+     *
+     * <code>string note = 2 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+     * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+     * </pre>
+     *
+     * <code>string note = 2 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+     * chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+     * </pre>
+     *
+     * <code>string note = 2 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetSettingResponse)
   }
   @java.lang.Override
@@ -226,9 +373,11 @@ public  final class SetSettingResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "setting_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

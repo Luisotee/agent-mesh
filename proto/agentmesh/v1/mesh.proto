@@ -3705,6 +3705,9 @@ message SetSettingRequest {
 
 message SetSettingResponse {
   Setting setting = 1;
+  // A reminder when the set chain gained a model other chains of the same CLI do not have ("" when none). Only a
+  // chain set (`tiers.*.model`, `roles.*.model`, a `review.*` slots leaf) that gained a model carries one.
+  string note = 2;
 }
 
 message ResetSettingRequest {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -262,9 +263,20 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 				return err
 			}
 		}
+		// An unreadable stored value must not block the set that would repair it: log it and go on with no
+		// before-value (and no drift note, whose gained models would be wrong), as `Setting` does.
+		beforeSetting, berr := d.readSetting(t.Reader, l)
+		beforeOK := true
+		if berr != nil {
+			d.log.Warn("stored setting is invalid; setting it anew", "key", l.Key, "err", berr)
+			beforeOK = false
+		}
 		out.Setting, changed, err = d.changeSetting(t, l, v, false)
 		if err != nil {
 			return err
+		}
+		if changed && beforeOK {
+			out.Note = d.chainDriftNote(t.Reader, l, settingValueOf(beforeSetting), settingValueOf(out.Setting))
 		}
 		if l.Key == "mode" || l.Key == "mode.projects" {
 			if err := d.fanoutModeChange(t, before); err != nil {
@@ -289,6 +301,216 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
+}
+
+// settingValueOf is a setting's effective value as a plain Go value, for comparing chain sets.
+func settingValueOf(s *v1.Setting) any {
+	if s == nil || s.Value == nil {
+		return nil
+	}
+	return s.Value.AsInterface()
+}
+
+// chainKindOfKey is the CLI of a model-chain leaf (`tiers.<kind>.<tier>.model`, `roles.<role>.<kind>.model`).
+func chainKindOfKey(key string) (string, bool) {
+	parts := strings.Split(key, ".")
+	var kind string
+	switch {
+	case len(parts) == 4 && parts[0] == "tiers" && parts[3] == "model":
+		kind = parts[1]
+	case len(parts) == 4 && parts[0] == "roles" && parts[3] == "model":
+		kind = parts[2]
+	default:
+		return "", false
+	}
+	for _, k := range settings.AgentKinds {
+		if k == kind {
+			return kind, true
+		}
+	}
+	return "", false
+}
+
+// chainModelsOf is the model names of a Chain value, in order, without empties or repeats.
+func chainModelsOf(v any) []string {
+	xs, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, x := range xs {
+		if s, ok := x.(string); ok && s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// slotModelsByKind is the models a Slots value names, by CLI: a bare kind names none.
+func slotModelsByKind(v any) map[string][]string {
+	out := map[string][]string{}
+	seen := map[string]bool{}
+	slots, ok := v.([]any)
+	if !ok {
+		return out
+	}
+	for _, slot := range slots {
+		entries, ok := slot.([]any)
+		if !ok {
+			continue
+		}
+		for _, e := range entries {
+			s, ok := e.(string)
+			if !ok || s == "" {
+				continue
+			}
+			kind, model := splitSlot(s)
+			if kind == "" || model == "" || seen[kind+"\x00"+model] {
+				continue
+			}
+			seen[kind+"\x00"+model] = true
+			out[kind] = append(out[kind], model)
+		}
+	}
+	return out
+}
+
+// chainDriftNote reminds the caller, when a chain set gained a model, of the other chains of the same CLI that do
+// not have it yet. It covers the `tiers.*.model` and `roles.*.model` chains and the `review.*` slots leaves
+// (whose entries name a model as `kind:model`), computed from the schema's leaves so a new chain is reminded about
+// without a list to keep. Unchanged values, removals and resets gain nothing and so get no note.
+func (d *Daemon) chainDriftNote(r store.Reader, l settings.Leaf, before, after any) string {
+	isChain := l.Type == settings.Chain
+	isSlots := l.Type == settings.Slots
+	if !isChain && !isSlots {
+		return ""
+	}
+	if isChain {
+		if _, ok := chainKindOfKey(l.Key); !ok {
+			return ""
+		}
+	}
+	// gainedByKind is each CLI's models the new value has that the old did not, in the new value's order.
+	gainedByKind := map[string][]string{}
+	var kinds []string
+	addGained := func(kind string, gained []string) {
+		if len(gained) == 0 {
+			return
+		}
+		if _, ok := gainedByKind[kind]; !ok {
+			kinds = append(kinds, kind)
+		}
+		gainedByKind[kind] = append(gainedByKind[kind], gained...)
+	}
+	if isChain {
+		kind, _ := chainKindOfKey(l.Key)
+		was := map[string]bool{}
+		for _, m := range chainModelsOf(before) {
+			was[m] = true
+		}
+		var gained []string
+		for _, m := range chainModelsOf(after) {
+			if !was[m] {
+				gained = append(gained, m)
+			}
+		}
+		addGained(kind, gained)
+	} else {
+		was, now := slotModelsByKind(before), slotModelsByKind(after)
+		for _, kind := range settings.AgentKinds {
+			had := map[string]bool{}
+			for _, m := range was[kind] {
+				had[m] = true
+			}
+			var gained []string
+			for _, m := range now[kind] {
+				if !had[m] {
+					gained = append(gained, m)
+				}
+			}
+			addGained(kind, gained)
+		}
+	}
+	if len(kinds) == 0 {
+		return ""
+	}
+	// Effective values of the sibling leaves, read once.
+	effective := map[string]any{}
+	effectiveOf := func(key string) (any, bool) {
+		if v, ok := effective[key]; ok {
+			return v, true
+		}
+		v, err := d.Setting(r, key)
+		if err != nil {
+			return nil, false
+		}
+		effective[key] = v
+		return v, true
+	}
+	contains := func(key string, sl settings.Leaf, kind, model string) bool {
+		v, ok := effectiveOf(key)
+		if !ok {
+			return true // unreadable: do not claim the chain lacks the model
+		}
+		if sl.Type == settings.Slots {
+			for _, m := range slotModelsByKind(v)[kind] {
+				if m == model {
+					return true
+				}
+			}
+			return false
+		}
+		for _, m := range chainModelsOf(v) {
+			if m == model {
+				return true
+			}
+		}
+		return false
+	}
+	var segments []string
+	for _, kind := range kinds {
+		for _, model := range gainedByKind[kind] {
+			var missing []string
+			for _, key := range d.schema.Keys("") {
+				if key == l.Key {
+					continue
+				}
+				sl, ok := d.schema.Lookup(key)
+				if !ok {
+					continue
+				}
+				switch sl.Type {
+				case settings.Chain:
+					if k, ok := chainKindOfKey(key); !ok || k != kind {
+						continue
+					}
+				case settings.Slots:
+				default:
+					continue
+				}
+				if !contains(key, sl, kind, model) {
+					missing = append(missing, "`"+key+"`")
+				}
+			}
+			if len(missing) > 0 {
+				segments = append(segments, "`"+model+"` is now also in `"+l.Key+"`; not in: "+strings.Join(missing, ", "))
+			}
+		}
+	}
+	if len(segments) == 0 {
+		return ""
+	}
+	// A whole-chain set can gain many models at once; the note names the first few and counts the rest, so
+	// `mesh set` output stays readable.
+	const maxDriftSegments = 3
+	extra := ""
+	if len(segments) > maxDriftSegments {
+		extra = fmt.Sprintf("; and %d more gained model(s) not named here", len(segments)-maxDriftSegments)
+		segments = segments[:maxDriftSegments]
+	}
+	return strings.Join(segments, "; ") + extra + " — consider adding it there too if it belongs in those chains"
 }
 
 // ResetSetting puts a setting back to its default.
