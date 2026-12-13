@@ -152,6 +152,16 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		return nil, err
 	}
 	baseEnv := standaloneBaseEnv(a)
+	// The TUI resumes this agent's conversation, which lives in its account's home: bind the account as a launch does
+	// (shadow home, key, the credential variables it outranks), or the CLI would look in the user's own login and start
+	// fresh. The delta below is computed against `baseEnv`, so the binding reaches the TUI's environment.
+	launchEnv := make(map[string]string, len(baseEnv))
+	for k, v := range baseEnv {
+		launchEnv[k] = v
+	}
+	if err := d.accountEnv(ctx, a, launchEnv); err != nil {
+		return nil, err
+	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId:         a.Id,
 		AgentName:       a.Name,
@@ -162,7 +172,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		Model:           model,
 		Effort:          effort,
 		Binary:          d.rt.cfg.Binaries[a.Kind],
-		Env:             baseEnv,
+		Env:             launchEnv,
 		ResumeSessionId: a.SessionId,
 		Standalone:      true,
 		CompactAt:       d.openCodeCompactAt(r, a, model),
