@@ -15,8 +15,8 @@ import (
 )
 
 // startSecAuthor is startAuthor with the worker marked security-sensitive (what the root's `--security` does) and
-// the repo opted in to the security step (or not).
-func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
+// the repo opted out of the security step (or not).
+func startSecAuthor(t *testing.T, reviews string, marked, skipped bool, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
 	t.Helper()
 	w := startReviews(t, tweaks...)
 	risk := ""
@@ -26,8 +26,8 @@ func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool, tweaks .
 	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Risk: risk, Security: marked})
 	w.pr.headRef = worker.Branch
 	a := &authorWorld{reviewWorld: w, worker: worker, asWorker: w.as(w.token(t, worker.Id))}
-	if optedIn {
-		a.set(t, "review.security.repos", []any{w.pr.repo})
+	if skipped {
+		a.set(t, "review.security.skip", []any{w.pr.repo})
 	}
 	return a
 }
@@ -37,7 +37,7 @@ func TestASecurityReviewIsOneStrongClaudeReviewerOnTheSecurityTask(t *testing.T)
 	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
-	// The root may ask one of any repo: it is not opted in.
+	// The root may ask one of any repo, opted out or not.
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Security: true})
 	if !res.Ask.Security || res.Ask.Collected || res.Ask.Round != 0 || res.Ask.RelayStep != 0 || res.Ask.Tier != "strong" ||
 		len(res.Agents) != 1 || res.Agents[0].Kind != "claude" || res.Agents[0].Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
@@ -78,19 +78,19 @@ func TestASecurityReviewTakesNoneOfTheOtherAsksAndRefusesWhatItCannotCombineWith
 	}
 }
 
-// Only a repo that opted in lets its worker start the step; the root's is unconditional.
-func TestAWorkerAsksASecurityReviewOnlyInARepoThatOptedIn(t *testing.T) {
+// A repo in `review.security.skip` does not let its worker start the step; the root's is unconditional.
+func TestAWorkerAsksASecurityReviewOnlyInARepoNotSkipped(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", false, false)
+	a := startSecAuthor(t, "", false, true)
 	a.pr.push(t, "the feature")
 	a.commit(t)
-	if _, err := a.ask(t, &v1.AskRequest{Review: "7", Security: true}); code(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "review.security.repos") {
-		t.Fatalf("a repo that did not opt in: %v", err)
+	if _, err := a.ask(t, &v1.AskRequest{Review: "7", Security: true}); code(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "review.security.skip") {
+		t.Fatalf("a repo that opted out: %v", err)
 	}
-	a.set(t, "review.security.repos", []any{a.pr.repo})
+	a.set(t, "review.security.skip", []any{})
 	res, err := a.ask(t, &v1.AskRequest{Review: "7", Security: true})
 	if err != nil {
-		t.Fatalf("after the opt-in: %v", err)
+		t.Fatalf("after taking it off the skip list: %v", err)
 	}
 	if !res.Ask.Security || res.Ask.CallerId != a.worker.Id {
 		t.Errorf("ask %v", res.Ask)
@@ -101,7 +101,7 @@ func TestAWorkerAsksASecurityReviewOnlyInARepoThatOptedIn(t *testing.T) {
 // two.
 func TestASecurityReviewIsNoRoundAndAWorkerAsksAtMostTwo(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", true, true)
+	a := startSecAuthor(t, "", true, false)
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	a.set(t, "review.rounds.small", 1)
@@ -124,7 +124,7 @@ func TestASecurityReviewIsNoRoundAndAWorkerAsksAtMostTwo(t *testing.T) {
 // after it, as step 1 of the relay (the security review is no step).
 func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "relay", true, true)
+	a := startSecAuthor(t, "relay", true, false)
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	relay := func() (*v1.AskResponse, error) {
@@ -157,10 +157,10 @@ func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	}
 }
 
-// The outcome line: NEEDS YOU until a security-sensitive PR of an opted-in repo has its review and it is judged.
+// The outcome line: NEEDS YOU until a security-sensitive PR of a repo not in `review.security.skip` has its review and it is judged.
 func TestASecuritySensitivePRIsNotSettledUntilItsSecurityReviewIsJudged(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", true, true)
+	a := startSecAuthor(t, "", true, false)
 	a.answeredRound(t)
 	round := filepath.Base(a.pr.repo) + "-review-7-claude"
 	if err := a.verdictFull(t, a.asWorker, round, 1, 0, 0, 0, 0); err != nil {
@@ -195,12 +195,12 @@ func TestASecuritySensitivePRIsNotSettledUntilItsSecurityReviewIsJudged(t *testi
 	}
 }
 
-// A PR that is not marked, or whose repo did not opt in, is not held for a security review.
+// A PR that is not marked, or whose repo is in `review.security.skip`, is not held for a security review.
 func TestAPRNotMarkedOrNotOptedInIsNotHeldForASecurityReview(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct{ marked, optedIn bool }{"not marked": {false, true}, "not opted in": {true, false}} {
+	for name, c := range map[string]struct{ marked, skipped bool }{"not marked": {false, false}, "in the skip list": {true, true}} {
 		t.Run(name, func(t *testing.T) {
-			a := startSecAuthor(t, "", c.marked, c.optedIn)
+			a := startSecAuthor(t, "", c.marked, c.skipped)
 			a.answeredRound(t)
 			round := filepath.Base(a.pr.repo) + "-review-7-claude"
 			if err := a.verdictFull(t, a.asWorker, round, 1, 0, 0, 0, 0); err != nil {
@@ -229,7 +229,7 @@ func TestSecurityMarksOnlyAWorker(t *testing.T) {
 // A security review the root asked (the worker may not, or is past its two) counts for the worker's PR.
 func TestASecurityReviewTheRootAskedCountsForTheWorkersPR(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", true, true)
+	a := startSecAuthor(t, "", true, false)
 	a.answeredRound(t)
 	round := filepath.Base(a.pr.repo) + "-review-7-claude"
 	if err := a.verdictFull(t, a.asWorker, round, 1, 0, 0, 0, 0); err != nil {
@@ -268,7 +268,7 @@ func TestApproveMarksOnlyAWorkerSecurity(t *testing.T) {
 // counted as settled by the security review.
 func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", true, true)
+	a := startSecAuthor(t, "", true, false)
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true}); err != nil {
@@ -284,7 +284,7 @@ func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 func TestASettledLineCountsCommitsAfterTheSecurityReview(t *testing.T) {
 	t.Parallel()
 	var prJSON atomic.Value // the fake PR's gh answer: its file
-	a := startSecAuthor(t, "", true, true, func(c *daemon.AgentConfig) {
+	a := startSecAuthor(t, "", true, false, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
 			return os.ReadFile(prJSON.Load().(string))
 		}}
@@ -315,7 +315,7 @@ func TestASettledLineCountsCommitsAfterTheSecurityReview(t *testing.T) {
 // A worker's security review runs on the strong tier; the root may pick another.
 func TestAWorkersSecurityReviewRefusesAWeakerTier(t *testing.T) {
 	t.Parallel()
-	a := startSecAuthor(t, "", true, true)
+	a := startSecAuthor(t, "", true, false)
 	a.pr.push(t, "the feature")
 	a.commit(t)
 	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true, Tier: "mid"}); code(err) != connect.CodeInvalidArgument {

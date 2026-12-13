@@ -16,20 +16,19 @@ import (
 // it made for it. The root and the user ask as many as they judge.
 const securityAsksMax = 2
 
-// securityOptedIn reports whether the repo is in `review.security.repos`: only a repo the user opted in gets the
-// security step on its own, and only there may a worker ask for it.
-func (d *Daemon) securityOptedIn(r store.Reader, repo string) bool {
-	return repo != "" && inRepoList(d.strings(r, "review.security.repos"), repo)
+// securityEnabled reports whether the repo gets the security step: it is on by default in every repo, and
+// `review.security.skip` is the user's opt-out list.
+func (d *Daemon) securityEnabled(r store.Reader, repo string) bool {
+	return repo != "" && !inRepoList(d.strings(r, "review.security.skip"), repo)
 }
 
-// securityGuard refuses a worker's security review of a repo that did not opt in (`review.security.repos`): the
-// step is the user's choice per repo, so a worker may not start it elsewhere. The root and the user may ask for
-// one of any PR.
+// securityGuard refuses a worker's security review of a repo in `review.security.skip`: the step is off there
+// by the user's choice, so a worker may not start it there. The root and the user may ask for one of any PR.
 func (d *Daemon) securityGuard(_ context.Context, r store.Reader, actor *v1.Actor, top string) error {
-	if d.selfWorker(r, actor) == nil || d.securityOptedIn(r, top) {
+	if d.selfWorker(r, actor) == nil || d.securityEnabled(r, top) {
 		return nil
 	}
-	return denied("%s has not opted in to a security review (`review.security.repos`): only your parent asks one of a repo that did not", top)
+	return denied("%s is in `review.security.skip`, so it has no security review: only your parent asks one of a repo that opted out", top)
 }
 
 // securityCeiling refuses a worker's security review past securityAsksMax for the PR. A review that gave nothing and
@@ -70,10 +69,10 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 }
 
 // securityRequired reports whether the PR of a worker must have a security review before it is settled: the root
-// marked the worker security-sensitive (`--security` at spawn or approve) in a repo that opted in, or a security
-// review of it exists (someone judged it to need one).
+// marked the worker security-sensitive (`--security` at spawn or approve) in a repo the security review is on
+// for, or a security review of it exists (someone judged it to need one).
 func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask) bool {
-	return len(sec) > 0 || self.Security && d.securityOptedIn(r, self.Repo)
+	return len(sec) > 0 || self.Security && d.securityEnabled(r, self.Repo)
 }
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
@@ -167,10 +166,10 @@ func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prIn
 	}
 	// A logged-out Claude is fixed by logging in, not by waiting for the window; the question says which.
 	next := "Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; " +
-		"or take the repo out of `review.security.repos`, which ends the security requirement for it)."
+		"or add the repo to `review.security.skip`, which ends the security requirement for it)."
 	if strings.Contains(why, "not logged in") {
 		next = "Log in to Claude on the host and start the step again, or decide otherwise " +
-			"(take the repo out of `review.security.repos`, which ends the security requirement for it)."
+			"(add the repo to `review.security.skip`, which ends the security requirement for it)."
 	}
 	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
 		"%s, so the step is held. %s", pr.Number, repo, step, why, fallback, next)

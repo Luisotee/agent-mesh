@@ -871,7 +871,7 @@ type AskRequest struct {
 	// A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
 	// installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
 	// blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-	// A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+	// A worker may ask it for its own PR in any repo not in `review.security.skip`; a root, for any PR of any repo.
 	// It is no round and no relay step, and it may be asked beside either.
 	Security bool `protobuf:"varint,22,opt,name=security,proto3" json:"security,omitempty"`
 	// With `peers`: continue each named peer's last conversation (this run's agent, or an earlier run's resumed) on that

@@ -314,7 +314,7 @@ export type ScheduleTarget = Message<"agentmesh.v1.ScheduleTarget"> & {
   reviews: string;
 
   /**
-   * The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+   * The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo not in `review.security.skip` it gets a
    * security review. A WORKER schedule only.
    *
    * @generated from field: bool security = 16;

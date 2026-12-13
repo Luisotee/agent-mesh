@@ -103,7 +103,7 @@ message ScheduleTarget {
   repeated string mcp = 14;
   // Who runs the reviews of the worker's PR: "worker", "relay", "root" or "none"; empty means the `review.by` setting.
   string reviews = 15;
-  // The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+  // The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo not in `review.security.skip` it gets a
   // security review. A WORKER schedule only.
   bool security = 16;
   // The one risk a fired worker's relay reviews for (see SpawnAgentRequest.risk); required when `reviews`

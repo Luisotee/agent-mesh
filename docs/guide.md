@@ -41,7 +41,7 @@ The root sorts it into a few themed groups, shows you a board (which worker take
 /delegate-review all 88       # by every installed CLI
 ```
 
-Each reviewer works inside the repo at the PR's head and changes nothing. You get one merged list of findings, each checked against the code, with who found it. In a repo you opted in (`review.security.repos`), a PR that could let someone read, change or run something they shouldn't also gets a separate security review.
+Each reviewer works inside the repo at the PR's head and changes nothing. You get one merged list of findings, each checked against the code, with who found it. In every repo (unless you opted it out in `review.security.skip`), a PR that could let someone read, change or run something they shouldn't also gets a separate security review.
 
 ### Learn from projects like yours
 
@@ -70,7 +70,7 @@ The six steps of a delegated task, as the daemon runs them (the root's and worke
 2. **A worker starts inside `shop-api`,** in its own git worktree and its own terminal. It loads that repo's rules, skills and hooks.
 3. **It researches and sends a plan.** The root reviews it (right files, right contract, real tests) and approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, switched to its execution model, so no research is lost in a hand-off. It runs the repo's tests, lint and build, then opens a PR.
-5. **A reviewer reads the PR:** one reviewer in one round, whatever the PR's size, and a relay of reviewers from different model families only on a risky one (money, data that matters, a deploy). A PR that touches secrets, permissions, network exposure or untrusted input in a repo you opted in also gets a security review. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](../daemon/README.md) has the rules).
+5. **A reviewer reads the PR:** one reviewer in one round, whatever the PR's size, and a relay of reviewers from different model families only on a risky one (money, data that matters, a deploy). A PR that touches secrets, permissions, network exposure or untrusted input also gets a security review, in every repo unless you opted it out. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](../daemon/README.md) has the rules).
 6. **You get one report** with the PR link, what changed and the checks that passed. Meanwhile your session kept building the badge.
 
 What holds it together:

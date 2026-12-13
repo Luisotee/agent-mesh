@@ -2517,8 +2517,8 @@ type SpawnAgentRequest struct {
 	// Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
 	// its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
 	Group string `protobuf:"bytes,22,opt,name=group,proto3" json:"group,omitempty"`
-	// The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
-	// `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+	// The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
+	// `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
 	// until that is judged. A worker only.
 	Security bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
 	// A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32

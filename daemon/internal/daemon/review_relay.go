@@ -314,14 +314,14 @@ func answeringPick(a *v1.Ask) reviewerPick {
 }
 
 // relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when its author's worker was
-// started with `--security` and its repo opted in (`review.security.repos`), else `review.relay`. The author is found as
+// started with `--security` and its repo is not in `review.security.skip`, else `review.relay`. The author is found as
 // reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
 func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
 	a := prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && a.Security && d.securityOptedIn(r, a.Repo) {
+	if a != nil && a.Security && d.securityEnabled(r, a.Repo) {
 		return "review.relay.security"
 	}
 	return "review.relay"

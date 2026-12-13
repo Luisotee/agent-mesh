@@ -1374,8 +1374,8 @@ export type SpawnAgentRequest = Message<"agentmesh.v1.SpawnAgentRequest"> & {
   group: string;
 
   /**
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
-   * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
+   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
    * until that is judged. A worker only.
    *
    * @generated from field: bool security = 23;

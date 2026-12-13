@@ -584,6 +584,12 @@ var agentBarredSettings = map[string]bool{
 	"recordings.scratch_model": true, // which model reads the whole transcript in the scratch project
 }
 
+// rootOnlySettings may be changed by a device (the user) or by a run's lead (a root agent), never by a worker:
+// the lead acts for the user in the run, and a worker must not be able to lift a requirement on its own PR.
+var rootOnlySettings = map[string]bool{
+	"review.security.skip": true, // repos opted out of the security review: a worker that could add its own repo would end the review of its own PR (review_security.go)
+}
+
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
 // another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
 var userOnlySettings = map[string]bool{
@@ -625,6 +631,13 @@ func (d *Daemon) refuseFreeSetupAcceptAll(ctx context.Context, key string, v any
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
+	if rootOnlySettings[key] {
+		a := auth.ActorFrom(ctx)
+		ok := a != nil && (!IsAgent(a.Class) || a.Class == v1.ActorClass_ACTOR_CLASS_ROOT)
+		if !ok {
+			return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
+		}
+	}
 	if userOnlySettings[key] {
 		a := auth.ActorFrom(ctx)
 		// The setup agent sets these on the user's yes in the chat.
