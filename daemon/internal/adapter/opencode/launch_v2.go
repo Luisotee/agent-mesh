@@ -179,7 +179,10 @@ func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, err
 }
 
 func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName, accountKey string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
-	zenFree := a.accountZenFree(ctx, bin, env, model)
+	zenFree, err := a.accountZenFree(ctx, bin, env, model, accountKey)
+	if err != nil {
+		return nil, err
+	}
 	refModel := boundModelRef(model, accountKey, zenFree)
 	variant := ""
 	var offered map[string]any

@@ -1178,16 +1178,19 @@ func boundModelRef(model, keyFile string, zenFree bool) string {
 }
 
 // accountZenFree is zenFreeModel with the listing read when the suffix alone does not say: a launch deciding
-// whether its Zen model is bound to the picked account.
-func (a *Adapter) accountZenFree(ctx context.Context, bin string, env map[string]string, model string) bool {
-	if !strings.HasPrefix(model, "opencode/") || strings.HasSuffix(model, "-free") {
-		return zenFreeModel(model, nil)
+// whether its Zen model is bound to the picked account. The listing is read only for an added-account launch
+// (accountKey set) on a non-`-free` `opencode/…` model — the only case the answer can change the bound ref — and a
+// listing failure there is an error, never a silent "not free": an unbound zero-cost model would run on the
+// default login while the picked account was charged the hold.
+func (a *Adapter) accountZenFree(ctx context.Context, bin string, env map[string]string, model, accountKey string) (bool, error) {
+	if accountKey == "" || !strings.HasPrefix(model, "opencode/") || strings.HasSuffix(model, "-free") {
+		return zenFreeModel(model, nil), nil
 	}
 	listing, err := a.listModels(ctx, bin, env)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("list models to bind Zen free model %s to its account: %w", model, err)
 	}
-	return zenFreeModel(model, listing)
+	return zenFreeModel(model, listing), nil
 }
 
 // CanonicalModelRef maps a ref an added account's launch recorded under its own provider back to the canonical
@@ -1346,7 +1349,10 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		return res, err
 	}
-	zenFree := a.accountZenFree(ctx, bin, env, model)
+	zenFree, err := a.accountZenFree(ctx, bin, env, model, accountKey)
+	if err != nil {
+		return nil, err
+	}
 	refModel := boundModelRef(model, accountKey, zenFree)
 	agentCfg := map[string]any{
 		"mode": "primary",
