@@ -57,7 +57,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, focusKey: String = "", onBack: () -> Unit) {
+fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, focusKey: String = "", focusGroup: String = "", onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // A key chord (`app.keys.*`) is set by pressing it: listed only while a hardware keyboard is there to press it on.
     val keyboard = hasKeyboard()
@@ -67,24 +67,31 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlug
     // The groups whose advanced settings are open.
     var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // An agent brought the user to one setting (`mesh open-view --view settings --key …`): open its group if the setting
-    // is filed under Advanced, scroll its row into view and mark it (below), as the desktop does.
+    // is filed under Advanced, scroll its row into view and mark it (below), as the desktop does. An ask that names
+    // only a section (`--target`, the desktop's filter query; this screen has no search box) scrolls to that section's
+    // header instead; a target that is itself a setting key (the old form) still lands on that setting.
+    val groupAsk = focusGroup.trim()
+    val keyAsk = focusKey.ifEmpty {
+        if (sections.any { sec -> sec.shown.any { it.key == groupAsk } || sec.advanced.any { it.key == groupAsk } }) groupAsk else ""
+    }
     val listState = rememberLazyListState()
-    LaunchedEffect(focusKey, sections) {
-        if (focusKey.isEmpty()) return@LaunchedEffect
-        val group = sections.firstOrNull { it.advanced.any { s -> s.key == focusKey } && it.shown.none { s -> s.key == focusKey } }?.group
+    LaunchedEffect(keyAsk, sections) {
+        if (keyAsk.isEmpty()) return@LaunchedEffect
+        val group = sections.firstOrNull { it.advanced.any { s -> s.key == keyAsk } && it.shown.none { s -> s.key == keyAsk } }?.group
         if (group != null && group !in unfolded) unfolded = unfolded + group
     }
-    val focusIndex = if (focusKey.isEmpty()) -1 else run {
+    val focusIndex = if (keyAsk.isEmpty() && groupAsk.isEmpty()) -1 else run {
         var i = (if (state.daemon?.updateAvailable == true) 1 else 0) + 3 // items before the first group header: update row (when there), Accounts, Plugins, Knowledge
         var found = -1
         for ((group, listed, advanced) in sections) {
             val header = i; i++ // the group header
-            val at = listed.indexOfFirst { it.key == focusKey }
+            if (keyAsk.isEmpty() && group.equals(groupAsk, ignoreCase = true)) { found = header; break }
+            val at = listed.indexOfFirst { it.key == keyAsk }
             if (at >= 0) { found = header + 1 + at; break }
             i += listed.size
             if (advanced.isNotEmpty()) {
                 val toggle = i; i++ // the Advanced toggle
-                val advAt = advanced.indexOfFirst { it.key == focusKey }
+                val advAt = advanced.indexOfFirst { it.key == keyAsk }
                 if (advAt >= 0 && group in unfolded) { found = toggle + 1 + advAt; break }
                 if (group in unfolded) i += advanced.size
             }
@@ -123,7 +130,7 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlug
                 }
                 sections.forEach { (group, listed, advanced) ->
                     item(key = "g:$group") { SectionHeader(group) }
-                    items(listed, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == focusKey) { editing = s.key } }
+                    items(listed, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     if (advanced.isNotEmpty()) {
                         val open = group in unfolded
                         item(key = "a:$group") {
@@ -134,7 +141,7 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlug
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == focusKey) { editing = s.key } }
+                        if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     }
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
