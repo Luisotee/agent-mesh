@@ -332,7 +332,7 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 		skipped = append(skipped, "OpenCode Go: no key on this host")
 	} else if !d.goAllowed(r, cheap) {
 		skipped = append(skipped, "OpenCode Go: "+cheap+" is not allowed here")
-	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
+	} else if m, ok := d.goUsage(ctx, "", false, false); ok && goMeterLocked(m, d.now()) {
 		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
 	} else {
 		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(cheap)+")", cheap, true, false))

@@ -14,11 +14,6 @@ import (
 // `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs the free pool first and the
 // big pool only when the cheaper pools are out. Naming a tier or a model keeps the tier path (`pickIn`).
 
-// askerChoice is askerChoiceIn under the run's or repo's mode.
-func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
-	return d.askerChoiceIn(ctx, r, role, runID, repo, only, effort, what, skip, "")
-}
-
 // askerChoiceIn is the first CLI of `roles.<role>.kinds` (or the one named) that is installed, allowed for the repo
 // and has a model of its list with quota left, at the role's effort (an effort the ask names wins). A CLI that can't
 // take it is skipped and the reason kept, so the error says why none could. modeOverride shapes the default pick
@@ -174,7 +169,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		for _, on := range cands {
 			// The effort is the picked model's for research (a named effort wins, else the map's, else the role's).
 			eff, note := d.jobEffort(ctx, r, k, on.Model, "research", effort, e)
-			if rerr = d.reserveCheck(r, runID, k, on.Model, eff, what, false); rerr == nil {
+			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff, what, false); rerr == nil {
 				return k, on.Model, eff, note, on.Account, nil
 			}
 		}
@@ -219,10 +214,10 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if !free {
 			continue
 		}
-		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, false) != nil {
+		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(on, m, effort, lim, false) != nil {
 			continue
 		}
-		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
+		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(goHoldAccount(kind, on), m, lim, false) != nil {
 			continue
 		}
 		out = append(out, pickOn{m, on})
@@ -344,12 +339,13 @@ func askerRole(question string) string {
 // kind, when named, narrows the role to that CLI), else the tier path of `pick` on the kind named (Claude by
 // default). A model with no kind names its CLI by an `opencode/` or `opencode-go/` prefix, or is refused, as in
 // `askKind`.
-func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e string, err error) {
+func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e, account string, err error) {
 	if tier == "" && model == "" {
-		return d.askerChoice(ctx, r, role, runID, repo, kind, effort, what, skip)
+		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, "")
+		return k, m, e, account, err
 	}
 	if k, err = askKind(kind, model); err != nil {
-		return "", "", "", err
+		return "", "", "", "", err
 	}
 	if k == "" {
 		job := "ask"
@@ -359,6 +355,6 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		k = d.defaultKindJob(r, runID, repo, "", job)
 	}
 	d.warmOpenCodeModels(ctx, k)
-	m, e, err = d.pickInJob(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research")
-	return k, m, e, err
+	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "")
+	return k, m, e, account, err
 }

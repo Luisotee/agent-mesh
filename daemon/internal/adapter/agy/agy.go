@@ -63,12 +63,14 @@ var SessionVars = []string{
 // Adapter is the Antigravity CLI (`agy`) adapter.
 type Adapter struct {
 	adapterv1connect.UnimplementedCliAdapterServiceHandler
-	// LoginNeeded is called when a probe of the CLI found it wants a login (the daemon records it).
-	LoginNeeded func()
-	// LoginCleared is called when `agy models` ran and answered: agy is logged in (the daemon forgets a login record).
-	LoginCleared func()
+	// LoginNeeded is called when a probe of the CLI found it wants a login (the daemon records it, for the account
+	// whose environment the probe ran with).
+	LoginNeeded func(env map[string]string)
+	// LoginCleared is called when `agy models` ran and answered: agy is logged in (the daemon forgets that account's
+	// login record).
+	LoginCleared func(env map[string]string)
 	// Hold, when it says true, keeps `agy models` from being run (the daemon: an agy found on PATH whose token file is missing).
-	Hold func() bool
+	Hold func(env map[string]string) bool
 	// ProbeDir is where the probe's stub openers are made (internal/probe); empty means the temp dir.
 	ProbeDir string
 	// ListModels overrides `agy models` in tests.
@@ -405,17 +407,17 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 	// A probe: it can't open a login (internal/probe), and a CLI that tries says so.
 	var out []byte
 	var err error
-	if a.Hold != nil && a.Hold() {
+	if a.Hold != nil && a.Hold(env) {
 		err = probe.ErrLoginNeeded // not run: the cache below answers, if there is one
 	} else {
 		out, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"models"}, Env: mapToEnv(env), Dir: a.ProbeDir, Timeout: 45 * time.Second})
 		if errors.Is(err, probe.ErrLoginNeeded) && a.LoginNeeded != nil {
-			a.LoginNeeded()
+			a.LoginNeeded(env)
 		}
 	}
 	if err == nil && hasParsedID(string(out)) {
 		if a.LoginCleared != nil {
-			a.LoginCleared()
+			a.LoginCleared(env)
 		}
 		if cacheFile != "" {
 			_ = os.MkdirAll(filepath.Dir(cacheFile), 0o700)

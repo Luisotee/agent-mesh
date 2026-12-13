@@ -673,7 +673,9 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer alertRunning.Store(false)
 					d.reserveAlertPass(ctx)
-					d.agyLoginAlertPass(ctx)
+					for _, account := range d.accountsOf(ctx, agy.Kind) {
+						d.agyLoginAlertPass(ctx, account)
+					}
 					d.diskAlertPass(ctx)
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
@@ -1420,12 +1422,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		researcherModel, researcherEffort = mo, e
 		rolePicked = true
 	}
+	warmModel, warmEffort := "", ""
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
-		warmModel, warmEffort := m.Model, m.Effort
+		warmModel, warmEffort = m.Model, m.Effort
 		if rolePicked {
 			warmModel, warmEffort = researcherModel, researcherEffort
 		}
-		d.warmUsage(ctx, r, kind, agyResolveKey{model: warmModel, effort: warmEffort})
 	}
 	d.warmOpenCodeModels(ctx, kind)
 	// A repo set against free models (freemodels.go) gets no free OpenCode model; an unresolvable repo is the
@@ -1449,6 +1451,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	pin := ""
 	if accountPinned {
 		pin = account
+	}
+	// The reading the pick below sees is the account's it may land on (the named one, else the default until the pick
+	// names one: a pick walks the accounts from the default on).
+	if role != v1.AgentRole_AGENT_ROLE_ROOT {
+		d.warmUsage(ctx, r, kind, account, agyResolveKey{model: warmModel, effort: warmEffort})
 	}
 	// What it runs on: a tier, or a model the user named; never a default (bin/mesh's need_tier). A root's model
 	// is the user's own (design §9): it launches on the CLI's default unless a tier or model is named.
@@ -1538,7 +1545,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// The reserve, cap and memory floor, early, before a worktree is made for nothing; the launch checks cap and
 	// memory again where the agent is stored (reserving its memory then).
 	if role != v1.AgentRole_AGENT_ROLE_ROOT {
-		if err := d.reserveCheck(r, runID, kind, model, effort, "an agent in "+m.Repo, role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
+		if err := d.reserveCheck(r, runID, kind, account, model, effort, "an agent in "+m.Repo, role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
 			return nil, err
 		}
 	}

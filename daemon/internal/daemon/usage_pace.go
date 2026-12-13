@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -123,7 +124,10 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 			out = append(out, fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ahead of its pace; %s", name, used, elapsed, ahead))
 		}
 	}
-	if snap := d.claudeUsage(ctx, false, false); snap != nil {
+	claudeLines := func(label string, snap *hook.ClaudeUsageSnapshot) {
+		if snap == nil {
+			return
+		}
 		for _, key := range []string{"five_hour", "seven_day"} {
 			w, ok := snap.Windows[key]
 			if !ok || claudeWindowStale(w, now) {
@@ -131,45 +135,92 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 			}
 			if rt, ok := parseClaudeReset(w.Resets); ok {
 				elapsed, _ := paceOf(w.Used, rt, windowOf(key != "five_hour"), now)
-				name := "Claude 5h"
+				name := label + " 5h"
 				if key == "seven_day" {
-					name = "Claude week"
+					name = label + " week"
 				}
 				add(name, w.Used, elapsed, rt, key == "seven_day", "it can run out before its reset")
 			}
 		}
 	}
-	if rows, at := d.cachedAgyUsageRows(now); !at.IsZero() {
+	agyLines := func(label string, rows []agy.UsageRow, at time.Time) {
+		if at.IsZero() {
+			return
+		}
 		for _, row := range rows {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
 				used := float64(100 - row.Left)
 				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
-				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, row.Weekly(), "it can run out before its reset")
+				add(label+" "+row.Group+" "+row.Label, used, elapsed, rt, row.Weekly(), "it can run out before its reset")
 			}
 		}
 	}
-	if m, ok := readGoMeter(d.paths.GoUsage()); ok {
+	goLines := func(label string, m goMeter) {
 		for _, w := range m.Windows {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
-			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, w.Key != "rolling", "it is the cheap pool: keep using it")
+			add(label+" "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, w.Key != "rolling", "it is the cheap pool: keep using it")
+		}
+	}
+	claudeLines("Claude", d.claudeUsageReading(ctx, "", false, false))
+	agyRows, agyAt := d.cachedAgyUsageRows("", now)
+	agyLines("agy", agyRows, agyAt)
+	if m, ok := readGoMeter(d.paths.GoUsageFor("")); ok {
+		goLines("OpenCode Go", m)
+	}
+	// An added account's own meters, from its cache: a brief makes no network call, and a meter that never ran for
+	// the account has no reading to steer by.
+	for _, kind := range []string{"claude", agy.Kind, opencode.Kind} {
+		accounts, err := r.ListAccounts(kind)
+		if err != nil {
+			continue
+		}
+		for _, ac := range accounts {
+			label := map[string]string{"claude": "Claude", agy.Kind: "agy", opencode.Kind: "OpenCode Go"}[kind] +
+				" (" + accountLabel(r, kind, ac.ID) + ")"
+			switch kind {
+			case "claude":
+				claudeLines(label, d.claudeUsageReading(ctx, ac.ID, false, false))
+			case agy.Kind:
+				rows, at := d.cachedAgyUsageRows(ac.ID, now)
+				agyLines(label, rows, at)
+			case opencode.Kind:
+				if m, ok := readGoMeter(d.paths.GoUsageFor(ac.ID)); ok {
+					goLines(label, m)
+				}
+			}
 		}
 	}
 	return append(soon, out...)
 }
 
-// claudePool is a Claude window's pool name; only the five-hour and seven-day windows are pools of their own (the
-// Opus and Sonnet weeklies are slices of the seven-day one).
-func claudePool(key string) string {
-	if key == "five_hour" || key == "seven_day" {
-		return "claude:" + key
+// claudePool is a Claude window's pool name on an account: only the five-hour and seven-day windows are pools of
+// their own (the Opus and Sonnet weeklies are slices of the seven-day one). The default account keeps the plain name.
+func claudePool(account, key string) string {
+	if key != "five_hour" && key != "seven_day" {
+		return ""
 	}
-	return ""
+	return accountPool("claude", account) + key
+}
+
+// accountPool is the prefix of a pool spent on one account: `kind:` for the default account, `kind@id:` for an added
+// one, so every account's readings and holds are their own.
+func accountPool(kind, account string) string {
+	if account == "" {
+		return kind + ":"
+	}
+	return kind + "@" + account + ":"
 }
 
 // agyPool names an agy row's pool by its group and label (a group may list a short and a weekly row, or several).
-func agyPool(r agy.UsageRow) string { return "agy:" + r.Group + ":" + r.Label }
+func agyPool(account string, r agy.UsageRow) string {
+	return accountPool("agy", account) + r.Group + ":" + r.Label
+}
+
+// goWeeklyPoolOf and goRollingPoolOf are Go's pools on one account.
+func goWeeklyPoolOf(account string) string  { return accountPool("opencode-go", account) + "weekly" }
+func goRollingPoolOf(account string) string { return accountPool("opencode-go", account) + "rolling" }
 
 func windowOf(weekly bool) time.Duration {
 	if weekly {
@@ -181,7 +232,7 @@ func windowOf(weekly bool) time.Duration {
 // recordUsage keeps the readings a usage report was built from (usage_samples), for the size estimate. It runs
 // wherever a reading is consumed (`mesh usage`, a spawn or an ask warming the usage), so it samples when the host
 // is working: when tokens are being spent. A failure is only logged: a missing sample is a coarser estimate.
-func (d *Daemon) recordUsage(ctx context.Context, snap *hook.ClaudeUsageSnapshot, rows []agy.UsageRow, agyAt time.Time) {
+func (d *Daemon) recordUsage(ctx context.Context, account string, snap *hook.ClaudeUsageSnapshot, rows []agy.UsageRow, agyAt time.Time) {
 	now := d.nowTime()
 	var samples []store.UsageSample
 	if snap != nil {
@@ -190,7 +241,7 @@ func (d *Daemon) recordUsage(ctx context.Context, snap *hook.ClaudeUsageSnapshot
 			at = now
 		}
 		for key, w := range snap.Windows {
-			pool := claudePool(key)
+			pool := claudePool(account, key)
 			if pool == "" || claudeWindowStale(w, now) {
 				continue
 			}
@@ -205,7 +256,7 @@ func (d *Daemon) recordUsage(ctx context.Context, snap *hook.ClaudeUsageSnapshot
 		rows = nil // a reading with no date would enter the samples as fresh: it is not kept
 	}
 	for _, row := range rows {
-		s := store.UsageSample{Pool: agyPool(row), At: agyAt, Used: float64(100 - row.Left)}
+		s := store.UsageSample{Pool: agyPool(account, row), At: agyAt, Used: float64(100 - row.Left)}
 		if rt, ok := parseAgyReset(row.Resets, agyAt); ok {
 			s.Resets = rt
 		}
@@ -283,7 +334,33 @@ func worthText(v float64) string {
 
 // kindOfPool is the CLI whose tokens a pool is spent by.
 func kindOfPool(pool string) string {
-	kind, _, _ := strings.Cut(pool, ":")
+	kind, _, _ := strings.Cut(pool, "@")
+	kind, _, _ = strings.Cut(kind, ":")
+	return kind
+}
+
+// accountOfPool is the added account a pool belongs to, "" for the default account's pools (whose names carry no
+// `@<id>` part).
+func accountOfPool(pool string) string {
+	_, after, ok := strings.Cut(pool, "@")
+	if !ok {
+		return ""
+	}
+	account, _, _ := strings.Cut(after, ":")
+	return account
+}
+
+// basePool is a pool's name without its account part: the default account's name for the same window, which the
+// window logic (a short or weekly window, a gap between readings) reads.
+func basePool(pool string) string {
+	i := strings.IndexByte(pool, '@')
+	if i < 0 {
+		return pool
+	}
+	kind, rest := pool[:i], pool[i+1:]
+	if j := strings.IndexByte(rest, ':'); j >= 0 {
+		return kind + rest[j:]
+	}
 	return kind
 }
 
@@ -314,6 +391,11 @@ func (d *Daemon) estimateSizesWith(ctx context.Context, tokensBetween func(ctx c
 		return
 	}
 	for _, pool := range pools {
+		if accountOfPool(pool) != "" {
+			// An added account's pool keeps its readings (pace, resets) but is not sized: `mesh cost` counts a whole
+			// CLI's tokens with no account attribution, so its tokens-per-percent would be wrong (TODO.md).
+			continue
+		}
 		samples, err := r.UsageSamples(pool, now.Add(-sizeLookback))
 		if err != nil || len(samples) < 2 {
 			continue
@@ -382,6 +464,7 @@ func (d *Daemon) sizeLoop(ctx context.Context) {
 // readingGapOf is how far apart two readings of a pool may be to count as one stretch of use: by the length of its
 // window (a Claude seven-day window or an agy row labelled weekly is a weekly one).
 func readingGapOf(pool string) time.Duration {
+	pool = basePool(pool)
 	if pool == "claude:five_hour" || pool == goRollingPool || (kindOfPool(pool) == "agy" && !strings.Contains(strings.ToLower(pool), "week")) {
 		return shortReadingGap
 	}

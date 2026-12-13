@@ -65,7 +65,7 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 	}
 	switch kind {
 	case "agy":
-		if sig := d.agyTokenSig(); sig != "" {
+		if sig := d.agyTokenSig(""); sig != "" {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
 		return v1.CliLogin_CLI_LOGIN_OUT // no token file: agy is logged out (its probe is blocked on the same fact)
@@ -82,7 +82,7 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		if goruntime.GOOS == "darwin" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN // macOS Claude keeps credentials in the Keychain, not only the file
 		}
-		dir, _, creds := d.claudeUsagePaths()
+		dir, _, creds := d.claudeUsagePaths("")
 		if creds == "" {
 			return v1.CliLogin_CLI_LOGIN_UNKNOWN
 		}

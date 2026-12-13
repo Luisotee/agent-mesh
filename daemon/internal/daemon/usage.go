@@ -80,9 +80,10 @@ type agyResolvedName struct {
 }
 
 type usageState struct {
-	mu          sync.Mutex
-	agyRows     []agy.UsageRow
-	agyFetched  time.Time
+	mu sync.Mutex
+	// agyRows/agyFetched are the last probe's rows per account ("" is the default login).
+	agyRows     map[string][]agy.UsageRow
+	agyFetched  map[string]time.Time
 	agyResolved map[agyResolveKey]agyResolvedName
 	alerted     map[string]map[string]time.Time // runID -> alertKey -> expiresAt
 }
@@ -288,7 +289,11 @@ func (d *Daemon) cliBaseEnv() map[string]string {
 	return env
 }
 
-func (d *Daemon) claudeUsagePaths() (claudeDir, claudeJSON, creds string) {
+func (d *Daemon) claudeUsagePaths(account string) (claudeDir, claudeJSON, creds string) {
+	if account != "" {
+		dir := d.accountHome(claude.Kind, account)
+		return dir, filepath.Join(dir, ".claude.json"), filepath.Join(dir, ".credentials.json")
+	}
 	dir := d.usageEnv("CLAUDE_CONFIG_DIR")
 	if dir != "" {
 		return dir, filepath.Join(dir, ".claude.json"), filepath.Join(dir, ".credentials.json")
@@ -494,32 +499,32 @@ func fetchClaudeOAuthUsage(ctx context.Context, credsPath string, now time.Time)
 	}, nil
 }
 
-// claudeUsage returns Claude's newest usage reading, preferring a fresh <state>/claude-usage.json (recorded by
-// `mesh statusline` or a previous live fetch), then the OAuth usage endpoint when `network` is true, then
-// a stale file or ~/.claude.json `cachedUsageUtilization`.
-func (d *Daemon) claudeUsage(ctx context.Context, network, force bool) *hook.ClaudeUsageSnapshot {
-	snap := d.claudeUsageReading(ctx, network, force)
+// claudeUsage returns Claude's newest usage reading for an account ("" is the default login), preferring a fresh
+// <state>/claude-usage.json (recorded by `mesh statusline` or a previous live fetch), then the OAuth usage endpoint
+// when `network` is true, then a stale file or ~/.claude.json `cachedUsageUtilization`.
+func (d *Daemon) claudeUsage(ctx context.Context, account string, network, force bool) *hook.ClaudeUsageSnapshot {
+	snap := d.claudeUsageReading(ctx, account, network, force)
 	if network && snap != nil {
-		d.reconcileClaudeHolds(ctx, snap)
+		d.reconcileClaudeHolds(ctx, account, snap)
 	}
 	return snap
 }
 
-func (d *Daemon) claudeUsageReading(ctx context.Context, network, force bool) *hook.ClaudeUsageSnapshot {
+func (d *Daemon) claudeUsageReading(ctx context.Context, account string, network, force bool) *hook.ClaudeUsageSnapshot {
 	now := d.now()
-	usageFile := d.paths.ClaudeUsage()
-	failedFile := d.paths.ClaudeUsageFailed()
+	usageFile := d.paths.ClaudeUsageFor(account)
+	failedFile := d.paths.ClaudeUsageFailedFor(account)
 	disk := readClaudeUsageFile(usageFile)
 	if !force && disk != nil {
 		if ft := snapshotTime(disk); !ft.IsZero() && now.Sub(ft) <= claudeUsageTTL {
 			return disk
 		}
 	}
-	_, claudeJSON, credsPath := d.claudeUsagePaths()
+	_, claudeJSON, credsPath := d.claudeUsagePaths(account)
 	if network && (force || !failedWithin(failedFile, usageFailureTTL, now)) {
 		var live *hook.ClaudeUsageSnapshot
 		var err error
-		if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.FetchClaudeUsage != nil {
+		if account == "" && d.rt.cfg.Usage != nil && d.rt.cfg.Usage.FetchClaudeUsage != nil {
 			live, err = d.rt.cfg.Usage.FetchClaudeUsage(ctx)
 		} else if d.rt.cfg.Usage == nil || !d.rt.cfg.Usage.DisableClaudeNetwork {
 			live, err = fetchClaudeOAuthUsage(ctx, credsPath, now)
@@ -576,15 +581,27 @@ var lookAgy = func() (string, error) {
 	return exec.LookPath("agy")
 }
 
-func (d *Daemon) cachedAgyUsageRows(now time.Time) ([]agy.UsageRow, time.Time) {
-	usageFile := d.paths.AgyUsage()
+// noteAgyRows keeps the newest rows a reading gave for one account in memory, so a pick or a guard between two
+// readings uses them without touching the disk again.
+func (d *Daemon) noteAgyRows(account string, rows []agy.UsageRow, at time.Time) {
+	d.rt.usage.mu.Lock()
+	if d.rt.usage.agyRows == nil {
+		d.rt.usage.agyRows = map[string][]agy.UsageRow{}
+	}
+	if d.rt.usage.agyFetched == nil {
+		d.rt.usage.agyFetched = map[string]time.Time{}
+	}
+	d.rt.usage.agyRows[account] = rows
+	d.rt.usage.agyFetched[account] = at
+	d.rt.usage.mu.Unlock()
+}
+
+func (d *Daemon) cachedAgyUsageRows(account string, now time.Time) ([]agy.UsageRow, time.Time) {
+	usageFile := d.paths.AgyUsageFor(account)
 	if b, err := os.ReadFile(usageFile); err == nil && len(bytes.TrimSpace(b)) > 0 {
 		if st, serr := os.Stat(usageFile); serr == nil && now.Sub(st.ModTime()) <= agyUsageMaxAge {
 			if rows := agy.ParseUsage(string(b)); len(rows) > 0 {
-				d.rt.usage.mu.Lock()
-				d.rt.usage.agyRows = rows
-				d.rt.usage.agyFetched = st.ModTime()
-				d.rt.usage.mu.Unlock()
+				d.noteAgyRows(account, rows, st.ModTime())
 				return rows, st.ModTime()
 			}
 		}
@@ -592,39 +609,36 @@ func (d *Daemon) cachedAgyUsageRows(now time.Time) ([]agy.UsageRow, time.Time) {
 	d.rt.usage.mu.Lock()
 	var rows []agy.UsageRow
 	var fetchedAt time.Time
-	if !d.rt.usage.agyFetched.IsZero() && now.Sub(d.rt.usage.agyFetched) <= agyUsageMaxAge {
-		rows = append([]agy.UsageRow(nil), d.rt.usage.agyRows...)
-		fetchedAt = d.rt.usage.agyFetched
+	if at := d.rt.usage.agyFetched[account]; !at.IsZero() && now.Sub(at) <= agyUsageMaxAge {
+		rows = append([]agy.UsageRow(nil), d.rt.usage.agyRows[account]...)
+		fetchedAt = at
 	}
 	d.rt.usage.mu.Unlock()
 	return rows, fetchedAt
 }
 
-// agyUsageRows returns parsed `agy -p /usage` rows from <state>/agy-usage.txt or (when allowExec is true and
-// cached rows are absent/stale) by running `agy -p /usage`. Never spawns `agy` when allowExec is false, and
+// agyUsageRows returns parsed `agy -p /usage` rows for an account from its <state>/agy-usage.txt or (when allowExec is
+// true and cached rows are absent/stale) by running `agy -p /usage`. Never spawns `agy` when allowExec is false, and
 // ignores readings older than agyUsageMaxAge.
-func (d *Daemon) agyUsageRows(ctx context.Context, allowExec, force bool) ([]agy.UsageRow, time.Time) {
-	rows, at := d.agyUsageReading(ctx, allowExec, force)
+func (d *Daemon) agyUsageRows(ctx context.Context, account string, allowExec, force bool) ([]agy.UsageRow, time.Time) {
+	rows, at := d.agyUsageReading(ctx, account, allowExec, force)
 	if allowExec && len(rows) > 0 {
-		d.reconcileAgyHolds(ctx, rows, at)
+		d.reconcileAgyHolds(ctx, account, rows, at)
 	}
 	return rows, at
 }
 
-func (d *Daemon) agyUsageReading(ctx context.Context, allowExec, force bool) ([]agy.UsageRow, time.Time) {
+func (d *Daemon) agyUsageReading(ctx context.Context, account string, allowExec, force bool) ([]agy.UsageRow, time.Time) {
 	now := d.now()
-	usageFile := d.paths.AgyUsage()
-	failedFile := d.paths.AgyUsageFailed()
+	usageFile := d.paths.AgyUsageFor(account)
+	failedFile := d.paths.AgyUsageFailedFor(account)
 
 	if !force {
 		if b, err := os.ReadFile(usageFile); err == nil && len(bytes.TrimSpace(b)) > 0 {
 			if st, serr := os.Stat(usageFile); serr == nil && now.Sub(st.ModTime()) <= agyUsageTTL {
 				// A window whose reset passed since the reading (the weekly one, say) is full again: read afresh.
 				if rows := agy.ParseUsage(string(b)); len(rows) > 0 && (!allowExec || !agyRowsExpired(rows, st.ModTime(), now)) {
-					d.rt.usage.mu.Lock()
-					d.rt.usage.agyRows = rows
-					d.rt.usage.agyFetched = st.ModTime()
-					d.rt.usage.mu.Unlock()
+					d.noteAgyRows(account, rows, st.ModTime())
 					return rows, st.ModTime()
 				}
 			}
@@ -633,23 +647,28 @@ func (d *Daemon) agyUsageReading(ctx context.Context, allowExec, force bool) ([]
 
 	// An agy that wanted a login is left alone for a while (until its token file changes): asking again would
 	// only try to open the login again.
-	_, loginHold := d.agyLoginState(now)
+	_, loginHold := d.agyLoginState(account, now)
 	if allowExec && !loginHold && (force || !failedWithin(failedFile, usageFailureTTL, now)) {
 		var text string
 		var err error
-		if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.ReadAgyUsage != nil {
+		if account == "" && d.rt.cfg.Usage != nil && d.rt.cfg.Usage.ReadAgyUsage != nil {
 			text, err = d.rt.cfg.Usage.ReadAgyUsage(ctx)
-		} else if d.agyProbeBlocked() {
+		} else if d.agyProbeBlocked(account) {
 			err = probe.ErrLoginNeeded // no token file: agy is not run (agylogin.go)
 		} else if bin, ok := d.agyBinary(); ok {
-			// A probe: it can't open a login (internal/probe), and says so if it tries.
+			// A probe: it can't open a login (internal/probe), and says so if it tries. An added account's probe runs
+			// in that account's shadow HOME (the account's own token file), never the daemon's.
+			env := d.cliBaseEnv()
+			for k, v := range d.accountEnvFor(agy.Kind, account) {
+				env[k] = v
+			}
 			out, cerr := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"-p", "/usage", "--dangerously-skip-permissions"},
-				Env: envSlice(d.cliBaseEnv()), Dir: d.paths.Probe(), Timeout: 45 * time.Second})
+				Env: envSlice(env), Dir: d.paths.Probe(), Timeout: 45 * time.Second})
 			text, err = string(out), cerr
 		}
 		if errors.Is(err, probe.ErrLoginNeeded) {
-			d.noteAgyLogin()
-			d.agyLoginAlertPass(ctx) // the roots of runs that use agy are told now, not at the next pass
+			d.noteAgyLogin(account)
+			d.agyLoginAlertPass(ctx, account) // the roots of runs that use agy are told now, not at the next pass
 		}
 		if err != nil {
 			noteUsageFailure(failedFile)
@@ -657,16 +676,13 @@ func (d *Daemon) agyUsageReading(ctx context.Context, allowExec, force bool) ([]
 			_ = os.MkdirAll(filepath.Dir(usageFile), 0o700)
 			_ = fsutil.WriteAtomic(usageFile, []byte(text), 0o600)
 			_ = os.Remove(failedFile)
-			d.clearAgyLogin()
-			d.rt.usage.mu.Lock()
-			d.rt.usage.agyRows = rows
-			d.rt.usage.agyFetched = now
-			d.rt.usage.mu.Unlock()
+			d.clearAgyLogin(account)
+			d.noteAgyRows(account, rows, now)
 			return rows, now
 		}
 	}
 
-	return d.cachedAgyUsageRows(now)
+	return d.cachedAgyUsageRows(account, now)
 }
 
 func envSlice(m map[string]string) []string {
@@ -743,11 +759,11 @@ func (d *Daemon) resolveAgyModelDisplay(ctx context.Context, model, effort strin
 
 // warmUsage pre-fetches vendor usage and resolves model display names outside store.Write so pick()/reserveCheck()
 // never shell out or hit the network under SQLite's writer lock. Skipped when no reserve is set.
-func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind string, extra ...agyResolveKey) {
+func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account string, extra ...agyResolveKey) {
 	// Go's meter backs the group hold and the stall check, not only the reserve, so it is warmed whatever the plan's
 	// reserve is (its shipped 100 means "may run out" but a lockout still holds every Go model).
 	if kind == opencode.Kind && d.installed(opencode.Kind) {
-		d.goUsage(ctx, true, false)
+		d.goUsage(ctx, goHoldAccount(kind, account), true, false)
 	}
 	if d.reserveLimits(r, kind).off() {
 		// No reserve to check, but a hold recorded at a limit (a 429 at a window the plan has since reset early) is
@@ -755,19 +771,19 @@ func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind string, ext
 		if d.hasActiveHolds(r, kind) {
 			switch kind {
 			case "claude":
-				d.claudeUsage(ctx, true, false)
+				d.claudeUsage(ctx, account, true, false)
 			case "agy":
-				d.agyUsageRows(ctx, true, false)
+				d.agyUsageRows(ctx, account, true, false)
 			}
 		}
 		return
 	}
 	switch kind {
 	case "claude":
-		d.recordUsage(ctx, d.claudeUsage(ctx, true, false), nil, time.Time{})
+		d.recordUsage(ctx, account, d.claudeUsage(ctx, account, true, false), nil, time.Time{})
 	case "agy":
-		rows, agyAt := d.agyUsageRows(ctx, true, false)
-		d.recordUsage(ctx, nil, rows, agyAt)
+		rows, agyAt := d.agyUsageRows(ctx, account, true, false)
+		d.recordUsage(ctx, account, nil, rows, agyAt)
 		if len(rows) > 0 || (d.rt.cfg.Usage != nil && d.rt.cfg.Usage.ReadAgyModels != nil) {
 			for _, tier := range d.agyTierNames() {
 				chain, effort, err := d.tierChain(r, "agy", tier)
@@ -820,11 +836,11 @@ func agyRowHit(rows []agy.UsageRow, lim reserveLimits, reviewer bool) (row agy.U
 	return row, line, reviewsOnly, ok
 }
 
-func (d *Daemon) agyModelAtReserveCached(model, effort string, lim reserveLimits, reviewer bool) *agyReserveHit {
+func (d *Daemon) agyModelAtReserveCached(account, model, effort string, lim reserveLimits, reviewer bool) *agyReserveHit {
 	if lim.off() || model == "" || d.planFree("agy", model) {
 		return nil // a model free on its plan is outside agy's shared allowance, so its reserve never stops it
 	}
-	rows, fetchedAt := d.cachedAgyUsageRows(d.now())
+	rows, fetchedAt := d.cachedAgyUsageRows(account, d.now())
 	if len(rows) == 0 {
 		return nil
 	}
@@ -832,11 +848,11 @@ func (d *Daemon) agyModelAtReserveCached(model, effort string, lim reserveLimits
 	return agyHitOf(rows, fetchedAt, d.now(), id, disp, lim, reviewer)
 }
 
-func (d *Daemon) agyModelAtReserve(ctx context.Context, model, effort string, lim reserveLimits, reviewer, allowExec bool) *agyReserveHit {
+func (d *Daemon) agyModelAtReserve(ctx context.Context, account, model, effort string, lim reserveLimits, reviewer, allowExec bool) *agyReserveHit {
 	if lim.off() || model == "" || d.planFree("agy", model) {
 		return nil // a model free on its plan is outside agy's shared allowance, so its reserve never stops it
 	}
-	rows, fetchedAt := d.agyUsageRows(ctx, allowExec, false)
+	rows, fetchedAt := d.agyUsageRows(ctx, account, allowExec, false)
 	if len(rows) == 0 {
 		return nil
 	}
@@ -892,12 +908,12 @@ type claudeHit struct {
 
 // claudeAtReserve is the window of a Claude model's at its line for this sort of work: one at its reserve outranks
 // one only at the reviews-only line.
-func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveLimits, reviewer, network bool) (claudeHit, bool) {
+func (d *Daemon) claudeAtReserve(ctx context.Context, account, model string, lim reserveLimits, reviewer, network bool) (claudeHit, bool) {
 	if lim.off() || d.planFree("claude", model) {
 		return claudeHit{}, false // a model free on its plan is outside Claude's shared allowance, so its reserve never stops it
 	}
 	lim = lim.forModel(model)
-	snap := d.claudeUsage(ctx, network, false)
+	snap := d.claudeUsage(ctx, account, network, false)
 	if snap == nil {
 		return claudeHit{}, false
 	}
@@ -931,15 +947,15 @@ func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveL
 // reserve of its window (`quota_stop` short, `quota_stop_weekly` weekly), or, for work that is not a PR review
 // (`reviewer` false), past `quota_reviews_only.<kind>`, and the run has not been placed `over_reserve` via
 // `SetReserve` (`mesh reserve off`).
-func (d *Daemon) ReserveGuard(ctx context.Context, r store.Reader, runID, kind, model, effort, what string, reviewer bool) error {
+func (d *Daemon) ReserveGuard(ctx context.Context, r store.Reader, runID, kind, account, model, effort, what string, reviewer bool) error {
 	if goModel(kind, model) {
 		// A Go model draws the Go meter alone: warming the agent kind's plan would read the Claude pools for a
 		// worker that never spends them.
-		d.goUsage(ctx, true, false)
+		d.goUsage(ctx, goHoldAccount(kind, account), true, false)
 	} else {
-		d.warmUsage(ctx, r, kind)
+		d.warmUsage(ctx, r, kind, account)
 	}
-	return d.reserveCheck(r, runID, kind, model, effort, what, reviewer)
+	return d.reserveCheck(r, runID, kind, account, model, effort, what, reviewer)
 }
 
 // stopKey names the setting that holds a window's reserve.
@@ -950,7 +966,7 @@ func stopKey(weekly bool) string {
 	return "quota_stop"
 }
 
-func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what string, reviewer bool) error {
+func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effort, what string, reviewer bool) error {
 	ctx := context.Background()
 	allowLive := false
 	if runID != "" {
@@ -970,7 +986,7 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 		return nil
 	}
 	if goModel(kind, model) {
-		if hit := d.goModelAtReserveCached(model, lim, reviewer); hit != nil {
+		if hit := d.goModelAtReserveCached(goHoldAccount(kind, account), model, lim, reviewer); hit != nil {
 			return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or run `mesh reserve off`",
 				what, hit.key, hit.used, stopKey(hit.key != "rolling"), planOfModel(kind, model), hit.line, hit.resets.UTC().Format(time.RFC3339))
 		}
@@ -978,7 +994,7 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 	}
 	switch kind {
 	case "claude":
-		if h, hit := d.claudeAtReserve(ctx, model, lim, reviewer, allowLive); hit {
+		if h, hit := d.claudeAtReserve(ctx, account, model, lim, reviewer, allowLive); hit {
 			resetPart := ""
 			if h.resets != "" {
 				resetPart = ", resets " + h.resets
@@ -991,7 +1007,7 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 				what, h.label, h.used, stopKey(h.key != "five_hour"), h.line, resetPart)
 		}
 	case "agy":
-		if hit := d.agyModelAtReserve(ctx, model, effort, lim, reviewer, allowLive); hit != nil {
+		if hit := d.agyModelAtReserve(ctx, account, model, effort, lim, reviewer, allowLive); hit != nil {
 			name := hit.model
 			if hit.display != "" {
 				name = hit.display
@@ -1031,7 +1047,99 @@ func (d *Daemon) agyTierNames() []string {
 	return out
 }
 
-// GetUsage reports Claude quota windows, agy quota rows, and each agy tier's current pick.
+// claudeUsageProto is one account's Claude windows as `mesh usage` and a device show them.
+func (d *Daemon) claudeUsageProto(r store.Reader, account string, snap *hook.ClaudeUsageSnapshot, limits reserveLimits) *v1.ClaudeUsage {
+	cu := &v1.ClaudeUsage{Source: snap.Source}
+	if ft := snapshotTime(snap); !ft.IsZero() {
+		cu.FetchedAt = timestamppb.New(ft)
+	}
+	now := d.now()
+	for _, meta := range claudeWindowOrder {
+		w, ok := snap.Windows[meta.key]
+		if !ok {
+			continue
+		}
+		line := limits.stopLine(meta.key != "five_hour")
+		cw := &v1.ClaudeUsageWindow{
+			Key:     meta.key,
+			Label:   meta.label,
+			Used:    w.Used,
+			Reserve: int32(math.Round(line)),
+		}
+		if rt, ok := parseClaudeReset(w.Resets); ok {
+			cw.ResetsAt = timestamppb.New(rt)
+			if !claudeWindowStale(w, now) {
+				cw.Elapsed, cw.Pace = paceOf(w.Used, rt, windowOf(meta.key != "five_hour"), now)
+			}
+		}
+		// A window whose reset has passed is full again: its old reading says nothing. Only a default-login pool is
+		// sized (`estimateSizesWith`), so an added account's worth would be a permanent "not measured yet".
+		if !claudeWindowStale(w, now) && account == "" {
+			cw.Worth = d.worth(r, claudePool(account, meta.key), 100-w.Used)
+		}
+		cu.Windows = append(cu.Windows, cw)
+		if stale := claudeWindowStale(w, now); !stale {
+			if w.Used >= line && line < 100 {
+				cu.AtReserve = append(cu.AtReserve, meta.label)
+			} else if wl := limits.forModel(meta.key); wl.reviews < 100 && w.Used >= wl.reviews { // a pool window (`seven_day_opus`) takes its model's line; the shared ones the CLI-wide line
+				cu.ReviewsOnly = append(cu.ReviewsOnly, meta.label)
+			}
+		}
+	}
+	return cu
+}
+
+// agyRowsProto is one account's agy rows as `mesh usage` and a device show them.
+func (d *Daemon) agyRowsProto(r store.Reader, account string, rows []agy.UsageRow, at time.Time, limits reserveLimits) []*v1.AgyUsageRow {
+	var out []*v1.AgyUsageRow
+	for _, row := range rows {
+		line := limits.stopLine(row.Weekly())
+		stale := !at.IsZero() && agyRowStale(row, at, d.now()) // its window reset since the reading: full again
+		atReserve := !stale && line < 100 && row.Left <= int(math.Round(100-line))
+		rowLimits := limits // `mesh usage` shows the CLI-wide line; a model's own is in the guard, the alerts and `mesh reserve`
+		ar := &v1.AgyUsageRow{
+			Group:       row.Group,
+			Label:       row.Label,
+			Left:        int32Clamped(row.Left),
+			Resets:      row.Resets,
+			AtReserve:   atReserve,
+			Reserve:     int32(math.Round(line)),
+			ReviewsOnly: !stale && !atReserve && rowLimits.reviews < 100 && row.Left <= int(math.Round(100-rowLimits.reviews)),
+		}
+		if !stale && account == "" { // a window that reset since the reading is worth nothing more than it read
+			ar.Worth = d.worth(r, agyPool(account, row), float64(row.Left))
+		}
+		if !at.IsZero() {
+			if rt, ok := parseAgyReset(row.Resets, at); ok {
+				ar.Elapsed, ar.Pace = paceOf(float64(100-row.Left), rt, windowOf(row.Weekly()), d.nowTime())
+			}
+		}
+		out = append(out, ar)
+	}
+	return out
+}
+
+// goWindowsProto is a Go meter's windows as `mesh usage` shows them.
+func (d *Daemon) goWindowsProto(m goMeter, lim reserveLimits) []*v1.GoUsageWindow {
+	var out []*v1.GoUsageWindow
+	now := d.now()
+	for _, w := range m.Windows {
+		gw := &v1.GoUsageWindow{Key: w.Key, Label: goWindowLabel(w.Key), Used: w.Percent, Status: w.Status, Reserve: lim.weekly}
+		if w.Key == "rolling" {
+			gw.Reserve = lim.short
+		}
+		if !w.ResetsAt.IsZero() {
+			gw.ResetsAt = timestamppb.New(w.ResetsAt)
+		}
+		gw.Elapsed = goWindowElapsed(w, now)
+		gw.Pace = paceLean(w.Percent, gw.Elapsed)
+		out = append(out, gw)
+	}
+	return out
+}
+
+// GetUsage reports Claude quota windows, agy quota rows, and each agy tier's current pick, for the default login and
+// for each added account that has a reading of its own.
 func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	r := d.store.Read(ctx)
 	refresh := req.Msg.Refresh
@@ -1046,77 +1154,17 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		SplitReserves:     true,
 	}
 
-	snap := d.claudeUsage(ctx, true, refresh)
+	snap := d.claudeUsage(ctx, "", true, refresh)
 	if snap != nil {
-		cu := &v1.ClaudeUsage{
-			Source: snap.Source,
-		}
-		if ft := snapshotTime(snap); !ft.IsZero() {
-			cu.FetchedAt = timestamppb.New(ft)
-		}
-		now := d.now()
-		for _, meta := range claudeWindowOrder {
-			w, ok := snap.Windows[meta.key]
-			if !ok {
-				continue
-			}
-			line := climits.stopLine(meta.key != "five_hour")
-			cw := &v1.ClaudeUsageWindow{
-				Key:     meta.key,
-				Label:   meta.label,
-				Used:    w.Used,
-				Reserve: int32(math.Round(line)),
-			}
-			if rt, ok := parseClaudeReset(w.Resets); ok {
-				cw.ResetsAt = timestamppb.New(rt)
-				if !claudeWindowStale(w, now) {
-					cw.Elapsed, cw.Pace = paceOf(w.Used, rt, windowOf(meta.key != "five_hour"), now)
-				}
-			}
-			if !claudeWindowStale(w, now) { // a window whose reset has passed is full again: its old reading says nothing
-				cw.Worth = d.worth(r, claudePool(meta.key), 100-w.Used)
-			}
-			cu.Windows = append(cu.Windows, cw)
-			if stale := claudeWindowStale(w, now); !stale {
-				if w.Used >= line && line < 100 {
-					cu.AtReserve = append(cu.AtReserve, meta.label)
-				} else if wl := climits.forModel(meta.key); wl.reviews < 100 && w.Used >= wl.reviews { // a pool window (`seven_day_opus`) takes its model's line; the shared ones the CLI-wide line
-					cu.ReviewsOnly = append(cu.ReviewsOnly, meta.label)
-				}
-			}
-		}
-		out.Claude = cu
+		out.Claude = d.claudeUsageProto(r, "", snap, climits)
 	}
 
-	rows, agyAt := d.agyUsageRows(ctx, true, refresh)
-	if since, _ := d.agyLoginState(d.now()); !since.IsZero() {
+	rows, agyAt := d.agyUsageRows(ctx, "", true, refresh)
+	if since, _ := d.agyLoginState("", d.now()); !since.IsZero() {
 		out.Notes = append(out.Notes, agyLoginNote)
 	}
-	for _, row := range rows {
-		line := alimits.stopLine(row.Weekly())
-		stale := !agyAt.IsZero() && agyRowStale(row, agyAt, d.now()) // its window reset since the reading: full again
-		atReserve := !stale && line < 100 && row.Left <= int(math.Round(100-line))
-		rowLimits := alimits // `mesh usage` shows the CLI-wide line; a model's own is in the guard, the alerts and `mesh reserve`
-		ar := &v1.AgyUsageRow{
-			Group:       row.Group,
-			Label:       row.Label,
-			Left:        int32Clamped(row.Left),
-			Resets:      row.Resets,
-			AtReserve:   atReserve,
-			Reserve:     int32(math.Round(line)),
-			ReviewsOnly: !stale && !atReserve && rowLimits.reviews < 100 && row.Left <= int(math.Round(100-rowLimits.reviews)),
-		}
-		if !stale { // a window that reset since the reading is worth nothing more than it read
-			ar.Worth = d.worth(r, agyPool(row), float64(row.Left))
-		}
-		if at := agyAt; !at.IsZero() {
-			if rt, ok := parseAgyReset(row.Resets, at); ok {
-				ar.Elapsed, ar.Pace = paceOf(float64(100-row.Left), rt, windowOf(row.Weekly()), d.nowTime())
-			}
-		}
-		out.AgyRows = append(out.AgyRows, ar)
-	}
-	d.recordUsage(ctx, snap, rows, agyAt)
+	out.AgyRows = d.agyRowsProto(r, "", rows, agyAt, alimits)
+	d.recordUsage(ctx, "", snap, rows, agyAt)
 	out.Unit = refPoolName
 	pools, _ := r.UsagePools()
 	for _, pool := range pools {
@@ -1127,15 +1175,19 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits("opencode"); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) {
+				who := ""
+				if l.Account != "" {
+					who = " of account " + accountLabel(r, "opencode", l.Account)
+				}
 				if l.Model == goGroup {
-					out.Held = append(out.Held, fmt.Sprintf("every OpenCode Go model until %s", l.Until.UTC().Format(time.RFC3339)))
+					out.Held = append(out.Held, fmt.Sprintf("every OpenCode Go model%s until %s", who, l.Until.UTC().Format(time.RFC3339)))
 					continue
 				}
 				model := l.Model
 				if model == "*" {
 					model = "every model"
 				}
-				out.Held = append(out.Held, fmt.Sprintf("opencode %s until %s", model, l.Until.UTC().Format(time.RFC3339)))
+				out.Held = append(out.Held, fmt.Sprintf("opencode %s%s until %s", model, who, l.Until.UTC().Format(time.RFC3339)))
 			}
 		}
 	}
@@ -1143,8 +1195,12 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits(claude.Kind); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) && strings.HasPrefix(l.Model, opencodeGoPrefix) {
-				out.Held = append(out.Held, fmt.Sprintf("Claude Code on %s failed the canary until %s",
-					bareGoModel(l.Model), l.Until.UTC().Format(time.RFC3339)))
+				who := ""
+				if l.Account != "" {
+					who = " on account " + accountLabel(r, claude.Kind, l.Account)
+				}
+				out.Held = append(out.Held, fmt.Sprintf("Claude Code on %s failed the canary%s until %s",
+					bareGoModel(l.Model), who, l.Until.UTC().Format(time.RFC3339)))
 			}
 		}
 	}
@@ -1153,8 +1209,8 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		out.Holds = holds
 	}
 
-	// OpenCode Go's meter and the free models' recent hits.
-	gm, goOK := d.goUsage(ctx, true, refresh)
+	// OpenCode Go's meter and the free models' recent hits (the default login's key).
+	gm, goOK := d.goUsage(ctx, "", true, refresh)
 	golim := d.reserveLimits(r, opencode.Kind)
 	if goOK {
 		if !gm.FetchedAt.IsZero() {
@@ -1164,19 +1220,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		if out.GoSource == "" {
 			out.GoSource = "cache"
 		}
-		nowGo := d.now()
-		for _, w := range gm.Windows {
-			gw := &v1.GoUsageWindow{Key: w.Key, Label: goWindowLabel(w.Key), Used: w.Percent, Status: w.Status, Reserve: golim.weekly}
-			if w.Key == "rolling" {
-				gw.Reserve = golim.short
-			}
-			if !w.ResetsAt.IsZero() {
-				gw.ResetsAt = timestamppb.New(w.ResetsAt)
-			}
-			gw.Elapsed = goWindowElapsed(w, nowGo)
-			gw.Pace = paceLean(w.Percent, gw.Elapsed)
-			out.Go = append(out.Go, gw)
-		}
+		out.Go = d.goWindowsProto(gm, golim)
 	} else {
 		out.GoSource = "none: no OpenCode Go key or no reading"
 	}
@@ -1222,6 +1266,46 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		}
 	}
 
+	// Each added account's own reading: the top-level fields above are the default login's.
+	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind} {
+		added, err := r.ListAccounts(kind)
+		if err != nil {
+			continue
+		}
+		for _, ac := range added {
+			entry := &v1.AccountUsage{Account: ac.ID, Cli: kind, Name: ac.Name}
+			switch kind {
+			case claude.Kind:
+				if s := d.claudeUsage(ctx, ac.ID, true, refresh); s != nil {
+					entry.Claude = d.claudeUsageProto(r, ac.ID, s, climits)
+					d.recordUsage(ctx, ac.ID, s, nil, time.Time{})
+				}
+			case agy.Kind:
+				arows, aat := d.agyUsageRows(ctx, ac.ID, true, refresh)
+				if len(arows) > 0 {
+					entry.AgyRows = d.agyRowsProto(r, ac.ID, arows, aat, alimits)
+					d.recordUsage(ctx, ac.ID, nil, arows, aat)
+				}
+				if since, _ := d.agyLoginState(ac.ID, d.now()); !since.IsZero() {
+					out.Notes = append(out.Notes, agyLoginNoteFor(ac.ID))
+				}
+			case opencode.Kind:
+				if am, ok := d.goUsage(ctx, ac.ID, true, refresh); ok {
+					entry.Go = d.goWindowsProto(am, golim)
+				}
+			}
+			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 {
+				continue // nothing read yet: no empty block
+			}
+			for _, h := range out.Holds {
+				if h.Account == ac.ID {
+					entry.Holds = append(entry.Holds, h)
+				}
+			}
+			out.Accounts = append(out.Accounts, entry)
+		}
+	}
+
 	now := d.now()
 	for _, tier := range d.agyTierNames() {
 		chain, effort, err := d.tierChain(r, "agy", tier)
@@ -1244,7 +1328,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		for _, m := range chain {
 			if until, err := d.anyAccountFree(r, "agy", m, now); err == nil && !until.IsZero() {
 				tp.Notes = append(tp.Notes, fmt.Sprintf("%s held until %s", m, until.UTC().Format(time.RFC3339)))
-			} else if hit := d.agyModelAtReserveCached(m, d.effortForModel(ctx, r, "agy", m, job, effort), alimits, false); hit != nil {
+			} else if hit := d.agyModelAtReserveCached("", m, d.effortForModel(ctx, r, "agy", m, job, effort), alimits, false); hit != nil {
 				if hit.reviewsOnly {
 					tp.Notes = append(tp.Notes, fmt.Sprintf("%s takes only PR reviews (%d%% left)", m, hit.left))
 				} else {
@@ -1359,7 +1443,7 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 
 // reserveAlertPass notifies the lead of any open run (not over_reserve) when a vendor window or active agy
 // model reaches its reserve (`quota_stop`, `quota_stop_weekly`) or its reviews-only line, deduped per run + alert
-// key + reset window.
+// key + reset window. Each account's agents are read on that account's own meter, and the alert names it.
 func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	climits, alimits, golimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy"), d.reserveLimits(r, opencode.Kind)
@@ -1374,20 +1458,30 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	type alertItem struct {
+		key       string
+		expiresAt time.Time
+		body      string
+	}
 	leadsByRun := map[string]*v1.Agent{}
-	usedKinds := map[string]bool{}
-	// The models of a run's live agents; true when an agent that is not a reviewer is on it (a model only reviewers
-	// use is never held back from them by the reviews-only line, so it is not told of it).
-	activeClaudeModels := map[string]map[string]bool{}
-	activeAgyModels := map[string]map[agyResolveKey]bool{}
-	activeGo := map[string]bool{}
+	usedClaudeAccounts, usedAgyAccounts, usedGoAccounts := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	// The models of a run's live agents, per account; true when an agent that is not a reviewer is on it (a model
+	// only reviewers use is never held back from them by the reviews-only line, so it is not told of it).
+	activeClaudeModels := map[string]map[string]map[string]bool{}     // run -> account -> model -> non-reviewer
+	activeAgyModels := map[string]map[string]map[agyResolveKey]bool{} // run -> account -> model/effort -> non-reviewer
+	activeGo := map[string]map[string]bool{}                          // run -> Go key account
 	for _, a := range agents {
 		if stopped(a) {
 			continue
 		}
 		if goModel(a.Kind, a.Model) {
 			// A Claude agent on a Go model counts against the Go plan only, never the Claude pools (a root included).
-			activeGo[a.RunId] = true
+			goAccount := goHoldAccount(a.Kind, a.Account)
+			if activeGo[a.RunId] == nil {
+				activeGo[a.RunId] = map[string]bool{}
+			}
+			activeGo[a.RunId][goAccount] = true
+			usedGoAccounts[goAccount] = true
 		}
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			leadsByRun[a.RunId] = a
@@ -1396,39 +1490,40 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 		if goModel(a.Kind, a.Model) {
 			continue
 		}
-		usedKinds[a.Kind] = true
 		switch a.Kind {
 		case "claude":
 			if activeClaudeModels[a.RunId] == nil {
-				activeClaudeModels[a.RunId] = map[string]bool{}
+				activeClaudeModels[a.RunId] = map[string]map[string]bool{}
 			}
-			activeClaudeModels[a.RunId][a.Model] = activeClaudeModels[a.RunId][a.Model] || !isReviewer(a)
+			if activeClaudeModels[a.RunId][a.Account] == nil {
+				activeClaudeModels[a.RunId][a.Account] = map[string]bool{}
+			}
+			activeClaudeModels[a.RunId][a.Account][a.Model] = activeClaudeModels[a.RunId][a.Account][a.Model] || !isReviewer(a)
+			usedClaudeAccounts[a.Account] = true
 		case "agy":
 			if a.Model != "" {
 				if activeAgyModels[a.RunId] == nil {
-					activeAgyModels[a.RunId] = map[agyResolveKey]bool{}
+					activeAgyModels[a.RunId] = map[string]map[agyResolveKey]bool{}
+				}
+				if activeAgyModels[a.RunId][a.Account] == nil {
+					activeAgyModels[a.RunId][a.Account] = map[agyResolveKey]bool{}
 				}
 				k := agyResolveKey{model: a.Model, effort: a.Effort}
-				activeAgyModels[a.RunId][k] = activeAgyModels[a.RunId][k] || !isReviewer(a)
+				activeAgyModels[a.RunId][a.Account][k] = activeAgyModels[a.RunId][a.Account][k] || !isReviewer(a)
+				usedAgyAccounts[a.Account] = true
 			}
 		}
 	}
 
-	type alertItem struct {
-		key       string
-		expiresAt time.Time
-		body      string
+	claudeSnaps := map[string]*hook.ClaudeUsageSnapshot{}
+	for account := range usedClaudeAccounts {
+		claudeSnaps[account] = d.claudeUsage(ctx, account, true, false)
 	}
-	var claudeSnap *hook.ClaudeUsageSnapshot
-	if usedKinds["claude"] {
-		claudeSnap = d.claudeUsage(ctx, true, false)
+	for account := range usedAgyAccounts {
+		_, _ = d.agyUsageRows(ctx, account, true, false)
 	}
-
-	if usedKinds["agy"] {
-		_, _ = d.agyUsageRows(ctx, true, false)
-	}
-	if len(activeGo) > 0 {
-		d.goUsage(ctx, true, false)
+	for account := range usedGoAccounts {
+		d.goUsage(ctx, account, true, false)
 	}
 
 	now := d.now()
@@ -1441,94 +1536,126 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 			continue
 		}
 		var alerts []alertItem
-		if models := activeClaudeModels[run.Id]; len(models) > 0 && claudeSnap != nil && !climits.off() {
-			for _, meta := range claudeWindowOrder {
-				w, ok := claudeSnap.Windows[meta.key]
-				if !ok || claudeWindowStale(w, now) {
+		if accounts := activeClaudeModels[run.Id]; len(accounts) > 0 && !climits.off() {
+			for account, models := range accounts {
+				claudeSnap := claudeSnaps[account]
+				if claudeSnap == nil {
 					continue
 				}
-				weekly := meta.key != "five_hour"
-				stopLine := climits.stopLine(weekly)
-				atStop := stopLine < 100 && w.Used >= stopLine
-				applies, reviewsOnly := false, false
-				reviewsAt, reviewsKey := climits.reviews, climits.reviewsKey
-				for m, nonReviewer := range models {
-					if !claudeWindowApplies(meta.key, m) {
+				who := ""
+				if account != "" {
+					who = " (account " + accountLabel(r, "claude", account) + ")"
+				}
+				for _, meta := range claudeWindowOrder {
+					w, ok := claudeSnap.Windows[meta.key]
+					if !ok || claudeWindowStale(w, now) {
 						continue
 					}
-					if atStop {
-						applies = true
-						break
+					weekly := meta.key != "five_hour"
+					stopLine := climits.stopLine(weekly)
+					atStop := stopLine < 100 && w.Used >= stopLine
+					applies, reviewsOnly := false, false
+					reviewsAt, reviewsKey := climits.reviews, climits.reviewsKey
+					for m, nonReviewer := range models {
+						if !claudeWindowApplies(meta.key, m) {
+							continue
+						}
+						if atStop {
+							applies = true
+							break
+						}
+						// Of several live models past their lines, the lowest line is the one told (a map's order is random).
+						if ml := climits.forModel(m); nonReviewer && ml.reviews < 100 && w.Used >= ml.reviews && (!reviewsOnly || ml.reviews < reviewsAt) {
+							applies, reviewsOnly, reviewsAt, reviewsKey = true, true, ml.reviews, ml.reviewsKey
+						}
 					}
-					// Of several live models past their lines, the lowest line is the one told (a map's order is random).
-					if ml := climits.forModel(m); nonReviewer && ml.reviews < 100 && w.Used >= ml.reviews && (!reviewsOnly || ml.reviews < reviewsAt) {
-						applies, reviewsOnly, reviewsAt, reviewsKey = true, true, ml.reviews, ml.reviewsKey
+					if !applies {
+						continue
 					}
+					dedupeKey, expiresAt := claudeAlertKeyAndExpiry(meta.key, w.Resets, now)
+					if account != "" {
+						dedupeKey += ":acct:" + account
+					}
+					resetPart := ""
+					if w.Resets != "" {
+						resetPart = ", resets " + w.Resets
+					}
+					body := fmt.Sprintf("[mesh alert reserve claude-%s] claude %s%s is at %.0f%% (%s %.0f%%%s). "+
+						"New tasks on claude%s are held until reset or `mesh reserve off`.",
+						meta.key, meta.label, who, w.Used, stopKey(weekly), stopLine, resetPart, who)
+					if reviewsOnly {
+						dedupeKey += ":reviews"
+						body = fmt.Sprintf("[mesh alert reserve claude-%s] claude %s%s is at %.0f%% (%s %.0f%%%s). "+
+							"Claude%s now starts only PR reviews: send tasks to another CLI, wait for reset or `mesh reserve off`.",
+							meta.key, meta.label, who, w.Used, reviewsKey, reviewsAt, resetPart, who)
+					}
+					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 				}
-				if !applies {
-					continue
-				}
-				dedupeKey, expiresAt := claudeAlertKeyAndExpiry(meta.key, w.Resets, now)
-				resetPart := ""
-				if w.Resets != "" {
-					resetPart = ", resets " + w.Resets
-				}
-				body := fmt.Sprintf("[mesh alert reserve claude-%s] claude %s is at %.0f%% (%s %.0f%%%s). "+
-					"New tasks on claude are held until reset or `mesh reserve off`.",
-					meta.key, meta.label, w.Used, stopKey(weekly), stopLine, resetPart)
-				if reviewsOnly {
-					dedupeKey += ":reviews"
-					body = fmt.Sprintf("[mesh alert reserve claude-%s] claude %s is at %.0f%% (%s %.0f%%%s). "+
-						"Claude now starts only PR reviews: send tasks to another CLI, wait for reset or `mesh reserve off`.",
-						meta.key, meta.label, w.Used, reviewsKey, reviewsAt, resetPart)
-				}
-				alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 			}
 		}
-		for k, nonReviewer := range activeAgyModels[run.Id] {
-			if hit := d.agyModelAtReserve(ctx, k.model, k.effort, alimits, !nonReviewer, false); hit != nil {
-				name := hit.model
-				if hit.display != "" {
-					name = hit.display
+		for account, models := range activeAgyModels[run.Id] {
+			who := ""
+			if account != "" {
+				who = " (account " + accountLabel(r, "agy", account) + ")"
+			}
+			for k, nonReviewer := range models {
+				if hit := d.agyModelAtReserve(ctx, account, k.model, k.effort, alimits, !nonReviewer, false); hit != nil {
+					name := hit.model
+					if hit.display != "" {
+						name = hit.display
+					}
+					readingAt := hit.fetchedAt
+					if readingAt.IsZero() {
+						readingAt = now
+					}
+					_, expiresAt := agyAlertKeyAndExpiry(hit.label, hit.resets, readingAt, now)
+					// Once per model and window: the reset is read as a span from each reading ("in 4h"), so the minute it
+					// resolves to drifts from reading to reading and a key made of it was new at every pass. The alert is
+					// held until the first estimate of the reset, and at least the cooldown.
+					dedupeKey := "agy:" + hit.label + ":" + hit.model
+					if account != "" {
+						dedupeKey += ":acct:" + account
+					}
+					if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
+						expiresAt = min
+					}
+					resetPart := ""
+					if hit.resets != "" {
+						resetPart = ", resets " + hit.resets
+					}
+					body := fmt.Sprintf("[mesh alert reserve agy-%s] agy%s %s has %d%% left (%s, %s %.0f%%%s). "+
+						"Consider switching models or `mesh reserve off`.",
+						hit.model, who, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
+					if hit.reviewsOnly {
+						dedupeKey += ":reviews"
+						body = fmt.Sprintf("[mesh alert reserve agy-%s] agy%s %s has %d%% left (%s, %s %.0f%%%s). "+
+							"This model now starts only PR reviews: send tasks to another model or CLI, wait for reset or `mesh reserve off`.",
+							hit.model, who, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
+					}
+					alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 				}
-				readingAt := hit.fetchedAt
-				if readingAt.IsZero() {
-					readingAt = now
-				}
-				_, expiresAt := agyAlertKeyAndExpiry(hit.label, hit.resets, readingAt, now)
-				// Once per model and window: the reset is read as a span from each reading ("in 4h"), so the minute it
-				// resolves to drifts from reading to reading and a key made of it was new at every pass. The alert is
-				// held until the first estimate of the reset, and at least the cooldown.
-				dedupeKey := "agy:" + hit.label + ":" + hit.model
-				if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
-					expiresAt = min
-				}
-				resetPart := ""
-				if hit.resets != "" {
-					resetPart = ", resets " + hit.resets
-				}
-				body := fmt.Sprintf("[mesh alert reserve agy-%s] agy %s has %d%% left (%s, %s %.0f%%%s). "+
-					"Consider switching models or `mesh reserve off`.",
-					hit.model, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
-				if hit.reviewsOnly {
-					dedupeKey += ":reviews"
-					body = fmt.Sprintf("[mesh alert reserve agy-%s] agy %s has %d%% left (%s, %s %.0f%%%s). "+
-						"This model now starts only PR reviews: send tasks to another model or CLI, wait for reset or `mesh reserve off`.",
-						hit.model, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
-				}
-				alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 			}
 		}
-		if activeGo[run.Id] && !golimits.off() {
-			if hit := d.goModelAtReserveCached(d.goCheapModel(r), golimits, false); hit != nil {
-				expiresAt := hit.resets
-				if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
-					expiresAt = min
+		if accounts := activeGo[run.Id]; len(accounts) > 0 && !golimits.off() {
+			for account := range accounts {
+				who := ""
+				if account != "" {
+					who = " (account " + accountLabel(r, opencode.Kind, account) + ")"
 				}
-				body := fmt.Sprintf("[mesh alert reserve opencode-go-%s] OpenCode Go's %s window is at %.0f%% (%s.opencode-go %.0f%%, resets %s). "+
-					"New tasks on OpenCode Go are held until reset or `mesh reserve off`.",
-					hit.key, hit.key, hit.used, stopKey(hit.key != "rolling"), hit.line, hit.resets.UTC().Format(time.RFC3339))
-				alerts = append(alerts, alertItem{key: "go:" + hit.key, expiresAt: expiresAt, body: body})
+				if hit := d.goModelAtReserveCached(account, d.goCheapModel(r), golimits, false); hit != nil {
+					expiresAt := hit.resets
+					if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
+						expiresAt = min
+					}
+					body := fmt.Sprintf("[mesh alert reserve opencode-go-%s] OpenCode Go's %s window%s is at %.0f%% (%s.opencode-go %.0f%%, resets %s). "+
+						"New tasks on OpenCode Go%s are held until reset or `mesh reserve off`.",
+						hit.key, hit.key, who, hit.used, stopKey(hit.key != "rolling"), hit.line, hit.resets.UTC().Format(time.RFC3339), who)
+					key := "go:" + hit.key
+					if account != "" {
+						key += ":acct:" + account
+					}
+					alerts = append(alerts, alertItem{key: key, expiresAt: expiresAt, body: body})
+				}
 			}
 		}
 		for _, al := range alerts {

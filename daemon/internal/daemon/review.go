@@ -344,7 +344,7 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string
 			continue
 		}
 		eff := d.effortForModel(context.Background(), r, "agy", m, job, effort)
-		if hit := d.agyModelAtReserveCached(m, eff, lim, true); hit != nil {
+		if hit := d.agyModelAtReserveCached("", m, eff, lim, true); hit != nil {
 			continue
 		}
 		return true, ""
@@ -427,7 +427,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		if m == opencode.FreeFamily {
 			continue
 		}
-		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
+		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached("", m, lim, false) != nil {
 			continue
 		}
 		if held, err := d.anyAccountFree(r, opencode.Kind, m, now); err == nil && !held.IsZero() {

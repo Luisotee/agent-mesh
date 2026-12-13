@@ -86,7 +86,7 @@ func (d *Daemon) titleModel(ctx context.Context, r store.Reader) (model string, 
 	case "auto", "":
 		if cheap := d.goCheapModel(r); d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, claude.Kind, cheap); return ok }() {
 			if _, err := d.goKey(); err == nil {
-				if m, ok := d.goUsage(ctx, false, false); ok && !goMeterLocked(m, d.now()) {
+				if m, ok := d.goUsage(ctx, "", false, false); ok && !goMeterLocked(m, d.now()) {
 					return cheap, true
 				}
 			}

@@ -82,7 +82,7 @@ func (d *Daemon) claudeCanaryPass(ctx context.Context) {
 	if _, err := d.goKey(); err != nil {
 		return // no Go key: the canary waits
 	}
-	if meter, ok := d.goUsage(ctx, true, false); !ok || goMeterLocked(meter, d.now()) {
+	if meter, ok := d.goUsage(ctx, "", true, false); !ok || goMeterLocked(meter, d.now()) {
 		return // the meter is locked: a canary turn would only be refused
 	}
 	for _, m := range todo {

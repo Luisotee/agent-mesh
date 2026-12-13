@@ -123,7 +123,7 @@ func (d *Daemon) applyHoldVerdicts(ctx context.Context, kind string, verdicts []
 
 // reconcileAgyHolds checks agy's holds against a usage reading. It reads and resolves model names outside the store's
 // writer lock (it may run `agy models`), and writes once.
-func (d *Daemon) reconcileAgyHolds(ctx context.Context, rows []agy.UsageRow, readingAt time.Time) {
+func (d *Daemon) reconcileAgyHolds(ctx context.Context, account string, rows []agy.UsageRow, readingAt time.Time) {
 	now := d.now()
 	limits, err := d.store.Read(ctx).ModelLimits(agy.Kind)
 	if err != nil {
@@ -131,9 +131,8 @@ func (d *Daemon) reconcileAgyHolds(ctx context.Context, rows []agy.UsageRow, rea
 	}
 	var verdicts []holdVerdict
 	for _, h := range limits {
-		// A usage reading is taken from the default login (""): an added account's holds are left to their own
-		// reset time, since no reading speaks for that login.
-		if h.Account != "" || !h.Until.After(now) || !readingAt.After(h.UpdatedAt) {
+		// A reading speaks for one login: only that account's holds are checked against it.
+		if h.Account != account || !h.Until.After(now) || !readingAt.After(h.UpdatedAt) {
 			continue
 		}
 		cover := rows
@@ -166,7 +165,7 @@ func (d *Daemon) reconcileAgyHolds(ctx context.Context, rows []agy.UsageRow, rea
 
 // reconcileClaudeHolds is the same for Claude's plan holds. A hold on a Go model (the canary's) is no plan hold and is
 // left to the canary.
-func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsageSnapshot) {
+func (d *Daemon) reconcileClaudeHolds(ctx context.Context, account string, snap *hook.ClaudeUsageSnapshot) {
 	snapAt := snapshotTime(snap)
 	if snapAt.IsZero() {
 		return
@@ -178,8 +177,8 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsag
 	}
 	var verdicts []holdVerdict
 	for _, h := range limits {
-		// The snapshot comes from the default login (""): an added account's holds keep their reset time.
-		if h.Account != "" || strings.HasPrefix(h.Model, opencodeGoPrefix) || !h.Until.After(now) || !snapAt.After(h.UpdatedAt) {
+		// A snapshot speaks for one login: only that account's holds are checked against it.
+		if h.Account != account || strings.HasPrefix(h.Model, opencodeGoPrefix) || !h.Until.After(now) || !snapAt.After(h.UpdatedAt) {
 			continue
 		}
 		var spent []bool

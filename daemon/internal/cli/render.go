@@ -191,58 +191,98 @@ func enumLower(e interface{ String() string }, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(e.String(), prefix))
 }
 
+func usageClaudeBlock(w io.Writer, label string, c *v1.ClaudeUsage) {
+	parts := make([]string, 0, len(c.Windows))
+	for _, win := range c.Windows {
+		res := "?"
+		if win.ResetsAt != nil {
+			res = win.ResetsAt.AsTime().Local().Format("15:04")
+		}
+		parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", win.Label, win.Used, res))
+	}
+	line := label + ": " + strings.Join(parts, " · ")
+	if c.Source != "" && c.Source != "live" {
+		line += " [" + c.Source + "]"
+	}
+	if len(c.AtReserve) > 0 {
+		line += " — at the reserve: " + strings.Join(c.AtReserve, ", ")
+	}
+	if len(c.ReviewsOnly) > 0 {
+		line += " — takes only PR reviews: " + strings.Join(c.ReviewsOnly, ", ")
+	}
+	fmt.Fprintln(w, line)
+	for _, win := range c.Windows {
+		if win.Pace != "" {
+			fmt.Fprintf(w, "  ⚠ %s: %s\n", win.Label, win.Pace)
+		}
+		if win.Worth != "" && (win.Key == "five_hour" || win.Key == "seven_day") {
+			fmt.Fprintf(w, "  %s: %.0f%% left, %s\n", win.Label, 100-win.Used, win.Worth)
+		}
+	}
+}
+
+func usageGoBlock(w io.Writer, label string, windows []*v1.GoUsageWindow, source string) {
+	parts := make([]string, 0, len(windows))
+	for _, gw := range windows {
+		res := "?"
+		if gw.ResetsAt != nil {
+			res = gw.ResetsAt.AsTime().Local().Format("15:04")
+		}
+		parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", gw.Label, gw.Used, res))
+	}
+	line := label + ": " + strings.Join(parts, " · ")
+	if source != "" && source != "live" {
+		line += " [" + source + "]"
+	}
+	fmt.Fprintln(w, line)
+	for _, gw := range windows {
+		if gw.Pace != "" {
+			fmt.Fprintf(w, "  ⚠ %s: %s\n", gw.Label, gw.Pace)
+		}
+	}
+}
+
+func usageAgyRows(w io.Writer, rows []*v1.AgyUsageRow) {
+	for _, r := range rows {
+		mark := ""
+		switch {
+		case r.AtReserve:
+			mark = "  at the reserve"
+		case r.ReviewsOnly:
+			mark = "  only PR reviews"
+		}
+		fmt.Fprintf(w, "  %-24s %-16s %3d%% left  (%s)%s", r.Group, r.Label, r.Left, r.Resets, mark)
+		if r.Worth != "" {
+			fmt.Fprintf(w, "  %s", r.Worth)
+		}
+		fmt.Fprintln(w)
+		if r.Pace != "" {
+			fmt.Fprintf(w, "    ⚠ %s\n", r.Pace)
+		}
+	}
+}
+
 func renderUsage(m proto.Message, w io.Writer) {
 	u := m.(*v1.GetUsageResponse)
+	// A CLI with an added account's reading labels its default block, so the two meters are told apart; a host with
+	// one account per CLI prints what it always did.
+	hasAccount := map[string]bool{}
+	for _, a := range u.Accounts {
+		hasAccount[a.Cli] = true
+	}
+	label := func(base, cli string) string {
+		if hasAccount[cli] {
+			return base + " (default)"
+		}
+		return base
+	}
 	if c := u.Claude; c != nil && len(c.Windows) > 0 {
-		parts := make([]string, 0, len(c.Windows))
-		for _, win := range c.Windows {
-			res := "?"
-			if win.ResetsAt != nil {
-				res = win.ResetsAt.AsTime().Local().Format("15:04")
-			}
-			parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", win.Label, win.Used, res))
-		}
-		line := "Claude: " + strings.Join(parts, " · ")
-		if c.Source != "" && c.Source != "live" {
-			line += " [" + c.Source + "]"
-		}
-		if len(c.AtReserve) > 0 {
-			line += " — at the reserve: " + strings.Join(c.AtReserve, ", ")
-		}
-		if len(c.ReviewsOnly) > 0 {
-			line += " — takes only PR reviews: " + strings.Join(c.ReviewsOnly, ", ")
-		}
-		fmt.Fprintln(w, line)
-		for _, win := range c.Windows {
-			if win.Pace != "" {
-				fmt.Fprintf(w, "  ⚠ %s: %s\n", win.Label, win.Pace)
-			}
-			if win.Worth != "" && (win.Key == "five_hour" || win.Key == "seven_day") {
-				fmt.Fprintf(w, "  %s: %.0f%% left, %s\n", win.Label, 100-win.Used, win.Worth)
-			}
-		}
+		usageClaudeBlock(w, label("Claude", "claude"), c)
 	} else {
 		fmt.Fprintln(w, "Claude: unknown (no reading)")
 	}
 	if len(u.Go) > 0 {
-		parts := make([]string, 0, len(u.Go))
-		for _, gw := range u.Go {
-			res := "?"
-			if gw.ResetsAt != nil {
-				res = gw.ResetsAt.AsTime().Local().Format("15:04")
-			}
-			parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", gw.Label, gw.Used, res))
-		}
-		line := "OpenCode Go: " + strings.Join(parts, " · ")
-		if u.GoSource != "" && u.GoSource != "live" {
-			line += " [" + u.GoSource + "]"
-		}
-		fmt.Fprintln(w, line)
-		for _, gw := range u.Go {
-			if gw.Pace != "" {
-				fmt.Fprintf(w, "  ⚠ %s: %s\n", gw.Label, gw.Pace)
-			}
-		}
+		usageGoBlock(w, label("OpenCode Go", "opencode"), u.Go, u.GoSource)
 	} else if u.GoSource != "" {
 		fmt.Fprintln(w, "OpenCode Go: "+u.GoSource)
 	}
@@ -265,25 +305,29 @@ func renderUsage(m proto.Message, w io.Writer) {
 		}
 		fmt.Fprintln(w, "Free models: "+strings.Join(parts, " · "))
 	}
+	// Each added account's own meter, after the default's.
+	for _, a := range u.Accounts {
+		name := a.Name
+		if name == "" {
+			name = a.Account
+		}
+		if c := a.Claude; c != nil && len(c.Windows) > 0 {
+			usageClaudeBlock(w, "Claude ("+name+")", c)
+		}
+		if len(a.Go) > 0 {
+			usageGoBlock(w, "OpenCode Go ("+name+")", a.Go, "")
+		}
+		if len(a.AgyRows) > 0 {
+			fmt.Fprintf(w, "\nagy (%s)\n", name)
+			usageAgyRows(w, a.AgyRows)
+		}
+	}
 	if len(u.AgyRows) > 0 {
 		fmt.Fprintln(w)
-		for _, r := range u.AgyRows {
-			mark := ""
-			switch {
-			case r.AtReserve:
-				mark = "  at the reserve"
-			case r.ReviewsOnly:
-				mark = "  only PR reviews"
-			}
-			fmt.Fprintf(w, "  %-24s %-16s %3d%% left  (%s)%s", r.Group, r.Label, r.Left, r.Resets, mark)
-			if r.Worth != "" {
-				fmt.Fprintf(w, "  %s", r.Worth)
-			}
-			fmt.Fprintln(w)
-			if r.Pace != "" {
-				fmt.Fprintf(w, "    ⚠ %s\n", r.Pace)
-			}
+		if hasAccount["agy"] {
+			fmt.Fprintln(w, "agy (default)")
 		}
+		usageAgyRows(w, u.AgyRows)
 	} else if len(u.Notes) == 0 {
 		fmt.Fprintln(w, "agy: `agy -p /usage` gave no quota rows")
 	}

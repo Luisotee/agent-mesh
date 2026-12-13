@@ -375,7 +375,7 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 	if err != nil {
 		return err
 	}
-	if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, eff, "re-planning "+a.Name, isReviewer(a)); err != nil {
+	if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, eff, "re-planning "+a.Name, isReviewer(a)); err != nil {
 		return err
 	}
 	if (model != cm || eff != ce || !cd) && a.SessionId == "" {
@@ -721,7 +721,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
-			d.warmUsage(ctx, r, a.Kind, agyResolveKey{model: m.Model, effort: m.Effort})
+			d.warmUsage(ctx, r, a.Kind, a.Account, agyResolveKey{model: m.Model, effort: m.Effort})
 			d.warmOpenCodeModels(ctx, a.Kind)
 		}
 	}
@@ -843,7 +843,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			}
 			woken = a.Id
 		}
-		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "approving "+a.Name, isReviewer(a)); err != nil {
+		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "approving "+a.Name, isReviewer(a)); err != nil {
 			return err
 		}
 		body := "approved"
@@ -982,7 +982,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				}
 				return d.switchExecuting(ctx, actor, a, target, m)
 			}
-			d.warmUsage(ctx, r, a.Kind, agyResolveKey{model: m.Model, effort: m.Effort})
+			d.warmUsage(ctx, r, a.Kind, a.Account, agyResolveKey{model: m.Model, effort: m.Effort})
 			d.warmOpenCodeModels(ctx, a.Kind)
 		}
 	}
@@ -1481,7 +1481,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 	}
 	if task != "" {
-		d.warmUsage(ctx, r0, a0.Kind, agyResolveKey{model: a0.Model, effort: a0.Effort}, agyResolveKey{model: m.Model, effort: m.Effort})
+		d.warmUsage(ctx, r0, a0.Kind, a0.Account, agyResolveKey{model: a0.Model, effort: a0.Effort}, agyResolveKey{model: m.Model, effort: m.Effort})
 	}
 	d.warmOpenCodeModels(ctx, a0.Kind)
 	d.learnSession(ctx, actor, a0.Id, func(a *v1.Agent) bool {
@@ -1541,7 +1541,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return nil, err
 		}
 		// Held as the work it will be: a change task makes a reviewer a worker, so past the reviews-only line it is refused.
-		if err := d.reserveCheck(r1, targetRunID, a0.Kind, pm, pe, "resuming "+a0.Name, d.reviewWork(r1, probe, task)); err != nil {
+		if err := d.reserveCheck(r1, targetRunID, a0.Kind, a0.Account, pm, pe, "resuming "+a0.Name, d.reviewWork(r1, probe, task)); err != nil {
 			return nil, err
 		}
 	}
@@ -1923,7 +1923,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned, deny = tier, prof, backT, backP, false, true
 		a.Job = "plan" // going back to planning: the effort job follows the phase, as approve rewrites it
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
+			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
 			}
 		}
@@ -1953,7 +1953,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
+			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
 			}
 		}

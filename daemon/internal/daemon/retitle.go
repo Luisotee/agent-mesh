@@ -166,7 +166,7 @@ func (d *Daemon) retitleRun(ctx context.Context, r store.Reader, run *v1.Run, mo
 	if err := d.writeAsTitles(ctx, func(t *store.Tx) error { return putRetitleClock(t, run.Id, now, head) }); err != nil {
 		return
 	}
-	if err := d.reserveCheck(r, run.Id, claude.Kind, model, "", "retitling a run", false); err != nil {
+	if err := d.reserveCheck(r, run.Id, claude.Kind, "", model, "", "retitling a run", false); err != nil {
 		return
 	}
 	text := d.retitleContext(ctx, r, run)

@@ -257,7 +257,7 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 		return err
 	}
 	if group {
-		d.goBG(func() { d.goUsage(context.Background(), true, true) })
+		d.goBG(func() { d.goUsage(context.Background(), goHoldAccount(a.Kind, a.Account), true, true) })
 	}
 	return nil
 }
@@ -528,7 +528,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 					continue
 				}
 				if until.IsZero() {
-					if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
+					if !glim.off() && d.goModelAtReserveCached(goHoldAccount(kind, account), m, glim, reviewer) != nil {
 						continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
 					}
 					return pickOn{m, account}
@@ -550,7 +550,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 					if job != "" {
 						eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
 					}
-					if hit := d.agyModelAtReserveCached(m, eff, lim, reviewer); hit != nil {
+					if hit := d.agyModelAtReserveCached(account, m, eff, lim, reviewer); hit != nil {
 						if agySpent == nil || hit.left > agySpent.left {
 							agySpent = &struct {
 								left int
@@ -747,7 +747,7 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 				if err != nil || !until.IsZero() {
 					continue
 				}
-				if !glim.off() && d.goModelAtReserveCached(e.model, glim, reviewer) != nil {
+				if !glim.off() && d.goModelAtReserveCached(goHoldAccount(kind, acct), e.model, glim, reviewer) != nil {
 					continue
 				}
 				return pickOn{e.model, acct}
@@ -764,7 +764,7 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 				if job != "" {
 					eff = d.effortForModel(context.Background(), r, kind, e.model, job, effort)
 				}
-				if d.agyModelAtReserveCached(e.model, eff, lim, reviewer) != nil {
+				if d.agyModelAtReserveCached(acct, e.model, eff, lim, reviewer) != nil {
 					continue
 				}
 			}
@@ -825,10 +825,10 @@ func (d *Daemon) limitPass(ctx context.Context) {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
 		}
-		if (a.Kind == claude.Kind || a.Kind == agy.Kind) && !warmedUsage[a.Kind] {
+		if (a.Kind == claude.Kind || a.Kind == agy.Kind) && !warmedUsage[a.Kind+"\x00"+a.Account] {
 			// A fresh reading lifts a hold the plan has since reset early, before the agent is settled by it.
-			d.warmUsage(ctx, r, a.Kind)
-			warmedUsage[a.Kind] = true
+			d.warmUsage(ctx, r, a.Kind, a.Account)
+			warmedUsage[a.Kind+"\x00"+a.Account] = true
 		}
 		if err := d.settleLimit(ctx, a.Id, auto); err != nil && ctx.Err() == nil {
 			d.log.Warn("limit pass", "agent", a.Name, "err", err)

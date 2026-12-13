@@ -41,11 +41,12 @@ type ClaudeUsageWindow struct {
 
 var claudeWindowKeys = []string{"five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"}
 
-// RunStatusLine records Claude Code's `rate_limits` from stdin into <state>/claude-usage.json and, if the
-// user's own global ~/.claude/settings.json defines a statusLine command, runs it with the same stdin and
-// copies its stdout so the user's status line is preserved. Never errors out to the caller. A Claude Code on an
-// added account (its own CLAUDE_CONFIG_DIR, or AGENT_MESH_ACCOUNT) records nothing: that reading is the account's own
-// plan, not the default login's, whose holds and `mesh usage` read this one file.
+// RunStatusLine records Claude Code's `rate_limits` from stdin into <state>/claude-usage.json (the default login) or
+// <state>/usage/claude-<account>.json for an added account named in AGENT_MESH_ACCOUNT, and, if the user's own global
+// ~/.claude/settings.json defines a statusLine command, runs it with the same stdin and copies its stdout so the
+// user's status line is preserved. Never errors out to the caller. A Claude Code on an added account records only
+// when its launch names the account (a safe slug): an account config dir with no account named records nothing, so a
+// reading of that account's plan can never be taken for the default login's.
 func RunStatusLine(o StatusLineOptions) error {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -57,8 +58,14 @@ func RunStatusLine(o StatusLineOptions) error {
 		o.Timeout = 5 * time.Second
 	}
 	raw, _ := io.ReadAll(io.LimitReader(o.Stdin, MaxPayload))
-	if o.StateDir != "" && len(raw) > 0 && o.Env("AGENT_MESH_ACCOUNT") == "" &&
-		!accountConfigDir(o.StateDir, o.Env("CLAUDE_CONFIG_DIR")) {
+	account := o.Env("AGENT_MESH_ACCOUNT")
+	records := account != ""
+	if records {
+		records = statedir.SafeAccountID(account) // never a path out of the state dir
+	} else {
+		records = !accountConfigDir(o.StateDir, o.Env("CLAUDE_CONFIG_DIR"))
+	}
+	if o.StateDir != "" && len(raw) > 0 && records {
 		if windows := parseStatusLineRateLimits(raw); len(windows) > 0 {
 			snap := ClaudeUsageSnapshot{
 				Windows: windows,
@@ -67,9 +74,10 @@ func RunStatusLine(o StatusLineOptions) error {
 			}
 			if b, err := json.Marshal(snap); err == nil {
 				p := statedir.Paths{Dir: o.StateDir}
-				_ = os.MkdirAll(o.StateDir, 0o700)
-				if err := fsutil.WriteAtomic(p.ClaudeUsage(), b, 0o600); err == nil {
-					_ = os.Remove(p.ClaudeUsageFailed())
+				usageFile, failedFile := p.ClaudeUsageFor(account), p.ClaudeUsageFailedFor(account)
+				_ = os.MkdirAll(filepath.Dir(usageFile), 0o700)
+				if err := fsutil.WriteAtomic(usageFile, b, 0o600); err == nil {
+					_ = os.Remove(failedFile)
 				}
 			}
 		}
