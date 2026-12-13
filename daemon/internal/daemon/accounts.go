@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -382,10 +383,11 @@ func (d *Daemon) AddAccount(ctx context.Context, req *connect.Request[v1.AddAcco
 			if err := os.MkdirAll(d.accountHome(kind, id), 0o700); err != nil {
 				return err
 			}
-			if kind == claude.Kind {
-				if err := d.seedClaudeAccount(id); err != nil {
-					return err
-				}
+			// Seeded now, so a home this host cannot build (on Windows a symlink needs Developer Mode or an elevated
+			// process, and every shared entry is a link) refuses the account here with the reason, instead of failing
+			// its first launch.
+			if err := d.seedAccountHome(kind, id); err != nil {
+				return failedPrecondition("creating the %s home for account %s failed: %v%s", kind, id, err, seedHint())
 			}
 		}
 		if err := tx.PutAccount(acct); err != nil {
@@ -881,7 +883,9 @@ var accountCredentialEnv = map[string][]string{
 
 // applyAccountEnv is accountEnv's best-effort half, for every read path that builds an agent's environment (its
 // session, its cost, its usage): a binding that cannot be made here leaves the CLI on the daemon's own login, and the
-// launch itself refuses instead (planLaunch).
+// launch itself refuses instead (planLaunch). It sets the variables only: the account's shadow home is seeded at its
+// launch and its login (accountEnv, accountLogin), never by a read, so a poll cannot rewrite the home under a CLI that
+// is running or lose a file it just wrote.
 func (d *Daemon) applyAccountEnv(a *v1.Agent, env map[string]string) {
 	if a == nil || a.Account == "" {
 		return
@@ -893,9 +897,6 @@ func (d *Daemon) applyAccountEnv(a *v1.Agent, env map[string]string) {
 		for k, v := range vars {
 			env[k] = v
 		}
-	}
-	if err := d.seedAccountHome(a.Kind, a.Account); err != nil {
-		d.log.Warn("sharing the user's config into an account", "cli", a.Kind, "account", a.Account, "err", err)
 	}
 }
 
@@ -928,7 +929,7 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 		return failedPrecondition("%s account %s is signed out: log it in (`mesh account login %s`)", a.Kind, a.Account, a.Account)
 	}
 	if err := d.seedAccountHome(a.Kind, a.Account); err != nil {
-		return err
+		return fmt.Errorf("%w%s", err, seedHint())
 	}
 	if a.Kind == codex.Kind {
 		// Read after the seed, so the check sees the config the account will run with (a file it wrote over the link,
@@ -952,8 +953,8 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 }
 
 // seedAccountHome shares the user's real home (or config dir) into an added account's: the CLI's sessions, settings,
-// skills and plugins stay the user's, while the login files the account keeps itself are not linked. It is rebuilt on
-// every launch and read, so a new entry in the real home appears and a link the CLI replaced with a plain file is put
+// skills and plugins stay the user's, while the login files the account keeps itself are not linked. It is rebuilt at
+// every launch and login, so a new entry in the real home appears and a link the CLI replaced with a plain file is put
 // back. A missing real dir is not an error: a fresh CLI has nothing to share yet.
 func (d *Daemon) seedAccountHome(kind, id string) error {
 	if id == "" {
@@ -1035,7 +1036,8 @@ func shadowDir(real, dir string, keep ...string) error {
 				linkable = false // a real directory the CLI made: never deleted, the account's own
 			}
 			if linkable {
-				if err := os.Remove(link); err != nil {
+				// Gone already is fine: a launch and a login of one account can seed at the same time.
+				if err := os.Remove(link); err != nil && !os.IsNotExist(err) {
 					return err
 				}
 			}
@@ -1044,10 +1046,26 @@ func shadowDir(real, dir string, keep ...string) error {
 			continue
 		}
 		if err := os.Symlink(want, link); err != nil {
+			// A concurrent seed may have made the same link first: the entry is shared either way. Anything else there
+			// is a failure.
+			if os.IsExist(err) {
+				if target, rerr := os.Readlink(link); rerr == nil && target == want {
+					continue
+				}
+			}
 			return err
 		}
 	}
 	return nil
+}
+
+// seedHint goes after a shadow-home seed error for the one host privilege the sharing needs: on Windows a symlink
+// needs Developer Mode or an elevated process, and every entry an account shares is a link.
+func seedHint() string {
+	if goruntime.GOOS == "windows" {
+		return " (on Windows an account's home is shared with symlinks, which need Developer Mode or an elevated process)"
+	}
+	return ""
 }
 
 // codexKeyringStore says why a Codex account cannot be bound, or "" when it can: a config.toml that sets
@@ -1106,19 +1124,33 @@ func (d *Daemon) seedClaudeAccount(id string) error {
 		}
 		link := filepath.Join(dir, name)
 		want := filepath.Join(real, name)
+		linkable := true
 		if st, err := os.Lstat(link); err == nil {
-			if st.Mode()&os.ModeSymlink != 0 {
+			switch {
+			case st.Mode()&os.ModeSymlink != 0:
 				if target, err := os.Readlink(link); err == nil && target == want {
 					continue
 				}
+			case st.IsDir():
+				linkable = false // a real directory: the account's own, as for every other CLI's shadow home
 			}
-			// A plain file the CLI wrote over a link, or a stale link: the user's own entry wins, as it does today
-			// for every agent sharing one config dir.
-			if err := os.RemoveAll(link); err != nil {
-				return err
+			// A plain file the CLI wrote over a link, or a stale link, goes: the user's own entry wins, as it does
+			// today for every agent sharing one config dir. Gone already is fine: another seed got there first.
+			if linkable {
+				if err := os.Remove(link); err != nil && !os.IsNotExist(err) {
+					return err
+				}
 			}
 		}
+		if !linkable {
+			continue
+		}
 		if err := os.Symlink(want, link); err != nil {
+			if os.IsExist(err) {
+				if target, rerr := os.Readlink(link); rerr == nil && target == want {
+					continue // a concurrent seed made the same link
+				}
+			}
 			return err
 		}
 	}

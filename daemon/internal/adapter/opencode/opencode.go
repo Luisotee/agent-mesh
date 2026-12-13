@@ -157,13 +157,16 @@ func ReadAdoptHint(path string, maxAge time.Duration) (h AdoptHint, ok bool) {
 }
 
 // SessionExists reports whether the OpenCode database at dbPath has a session row for sessionID, in either line's
-// tables. An unreadable database is an error, not a false answer.
+// tables. An unreadable database is an error, not a false answer; a database that is not there has no session.
 func SessionExists(dbPath, sessionID string) (bool, error) {
 	if sessionID == "" {
 		return false, nil
 	}
 	db, err := openDB(dbPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	defer db.Close()
