@@ -318,7 +318,7 @@ public interface ScheduleTargetOrBuilder extends
 
   /**
    * <pre>
-   * The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+   * The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo not in `review.security.skip` it gets a
    * security review. A WORKER schedule only.
    * </pre>
    *

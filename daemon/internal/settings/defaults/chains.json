@@ -65,7 +65,7 @@
   },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role)",
+  "note": "serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
   "plans": {
     "agy": {
       "free": {
@@ -489,6 +489,16 @@
         "opencode:opencode/hy4-flash-free",
         "opencode:opencode/deepseek-v4.1-flash-free",
         "opencode:opencode-go/subq-savant-1.4-free",
+        "opencode",
+        "agy",
+        "claude"
+      ]
+    ],
+    "review.security.chain": [
+      [
+        "claude:opus",
+        "agy:neon",
+        "opencode:opencode-go/muse-ember-1.1-free",
         "opencode",
         "agy",
         "claude"

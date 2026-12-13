@@ -10,7 +10,7 @@
     {
       "name": "agent-mesh",
       "source": "./daemon/share",
-      "description": "agent-mesh's core skills: check-plan, self-review, server-audit, interpret-recording."
+      "description": "agent-mesh's core skills: check-plan, self-review, server-audit, interpret-recording, code-simplification, diagnosing-bugs, verification-before-completion, codebase-design, frontend-ui-engineering, source-driven-development."
     },
     {
       "name": "agent-mesh-root",

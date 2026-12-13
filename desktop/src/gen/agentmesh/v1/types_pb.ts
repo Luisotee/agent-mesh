@@ -609,7 +609,7 @@ export type Agent = Message$1<"agentmesh.v1.Agent"> & {
 
   /**
    * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
-   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo not in `review.security.skip` its
    * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
    *
    * @generated from field: bool security = 55;

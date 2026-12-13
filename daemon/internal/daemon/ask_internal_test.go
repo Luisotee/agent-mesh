@@ -15,7 +15,7 @@ func TestAReviewersDoorbellNamesTheReviewerCard(t *testing.T) {
 	if want := filepath.Join("/share", "protocol", "REVIEWER.md"); !strings.Contains(got, want) {
 		t.Errorf("reviewer pointer %q lacks %q", got, want)
 	}
-	if got := d.protocolPointer(&v1.Agent{Role: v1.AgentRole_AGENT_ROLE_WORKER}); !strings.Contains(got, "PROTOCOL.md") {
+	if got := d.protocolPointer(&v1.Agent{Role: v1.AgentRole_AGENT_ROLE_WORKER}); !strings.Contains(got, "WORKER.md") {
 		t.Errorf("worker pointer %q", got)
 	}
 }

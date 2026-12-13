@@ -25,9 +25,11 @@ const (
 
 // serviceSkills is install.sh's SKILLS, and openCodeCommands its OPENCODE_COMMAND_NAMES.
 var serviceSkills = []string{"delegate", "delegate-review", "check-plan", "self-review", "find-peers", "harvest-peers",
-	"server-audit", "make-concise", "interpret-recording"}
+	"server-audit", "make-concise", "interpret-recording", "code-simplification", "diagnosing-bugs",
+	"verification-before-completion", "codebase-design", "frontend-ui-engineering", "source-driven-development"}
 var openCodeCommands = []string{"delegate", "delegate-review", "check-plan", "self-review", "find-peers", "harvest-peers",
-	"server-audit", "make-concise"}
+	"server-audit", "make-concise", "code-simplification", "diagnosing-bugs",
+	"verification-before-completion", "codebase-design", "frontend-ui-engineering", "source-driven-development"}
 
 // skillPlugin is the Claude Code plugin that ships a skill (install.sh's skill_plugin).
 func skillPlugin(skill string) string {

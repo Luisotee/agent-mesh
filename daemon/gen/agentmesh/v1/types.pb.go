@@ -997,7 +997,7 @@ type Agent struct {
 	// restart keep them. 51 to 53 are taken by the open host-link PRs.
 	LaunchArgs []string `protobuf:"bytes,54,rep,name=launch_args,json=launchArgs,proto3" json:"launch_args,omitempty"`
 	// The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
-	// something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+	// something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo not in `review.security.skip` its
 	// review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
 	Security bool `protobuf:"varint,55,opt,name=security,proto3" json:"security,omitempty"`
 	// The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started

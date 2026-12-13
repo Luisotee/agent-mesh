@@ -144,7 +144,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if n == 0 {
 		// A security-sensitive PR gets its security review before relay step 1: the ordinary reviewers then read the
 		// code its findings already fixed.
-		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) && d.installed("claude") { // with no Claude on the host the security review is skipped (the outcome says "no Claude")
+		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
 			if all, err := r.PRAsks(pr.URL); err == nil {
 				_, sec := securitySplit(all)
 				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
@@ -220,12 +220,6 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			job.reuse = done[0]
 		}
 	}
-	step := fmt.Sprintf("relay step %d", job.step)
-	if pick.Kind == "" && relayKey == "review.relay.security" && len(slot) > 0 && strings.HasPrefix(slot[0], "claude") && d.installed("claude") {
-		// A Claude step of a security-sensitive PR's relay on a host that has Claude: its slot's own fallback (agy) was
-		// passed by too, and nothing else may stand in for it.
-		return nil, d.holdSecurityStep(ctx, actor, pr, top, step, strings.Join(why, "; "), true)
-	}
 	if pick.Kind == "" {
 		// Every entry passed by because its model is held: the step waits in the queue for the hold instead of ending
 		// with no reviewer. A retry of the queue itself (queuedRun) reports the hold instead of queueing again.
@@ -240,9 +234,6 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if af := author.family(); af != "" && pick.Family == af {
 		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `%s` names it, so it is used as a fresh session with its own context", job.step, pick.Family, relayKey))
-	}
-	if relayKey == "review.relay.security" {
-		d.clearSecurityHold(ctx, actor.RunId, pr.URL, step)
 	}
 	job.notes = notes
 	job.pick = &pick
@@ -314,14 +305,14 @@ func answeringPick(a *v1.Ask) reviewerPick {
 }
 
 // relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when its author's worker was
-// started with `--security` and its repo opted in (`review.security.repos`), else `review.relay`. The author is found as
+// started with `--security` and its repo is not in `review.security.skip`, else `review.relay`. The author is found as
 // reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
 func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
 	a := prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && a.Security && d.securityOptedIn(r, a.Repo) {
+	if a != nil && a.Security && d.securityEnabled(r, a.Repo) {
 		return "review.relay.security"
 	}
 	return "review.relay"
@@ -414,8 +405,7 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 			why = append(why, e+" already ran in this step without a report")
 			continue
 		}
-		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
-		// (the fallback a security relay's Claude step has is agy's Hydrogen).
+		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step.
 		if err := d.reserveCheck(r, runID, k, "", model, "", "a relay reviewer in "+top, true); err != nil {
 			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
 			continue

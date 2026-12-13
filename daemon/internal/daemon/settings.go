@@ -602,6 +602,12 @@ var plainTrustedSettings = map[string]bool{
 	"recordings.scratch_model": true,
 }
 
+// rootOnlySettings may be changed by a device (the user) or by a run's lead (a root agent), never by a worker:
+// the lead acts for the user in the run, and a worker must not be able to lift a requirement on its own PR.
+var rootOnlySettings = map[string]bool{
+	"review.security.skip": true, // repos opted out of the security review: a worker that could add its own repo would end the review of its own PR (review_security.go)
+}
+
 // setupExceptionSettings keep the setup agent's old right (it records the user's yes in the chat): the setup root
 // may set these even though another lead would need the trusted tier. `models.training` is also settable by any
 // lead (hostOnly), since the lead sets it when the user tells it to.
@@ -663,6 +669,12 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		return nil
 	}
 	// An agent.
+	if rootOnlySettings[key] {
+		if a.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+			return nil // a run's lead acts for the user; a worker may not lift a requirement on its own PR
+		}
+		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
+	}
 	if keptDeviceOnlySettings[key] {
 		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
 			return nil // the setup agent records the user's yes (setupExceptionSettings)
