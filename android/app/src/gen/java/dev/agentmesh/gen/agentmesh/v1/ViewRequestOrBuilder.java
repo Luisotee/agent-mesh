@@ -105,4 +105,24 @@ public interface ViewRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAgentIdBytes();
+
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); empty asks for the screen as before.
+   * </pre>
+   *
+   * <code>string key = 7 [json_name = "key"];</code>
+   * @return The key.
+   */
+  java.lang.String getKey();
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); empty asks for the screen as before.
+   * </pre>
+   *
+   * <code>string key = 7 [json_name = "key"];</code>
+   * @return The bytes for key.
+   */
+  com.google.protobuf.ByteString
+      getKeyBytes();
 }

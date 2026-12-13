@@ -166,7 +166,7 @@ func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prIn
 		fallback = "The daemon does not use another model for it beyond agy, the fallback of a relay's Claude step, which could not run either"
 	}
 	// A logged-out Claude is fixed by logging in, not by waiting for the window; the question says which.
-	next := "Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; " +
+	next := "Postpone it until Claude's quota returns, or the run's lead lets Claude run past its reserve (`mesh reserve off` for this run), or decide otherwise (" +
 		"or take the repo out of `review.security.repos`, which ends the security requirement for it)."
 	if strings.Contains(why, "not logged in") {
 		next = "Log in to Claude on the host and start the step again, or decide otherwise " +

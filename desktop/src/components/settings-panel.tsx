@@ -43,6 +43,14 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
   // ("Keyboard shortcuts…"); closing it clears it.
   const query = useAppState((s) => s.settingsQuery)
   const setQuery = (q: string) => app.store.setState({ settingsQuery: q })
+  // An agent brought the user to one setting (`mesh open-view --view settings --key …`): scroll its row into
+  // view (and mark it, in the rows below) once it is on the screen the filter shows.
+  const focusKey = useAppState((s) => s.settingsKey)
+  useEffect(() => {
+    if (!focusKey) return
+    const el = document.querySelector(`[data-setting="${focusKey}"]`)
+    el?.scrollIntoView({ block: 'center' })
+  }, [focusKey, settings])
   const [changed, setChanged] = useState(false)
   const [picked, setPicked] = useState('')
   const daemon = useHostState(host, (s) => s.daemon)
@@ -308,8 +316,9 @@ function Description({ text }: { text: string }) {
 
 function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
   const { control, current, draft, setDraft, error, busy, save, commit, reset } = useEdit(host, s)
+  const focused = useAppState((st) => st.settingsKey === s.key)
   return (
-    <div className="group/row grid items-start gap-x-6 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]" data-setting={s.key}>
+    <div className={cn('group/row grid items-start gap-x-6 gap-y-2 px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]', focused && 'bg-accent ring-2 ring-ring ring-inset')} data-setting={s.key}>
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium">{labelOf(s)}</span>
@@ -336,8 +345,9 @@ function SettingRow({ host, setting: s }: { host: HostRuntime; setting: Setting 
 /** A shortcut as a row of a two-column table: the action, and the keys to press for it. */
 function ShortcutRow({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
   const { control, current, draft, setDraft, error, busy, save, commit, reset } = useEdit(host, s)
+  const focused = useAppState((st) => st.settingsKey === s.key)
   return (
-    <div className="group/row flex flex-col gap-1 px-4 py-2" data-setting={s.key} title={s.schema?.summary}>
+    <div className={cn('group/row flex flex-col gap-1 px-4 py-2', focused && 'bg-accent ring-2 ring-ring ring-inset')} data-setting={s.key} title={s.schema?.summary}>
       <div className="grid items-center gap-x-6 gap-y-1.5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="flex min-w-0 flex-col">
           <span className="text-[13px]">{labelOf(s)}{s.isSet && <Badge className="ml-2 border-primary text-primary">changed</Badge>}</span>

@@ -211,6 +211,10 @@ export interface AppState extends WorkspaceState {
   groupGuidance?: { hostId: string; name: string }
   /** What the settings screen is filtered by when it opens (the palette's "Keyboard shortcuts"). */
   settingsQuery: string
+  /** A setting an agent brought the user to (`OpenView` with `--key`): its row is scrolled to and marked while Settings is open. */
+  settingsKey?: string
+  /** An account-login terminal an agent brought the user to (`OpenView --view terminal` naming it): shown in its own dialog, already started on the host. */
+  loginView?: { hostId: string; terminalId: string }
   /** A queued prompt taken back to edit, for its agent's composer to take (and clear). */
   composerFill?: { agentId: string; text: string; /** Images to put back in its strip (a rewound prompt's), by host path. */ images?: string[] }
   /** The tab being dragged (not kept: it only shows the edges a tab can be dropped on). */
@@ -294,7 +298,7 @@ export interface AppModel {
   setSplitDir(dir: SplitDir): void
   /** Takes a tile off the dock until its agent's state changes. */
   dismissTile(hostId: string, agentId: string): void
-  openSettings(open: boolean, query?: string): void
+  openSettings(open: boolean, query?: string, key?: string): void
   openPalette(open: boolean): void
   openFind(open: boolean): void
   /** Folds or unfolds the sidebar; where there is less room (a `phone` or `tablet` layout) it shuts or opens its drawer instead. */
@@ -368,7 +372,7 @@ let draftSeq = 0
 export function offerView(app: AppModel, hostId: string, v: ViewRequest, openViews: boolean): void {
   if (openViews && !typingNow()) return showView(app, hostId, v)
   app.store.setState((s) => ({
-    viewRequests: [...s.viewRequests.filter((r) => !(r.hostId === hostId && r.request.view === v.view && r.request.target === v.target)), { id: ++viewSeq, hostId, request: v }].slice(-3),
+    viewRequests: [...s.viewRequests.filter((r) => !(r.hostId === hostId && r.request.view === v.view && r.request.target === v.target && r.request.key === v.key)), { id: ++viewSeq, hostId, request: v }].slice(-3),
   }))
 }
 
@@ -392,6 +396,9 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
     case 'agent':
     case 'terminal':
       if (s.agents[v.target]) app.selectAgent(hostId, v.target, v.view === 'agent' ? 'chat' : 'terminal')
+      // No agent by that id: a terminal view may name an account-login terminal the host already validated
+      // (its label says login) — bringing the user to that pane is all it asks; starting one stays the device's.
+      else if (v.view === 'terminal') app.store.setState({ loginView: { hostId, terminalId: v.target } })
       return
     case 'messages':
     case 'plan':
@@ -418,7 +425,8 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
     }
     case 'settings':
       app.selectHost(hostId)
-      app.openSettings(true, v.target)
+      // A named key filters to its row and marks it: the user lands on the setting, not a search box.
+      app.openSettings(true, v.key || v.target, v.key || undefined)
   }
 }
 
@@ -605,7 +613,7 @@ export function createAppModel(api: DesktopApi): AppModel {
       set((s) => ({ hostId: id, agentId: undefined, settingsOpen: false, pairOpen: false, watchOpen: false, views: s.hostId && s.agentId ? { ...s.views, [tabKey({ hostId: s.hostId, agentId: s.agentId })]: s.tab } : s.views })),
     selectAgent: (hostId, agentId, tab) =>
       set((s) => (agentId ? { ...activate(s, hostId, agentId, tab), settingsOpen: false, pairOpen: false, watchOpen: false } : { hostId, agentId: undefined, tab: tab ?? 'chat', settingsOpen: false, pairOpen: false, watchOpen: false })),
-    openSettings: (open, query = '') => set({ settingsOpen: open, pairOpen: false, watchOpen: false, settingsQuery: open ? query : '' }),
+    openSettings: (open, query = '', key?: string) => set({ settingsOpen: open, pairOpen: false, watchOpen: false, settingsQuery: open ? query : '', settingsKey: open ? key : undefined }),
     openPalette: (open) => set({ paletteOpen: open }),
     openFind: (findOpen) => set({ findOpen }),
     setSidebarCollapsed: (sidebarCollapsed) => set(store.getState().layout === 'desktop' ? { sidebarCollapsed } : { drawerOpen: !sidebarCollapsed }),

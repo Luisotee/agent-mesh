@@ -304,6 +304,9 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 // named model and its provider group, or every hold of the kind when the model is empty. A device's call: an agent
 // must not lift its own limit.
 func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	kind := strings.ToLower(strings.TrimSpace(m.Kind))
 	if kind == "" {

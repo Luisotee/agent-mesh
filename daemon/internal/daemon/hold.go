@@ -16,16 +16,18 @@ import (
 // HoldPullRequest holds a pull request's merge, or releases it (docs/apps.md, "Autonomy per project": "Hold merge"
 // pauses one PR at any level). The hold is the user's: kept by the PR's URL (`pr_holds`), so it outlives every record
 // of the PR, and set on each record `mesh prs` and the brief read, where the root sees it and never merges a held PR
-// (ORCHESTRATE). A root may hold a PR its own run has, never release one: only the user (a device) releases. Holding a
-// PR the daemon doesn't list is refused: nothing would carry the flag to the root.
+// (ORCHESTRATE). A root may hold a PR its own run has; the run's lead in the trusted tier may also release its own
+// run's hold (the refusal for every other agent names the setting that would allow it and the bring-to-screen
+// move), and a device releases any.
+// Holding a PR the daemon doesn't list is refused: nothing would carry the flag to the root.
 func (d *Daemon) HoldPullRequest(ctx context.Context, req *connect.Request[v1.HoldPullRequestRequest]) (*connect.Response[v1.HoldPullRequestResponse], error) {
 	url := strings.TrimSpace(req.Msg.Url)
 	if url == "" {
 		return nil, invalid("name the pull request (url), as `mesh prs` shows it")
 	}
 	own := runScope(auth.ActorFrom(ctx))
-	if own != "" && req.Msg.Release {
-		return nil, denied("only the user releases a held pull request")
+	if own != "" && req.Msg.Release && !d.isTrustedRoot(ctx) {
+		return nil, denied("only the user, or the run's lead (a free-model lead when `models.training` is `accept_all`), releases a held pull request: bring the user to the pull request (`mesh open-view --view pr --target %s`) instead", url)
 	}
 	out := &v1.HoldPullRequestResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceHoldPullRequestProcedure, out, func(t *store.Tx) error {
@@ -44,6 +46,9 @@ func (d *Daemon) HoldPullRequest(ctx context.Context, req *connect.Request[v1.Ho
 		}
 		if !mine {
 			rows = nil
+			if own != "" && req.Msg.Release {
+				return denied("an agent releases only a held pull request of its own run")
+			}
 		}
 		hold := !req.Msg.Release
 		was, err := t.PRHeld(url)

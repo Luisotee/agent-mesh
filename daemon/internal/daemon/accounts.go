@@ -605,6 +605,10 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 		return nil, err
 	}
 	var agents []*v1.Agent
+	startedBy, startedRun := "", ""
+	if a := auth.ActorFrom(ctx); a != nil {
+		startedBy, startedRun = a.Id, a.RunId
+	}
 	out := &v1.LoginAccountResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceLoginAccountProcedure, out, func(tx *store.Tx) error {
 		if _, err := tx.GetAccount(kind, acct.ID); err != nil {
@@ -612,7 +616,7 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 		}
 		res, err := d.rt.term.API.CreateTerminal(ctx, connect.NewRequest(&termv1.CreateTerminalRequest{
 			Argv: argv, Env: env, Cwd: d.accountDir(kind, acct.ID), Cols: 120, Rows: 40,
-			Labels: map[string]string{"kind": accountLoginKind, "cli": kind, "account": acct.ID}}))
+			Labels: map[string]string{"kind": accountLoginKind, "cli": kind, "account": acct.ID, "started_by": startedBy, "started_run": startedRun}}))
 		if err != nil {
 			return err
 		}
@@ -837,6 +841,9 @@ func (d *Daemon) readAccountKey(kind, id string) (string, error) {
 // SetModelHold sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor) or a limit the user knows
 // about before the CLI reports it.
 func (d *Daemon) SetModelHold(ctx context.Context, req *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	kind := accountKind(m.Kind)
 	if kind == "" {

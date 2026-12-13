@@ -646,6 +646,9 @@ func transcribeOncePrompt(ctx context.Context, t *transcribeTarget, name string,
 // transcribed with this host's own settings, and only an owned host of the home may ask, as for the other knowledge
 // calls.
 func (d *Daemon) TranscribeAudio(ctx context.Context, req *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	if a := auth.ActorFrom(ctx); a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
 		if _, err := d.knowledgeCaller(ctx, d.store.Read(ctx), false); err != nil {
 			return nil, err

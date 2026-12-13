@@ -86,4 +86,24 @@ public interface OpenViewRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunIdBytes();
+
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @return The key.
+   */
+  java.lang.String getKey();
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @return The bytes for key.
+   */
+  com.google.protobuf.ByteString
+      getKeyBytes();
 }

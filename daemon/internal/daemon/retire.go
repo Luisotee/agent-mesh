@@ -645,6 +645,12 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 // StopRun retires every agent of a run and closes it. A clean worktree is removed, and its branch with it unless
 // the branch moved past where it started or was pushed; a worktree with uncommitted changes stays, with its branch.
 func (d *Daemon) StopRun(ctx context.Context, req *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) && req.Msg.RunId != a.RunId {
+		return nil, denied("an agent stops only its own run")
+	}
 	res, _, err := d.stopRun(ctx, req, false)
 	return res, err
 }

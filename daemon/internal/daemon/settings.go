@@ -16,6 +16,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -247,9 +248,6 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
-	if err := d.refuseFreeSetupAcceptAll(ctx, l.Key, v); err != nil {
-		return nil, err
-	}
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
 	}
@@ -286,6 +284,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return nil
 	})
 	if err == nil {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
+			d.tellSettingChange(ctx, l.Key, false)
+		}
 		// Only a committed change restarts the daemon; a failed write leaves the stored value as it was.
 		d.restartForSetting(l, changed, replayed)
 		if l.Key == "defaults.follow" {
@@ -544,6 +545,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		return nil
 	})
 	if err == nil {
+		if changed && (sensitiveLeadSettings[l.Key] || plainTrustedSettings[l.Key] || l.Key == "models.training") {
+			d.tellSettingChange(ctx, l.Key, true)
+		}
 		d.restartForSetting(l, changed, replayed)
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
@@ -556,93 +560,142 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	return connect.NewResponse(out), err
 }
 
-// hostOnlySettings may be changed only by the host's own device: each guards the host against a paired device (a
-// device could otherwise turn the guard off itself), and an agent has no business changing it either.
-var hostOnlySettings = map[string]bool{
+// keptDeviceOnlySettings stay device-only for every agent: each steers the user's audio, secrets or traffic to
+// another place, so an agent that could set one could send what the user trusts to a server of its own. An agent
+// that needs one changed brings the user to the exact setting (`mesh open-view --view settings --key <key>`) instead.
+// `knowledge.home` keeps its setup-agent exception (the setup root records the user's yes in the chat).
+var keptDeviceOnlySettings = map[string]bool{
+	"transcribe.provider":   true, // where the user's audio and the transcription key go (transcribe.go)
+	"transcribe.url":        true,
+	"transcribe.key_secret": true,
+	"knowledge.home":        true, // which host keeps the knowledge store: pointing it at another host gives that host every secret
+	"relay.hosted":          true, // where this host's apps connect from, and over which relay (below)
+	"relay.url":             true,
+	"relay.tcp":             true,
+}
+
+// sensitiveLeadSettings an agent may change only as the run's lead in the trusted tier (a paid model, or a free
+// one when `models.training` is `accept_all`; `models.training` itself any lead may set, below): each decides
+// what agents may do to the user's screen, machine, store or secrets. A paired device is still refused the
+// host-only ones (editor.command, push.allow_private_endpoints); a change an agent makes is announced to the
+// user (tellSettingChange).
+var sensitiveLeadSettings = map[string]bool{
+	"app.open_views":               true, // whether an agent's OpenView may switch the user's view by itself (view.go)
+	"secrets.run_timeout":          true, // how long a program with a secret may run
+	"secrets.agent_ssh_sock":       true, // whether an agent not told the user's secrets keeps the user's own ssh agent
+	"models.training":              true, // whether free models may be told of the store and use stored secrets (`accept_all`)
+	"knowledge.leases":             true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
+	"preferences.file":             true, // the older preferences file, an import source for the guidance's `all` scope now
+	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go)
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
-	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go): an agent that could set it could pick what runs on the user's click
-	// Where this host's apps connect from, and over which relay: a paired device that could point it elsewhere would
-	// steer the user's traffic (and the relay tokens with it) to a relay of its own, and one could take the host off
-	// the relay the user chose.
-	"relay.hosted": true,
-	"relay.url":    true,
-	"relay.tcp":    true,
 }
 
-// agentBarredSettings may be changed by a device (the user) but never by an agent: each decides what an agent may do to the
-// user's screen or machine, so an agent that could set it would grant itself the right.
-var agentBarredSettings = map[string]bool{
-	"app.open_views":           true, // whether an agent's OpenView may switch the user's view by itself (view.go)
-	"secrets.run_timeout":      true, // how long a program with a secret may run: an agent that could raise it would hold the secret in a child for as long as it likes
-	"secrets.agent_ssh_sock":   true, // whether an agent that is not told the user's secrets keeps the user's own ssh agent
-	"transcribe.provider":      true, // where the user's audio and the transcription key go (transcribe.go): an agent that could set these could send a secret to a server of its own
-	"transcribe.url":           true,
-	"transcribe.key_secret":    true,
-	"recordings.pick_model":    true, // which model reads a recording's private text to pick its project (recording_pick.go)
-	"recordings.project":       true, // where a recording's private transcript is opened: an agent that could set it could steer every later one
-	"recordings.kind":          true, // which CLI (and so which model, possibly a free one) reads the whole transcript
-	"recordings.scratch_model": true, // which model reads the whole transcript in the scratch project
+// plainTrustedSettings an agent may change as the run's lead in the trusted tier (the gate below asks
+// isTrustedAgent, but a worker has no SetSetting in the registry, so in effect only a root reaches it): which
+// model/CLI reads a recording and where it is opened. A free-model value is not refused here: the separate
+// recordings work keeps recordings away from training models with its own user setting, and this lift just
+// follows it.
+var plainTrustedSettings = map[string]bool{
+	"recordings.pick_model":    true,
+	"recordings.project":       true,
+	"recordings.kind":          true,
+	"recordings.scratch_model": true,
 }
 
-// userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
-// another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
-var userOnlySettings = map[string]bool{
-	"models.training":  true, // whether free models may be told of the store and use stored secrets (`accept_all`): an agent must not widen its own exposure, least of all a free-model root the user never asked
-	"knowledge.leases": true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
-	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
-	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
+// setupExceptionSettings keep the setup agent's old right (it records the user's yes in the chat): the setup root
+// may set these even though another lead would need the trusted tier. `models.training` is also settable by any
+// lead (hostOnly), since the lead sets it when the user tells it to.
+var setupExceptionSettings = map[string]bool{
+	"models.training":  true,
+	"knowledge.leases": true,
+	"knowledge.home":   true,
+	"preferences.file": true,
 }
 
-// refuseFreeSetupAcceptAll refuses `models.training` `accept_all` from the setup agent when that agent itself
-// runs on a free model: recording the user's yes is the setup root's job, but a free-model setup root must not
-// widen its own exposure (it would then be told of the store and may use stored secrets through agent-mesh).
-// The user sets `accept_all` from an app or the CLI as a device, or setup runs again on a paid model; `accept`
-// and every other value, and a device caller, are unaffected.
-func (d *Daemon) refuseFreeSetupAcceptAll(ctx context.Context, key string, v any) error {
-	if key != "models.training" {
-		return nil
-	}
-	s, ok := v.(string)
-	if !ok || s != "accept_all" {
-		return nil
-	}
+// hostOnlySettings may be changed by a device only from the host itself (never a paired device): each guards the
+// host against a paired device (a device could otherwise turn the guard off itself). editor.command and
+// push.allow_private_endpoints are also in sensitiveLeadSettings, which admits the host's trusted-tier lead; the
+// relay keys stay device-only (keptDeviceOnlySettings).
+var hostOnlySettings = map[string]bool{
+	"push.allow_private_endpoints": true,
+	"editor.command":               true,
+	"relay.hosted":                 true,
+	"relay.url":                    true,
+	"relay.tcp":                    true,
+}
+
+// tellSettingChange announces an agent's change to a lifted setting, so lifting the gate never makes it silent:
+// the SettingChanged event fires for every client, and this for_user notice is what the user is told.
+func (d *Daemon) tellSettingChange(ctx context.Context, key string, reset bool) {
 	a := auth.ActorFrom(ctx)
-	if a == nil || !IsAgent(a.Class) || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
-		return nil
+	if a == nil || !IsAgent(a.Class) || d.push == nil {
+		return
 	}
-	if d.store == nil {
-		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
+	runID := a.RunId
+	if _, err := d.store.Read(ctx).GetRun(runID); err != nil {
+		runID = ""
 	}
-	r := d.store.Read(ctx)
-	if !d.isSetupRun(r, a.RunId) {
-		return nil
+	what := "set"
+	if reset {
+		what = "reset to its default"
 	}
-	ag, err := r.GetAgent(a.Id)
-	if err != nil || d.freeModel(ag.Kind, ag.Model) {
-		return denied("models.training accept_all may not be set by a setup agent on a free model (it would widen that agent's own access to the knowledge store and stored secrets): set it as a device from an app or the CLI, or run setup again on a paid model")
-	}
-	return nil
+	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
+		Kind: notice.Notify, Title: a.Name + " " + what + " a setting you may want to check",
+		Body:    key + " was " + what + " by " + a.Name + " at your agent's request on this host; open Settings to review it",
+		Tab:     notice.TabOverview,
+		ForUser: true, Tag: "setting:" + key})
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
-	if userOnlySettings[key] {
-		a := auth.ActorFrom(ctx)
-		// The setup agent sets these on the user's yes in the chat.
-		ok := a != nil && (!IsAgent(a.Class) || (a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)))
-		if !ok {
-			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent", key)
-		}
+	a := auth.ActorFrom(ctx)
+	if a == nil {
+		return denied("%s may be changed only by the user, from an app or the CLI as a device", key)
 	}
-	if agentBarredSettings[key] {
-		if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {
-			return denied("%s may be changed only by the user, from an app or the CLI as a device", key)
+	if !IsAgent(a.Class) {
+		// A device: the relay keys (and the other host-only ones) still come only from the host itself, never a
+		// paired device; every other lifted setting is the user's to set from any of their devices.
+		if hostOnlySettings[key] && a.Id != localDeviceID {
+			if keptDeviceOnlySettings[key] {
+				return denied("%s may be changed only from the host itself, in the app or CLI on this host", key)
+			}
+			return denied("%s may be changed only from the host itself (a paired device may not turn this guard off)", key)
 		}
-	}
-	if !hostOnlySettings[key] {
 		return nil
 	}
-	if a := auth.ActorFrom(ctx); a == nil || a.Id != localDeviceID {
-		return denied("%s may be changed only from the host itself", key)
+	// An agent.
+	if keptDeviceOnlySettings[key] {
+		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+			return nil // the setup agent records the user's yes (setupExceptionSettings)
+		}
+		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
+	}
+	if key == "models.training" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+		// Any lead of the user's own run may set it (announced, like the other lifted settings): the user's own
+		// lead sets `accept_all` when the user tells it to, which is what then admits a free-model lead to the
+		// tier. A bridge root, an agent of a guest run this host does not own, and an agent of a recording run
+		// may not: they are not the user's own agent, and `accept_all` is the switch that widens the tier.
+		r := d.store.Read(ctx)
+		if ag, err := r.GetAgent(a.Id); err == nil && ag != nil {
+			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) {
+				return denied("%s may be changed by an agent only by the lead of the user's own run: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+			}
+			return nil
+		}
+	}
+	if sensitiveLeadSettings[key] {
+		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+			return nil
+		}
+		if d.isTrustedRoot(ctx) {
+			return nil
+		}
+		return denied("%s may be changed by an agent only from the run's lead (a free-model lead qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+	}
+	if plainTrustedSettings[key] {
+		if d.isTrustedAgent(ctx) {
+			return nil
+		}
+		return denied("%s may be changed by an agent only by the run's lead in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
 	return nil
 }

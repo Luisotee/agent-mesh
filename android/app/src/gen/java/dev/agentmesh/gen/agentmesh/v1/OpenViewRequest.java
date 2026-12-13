@@ -18,6 +18,7 @@ public  final class OpenViewRequest extends
     view_ = "";
     target_ = "";
     runId_ = "";
+    key_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -280,6 +281,73 @@ public  final class OpenViewRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     runId_ = value.toStringUtf8();
+
+  }
+
+  public static final int KEY_FIELD_NUMBER = 5;
+  private java.lang.String key_;
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @return The key.
+   */
+  @java.lang.Override
+  public java.lang.String getKey() {
+    return key_;
+  }
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @return The bytes for key.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKeyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(key_);
+  }
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @param value The key to set.
+   */
+  private void setKey(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    key_ = value;
+  }
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   */
+  private void clearKey() {
+
+    key_ = getDefaultInstance().getKey();
+  }
+  /**
+   * <pre>
+   * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+   * </pre>
+   *
+   * <code>string key = 5 [json_name = "key"];</code>
+   * @param value The bytes for key to set.
+   */
+  private void setKeyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    key_ = value.toStringUtf8();
 
   }
 
@@ -649,6 +717,75 @@ public  final class OpenViewRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+     * </pre>
+     *
+     * <code>string key = 5 [json_name = "key"];</code>
+     * @return The key.
+     */
+    @java.lang.Override
+    public java.lang.String getKey() {
+      return instance.getKey();
+    }
+    /**
+     * <pre>
+     * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+     * </pre>
+     *
+     * <code>string key = 5 [json_name = "key"];</code>
+     * @return The bytes for key.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKeyBytes() {
+      return instance.getKeyBytes();
+    }
+    /**
+     * <pre>
+     * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+     * </pre>
+     *
+     * <code>string key = 5 [json_name = "key"];</code>
+     * @param value The key to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKey(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKey(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+     * </pre>
+     *
+     * <code>string key = 5 [json_name = "key"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKey() {
+      copyOnWrite();
+      instance.clearKey();
+      return this;
+    }
+    /**
+     * <pre>
+     * For "settings": the full setting key to highlight (e.g. `recordings.kind`); the app opens Settings at it.
+     * </pre>
+     *
+     * <code>string key = 5 [json_name = "key"];</code>
+     * @param value The bytes for key to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKeyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OpenViewRequest)
   }
   @java.lang.Override
@@ -670,10 +807,11 @@ public  final class OpenViewRequest extends
             "view_",
             "target_",
             "runId_",
+            "key_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

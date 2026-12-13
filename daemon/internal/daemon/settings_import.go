@@ -16,6 +16,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -127,8 +128,43 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 	return out, nil
 }
 
+// checkImportPath confines an agent's --from to the file meshd was started with or a folder of its own run
+// (the run's folder, its worktree, its own agent and temp folders): a device may import from anywhere, as before.
+func (d *Daemon) checkImportPath(ctx context.Context, path string) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	file := resolvedPath(expandHome(path))
+	if d.cfg.PolicyFile != "" && file == resolvedPath(expandHome(d.cfg.PolicyFile)) {
+		return nil
+	}
+	dirs := []string{d.paths.Agent(a.Id), d.paths.AgentTemp(a.Id)}
+	runID := a.RunId
+	if ag, err := d.store.Read(ctx).GetAgent(a.Id); err == nil && ag != nil {
+		if ag.Worktree != "" {
+			dirs = append(dirs, ag.Worktree)
+		}
+		if runID == "" {
+			runID = ag.RunId
+		}
+	}
+	if runID != "" {
+		dirs = append(dirs, d.paths.RunDir(runID))
+	}
+	for _, dir := range dirs {
+		if within(file, resolvedPath(expandHome(dir))) {
+			return nil
+		}
+	}
+	return denied("an agent imports a policy file only from its own run's folders or the file meshd was started with: bring the user to the exact setting in the app (`mesh open-view --view settings`) instead")
+}
+
 // ImportSettings carries a policy file over, on demand.
 func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	path := m.From
 	if path == "" {
@@ -136,6 +172,9 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 	}
 	if path == "" {
 		return nil, invalid("no policy file: meshd was started without --policy-file, so give --from <file>")
+	}
+	if err := d.checkImportPath(ctx, path); err != nil {
+		return nil, err
 	}
 	out := &v1.ImportSettingsResponse{}
 	// What reads and applies the file. A write runs it only after d.write has looked for the mutation, so a retry
@@ -149,11 +188,8 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 		if err != nil {
 			return invalid("%s is not a policy file: %v", path, err)
 		}
-		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string, value any) error {
-			if err := d.hostOnly(ctx, key); err != nil {
-				return err
-			}
-			return d.refuseFreeSetupAcceptAll(ctx, key, value)
+		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string, _ any) error {
+			return d.hostOnly(ctx, key)
 		})
 		if err != nil {
 			return err
@@ -166,10 +202,11 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 		return nil
 	}
 	var err error
+	var replayed bool
 	if m.DryRun {
 		err = d.store.Snapshot(ctx, func(r store.Reader) error { return apply(r, nil) })
 	} else {
-		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceImportSettingsProcedure, out, func(t *store.Tx) error {
+		replayed, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceImportSettingsProcedure, out, func(t *store.Tx) error {
 			return apply(t.Reader, t)
 		})
 	}
@@ -178,6 +215,15 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 	}
 	if !m.DryRun {
 		d.syncRulesBlocks(ctx) // an older install's private block may still need removing
+		// An agent's import must not change a lifted setting silently: announce every sensitive, trusted-tier
+		// or `models.training` key it actually changed, as SetSetting does for a single change.
+		if !replayed {
+			for _, imp := range out.GetImported() {
+				if key := imp.GetKey(); sensitiveLeadSettings[key] || plainTrustedSettings[key] || key == "models.training" {
+					d.tellSettingChange(ctx, key, false)
+				}
+			}
+		}
 	}
 	return connect.NewResponse(out), nil
 }
