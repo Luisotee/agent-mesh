@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -262,15 +263,19 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 				return err
 			}
 		}
+		// An unreadable stored value must not block the set that would repair it: log it and go on with no
+		// before-value (and no drift note, whose gained models would be wrong), as `Setting` does.
 		beforeSetting, berr := d.readSetting(t.Reader, l)
+		beforeOK := true
 		if berr != nil {
-			return berr
+			d.log.Warn("stored setting is invalid; setting it anew", "key", l.Key, "err", berr)
+			beforeOK = false
 		}
 		out.Setting, changed, err = d.changeSetting(t, l, v, false)
 		if err != nil {
 			return err
 		}
-		if changed {
+		if changed && beforeOK {
 			out.Note = d.chainDriftNote(t.Reader, l, settingValueOf(beforeSetting), settingValueOf(out.Setting))
 		}
 		if l.Key == "mode" || l.Key == "mode.projects" {
@@ -497,7 +502,15 @@ func (d *Daemon) chainDriftNote(r store.Reader, l settings.Leaf, before, after a
 	if len(segments) == 0 {
 		return ""
 	}
-	return strings.Join(segments, "; ") + " — consider adding it there too if it belongs in those chains"
+	// A whole-chain set can gain many models at once; the note names the first few and counts the rest, so
+	// `mesh set` output stays readable.
+	const maxDriftSegments = 3
+	extra := ""
+	if len(segments) > maxDriftSegments {
+		extra = fmt.Sprintf("; and %d more gained model(s) not named here", len(segments)-maxDriftSegments)
+		segments = segments[:maxDriftSegments]
+	}
+	return strings.Join(segments, "; ") + extra + " — consider adding it there too if it belongs in those chains"
 }
 
 // ResetSetting puts a setting back to its default.

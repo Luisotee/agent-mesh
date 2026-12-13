@@ -770,11 +770,15 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 		spawn.Repo = repo
 	}
 	var res *connect.Response[v1.SpawnAgentResponse]
-	models := d.recordingModels(ctx, r, at, kind)
+	models, keptOut := d.recordingModels(ctx, r, at, kind)
 	if len(models) == 0 {
-		// `recordings.no_training_models` kept every candidate out: say so rather than falling through to a
-		// nil response or opening the recording on a model that may train.
-		err = invalid("no model may interpret this recording: every candidate may train on or keep prompts (`recordings.no_training_models`); turn it off or allow a model that does not train")
+		// `recordings.no_training_models` kept every candidate out: say so (naming the models kept out)
+		// rather than falling through to a nil response or opening the recording on a model that may train.
+		msg := "no model may interpret this recording: every candidate may train on or keep prompts (`recordings.no_training_models`); turn it off or allow a model that does not train"
+		if len(keptOut) > 0 {
+			msg += "; kept out: " + strings.Join(keptOut, "; ")
+		}
+		err = invalid("%s", msg)
 	}
 	for _, c := range models {
 		try := proto.Clone(spawn).(*v1.SpawnAgentRequest)
@@ -801,20 +805,22 @@ type recordingSpawn struct{ kind, model, tier string }
 
 // recordingTierSpawns is the models of one tier chain (`tiers.<kind>.<tier>.model`) as spawns, best first, with
 // the acceptance filters and the OpenCode Go allow-list applied and a model that may train dropped when
-// `recordings.no_training_models` is on (its reason logged). A tier spawn cannot be used for that setting: the
-// spawn would pick inside SpawnAgent by `models.training`, which the setting outranks for a transcript, so the
-// interpreting agent's tiers are named model by model here instead.
-func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) []recordingSpawn {
+// `recordings.no_training_models` is on (its reason logged and returned, as `recordingChain` keeps its skipped
+// reasons, so the caller can tell the user why a candidate is gone). A tier spawn cannot be used for that
+// setting: the spawn would pick inside SpawnAgent by `models.training`, which the setting outranks for a
+// transcript, so the interpreting agent's tiers are named model by model here instead.
+func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) ([]recordingSpawn, []string) {
 	chain, err := d.settingStrings(r, "tiers."+kind+"."+tier+".model")
 	if err != nil {
 		d.log.Warn("recording: a tier chain could not be read", "kind", kind, "tier", tier, "err", err)
-		return nil
+		return nil, nil
 	}
 	chain = d.expandChain(kind, chain)
 	chain, _ = d.filterChain(r, kind, chain)
 	chain = d.allowGoChain(r, chain)
 	seen := map[string]bool{}
 	var out []recordingSpawn
+	var keptOut []string
 	for _, m := range chain {
 		if m == "" || seen[m] {
 			continue
@@ -822,11 +828,12 @@ func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) []record
 		seen[m] = true
 		if d.recordingTrainsModel(r, kind, m) {
 			d.log.Warn("recording: a model is kept out of the interpreting agent", "model", recordingTrainsWhy(m))
+			keptOut = append(keptOut, recordingTrainsWhy(m))
 			continue
 		}
 		out = append(out, recordingSpawn{kind: kind, model: m})
 	}
-	return out
+	return out, keptOut
 }
 
 // recordingModels is the ways to start the agent of a recording, best first; the first that starts is used. In a
@@ -839,12 +846,33 @@ func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) []record
 // which a CLI with no tier set up still has. With `recordings.no_training_models` on, every tier above is named
 // model by model (recordingTierSpawns, a model that may train kept out, the next model tried) and a CLI's own
 // default model is not offered, since it can't be told from a training one; when nothing is left the caller
-// reports it rather than opening the recording on a training model.
-func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
+// reports it (with the models kept out and why) rather than opening the recording on a training model. The
+// second return is those kept-out reasons, in order and without repeats.
+func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) ([]recordingSpawn, []string) {
 	noTraining := d.recordingNoTraining(r)
 	var tiers []recordingSpawn
+	var keptOut []string
+	addKeptOut := func(reasons []string) {
+		for _, w := range reasons {
+			found := false
+			for _, e := range keptOut {
+				if e == w {
+					found = true
+					break
+				}
+			}
+			if !found {
+				keptOut = append(keptOut, w)
+			}
+		}
+	}
+	tierSpawns := func(k, tier string) []recordingSpawn {
+		out, reasons := d.recordingTierSpawns(r, k, tier)
+		addKeptOut(reasons)
+		return out
+	}
 	if noTraining {
-		tiers = d.recordingTierSpawns(r, kind, "mid")
+		tiers = tierSpawns(kind, "mid")
 	} else {
 		tiers = []recordingSpawn{{kind: kind, tier: "mid"}}
 		// The CLI's own default model is the last resort of a CLI with no tier set up. On OpenCode with
@@ -860,23 +888,24 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 				continue
 			}
 			if noTraining {
-				tiers = append(tiers, d.recordingTierSpawns(r, k, "mid")...)
+				tiers = append(tiers, tierSpawns(k, "mid")...)
 			} else {
 				tiers = append(tiers, recordingSpawn{kind: k, tier: "mid"})
 			}
 		}
-		return tiers
+		return tiers, keptOut
 	}
 	setting, _ := d.settingString(r, "recordings.scratch_model")
 	setting = strings.TrimSpace(setting)
 	var out []recordingSpawn
 	switch {
 	case setting == "mid":
-		return tiers
+		return tiers, keptOut
 	case setting != "" && setting != "auto":
 		if k, m := splitSlot(setting); k != "" && m != "" {
 			if d.recordingTrainsModel(r, k, m) {
 				d.log.Warn("recording: a model is kept out of the interpreting agent", "model", recordingTrainsWhy(m))
+				addKeptOut([]string{recordingTrainsWhy(m)})
 			} else {
 				out = append(out, recordingSpawn{kind: k, model: m})
 			}
@@ -892,9 +921,9 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 		}
 	}
 	if noTraining {
-		return append(append(out, d.recordingTierSpawns(r, kind, "light")...), tiers...)
+		return append(append(out, tierSpawns(kind, "light")...), tiers...), keptOut
 	}
-	return append(append(out, recordingSpawn{kind: kind, tier: "light"}), tiers...)
+	return append(append(out, recordingSpawn{kind: kind, tier: "light"}), tiers...), keptOut
 }
 
 // recordingPrompt is the agent's first message: where to read the transcript and where it was opened and why, so it
