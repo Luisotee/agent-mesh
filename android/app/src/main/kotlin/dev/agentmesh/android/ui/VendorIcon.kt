@@ -12,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.withSave
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +55,31 @@ private val MARK_KEY = mapOf(
     Vendor.MiniMax to "minimax", Vendor.Xiaomi to "xiaomi", Vendor.Xai to "xai", Vendor.Tencent to "tencent",
     Vendor.Meituan to "meituan", Vendor.Nvidia to "nvidia", Vendor.Stepfun to "stepfun",
 )
+
+/** The flask of the desktop's lucide `flask-conical` (24x24, stroked), parsed once: material-icons-core has no science/flask icon. */
+private val FLASK_PATH: Path by lazy {
+    PathParser().parsePathString(
+        "M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 " +
+            "M6.453 15h11.094 M8.5 2h7",
+    ).toPath()
+}
+
+/**
+ * The small flask marking an agent running in a Claude A/B experiment (`atis`): drawn where the desktop draws lucide's
+ * `FlaskConical` — on an agent's card and on the composer's model chip, only when the agent has a value. The full
+ * `atis <value>` text stays in the details view; [contentDescription] carries it for a screen reader (the desktop's tooltip words).
+ */
+@Composable
+fun ExperimentIcon(contentDescription: String, size: Dp = 14.dp, modifier: Modifier = Modifier) {
+    val needs = stateColors.needs
+    Canvas(modifier.size(size).semantics { this.contentDescription = contentDescription }) {
+        val k = this.size.minDimension / 24f
+        drawContext.canvas.withSave {
+            drawContext.canvas.scale(k, k)
+            drawPath(FLASK_PATH, needs, style = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
 
 /** The marks' paths, parsed once: they are 24x24 and stay in that box until drawn. */
 private val PATHS: Map<String, Path> by lazy { VENDOR_MARKS.mapValues { (_, d) -> PathParser().parsePathString(d).toPath() } }

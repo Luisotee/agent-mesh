@@ -104,6 +104,7 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, account: S
                 text, Modifier.testTag("runs-on"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (pending.isNotEmpty()) stateColors.needs else MaterialTheme.colorScheme.onSurface,
             )
+            if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
         }
     }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }

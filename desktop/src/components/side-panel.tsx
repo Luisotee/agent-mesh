@@ -92,6 +92,7 @@ function Details({ host, agent }: { host: HostRuntime; agent: Agent }) {
     ['Branch', agent.branch, true],
     ['Worktree', agent.worktree, true],
     ['Session', agent.sessionId, true],
+    ['Experiment', agent.atis ? `atis ${agent.atis}` : '', true],
     ['Agent id', agent.id, true],
     ['Run id', agent.runId, true],
   ]
