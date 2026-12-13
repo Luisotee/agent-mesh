@@ -121,18 +121,6 @@ func (d *Daemon) requireTrustedRoot(ctx context.Context) error {
 	return denied("only the run's lead on a paid model may do this for you (a device may): free-model and other agents are refused, so bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting), never ask them to run a command in their own terminal")
 }
 
-// requireTrustedAgent is requireTrustedRoot for calls a paid worker may also make (plain settings lifts).
-func (d *Daemon) requireTrustedAgent(ctx context.Context) error {
-	a := auth.ActorFrom(ctx)
-	if a == nil || !IsAgent(a.Class) {
-		return nil
-	}
-	if d.isPaidAgent(ctx) {
-		return nil
-	}
-	return denied("only an agent on a paid model may do this (a device may): free-model agents are refused, so bring the user to the screen instead (`mesh open-view --view …`, with `--key …` for a setting)")
-}
-
 func notFound(format string, args ...any) error {
 	return connect.NewError(connect.CodeNotFound, fmt.Errorf(format, args...))
 }
