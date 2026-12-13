@@ -12,7 +12,7 @@ public interface OpenTerminalRequestOrBuilder extends
 
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -21,7 +21,7 @@ public interface OpenTerminalRequestOrBuilder extends
   java.lang.String getAgent();
   /**
    * <pre>
-   * The agent whose terminal to open. Exactly one of `agent` and `shell`.
+   * The agent whose terminal to open. Exactly one of `agent`, `shell` and `login`.
    * </pre>
    *
    * <code>string agent = 1 [json_name = "agent"];</code>
@@ -59,4 +59,26 @@ public interface OpenTerminalRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getShellBytes();
+
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @return The login.
+   */
+  java.lang.String getLogin();
+  /**
+   * <pre>
+   * A login terminal's id (`LoginAccountResponse.terminal_id`): a ticket for `/v1/login/&lt;id&gt;`. It shows an account's
+   * sign-in, a URL, a device code or a key prompt, so it is a device's with the terminal.input right only.
+   * </pre>
+   *
+   * <code>string login = 4 [json_name = "login"];</code>
+   * @return The bytes for login.
+   */
+  com.google.protobuf.ByteString
+      getLoginBytes();
 }

@@ -46,6 +46,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.DraftChoice
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
+import dev.agentmesh.android.derive.accountName
 import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.dictationDefault
@@ -91,6 +92,8 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     val tier = defaultTier(if (spec.role == DraftRole.Worker) AgentRole.AGENT_ROLE_WORKER else AgentRole.AGENT_ROLE_ROOT, tiers)
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
+    // The account the new agent runs on: "" is the CLI's own login, and a CLI with one account never shows the choice.
+    var account by remember { mutableStateOf("") }
     var base by remember { mutableStateOf("") }
     var launch by remember { mutableStateOf<List<String>?>(null) }
     // The language the user dictates in for this chat; empty follows the run's (a worker's) or the host's default, and is stored with the agent at the start.
@@ -125,7 +128,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         error = ""
         scope.launch {
             try {
-                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language, host)
+                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language, host, account)
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { "The agent started, but its first message was not sent: $it" })
             } catch (e: CancellationException) {
@@ -151,7 +154,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 )
                 // The CLI, model and effort are one chip that opens the two-page sheet; a plain agent's CLI is fixed.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DraftModelChip(kind, model, effort) { picking = true }
+                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account)) { picking = true }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
@@ -174,11 +177,13 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     }
     if (picking) ModelSheet(
         title = "Model", note = "", kinds = if (spec.role == DraftRole.Agent) listOf(kind) else kinds, kind = kind, model = model, effort = effort, draft = true,
+        accounts = state.accounts, account = account,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
         enabled = true, error = "", offline = false, unavailable = unavailable,
-        // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its launch options) goes.
-        onModel = { k, m -> if (k != kind) { kind = k; effort = ""; launch = null }; model = m; picking = false },
+        // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
+        onModel = { k, m -> if (k != kind) { kind = k; effort = ""; account = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },
+        onAccount = { a -> account = a; picking = false },
         onDismiss = { picking = false },
     )
     if (options) LaunchOptionsSheet(

@@ -83,13 +83,13 @@ fun termSentence(s: TermState): String = when (s) {
  * It attaches while this tab shows and lets go when it doesn't.
  */
 @Composable
-fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier, shell: Boolean = false, phoneSized: Boolean = false) {
+fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier, shell: Boolean = false, phoneSized: Boolean = false, login: Boolean = false) {
     val scope = rememberCoroutineScope()
     val host by runtime.state.collectAsStateWithLifecycleCompat()
     val canType = !isReadOnlyDevice(host)
     // A shell is there to type in: it opens with the keyboard on (the soft keyboard and the key row). An agent's terminal opens to be
     // looked at, as before (the host answers the program's queries while nobody types); the Keyboard chip turns typing on, Hide off.
-    var keyboard by rememberSaveable(agentId) { mutableStateOf(canType && shell) }
+    var keyboard by rememberSaveable(agentId) { mutableStateOf(canType && (shell || login)) }
     val typingOn = canType && keyboard
     val screen = remember(agentId) { TermScreen() }
     // A terminal the phone sizes (a shell it opened) is attached at the size of this view, and told when it changes.
@@ -97,7 +97,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
     // Another client when the keyboard flips: the input right is asked for with the ticket, so the stream is opened again.
     val client = remember(agentId, typingOn) {
         TermClient(
-            scope, agentId, { runtime.awaitApi() }, screen, hostReady = { runtime.state.value.conn is ConnState.Ready }, input = typingOn, shell = shell,
+            scope, agentId, { runtime.awaitApi() }, screen, hostReady = { runtime.state.value.conn is ConnState.Ready }, input = typingOn, shell = shell, login = login,
             size = if (phoneSized) ({ viewport }) else null, answerQueries = phoneSized,
         )
     }

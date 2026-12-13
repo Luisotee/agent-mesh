@@ -76,6 +76,8 @@ class TermClient(
     private val input: Boolean = false,
     /** [agentId] is a project shell's id (`ListShells`), not an agent's: its stream is another ticket. */
     private val shell: Boolean = false,
+    /** [agentId] is an account login terminal's id (`LoginAccount`): its stream is another ticket again. */
+    private val login: Boolean = false,
     /**
      * The size of this device's view in columns and rows, for a terminal the phone itself sized (a shell it opened), or null
      * (an agent's terminal, or a shell of the desktop's): the attach then carries size 0 and never a resize, so the phone never
@@ -206,7 +208,7 @@ class TermClient(
         val client = api()
         if (_state.value == TermState.WaitingForHost) _state.value = TermState.Attaching
         _typing.value = false
-        val path = if (shell) client.openShellTerminal(agentId, input) else client.openTerminal(agentId, input)
+        val path = if (login) client.openLoginTerminal(agentId, input) else if (shell) client.openShellTerminal(agentId, input) else client.openTerminal(agentId, input)
         val sock = client.connectTerminal(path)
         socket = sock
         try {

@@ -34,6 +34,8 @@ data class DraftChoice(
     val language: String = "",
     /** A paired host's name or id: the worker runs there, in a guest run this run leads; empty: on this host. */
     val host: String = "",
+    /** The account the agent runs on (an added one); empty is the CLI's own login. */
+    val account: String = "",
 )
 
 /** The agent a draft started, and why its first message did not go (a plain agent starts first and is then prompted: a refusal is told, not undone). */

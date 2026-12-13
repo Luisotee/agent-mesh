@@ -468,6 +468,9 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 	if line := d.installedCLIsLine(); line != "" {
 		out = append(out, line)
 	}
+	if line := d.multiAccountLine(r); line != "" {
+		out = append(out, line)
+	}
 	for _, k := range settings.PlanKinds {
 		if v, err := d.Setting(r, "plans."+k); err == nil {
 			if s, _ := v.(string); strings.TrimSpace(s) != "" {
@@ -510,6 +513,38 @@ func (d *Daemon) installedCLIsLine() string {
 		line += " (no " + strings.Join(missing, ", ") + " binary here: a pick naming one is skipped)"
 	}
 	return line
+}
+
+// multiAccountLine is the brief's one line on the CLIs that have an added account beside the user's own login: a spawn
+// or a switch may name one (`mesh accounts`), so the root knows the choice exists. Empty on a host with none.
+func (d *Daemon) multiAccountLine(r store.Reader) string {
+	installed := map[string]bool{}
+	for _, k := range d.installedCLIs() {
+		installed[k] = true
+	}
+	var parts []string
+	for _, k := range settings.PlanKinds {
+		if !installed[k] {
+			continue
+		}
+		accounts, err := r.ListAccounts(k)
+		if err != nil {
+			continue
+		}
+		added := 0
+		for _, a := range accounts {
+			if a.ID != "" {
+				added++
+			}
+		}
+		if added > 0 {
+			parts = append(parts, fmt.Sprintf("%s (%d)", k, added+1))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "CLIs with more than one account (name one with `mesh accounts` when a pick needs it): " + strings.Join(parts, ", ")
 }
 
 // exclusiveHeldLines is the brief's line on the shared MCP servers (`claude.mcp_exclusive`, e.g. the browser) a live

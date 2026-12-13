@@ -1,7 +1,11 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
+import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
+import dev.agentmesh.gen.agentmesh.v1.GoUsageWindow
+import dev.agentmesh.gen.agentmesh.v1.ModelHold
 import java.util.Locale
 
 /**
@@ -66,6 +70,20 @@ class HoldRow(
     val untilMs: Long?,
     /** The line `mesh usage` shows for it. */
     val about: String,
+    /** The account of the kind it is on: an added account's id, or "" for the implicit default. */
+    val account: String = "",
+)
+
+/** One added account's own reading: its CLI's meter beside the default login's (`GetUsageResponse.accounts`). */
+class AccountUsageView(
+    /** The account's id ("" would be the implicit default, which never appears here). */
+    val account: String,
+    val cli: String,
+    val name: String,
+    val claude: List<QuotaBar>,
+    val agy: List<AgyRow>,
+    val go: List<GoWindow>,
+    val holds: List<HoldRow>,
 )
 
 class UsageView(
@@ -100,30 +118,40 @@ class UsageView(
     val held: List<String> = emptyList(),
     /** Every model held at a limit now, of any kind: what the usage block lifts. */
     val holds: List<HoldRow> = emptyList(),
+    /** Each added account's own reading: a meter per account beside the default login's (empty on a single-account host). */
+    val accounts: List<AccountUsageView> = emptyList(),
 )
 
-/** The models a host holds at a limit now, each with when it is free again. */
+/** The models a host holds at a limit now, each with when it is free again and the account it is on. */
 fun holdsOf(u: GetUsageResponse): List<HoldRow> =
-    u.holdsList.map { HoldRow(it.kind, it.model, if (it.hasUntil()) it.until.toMillis() else null, it.about) }
+    u.holdsList.map { HoldRow(it.kind, it.model, if (it.hasUntil()) it.until.toMillis() else null, it.about, it.account) }
 
-fun usageView(u: GetUsageResponse): UsageView {
-    val reserve = u.quotaStop
-    // A host that predates the weekly reserve sends no `splitReserves`: its one reserve held every window, and the new
-    // fields are unset (0 is then not a setting).
-    val split = u.splitReserves
-    val reserveWeekly = if (split) u.quotaStopWeekly else reserve
-    val claude = u.claude.windowsList.map { w ->
+/** A host's or an account's holds, as the usage block draws them. */
+private fun holdRows(holds: List<ModelHold>): List<HoldRow> =
+    holds.map { HoldRow(it.kind, it.model, if (it.hasUntil()) it.until.toMillis() else null, it.about, it.account) }
+
+/** Claude's windows as bars: the reserve each was read against, and which are at it. */
+private fun claudeBars(c: ClaudeUsage, split: Boolean, reserve: Int, reserveWeekly: Int): List<QuotaBar> =
+    c.windowsList.map { w ->
         // The host says which windows are at the reserve (a window whose reset has passed isn't, whatever it last read).
         QuotaBar(
-            w.key, w.label, w.used, w.label in u.claude.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null,
-            w.label in u.claude.reviewsOnlyList,
+            w.key, w.label, w.used, w.label in c.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null,
+            w.label in c.reviewsOnlyList,
             if (split) w.reserve else if (w.key == "five_hour") reserve else reserveWeekly,
             w.elapsed, w.pace, w.worth,
         )
     }
-    // agy reports what is left; the host says which rows are at their line (a weekly row has the weekly reserve). A host that
-    // predates the weekly reserve sends no flags: its one reserve, from `min_quota`, is read as before.
-    val agy = u.agyRowsList.map {
+
+/**
+ * agy's rows: what is left, and the reserve each is read against. The host says which rows are at their line (a weekly row
+ * has the weekly reserve). A host that predates the weekly reserve sends no flags: its one reserve, from `min_quota`, is
+ * read as before.
+ */
+private fun agyRows(u: GetUsageResponse, rows: List<AgyUsageRow>): List<AgyRow> {
+    val split = u.splitReserves
+    val reserve = u.quotaStop
+    val reserveWeekly = if (split) u.quotaStopWeekly else reserve
+    return rows.map {
         AgyRow(
             it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
             // The row's own reserve (agy's `quota_stop.agy`, 100 for none); an older host sends none, and the global lines stand.
@@ -131,19 +159,42 @@ fun usageView(u: GetUsageResponse): UsageView {
             it.elapsed, it.pace, it.worth,
         )
     }
+}
+
+private fun goWindows(windows: List<GoUsageWindow>): List<GoWindow> =
+    windows.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, paceText(it.pace)) }
+
+fun usageView(u: GetUsageResponse): UsageView {
+    val reserve = u.quotaStop
+    // A host that predates the weekly reserve sends no `splitReserves`: its one reserve held every window, and the new
+    // fields are unset (0 is then not a setting).
+    val split = u.splitReserves
+    val reserveWeekly = if (split) u.quotaStopWeekly else reserve
+    val claude = claudeBars(u.claude, split, reserve, reserveWeekly)
+    val agy = agyRows(u, u.agyRowsList)
     val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList, it.group, it.label) }
-    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, paceText(it.pace)) }
+    val go = goWindows(u.goList)
     val pools = u.poolsList.filter { it.tokensPerPercent > 0 }
         .map { PoolView(poolLabel(it.pool), it.tokensPerPercent, if (it.hasMeasuredAt()) it.measuredAt.toMillis() else null) }
         .sortedByDescending { it.tokensPerPercent }
     val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
     val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
     val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
+    // The top-level fields are the default login's; an added account carries its own reading.
+    val accounts = u.accountsList.map {
+        AccountUsageView(
+            it.account, it.cli, it.name,
+            claudeBars(it.claude, split, reserve, reserveWeekly),
+            agyRows(u, it.agyRowsList),
+            goWindows(it.goList),
+            holdRows(it.holdsList),
+        )
+    }
     return UsageView(
         reserve, reserveWeekly, if (split) u.reviewsOnlyClaude else 100, if (split) u.reviewsOnlyAgy else 100,
         claude, u.claude.source, if (u.claude.hasFetchedAt()) u.claude.fetchedAt.toMillis() else null, agy, tiers, warnings, reviewsOnlyWarnings,
         go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
-        u.unit, pools, u.heldList, holdsOf(u),
+        u.unit, pools, u.heldList, holdsOf(u), accounts,
     )
 }
 
@@ -192,8 +243,8 @@ class QuotaLine(
     val pace: String = "",
 )
 
-/** A provider's bars, under its mark. */
-class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>)
+/** A provider's bars, under its mark, for the default login or an added account. */
+class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>, val account: String = "")
 
 /** The tone of a quota line: ok on pace, warn when the host sees it running ahead of its window, over near the stop reserve (the desktop's `quotaTone`). */
 enum class QuotaTone { Ok, Warn, Over }
@@ -277,17 +328,32 @@ fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
  * Every window of an agy pool in use is shown, not only the row the host matched to a tier (the one that gates it now,
  * which moves between the five-hour and the weekly): a pool a tier starts on, else the pool of the fullest row. With a
  * Gemini pool the bars are drawn from it, the other pools being minor lines. With no reading, no sections.
+ * Each added account that has a reading gets its own section, titled with the account ("Claude (work)"): one meter per account.
  */
 fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
+    val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go).toMutableList()
+    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, " (${a.name})", a.account))
+    return sections
+}
+
+/** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
+private fun sectionsOf(
+    claudeWindows: List<QuotaBar>,
+    agyReadings: List<AgyRow>,
+    tiers: List<AgyTier>,
+    goReadings: List<GoWindow>,
+    suffix: String = "",
+    account: String = "",
+): List<QuotaSection> {
     val sections = ArrayList<QuotaSection>()
-    val claude = v.claude
+    val claude = claudeWindows
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
         .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
-    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude", claude))
-    val byLeft = v.agy.sortedBy { it.left }
-    val inUse = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { rowIsUsed(it, v.tiers) }.map { it.group }.toSet() else emptySet()
-    val gemini = v.agy.any { it.isGemini() }
+    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude$suffix", claude, account))
+    val byLeft = agyReadings.sortedBy { it.left }
+    val inUse = if (tiers.any { it.model.isNotEmpty() }) agyReadings.filter { rowIsUsed(it, tiers) }.map { it.group }.toSet() else emptySet()
+    val gemini = agyReadings.any { it.isGemini() }
     val own = if (gemini) byLeft.filter { it.isGemini() } else byLeft
     val main = own.filter { it.group in inUse }.ifEmpty { if (gemini) own else own.filter { it.group == own.firstOrNull()?.group } }
     val chosen = main + byLeft.filter { it !in main && (it.atReserve || it.reviewsOnly || it.group in inUse) }
@@ -300,9 +366,9 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
             minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
         )
     }
-    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy", agy))
-    val go = v.go.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
-    if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go", go))
+    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy$suffix", agy, account))
+    val go = goReadings.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
+    if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go$suffix", go, account))
     return sections
 }
 

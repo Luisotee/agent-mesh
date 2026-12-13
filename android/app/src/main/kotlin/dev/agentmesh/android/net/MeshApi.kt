@@ -94,8 +94,19 @@ import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
+import dev.agentmesh.gen.agentmesh.v1.Account
+import dev.agentmesh.gen.agentmesh.v1.AccountPlan
+import dev.agentmesh.gen.agentmesh.v1.AddAccountRequest
+import dev.agentmesh.gen.agentmesh.v1.AddAccountResponse
 import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldRequest
 import dev.agentmesh.gen.agentmesh.v1.ClearModelHoldResponse
+import dev.agentmesh.gen.agentmesh.v1.ListAccountsRequest
+import dev.agentmesh.gen.agentmesh.v1.LoginAccountRequest
+import dev.agentmesh.gen.agentmesh.v1.LoginAccountResponse
+import dev.agentmesh.gen.agentmesh.v1.RemoveAccountRequest
+import dev.agentmesh.gen.agentmesh.v1.RemoveAccountResponse
+import dev.agentmesh.gen.agentmesh.v1.SetAccountKeyRequest
+import dev.agentmesh.gen.agentmesh.v1.UpdateAccountRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
@@ -177,6 +188,7 @@ val UI_ACTIONS = listOf(
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
+    "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
@@ -207,6 +219,8 @@ data class SpawnSpec(
     val runId: String, val repo: String, val slug: String, val role: AgentRole, val kind: String,
     val tier: String = "", val model: String = "", val effort: String = "", val task: String = "", val profile: String = "",
     val plain: Boolean = false, val base: String = "", val launch: List<String>? = null, val group: String = "", val host: String = "",
+    /** The account to run on (an added account's id; "" for the CLI's default login). */
+    val account: String = "",
 )
 
 /** The calls themselves, so a test can stand in for a host. [ConnectMeshApi] is the real one. */
@@ -233,6 +247,33 @@ interface MeshApi {
 
     /** [openTerminal] for a project shell (`ListShells`): a ticket for the shell's own stream, which a device with the input right may type into. */
     suspend fun openShellTerminal(shell: String, input: Boolean = false): String
+
+    /**
+     * [openTerminal] for an account's login terminal (`LoginAccount`): the stream that shows the CLI's sign-in, which a
+     * device with the input right may type into. Refused for an agent actor and for a terminal the host did not label
+     * `kind=account-login`.
+     */
+    suspend fun openLoginTerminal(login: String, input: Boolean = false): String
+
+    /** Each installed CLI's accounts in pick order, the implicit default account first. */
+    suspend fun listAccounts(): List<Account> = emptyList()
+
+    /** Adds an account of [cli]: [name], paid or free, bound by [method] ("home" or "key") and, for OpenCode, [provider]. */
+    suspend fun addAccount(cli: String, name: String, paid: Boolean, method: String = "", provider: String = ""): AddAccountResponse =
+        error("not supported")
+
+    /** Renames an account, moves it in the pick order ([position], 1 first; 0 keeps it), or marks it [plan]. */
+    suspend fun updateAccount(cli: String, id: String, name: String = "", position: Int = 0, plan: AccountPlan = AccountPlan.ACCOUNT_PLAN_UNSPECIFIED): Account =
+        error("not supported")
+
+    /** Removes an account and its private dir; refused while an agent is bound to it, the refusal naming them ([RemoveAccountResponse.inUseList]). */
+    suspend fun removeAccount(cli: String, id: String): RemoveAccountResponse = error("not supported")
+
+    /** Logs an account's CLI in, in a daemon terminal: the answer names the terminal and the first https URL its screen showed. */
+    suspend fun loginAccount(cli: String, id: String): LoginAccountResponse = error("not supported")
+
+    /** Stores an account's API key, which the host checks before saving when the provider has a check; never returned. */
+    suspend fun setAccountKey(cli: String, id: String, key: String): Account = error("not supported")
 
     /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`), or with [group] (a name of `projects.groups`, and no repo) in that super project's own folder; it outlives the app. */
     suspend fun openShell(repo: String, group: String = ""): Shell
@@ -314,7 +355,7 @@ interface MeshApi {
      * Another `kind` hands the work to a successor on that CLI: a worker's is retired behind it, and a run's lead is
      * replaced by a new lead of the same run, named by the response's `executor`.
      */
-    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = "", kind: String = ""): SwitchAgentResponse
+    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = "", kind: String = "", account: String = ""): SwitchAgentResponse
 
     /** The model families each CLI lists on the host (a day-old answer unless the host checks again). */
     suspend fun checkModels(): CheckModelsResponse
@@ -402,7 +443,7 @@ interface MeshApi {
      * kind ("claude", "agy", "opencode" or "copilot") and [model] the model id, a provider group or "*" for every model of
      * the kind; empty lifts every hold of the kind. A device's call: an agent cannot lift its own limit.
      */
-    suspend fun clearModelHold(kind: String, model: String = ""): ClearModelHoldResponse = ClearModelHoldResponse.getDefaultInstance()
+    suspend fun clearModelHold(kind: String, model: String = "", account: String = ""): ClearModelHoldResponse = ClearModelHoldResponse.getDefaultInstance()
 
 
     /**
@@ -495,10 +536,10 @@ interface MeshApi {
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
      * or a named [model] (a worker always has one of the two), given [task] as its first message once ready.
      */
-    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String = "", plain: Boolean = false): SpawnAgentResponse
+    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String = "", plain: Boolean = false, account: String = ""): SpawnAgentResponse
 
     /** [spawnAgent] with everything a draft chat chooses: effort, a branch to start from, launch arguments and a super project. */
-    suspend fun spawn(s: SpawnSpec): SpawnAgentResponse = spawnAgent(s.runId, s.repo, s.slug, s.role, s.kind, s.tier, s.model, s.task, s.profile, s.plain)
+    suspend fun spawn(s: SpawnSpec): SpawnAgentResponse = spawnAgent(s.runId, s.repo, s.slug, s.role, s.kind, s.tier, s.model, s.task, s.profile, s.plain, s.account)
 
     /** Restarts a live agent in the same conversation with these launch arguments (`SwitchAgent.launch`; empty clears them). */
     suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse = error("not supported")
@@ -602,6 +643,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun openShellTerminal(shell: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setShell(shell).setInput(input).build()).ok().path
 
+    override suspend fun openLoginTerminal(login: String, input: Boolean): String =
+        service.openTerminal(OpenTerminalRequest.newBuilder().setLogin(login).setInput(input).build()).ok().path
+
     override suspend fun openShell(repo: String, group: String): Shell =
         service.openShell(OpenShellRequest.newBuilder().setMeta(newMeta()).setRepo(repo).setGroup(group).build()).ok().shell
 
@@ -669,8 +713,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun interruptAgent(agent: String): Boolean =
         service.interruptAgent(InterruptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().stopped
 
-    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String): SwitchAgentResponse =
-        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).build()).ok()
+    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String, account: String): SwitchAgentResponse =
+        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).setAccount(account).build()).ok()
 
     override suspend fun checkModels(): CheckModelsResponse =
         service.checkModels(CheckModelsRequest.newBuilder().setMeta(newMeta()).build()).ok()
@@ -758,8 +802,29 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun getUsage(refresh: Boolean): GetUsageResponse = service.getUsage(GetUsageRequest.newBuilder().setRefresh(refresh).build()).ok()
 
-    override suspend fun clearModelHold(kind: String, model: String): ClearModelHoldResponse =
-        service.clearModelHold(ClearModelHoldRequest.newBuilder().setMeta(newMeta()).setKind(kind).setModel(model).build()).ok()
+    override suspend fun clearModelHold(kind: String, model: String, account: String): ClearModelHoldResponse =
+        service.clearModelHold(ClearModelHoldRequest.newBuilder().setMeta(newMeta()).setKind(kind).setModel(model).setAccount(account).build()).ok()
+
+    override suspend fun listAccounts(): List<Account> = service.listAccounts(ListAccountsRequest.getDefaultInstance()).ok().accountsList
+
+    override suspend fun addAccount(cli: String, name: String, paid: Boolean, method: String, provider: String): AddAccountResponse =
+        service.addAccount(
+            AddAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setName(name).setPaid(paid).setMethod(method).setProvider(provider).build(),
+        ).ok()
+
+    override suspend fun updateAccount(cli: String, id: String, name: String, position: Int, plan: AccountPlan): Account =
+        service.updateAccount(
+            UpdateAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).setName(name).setPosition(position).setPlan(plan).build(),
+        ).ok().account
+
+    override suspend fun removeAccount(cli: String, id: String): RemoveAccountResponse =
+        service.removeAccount(RemoveAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).build()).ok()
+
+    override suspend fun loginAccount(cli: String, id: String): LoginAccountResponse =
+        service.loginAccount(LoginAccountRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).build()).ok()
+
+    override suspend fun setAccountKey(cli: String, id: String, key: String): Account =
+        service.setAccountKey(SetAccountKeyRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).setKey(key).build()).ok().account
 
 
     override suspend fun setMode(mode: String, runId: String, repo: String): SetModeResponse =
@@ -777,17 +842,17 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun spawn(s: SpawnSpec): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
-                .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group).setHost(s.host)
+                .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group).setHost(s.host).setAccount(s.account)
                 .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }.build(),
         ).ok()
 
     override suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse =
         service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setLaunch(LaunchArgs.newBuilder().addAllArgs(launch).build()).build()).ok()
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): SpawnAgentResponse =
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean, account: String): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setRepo(repo).setSlug(slug).setRole(role).setKind(kind)
-                .setTier(tier).setModel(model).setTask(task).setProfile(profile).setPlain(plain).build(),
+                .setTier(tier).setModel(model).setTask(task).setProfile(profile).setPlain(plain).setAccount(account).build(),
         ).ok()
 
     override suspend fun listProjects(): List<Project> = service.listProjects(ListProjectsRequest.getDefaultInstance()).ok().projectsList

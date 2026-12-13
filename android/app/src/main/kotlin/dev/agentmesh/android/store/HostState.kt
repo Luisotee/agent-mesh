@@ -80,6 +80,11 @@ data class HostState(
     /** The host's agent profiles (`ListProfiles`), loaded when a connection syncs and again when the `profiles` setting changes. */
     val profiles: List<Profile> = emptyList(),
     /**
+     * Each installed CLI's accounts (`ListAccounts`) in pick order, the implicit default first: loaded when a connection
+     * syncs, and read again by the Accounts screen after each write (accounts emit no event).
+     */
+    val accounts: List<dev.agentmesh.gen.agentmesh.v1.Account> = emptyList(),
+    /**
      * The prompts sent to an agent's chat that wait to be typed, by agent id, oldest first: read with `ListPrompts` when
      * its chat is shown (and again after a snapshot), then kept by the `Prompt*` events.
      */

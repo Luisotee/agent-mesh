@@ -187,6 +187,7 @@ func withholdProviderEnv(env map[string]string, kind, model string, keep map[str
 type ticket struct {
 	agentID    string
 	shellID    string // a project shell's terminal (agentID is empty)
+	loginID    string // an account login terminal (agentID and shellID are empty)
 	terminalID string
 	actorID    string
 	input      bool
@@ -392,6 +393,17 @@ func (d *Daemon) adopt(ctx context.Context) error {
 				}
 			} else {
 				d.log.Info("adopted shell", "terminal", t.Id, "pid", t.Pid, "repo", t.Labels["repo"])
+			}
+		}
+		if !claimed[t.Id] && t.Labels["kind"] == accountLoginKind {
+			// An account's login terminal: nothing is stored for it either, and its process was not the daemon's to keep.
+			claimed[t.Id] = true
+			if t.Exited {
+				if err := d.loginExited(ctx, t.Id); err != nil {
+					return err
+				}
+			} else {
+				d.log.Info("adopted login terminal", "terminal", t.Id, "cli", t.Labels["cli"], "account", t.Labels["account"])
 			}
 		}
 		if !claimed[t.Id] {
@@ -769,6 +781,12 @@ func (d *Daemon) watchTerminals(ctx context.Context) {
 					if f.Exited.Labels["kind"] == shellKind {
 						if err := d.shellExited(ctx, f.Exited.Id); err != nil && ctx.Err() == nil {
 							d.log.Error("forgetting a shell", "terminal", f.Exited.Id, "err", err)
+						}
+						continue
+					}
+					if f.Exited.Labels["kind"] == accountLoginKind {
+						if err := d.loginExited(ctx, f.Exited.Id); err != nil && ctx.Err() == nil {
+							d.log.Error("forgetting a login terminal", "terminal", f.Exited.Id, "err", err)
 						}
 						continue
 					}
@@ -2213,8 +2231,20 @@ const TicketTTL = 30 * time.Second
 // OpenTerminal hands out a one-time ticket for an agent's terminal stream.
 func (d *Daemon) OpenTerminal(ctx context.Context, req *connect.Request[v1.OpenTerminalRequest]) (*connect.Response[v1.OpenTerminalResponse], error) {
 	actor := auth.ActorFrom(ctx)
+	n := 0
+	for _, set := range []bool{req.Msg.Agent != "", req.Msg.Shell != "", req.Msg.Login != ""} {
+		if set {
+			n++
+		}
+	}
+	if n > 1 {
+		return nil, invalid("name an agent, a shell or a login, not two of them")
+	}
 	if req.Msg.Shell != "" {
 		return d.openShellTerminal(ctx, req.Msg)
+	}
+	if req.Msg.Login != "" {
+		return d.openLoginTerminal(ctx, req.Msg)
 	}
 	a, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
 	if err != nil {
@@ -2253,13 +2283,19 @@ func (d *Daemon) issueTicket(actor *v1.Actor, t ticket, askInput bool, path stri
 
 // serveTerminal checks a ticket and splices the client's WebSocket to the host's stream for that agent's terminal.
 func (d *Daemon) serveTerminal(w http.ResponseWriter, r *http.Request) {
-	d.spliceTerminal(w, r, func(t ticket) bool { return t.shellID == "" && t.agentID == r.PathValue("agent") })
+	d.spliceTerminal(w, r, func(t ticket) bool { return t.loginID == "" && t.shellID == "" && t.agentID == r.PathValue("agent") })
 }
 
 // serveShell is the same for a project shell, at /v1/shell/{id}: a ticket for an agent's terminal does not open a shell, nor
 // the other way round.
 func (d *Daemon) serveShell(w http.ResponseWriter, r *http.Request) {
 	d.spliceTerminal(w, r, func(t ticket) bool { return t.shellID != "" && t.shellID == r.PathValue("id") })
+}
+
+// serveLogin is the same for an account's login terminal, at /v1/login/{id}: neither an agent's terminal nor a shell's
+// ticket opens one, and a login's ticket opens neither of those.
+func (d *Daemon) serveLogin(w http.ResponseWriter, r *http.Request) {
+	d.spliceTerminal(w, r, func(t ticket) bool { return t.loginID != "" && t.loginID == r.PathValue("id") })
 }
 
 func (d *Daemon) spliceTerminal(w http.ResponseWriter, r *http.Request, mine func(ticket) bool) {

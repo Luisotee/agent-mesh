@@ -4,6 +4,7 @@ import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
 import type { KnowledgeOwner, SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
+import { AccountPlan } from './gen/agentmesh/v1/types_pb'
 import type { DecideSecretUseRequestSchema, RevokeSecretGrantRequestSchema, SetSecretPolicyRequestSchema } from './gen/agentmesh/v1/secrets_pb'
 import type { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
@@ -18,7 +19,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -54,7 +55,7 @@ export const listPermissions = (c: MeshClient) => c.listPermissions({})
 export const decidePermission = (c: MeshClient, id: string, decision: 'allow' | 'deny', why = '', extra: { answers?: Array<{ question: string; labels: string[]; other: string }>; mode?: string; values?: Array<{ name: string; values: string[] }> } = {}) =>
   c.decidePermission({ meta: meta(), id, decision, why, answers: extra.answers ?? [], mode: extra.mode ?? '', values: extra.values ?? [] })
 
-export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task'>, 'profile'> & {
+export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task' | 'account'>, 'profile'> & {
   /** A host profile to run on; empty for the tier. */
   profile?: string
   role: AgentRole
@@ -106,8 +107,8 @@ export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { ti
  * lead of the same run. The response names that successor as `executor`. The host refuses what it can't do and says why
  * (already on it, an unavailable CLI, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; kind?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', kind: to.kind ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; kind?: string; /** An `Account.id` or name, or `default`: the account it reopens on. */ account?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', kind: to.kind ?? '', account: to.account ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
 
 /** The model families each CLI lists (the host reuses a check up to a day old). */
 export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })
@@ -121,6 +122,9 @@ export const sendMessage = (c: MeshClient, to: string, type: MessageType, body: 
 
 /** A one-time ticket for an agent's terminal stream; `input` asks for the right to type (the host decides). */
 export const openTerminal = (c: MeshClient, agent: string, input: boolean) => c.openTerminal({ agent, input })
+
+/** A one-time ticket for a login terminal's stream (the same stream an agent's terminal uses): it shows an account's sign-in. */
+export const openLoginTerminal = (c: MeshClient, login: string, input: boolean) => c.openTerminal({ login, input })
 
 /** A project shell: a login shell in the project's folder on the host. `repo` must be a project the host lists. */
 /** A shell in a project's folder, or (`group`) in a super project's own folder. */
@@ -258,12 +262,32 @@ export const listProjects = (c: MeshClient, repo = '', quick = false) => c.listP
 /** Holds a pull request's merge, or releases it: a root never merges a held one. */
 export const holdPullRequest = (c: MeshClient, url: string, release = false) => c.holdPullRequest({ meta: meta(), url, release })
 
-/** Lifts a usage-limit hold now instead of at its reset, the same as `mesh clear-hold --kind <kind> --model <model>`; an empty model lifts every hold of the kind. A device's call: an agent cannot lift its own limit. */
-export const clearModelHold = (c: MeshClient, kind: string, model = '') => c.clearModelHold({ meta: meta(), kind, model })
+/** Lifts a usage-limit hold now instead of at its reset, the same as `mesh clear-hold --kind <kind> --model <model>`; an empty model lifts every hold of the kind, and an empty account every account's. A device's call: an agent cannot lift its own limit. */
+export const clearModelHold = (c: MeshClient, kind: string, model = '', account = '') => c.clearModelHold({ meta: meta(), kind, model, account })
 
 export const listSettings = (c: MeshClient, prefix = '') => c.listSettings({ prefix })
 
 export const listProfiles = (c: MeshClient) => c.listProfiles({})
+
+/** Each installed CLI's accounts, in pick order, the implicit `default` account (the user's own login) first. */
+export const listAccounts = (c: MeshClient) => c.listAccounts({})
+
+/** Adds an account of a CLI: a home login or an API key (`provider` for OpenCode's key). The host refuses a method its CLI cannot use. */
+export const addAccount = (c: MeshClient, input: { cli: string; name: string; paid?: boolean; method?: string; provider?: string }) =>
+  c.addAccount({ meta: meta(), cli: input.cli, name: input.name, paid: input.paid ?? false, method: input.method ?? '', provider: input.provider ?? '' })
+
+/** Renames an account, moves it in the pick order (`position`, 1 is first and 0 keeps it), or marks it paid or free. */
+export const updateAccount = (c: MeshClient, input: { cli: string; id: string; name?: string; position?: number; plan?: AccountPlan }) =>
+  c.updateAccount({ meta: meta(), cli: input.cli, id: input.id, name: input.name ?? '', position: input.position ?? 0, plan: input.plan ?? AccountPlan.UNSPECIFIED })
+
+/** Removes an account and its private dir; a refused answer names the agents still bound to it (`inUse`). */
+export const removeAccount = (c: MeshClient, cli: string, id: string) => c.removeAccount({ meta: meta(), cli, id })
+
+/** Stores an account's API key: the host checks it before saving it, and never returns it. */
+export const setAccountKey = (c: MeshClient, cli: string, id: string, key: string) => c.setAccountKey({ meta: meta(), cli, id, key })
+
+/** Opens the terminal that logs an account in; the answer carries the terminal's id and the first https URL its screen showed. */
+export const loginAccount = (c: MeshClient, cli: string, id: string) => c.loginAccount({ meta: meta(), cli, id })
 
 /** The hosts paired to this one, newest first (a phone on another machine picks where a worker runs). */
 export const listHosts = (c: MeshClient) => c.listHosts({})

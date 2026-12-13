@@ -178,7 +178,7 @@ export function QuotaRows({ sections, host }: { sections: QuotaSection[]; /** Na
           <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title} className={l.minor ? 'text-muted-foreground' : undefined}>{lineTip(l)}</span>)}</div>}>
             <li className="flex items-center gap-1.5 text-xs">
               <VendorIcon vendor={s.vendor} decorative />
-              <span className="w-11 shrink-0 truncate text-muted-foreground">{s.name.replace(/^OpenCode (?=Go$)/, '')}</span>
+              <span className="w-11 shrink-0 truncate text-muted-foreground" title={s.name}>{s.name.replace(/^OpenCode (?=Go\b)/, '')}</span>
               <div className={grid}>
                 {/* A provider with no window of a column's length starts at the first one, not on a line below empty cells. */}
                 {(bars.slice(0, COLUMNS.length).some(Boolean) ? [...bars.slice(0, columns), ...bars.slice(COLUMNS.length)] : bars.slice(COLUMNS.length)).map((b, i) => (b ? <QuotaBarCell key={i} name={s.name} bar={b} column={i < columns ? COLUMNS[i] : undefined} /> : <span key={i} aria-hidden />))}

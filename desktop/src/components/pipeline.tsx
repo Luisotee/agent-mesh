@@ -11,6 +11,7 @@ import { usePolled } from '@/polled'
 import { STAGE_TONE, todoBar } from '@/stage'
 import { ModelBadge } from './model-badge'
 import { shownEffort, shownModel } from '../models'
+import { accountName } from '@/accounts'
 import { useOnScreen } from './agent-card'
 
 /**
@@ -148,6 +149,7 @@ function RowTodo({ host, row }: { host: HostRuntime; row: PipelineRow }) {
 function Row({ host, row, current }: { host: HostRuntime; row: PipelineRow; current: boolean }) {
   const app = useApp()
   const agent = useHostState(host, (s) => s.agents[row.agentId])
+  const accounts = useHostState(host, (s) => s.accounts)
   const tone = TONE[row.tone]
   return (
     <li>
@@ -169,7 +171,7 @@ function Row({ host, row, current }: { host: HostRuntime; row: PipelineRow; curr
         <RowTodo host={host} row={row} />
         {agent && (
           <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} className="text-xs" iconClassName="size-3" />
+            <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} atis={agent.atis} account={accountName(accounts, agent.kind, agent.account)} className="text-xs" iconClassName="size-3" />
             {agent.hostName && <span className="min-w-0 truncate" title={`Runs on the paired host ${agent.hostName}`}>· on {agent.hostName}</span>}
           </span>
         )}

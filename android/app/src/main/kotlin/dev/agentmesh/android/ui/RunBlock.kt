@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.HoldRow
+import dev.agentmesh.android.derive.accountName
 import dev.agentmesh.android.derive.backgroundLabel
 import dev.agentmesh.android.derive.backgroundOfRun
 import dev.agentmesh.android.derive.backgroundSubject
@@ -65,6 +66,7 @@ import dev.agentmesh.android.derive.projectModeValue
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.pipelineOf
 import dev.agentmesh.android.derive.sinceText
+import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
@@ -303,11 +305,12 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
         }
     }
     fun lift(h: HoldRow) {
-        lifting = h.kind + " " + h.model
+        lifting = h.kind + " " + h.model + " " + h.account
         liftError = ""
         scope.launch {
             try {
-                runtime.awaitApi().clearModelHold(h.kind, h.model)
+                // "" in the hold is the implicit default account; an empty request would lift it on every account.
+                runtime.awaitApi().clearModelHold(h.kind, h.model, h.account.ifEmpty { "default" })
                 liftGen++
             } catch (e: CancellationException) {
                 throw e
@@ -330,20 +333,23 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
                 lines.forEach { PlanRow(it) }
             }
         }
-        if (holds.isNotEmpty()) HeldModels(holds, lifting) { lift(it) }
+        if (holds.isNotEmpty()) HeldModels(holds, state.accounts, lifting) { lift(it) }
         if (liftError.isNotEmpty()) Text(liftError, Modifier.testTag("lift-hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 /** The models this host is not starting now, one row each with when it is free again and a button that lifts the hold early. */
 @Composable
-private fun HeldModels(holds: List<HoldRow>, lifting: String, lift: (HoldRow) -> Unit) {
+private fun HeldModels(holds: List<HoldRow>, accounts: List<Account>, lifting: String, lift: (HoldRow) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Held at a limit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         holds.forEach { h ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(holdModel(h), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        holdModel(h) + if (h.account.isNotEmpty()) " · ${accountName(accounts, h.kind, h.account)}" else "",
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     Text(holdText(h, System.currentTimeMillis()) { ms -> holdDayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { lift(h) }, enabled = lifting.isEmpty(), modifier = Modifier.testTag("lift-hold")) { Text("Lift") }

@@ -151,6 +151,7 @@ class HostRuntime(
                 loadMessages()
                 loadSettings()
                 loadProfiles()
+                reloadAccounts()
             }
         }
     }
@@ -377,6 +378,17 @@ class HostRuntime(
         }
     }
 
+    /** Reads each CLI's accounts again (`ListAccounts`): the Accounts screen calls it on open and after every write. */
+    suspend fun reloadAccounts() {
+        val api = current ?: return
+        try {
+            val list = api.listAccounts()
+            _state.update { it.copy(accounts = list) }
+        } catch (e: ApiException) {
+            log("couldn't load the host's accounts: ${e.message}")
+        }
+    }
+
     private suspend fun loadSettings() {
         val api = current ?: return
         // Only the latest list wins: a slower earlier list (say a reconnect's, answering before a feed
@@ -459,7 +471,7 @@ class HostRuntime(
             val remote = worker && c.host.isNotEmpty()
             val repo = if (remote && d.repo.isNotEmpty()) dev.agentmesh.android.derive.repoName(d.repo) else d.repo
             val agent = api.spawn(
-                dev.agentmesh.android.net.SpawnSpec(runId, repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else ""),
+                dev.agentmesh.android.net.SpawnSpec(runId, repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else "", c.account),
             ).agent.let { made ->
                 // The chip's choice is stored with the agent once it exists; a refusal leaves the host's default, which the chip shows.
                 if (c.language.isEmpty()) made else runCatching { api.setLanguage(agent = made.id, language = c.language).agent }.getOrNull() ?: made

@@ -18,7 +18,7 @@ import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
 import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
-import { useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
+import { useAccountName, useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
@@ -690,6 +690,7 @@ const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.a
 
 function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
   const help = helpersLabel(helpers)
+  const account = useAccountName(hostId, a.kind, a.account)
   const app = useApp()
   const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
@@ -720,7 +721,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <Chips className="mt-0.5 flex-wrap">
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
-          <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} atis={a.atis} effortInTip iconClassName="size-3" />
+          <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} atis={a.atis} account={account} effortInTip iconClassName="size-3" />
           {a.hostName && <Chip title={`Runs on the paired host ${a.hostName}`}>on {a.hostName}</Chip>}
         </Chips>
       </span>

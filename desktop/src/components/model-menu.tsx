@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { checkModels } from '@/actions'
+import { accountsOf, accountName } from '@/accounts'
 import type { MenuEntry } from '@/components/ui/menu'
 import { cliName } from '@/cli'
+import type { Account } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { EFFORTS, currentModel, effortLabel, familiesOf, modelLabel, providersOf } from '@/models'
 import { VENDOR_NAME, modelVendor, vendorOfModel, type Vendor } from '@/vendor'
@@ -50,11 +52,17 @@ export type ModelMenuInput = {
   draft?: boolean
   /** Why a CLI cannot start here ("not installed on this host", "logged out on this host"), by kind: shown greyed with the reason, never hidden. */
   unavailable?: Readonly<Record<string, string>>
+  /** The host's accounts: a CLI with more than one gets an Account submenu, which picks the one an agent runs on. */
+  accounts?: Account[]
+  /** The account chosen now ("" is the implicit default, the user's own login). */
+  account?: string
   modelsOf(kind: string): string[]
   loading?: boolean
   /** A model chosen, with the CLI it belongs to; an empty model is the CLI's own. */
   onModel(kind: string, model: string): void
   onEffort(effort: string): void
+  /** An account chosen for this CLI; "" is the implicit default. Given only when the account may be picked. */
+  onAccount?(account: string): void
   /** "Other model…", for a model id the lists don't have. */
   onOther?(): void
 }
@@ -75,6 +83,23 @@ function providerGroups(kind: string, model: string, models: string[]): Array<{ 
  * for a live agent, "Other model…". Pure: the chips own the host calls, so a pick is one callback.
  */
 export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
+  // The Account submenu appears only where there is a choice: the CLI's own login is always the first account.
+  const own = o.accounts ? accountsOf(o.accounts, o.kind) : []
+  const accountRow: MenuEntry[] =
+    own.length > 1 && o.onAccount
+      ? [
+          {
+            label: 'Account',
+            hint: accountName(o.accounts ?? [], o.kind, o.account ?? '') || 'default',
+            submenu: own.map((a): MenuEntry => ({
+              label: a.id ? a.name : 'Default',
+              hint: a.id ? (a.paid ? 'paid' : 'free') : 'your own login',
+              checked: (o.account ?? '') === a.id,
+              onSelect: () => o.onAccount?.(a.id),
+            })),
+          },
+        ]
+      : []
   const tail: MenuEntry[] = [
     'separator',
     {
@@ -85,6 +110,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
         ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],
     },
+    ...accountRow,
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
   ]
   const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })

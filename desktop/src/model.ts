@@ -8,8 +8,8 @@ import { messageLoader } from './messages'
 import { hostRefresher } from './refresh'
 import { isLive, noticeFor } from './notify'
 import { appPrefs } from './prefs'
-import { listProfiles, listSettings, startSetup } from './actions'
-import { applyFrame, createHostStore, setProfiles, setSettings, storeSink, type HostStore } from './store'
+import { listAccounts, listProfiles, listSettings, startSetup } from './actions'
+import { applyFrame, createHostStore, setAccounts, setProfiles, setSettings, storeSink, type HostStore } from './store'
 import type { Frame } from './connection'
 import { hostTransport } from './transport'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
@@ -41,6 +41,8 @@ export interface HostRuntime {
   stop(): void
   /** Loads a run's stored messages (once; `retry` after a failure) for its agents' chats: they are read lazily, not at connect. */
   loadMessages(runId: string, retry?: boolean): void
+  /** Reads the host's accounts again: they emit no event, so the Accounts screen calls this when it opens and after every write. */
+  reloadAccounts(): Promise<void>
   /** A terminal's stream, by the path `OpenTerminal` gave. */
   openSocket(path: string, onEvent: (e: SocketEvent) => void): SocketHandle
 }
@@ -118,6 +120,9 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
         void listProfiles(client)
           .then((r) => store.setState(setProfiles(r.profiles)))
           .catch((e: unknown) => sink.log(`couldn't load the profiles: ${e instanceof Error ? e.message : String(e)}`))
+        void listAccounts(client)
+          .then((r) => store.setState(setAccounts(r.accounts)))
+          .catch((e: unknown) => sink.log(`couldn't load the accounts: ${e instanceof Error ? e.message : String(e)}`))
         void listSettings(client)
           .then((r) => {
             if (mine !== settingsLoad) return
@@ -142,6 +147,12 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
       loader.stop()
     },
     loadMessages: (runId, retry) => void (retry ? loader.retry(runId) : loader.ensure(runId)),
+    reloadAccounts: () =>
+      listAccounts(client)
+        .then((r) => {
+          store.setState(setAccounts(r.accounts))
+        })
+        .catch((e: unknown) => sink.log(`couldn't load the accounts: ${e instanceof Error ? e.message : String(e)}`)),
     openSocket: (path, onEvent) => api.openSocket(info.id, path, onEvent),
   }
 }
@@ -710,6 +721,7 @@ export function createAppModel(api: DesktopApi): AppModel {
           tier: '',
           model: send.model ?? '',
           effort: send.effort ?? '',
+          account: send.account ?? '',
           task: plain ? '' : text,
           plain,
           base: send.base,

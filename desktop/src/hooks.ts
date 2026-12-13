@@ -4,6 +4,7 @@ import type { Agent } from './gen/agentmesh/v1/types_pb'
 import { useAppState } from './context'
 import type { HostView } from './dock'
 import type { HostRuntime } from './model'
+import { accountName } from './accounts'
 import { joinWaiting, workersBusy } from './derive'
 import { groupsOf, type SidebarHost } from './sidebar'
 import type { HostState } from './store'
@@ -107,6 +108,13 @@ export function useAgentWait(hosts: HostRuntime[], hostId: string, agentId: stri
   const host = hosts.find((h) => h.info.id === hostId)
   const subscribe = useCallback((notify: () => void) => host?.store.subscribe(notify) ?? (() => {}), [host])
   return useSyncExternalStore(subscribe, () => host?.store.getState().agentWaits[agentId])
+}
+
+/** The name of the account an agent runs on, "" for the implicit default: follows the host's account list, so a rename shows. */
+export function useAccountName(hostId: string, kind: string, id: string): string {
+  const host = useAppState((s) => s.hosts.find((h) => h.info.id === hostId))
+  const subscribe = useCallback((notify: () => void) => host?.store.subscribe(notify) ?? (() => {}), [host])
+  return useSyncExternalStore(subscribe, () => (host && id ? accountName(host.store.getState().accounts, kind, id) : ''))
 }
 
 /** How many agents of its run a lead waits on (`workersBusy`); 0 for any other agent, so only a lead's row follows the host's agents and waits. */

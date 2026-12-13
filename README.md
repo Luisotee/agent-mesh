@@ -56,7 +56,7 @@ Each line links to its doc.
 - **Chains that stay current.** The maintainers' signed chains file reaches hosts that never set their own within hours, no release needed; a chain you set stays yours until you reset it to follow again (`mesh defaults`), and telling it your Claude, agy or OpenCode Go plan adapts that CLI's chains to the plan while they keep following: [configuration](docs/configuration.md#make-it-yours).
 - **Standard or budget** per run, project or host: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Token optimisation.** Lean sessions (about 39k tokens per call), idle agents closed and reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
-- **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost (`mesh usage`, `mesh cost`): [what it costs](docs/configuration.md#what-it-costs).
+- **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost (`mesh usage`, `mesh cost`), and more than one account per CLI, each with its own windows and holds, shown and picked in the app: [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
 - **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, live dock, Watch all, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).

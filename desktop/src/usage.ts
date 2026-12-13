@@ -1,4 +1,4 @@
-import type { GetUsageResponse } from './gen/agentmesh/v1/mesh_pb'
+import type { AgyUsageRow, ClaudeUsage, GetUsageResponse, GoUsageWindow, ModelHold } from './gen/agentmesh/v1/mesh_pb'
 import type { Vendor } from './vendor'
 
 /** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
@@ -81,10 +81,24 @@ export interface HoldRow {
   kind: string
   /** The stored key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind. */
   model: string
+  /** The account of the kind it is on: an added account's id, or "" for the implicit default. */
+  account: string
   /** When it is free again; undefined when the host sent none. */
   until?: Date
   /** The line `mesh usage` shows for it. */
   about: string
+}
+
+/** One added account's own reading: its CLI's meter beside the default login's (`GetUsageResponse.accounts`). */
+export interface AccountUsageView {
+  /** The account's id ("" would be the implicit default, which never appears here). */
+  account: string
+  cli: string
+  name: string
+  claude: QuotaBar[]
+  agy: AgyRow[]
+  go: GoWindow[]
+  holds: HoldRow[]
 }
 
 export interface UsageView {
@@ -118,36 +132,44 @@ export interface UsageView {
   held: string[]
   /** Every model held at a limit now, of any kind: what the holds dialog lifts. */
   holds: HoldRow[]
+  /** Each added account's own reading: a meter per account beside the default login's (empty on a single-account host). */
+  accounts: AccountUsageView[]
 }
 
 const date = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000) : undefined)
 
-/** The models a host holds at a limit now, each with when it is free again. */
+/** The models a host holds at a limit now, each with when it is free again and the account it is on. */
 export function holdsOf(u: GetUsageResponse): HoldRow[] {
-  return u.holds.map((h) => ({ kind: h.kind, model: h.model, until: date(h.until), about: h.about }))
+  return holdRows(u.holds)
 }
 
-export function usageView(u: GetUsageResponse): UsageView {
-  const reserve = u.quotaStop
-  // A host that predates the weekly reserve sends no `splitReserves`: its one reserve held every window, and the new
-  // fields are unset (0 is then not a setting).
-  const split = u.splitReserves
-  const reserveWeekly = split ? u.quotaStopWeekly : u.quotaStop
-  const claude = (u.claude?.windows ?? []).map((w) => ({
+/** A host's or an account's holds, as the dialog draws them. */
+function holdRows(holds: readonly ModelHold[]): HoldRow[] {
+  return holds.map((h) => ({ kind: h.kind, model: h.model, account: h.account, until: date(h.until), about: h.about }))
+}
+
+/** Claude's windows: the host says which are at the reserve (a window whose reset has passed isn't, whatever it last read). */
+function claudeBars(c: ClaudeUsage | undefined, split: boolean, reserve: number, reserveWeekly: number): QuotaBar[] {
+  return (c?.windows ?? []).map((w) => ({
     key: w.key,
     label: w.label,
     used: w.used,
-    // The host says which windows are at the reserve (a window whose reset has passed isn't, whatever it last read).
-    atReserve: (u.claude?.atReserve ?? []).includes(w.label),
+    atReserve: (c?.atReserve ?? []).includes(w.label),
     reserve: split ? w.reserve : w.key === 'five_hour' ? reserve : reserveWeekly,
-    reviewsOnly: (u.claude?.reviewsOnly ?? []).includes(w.label),
+    reviewsOnly: (c?.reviewsOnly ?? []).includes(w.label),
     resetsAt: date(w.resetsAt),
     elapsed: w.elapsed,
     pace: w.pace,
     worth: w.worth,
   }))
-  // agy reports what is left; the host says which rows are at their line (`agyRowHit`: a weekly row has the weekly reserve).
-  const agy = u.agyRows.map((r) => ({
+}
+
+/** agy reports what is left; the host says which rows are at their line (`agyRowHit`: a weekly row has the weekly reserve). */
+function agyRows(u: GetUsageResponse, rows: readonly AgyUsageRow[]): AgyRow[] {
+  const split = u.splitReserves
+  const reserve = u.quotaStop
+  const reserveWeekly = split ? u.quotaStopWeekly : u.quotaStop
+  return rows.map((r) => ({
     group: r.group,
     label: r.label,
     left: r.left,
@@ -161,8 +183,23 @@ export function usageView(u: GetUsageResponse): UsageView {
     pace: r.pace,
     worth: r.worth,
   }))
+}
+
+/** OpenCode Go's meter windows, as the footer draws them. */
+function goWindows(windows: readonly GoUsageWindow[]): GoWindow[] {
+  return windows.map((w) => ({ key: w.key, label: w.label, used: w.used, status: w.status, reserve: w.reserve, elapsed: w.elapsed, pace: paceText(w.pace), resetsAt: date(w.resetsAt) }))
+}
+
+export function usageView(u: GetUsageResponse): UsageView {
+  const reserve = u.quotaStop
+  // A host that predates the weekly reserve sends no `splitReserves`: its one reserve held every window, and the new
+  // fields are unset (0 is then not a setting).
+  const split = u.splitReserves
+  const reserveWeekly = split ? u.quotaStopWeekly : u.quotaStop
+  const claude = claudeBars(u.claude, split, reserve, reserveWeekly)
+  const agy = agyRows(u, u.agyRows)
   const tiers = u.agyTiers.map((t) => ({ tier: t.tier, model: t.model, left: t.hasLeft ? t.left : undefined, group: t.group, label: t.label, notes: t.notes }))
-  const go = (u.go ?? []).map((w) => ({ key: w.key, label: w.label, used: w.used, status: w.status, reserve: w.reserve, elapsed: w.elapsed, pace: paceText(w.pace), resetsAt: date(w.resetsAt) }))
+  const go = goWindows(u.go ?? [])
   const pools = u.pools.filter((p) => p.tokensPerPercent > 0).map((p) => ({ label: poolLabel(p.pool), tokensPerPercent: p.tokensPerPercent, measuredAt: date(p.measuredAt) })).sort((a, b) => b.tokensPerPercent - a.tokensPerPercent)
   const freeLimits = (u.freeLimits ?? []).map((f) => ({ model: f.model, hits: f.hits, lastHit: date(f.lastHit), resetsAt: date(f.resetsAt), estDailyTokens: Number(f.estDailyTokens) }))
   const warnings = [...claude.filter((w) => w.atReserve).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.atReserve).map((r) => `agy ${r.group} ${r.label}`)]
@@ -186,6 +223,16 @@ export function usageView(u: GetUsageResponse): UsageView {
     pools,
     held: u.held,
     holds: holdsOf(u),
+    // The top-level fields are the default login's; an added account carries its own reading.
+    accounts: u.accounts.map((a) => ({
+      account: a.account,
+      cli: a.cli,
+      name: a.name,
+      claude: claudeBars(a.claude, split, reserve, reserveWeekly),
+      agy: agyRows(u, a.agyRows),
+      go: goWindows(a.go ?? []),
+      holds: holdRows(a.holds),
+    })),
   }
 }
 
@@ -234,6 +281,8 @@ export interface QuotaLine {
 export interface QuotaSection {
   vendor: Vendor
   name: string
+  /** The account the section measures: an added account's id, or "" for the default login. */
+  account: string
   lines: QuotaLine[]
 }
 
@@ -272,14 +321,22 @@ const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
  * the host matched to a tier (the one that gates it now, which moves between the two). A pool is in use when a tier of the chain
  * starts on it; with none to say so, the pool of the fullest row. With a Gemini pool (the group name says "Gemini") the bars are
  * drawn from it: the other pools (Claude and GPT) are minor lines in the tip, there once in use or at their line.
+ * Each added account that has a reading gets its own section, titled with the account ("Claude (work)"): one meter per account.
  */
 export function quotaSections(u: GetUsageResponse): { reserve: number; sections: QuotaSection[] } {
   const v = usageView(u)
+  const sections = sectionsOf(v)
+  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [] }, ` (${a.name})`, a.account))
+  return { reserve: v.reserve, sections }
+}
+
+/** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
+function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers'>, suffix = '', account = ''): QuotaSection[] {
   const sections: QuotaSection[] = []
   const claude: QuotaLine[] = v.claude
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
     .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
-  if (claude.length > 0) sections.push({ vendor: 'claude', name: 'Claude', lines: claude })
+  if (claude.length > 0) sections.push({ vendor: 'claude', name: `Claude${suffix}`, account, lines: claude })
   const byLeft = [...v.agy].sort((x, y) => x.left - y.left)
   const inUse = new Set(v.tiers.some((t) => t.model) ? v.agy.filter((r) => rowIsUsed(r, v.tiers)).map((r) => r.group) : [])
   const gemini = v.agy.some(isGeminiRow)
@@ -290,10 +347,10 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
   const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
-  if (agy.length > 0) sections.push({ vendor: 'gemini', name: 'agy', lines: agy })
+  if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
-  if (go.length > 0) sections.push({ vendor: 'opencode', name: 'OpenCode Go', lines: go })
-  return { reserve: v.reserve, sections }
+  if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go })
+  return sections
 }
 
 /** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest. A minor line never is, unless every line is. */
