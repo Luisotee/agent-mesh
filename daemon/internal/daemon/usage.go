@@ -1202,9 +1202,21 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			out.Pools = append(out.Pools, &v1.PoolSize{Pool: pool, TokensPerPercent: math.Round(sz.TokensPerPercent), Points: sz.Points, Tokens: sz.Tokens, MeasuredAt: timestamppb.New(sz.At)})
 		}
 	}
+	// The holds as objects, every kind's, which a device may lift with `mesh clear-hold`: read first, because the
+	// Held lines below skip an added account's holds only when these were read — they ride the account's own usage
+	// block. If this read fails, Held keeps its old account-qualified lines rather than dropping the holds entirely.
+	holds, holdsErr := activeModelHolds(r, d.nowTime())
+	if holdsErr == nil {
+		out.Holds = holds
+	}
 	if limits, err := r.ModelLimits("opencode"); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) {
+				if l.Account != "" && holdsErr == nil {
+					// An added account's hold rides its own usage block and the Holds objects; Held is the
+					// default login's lines, so naming it here too would print the same hold twice.
+					continue
+				}
 				who := ""
 				if l.Account != "" {
 					who = " of account " + accountLabel(r, "opencode", l.Account)
@@ -1225,6 +1237,9 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits(claude.Kind); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) && strings.HasPrefix(l.Model, opencodeGoPrefix) {
+				if l.Account != "" && holdsErr == nil {
+					continue // as above: an added account's canary hold rides its own block and Holds
+				}
 				who := ""
 				if l.Account != "" {
 					who = " on account " + accountLabel(r, claude.Kind, l.Account)
@@ -1233,10 +1248,6 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					bareGoModel(l.Model), who, l.Until.UTC().Format(time.RFC3339)))
 			}
 		}
-	}
-	// The same holds as objects, every kind's, which a device may lift with `mesh clear-hold`.
-	if holds, err := activeModelHolds(r, d.nowTime()); err == nil {
-		out.Holds = holds
 	}
 
 	// OpenCode Go's meter and the free models' recent hits (the default login's key).
@@ -1324,13 +1335,16 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					entry.Go = d.goWindowsProto(am, golim)
 				}
 			}
-			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 {
-				continue // nothing read yet: no empty block
-			}
+			// The account's own holds ride along even when it has no reading this time: an account at a limit
+			// (its Go month spent, its meter backed off) is exactly the one `mesh usage` must still name, as its
+			// own block rather than only in the top-level holds.
 			for _, h := range out.Holds {
-				if h.Account == ac.ID {
+				if h.Account == ac.ID && h.Kind == kind {
 					entry.Holds = append(entry.Holds, h)
 				}
+			}
+			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 && len(entry.Holds) == 0 {
+				continue // nothing read and nothing held: no empty block
 			}
 			out.Accounts = append(out.Accounts, entry)
 		}

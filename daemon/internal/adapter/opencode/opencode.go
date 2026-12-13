@@ -1131,6 +1131,17 @@ func expandEnv(s string, env map[string]string) string {
 // launch records under the alias is read back as `opencode-go/<id>` (`CanonicalModelRef`).
 const accountProviderAlias = "mesh-opencode-go"
 
+// zenAccountProviderAlias is the same device for an added account's Zen free models (`opencode/*-free`): the
+// canonical Zen provider under a name of the launch's own, carrying the account's key, so the free model's quota
+// is spent on the picked account — never silently on the default login's stored credential, which outranks a
+// config key on the canonical provider. Checked live on 2.5.1 (direct `opencode run`, isolated HOMEs), with the
+// exact launch-config shape written here (canonical + settings + declared models, no `npm`/`api` override — V2
+// inherits the canonical provider's definition for an alias): the alias with the account's key file answered at
+// cost 0 and used tools, and the same config with a bogus key file failed
+// 401, so the key is really the one sent. A paid Zen model keeps its canonical ref: an added Go key is not a Zen
+// workspace credential for those.
+const zenAccountProviderAlias = "mesh-opencode-zen"
+
 // accountKeyEnvVar carries the added account's key file path to this adapter, never the key. It is removed from the
 // launch's environment, and the config references the file (`{file:…}`), so no child of the CLI (the agent's own
 // shell included) holds the key.
@@ -1139,39 +1150,99 @@ const accountKeyEnvVar = "AGENT_MESH_OPENCODE_KEY_FILE"
 // goProviderAPI is OpenCode Go's inference endpoint, as models.dev lists the provider.
 const goProviderAPI = "https://opencode.ai/inference/go/openai/v1"
 
-// accountModelRef rewrites the canonical `opencode-go/<id>` ref to the launch's account provider when the launch
-// carries an added account's key. Every other model keeps its ref: a free `opencode/<id>` model needs no key.
-func accountModelRef(model, keyFile string) string {
-	if keyFile == "" || !strings.HasPrefix(model, "opencode-go/") {
-		return model
+// zenFreeModel reports whether `model` is a Zen free model: an `opencode/<id>` ref whose id ends `-free`, or one
+// the listing prices at zero (`FreeModels`' rule). The suffix alone reads most: a listing miss must not leave a
+// `-free` model unbound.
+func zenFreeModel(model string, listing map[string]ModelInfo) bool {
+	if !strings.HasPrefix(model, "opencode/") {
+		return false
 	}
-	return accountProviderAlias + "/" + strings.TrimPrefix(model, "opencode-go/")
+	if strings.HasSuffix(model, "-free") {
+		return true
+	}
+	info, ok := listing[model]
+	return ok && info.Cost.Input != nil && *info.Cost.Input == 0 && info.Cost.Output != nil && *info.Cost.Output == 0
 }
 
-// CanonicalModelRef maps a ref an added account's launch recorded under its own provider back to
-// `opencode-go/<id>`: the model the daemon asked for and the one holds and the `opencode-go` group name.
+// boundModelRef rewrites a ref to the launch's account provider when the launch carries an added account's key:
+// a Go model always, a Zen free one (`zenFree`, from the listing) as well. Every other model keeps its ref.
+func boundModelRef(model, keyFile string, zenFree bool) string {
+	if keyFile == "" {
+		return model
+	}
+	if strings.HasPrefix(model, "opencode-go/") {
+		return accountProviderAlias + "/" + strings.TrimPrefix(model, "opencode-go/")
+	}
+	if zenFree && strings.HasPrefix(model, "opencode/") {
+		return zenAccountProviderAlias + "/" + strings.TrimPrefix(model, "opencode/")
+	}
+	return model
+}
+
+// accountZenFree is zenFreeModel with the listing read when the suffix alone does not say: a launch deciding
+// whether its Zen model is bound to the picked account. The listing is read only for an added-account launch
+// (accountKey set) on a non-`-free` `opencode/…` model — the only case the answer can change the bound ref — and a
+// listing failure there is an error, never a silent "not free": an unbound zero-cost model would run on the
+// default login while the picked account was charged the hold.
+func (a *Adapter) accountZenFree(ctx context.Context, bin string, env map[string]string, model, accountKey string) (bool, error) {
+	if accountKey == "" || !strings.HasPrefix(model, "opencode/") || strings.HasSuffix(model, "-free") {
+		return zenFreeModel(model, nil), nil
+	}
+	listing, err := a.listModels(ctx, bin, env)
+	if err != nil {
+		return false, fmt.Errorf("list models to bind Zen free model %s to its account: %w", model, err)
+	}
+	return zenFreeModel(model, listing), nil
+}
+
+// CanonicalModelRef maps a ref an added account's launch recorded under its own provider back to the canonical
+// one (`opencode-go/<id>` or `opencode/<id>`): the model the daemon asked for and the one holds name.
 func CanonicalModelRef(ref string) string {
 	provider, id, ok := strings.Cut(ref, "/")
-	if !ok || provider != accountProviderAlias {
+	if !ok {
 		return ref
 	}
-	return "opencode-go/" + id
+	switch provider {
+	case accountProviderAlias:
+		return "opencode-go/" + id
+	case zenAccountProviderAlias:
+		return "opencode/" + id
+	}
+	return ref
 }
 
 // tokenRefs are the refs a model's token rows may carry: its canonical one, and the alias one when a launch on an
-// added account recorded it under its own provider ("" when the model never goes through the alias).
+// added account recorded it under its own provider ("" when the model never goes through an alias). A Zen ref's
+// alias is named for every `opencode/*` model: the lookup asks for both whether or not this launch bound it.
 func tokenRefs(model string) (string, string) {
-	if provider, id, ok := strings.Cut(model, "/"); ok && provider == "opencode-go" {
+	provider, id, ok := strings.Cut(model, "/")
+	if !ok {
+		return model, ""
+	}
+	switch provider {
+	case "opencode-go":
 		return model, accountProviderAlias + "/" + id
+	case "opencode":
+		return model, zenAccountProviderAlias + "/" + id
 	}
 	return model, ""
 }
 
-// addAccountProvider puts the added account's Go key in a launch's config: the alias provider, canonical Go's
-// definition and models, with the key as its apiKey (V2's `settings.apiKey`, V1's `options.apiKey`), given as the
-// config's `{file:…}` reference to the account's key file so the key itself never enters the environment. Both lines
-// need the models declared: a provider that only names its canonical one does not inherit them.
+// zenProviderAPI is Zen's OpenAI-compatible endpoint, as models.dev lists the provider (the V1 alias's base).
+const zenProviderAPI = "https://opencode.ai/zen/v1"
+
+// addAccountProvider puts the added account's key in a launch's config: the alias provider for the launch's model
+// (Go's, or Zen's for a free model), the canonical provider's definition and models, with the key as its apiKey
+// (V2's `settings.apiKey`, V1's `options.apiKey`), given as the config's `{file:…}` reference to the account's key
+// file so the key itself never enters the environment. Both lines need the models declared: a provider that only
+// names its canonical one does not inherit them. The Zen alias is the probe-proven V2 shape (canonical +
+// settings, nothing else: Zen routes each model itself); on V1 it names the OpenAI-compatible package and Zen's
+// endpoint, as the Go alias does for Go.
 func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[string]string, cfg map[string]any, keyFile, model string, v2 bool) {
+	alias, canonical, api := accountProviderAlias, "opencode-go", goProviderAPI
+	if strings.HasPrefix(model, "opencode/") {
+		alias, canonical, api = zenAccountProviderAlias, "opencode", zenProviderAPI
+	}
 	providersKey := "provider"
 	if v2 {
 		providersKey = "providers"
@@ -1181,18 +1252,23 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 		providers = map[string]any{}
 		cfg[providersKey] = providers
 	}
-	entry, _ := providers[accountProviderAlias].(map[string]any)
+	entry, _ := providers[alias].(map[string]any)
 	if entry == nil {
 		entry = map[string]any{}
-		providers[accountProviderAlias] = entry
+		providers[alias] = entry
 	}
-	entry["npm"] = "@ai-sdk/openai-compatible"
-	entry["api"] = goProviderAPI
 	keyRef := "{file:" + keyFile + "}"
 	if v2 {
-		entry["canonical"] = "opencode-go"
+		entry["canonical"] = canonical
 		entry["settings"] = map[string]any{"apiKey": keyRef}
+		if canonical == "opencode-go" {
+			// Go's alias carries its endpoint and package beside the canonical name, as it always has.
+			entry["npm"] = "@ai-sdk/openai-compatible"
+			entry["api"] = api
+		}
 	} else {
+		entry["npm"] = "@ai-sdk/openai-compatible"
+		entry["api"] = api
 		entry["options"] = map[string]any{"apiKey": keyRef}
 	}
 	models, _ := entry["models"].(map[string]any)
@@ -1200,16 +1276,21 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 		models = map[string]any{}
 		entry["models"] = models
 	}
-	// A minimal entry is enough (checked live): the launch's own model always, and the rest of Go's when the listing
-	// knows them, so the model picker still shows every Go model on this account.
-	id := strings.TrimPrefix(model, "opencode-go/")
+	// A minimal entry is enough (checked live): the launch's own model always, and the rest of the canonical
+	// provider's bound models when the listing knows them (every Go model; only the free Zen ones), so the model
+	// picker still shows them on this account. A CompactAt entry for the launch's model is already here and keeps
+	// its limit: the launch's model is only declared when absent.
+	id := strings.TrimPrefix(model, canonical+"/")
 	if _, have := models[id]; !have {
 		models[id] = map[string]any{"id": id}
 	}
 	if listing, err := a.listModels(ctx, bin, env); err == nil {
 		for ref := range listing {
 			provider, mid, ok := strings.Cut(ref, "/")
-			if !ok || provider != "opencode-go" {
+			if !ok || provider != canonical {
+				continue
+			}
+			if canonical == "opencode" && !zenFreeModel(ref, listing) {
 				continue
 			}
 			if _, have := models[mid]; !have {
@@ -1270,7 +1351,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		return res, err
 	}
-	refModel := accountModelRef(model, accountKey)
+	zenFree, err := a.accountZenFree(ctx, bin, env, model, accountKey)
+	if err != nil {
+		return nil, err
+	}
+	refModel := boundModelRef(model, accountKey, zenFree)
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
@@ -1440,13 +1525,16 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 				if accountKey != "" && provider == "opencode-go" {
 					entryProvider = accountProviderAlias
 				}
+				if accountKey != "" && provider == "opencode" && zenFree {
+					entryProvider = zenAccountProviderAlias
+				}
 				cfg["provider"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
 					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 				}}}
 			}
 		}
 	}
-	if accountKey != "" && strings.HasPrefix(model, "opencode-go/") {
+	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {
 		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, false)
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
@@ -1471,7 +1559,10 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		argv := []string{bin, "--agent", agentName}
 		if model != "" {
-			argv = append(argv, "-m", model)
+			// The bound ref, as on the normal path below: on an added account the canonical ref would select
+			// the canonical provider and spend the default login's stored credential instead of the picked
+			// account's key.
+			argv = append(argv, "-m", refModel)
 		}
 		argv = append(argv, "-s", m.ResumeSessionId)
 		argv = append(argv, m.ExtraArgs...)

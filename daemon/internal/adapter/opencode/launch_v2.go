@@ -179,7 +179,11 @@ func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, err
 }
 
 func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName, accountKey string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
-	refModel := accountModelRef(model, accountKey)
+	zenFree, err := a.accountZenFree(ctx, bin, env, model, accountKey)
+	if err != nil {
+		return nil, err
+	}
+	refModel := boundModelRef(model, accountKey, zenFree)
 	variant := ""
 	var offered map[string]any
 	if model != "" && effort != "" {
@@ -350,13 +354,16 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 				if accountKey != "" && provider == "opencode-go" {
 					entryProvider = accountProviderAlias
 				}
+				if accountKey != "" && provider == "opencode" && zenFree {
+					entryProvider = zenAccountProviderAlias
+				}
 				cfg["providers"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
 					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 				}}}
 			}
 		}
 	}
-	if accountKey != "" && strings.HasPrefix(model, "opencode-go/") {
+	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {
 		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, true)
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
