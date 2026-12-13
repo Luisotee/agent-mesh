@@ -281,6 +281,10 @@ func SessionFile(env map[string]string, sessionID string) string {
 		return ""
 	}
 	root := filepath.Join(Home(env), "sessions")
+	// An added account's home links sessions to the user's own: WalkDir does not descend into a symlink root.
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
 	var found string
 	_ = filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
 		if err == nil && strings.HasSuffix(path, "-"+sessionID+".jsonl") && strings.HasPrefix(filepath.Base(path), "rollout-") {

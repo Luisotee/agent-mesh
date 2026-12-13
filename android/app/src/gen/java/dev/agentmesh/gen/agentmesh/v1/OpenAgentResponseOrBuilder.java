@@ -183,4 +183,49 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getNotesBytes(int index);
+
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @return A list containing the unsetEnv.
+   */
+  java.util.List<java.lang.String>
+      getUnsetEnvList();
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @return The count of unsetEnv.
+   */
+  int getUnsetEnvCount();
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param index The index of the element to return.
+   * @return The unsetEnv at the given index.
+   */
+  java.lang.String getUnsetEnv(int index);
+  /**
+   * <pre>
+   * For OPEN_MODE_EXEC: variables the CLI must remove from its own environment before starting the launch (an
+   * added account's binding strips them, and the env overrides cannot carry a deletion).
+   * </pre>
+   *
+   * <code>repeated string unset_env = 10 [json_name = "unsetEnv"];</code>
+   * @param index The index of the element to return.
+   * @return The unsetEnv at the given index.
+   */
+  com.google.protobuf.ByteString
+      getUnsetEnvBytes(int index);
 }

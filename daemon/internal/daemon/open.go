@@ -219,12 +219,25 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 			envDelta[k] = v
 		}
 	}
+	// An added account's binding deletes the inherited credentials that would outrank it, and a map cannot carry a
+	// deletion: the TUI starts from the user's terminal environment, where those variables may be set (a GH_TOKEN, an
+	// ANTHROPIC_API_KEY). They are named here and removed by the CLI. One the plan sets again stays (it is the
+	// account's own binding, an empty value included).
+	var unsetEnv []string
+	if a.Account != "" {
+		for _, k := range accountCredentialEnv[a.Kind] {
+			if _, set := envDelta[k]; !set {
+				unsetEnv = append(unsetEnv, k)
+			}
+		}
+	}
 
 	return connect.NewResponse(&v1.OpenAgentResponse{
 		Agent:             d.view(a),
 		Mode:              v1.OpenMode_OPEN_MODE_EXEC,
 		Argv:              argv,
 		Env:               envDelta,
+		UnsetEnv:          unsetEnv,
 		Cwd:               a.Worktree,
 		Branch:            branch,
 		WorktreeRecreated: recreated,

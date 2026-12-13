@@ -1502,6 +1502,18 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			effort, effortNote = fitted, note
 		}
 	}
+	// An OpenCode Go account's key is put on the `opencode-go/…` models only: anything else (a free model, a chain's
+	// fallback, the CLI's default) runs on the user's own OpenCode login, and the spawn record says so instead of
+	// leaving it silent.
+	if kind == opencode.Kind && account != "" && !goModel(kind, model) {
+		if acct, aerr := d.accountOf(r, kind, account); aerr == nil && acct.Method == accountKeyMethod && acct.Provider == planOpenCodeGo {
+			ran := "the CLI's default model"
+			if model != "" {
+				ran = model
+			}
+			effortNote = withNote(effortNote, fmt.Sprintf("account %s's key covers opencode-go/… only: %s runs on the user's own OpenCode login", account, ran))
+		}
+	}
 	execTier, execProfile := m.ExecTier, ""
 	if m.ExecProfile != "" {
 		if !m.Plan {

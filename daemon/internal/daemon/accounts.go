@@ -356,8 +356,16 @@ func (d *Daemon) AddAccount(ctx context.Context, req *connect.Request[v1.AddAcco
 	if provider != "" && kind != opencode.Kind {
 		return nil, invalid("provider is for OpenCode accounts only")
 	}
-	if kind == opencode.Kind && provider == "" {
-		provider = "opencode-go"
+	if kind == opencode.Kind {
+		if provider == "" {
+			provider = planOpenCodeGo
+		}
+		// Only the Go login is bound today: the launch gives its alias provider the account's key. Any other
+		// provider's key would be saved unused, and the agent would quietly run on the user's own login, so the
+		// account is refused until that provider is bound too.
+		if provider != planOpenCodeGo {
+			return nil, failedPrecondition("OpenCode accounts are bound by an opencode-go key only; a %q account would run on the user's own login", provider)
+		}
 	}
 	var saved store.Account
 	var agents []*v1.Agent
@@ -722,6 +730,9 @@ func (d *Daemon) SetAccountKey(ctx context.Context, req *connect.Request[v1.SetA
 		if acct.Method != accountKeyMethod {
 			return nil, invalid("%s account %s is bound by a login: `mesh account login`", kind, acct.ID)
 		}
+		if acct.Provider != planOpenCodeGo {
+			return nil, failedPrecondition("OpenCode account %s is set to provider %q, which this build does not bind (opencode-go keys only): its key would be saved unused", acct.ID, acct.Provider)
+		}
 		checkProvider = acct.Provider
 	}
 	if checkProvider == "opencode-go" {
@@ -916,6 +927,11 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 	if err != nil {
 		return err
 	}
+	// Only a Go account is bound by this build: any other provider's key would be saved unused, and the CLI would
+	// quietly run on the user's own login.
+	if a.Kind == opencode.Kind && acct.Method == accountKeyMethod && acct.Provider != planOpenCodeGo {
+		return failedPrecondition("OpenCode account %s is set to provider %q, which this build does not bind (opencode-go keys only): it would run on the user's own login", acct.ID, acct.Provider)
+	}
 	if acct.Method == accountKeyMethod {
 		keyVars := d.accountKeyEnv(a.Kind, a.Account)
 		if keyVars == nil {
@@ -979,7 +995,7 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 		if real == "" {
 			return nil
 		}
-		if err := shadowDir(real, dir, ".gemini"); err != nil {
+		if err := shadowDirUntil(real, dir, dir, d.paths.Dir, ".gemini"); err != nil {
 			return err
 		}
 		gem := filepath.Join(dir, ".gemini")
@@ -996,6 +1012,14 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 // which are the account's own (its login files). A stale link and a plain file the CLI wrote over a link are put
 // back; a plain directory is left alone, because it may hold the account's own work (the plan's shadow-home drift).
 func shadowDir(real, dir string, keep ...string) error {
+	return shadowDirUntil(real, dir, dir, "", keep...)
+}
+
+// shadowDirUntil is shadowDir with shadow, the top shadow dir, and stop, a directory never mirrored: when an entry
+// holds the shadow itself (agy's shadow is the whole home, and the daemon's state lives under it), a link would
+// reach the shadow through itself. That entry is shadowed one level deeper instead, so its siblings
+// (~/.local/share, ~/.local/bin) still resolve, and the walk stops at stop (the daemon's state dir).
+func shadowDirUntil(real, dir, shadow, stop string, keep ...string) error {
 	if real == "" || dir == "" || sameDir(real, dir) {
 		return nil
 	}
@@ -1020,9 +1044,17 @@ func shadowDir(real, dir string, keep ...string) error {
 		}
 		link := filepath.Join(dir, name)
 		want := filepath.Join(real, name)
-		if within(dir, want) {
-			// The entry holds the shadow itself (agy's shadow is the whole home, and the daemon's state lives under
-			// it): a link here would reach the shadow through itself.
+		if within(shadow, want) {
+			// The entry holds the shadow itself (agy's shadow is the whole home): it is shadowed one level deeper
+			// instead of linked, and the walk stops at the daemon's state dir, which is never mirrored.
+			if stop != "" && sameDir(want, stop) {
+				continue
+			}
+			if stop != "" && e.IsDir() {
+				if err := shadowDirUntil(want, link, shadow, stop); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		linkable := true
@@ -1069,7 +1101,8 @@ func seedHint() string {
 }
 
 // codexKeyringStore says why a Codex account cannot be bound, or "" when it can: a config.toml that sets
-// `cli_auth_credentials_store = "keyring"` keeps one login for the whole machine, not one per CODEX_HOME.
+// `cli_auth_credentials_store = "keyring"` keeps one login for the whole machine, not one per CODEX_HOME, and "auto"
+// uses the same keyring whenever the OS has one.
 func (d *Daemon) codexKeyringStore(env map[string]string) string {
 	path := filepath.Join(codex.Home(env), "config.toml")
 	b, err := os.ReadFile(path)
@@ -1090,8 +1123,11 @@ func (d *Daemon) codexKeyringStore(env map[string]string) string {
 		if !ok || section != "" || strings.TrimSpace(k) != "cli_auth_credentials_store" {
 			continue
 		}
-		if strings.EqualFold(strings.Trim(strings.TrimSpace(v), `"'`), "keyring") {
+		switch strings.ToLower(strings.Trim(strings.TrimSpace(v), `"'`)) {
+		case "keyring":
 			return "its config.toml sets cli_auth_credentials_store = \"keyring\", one login for the whole machine, not one per account: set it to \"file\""
+		case "auto":
+			return "its config.toml sets cli_auth_credentials_store = \"auto\", which uses the OS keyring when there is one: one login for the whole machine, not one per account. Set it to \"file\""
 		}
 	}
 	return ""
