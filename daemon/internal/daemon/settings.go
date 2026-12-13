@@ -446,9 +446,15 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
 	}
 	if key == "models.training" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
-		// Any lead may set it (announced, like the other lifted settings): the user's own lead sets
-		// `accept_all` when the user tells it to, which is what then admits a free-model lead to the tier.
-		if _, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
+		// Any lead of the user's own run may set it (announced, like the other lifted settings): the user's own
+		// lead sets `accept_all` when the user tells it to, which is what then admits a free-model lead to the
+		// tier. A bridge root, an agent of a guest run this host does not own, and an agent of a recording run
+		// may not: they are not the user's own agent, and `accept_all` is the switch that widens the tier.
+		r := d.store.Read(ctx)
+		if ag, err := r.GetAgent(a.Id); err == nil && ag != nil {
+			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) {
+				return denied("%s may be changed by an agent only by the lead of the user's own run: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
+			}
 			return nil
 		}
 	}

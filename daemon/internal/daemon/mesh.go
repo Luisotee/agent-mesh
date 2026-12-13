@@ -99,11 +99,17 @@ func (d *Daemon) trustedAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agen
 	if err != nil || a == nil {
 		return nil, false
 	}
+	// The bars come before the paid shortcut: a guest bridge root has no model at all (so it is never a "free
+	// model"), and a paid model of a guest run led by a host this host does not own, or of a recording run, is
+	// no more the user's own agent than a free one. guestBarred already bars the bridge row itself.
+	if a.Bridge || d.guestBarred(r, a) || d.recordingRun(r, a.RunId) {
+		return nil, false
+	}
 	if !d.freeModel(a.Kind, a.Model) {
 		return a, true
 	}
 	mode, read := d.trainingModeRead(r)
-	if !read || mode != "accept_all" || d.recordingRun(r, a.RunId) || d.guestBarred(r, a) {
+	if !read || mode != "accept_all" {
 		return nil, false
 	}
 	return a, true

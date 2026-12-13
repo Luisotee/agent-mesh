@@ -288,9 +288,40 @@ func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 	}
 }
 
+// scheduleOwnedBy reports whether an agent caller may touch (or read) a schedule: only one it created itself,
+// or one whose target is a worker in its own run. A schedule fires as its creator, so rewriting one a device
+// made would let the agent become the device at fire time; a device may touch any schedule.
+func scheduleOwnedBy(actor *v1.Actor, s *v1.Schedule) bool {
+	if actor == nil || !IsAgent(actor.Class) {
+		return true
+	}
+	if cb := s.GetCreatedBy(); cb != nil && cb.Id != "" && cb.Id == actor.Id && cb.Class == actor.Class {
+		return true
+	}
+	if t := s.GetTarget(); t != nil && t.GetRunId() != "" && actor.GetRunId() != "" && t.GetRunId() == actor.GetRunId() {
+		return true
+	}
+	return false
+}
+
+func scheduleOwnDenied() error {
+	return denied("an agent changes only a schedule it created or one whose target run is its own run: bring the user to Schedules in the app instead")
+}
+
+// scheduleTargetOwn refuses an agent naming another run as a schedule's worker target.
+func scheduleTargetOwn(actor *v1.Actor, runID string) error {
+	if actor != nil && IsAgent(actor.Class) && runID != "" && runID != actor.GetRunId() {
+		return denied("an agent names only its own run as a schedule's target run: bring the user to Schedules in the app instead")
+	}
+	return nil
+}
+
 // CreateSchedule stores a schedule.
 func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error) {
 	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	if err := scheduleTargetOwn(auth.ActorFrom(ctx), req.Msg.RunId); err != nil {
 		return nil, err
 	}
 	actor := auth.ActorFrom(ctx)
@@ -315,10 +346,17 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
+	actor := auth.ActorFrom(ctx)
 	out := &v1.UpdateScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateScheduleProcedure, out, func(t *store.Tx) error {
 		old, err := t.GetSchedule(req.Msg.Id)
 		if err != nil {
+			return err
+		}
+		if !scheduleOwnedBy(actor, old) {
+			return scheduleOwnDenied()
+		}
+		if err := scheduleTargetOwn(actor, req.Msg.RunId); err != nil {
 			return err
 		}
 		s, err := d.buildSchedule(ctx, scheduleInputOfUpdate(req.Msg), t.Now())
@@ -347,6 +385,14 @@ func (d *Daemon) ListSchedules(ctx context.Context, req *connect.Request[v1.List
 	if err != nil {
 		return nil, err
 	}
+	actor := auth.ActorFrom(ctx)
+	own := all[:0]
+	for _, s := range all {
+		if scheduleOwnedBy(actor, s) {
+			own = append(own, s)
+		}
+	}
+	all = own
 	for _, s := range all {
 		if last, err := r.LastScheduleRun(s.Id); err == nil {
 			s.LastRun = last
@@ -365,6 +411,9 @@ func (d *Daemon) GetSchedule(ctx context.Context, req *connect.Request[v1.GetSch
 	if err != nil {
 		return nil, err
 	}
+	if !scheduleOwnedBy(auth.ActorFrom(ctx), s) {
+		return nil, denied("an agent reads only a schedule it created or one whose target run is its own run")
+	}
 	if last, err := r.LastScheduleRun(s.Id); err == nil {
 		s.LastRun = last
 	}
@@ -376,11 +425,15 @@ func (d *Daemon) setScheduleEnabled(ctx context.Context, meta *v1.RequestMeta, p
 	if strings.TrimSpace(id) == "" {
 		return nil, invalid("name the schedule (--id)")
 	}
+	actor := auth.ActorFrom(ctx)
 	out := &v1.Schedule{}
 	_, err := d.write(ctx, meta, procedure, out, func(t *store.Tx) error {
 		s, err := t.GetSchedule(id)
 		if err != nil {
 			return err
+		}
+		if !scheduleOwnedBy(actor, s) {
+			return scheduleOwnDenied()
 		}
 		s.Enabled = enabled
 		s.UpdatedAt = timestamppb.New(t.Now())
@@ -433,10 +486,15 @@ func (d *Daemon) DeleteSchedule(ctx context.Context, req *connect.Request[v1.Del
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
+	actor := auth.ActorFrom(ctx)
 	out := &v1.DeleteScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteScheduleProcedure, out, func(t *store.Tx) error {
-		if _, err := t.GetSchedule(req.Msg.Id); err != nil {
+		s, err := t.GetSchedule(req.Msg.Id)
+		if err != nil {
 			return err
+		}
+		if !scheduleOwnedBy(actor, s) {
+			return scheduleOwnDenied()
 		}
 		return t.DeleteSchedule(req.Msg.Id)
 	})
@@ -448,7 +506,18 @@ func (d *Daemon) ListScheduleRuns(ctx context.Context, req *connect.Request[v1.L
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
 	}
-	runs, err := d.store.Read(ctx).ScheduleRuns(req.Msg.ScheduleId, int(req.Msg.Limit))
+	actor := auth.ActorFrom(ctx)
+	r := d.store.Read(ctx)
+	if actor != nil && IsAgent(actor.Class) {
+		s, err := r.GetSchedule(req.Msg.ScheduleId)
+		if err != nil {
+			return nil, err
+		}
+		if !scheduleOwnedBy(actor, s) {
+			return nil, denied("an agent reads only the history of a schedule it created or one whose target run is its own run")
+		}
+	}
+	runs, err := r.ScheduleRuns(req.Msg.ScheduleId, int(req.Msg.Limit))
 	if err != nil {
 		return nil, err
 	}
