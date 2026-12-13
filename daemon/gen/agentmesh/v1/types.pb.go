@@ -1047,6 +1047,10 @@ type Agent struct {
 	// Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
 	// account at a limit, as a named model is never walked to another model.
 	AccountPinned bool `protobuf:"varint,69,opt,name=account_pinned,json=accountPinned,proto3" json:"account_pinned,omitempty"`
+	// The `leads.chain` entry (`<kind>|<model>`) this root was picked from at an unnamed-kind chain spawn: only a
+	// root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+	// pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+	LeadEntry     string `protobuf:"bytes,70,opt,name=lead_entry,json=leadEntry,proto3" json:"lead_entry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1562,6 +1566,13 @@ func (x *Agent) GetAccountPinned() bool {
 		return x.AccountPinned
 	}
 	return false
+}
+
+func (x *Agent) GetLeadEntry() string {
+	if x != nil {
+		return x.LeadEntry
+	}
+	return ""
 }
 
 // One arm of a measurement an agent is in.
@@ -6376,7 +6387,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xa4\x12\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xc3\x12\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6462,7 +6473,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"reviewRisk\x12\x10\n" +
 	"\x03job\x18C \x01(\tR\x03job\x12\x18\n" +
 	"\aaccount\x18D \x01(\tR\aaccount\x12%\n" +
-	"\x0eaccount_pinned\x18E \x01(\bR\raccountPinned\"P\n" +
+	"\x0eaccount_pinned\x18E \x01(\bR\raccountPinned\x12\x1d\n" +
+	"\n" +
+	"lead_entry\x18F \x01(\tR\tleadEntry\"P\n" +
 	"\bTrialArm\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x18\n" +
 	"\astratum\x18\x02 \x01(\tR\astratum\x12\x14\n" +

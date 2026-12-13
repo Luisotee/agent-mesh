@@ -54,7 +54,7 @@ Each line links to its doc.
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 - **Chains that stay current.** The maintainers' signed chains file reaches hosts that never set their own within hours, no release needed; a chain you set stays yours until you reset it to follow again (`mesh defaults`), and telling it your Claude, agy or OpenCode Go plan adapts that CLI's chains to the plan while they keep following: [configuration](docs/configuration.md#make-it-yours).
-- **Standard or budget** per run, project or host: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Standard or budget** per run, project or host: budget never reorders the lead chain (`leads.chain`, your ordered CLI/model/effort list for a new run's lead), it only steps a default lead's effort one level down, and a chain lead whose pool runs out is moved to the next usable entry (`limits.auto` `switch`): [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Token optimisation.** Lean sessions (about 39k tokens per call), idle agents closed and reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost (`mesh usage`, `mesh cost`), and more than one account per CLI, each with its own windows and holds, shown and picked in the app: [what it costs](docs/configuration.md#what-it-costs).
 

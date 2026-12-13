@@ -1358,6 +1358,30 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		profRow = row
 		kind, profileTier, profileName = row.Kind, row.Tier, profileRef(row)
 	}
+	// An unnamed non-plain root is picked from the lead chain (`leads.chain`): first usable entry wins,
+	// and only an unnamed-kind walk stamps the agent's provenance (`lead_entry`), which is what a later
+	// automatic failover keys on. A kind the caller named narrows the walk to that CLI but stamps
+	// nothing. A failover successor (ctx marked by switchLead) never re-walks: its entry was picked.
+	chainPicked := false
+	var chainPick leadPick
+	leadNote, leadStamp := "", ""
+	if role == v1.AgentRole_AGENT_ROLE_ROOT && !m.Plain && !hasProfile && m.Tier == "" && m.Model == "" && ctx.Value(leadChosenCtxKey{}) == nil {
+		runID := m.RunId
+		if IsAgent(actor.Class) && runID == "" {
+			runID = actor.RunId
+		}
+		chainPick = d.leadChoice(ctx, d.store.Read(ctx), runID, m.Repo, m.Kind, m.Effort, nil, m.Account)
+		if chainPick.OK {
+			chainPicked = true
+			kind = chainPick.Kind
+			leadNote = chainPick.Note
+			if m.Kind == "" {
+				leadStamp = chainPick.Stamp
+			}
+		} else if chainPick.Note != "" {
+			leadNote = chainPick.Note + "; no leads.chain entry was usable, so today's default pick runs"
+		}
+	}
 	if kind == "" {
 		runID := m.RunId
 		if IsAgent(actor.Class) && runID == "" {
@@ -1412,6 +1436,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// mutation-replay check so a retry never fails on a later quota change. A named tier or model takes the tier
 	// path below instead.
 	rolePicked, researcherModel, researcherEffort, pickNote := false, "", "", ""
+	if leadNote != "" {
+		pickNote = leadNote
+	}
 	pickedAccount := ""
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
 		repoForPick := strings.TrimSpace(m.Repo)
@@ -1491,12 +1518,17 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if role == v1.AgentRole_AGENT_ROLE_REVIEWER && revFallback == "" {
 		revFallback, _ = d.reviewEffort(r, kind, route, false)
 	}
-	if freeOff != "" && role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" && m.Effort == "" {
+	if freeOff != "" && role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" && m.Effort == "" && !chainPicked {
 		// Nothing named, so the CLI's default model, which may be a free one: a root here names a paid model.
 		return nil, freeRootRefusal(freeRepo, freeOff)
 	}
-	if role != v1.AgentRole_AGENT_ROLE_ROOT || route != "" || m.Model != "" || m.Effort != "" {
-		if role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" {
+	if role != v1.AgentRole_AGENT_ROLE_ROOT || route != "" || m.Model != "" || m.Effort != "" || chainPicked {
+		if chainPicked {
+			model, effort = chainPick.Model, chainPick.Effort
+			if !accountPinned {
+				account = chainPick.Account
+			}
+		} else if role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" {
 			if freeOff != "" {
 				return nil, freeRootRefusal(freeRepo, freeOff) // the CLI's default model may be a free one
 			}
@@ -1705,7 +1737,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
-		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
+		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain, LeadEntry: leadStamp}
 	if m.Plan {
 		agent.Phase, agent.ExecTier, agent.ExecProfile = v1.AgentPhase_AGENT_PHASE_PLANNING, execTier, execProfile
 	}

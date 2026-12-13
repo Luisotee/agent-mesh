@@ -424,6 +424,14 @@ func fileExists(path string) bool {
 // named in the task instead of refused (a root's worktree is a working copy, not the deliverable). A bridge or adopted
 // root is refused: neither has a successor the daemon can start.
 func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	return d.switchRootFor(ctx, actor, pred, target, m, "", "")
+}
+
+// switchRootFor is switchRoot with the automatic-failover extras: `reason` ("" for a hand switch) is told
+// to the successor in its takeover task, and `stamp` is the successor's `lead_entry` provenance, stamped
+// on it as it starts so it can itself be auto-moved. The successor's spawn is marked so SpawnAgent does
+// not re-walk the lead chain for it (its entry was already picked by switchLead).
+func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest, reason, stamp string) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if pred.Bridge || isAdopted(pred) {
 		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
 	}
@@ -456,7 +464,14 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 		task += fmt.Sprintf(" Its worktree and branch (`%s`, `%s`) stay for reference: its commits and any uncommitted "+
 			"files did not carry into yours. Do not start it again.", pred.Worktree, pred.Branch)
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
+	if reason != "" {
+		task += " meshd moved you here automatically because " + reason + "."
+	}
+	spawnCtx := ctx
+	if stamp != "" {
+		spawnCtx = context.WithValue(ctx, leadChosenCtxKey{}, true)
+	}
+	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: m.Meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT,
 		Kind: target, Tier: tier, Model: m.Model, Effort: m.Effort, Task: task, Why: m.Why, About: pred.About,
 	}))
@@ -464,6 +479,21 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 		return nil, err
 	}
 	succ := res.Msg.Agent
+	if stamp != "" {
+		// The successor replaces a chain lead, so it carries the provenance of the entry it was picked
+		// from: a later limit moves it again, exactly as it would have moved its predecessor. Only a
+		// failover stamps: a hand switch is the user's pick and is never auto-moved.
+		if serr := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+			e, gerr := tx.GetAgent(succ.Id)
+			if gerr != nil {
+				return gerr
+			}
+			e.LeadEntry = stamp
+			return tx.PutAgent(e)
+		}); serr != nil {
+			d.log.Warn("lead switch: stamping the successor's chain provenance", "agent", succ.Name, "err", serr)
+		}
+	}
 	// From here the predecessor is retired and its process stopped: hold its lock across the link write and
 	// finishRetire, as switchExecuting does, so a delivery or reopen typing into its terminal cannot race the stop.
 	mu := d.agentLock(pred.Id)

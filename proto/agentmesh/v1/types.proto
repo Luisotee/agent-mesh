@@ -279,6 +279,10 @@ message Agent {
   // Whether `account` was named by the user (a pin) rather than picked: a pinned agent is never walked to another
   // account at a limit, as a named model is never walked to another model.
   bool account_pinned = 69;
+  // The `leads.chain` entry (`<kind>|<model>`) this root was picked from at an unnamed-kind chain spawn: only a
+  // root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
+  // pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
+  string lead_entry = 70;
 }
 
 // One arm of a measurement an agent is in.

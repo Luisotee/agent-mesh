@@ -1,0 +1,238 @@
+package daemon
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// The lead chain (`leads.chain`, settings): every new run's lead is picked from this ordered list of
+// (CLI, model, effort) entries, first usable wins. Usable means installed and logged in, not turned off
+// for the `plan` job, allowed its model by `models.avoid`/`models.training`, allowed on the run's repo
+// (no free models where the repo says so), not held, and not at its plan's reserve. Budget mode never
+// reorders the chain across CLIs: it steps the picked entry's effort one level down, same CLI and model.
+// When a lead picked from the chain (its `Agent.lead_entry` stamp) hits its pool's limit, or sits at its
+// prompt with its pool at its reserve, and `limits.auto` is `switch`, the daemon moves the run to the
+// next usable entry by itself (switchLead over switchRoot). A lead anyone named a CLI, model, tier or
+// profile for carries no stamp and is never auto-moved; there is no automatic switch back, because a
+// handover is lossy and would flap at every reset.
+
+// leadChosenCtxKey marks a spawn the daemon itself drives (a failover successor): SpawnAgent must not
+// re-walk the chain for it — the entry was already picked and is stamped by the caller.
+type leadChosenCtxKey struct{}
+
+// leadPick is one usable chain entry as picked.
+type leadPick struct {
+	Kind    string
+	Model   string
+	Effort  string
+	Account string
+	// Stamp is the entry's stored identity (`kind|model`), effort excluded: shaping, not identity.
+	Stamp string
+	// Note names what the walk skipped and why (and, in budget, the effort step); "" when nothing was.
+	Note string
+	OK   bool
+}
+
+// leadChain reads the `leads.chain` setting through the one shared parser.
+func (d *Daemon) leadChain(r store.Reader) ([]settings.LeadEntry, error) {
+	v, err := d.Setting(r, "leads.chain")
+	if err != nil {
+		return nil, err
+	}
+	return settings.ParseLeadChain(v)
+}
+
+// leadEntryOf is a root's stored chain provenance: "" for a named, narrowed, fallback or plain lead,
+// which are never auto-moved.
+func leadEntryOf(a *v1.Agent) string {
+	if a == nil {
+		return ""
+	}
+	return a.LeadEntry
+}
+
+// leadChoice walks `leads.chain` in order and returns the first usable entry. `narrow` (a kind the
+// caller named) restricts the walk to that CLI's entries. A named effort overrides the entry's and is
+// never budget-shaped. `exclude` holds `kind|model` identities to pass over (the entry a failover is
+// leaving). `pin` optionally names an account (as typed) the lead must run on, resolved per entry's CLI.
+// OK is false when no entry is usable: the caller falls back to today's pick, with Note naming every skip.
+func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, narrow, namedEffort string, exclude map[string]bool, pin ...string) leadPick {
+	// `pin` is the named account as the caller typed it: it is resolved per entry below, since added
+	// accounts belong to one CLI — an entry whose CLI has no such account is skipped, never borrowed.
+	pinNamed := ""
+	if len(pin) > 0 {
+		pinNamed = pin[0]
+	}
+	chain, err := d.leadChain(r)
+	if err != nil {
+		return leadPick{Note: "leads.chain could not be read (" + err.Error() + ")"}
+	}
+	mode, _ := d.modeFor(r, runID, repo)
+	budget := mode == modeBudget && namedEffort == ""
+	var notes []string
+	warmed := map[string]bool{}
+	now := d.nowTime()
+	for _, e := range chain {
+		key := e.Kind + "|" + e.Model
+		if exclude[key] {
+			continue
+		}
+		if narrow != "" && e.Kind != narrow {
+			continue
+		}
+		label := e.Kind + "/" + orDefaultModel(e.Model)
+		if why := d.cliUnavailableReason(e.Kind); why != "" {
+			notes = append(notes, label+" skipped: "+why)
+			continue
+		}
+		if off, why := d.kindFiltered(r, e.Kind, "plan"); off {
+			notes = append(notes, label+" skipped: "+why)
+			continue
+		}
+		pinAccount, perr := d.resolveAccount(r, e.Kind, pinNamed)
+		if perr != nil {
+			notes = append(notes, label+" skipped: "+perr.Error())
+			continue
+		}
+		warmKey := e.Kind + "|" + e.Model + "|" + e.Effort + "|" + pinAccount
+		if !warmed[warmKey] {
+			d.warmOpenCodeModels(ctx, e.Kind)
+			d.warmUsage(ctx, r, e.Kind, pinAccount, agyResolveKey{model: e.Model, effort: e.Effort})
+			r = d.store.Read(ctx)
+			warmed[warmKey] = true
+		}
+		// The repo's free-model rule, for an OpenCode entry: a CLI-default model may be a free one, so an
+		// empty model is skipped there rather than risked (the caller's fallback keeps the refusal).
+		freeOff, freeRepo := "", ""
+		if e.Kind == opencode.Kind && strings.TrimSpace(repo) != "" {
+			if top, terr := d.repoTop(ctx, repo); terr == nil {
+				freeRepo, freeOff = top, d.freeModelsOff(r, top)
+			}
+		}
+		effort := e.Effort
+		if namedEffort != "" {
+			effort = namedEffort
+		} else if budget && e.Effort != "" {
+			effort = d.stepDownEffort(ctx, r, e.Kind, e.Model, e.Effort)
+		}
+		if e.Model == "" {
+			if freeOff != "" {
+				notes = append(notes, label+" skipped: "+freeCause(freeRepo, freeOff)+", and the CLI's default model may be a free one")
+				continue
+			}
+			if rerr := d.reserveCheck(r, runID, e.Kind, pinAccount, "", effort, "a lead in "+repo, false); rerr != nil {
+				notes = append(notes, label+" skipped: "+rerr.Error())
+				continue
+			}
+			return leadPick{Kind: e.Kind, Effort: effort, Account: pinAccount, Stamp: key, Note: strings.Join(notes, "; "), OK: true}
+		}
+		if d.skipForJob(r, e.Kind, e.Model, "plan") {
+			notes = append(notes, label+" skipped: `models.efforts` passes this model over for planning")
+			continue
+		}
+		if freeOff != "" {
+			if ferr := d.checkNotFree(freeRepo, freeOff, e.Model); ferr != nil {
+				notes = append(notes, label+" skipped: "+ferr.Error())
+				continue
+			}
+		}
+		if ok, why := d.pickAllowed(r, e.Kind, e.Model); !ok {
+			notes = append(notes, label+" skipped: "+why)
+			continue
+		}
+		expanded := d.expandChain(e.Kind, []string{e.Model})
+		expanded, _ = d.filterChain(r, e.Kind, expanded)
+		if len(expanded) == 0 {
+			notes = append(notes, label+" skipped: no model of it passes `models.avoid`/`models.training`")
+			continue
+		}
+		chosen := d.firstFreeJob(r, e.Kind, effort, expanded, false, "plan", pinAccount)
+		if chosen.Model == "" {
+			notes = append(notes, label+" skipped: no usable model (held, at its reserve, or not allowed)")
+			continue
+		}
+		if exclude[e.Kind+"|"+chosen.Model] {
+			continue // the entry being left, by its resolved model: the stored stamp is resolved, the chain names a family
+		}
+		fitted, _ := d.fitEffort(ctx, r, e.Kind, chosen.Model, effort)
+		// firstFreeJob hands back the earliest held (or most-spent) model when nothing is free: verify the
+		// pick really is free before taking it, held and at-reserve alike.
+		held := false
+		if goModel(e.Kind, chosen.Model) {
+			if until, _, herr := d.goEntryHold(r, e.Kind, chosen.Account, chosen.Model, now); herr == nil && !until.IsZero() {
+				notes = append(notes, fmt.Sprintf("%s skipped: held until %s (its Go pool's limit)", label, until.UTC().Format("2006-01-02 15:04")))
+				held = true
+			}
+		} else if until, _, herr := d.modelHoldFor(r, e.Kind, chosen.Account, chosen.Model, now); herr == nil && !until.IsZero() {
+			notes = append(notes, fmt.Sprintf("%s skipped: held until %s (a limit)", label, until.UTC().Format("2006-01-02 15:04")))
+			held = true
+		}
+		if held {
+			continue
+		}
+		if rerr := d.reserveCheck(r, runID, e.Kind, chosen.Account, chosen.Model, fitted, "a lead in "+repo, false); rerr != nil {
+			notes = append(notes, label+" skipped: "+rerr.Error())
+			continue
+		}
+		return leadPick{Kind: e.Kind, Model: chosen.Model, Effort: fitted, Account: chosen.Account,
+			Stamp: e.Kind + "|" + chosen.Model, Note: strings.Join(notes, "; "), OK: true}
+	}
+	return leadPick{Note: strings.Join(notes, "; ")}
+}
+
+// switchLead moves a chain lead whose pool ran out (or sits at its reserve at its prompt) to the next
+// usable entry, scanning from the top of the chain and excluding the entry it is on. There is no switch
+// back: the successor keeps its entry for the run's life, and new runs re-pick from the top. It does
+// nothing (nil) when no entry is usable, leaving the lead where it is: the existing limit notice stands.
+func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) error {
+	if pred == nil || leadEntryOf(pred) == "" || pred.Plain {
+		return nil
+	}
+	r := d.store.Read(ctx)
+	cur, err := r.GetAgent(pred.Id)
+	if err != nil {
+		return err
+	}
+	pred = cur
+	if leadEntryOf(pred) == "" || pred.Plain || stopped(pred) {
+		return nil
+	}
+	exclude := map[string]bool{
+		pred.LeadEntry:               true,
+		pred.Kind + "|" + pred.Model: true,
+	}
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude)
+	if !pick.OK {
+		d.log.Info("lead chain: no usable entry to move the lead to", "agent", pred.Name, "reason", reason, "note", pick.Note)
+		return nil
+	}
+	m := &v1.SwitchAgentRequest{Model: pick.Model, Effort: pick.Effort, Why: "automatic lead failover: " + reason}
+	res, err := d.switchRootFor(ctx, meshdActor, pred, pick.Kind, m, reason, pick.Stamp)
+	if err != nil {
+		return err
+	}
+	succ := res.Msg.Executor
+	dest := pick.Kind + "/" + orDefaultModel(pick.Model)
+	d.pushLeadSwitch(context.WithoutCancel(ctx), pred, succ, dest, reason)
+	return nil
+}
+
+// pushLeadSwitch tells the user in one info line: a UserNotice through the pusher, so the host's
+// `app.notify` decision decides whether it also pushes to phones, exactly as a permission expiry does.
+func (d *Daemon) pushLeadSwitch(ctx context.Context, pred, succ *v1.Agent, dest, reason string) {
+	if d.push == nil || succ == nil {
+		return
+	}
+	body := fmt.Sprintf("The run's lead moved from %s/%s to %s because %s. The new lead (%s) takes over this run.",
+		pred.Kind, orDefaultModel(pred.Model), dest, reason, succ.Name)
+	d.push.announce(ctx, &v1.Event{RunId: pred.RunId, AgentId: succ.Id}, &notice.Notice{
+		Kind: notice.Notify, Title: "Lead switched to " + dest, Body: notice.Brief(body),
+		AgentID: succ.Id, Tab: notice.TabChat, ForUser: true, Tag: "lead-switch:" + pred.RunId})
+}
