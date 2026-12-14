@@ -20,6 +20,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -28,7 +30,8 @@ import (
 )
 
 // RewindAgent takes an agent's conversation back to before one of its prompts: Claude Code's Esc Esc, agy's SQLite
-// session copy (`agy.CutSession`), or OpenCode's `/undo` typed once per prompt from the chosen one on. Claude and agy
+// session copy (`agy.CutSession`), Codex's rollout copy (`codex.CutSession`, from docs, unverified live), or OpenCode's
+// `/undo` typed once per prompt from the chosen one on. Claude, agy and Codex
 // sessions are cut before the prompt and the agent reopened on the copy (or revived on it); its files, commits and the
 // mesh messages sent since stay as they are, and the old session is kept on disk. OpenCode keeps its session: each
 // `/undo` reverts the latest user message and may revert the files it changed (its own documentation; a live check saw
@@ -44,6 +47,9 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		return nil, err
 	}
 	if !d.rt.adapters.HasCapability(found.Kind, adapter.CapRewind) {
+		if found.Kind == cursor.Kind {
+			return nil, failedPrecondition("rewind isn't available for a Cursor agent from the daemon: type /rewind in its terminal (%s)", found.Name)
+		}
 		return nil, failedPrecondition("rewind isn't available for %s: use its terminal (%s)", found.Kind, found.Name)
 	}
 	uid, _, ok := strings.Cut(req.Msg.EntryId, ":")
@@ -101,7 +107,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	}
 	out := &v1.RewindAgentResponse{}
 	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
-	var cutFrom, cutID, cutKind string
+	var cutFrom, cutID, cutKind, cutOld string
 	var revived bool
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(found.Id)
@@ -121,22 +127,29 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 			convDir := agy.ConversationsDir(d.agentEnv(a, ""))
 			text, err = agy.CutSession(convDir, a.SessionId, uid, next)
 			from = convDir
+		} else if a.Kind == codex.Kind {
+			path := codex.SessionFile(d.agentEnv(a, ""), a.SessionId)
+			if path == "" {
+				return failedPrecondition("%s's conversation file is not on this host", a.Name)
+			}
+			text, err = codex.CutSession(path, uid, a.SessionId, next)
+			from = path
 		} else {
 			path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
 			text, err = claude.CutSession(path, uid, next)
 			from = path
 		}
 		switch {
-		case errors.Is(err, claude.ErrNotAPrompt) || errors.Is(err, agy.ErrNotAPrompt):
+		case errors.Is(err, claude.ErrNotAPrompt) || errors.Is(err, agy.ErrNotAPrompt) || errors.Is(err, codex.ErrNotAPrompt):
 			return failedPrecondition("that entry is not one of %s's prompts in its current conversation (or it was typed while the agent worked, which can't be rewound to)", a.Name)
-		case errors.Is(err, claude.ErrFirstPrompt) || errors.Is(err, agy.ErrFirstPrompt):
+		case errors.Is(err, claude.ErrFirstPrompt) || errors.Is(err, agy.ErrFirstPrompt) || errors.Is(err, codex.ErrFirstPrompt):
 			return failedPrecondition("no answered turn comes before that prompt in %s's conversation, so there is nothing to go back to: pick a later prompt, or start a new conversation", a.Name)
 		case errors.Is(err, os.ErrNotExist):
 			return failedPrecondition("%s's conversation file is not on this host (%s)", a.Name, from)
 		case err != nil:
 			return err
 		}
-		cutFrom, cutID, cutKind = from, next, a.Kind
+		cutFrom, cutID, cutKind, cutOld = from, next, a.Kind, a.SessionId
 		a.SessionId = next
 		if stopped(a) {
 			if _, err := d.revive(tx, a, reviveSpec{why: "rewound", compact: "no"}); err != nil {
@@ -153,9 +166,12 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		return tx.PutAgent(a)
 	}); err != nil {
 		if cutID != "" {
-			if cutKind == agy.Kind {
+			switch cutKind {
+			case agy.Kind:
 				agy.RemoveCut(cutFrom, cutID)
-			} else {
+			case codex.Kind:
+				codex.RemoveCut(cutFrom, cutOld, cutID)
+			default:
 				claude.RemoveCut(cutFrom, cutID)
 			}
 		}

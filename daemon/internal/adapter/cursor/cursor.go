@@ -155,11 +155,90 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/hooks.json", Content: content, Mode: 0o600,
 			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
 	}
-	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
-		// A PR head's MCP config would start servers: blank it when it has one.
-		if nf := adapter.NeutralFile(m.Cwd, ".cursor/mcp.json", "{\"mcpServers\":{}}\n"); nf != nil {
-			files = append(files, nf)
+	// The launch's MCP servers (`claude.mcp`, `claude.mcp_keep`, `--mcp`, and the daemon's added servers such
+	// as the browser): written as `.cursor/mcp.json`. A worker preserves and merges a repo's committed
+	// `.cursor/mcp.json` and writes nothing when none are chosen; a fenced launch always writes (the chosen
+	// servers, or empty), so a PR head's own servers never start.
+	servers := map[string]any{}
+	var mcpContent []byte
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		raw, _, cerr := mcpConfigJSON(m.Lean.McpConfigPath, env)
+		if cerr != nil {
+			return nil, cerr
 		}
+		var doc struct {
+			McpServers map[string]any `json:"mcpServers"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, err
+		}
+		for name, entry := range doc.McpServers {
+			servers[name] = entry
+		}
+		mcpContent = raw
+	}
+	if len(m.AddedMcpServers) > 0 {
+		added, aerr := addedMCPServers(m.AddedMcpServers, env)
+		if aerr != nil {
+			return nil, aerr
+		}
+		for name, entry := range added {
+			servers[name] = entry
+		}
+	}
+	// A repo's own `.cursor/mcp.json` already in the worktree (committed, copied in, or the agent's) keeps
+	// its servers beside the launch's chosen ones, never overwritten away: merge it under the chosen (the
+	// chosen win a name clash). When the daemon has snapshotted an earlier merge, that snapshot is the
+	// repo's own bytes, not the merged file a later launch reads back.
+	var ownRaw []byte
+	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
+		// fenced: the PR head's own servers never merge (below)
+	} else {
+		if snap, serr := os.ReadFile(filepath.Join(m.Cwd, ".cursor", "mcp.json.agent-mesh-orig")); serr == nil {
+			ownRaw = snap
+		} else if own, oerr := os.ReadFile(filepath.Join(m.Cwd, ".cursor", "mcp.json")); oerr == nil {
+			ownRaw = own
+		}
+		if len(ownRaw) > 0 {
+			var doc struct {
+				McpServers map[string]any `json:"mcpServers"`
+			}
+			if json.Unmarshal(ownRaw, &doc) == nil {
+				for n, e := range doc.McpServers {
+					if _, chosen := servers[n]; !chosen {
+						servers[n] = e
+					}
+				}
+			} else {
+				ownRaw = nil // unreadable own config: not merged, and not snapshotted over either
+			}
+		}
+	}
+	if len(servers) > 0 {
+		out, merr := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
+		if merr != nil {
+			return nil, merr
+		}
+		mcpContent = append(out, '\n')
+	}
+	// A fenced launch always writes (chosen servers, or empty) so a PR head's own servers never start — but
+	// only on an isolated worktree: in the user's own checkout the daemon never rewrites a tracked file, so a
+	// fenced agent there keeps the user's `.cursor/mcp.json` as it is (Codex's `fencedHead` gate, same reason).
+	fencedHead := adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo)
+	if len(servers) > 0 || fencedHead {
+		if len(mcpContent) == 0 {
+			mcpContent = []byte("{\"mcpServers\":{}}\n")
+		}
+		// Snapshot a repo's own file the daemon is about to overwrite, so its cleanup can put it back
+		// (clearCursorMCPWorktree); an existing snapshot is the original already and stays untouched.
+		if ownRaw != nil && !fencedHead {
+			if _, serr := os.Stat(filepath.Join(m.Cwd, ".cursor", "mcp.json.agent-mesh-orig")); os.IsNotExist(serr) {
+				files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json.agent-mesh-orig", Content: ownRaw, Mode: 0o600,
+					GitExclude: true})
+			}
+		}
+		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json", Content: mcpContent, Mode: 0o600,
+			GitExclude: true, MergeTracked: false}) // the adapter already merged a repo's own file in, per server name
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, WorktreeFiles: files}), nil
 }

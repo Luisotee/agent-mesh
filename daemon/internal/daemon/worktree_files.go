@@ -20,6 +20,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
@@ -451,6 +452,104 @@ func clearAgyMCPFile(ctx context.Context, worktree, realWT string) error {
 		tidyIgnore(worktree, slashRel)
 	}
 	return nil
+}
+
+// clearCodexMCPWorktree strips the mesh's MCP block from worktree/.codex/config.toml (a launch that loads no MCP
+// servers writes no file, so a block an earlier launch appended would otherwise keep loading revoked servers and
+// leave their expanded credentials on disk). A file with no mesh block is a repo's own config and stays untouched;
+// a tracked file left blank by the strip is restored to its committed version, an untracked one removed.
+func clearCodexMCPWorktree(ctx context.Context, worktree string) {
+	if worktree == "" {
+		return
+	}
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return
+	}
+	slashRel := ".codex/config.toml"
+	p := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := inside(realWT, p); err != nil {
+		return
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	// A tracked file left skip-worktree by an earlier daemon write is always restored to its committed
+	// version, block or no block: left marked, git would hide every later agent edit of it.
+	if out, err := git(ctx, worktree, "ls-files", "-v", "--", slashRel); err == nil && strings.HasPrefix(out, "S ") {
+		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
+		_, _ = git(ctx, worktree, "checkout", "--", slashRel)
+		return
+	}
+	stripped := codex.StripMCPBlock(string(raw))
+	if stripped == string(raw) {
+		return
+	}
+	tracked := exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil
+	if strings.TrimSpace(stripped) == "" {
+		if tracked {
+			_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
+			_, _ = git(ctx, worktree, "checkout", "--", slashRel)
+			return
+		}
+		if err := os.Remove(p); err == nil {
+			tidyIgnore(worktree, slashRel)
+		}
+		return
+	}
+	mode := os.FileMode(0o600)
+	if st, serr := os.Stat(p); serr == nil && st.Mode().Perm() != 0 {
+		mode = st.Mode().Perm()
+	}
+	_ = fsutil.WriteAtomic(p, []byte(stripped), mode)
+}
+
+// clearCursorMCPWorktree removes a daemon-written worktree/.cursor/mcp.json (a launch that loads no MCP servers
+// writes no file, so an earlier launch's file would otherwise keep loading revoked servers and leave their
+// expanded credentials on disk). A tracked file the daemon merged into is restored to its committed version; an
+// untracked one goes only when the daemon's own .gitignore covers it (its written shape), so a repo's own
+// untracked file stays.
+func clearCursorMCPWorktree(ctx context.Context, worktree string) {
+	if worktree == "" {
+		return
+	}
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return
+	}
+	slashRel := ".cursor/mcp.json"
+	p := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := inside(realWT, p); err != nil {
+		return
+	}
+	if out, err := git(ctx, worktree, "ls-files", "-v", "--", slashRel); err == nil && strings.HasPrefix(out, "S ") {
+		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
+		_, _ = git(ctx, worktree, "checkout", "--", slashRel)
+		return
+	}
+	// An untracked file a launch merged into was snapshotted first (`.cursor/mcp.json.agent-mesh-orig`):
+	// put the repo's own bytes back rather than deleting its config with the daemon's merged one.
+	if snapRaw, serr := os.ReadFile(filepath.Join(worktree, ".cursor", "mcp.json.agent-mesh-orig")); serr == nil {
+		_ = fsutil.WriteAtomic(p, snapRaw, 0o600)
+		_ = os.Remove(filepath.Join(worktree, ".cursor", "mcp.json.agent-mesh-orig"))
+		tidyIgnore(worktree, ".cursor/mcp.json.agent-mesh-orig")
+		tidyIgnore(worktree, slashRel)
+		return
+	}
+	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/mcp.json") {
+		if err := os.Remove(p); err == nil {
+			tidyIgnore(worktree, slashRel)
+		}
+	}
 }
 
 // daemonIgnores reports whether ignorePath is a daemon-written .gitignore listing pattern.

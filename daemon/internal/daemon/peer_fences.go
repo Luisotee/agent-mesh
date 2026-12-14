@@ -55,11 +55,31 @@ func (d *Daemon) fencePeerLaunch(ctx context.Context, a *v1.Agent, fenced, files
 	}
 	// Fence every CLI's instruction/plugin folders (`.opencode/`, agy's `.agent/rules` and workspace skill folders)
 	// whatever this asker's CLI is, because askers of different CLIs share one peer checkout.
-	if err := applyReadOnlyFences(ctx, dir, a.Worktree, "all", fenced); err != nil {
+	if err := applyReadOnlyFences(ctx, dir, a.Worktree, "all", neutralizePeerMCPFiles(fenced)); err != nil {
 		return fmt.Errorf("fencing %s's checkout: %w", a.Name, err)
 	}
-	allFiles := append(append([]*adapterv1.WorktreeFile{}, files...), d.agySkillFiles(ctx, a)...)
+	allFiles := append(append([]*adapterv1.WorktreeFile{}, neutralizePeerMCPFiles(files)...), d.agySkillFiles(ctx, a)...)
 	return d.writeWorktreeFiles(ctx, a.Worktree, allFiles)
+}
+
+// neutralizePeerMCPFiles replaces a peer asker's daemon MCP files (Codex's `.codex/config.toml` with its mesh
+// block, Cursor's `.cursor/mcp.json`, agy's `.agents/mcp_config.json`) with empty ones. The checkout is shared by
+// every asker of a third-party peer and the fence record persists each file's content (`st.Neutral`), so a granted
+// user server's expanded credentials must never be written there for a later asker to read: a peer asker gets no
+// user MCP servers in its checkout, whatever the launch named.
+func neutralizePeerMCPFiles(files []*adapterv1.WorktreeFile) []*adapterv1.WorktreeFile {
+	out := make([]*adapterv1.WorktreeFile, len(files))
+	for i, f := range files {
+		cp := &adapterv1.WorktreeFile{Path: f.Path, Content: f.Content, Mode: f.Mode, GitExclude: f.GitExclude, MergeTracked: f.MergeTracked}
+		switch filepath.ToSlash(filepath.Clean(f.Path)) {
+		case ".codex/config.toml":
+			cp.Content = nil
+		case ".cursor/mcp.json", ".agents/mcp_config.json":
+			cp.Content = []byte("{\"mcpServers\":{}}\n")
+		}
+		out[i] = cp
+	}
+	return out
 }
 
 // movePeerCheckout moves a peer's own checkout to commit (detached), lifting its fences for the checkout (a tracked file
