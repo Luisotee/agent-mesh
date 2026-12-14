@@ -53,23 +53,23 @@ Each line links to its doc.
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
-- **Chains that stay current.** The maintainers' signed chains file reaches hosts that never set their own within hours, no release needed; a chain you set stays yours until you reset it to follow again (`mesh defaults`), and telling it your Claude, agy or OpenCode Go plan adapts that CLI's chains to the plan while they keep following: [configuration](docs/configuration.md#make-it-yours).
-- **Standard or budget** per run, project or host: budget never reorders the lead chain (`leads.chain`, your ordered CLI/model/effort list for a new run's lead), it only steps a default lead's effort one level down, and a chain lead whose pool runs out is moved to the next usable entry (`limits.auto` `switch`): [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
-- **Token optimisation.** Lean sessions (about 39k tokens per call), idle agents closed and reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
-- **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost (`mesh usage`, `mesh cost`), and more than one account per CLI, each with its own windows and holds, shown and picked in the app: [what it costs](docs/configuration.md#what-it-costs).
+- **Chains that stay current.** The maintainers' signed chains reach hosts that never set their own within hours (Follow maintainers in the app to follow again); your own chain stays yours, and naming your plan adapts that CLI's chains to it: [configuration](docs/configuration.md#make-it-yours).
+- **Standard or budget** per run, project or host: budget steps a default lead's effort down (it never reorders the lead chain) and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **Token optimisation.** Lean sessions (about 39k tokens per call saved), idle agents reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
+- **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
 - **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, live dock, Watch all, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
-- **A browser, nothing to install.** Open [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com), sign in with a code from the app or `mesh pair-browser`, and get the same UI on any device through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
+- **A browser, nothing to install.** [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
 - **Meeting and voice recording.** Record a meeting or call, transcribed as it goes; an agent summarises it with decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).
 
 **Servers and machines**
-- **Servers managed for you.** A knowledge store of hosts, notes and sealed secrets; `mesh ssh` signs without agents seeing a key; `/server-audit` ranks and proposes fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
-- **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run on one host starts workers on another, messages across hosts, and lends them the knowledge store by lease: [machines](docs/guide.md#more-than-one-machine).
-- **Works the moment you install.** A hosted relay carries your phones, desktop and the web client with no server of yours: encrypted, nothing stored, short logs ([privacy](docs/relay-privacy.md); turn it off or [self-host](docs/self-hosting.md) it).
-- **Disk housekeeping.** Idle worktrees, dependency and temp folders are removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
-- **A daemon that updates itself.** A released host checks for a signed release and installs it at a quiet hour, only when no agent is working, rolling back if it doesn't come back; `mesh update` does it now: [updates](daemon/README.md#updates).
+- **Servers managed for you.** Hosts, notes and sealed secrets in one knowledge store; `mesh ssh` signs without agents seeing a key; `/server-audit` fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
+- **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run starts workers on another host and lends them the knowledge store by lease: [machines](docs/guide.md#more-than-one-machine).
+- **Works the moment you install.** A hosted relay carries phones, desktop and web with no server of yours: encrypted, nothing stored ([privacy](docs/relay-privacy.md); or [self-host](docs/self-hosting.md) it).
+- **Disk housekeeping.** Idle worktrees, dependency and temp folders removed by age, with a disk alert: [daemon](daemon/README.md#retire-stop-caps).
+- **A daemon that updates itself.** A signed release installs at a quiet hour, only when no agent is working, rolling back on failure; `mesh update` does it now: [updates](daemon/README.md#updates).
 - **Learn from peers.** `/find-peers` finds projects like yours, `/harvest-peers` asks them all for ideas and bugs: [peers](docs/guide.md#learn-from-projects-like-yours).
 
 ## How it compares
@@ -103,33 +103,14 @@ For the others, ✅ was found in the project's repo and ❌ was not (December 20
 
 ## Install
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Download from the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest):
-
-| You want | Download |
-|---|---|
-| The daemon, the `mesh` CLI and the skills | `agent-mesh_v0.2.0_linux_amd64.tar.gz` (x86-64) or `_linux_arm64.tar.gz` (ARM); `_darwin_amd64.tar.gz` or `_darwin_arm64.tar.gz` for macOS; `_windows_amd64.zip` or `_windows_arm64.zip` (native: `bin\mesh.exe service install`) |
-| The desktop app | Linux: `agent-mesh-desktop_0.2.0_amd64.deb` or `agent-mesh-0.2.0.AppImage`. macOS: `agent-mesh-0.2.0-mac-arm64.zip` (Apple Silicon) or `-mac-x64.zip` (ad-hoc signed: approve once, no self-update; [macOS](docs/install.md#macos)). Windows: `agent-mesh-Setup-0.2.0.exe` (not code-signed: SmartScreen warns once) |
-| The Android app | `agent-mesh_v0.2.0_android.apk` (from the release, not Google Play) |
-
-You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Downloads for the daemon, desktop and Android apps are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)). You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
 
-**1. Install the daemon** with the Windows installer, in a Linux or macOS terminal, or in WSL ([turn systemd on there first](docs/install.md#windows-wsl)). Windows: the installer sets up a native daemon itself, no WSL ([Windows](docs/install.md#windows)). It needs systemd user services (macOS: [launchd](docs/install.md#macos)) and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian/Ubuntu; others there):
+**1. Install the daemon** — the verified release install (needs [minisign](docs/install.md#minisign) and systemd user services; [WSL](docs/install.md#windows-wsl), [Windows](docs/install.md#windows) and [macOS](docs/install.md#macos) have their own notes): [commands and checks](docs/install.md#from-a-release). From a checkout instead: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it with `mesh hello` ([if not](docs/install.md#check-that-it-works)).
 
-```bash
-V=v0.2.0; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64); OS=$([ "$(uname -s)" = Darwin ] && echo darwin || echo linux)
-B=https://github.com/Luisotee/agent-mesh/releases/download/$V
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_${V}_${OS}_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_${V}_${OS}_$ARCH.tar.gz --pubkey minisign.pub
-```
-
-It verifies the signature and checksum, installs into a versioned folder, starts the daemon and links `mesh` ([what is signed](docs/releases.md)). A release install updates itself from signed releases at a quiet hour (`mesh update` now). From a checkout: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it: `mesh hello` prints the version, and `systemctl --user is-active agent-mesh` says `active` ([if not](docs/install.md#check-that-it-works)).
-
-**2. Open the desktop app or the web client** (optional; the CLI works alone). The app finds the daemon; a [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs, started on the first CLI installed and not known logged out (a picker lists them all, the ones that cannot run greyed with the reason). In a browser, open [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) and sign in with the code the app shows or `mesh pair-browser` prints. Phone: `mesh pair`, then scan the code. Without the app, set your repos: `mesh set --key repos.dir --value '["~/projects"]'`.
+**2. Open the desktop app or the web client** (optional; the CLI works alone). A [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. Phone: `mesh pair`, then scan the code; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
 
 **3. Delegate once.** From a Claude Code, Antigravity or OpenCode session in one repo, ask another: `/delegate how does shop-api compute restockedAt, and is it ever null?` A read-only agent answers. [First delegate](docs/install.md#your-first-delegate).
 
@@ -146,14 +127,14 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or raw term
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
-A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified. Codex (`codex`, ChatGPT/API login) and Cursor (`cursor-agent`) adapters also exist, unverified live on a host with either CLI installed: workers, askers and reviewers on named tiers, with no quota read, no `mesh adopt` and no attachments yet. Each worker's CLI is picked by the task and plan's quota, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+Copilot, Codex and Cursor adapters exist but stay out of automatic picks until verified (Codex and Cursor: no quota read, `mesh adopt` or attachments yet). Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 
 ## Before you try it
 
-- **Linux, WSL, macOS (not run on a Mac yet) and native Windows, and early.** Checksums are signed for every file; the APK also carries the app's key ([verify](docs/releases.md)).
+- **Linux, WSL, macOS (not run on a Mac yet) and native Windows, and early.** Every file's checksum is signed; the APK also carries the app's key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
-- **Remote access is on by default:** a fresh daemon joins agent-mesh's hosted relay, so a phone or a browser pairs with no server of yours; it carries encrypted traffic it can't read, keeps nothing, and sees IPs, timing and volume ([privacy](docs/relay-privacy.md); turn it off in Remote access settings).
-- **Bug reports are opt-in:** the setup agent asks; if you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh is filed here, redacted, under your `gh` login, at most 15 a day, and an agent that had to work around a missing feature can ask for it the same way ([what is sent](docs/configuration.md#bug-reports)).
+- **Remote access is on by default:** a fresh daemon joins the hosted relay (encrypted, nothing kept; it sees IPs, timing and volume — [privacy](docs/relay-privacy.md); off in Remote access settings).
+- **Bug reports are opt-in:** if you turn them on, a bug in agent-mesh is filed here, redacted, under your `gh` login ([what is sent](docs/configuration.md#bug-reports)).
 
 ## Docs and contributing
 
