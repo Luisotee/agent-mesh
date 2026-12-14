@@ -32,7 +32,15 @@ var VerifiedVersions = []string{}
 const HookTimeout = 10
 
 // hookEvents are the Cursor hook names the mesh registers, with the mesh event each reports (its DecodeHook).
-var hookEvents = []string{"sessionStart", "beforeSubmitPrompt", "afterAgentResponse", "stop", "beforeShellExecution"}
+var hookEvents = []string{"sessionStart", "beforeSubmitPrompt", "afterAgentResponse", "stop", "beforeShellExecution", "beforeMCPExecution"}
+
+// permissionEvents are the hook events that answer a permission prompt: held for the parent or user, and
+// failClosed, so a hook that crashes or times out blocks the action instead of letting it through (Cursor hooks
+// docs). The hook itself always prints a valid answer (an `ask` when nobody could be reached), so failClosed is
+// the backstop for a hook that never runs.
+func permissionEvent(ev string) bool {
+	return ev == "beforeShellExecution" || ev == "beforeMCPExecution"
+}
 
 // GuidanceTimeout bounds a guidance hook, as Claude's.
 const GuidanceTimeout = 15
@@ -55,8 +63,13 @@ func guidanceCmd(hookArgv []string) string {
 func HooksJSON(hookArgv []string) ([]byte, error) {
 	hooks := map[string]any{}
 	for _, ev := range hookEvents {
-		cmd := adapter.CommandLine(append(append([]string{}, hookArgv...), ev)...)
-		entries := []any{map[string]any{"command": cmd, "timeout": HookTimeout}}
+		cmd := adapter.CommandLine(append(append(append([]string{}, hookArgv...), "--own"), ev)...) // --own: a session that is not this agent's exits silently (a permission event answers `ask`, see hook.Run)
+		entry := map[string]any{"command": cmd, "timeout": HookTimeout}
+		if permissionEvent(ev) {
+			entry["timeout"] = PermissionTimeout
+			entry["failClosed"] = true
+		}
+		entries := []any{entry}
 		if ev == "sessionStart" {
 			if g := guidanceCmd(hookArgv); g != "" {
 				entries = append(entries, map[string]any{"command": g, "timeout": GuidanceTimeout})
@@ -82,7 +95,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Cursor",
-		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "context", "compact-headless", capTranscript}}), nil
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "permission-relay", "context", "compact-headless", capTranscript}}), nil
 }
 
 // LookupSession returns empty: the conversation id comes from the sessionStart hook, and a TUI reopen uses the
@@ -119,6 +132,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		flags = append(flags, "--mode", "plan")
 	case m.SkipPermissions:
 		flags = append(flags, "-f", "--approve-mcps")
+		env[EnvSkipPermissions] = "1" // the permission hooks allow at once: the launch already bypassed them
 	}
 	if m.Standalone {
 		if m.ResumeSessionId == "" {
@@ -213,6 +227,8 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix)}}})
 	case "beforeShellExecution", "PreToolUse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "shell"}}})
+	case "beforeMCPExecution":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "mcp"}}})
 	case "afterAgentResponse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "response"}}})
 	case "Stop", "stop":

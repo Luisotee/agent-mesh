@@ -985,7 +985,7 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	out := &v1.ReportHookResponse{}
 	// An agent that went on has no prompt waiting: ended first, so the hook that shows it (an OpenCode `permission-ended`,
 	// an agy tool call that ran) is not held back as activity of an agent still waiting on one.
-	d.permissionEnded(a.Id, req.EventName, req.Payload)
+	d.permissionEnded(a.Id, a.Kind, req.EventName, req.Payload)
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {

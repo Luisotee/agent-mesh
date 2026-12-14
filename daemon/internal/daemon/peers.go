@@ -808,30 +808,31 @@ func checkoutHolder(r store.Reader, p *v1.Peer, _ string, mine *v1.Agent) *v1.Ag
 	return nil
 }
 
-// agyAskerOn is another agy asker with a process on the peer's checkout.
-func agyAskerOn(r store.Reader, p *v1.Peer, except *v1.Agent) *v1.Agent {
+// peerAskerOn is another asker of the given kind with a process on the peer's checkout.
+func peerAskerOn(r store.Reader, p *v1.Peer, kind string, except *v1.Agent) *v1.Agent {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return nil
 	}
 	for _, a := range agents {
-		if peerOwns(a, p) && a.Kind == "agy" && hasProcess(a) && (except == nil || a.Id != except.Id) {
+		if peerOwns(a, p) && a.Kind == kind && hasProcess(a) && (except == nil || a.Id != except.Id) {
 			return a
 		}
 	}
 	return nil
 }
 
-// skipAgy says why an agy asker can't work in the peer's checkout now (mine, if any, is the agent being given the question).
+// skipAgy says why an asker of a hooks-per-checkout CLI (agy, Codex, Cursor: each writes its hooks into the
+// checkout) can't work in the peer's checkout now (mine, if any, is the agent being given the question).
 func skipAgy(r store.Reader, p *v1.Peer, kind string, mine *v1.Agent) string {
-	if kind != "agy" {
+	if kind != "agy" && kind != "codex" && kind != "cursor" {
 		return ""
 	}
 	if p.InClone {
-		return "it works in the clone's own checkout, where an agy asker's hooks would be written"
+		return "it works in the clone's own checkout, where a " + kind + " asker's hooks would be written"
 	}
-	if other := agyAskerOn(r, p, mine); other != nil {
-		return "another agy asker (" + other.Name + ", run " + other.RunId + ") is on its checkout, and agy's hooks are per checkout"
+	if other := peerAskerOn(r, p, kind, mine); other != nil {
+		return "another " + kind + " asker (" + other.Name + ", run " + other.RunId + ") is on its checkout, and its hooks are per checkout"
 	}
 	return ""
 }

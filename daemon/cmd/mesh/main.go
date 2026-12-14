@@ -98,7 +98,10 @@ func runHook(args []string) int {
 		return 0
 	}
 	if own && os.Getenv("AGENT_MESH_AGENT") != agent {
-		if len(denyPaths) == 0 && !denyPublish {
+		// A Cursor permission event is failClosed: it must print a valid answer even here (`ask`, in hook.Run),
+		// so it takes the check-only path rather than the silent exit every other event takes.
+		cursorPermission := kind == "cursor" && (event == "beforeShellExecution" || event == "beforeMCPExecution")
+		if len(denyPaths) == 0 && !denyPublish && !cursorPermission {
 			return 0
 		}
 		checkOnly = true

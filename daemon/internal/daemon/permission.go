@@ -20,8 +20,11 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -451,7 +454,7 @@ func neverForward(worktree, runDir, tool, summary string) string {
 				}
 			}
 		}
-	case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "external_directory":
+	case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "apply_patch", "external_directory":
 		// Fails closed: a write whose path or worktree is not known, or whose path can't be placed, stays with the person.
 		if worktree == "" {
 			return "a write whose worktree is unknown"
@@ -538,13 +541,37 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 		return d.planFromExit(ctx, a, p.Plan, p.ToolUseId), nil
 	}
 
+	// A read-only or planning agent's write is never relayed to an AI parent to approve: denied here, whatever the
+	// CLI's own fence should already have stopped (Codex/Cursor prompts arrive here first). A shell publish is
+	// denied too; every other prompt of such an agent is the user's, below, never the parent's.
+	readOnlyAgent := adapter.ReadOnly(a.Role) || a.DenyEdits
+	if readOnlyAgent && kind == v1.PermissionKind_PERMISSION_KIND_TOOL {
+		switch tool {
+		case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "apply_patch", "external_directory":
+			return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
+				Reason: "agent-mesh: a read-only/planning agent may not write files; do not retry it unchanged"}), nil
+		}
+		if claude.ShellTools[tool] || tool == "bash" || tool == "Bash" {
+			if pub := shellmatch.MatchPublishCommand(summary); pub != "" {
+				return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
+					Reason: "agent-mesh: a read-only/planning agent may not " + pub + "; do not retry it unchanged"}), nil
+			}
+		}
+		if a.Kind == cursor.Kind {
+			// Cursor fires this hook for every shell/MCP call, so holding a read-only agent's benign
+			// commands for the user would stall each one for the full user wait: writes and publishes are
+			// denied above, and what remains is the read-only work the launch exists to do.
+			return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "allow"}), nil
+		}
+	}
+
 	// Whose prompt it is. A question or a plan is the user's. A tool prompt goes to the agent's parent, unless it has
 	// none (a root, a plain agent: its prompt is the user's), the parent stopped, or it is one the parent is never
 	// asked (`neverForward`): then it is the user's too. This is the one place that says whose a prompt is: a mesh worker's
 	// ExitPlanMode, if the mesh's planning phase moves onto Claude's plan mode, is routed to its parent here (by role and
 	// phase) instead of `forUser`.
 	var parent *v1.Agent
-	forUser := kind != v1.PermissionKind_PERMISSION_KIND_TOOL || !owesParent(a)
+	forUser := kind != v1.PermissionKind_PERMISSION_KIND_TOOL || !owesParent(a) || readOnlyAgent
 	if !forUser {
 		if parent, err = r.GetAgent(a.ParentId); err != nil || stopped(parent) {
 			parent, forUser = nil, true
@@ -794,9 +821,9 @@ func (d *Daemon) endedPermissions(ended []*pendingPermission) {
 // session ended, or the tool call a prompt was for ran (a PostToolUse of that tool with that command or path). For
 // OpenCode (its plugin's events) a turn's `idle` or `error` ends them, and `permission-ended` the one of its
 // `requestID`: a prompt answered at the terminal. For agy a PostToolUse names the call (`toolCall.id`).
-func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
+func (d *Daemon) permissionEnded(agentID, kind, event string, payload []byte) {
 	switch event {
-	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error":
+	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error", "stop": // "stop" is Cursor's
 		d.endedPermissions(d.perms.endFor(agentID, "", "", ""))
 	case "ElicitationResult":
 		// The dialog was answered at the terminal (an answer given through the hook runs no ElicitationResult hook).
@@ -829,9 +856,15 @@ func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 			// agy names the call by id: its prompt (an ask_question) is the call's.
 			d.endedPermissions(d.perms.endCall(agentID, cutLine(p.ToolCall.ID, 120)))
 		} else if p.Tool != "" {
-			// The prompt's summary is made of the same input, the same way (PermissionSummary, then cutLine); a call the
-			// CLI names is matched by its id.
-			d.endedPermissions(d.perms.endFor(agentID, cutLine(p.Tool, 80), cutLine(claude.PermissionSummary(p.Input), maxPermissionSummary), cutLine(p.ToolUseID, 120)))
+			// The prompt's summary is made of the same input, the same way (the agent CLI's PermissionSummary, then
+			// cutLine; Codex names no tool_use_id, so its tool and summary carry the match); a call the CLI names is
+			// matched by its id.
+			tool, summary := p.Tool, claude.PermissionSummary(p.Input)
+			if kind == codex.Kind {
+				tool = codex.PermissionTool(p.Tool)
+				summary = codex.PermissionSummary(tool, p.Input)
+			}
+			d.endedPermissions(d.perms.endFor(agentID, cutLine(tool, 80), cutLine(summary, maxPermissionSummary), cutLine(p.ToolUseID, 120)))
 		}
 	}
 }

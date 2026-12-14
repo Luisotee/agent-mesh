@@ -25,6 +25,8 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -138,9 +140,28 @@ func Run(o Options) error {
 		}
 	}
 	if readErr != nil {
+		// A Cursor permission hook is failClosed: even with unreadable stdin it must print a valid answer.
+		// A foreign session (--own, CheckOnly) gets `ask` for the person at its terminal; the agent's own
+		// session gets `deny`, fail-closed. (PostToolUse-style events keep the plain error return.)
+		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
+			if o.CheckOnly {
+				if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
+					o.Stdout.Write(out)
+				}
+			} else if out := cursor.PermissionJSON("deny", "Denied through agent-mesh: the prompt could not be read", "agent-mesh could not read this permission prompt, so the action was not approved for you. Retry it."); out != nil {
+				o.Stdout.Write(out)
+			}
+		}
 		return readErr
 	}
 	if o.CheckOnly {
+		// A Cursor permission hook is failClosed, so a session that is not the agent's (its --own) must still print a
+		// valid answer: `ask` puts the prompt to the person at that terminal, never an allow in the agent's name.
+		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
+			if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
+				o.Stdout.Write(out)
+			}
+		}
 		return nil
 	}
 	// Capturing is a side channel: when it fails the hook still reports (its error is returned after).
@@ -168,6 +189,15 @@ func Run(o Options) error {
 	}
 	if o.Kind == opencode.Kind && (o.Event == "permission-request" || o.Event == "question-request") {
 		return errors.Join(captureErr, requestOpenCode(o, p, payload))
+	}
+	if o.Kind == codex.Kind && o.Event == "PermissionRequest" {
+		// Held for the agent's parent like Claude's; no answer prints nothing and Codex's own prompt continues.
+		return errors.Join(captureErr, requestCodexPermission(o, p, payload))
+	}
+	if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") {
+		// Held for the agent's parent; every path prints a valid answer (a `deny` when nobody answered), because
+		// an invalid Cursor permission response blocks the action and a missing one must not silently allow it.
+		return errors.Join(captureErr, requestCursorPermission(o, p, payload, fired))
 	}
 	if preTool {
 		return errors.Join(captureErr, reportQuick(o, p, payload, fired))
@@ -734,6 +764,87 @@ func requestOpenCode(o Options, p statedir.Paths, payload []byte) error {
 	if o.Stdout != nil {
 		b, _ := json.Marshal(out)
 		o.Stdout.Write(append(b, '\n'))
+	}
+	return nil
+}
+
+// requestCodexPermission asks the daemon for the answer to a Codex PermissionRequest (Codex asks for approval
+// before an escalation, just as Claude would prompt) and prints its decision. It prints nothing when nobody
+// answers in time or the daemon can't be reached: Codex then uses its normal approval flow, so a dead daemon
+// never silently allows. Codex has no question form to relay: its prompts here are allow/deny only.
+func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
+	var in struct {
+		Tool      string          `json:"tool_name"`
+		Input     json.RawMessage `json:"tool_input"`
+		ToolUseID string          `json:"tool_use_id"`
+	}
+	if err := json.Unmarshal(payload, &in); err != nil || in.Tool == "" {
+		return nil
+	}
+	tool := codex.PermissionTool(in.Tool)
+	summary := codex.PermissionSummary(tool, in.Input)
+	if strings.TrimSpace(summary) == "" {
+		return nil // nothing readable to decide on: print nothing and Codex's own prompt follows
+	}
+	req := &v1.RequestPermissionRequest{Tool: tool, Summary: summary, ToolUseId: in.ToolUseID}
+	res, err := askDaemon(o, p, req, codex.PermissionTimeout)
+	if err != nil || res == nil {
+		return err
+	}
+	if out := codex.PermissionJSON(res.Decision, res.Reason); out != nil && o.Stdout != nil {
+		o.Stdout.Write(out)
+	}
+	return nil
+}
+
+// requestCursorPermission asks the daemon for the answer to a Cursor beforeShellExecution or
+// beforeMCPExecution (Cursor fires these before every shell command and MCP call) and prints its decision.
+// Unlike Codex's hook it must always print a valid permission: an invalid response blocks the action, and
+// printing nothing would too, so when nobody answers in time or the daemon can't be reached it prints `deny`
+// (Cursor's `ask` is not honored in every mode) and the action does not run. A launch that already bypasses approvals (its environment
+// says so, see cursor.EnvSkipPermissions) is allowed at once, as the launch intended.
+func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired time.Time) error {
+	print := func(permission, userMessage, agentMessage string) {
+		if o.Stdout != nil {
+			if out := cursor.PermissionJSON(permission, userMessage, agentMessage); out != nil {
+				o.Stdout.Write(out)
+			}
+		}
+	}
+	// The fallback denies rather than asks: Cursor's `ask` is not honored in every mode (reported to behave as
+	// allow in Auto-Review, and for beforeMCPExecution), where a deny is. An unanswered prompt is fail-closed.
+	ask := func() {
+		print("deny", "Denied through agent-mesh: nobody answered in time",
+			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you. Answer prompts through agent-mesh (mesh permission / the apps), then retry.")
+	}
+	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
+		// Still report the activity (shell/MCP use): the pre-PR hook reached DecodeHook, and LastActivity
+		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
+		_ = reportQuick(o, p, payload, fired)
+		print("allow", "", "")
+		return nil
+	}
+	tool, summary, ok := cursor.ParsePermission(o.Event, payload)
+	if !ok || strings.TrimSpace(summary) == "" {
+		ask()
+		return nil
+	}
+	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: tool, Summary: summary}, cursor.PermissionTimeout)
+	if err != nil || res == nil {
+		ask()
+		return err
+	}
+	switch res.Decision {
+	case "allow":
+		print("allow", "", "")
+	case "deny":
+		reason := res.Reason
+		if reason == "" {
+			reason = "Denied through agent-mesh. Do not retry it unchanged; ask your parent what to do instead."
+		}
+		print("deny", "Denied through agent-mesh", reason)
+	default:
+		ask()
 	}
 	return nil
 }
