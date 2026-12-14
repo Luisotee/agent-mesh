@@ -127,7 +127,7 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 		env[k] = v
 	}
 	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv {
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != client.NoDeviceEnv {
 			delete(env, k) // keep the no-guidance guard: this turn must not take the user's guidance
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
 )
 
@@ -49,6 +50,7 @@ func (d *Daemon) agyHeadlessTurn(ctx context.Context, model, system, text string
 			delete(env, k)
 		}
 	}
+	env[client.NoDeviceEnv] = "1" // a mesh run by anything this turn reaches never falls back to the device token
 	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"--model", model, "-p", system + "\n\n" + text},
 		Env: envSlice(env), Cwd: work, Dir: d.paths.Probe(), Timeout: timeout})
 	if errors.Is(err, probe.ErrLoginNeeded) {

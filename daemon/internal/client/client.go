@@ -49,6 +49,11 @@ const StateEnv = "AGENT_MESH_STATE"
 // the user's guidance as the user's own session would.
 const NoGuidanceEnv = "AGENT_MESH_NO_GUIDANCE"
 
+// NoDeviceEnv, when set, marks a process meshd itself spawned for a headless turn (a compaction): it carries no
+// agent token, and `mesh` run under it must never fall back to the host's device token, which would act with the
+// host owner's full privileges where the agent it compacts for may act only as itself (or not at all).
+const NoDeviceEnv = "AGENT_MESH_NO_DEVICE"
+
 // UnixHTTP returns an HTTP client whose every connection goes to a unix socket.
 func UnixHTTP(socket string, dialTimeout time.Duration) *http.Client {
 	d := net.Dialer{Timeout: dialTimeout}

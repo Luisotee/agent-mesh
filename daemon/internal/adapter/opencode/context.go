@@ -101,11 +101,25 @@ func measureSessionDB(db *sql.DB, sessionID string) (int64, time.Time, bool) {
 	return 0, time.Time{}, false
 }
 
+// compactDenyAll is the OPENCODE_PERMISSION of a compaction turn: every tool denied, as the daemon's recording
+// headless turn denies them. A compaction needs no tool (it is the CLI's own summarising of the conversation), so
+// the turn runs with none whatever the agent's role: a prompt-injected conversation being compacted gets no shell,
+// no edit and no read out of it.
+const compactDenyAll = `{"*":"deny","bash":"deny","edit":"deny","read":"deny","glob":"deny","grep":"deny","list":"deny",` +
+	`"webfetch":"deny","websearch":"deny","codesearch":"deny","task":"deny","skill":"deny","todowrite":"deny","lsp":"deny",` +
+	`"external_directory":"deny","doom_loop":"deny"}`
+
 // PlanCompact is a one-off headless `opencode run --session <id>` turn whose only job is `/compact <focus>`
 // (the session's own compaction command; the server's POST /api/session/{id}/compact endpoint has no daemon
-// server to post to here, so the run turn is the headless path that works for both lines). A failed turn is
+// server to post to here, so the run turn is the headless path). A failed turn is
 // safe: the daemon records it and the agent goes on as it was.
-func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.PlanCompactRequest]) (*connect.Response[adapterv1.PlanCompactResponse], error) {
+//
+// It runs only on OpenCode 1, fenced as the recording headless turn is: `--pure` (no plugins, so none of the
+// worktree's and none of the mesh's guard plugins run either) under a deny-all OPENCODE_PERMISSION, with the
+// project's config and external skills off. OpenCode 2's `run` takes no `--pure` and OPENCODE_PERMISSION is gone
+// there, so no fence built here would hold: the turn is refused (Unimplemented, which the daemon reads as "no
+// headless compaction") rather than run unfenced, and a binary whose line cannot be told is refused the same way.
+func (a *Adapter) PlanCompact(ctx context.Context, req *connect.Request[adapterv1.PlanCompactRequest]) (*connect.Response[adapterv1.PlanCompactResponse], error) {
 	m := req.Msg
 	if m.SessionId == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("no conversation to compact"))
@@ -114,11 +128,16 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	if bin == "" {
 		bin = "opencode"
 	}
+	a.LineOf(ctx, bin, m.Env)
+	line, known := a.cachedLine(bin, m.Env)
+	if !known || line == LineV2 {
+		return nil, connect.NewError(connect.CodeUnimplemented, fmt.Errorf("no fenced headless compaction on this OpenCode line"))
+	}
 	prompt := "/compact"
 	if strings.TrimSpace(m.Focus) != "" {
 		prompt += " " + m.Focus
 	}
-	argv := []string{bin, "run", "--session", m.SessionId}
+	argv := []string{bin, "run", "--pure", "--session", m.SessionId}
 	if m.Model != "" {
 		argv = append(argv, "--model", m.Model)
 	}
@@ -128,14 +147,15 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 		env[k] = v
 	}
 	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != "AGENT_MESH_PLUGIN_DIRS" {
-			delete(env, k) // keep the no-guidance guard and the mesh plugin (the fence) for this turn
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != client.NoDeviceEnv {
+			delete(env, k) // keep only the no-guidance and no-device guards: this turn is not an agent session
 		}
 	}
-	if len(m.DenyTools) > 0 { // a read-only agent's compaction turn keeps its fence
-		if perm, perr := PermissionJSON(m.Cwd, m.Cwd, "", false); perr == nil {
-			env["OPENCODE_PERMISSION"] = perm
-		}
-	}
+	env["OPENCODE_PERMISSION"] = compactDenyAll
+	delete(env, "OPENCODE_CONFIG_CONTENT") // the deny above must not be widened by a config carried in the environment
+	env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+	env["OPENCODE_CONFIG_PROJECT_DISABLE"] = "1"
+	env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
+	env["OPENCODE_DISABLE_CLAUDE_CODE_SKILLS"] = "1"
 	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil
 }
