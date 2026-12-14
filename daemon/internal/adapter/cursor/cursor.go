@@ -193,12 +193,16 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		}
 		mcpContent = append(out, '\n')
 	}
-	if len(servers) > 0 || adapter.Fenced(m.Role) {
+	// A fenced launch always writes (chosen servers, or empty) so a PR head's own servers never start — but
+	// only on an isolated worktree: in the user's own checkout the daemon never rewrites a tracked file, so a
+	// fenced agent there keeps the user's `.cursor/mcp.json` as it is (Codex's `fencedHead` gate, same reason).
+	fencedHead := adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo)
+	if len(servers) > 0 || fencedHead {
 		if len(mcpContent) == 0 {
 			mcpContent = []byte("{\"mcpServers\":{}}\n")
 		}
 		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json", Content: mcpContent, Mode: 0o600,
-			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
+			GitExclude: true, MergeTracked: !fencedHead})
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, WorktreeFiles: files}), nil
 }

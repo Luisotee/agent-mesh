@@ -45,8 +45,9 @@ func tomlString(s string) string {
 		case '\r':
 			b.WriteString(`\r`)
 		default:
-			if r < 0x20 {
-				b.WriteString(`\u` + strconv.FormatInt(int64(r), 16))
+			if r < 0x20 || r == 0x7f {
+				hex := strconv.FormatInt(int64(r), 16)
+				b.WriteString(`\u` + strings.Repeat("0", 4-len(hex)) + hex)
 			} else {
 				b.WriteRune(r)
 			}

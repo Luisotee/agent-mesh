@@ -214,6 +214,12 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		if strings.TrimSpace(content) != "" {
 			files = append(files, &adapterv1.WorktreeFile{Path: ".codex/config.toml", Content: []byte(content), Mode: 0o600,
 				GitExclude: true, MergeTracked: false})
+		} else if fencedHead {
+			// Every entry was unusable, so nothing rendered: the fence must not depend on trusted entries
+			// rendering non-empty, or a PR head's own config would survive untouched. Blank it as below.
+			if nf := adapter.NeutralFile(m.Cwd, ".codex/config.toml", ""); nf != nil {
+				files = append(files, nf)
+			}
 		}
 	} else if fencedHead {
 		// A PR head's project config may start MCP servers and define more hooks: blank it when it has one. The
