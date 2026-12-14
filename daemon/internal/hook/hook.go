@@ -183,7 +183,7 @@ func Run(o Options) error {
 		return errors.Join(captureErr, requestCodexPermission(o, p, payload))
 	}
 	if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") {
-		// Held for the agent's parent; every path prints a valid answer (an `ask` when nobody answered), because
+		// Held for the agent's parent; every path prints a valid answer (a `deny` when nobody answered), because
 		// an invalid Cursor permission response blocks the action and a missing one must not silently allow it.
 		return errors.Join(captureErr, requestCursorPermission(o, p, payload))
 	}
@@ -788,8 +788,8 @@ func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
 // requestCursorPermission asks the daemon for the answer to a Cursor beforeShellExecution or
 // beforeMCPExecution (Cursor fires these before every shell command and MCP call) and prints its decision.
 // Unlike Codex's hook it must always print a valid permission: an invalid response blocks the action, and
-// printing nothing would too, so when nobody answers in time or the daemon can't be reached it prints `ask`
-// and Cursor prompts the person at its terminal. A launch that already bypasses approvals (its environment
+// printing nothing would too, so when nobody answers in time or the daemon can't be reached it prints `deny`
+// (Cursor's `ask` is not honored in every mode) and the action does not run. A launch that already bypasses approvals (its environment
 // says so, see cursor.EnvSkipPermissions) is allowed at once, as the launch intended.
 func requestCursorPermission(o Options, p statedir.Paths, payload []byte) error {
 	print := func(permission, userMessage, agentMessage string) {
@@ -799,9 +799,11 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte) error 
 			}
 		}
 	}
+	// The fallback denies rather than asks: Cursor's `ask` is not honored in every mode (reported to behave as
+	// allow in Auto-Review, and for beforeMCPExecution), where a deny is. An unanswered prompt is fail-closed.
 	ask := func() {
-		print("ask", "agent-mesh: nobody who answers permission prompts could be reached",
-			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you.")
+		print("deny", "Denied through agent-mesh: nobody answered in time",
+			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you. Answer prompts through agent-mesh (mesh permission / the apps), then retry.")
 	}
 	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
 		print("allow", "", "")

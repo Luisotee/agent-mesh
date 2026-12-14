@@ -34,11 +34,15 @@ func ParsePermission(event string, payload []byte) (tool, summary string, ok boo
 			return "", "", false
 		}
 		tool = strings.TrimSpace(in.ToolName)
+		server := strings.TrimSpace(in.Server)
+		if tool == "" && server == "" {
+			return "", "", false // nothing readable to decide on: the caller answers `ask`
+		}
 		if tool == "" {
 			tool = "MCP"
 		}
 		summary = tool
-		if server := strings.TrimSpace(in.Server); server != "" {
+		if server != "" {
 			summary = server + "/" + tool
 		}
 		return tool, summary, true

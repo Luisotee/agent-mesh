@@ -23,6 +23,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -813,9 +814,9 @@ func (d *Daemon) endedPermissions(ended []*pendingPermission) {
 // session ended, or the tool call a prompt was for ran (a PostToolUse of that tool with that command or path). For
 // OpenCode (its plugin's events) a turn's `idle` or `error` ends them, and `permission-ended` the one of its
 // `requestID`: a prompt answered at the terminal. For agy a PostToolUse names the call (`toolCall.id`).
-func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
+func (d *Daemon) permissionEnded(agentID, kind, event string, payload []byte) {
 	switch event {
-	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error":
+	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error", "stop": // "stop" is Cursor's
 		d.endedPermissions(d.perms.endFor(agentID, "", "", ""))
 	case "ElicitationResult":
 		// The dialog was answered at the terminal (an answer given through the hook runs no ElicitationResult hook).
@@ -848,9 +849,15 @@ func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 			// agy names the call by id: its prompt (an ask_question) is the call's.
 			d.endedPermissions(d.perms.endCall(agentID, cutLine(p.ToolCall.ID, 120)))
 		} else if p.Tool != "" {
-			// The prompt's summary is made of the same input, the same way (PermissionSummary, then cutLine); a call the
-			// CLI names is matched by its id.
-			d.endedPermissions(d.perms.endFor(agentID, cutLine(p.Tool, 80), cutLine(claude.PermissionSummary(p.Input), maxPermissionSummary), cutLine(p.ToolUseID, 120)))
+			// The prompt's summary is made of the same input, the same way (the agent CLI's PermissionSummary, then
+			// cutLine; Codex names no tool_use_id, so its tool and summary carry the match); a call the CLI names is
+			// matched by its id.
+			tool, summary := p.Tool, claude.PermissionSummary(p.Input)
+			if kind == codex.Kind {
+				tool = codex.PermissionTool(p.Tool)
+				summary = codex.PermissionSummary(tool, p.Input)
+			}
+			d.endedPermissions(d.perms.endFor(agentID, cutLine(tool, 80), cutLine(summary, maxPermissionSummary), cutLine(p.ToolUseID, 120)))
 		}
 	}
 }
