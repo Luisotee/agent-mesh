@@ -9261,7 +9261,15 @@ type SwitchAgentRequest struct {
 	// Move the agent to another account of its CLI (`Account.id` or its name, `mesh accounts`) by reopening its own
 	// conversation. An added account pins it (it is never walked off it); `default` moves it back to the user's own
 	// login, unpinned; empty keeps its account.
-	Account       string `protobuf:"bytes,11,opt,name=account,proto3" json:"account,omitempty"`
+	Account string `protobuf:"bytes,11,opt,name=account,proto3" json:"account,omitempty"`
+	// Put a run's root onto `leads.chain` (`mesh switch <root> --chain`): walk the chain as a spawn does
+	// (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+	// its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+	// `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+	// conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+	// same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+	// effort, account, kind, profile, next or launch arguments may go with it.
+	Chain         bool `protobuf:"varint,12,opt,name=chain,proto3" json:"chain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9371,6 +9379,13 @@ func (x *SwitchAgentRequest) GetAccount() string {
 		return x.Account
 	}
 	return ""
+}
+
+func (x *SwitchAgentRequest) GetChain() bool {
+	if x != nil {
+		return x.Chain
+	}
+	return false
 }
 
 type SwitchAgentResponse struct {
@@ -16886,7 +16901,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
-	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xbb\x02\n" +
+	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xd1\x02\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -16899,7 +16914,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06launch\x18\t \x01(\v2\x18.agentmesh.v1.LaunchArgsR\x06launch\x12\x12\n" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x18\n" +
-	"\aaccount\x18\v \x01(\tR\aaccount\"\xef\x01\n" +
+	"\aaccount\x18\v \x01(\tR\aaccount\x12\x14\n" +
+	"\x05chain\x18\f \x01(\bR\x05chain\"\xef\x01\n" +
 	"\x13SwitchAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +

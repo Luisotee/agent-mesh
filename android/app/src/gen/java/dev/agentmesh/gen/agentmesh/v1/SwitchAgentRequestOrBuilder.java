@@ -197,4 +197,20 @@ public interface SwitchAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAccountBytes();
+
+  /**
+   * <pre>
+   * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+   * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+   * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+   * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+   * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+   * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+   * effort, account, kind, profile, next or launch arguments may go with it.
+   * </pre>
+   *
+   * <code>bool chain = 12 [json_name = "chain"];</code>
+   * @return The chain.
+   */
+  boolean getChain();
 }

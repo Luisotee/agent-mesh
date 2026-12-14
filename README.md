@@ -53,8 +53,8 @@ Each line links to its doc.
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
-- **Chains that stay current.** The maintainers' signed chains reach hosts that never set their own within hours (Follow maintainers in the app to follow again); your own chain stays yours, and naming your plan adapts that CLI's chains to it: [configuration](docs/configuration.md#make-it-yours).
-- **Standard or budget** per run, project or host: budget steps a default lead's effort down (it never reorders the lead chain) and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
+<- **Chains that stay current.** The maintainers' signed chains reach hosts that never set their own within hours (Follow maintainers in the app to follow again); your own chain stays yours, and naming your plan adapts that CLI's chains to it: [configuration](docs/configuration.md#make-it-yours).
+- **Standard or budget** per run, project or host: budget never shapes the lead (a lead runs at its `leads.chain` entry's effort in every mode; `mesh switch <root> --chain` puts a running lead on it) and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Token optimisation.** Lean sessions (about 39k tokens per call saved), idle agents reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 

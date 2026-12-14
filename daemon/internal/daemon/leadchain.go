@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -16,7 +18,7 @@ import (
 // (CLI, model, effort) entries, first usable wins. Usable means installed and logged in, not turned off
 // for the `plan` job, allowed its model by `models.avoid`/`models.training`, allowed on the run's repo
 // (no free models where the repo says so), not held, and not at its plan's reserve. Budget mode never
-// reorders the chain across CLIs: it steps the picked entry's effort one level down, same CLI and model.
+// shapes a lead: the picked entry runs at its own effort in every mode.
 // When a lead picked from the chain (its `Agent.lead_entry` stamp) hits its pool's limit, or sits at its
 // prompt with its pool at its reserve, and `limits.auto` is `switch`, the daemon moves the run to the
 // next usable entry by itself (switchLead over switchRoot). A lead anyone named a CLI, model, tier or
@@ -35,7 +37,7 @@ type leadPick struct {
 	Account string
 	// Stamp is the entry's stored identity (`kind|model`), effort excluded: shaping, not identity.
 	Stamp string
-	// Note names what the walk skipped and why (and, in budget, the effort step); "" when nothing was.
+	// Note names what the walk skipped and why; "" when nothing was.
 	Note string
 	OK   bool
 }
@@ -59,8 +61,8 @@ func leadEntryOf(a *v1.Agent) string {
 }
 
 // leadChoice walks `leads.chain` in order and returns the first usable entry. `narrow` (a kind the
-// caller named) restricts the walk to that CLI's entries. A named effort overrides the entry's and is
-// never budget-shaped. `exclude` holds `kind|model` identities to pass over (the entry a failover is
+// caller named) restricts the walk to that CLI's entries. A named effort overrides the entry's.
+// `exclude` holds `kind|model` identities to pass over (the entry a failover is
 // leaving). `pin` optionally names an account (as typed) the lead must run on, resolved per entry's CLI.
 // OK is false when no entry is usable: the caller falls back to today's pick, with Note naming every skip.
 func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, narrow, namedEffort string, exclude map[string]bool, pin ...string) leadPick {
@@ -74,8 +76,6 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 	if err != nil {
 		return leadPick{Note: "leads.chain could not be read (" + err.Error() + ")"}
 	}
-	mode, _ := d.modeFor(r, runID, repo)
-	budget := mode == modeBudget && namedEffort == ""
 	var notes []string
 	warmed := map[string]bool{}
 	now := d.nowTime()
@@ -119,8 +119,6 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 		effort := e.Effort
 		if namedEffort != "" {
 			effort = namedEffort
-		} else if budget && e.Effort != "" {
-			effort = d.stepDownEffort(ctx, r, e.Kind, e.Model, e.Effort)
 		}
 		if e.Model == "" {
 			if freeOff != "" {
@@ -231,6 +229,82 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 	dest := pick.Kind + "/" + orDefaultModel(pick.Model)
 	d.pushLeadSwitch(context.WithoutCancel(ctx), pred, succ, dest, reason)
 	return nil
+}
+
+// switchRootToChain puts an already-running lead onto `leads.chain` (`mesh switch <root> --chain`): it
+// walks the chain exactly as a spawn does (a pinned account pins the walk, as in switchLead) and takes the
+// first usable entry. When that entry is the root's own CLI and model, the root keeps its conversation: it
+// is stamped `lead_entry` in place, reopening only when the entry's effort differs from the one it runs on
+// (a same-CLI effort switch). Otherwise the run hands over to a successor on that entry, stamped the same
+// way (switchRootFor, as a failover does).
+func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v1.Agent, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	if pred.Role != v1.AgentRole_AGENT_ROLE_ROOT || pred.Plain {
+		return nil, failedPrecondition("%s is not a run's lead: --chain puts a run's root onto `leads.chain`, so name the run's root", pred.Name)
+	}
+	if err := mayMove(actor, pred, "switch"); err != nil {
+		return nil, err
+	}
+	if pred.RemoteId != "" {
+		return nil, failedPrecondition("%s runs on another host: it cannot be put onto this host's `leads.chain` from here; switch it to the chain in its host's own run instead", pred.Name)
+	}
+	if pred.Bridge || isAdopted(pred) {
+		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
+	}
+	r := d.store.Read(ctx)
+	pin := ""
+	if pred.AccountPinned {
+		pin = pred.Account
+	}
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, pin)
+	if !pick.OK {
+		note := pick.Note
+		if note == "" {
+			note = "no usable entry (the chain is empty?)"
+		}
+		return nil, failedPrecondition("no usable entry on `leads.chain` to put %s on: %s", pred.Name, note)
+	}
+	wasModel, _, _ := target(pred)
+	sameEntry := pick.Kind == pred.Kind && (pick.Model == "" || pick.Model == wasModel)
+	if !sameEntry || stopped(pred) || pred.SessionId == "" {
+		// Hand over the way a failover does, with the successor stamped from the picked entry.
+		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: m.Why}
+		return d.switchRootFor(ctx, actor, pred, pick.Kind, hm, "", pick.Stamp)
+	}
+	// In place: stamp the root, and set its effort to the entry's when it differs (a same-model effort
+	// switch keeps its cache; no restart when nothing changes).
+	effort := pick.Effort
+	if pick.Model == "" {
+		effort, _ = d.fitEffort(ctx, r, pred.Kind, wasModel, effort)
+	}
+	out := &v1.SwitchAgentResponse{}
+	err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		e, gerr := tx.GetAgent(pred.Id)
+		if gerr != nil {
+			return gerr
+		}
+		wModel, wEffort, wDeny := target(e)
+		e.LeadEntry = pick.Stamp
+		// The walk's account is part of the pick (as at a spawn): apply it, so a root whose own login is
+		// held moves to the free account the entry was usable on, instead of staying stamped on the held one.
+		accountChanged := pick.Account != e.Account
+		e.Account = pick.Account
+		if effort != wEffort || accountChanged {
+			if out.Reopen, gerr = requestReopen(tx, e, wModel, effort, wDeny, "moved", m.Why); gerr != nil {
+				return gerr
+			}
+		}
+		out.CacheLost = wModel != wasModel
+		out.Agent = e
+		return tx.PutAgent(e)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if out.Reopen != nil {
+		d.deliverSoon(out.Agent.Id)
+	}
+	out.Agent = d.view(out.Agent)
+	return connect.NewResponse(out), nil
 }
 
 // pushLeadSwitch tells the user in one info line: a UserNotice through the pusher, so the host's

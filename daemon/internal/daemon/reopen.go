@@ -922,7 +922,10 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.Kind != "" && (m.Profile != "" || m.Next || m.Launch != nil) {
 		return nil, invalid("a --kind switch takes a tier, a model or an effort, not a profile, next or launch arguments")
 	}
-	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" {
+	if m.Chain && (picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil) {
+		return nil, invalid("--chain takes no tier, model, effort, account, kind, profile, next or launch arguments: it puts a run's root onto `leads.chain` as picked")
+	}
+	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain {
 		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, or next (the next model of its chain)")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
@@ -930,6 +933,14 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	}
 	out := &v1.SwitchAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	if m.Chain {
+		r := d.store.Read(ctx)
+		a, err := d.FindAgent(r, actor, m.Agent)
+		if err != nil {
+			return nil, err
+		}
+		return d.switchRootToChain(ctx, actor, a, m)
+	}
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
