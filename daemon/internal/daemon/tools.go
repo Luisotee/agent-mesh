@@ -16,6 +16,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
@@ -277,7 +279,27 @@ func resolveAddition(cut *v1.ListToolsResponse, name string) (kind string, canon
 	return "", "", invalid("%s is not something this session runs without (%s)", name, summary)
 }
 
-// ListTools lists what a lean Claude session runs without and what it added back.
+// mcpTrimKind reports whether a kind's launch takes the mesh's MCP policy (the servers it loads and cuts
+// are written into its launch config): agy, OpenCode, Codex and Cursor. Their tool/skill lists have no
+// per-agent cut, but their MCP cut is the same policy as a lean Claude session's.
+func mcpTrimKind(kind string) bool {
+	return kind == agy.Kind || kind == opencode.Kind || kind == codex.Kind || kind == cursor.Kind
+}
+
+// mcpToolsResponse is `mesh tools` for a non-Claude session: no lean tool list, but the MCP servers its
+// launch loaded and cut, and what was added back.
+func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsResponse, error) {
+	mode, loaded, cut, err := d.mcpLoad(r, a, d.agentEnv(a, ""), nil)
+	if err != nil {
+		return nil, err
+	}
+	added := dedupe(append(append([]string{}, a.AddedTools...), a.Mcp...))
+	slices.Sort(added)
+	return &v1.ListToolsResponse{Lean: false, McpMode: mode, McpLoaded: loaded, McpCut: cut, Added: added}, nil
+}
+
+// ListTools lists what a lean Claude session runs without and what it added back; for an agy, OpenCode,
+// Codex or Cursor session, the MCP servers its launch loaded and cut.
 func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListToolsRequest]) (*connect.Response[v1.ListToolsResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	r := d.store.Read(ctx)
@@ -289,6 +311,13 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 		return nil, err
 	}
 	if a.Kind != claude.Kind {
+		if mcpTrimKind(a.Kind) {
+			out, err := d.mcpToolsResponse(r, a)
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(out), nil
+		}
 		return nil, notLeanKind(a)
 	}
 	out, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
@@ -299,7 +328,8 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 }
 
 // AddTools adds cut tools, skills, plugins, MCP servers, or claude.ai connectors back to a Claude agent and
-// schedules a reopen of its own conversation at its next IDLE.
+// schedules a reopen of its own conversation at its next IDLE. A non-Claude agent's only addable items are
+// the MCP servers its launch cut: they join its `--mcp` names and the reopen writes them into its config.
 func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsRequest]) (*connect.Response[v1.AddToolsResponse], error) {
 	m := req.Msg
 	names := dedupe(func() []string {
@@ -363,7 +393,67 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			return err
 		}
 		if a.Kind != claude.Kind {
-			return notLeanKind(a)
+			// A non-Claude session has no lean tool list, but an MCP server its launch cut can be added back
+			// the same way: it joins Agent.mcp and the reopened launch writes it into the CLI's MCP config.
+			if !mcpTrimKind(a.Kind) {
+				return notLeanKind(a)
+			}
+			if stopped(a) {
+				return failedPrecondition("%s has stopped: resume it first, or pass --mcp on resume", a.Name)
+			}
+			if a.SessionId == "" {
+				return failedPrecondition("%s never reported a conversation id yet, so it cannot be reopened", a.Name)
+			}
+			_, _, cut, cerr := d.mcpLoad(tx.Reader, a, d.agentEnv(a, ""), nil)
+			if cerr != nil {
+				return cerr
+			}
+			for _, n := range names {
+				if !slices.Contains(cut, n) {
+					return invalid("%s is not an MCP server this %s session runs without (cut: %s)", n, a.Kind, strings.Join(cut, ", "))
+				}
+			}
+			if err := d.checkMCPLease(tx.Reader, names, a.Id, tx.Actor); err != nil {
+				return err
+			}
+			a.Mcp = dedupe(append(a.Mcp, names...))
+			cm, ce, cd := target(a)
+			rv, err := requestReopen(tx, a, cm, ce, cd, toolsAddedWhy, strings.Join(names, ", "))
+			if err != nil {
+				return err
+			}
+			carry := "where you stopped"
+			if nxt := strings.TrimSpace(m.Next); nxt != "" {
+				carry = nxt
+			}
+			body := fmt.Sprintf("mesh reopened this conversation with %s (`mesh tools add`). Carry on: %s.", strings.Join(names, ", "), carry)
+			if _, err := tellTx(tx, a, body); err != nil {
+				return err
+			}
+			if tx.Actor.GetId() == a.Id && a.ParentId != "" {
+				if parent, err := tx.GetAgent(a.ParentId); err == nil {
+					wait := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: tx.Actor, ToId: parent.Id, ToName: parent.Name,
+						Type: v1.MessageType_MESSAGE_TYPE_WAIT, Body: fmt.Sprintf("%s: reopening on its own request with %s (`mesh tools add`); its report is still to come.", a.Name, strings.Join(names, ", ")),
+						CreatedAt: tsOf(tx.Now()), DeliveredAt: tsOf(tx.Now())}
+					if err := tx.PutMessage(wait); err != nil {
+						return err
+					}
+					if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: parent.Id,
+						Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: wait}}}); err != nil {
+						return err
+					}
+				} else if !errors.Is(err, store.ErrNotFound) {
+					return err
+				}
+			}
+			if err := tx.PutAgent(a); err != nil {
+				return err
+			}
+			out.Agent = a
+			out.Reopen = rv
+			out.Added = append([]string{}, names...)
+			slices.Sort(out.Added)
+			return nil
 		}
 		if stopped(a) {
 			return failedPrecondition("%s has stopped: resume it first, or pass --mcp on resume", a.Name)
@@ -550,7 +640,7 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 		return nil
 	}
 	if kind != claude.Kind {
-		return invalid("tools are for Claude agents: %s has no lean session to add them to", kind)
+		return invalid("tools are a Claude lean-session list: a %s session has no per-agent tool list to add them to (its MCP servers come with --mcp on spawn or resume, or `mesh tools add <server>`)", kind)
 	}
 	if !d.leanForRole(r, role) {
 		return failedPrecondition("tools are for a lean session: this one starts with everything already (claude.lean is off, or the agent is a root and claude.lean_roots is off)")
@@ -588,15 +678,9 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 	return nil
 }
 
-// notLeanKind is the refusal of `mesh tools` for an agent that is not a Claude one. An OpenCode agent's tools and
-// skills are cut by settings (`opencode.deny_tools`, `opencode.skills_hidden`), not per agent; its MCP servers come
-// with `--mcp` on spawn or on `mesh resume`, which rebuilds its launch config from the settings and those names.
+// notLeanKind is the refusal of `mesh tools` for an agent whose launch takes no MCP policy at all (Copilot):
+// lean tool lists are a Claude launch mechanism, and the MCP-trimming kinds (agy, OpenCode, Codex, Cursor)
+// are served by mcpToolsResponse and the MCP arm of AddTools instead of a refusal.
 func notLeanKind(a *v1.Agent) error {
-	if a.Kind == opencode.Kind {
-		return failedPrecondition("%s is an OpenCode agent: it has no per-agent tool list (the `opencode.deny_tools` and `opencode.skills_hidden` settings cut them); its MCP servers come with `mesh resume %s --mcp <name>`", a.Name, a.Name)
-	}
-	if a.Kind == agy.Kind {
-		return failedPrecondition("%s is an agy agent: it has no per-agent tool list; its MCP servers come with `mesh resume %s --mcp <name>`", a.Name, a.Name)
-	}
-	return failedPrecondition("%s is a %s agent: only Claude sessions start lean", a.Name, a.Kind)
+	return failedPrecondition("%s is a %s agent: lean tool lists are a Claude launch mechanism, and this CLI takes no MCP servers from the mesh, so there is no cut to list or add back", a.Name, a.Kind)
 }

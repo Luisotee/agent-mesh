@@ -819,7 +819,19 @@ func renderConflicts(m proto.Message, w io.Writer) {
 func renderTools(m proto.Message, w io.Writer) {
 	t := m.(*v1.ListToolsResponse)
 	if !t.Lean {
-		fmt.Fprintln(w, "this session runs with everything (claude.lean is off, or it is a root and claude.lean_roots is off)")
+		if len(t.McpLoaded) == 0 && len(t.McpCut) == 0 {
+			fmt.Fprintln(w, "this session runs with everything (claude.lean is off, or it is a root and claude.lean_roots is off)")
+			return
+		}
+		// A non-Claude session: no lean tool list, but its launch's MCP policy (loaded and cut servers).
+		fmt.Fprintf(w, "mcp (%s): loaded [%s]", t.McpMode, strings.Join(t.McpLoaded, ", "))
+		if len(t.McpCut) > 0 {
+			fmt.Fprintf(w, "; cut [%s] (`mesh tools add <name>` loads one on its next reopen)", strings.Join(t.McpCut, ", "))
+		}
+		fmt.Fprintln(w)
+		if len(t.Added) > 0 {
+			fmt.Fprintf(w, "added back: %s\n", strings.Join(t.Added, ", "))
+		}
 		return
 	}
 	line := func(label string, xs []string) {

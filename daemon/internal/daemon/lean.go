@@ -16,6 +16,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -27,7 +29,7 @@ import (
 // from the user's Claude MCP definitions, with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the
 // shared-server lease covers all three.
 func mcpAgentKind(kind string) bool {
-	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind
+	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind || kind == codex.Kind || kind == cursor.Kind
 }
 
 // leanMCPFile is an agent's MCP file (Claude's `--mcp-config`, OpenCode's `mcp` source), in its own state folder
@@ -236,11 +238,12 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		}
 		return lean, nil
 	}
-	if a.Kind == agy.Kind {
-		// An agy agent's per-launch MCP servers, using the same `claude.mcp`, `claude.mcp_keep`, `claude.mcp_exclusive`,
-		// and `--mcp` policy as Claude and OpenCode (written as `.agents/mcp_config.json` by the agy adapter). `inherit`
-		// writes no file so agy reads only its own global/repo configs. agy has no `--strict-mcp-config` or config-dir
-		// isolation to cut global `~/.gemini/config/` servers, so lean tool/skill cuts stay Claude/OpenCode-only.
+	if a.Kind == agy.Kind || a.Kind == codex.Kind || a.Kind == cursor.Kind {
+		// An agy, Codex or Cursor agent's per-launch MCP servers, using the same `claude.mcp`, `claude.mcp_keep`,
+		// `claude.mcp_exclusive`, and `--mcp` policy as Claude and OpenCode (written as `.agents/mcp_config.json`,
+		// `[mcp_servers.*]` in `.codex/config.toml`, or `.cursor/mcp.json` by the respective adapter). `inherit`
+		// writes no file so the CLI reads only its own global/repo configs. None of the three has a strict-config
+		// or config-dir isolation to cut global servers, so lean tool/skill cuts stay Claude/OpenCode-only.
 		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
 		if err != nil {
 			return nil, err

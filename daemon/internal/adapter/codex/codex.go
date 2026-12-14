@@ -98,7 +98,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Codex",
-		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "permission-relay", "context", "compact-headless", capTranscript}}), nil
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "permission-relay", "context", "compact-headless", adapter.CapRewind, capTranscript}}), nil
 }
 
 // LookupSession returns empty: the session id comes from the SessionStart hook (Codex picks it).
@@ -179,7 +179,43 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		files = append(files, &adapterv1.WorktreeFile{Path: ".codex/hooks.json", Content: content, Mode: 0o600,
 			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
 	}
-	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
+	// The launch's MCP servers (`claude.mcp`, `claude.mcp_keep`, `--mcp`, and the daemon's added servers such
+	// as the browser): `[mcp_servers.*]` tables in `.codex/config.toml`, after a repo's own config. A fenced
+	// launch on a PR head does not keep that config (it may start servers): only the mesh's block is written,
+	// which also replaces the blanking below.
+	entries := map[string]mcpServer{}
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		got, rerr := readMCPEntries(m.Lean.McpConfigPath)
+		if rerr != nil {
+			return nil, rerr
+		}
+		for name, entry := range got {
+			entries[name] = entry
+		}
+	}
+	if len(m.AddedMcpServers) > 0 {
+		added, aerr := parseAddedMCP(m.AddedMcpServers)
+		if aerr != nil {
+			return nil, aerr
+		}
+		for name, entry := range added {
+			entries[name] = entry
+		}
+	}
+	fencedHead := adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo)
+	if len(entries) > 0 {
+		base := ""
+		if !fencedHead {
+			if b, rerr := os.ReadFile(filepath.Join(m.Cwd, ".codex", "config.toml")); rerr == nil {
+				base = string(b)
+			}
+		}
+		content := configWithMCP(base, entries, env)
+		if strings.TrimSpace(content) != "" {
+			files = append(files, &adapterv1.WorktreeFile{Path: ".codex/config.toml", Content: []byte(content), Mode: 0o600,
+				GitExclude: true, MergeTracked: false})
+		}
+	} else if fencedHead {
 		// A PR head's project config may start MCP servers and define more hooks: blank it when it has one. The
 		// mesh's hooks above are written after fencing, so they stay.
 		if nf := adapter.NeutralFile(m.Cwd, ".codex/config.toml", ""); nf != nil {
