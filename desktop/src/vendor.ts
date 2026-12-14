@@ -8,6 +8,7 @@ export type Vendor =
   | 'openai'
   | 'opencode'
   | 'copilot'
+  | 'cursor'
   | 'deepseek'
   | 'moonshot'
   | 'zai'
@@ -21,7 +22,7 @@ export type Vendor =
   | 'stepfun'
   | 'other'
 
-const KIND: Record<string, Vendor> = { claude: 'claude', agy: 'gemini', opencode: 'opencode', copilot: 'copilot', codex: 'openai' }
+const KIND: Record<string, Vendor> = { claude: 'claude', agy: 'gemini', opencode: 'opencode', copilot: 'copilot', codex: 'openai', cursor: 'cursor' }
 
 /** The vendor of a CLI kind; `other` for one this app does not know. */
 export const vendorOfKind = (kind: string): Vendor => KIND[kind.trim().toLowerCase()] ?? 'other'
@@ -64,6 +65,7 @@ export const VENDOR_NAME: Record<Vendor, string> = {
   openai: 'OpenAI',
   opencode: 'OpenCode',
   copilot: 'GitHub Copilot',
+  cursor: 'Cursor',
   deepseek: 'DeepSeek',
   moonshot: 'Moonshot AI',
   zai: 'Z.ai',

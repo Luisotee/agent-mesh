@@ -34,6 +34,7 @@ fun vendorColor(v: Vendor, c: VendorColors, quiet: Color): Color = when (v) {
     Vendor.Gemini -> c.gemini
     Vendor.OpenAI -> c.openai
     Vendor.Copilot -> c.copilot
+    Vendor.Cursor -> c.cursor
     Vendor.OpenCode -> c.opencode
     Vendor.DeepSeek -> c.deepseek
     Vendor.Moonshot -> c.moonshot

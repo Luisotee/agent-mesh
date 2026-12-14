@@ -120,7 +120,15 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 			}
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
-	default: // copilot, cursor: no cheap signal confirmed from their own docs; never guess
+	case "cursor":
+		// Cursor's documented API-key login: a key in the daemon's environment proves this host can run it.
+		// Without one, its interactive login writes no cheap file we can prove here, so stay unknown
+		// rather than guess a user is logged out (docs: CURSOR_API_KEY, unverified live).
+		if d.usageEnv("CURSOR_API_KEY") != "" {
+			return v1.CliLogin_CLI_LOGIN_IN
+		}
+		return v1.CliLogin_CLI_LOGIN_UNKNOWN
+	default: // copilot: no cheap signal confirmed from their own docs; never guess
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
 	}
 }
