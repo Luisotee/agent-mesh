@@ -230,27 +230,6 @@ func (d *Daemon) fitEffort(ctx context.Context, r store.Reader, kind, model, eff
 	return best, fmt.Sprintf("effort %s → %s: %s offers %s", effort, best, model, strings.Join(levels, ", "))
 }
 
-// stepDownEffort is effort one level lower within the model's own offered levels (its lowest offered level
-// is the floor), fitted first as in fitEffort. With no levels known it steps down the canonical list. The
-// budget shaping of a lead chain entry uses it: the same CLI and model, one level cheaper.
-func (d *Daemon) stepDownEffort(ctx context.Context, r store.Reader, kind, model, effort string) string {
-	if effort == "" || !validEffort(effort) {
-		return effort
-	}
-	fitted, _ := d.fitEffort(ctx, r, kind, model, effort)
-	levels := d.levelsFor(ctx, r, kind, model)
-	if len(levels) == 0 {
-		if i := slices.Index(settings.Efforts, fitted); i > 0 {
-			return settings.Efforts[i-1]
-		}
-		return fitted
-	}
-	if i := slices.Index(levels, fitted); i > 0 {
-		return levels[i-1]
-	}
-	return fitted // already at the lowest level the model offers (or not among them)
-}
-
 // jobEffort is the effort a picked model runs at for a job: a named effort wins, else
 // `models.efforts[model][job]`, else the fallback (its tier's effort, `exec_effort`, `review_effort` or
 // its role's). The result is fitted to the levels the model offers. A `skip` entry does not stop a model

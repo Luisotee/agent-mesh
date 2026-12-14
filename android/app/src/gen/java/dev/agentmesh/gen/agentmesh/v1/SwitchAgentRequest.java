@@ -683,6 +683,62 @@ public  final class SwitchAgentRequest extends
 
   }
 
+  public static final int CHAIN_FIELD_NUMBER = 12;
+  private boolean chain_;
+  /**
+   * <pre>
+   * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+   * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+   * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+   * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+   * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+   * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+   * effort, account, kind, profile, next or launch arguments may go with it.
+   * </pre>
+   *
+   * <code>bool chain = 12 [json_name = "chain"];</code>
+   * @return The chain.
+   */
+  @java.lang.Override
+  public boolean getChain() {
+    return chain_;
+  }
+  /**
+   * <pre>
+   * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+   * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+   * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+   * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+   * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+   * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+   * effort, account, kind, profile, next or launch arguments may go with it.
+   * </pre>
+   *
+   * <code>bool chain = 12 [json_name = "chain"];</code>
+   * @param value The chain to set.
+   */
+  private void setChain(boolean value) {
+    
+    chain_ = value;
+  }
+  /**
+   * <pre>
+   * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+   * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+   * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+   * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+   * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+   * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+   * effort, account, kind, profile, next or launch arguments may go with it.
+   * </pre>
+   *
+   * <code>bool chain = 12 [json_name = "chain"];</code>
+   */
+  private void clearChain() {
+
+    chain_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1461,6 +1517,64 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+     * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+     * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+     * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+     * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+     * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+     * effort, account, kind, profile, next or launch arguments may go with it.
+     * </pre>
+     *
+     * <code>bool chain = 12 [json_name = "chain"];</code>
+     * @return The chain.
+     */
+    @java.lang.Override
+    public boolean getChain() {
+      return instance.getChain();
+    }
+    /**
+     * <pre>
+     * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+     * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+     * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+     * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+     * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+     * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+     * effort, account, kind, profile, next or launch arguments may go with it.
+     * </pre>
+     *
+     * <code>bool chain = 12 [json_name = "chain"];</code>
+     * @param value The chain to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChain(boolean value) {
+      copyOnWrite();
+      instance.setChain(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Put a run's root onto `leads.chain` (`mesh switch &lt;root&gt; --chain`): walk the chain as a spawn does
+     * (installed, allowed for `plan`, filters, repo, held, reserve — a pinned account stays pinned) and take
+     * its first usable entry. When that entry is the root's own CLI and model, the root is stamped
+     * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
+     * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
+     * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
+     * effort, account, kind, profile, next or launch arguments may go with it.
+     * </pre>
+     *
+     * <code>bool chain = 12 [json_name = "chain"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChain() {
+      copyOnWrite();
+      instance.clearChain();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -1489,11 +1603,12 @@ public  final class SwitchAgentRequest extends
             "launch_",
             "kind_",
             "account_",
+            "chain_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009" +
-              "\u0001\n\u0208\u000b\u0208";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001\n\u0208" +
+              "\u000b\u0208\f\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

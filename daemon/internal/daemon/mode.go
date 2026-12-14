@@ -173,7 +173,7 @@ func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 			}
 			entries = append(entries, s)
 		}
-		out = append(out, "lead chain (`leads.chain`, first usable entry wins for a new lead; budget steps its effort one level down and never reorders it): "+strings.Join(entries, " → "))
+		out = append(out, "lead chain (`leads.chain`, first usable entry wins for a new lead, at its own effort in every mode; `mesh switch <root> --chain` puts a running lead onto it): "+strings.Join(entries, " → "))
 	}
 	if v, err := d.Setting(r, "mode.projects"); err == nil {
 		if m, _ := v.(map[string]any); len(m) > 0 {
