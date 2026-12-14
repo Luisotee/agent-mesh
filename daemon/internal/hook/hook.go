@@ -143,6 +143,13 @@ func Run(o Options) error {
 		return readErr
 	}
 	if o.CheckOnly {
+		// A Cursor permission hook is failClosed, so a session that is not the agent's (its --own) must still print a
+		// valid answer: `ask` puts the prompt to the person at that terminal, never an allow in the agent's name.
+		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
+			if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
+				o.Stdout.Write(out)
+			}
+		}
 		return nil
 	}
 	// Capturing is a side channel: when it fails the hook still reports (its error is returned after).

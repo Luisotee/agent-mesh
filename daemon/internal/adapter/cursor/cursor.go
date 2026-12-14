@@ -63,7 +63,7 @@ func guidanceCmd(hookArgv []string) string {
 func HooksJSON(hookArgv []string) ([]byte, error) {
 	hooks := map[string]any{}
 	for _, ev := range hookEvents {
-		cmd := adapter.CommandLine(append(append([]string{}, hookArgv...), ev)...)
+		cmd := adapter.CommandLine(append(append(append([]string{}, hookArgv...), "--own"), ev)...) // --own: a session that is not this agent's exits silently (a permission event answers `ask`, see hook.Run)
 		entry := map[string]any{"command": cmd, "timeout": HookTimeout}
 		if permissionEvent(ev) {
 			entry["timeout"] = PermissionTimeout

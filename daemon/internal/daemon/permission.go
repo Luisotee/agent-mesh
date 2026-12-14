@@ -20,6 +20,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -538,13 +539,31 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 		return d.planFromExit(ctx, a, p.Plan, p.ToolUseId), nil
 	}
 
+	// A read-only or planning agent's write is never relayed to an AI parent to approve: denied here, whatever the
+	// CLI's own fence should already have stopped (Codex/Cursor prompts arrive here first). A shell publish is
+	// denied too; every other prompt of such an agent is the user's, below, never the parent's.
+	readOnlyAgent := adapter.ReadOnly(a.Role) || a.DenyEdits
+	if readOnlyAgent && kind == v1.PermissionKind_PERMISSION_KIND_TOOL {
+		switch tool {
+		case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "apply_patch", "external_directory":
+			return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
+				Reason: "agent-mesh: a read-only/planning agent may not write files; do not retry it unchanged"}), nil
+		}
+		if claude.ShellTools[tool] || tool == "bash" || tool == "Bash" {
+			if pub := shellmatch.MatchPublishCommand(summary); pub != "" {
+				return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
+					Reason: "agent-mesh: a read-only/planning agent may not " + pub + "; do not retry it unchanged"}), nil
+			}
+		}
+	}
+
 	// Whose prompt it is. A question or a plan is the user's. A tool prompt goes to the agent's parent, unless it has
 	// none (a root, a plain agent: its prompt is the user's), the parent stopped, or it is one the parent is never
 	// asked (`neverForward`): then it is the user's too. This is the one place that says whose a prompt is: a mesh worker's
 	// ExitPlanMode, if the mesh's planning phase moves onto Claude's plan mode, is routed to its parent here (by role and
 	// phase) instead of `forUser`.
 	var parent *v1.Agent
-	forUser := kind != v1.PermissionKind_PERMISSION_KIND_TOOL || !owesParent(a)
+	forUser := kind != v1.PermissionKind_PERMISSION_KIND_TOOL || !owesParent(a) || readOnlyAgent
 	if !forUser {
 		if parent, err = r.GetAgent(a.ParentId); err != nil || stopped(parent) {
 			parent, forUser = nil, true

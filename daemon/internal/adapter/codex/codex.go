@@ -61,7 +61,7 @@ func guidanceCmd(hookArgv []string) string {
 func HooksJSON(hookArgv []string) ([]byte, error) {
 	hooks := map[string]any{}
 	for _, ev := range hookEvents {
-		cmd := adapter.CommandLine(append(append([]string{}, hookArgv...), ev.name)...)
+		cmd := adapter.CommandLine(append(append(append([]string{}, hookArgv...), "--own"), ev.name)...) // --own: a session that is not this agent's (a person's, another agent's) exits silently instead of reporting as this agent
 		timeout := HookTimeout
 		if ev.name == "PermissionRequest" { // held for the parent or user, like Claude's
 			timeout = PermissionTimeout
@@ -150,7 +150,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	switch {
 	case deny: // the fence wins over the host's skip-permissions, as the deny list does for Claude
-		flags = append(flags, "--sandbox", "read-only")
+		flags = append(flags, "--sandbox", "read-only", "--ask-for-approval", "never") // never relayed to an AI parent either: the daemon denies writes (permission.go)
 	case m.SkipPermissions:
 		flags = append(flags, "--dangerously-bypass-approvals-and-sandbox")
 	}

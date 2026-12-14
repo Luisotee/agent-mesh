@@ -17,7 +17,7 @@ const ToolApplyPatch = "apply_patch"
 // gives the shell tool (`exec_command` in some). Any other name is its own.
 func PermissionTool(tool string) string {
 	switch tool {
-	case "exec_command", "shell":
+	case "exec_command", "shell", "shell_command", "local_shell":
 		return "Bash"
 	}
 	return tool
@@ -25,9 +25,10 @@ func PermissionTool(tool string) string {
 
 // PermissionSummary is what a parent is told of a PermissionRequest: the tool's command or path, never a patch body
 // (an apply_patch prompt's summary is only the paths its patch headers name) and never an MCP call's arguments (an
-// `mcp__…` tool's summary is its name alone; an argument could carry file contents or secrets). Codex's
-// human-readable approval reason (`description`) is the fallback for a non-MCP tool when the input has no command
-// or path of its own. Anything else gives an empty summary, and the hook then does not forward the prompt at all:
+// `mcp__…` tool's summary is its name alone; an argument could carry file contents or secrets). The input's own
+// `command`/`cmd` (a string, or a string array as some versions send) or path is the summary: never Codex's
+// human-readable `description`, which could name a harmless-looking action while the command does another.
+// Anything else gives an empty summary, and the hook then does not forward the prompt at all:
 // Codex prints nothing and its own prompt follows, so nobody is asked to decide blind.
 func PermissionSummary(tool string, input json.RawMessage) string {
 	if strings.HasPrefix(tool, "mcp__") {
@@ -44,10 +45,30 @@ func PermissionSummary(tool string, input json.RawMessage) string {
 		}
 		return ""
 	}
-	if tool == ToolApplyPatch {
-		return patchPaths(field("command"))
+	command := func() string {
+		for _, k := range []string{"command", "cmd"} {
+			raw, ok := in[k]
+			if !ok {
+				continue
+			}
+			var s string
+			if json.Unmarshal(raw, &s) == nil && s != "" {
+				return s
+			}
+			var parts []string
+			if json.Unmarshal(raw, &parts) == nil && len(parts) > 0 {
+				return strings.Join(parts, " ")
+			}
+		}
+		return ""
 	}
-	for _, k := range []string{"command", "file_path", "notebook_path", "path", "url", "pattern", "query", "description"} {
+	if tool == ToolApplyPatch {
+		return patchPaths(command())
+	}
+	if s := command(); s != "" {
+		return s
+	}
+	for _, k := range []string{"file_path", "notebook_path", "path", "url", "pattern", "query"} {
 		if s := field(k); s != "" {
 			return s
 		}
@@ -61,6 +82,7 @@ func PermissionSummary(tool string, input json.RawMessage) string {
 func patchPaths(patch string) string {
 	var paths []string
 	for _, line := range strings.Split(patch, "\n") {
+		line = strings.TrimSpace(line) // a header indented or padded must not hide its target path
 		for _, prefix := range []string{"*** Add File:", "*** Update File:", "*** Delete File:", "*** Move to:"} {
 			if rest, ok := strings.CutPrefix(line, prefix); ok {
 				if p := strings.TrimSpace(rest); p != "" {
