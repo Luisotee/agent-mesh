@@ -7,6 +7,7 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -216,6 +217,38 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, account string, snap 
 		}
 	}
 	d.applyHoldVerdicts(ctx, claude.Kind, verdicts, snapAt)
+}
+
+// reconcileCodexHolds checks Codex holds against a fresh app-server reading, as the Claude and agy ones do: a
+// hold goes when no window it could be caused by is still spent, and shortens to a still-spent window's reset.
+func (d *Daemon) reconcileCodexHolds(ctx context.Context, account string, r *codexRateReading) {
+	if r == nil || r.at.IsZero() {
+		return
+	}
+	now := d.now()
+	limits, err := d.store.Read(ctx).ModelLimits(codex.Kind)
+	if err != nil {
+		return
+	}
+	var verdicts []holdVerdict
+	for _, h := range limits {
+		if h.Account != account || !h.Until.After(now) || !r.at.After(h.UpdatedAt) {
+			continue
+		}
+		var spent []bool
+		var resets []time.Time
+		for _, w := range r.windows {
+			if codexWindowStale(w.resets, now) {
+				continue
+			}
+			sp := w.used >= claudeSpent || (w.used >= claudeNearSpent && !w.resets.IsZero() && absDur(w.resets.Sub(h.Until)) <= holdResetSlack)
+			spent, resets = append(spent, sp), append(resets, w.resets)
+		}
+		if v, ok := decide(h, spent, resets, now); ok {
+			verdicts = append(verdicts, v)
+		}
+	}
+	d.applyHoldVerdicts(ctx, codex.Kind, verdicts, r.at)
 }
 
 // hasActiveHolds reports whether the kind has a usage-limit hold still running (a Go model's canary hold on Claude is

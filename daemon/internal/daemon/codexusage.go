@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"os/exec"
@@ -38,7 +39,7 @@ type codexRateReading struct {
 }
 
 // fetchCodexRateLimits talks JSON-RPC to a short-lived `codex app-server` over stdio.
-func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
+func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string) *codexRateReading {
 	bin, ok := d.cliBinary(codex.Kind)
 	if !ok {
 		return nil
@@ -46,7 +47,10 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "app-server", "--listen", "stdio://")
-	cmd.Env = envSlice(d.cliBaseEnv())
+	if env == nil {
+		env = d.cliBaseEnv()
+	}
+	cmd.Env = envSlice(env)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil
@@ -55,11 +59,13 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 	if err != nil {
 		return nil
 	}
-	cmd.Stderr = nil
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr // kept for the account's failure note, never shown as a reading
 	if err := cmd.Start(); err != nil {
 		return nil
 	}
 	defer func() {
+		cancel() // before Wait: a child that ignores stdin EOF is killed by the context, not waited on to the deadline
 		_ = stdin.Close()
 		_ = cmd.Wait()
 	}()
@@ -71,7 +77,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 		_, err = stdin.Write(append(b, '\n'))
 		return err == nil
 	}
-	if !send(map[string]any{"method": "initialize", "id": 1, "params": map[string]any{
+	if !send(map[string]any{"jsonrpc": "2.0", "method": "initialize", "id": 1, "params": map[string]any{
 		"clientInfo": map[string]any{"name": "agent-mesh", "version": "1"},
 	}}) {
 		return nil
@@ -94,8 +100,8 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 			if len(msg.Error) > 0 {
 				return nil
 			}
-			_ = send(map[string]any{"method": "initialized", "params": map[string]any{}})
-			if !send(map[string]any{"method": "account/rateLimits/read", "id": 2, "params": map[string]any{}}) {
+			_ = send(map[string]any{"jsonrpc": "2.0", "method": "initialized", "params": map[string]any{}})
+			if !send(map[string]any{"jsonrpc": "2.0", "method": "account/rateLimits/read", "id": 2, "params": map[string]any{}}) {
 				return nil
 			}
 			sentRead = true
@@ -124,7 +130,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "primary window", used: w.UsedPercent, resets: time.Unix(w.ResetsAt, 0)})
+				}{label: "primary window", used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			if w := res.RateLimits.Secondary; w != nil {
 				reading.windows = append(reading.windows, struct {
@@ -132,12 +138,25 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context) *codexRateReading {
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "secondary (weekly) window", weekly: true, used: w.UsedPercent, resets: time.Unix(w.ResetsAt, 0)})
+				}{label: "secondary (weekly) window", weekly: true, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			return reading
 		}
 	}
 	return reading
+}
+
+// codexResetTime turns a window's resetsAt into a time; 0 (or a missing/null field) is no known reset, not the epoch.
+func codexResetTime(sec int64) time.Time {
+	if sec <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(sec, 0)
+}
+
+// codexWindowStale reports whether a window's reset is already past: its usedPercent is history, not a hold.
+func codexWindowStale(resets time.Time, now time.Time) bool {
+	return !resets.IsZero() && !resets.After(now)
 }
 
 // codexRateLimitsCached is the last reading for an account ("" is the default login), refetched when forced
@@ -147,21 +166,48 @@ func (d *Daemon) codexRateLimits(ctx context.Context, account string, force bool
 	if d.rt.usage.codexRates == nil {
 		d.rt.usage.codexRates = map[string]*codexRateReading{}
 	}
-	if r := d.rt.usage.codexRates[account]; r != nil && !force && d.now().Sub(r.at) < 10*time.Minute {
+	if d.rt.usage.codexFailed == nil {
+		d.rt.usage.codexFailed = map[string]time.Time{}
+	}
+	cached := d.rt.usage.codexRates[account]
+	if cached != nil && !force && d.now().Sub(cached.at) < 10*time.Minute {
 		d.rt.usage.mu.Unlock()
-		return r
+		return cached
+	}
+	if !force {
+		if at, failed := d.rt.usage.codexFailed[account]; failed && d.now().Sub(at) < usageFailureTTL {
+			d.rt.usage.mu.Unlock()
+			return cached // back off after a failed probe (an API-key host fails every time): no new subprocess yet
+		}
 	}
 	d.rt.usage.mu.Unlock()
-	if account != "" {
-		return nil // an added Codex account's app-server home is not wired here; its reading stays unmeasured, named in usage
+	env := d.cliBaseEnv()
+	for k, v := range d.accountEnvFor(codex.Kind, account) {
+		env[k] = v // an added account's own CODEX_HOME, as its launches use
 	}
-	r := d.fetchCodexRateLimits(ctx)
+	r := d.fetchCodexRateLimits(ctx, env)
+	d.rt.usage.mu.Lock()
 	if r != nil {
-		d.rt.usage.mu.Lock()
 		d.rt.usage.codexRates[account] = r
+		delete(d.rt.usage.codexFailed, account)
 		d.rt.usage.mu.Unlock()
+		d.reconcileCodexHolds(ctx, account, r)
+		return r
 	}
-	return r
+	d.rt.usage.codexFailed[account] = d.now()
+	d.rt.usage.mu.Unlock()
+	return cached // a failed (forced) refresh keeps the last reading, as Claude's snapshot does; nil when there is none
+}
+
+// codexRateLimitsCached returns the last reading for an account without fetching: the reserve check's
+// cache-only path, so it never shells out under the store's writer lock (warmUsage fetches outside it).
+func (d *Daemon) codexRateLimitsCached(account string) *codexRateReading {
+	d.rt.usage.mu.Lock()
+	defer d.rt.usage.mu.Unlock()
+	if d.rt.usage.codexRates == nil {
+		return nil
+	}
+	return d.rt.usage.codexRates[account]
 }
 
 type codexReserveHit struct {
@@ -173,16 +219,25 @@ type codexReserveHit struct {
 }
 
 // codexAtReserve reports a Codex window at or past its reserve line.
-func (d *Daemon) codexAtReserve(ctx context.Context, account string, lim reserveLimits, reviewer bool) *codexReserveHit {
+func (d *Daemon) codexAtReserve(ctx context.Context, account string, lim reserveLimits, reviewer bool, allowLive bool) *codexReserveHit {
 	if lim.off() {
 		return nil
 	}
-	r := d.codexRateLimits(ctx, account, false)
+	var r *codexRateReading
+	if allowLive {
+		r = d.codexRateLimits(ctx, account, false)
+	} else {
+		r = d.codexRateLimitsCached(account)
+	}
 	if r == nil {
 		return nil
 	}
 	var soft *codexReserveHit
+	now := d.now()
 	for _, w := range r.windows {
+		if codexWindowStale(w.resets, now) {
+			continue // the window reset: a cached past-reset reading must not hold new work (or name a past reset)
+		}
 		line, ro, held := lim.held(w.used, w.weekly, reviewer)
 		if !held {
 			continue
