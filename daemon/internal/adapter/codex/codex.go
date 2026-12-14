@@ -35,7 +35,7 @@ var hookEvents = []struct {
 	name    string
 	matcher string
 }{
-	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"PermissionRequest", ".*"}, {"Stop", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
 }
 
 // GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).
@@ -62,7 +62,11 @@ func HooksJSON(hookArgv []string) ([]byte, error) {
 	hooks := map[string]any{}
 	for _, ev := range hookEvents {
 		cmd := adapter.CommandLine(append(append([]string{}, hookArgv...), ev.name)...)
-		entries := []map[string]any{{"type": "command", "command": cmd, "timeout": HookTimeout}}
+		timeout := HookTimeout
+		if ev.name == "PermissionRequest" { // held for the parent or user, like Claude's
+			timeout = PermissionTimeout
+		}
+		entries := []map[string]any{{"type": "command", "command": cmd, "timeout": timeout}}
 		if ev.name == "SessionStart" {
 			if g := guidanceCmd(hookArgv); g != "" {
 				entries = append(entries, map[string]any{"type": "command", "command": g, "timeout": GuidanceTimeout})
@@ -94,7 +98,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Codex",
-		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "context", "compact-headless", capTranscript}}), nil
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "permission-relay", "context", "compact-headless", capTranscript}}), nil
 }
 
 // LookupSession returns empty: the session id comes from the SessionStart hook (Codex picks it).
