@@ -232,6 +232,44 @@ func (d *Daemon) FindAgent(r store.Reader, actor *v1.Actor, ref string) (*v1.Age
 		fmt.Errorf("%q names several agents: %s; give an id", ref, strings.Join(names, ", ")))
 }
 
+// FindAgentInRun resolves an agent reference within one named run: an id in that run, else a name in
+// that run. It is the cross-run lookup a `--chain` switch uses, where the caller names the run whose
+// root it puts on the chain; the permission for that is checked by the caller, never assumed here.
+func (d *Daemon) FindAgentInRun(r store.Reader, ref, runID string) (*v1.Agent, error) {
+	if ref == "" {
+		return nil, invalid("no agent given")
+	}
+	if runID == "" {
+		return nil, invalid("no run given")
+	}
+	a, err := r.GetAgent(ref)
+	if err == nil {
+		if a.RunId != runID {
+			return nil, notFound("no agent %q in run %s", ref, runID)
+		}
+		return a, nil
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	found, err := r.AgentsNamed(runID, ref)
+	if err != nil {
+		return nil, err
+	}
+	switch len(found) {
+	case 0:
+		return nil, notFound("no agent %q in run %s", ref, runID)
+	case 1:
+		return found[0], nil
+	}
+	names := make([]string, len(found))
+	for i, a := range found {
+		names[i] = a.Id
+	}
+	return nil, connect.NewError(connect.CodeFailedPrecondition,
+		fmt.Errorf("%q names several agents in run %s: %s; give an id", ref, runID, strings.Join(names, ", ")))
+}
+
 // Hello implements the handshake.
 func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error) {
 	if v := req.Msg.ProtocolVersion; v != 0 && v != ProtocolVersion {
