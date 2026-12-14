@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -316,7 +317,15 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	if !sameEntry || stopped(pred) || pred.SessionId == "" {
 		// Hand over the way a failover does, with the successor stamped from the picked entry.
 		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: why}
-		res, herr := d.switchRootFor(ctx, actor, pred, pick.Kind, hm, "", pick.Stamp)
+		spawnCtx, spawnActor := ctx, actor
+		if mayMove(actor, pred, "switch") != nil {
+			// Neither widened caller can spawn the successor root itself: a root may not start a
+			// root, and an agent only in its own run. The daemon spawns it (as a failover does),
+			// in the predecessor's run and name-checked; who asked stays in `why`/`asked_by`.
+			spawnActor = &v1.Actor{Id: "meshd", Name: "meshd", Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: pred.RunId}
+			spawnCtx = auth.WithActor(ctx, spawnActor)
+		}
+		res, herr := d.switchRootFor(spawnCtx, spawnActor, pred, pick.Kind, hm, "", pick.Stamp)
 		if herr != nil {
 			return nil, herr
 		}

@@ -949,7 +949,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 			a, err = d.FindAgentInRun(r, m.Agent, m.RunId)
 		} else {
-			a, err = d.FindAgent(r, actor, m.Agent)
+			ref := m.Agent
+			if ref == "" && IsAgent(actor.Class) {
+				ref = actor.Id // `mesh switch --chain` with no agent: the caller itself (case 1)
+			}
+			a, err = d.FindAgent(r, actor, ref)
 		}
 		if err != nil {
 			return nil, err
