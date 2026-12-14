@@ -112,11 +112,11 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, account: S
 
 /** The chip of a draft: the vendor's mark and the CLI or model it starts on (with its effort and any added account); a tap opens the same two-page sheet. */
 @Composable
-fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, defaultModel: String = "", defaultEffort: String = "", onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            VendorIcon(kind, model, size = 14.dp)
-            Text(listOf(if (model.isEmpty()) cliName(kind) else modelLabel(model), effort, account).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
+            Text(listOf(if (model.isNotEmpty()) modelLabel(model) else if (defaultModel.isNotEmpty()) modelLabel(defaultModel) else cliName(kind), effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }, account).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp))
         }
     }
@@ -251,13 +251,15 @@ internal fun ModelSheet(
     account: String = "",
     /** An account chosen for this CLI; "" is the implicit default. Given only when the account may be picked. */
     onAccount: ((String) -> Unit)? = null,
+    /** What an unnamed model or effort on a CLI resolves to (a draft lead's pick), so "Default" can name it. */
+    defaultOf: (String) -> Pair<String, String> = { "" to "" },
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
     val groups: List<ModelGroup> = if (kinds.size > 1) {
-        kinds.map { k -> ModelGroup("kind-$k", cliName(k), k, null, modelsOf(k), if (k == kind) modelLabel(model).takeIf { model.isNotEmpty() } ?: "default" else "") }
+        kinds.map { k -> ModelGroup("kind-$k", cliName(k), k, null, modelsOf(k), if (k == kind) modelLabel(model).takeIf { model.isNotEmpty() } ?: modelLabel(defaultOf(k).first).takeIf { defaultOf(k).first.isNotEmpty() } ?: "default" else "") }
     } else {
         val models = modelsOf(kind)
         val providers = providersOf(kind, model, models)
@@ -280,8 +282,8 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val g = groups.firstOrNull { it.key == key }
-                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable, accounts, account, onAccount) { page = it.key }
-                else SecondPage(g, kind, model, draft, enabled, onModel, onBack = { page = null })
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable, accounts, account, onAccount, defaultOf) { page = it.key }
+                else SecondPage(g, kind, model, draft, enabled, onModel, defaultOf(g.kind).first, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             if (offline) Text("Not connected to the host: reconnect to switch.", Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -298,7 +300,7 @@ private fun FirstPage(
     title: String, note: String, groups: List<ModelGroup>, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
     modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
-    unavailable: Map<String, String>, accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, openGroup: (ModelGroup) -> Unit,
+    unavailable: Map<String, String>, accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, defaultOf: (String) -> Pair<String, String>, openGroup: (ModelGroup) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
@@ -321,7 +323,7 @@ private fun FirstPage(
                 }
             } else {
                 item { GroupLabel("Model") }
-                modelRows(modelsOf(kind), kind, kind, model, draft, enabled, onModel)
+                modelRows(modelsOf(kind), kind, kind, model, draft, enabled, onModel, defaultOf(kind).first)
             }
             if (onOther != null) {
                 item {
@@ -343,7 +345,7 @@ private fun FirstPage(
             item { GroupLabel("Effort") }
             item {
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text("Default") }, modifier = Modifier.testTag("effort-default"))
+                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(defaultOf(kind).second.takeIf { model.isEmpty() }.orEmpty().ifEmpty { "Default" }) }, modifier = Modifier.testTag("effort-default"))
                     EFFORTS.forEach { e ->
                         FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
                     }
@@ -373,7 +375,7 @@ private fun FirstPage(
 
 /** A group's models, behind a back arrow: "Default" first for a draft, a vendor's name over each vendor's models when there are several. */
 @Composable
-private fun SecondPage(g: ModelGroup, kind: String, model: String, draft: Boolean, enabled: Boolean, onModel: (String, String) -> Unit, onBack: () -> Unit) {
+private fun SecondPage(g: ModelGroup, kind: String, model: String, draft: Boolean, enabled: Boolean, onModel: (String, String) -> Unit, defaultModel: String, onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, Modifier.testTag("model-back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
@@ -381,16 +383,16 @@ private fun SecondPage(g: ModelGroup, kind: String, model: String, draft: Boolea
             Text(g.title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            modelRows(g.models, g.kind, kind, model, draft, enabled, onModel)
+            modelRows(g.models, g.kind, kind, model, draft, enabled, onModel, defaultModel)
         }
     }
 }
 
 /** The rows of [models] of CLI [rowKind]: the checked one is [model] when [rowKind] is the CLI on now; with [withDefault] a "Default" row first. */
-private fun androidx.compose.foundation.lazy.LazyListScope.modelRows(models: List<String>, rowKind: String, kind: String, model: String, withDefault: Boolean, enabled: Boolean, onModel: (String, String) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.modelRows(models: List<String>, rowKind: String, kind: String, model: String, withDefault: Boolean, enabled: Boolean, onModel: (String, String) -> Unit, defaultModel: String = "") {
     val here = rowKind == kind
     val current = if (here) currentModel(model, models) else null
-    if (withDefault) item("default") { ChoiceRow("Default (the CLI's own)", checked = here && model.isEmpty(), enabled = enabled, tag = "model-default") { onModel(rowKind, "") } }
+    if (withDefault) item("default") { ChoiceRow(if (defaultModel.isNotEmpty()) "${modelLabel(defaultModel)} (default)" else "Default (the CLI's own)", checked = here && model.isEmpty(), enabled = enabled, tag = "model-default") { onModel(rowKind, "") } }
     val vendors = models.map { vendorOfModel(it) }.filter { it != Vendor.Other }.distinct()
     if (vendors.size > 1) {
         // Each vendor's models under its name, in the order the vendors first appear; an unmarked model with the first.

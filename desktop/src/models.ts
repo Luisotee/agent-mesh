@@ -44,6 +44,12 @@ export function familiesOf(kinds: Array<{ kind: string; listed: Array<{ family: 
   return kinds.find((k) => k.kind === kind)?.listed.map((l) => l.family) ?? []
 }
 
+/** What a new lead on a CLI runs on when none is named, from a `CheckModels` answer (empty for the CLI's own). */
+export function leadDefault(kinds: Array<{ kind: string; defaultModel?: string; defaultEffort?: string }>, kind: string): { model: string; effort: string } {
+  const found = kinds.find((k) => k.kind === kind)
+  return { model: found?.defaultModel ?? '', effort: found?.defaultEffort ?? '' }
+}
+
 const BRANDS: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', minimax: 'MiniMax', mimo: 'MiMo', xai: 'xAI' }
 
 /**

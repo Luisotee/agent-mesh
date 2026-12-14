@@ -58,6 +58,8 @@ export type ModelMenuInput = {
   account?: string
   modelsOf(kind: string): string[]
   loading?: boolean
+  /** What an unnamed model or effort on a CLI resolves to (a draft lead's `leads.chain` pick), so "Default" can name it. */
+  defaultOf?(kind: string): { model: string; effort: string }
   /** A model chosen, with the CLI it belongs to; an empty model is the CLI's own. */
   onModel(kind: string, model: string): void
   onEffort(effort: string): void
@@ -100,13 +102,17 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
           },
         ]
       : []
+  // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
+  const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
   const tail: MenuEntry[] = [
     'separator',
     {
       label: 'Effort',
-      hint: o.effort ? effortLabel(o.effort) : o.draft ? 'Default' : undefined,
+      hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
       submenu: [
-        ...(o.draft ? [{ label: 'Default', checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
+        ...(o.draft
+          ? [{ label: ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default', hint: ownDefaultEffort ? 'default' : undefined, checked: !o.effort, onSelect: () => o.onEffort('') } as const]
+          : []),
         ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],
     },
@@ -114,7 +120,12 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
   ]
   const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })
-  const defaultRow = (k: string): MenuEntry => ({ label: 'Default', hint: 'the CLI\'s own', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') })
+  const defaultRow = (k: string): MenuEntry => {
+    const def = o.defaultOf?.(k)
+    return def?.model
+      ? { label: modelLabel(def.model), hint: 'default', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') }
+      : { label: 'Default', hint: 'the CLI\'s own', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') }
+  }
 
   if (o.kinds.length > 1) {
     const top = o.kinds.map((k): MenuEntry => {
@@ -127,7 +138,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       return {
         label: cliName(k),
         icon: <VendorIcon kind={k} vendor={here ? modelVendor(k, o.model) : undefined} decorative />,
-        hint: why ?? (here ? modelLabel(o.model) : undefined),
+        hint: why ?? (here ? modelLabel(o.model || o.defaultOf?.(k)?.model || '') : undefined),
         disabled: !!why,
         submenu: [
           row(defaultRow(k)),

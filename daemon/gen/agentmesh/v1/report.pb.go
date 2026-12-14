@@ -2353,8 +2353,14 @@ type KindModels struct {
 	// Tier efforts (its own, execution, review) that a model of the tier's chain doesn't offer: agy has no id of that
 	// family at that level (the launch fails), OpenCode has no variant of that name (the model runs on its default).
 	EffortProblems []string `protobuf:"bytes,6,rep,name=effort_problems,json=effortProblems,proto3" json:"effort_problems,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+	// to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+	// names no model, so the CLI runs on its own default model, which no one can name for it.
+	DefaultModel string `protobuf:"bytes,7,opt,name=default_model,json=defaultModel,proto3" json:"default_model,omitempty"`
+	// The effort that pick runs at; empty when it names none.
+	DefaultEffort string `protobuf:"bytes,8,opt,name=default_effort,json=defaultEffort,proto3" json:"default_effort,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *KindModels) Reset() {
@@ -2427,6 +2433,20 @@ func (x *KindModels) GetEffortProblems() []string {
 		return x.EffortProblems
 	}
 	return nil
+}
+
+func (x *KindModels) GetDefaultModel() string {
+	if x != nil {
+		return x.DefaultModel
+	}
+	return ""
+}
+
+func (x *KindModels) GetDefaultEffort() string {
+	if x != nil {
+		return x.DefaultEffort
+	}
+	return ""
 }
 
 type CheckModelsResponse struct {
@@ -3880,7 +3900,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x03ack\x18\x03 \x03(\tR\x03ack\"E\n" +
 	"\x10ModelFamilyEntry\x12\x16\n" +
 	"\x06family\x18\x01 \x01(\tR\x06family\x12\x19\n" +
-	"\bin_tiers\x18\x02 \x01(\bR\ainTiers\"\xf6\x01\n" +
+	"\bin_tiers\x18\x02 \x01(\bR\ainTiers\"\xc2\x02\n" +
 	"\n" +
 	"KindModels\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x126\n" +
@@ -3888,7 +3908,9 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\fnew_families\x18\x03 \x03(\tR\vnewFamilies\x12)\n" +
 	"\x10retired_families\x18\x04 \x03(\tR\x0fretiredFamilies\x12%\n" +
 	"\x0eacked_families\x18\x05 \x03(\tR\rackedFamilies\x12'\n" +
-	"\x0feffort_problems\x18\x06 \x03(\tR\x0eeffortProblems\"\x98\x01\n" +
+	"\x0feffort_problems\x18\x06 \x03(\tR\x0eeffortProblems\x12#\n" +
+	"\rdefault_model\x18\a \x01(\tR\fdefaultModel\x12%\n" +
+	"\x0edefault_effort\x18\b \x01(\tR\rdefaultEffort\"\x98\x01\n" +
 	"\x13CheckModelsResponse\x129\n" +
 	"\n" +
 	"checked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12.\n" +

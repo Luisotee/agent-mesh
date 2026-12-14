@@ -513,7 +513,22 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 	return d.formatModelNoticeFor(d.withEfforts(d.store.Read(ctx), out))
 }
 
-func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1.CheckModelsResponse {
+// leadDefaults is what a new lead on each CLI runs on when the caller names no model or effort: the
+// `leads.chain` walk narrowed to that CLI, as SpawnAgent runs it for a named kind, host-wide (no repo or
+// account named). Computed outside any transaction (the walk warms quota readings and may shell out).
+// A CLI with no usable entry right now is left out: SpawnAgent then runs today's default pick (the CLI's
+// own model), and the picker must not name a model the lead will not start on.
+func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
+	out := map[string][2]string{}
+	for _, kind := range d.rt.adapters.Kinds() {
+		if pick := d.leadChoice(ctx, d.store.Read(ctx), "", "", kind, "", nil); pick.OK {
+			out[kind] = [2]string{pick.Model, pick.Effort}
+		}
+	}
+	return out
+}
+
+func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState, defaults map[string][2]string) *v1.CheckModelsResponse {
 	s = d.withEfforts(r, s)
 	kindsSet := map[string]bool{}
 	for k := range s.Listed {
@@ -531,6 +546,10 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1
 	for k := range s.Efforts {
 		kindsSet[k] = true
 	}
+	// A CLI no listing names (claude, copilot) still reports its lead default, or the picker has nothing to show.
+	for k := range defaults {
+		kindsSet[k] = true
+	}
 	out := &v1.CheckModelsResponse{
 		Notice: d.formatModelNoticeFor(s),
 	}
@@ -545,6 +564,8 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1
 			RetiredFamilies: append([]string(nil), s.Retired[kind]...),
 			AckedFamilies:   append([]string(nil), s.Acked[kind]...),
 			EffortProblems:  append([]string(nil), s.Efforts[kind]...),
+			DefaultModel:    defaults[kind][0],
+			DefaultEffort:   defaults[kind][1],
 		}
 		for _, fam := range s.Listed[kind] {
 			km.Listed = append(km.Listed, &v1.ModelFamilyEntry{
@@ -588,11 +609,13 @@ func (d *Daemon) CheckModels(ctx context.Context, req *connect.Request[v1.CheckM
 		offered = d.offeredEfforts(ctx, force)
 	}
 
+	defaults := d.leadDefaults(ctx, r)
+
 	out := &v1.CheckModelsResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceCheckModelsProcedure, out, func(tx *store.Tx) error {
 		cur := loadModelCheckState(tx.Reader)
 		if !force && cur.At > 0 && tx.Now().Sub(time.Unix(cur.At, 0)) < modelCheckTTL {
-			*out = *d.buildCheckModelsResponse(tx.Reader, cur)
+			*out = *d.buildCheckModelsResponse(tx.Reader, cur, defaults)
 			return nil
 		}
 		acked := map[string][]string{}
@@ -609,7 +632,7 @@ func (d *Daemon) CheckModels(ctx context.Context, req *connect.Request[v1.CheckM
 		if err := saveModelCheckState(tx, next); err != nil {
 			return err
 		}
-		*out = *d.buildCheckModelsResponse(tx.Reader, next)
+		*out = *d.buildCheckModelsResponse(tx.Reader, next, defaults)
 		return nil
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
