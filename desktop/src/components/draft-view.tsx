@@ -203,7 +203,7 @@ function DraftPicker({ host, role, accounts, kinds, unavailable, kind, model, ef
           onPointerEnter={load}
           className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-md px-1.5 text-xs coarse:h-10 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground')}
         >
-          <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className="size-3.5 shrink-0" />
+          <VendorIcon kind={kind} vendor={modelVendor(kind, model || own.model)} className="size-3.5 shrink-0" />
           <span data-testid="model-chip" className="min-w-0">
             {[modelLine({ kind, model: model || own.model, effort: effort || (!model ? own.effort : '') }), accountNow].filter(Boolean).join(' · ')}
           </span>

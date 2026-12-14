@@ -102,15 +102,16 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
           },
         ]
       : []
-  const ownDefault = o.defaultOf?.(o.kind)
+  // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
+  const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
   const tail: MenuEntry[] = [
     'separator',
     {
       label: 'Effort',
-      hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefault?.effort ? effortLabel(ownDefault.effort) : 'Default') : undefined,
+      hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
       submenu: [
         ...(o.draft
-          ? [{ label: ownDefault?.effort ? effortLabel(ownDefault.effort) : 'Default', hint: ownDefault?.effort ? 'default' : undefined, checked: !o.effort, onSelect: () => o.onEffort('') } as const]
+          ? [{ label: ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default', hint: ownDefaultEffort ? 'default' : undefined, checked: !o.effort, onSelect: () => o.onEffort('') } as const]
           : []),
         ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],

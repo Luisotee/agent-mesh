@@ -514,22 +514,15 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 }
 
 // leadDefaults is what a new lead on each CLI runs on when the caller names no model or effort: the
-// `leads.chain` walk narrowed to that CLI, as SpawnAgent runs it for a named kind. Computed outside any
-// transaction (the walk warms quota readings and may shell out); when no entry is usable right now, the
-// first configured entry for the CLI stands in, so the picker still names the intended default.
+// `leads.chain` walk narrowed to that CLI, as SpawnAgent runs it for a named kind, host-wide (no repo or
+// account named). Computed outside any transaction (the walk warms quota readings and may shell out).
+// A CLI with no usable entry right now is left out: SpawnAgent then runs today's default pick (the CLI's
+// own model), and the picker must not name a model the lead will not start on.
 func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
 	out := map[string][2]string{}
-	chain, _ := d.leadChain(r)
 	for _, kind := range d.rt.adapters.Kinds() {
 		if pick := d.leadChoice(ctx, d.store.Read(ctx), "", "", kind, "", nil); pick.OK {
 			out[kind] = [2]string{pick.Model, pick.Effort}
-			continue
-		}
-		for _, e := range chain {
-			if e.Kind == kind {
-				out[kind] = [2]string{e.Model, e.Effort}
-				break
-			}
 		}
 	}
 	return out
@@ -551,6 +544,10 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState, def
 		kindsSet[k] = true
 	}
 	for k := range s.Efforts {
+		kindsSet[k] = true
+	}
+	// A CLI no listing names (claude, copilot) still reports its lead default, or the picker has nothing to show.
+	for k := range defaults {
 		kindsSet[k] = true
 	}
 	out := &v1.CheckModelsResponse{

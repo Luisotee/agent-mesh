@@ -101,7 +101,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     var language by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val listed = rememberModelsRead(runtime)
+    val listed = if (picking || spec.role == DraftRole.Lead) rememberModelsRead(runtime) else null
     // A lead with nothing named runs on its `leads.chain` pick for the CLI, which the host reports; a plain
     // agent runs on the CLI's own model, which no one can name, and a worker names a tier or a model.
     val defaultOf: (String) -> Pair<String, String> = { k -> if (spec.role == DraftRole.Lead) leadDefault(listed, k) else "" to "" }

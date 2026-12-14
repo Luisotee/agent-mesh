@@ -2353,9 +2353,9 @@ type KindModels struct {
 	// Tier efforts (its own, execution, review) that a model of the tier's chain doesn't offer: agy has no id of that
 	// family at that level (the launch fails), OpenCode has no variant of that name (the model runs on its default).
 	EffortProblems []string `protobuf:"bytes,6,rep,name=effort_problems,json=effortProblems,proto3" json:"effort_problems,omitempty"`
-	// The model the host picks for a new lead on this CLI when none is named (the `leads.chain` entry narrowed
-	// to this CLI, resolved as a spawn would resolve it now); empty when that entry names no model, so the CLI
-	// runs on its own default model, which no one can name for it.
+	// The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+	// to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+	// names no model, so the CLI runs on its own default model, which no one can name for it.
 	DefaultModel string `protobuf:"bytes,7,opt,name=default_model,json=defaultModel,proto3" json:"default_model,omitempty"`
 	// The effort that pick runs at; empty when it names none.
 	DefaultEffort string `protobuf:"bytes,8,opt,name=default_effort,json=defaultEffort,proto3" json:"default_effort,omitempty"`

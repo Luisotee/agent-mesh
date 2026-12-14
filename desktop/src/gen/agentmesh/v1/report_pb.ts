@@ -1366,9 +1366,9 @@ export type KindModels = Message<"agentmesh.v1.KindModels"> & {
   effortProblems: string[];
 
   /**
-   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` entry narrowed
-   * to this CLI, resolved as a spawn would resolve it now); empty when that entry names no model, so the CLI
-   * runs on its own default model, which no one can name for it.
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
    *
    * @generated from field: string default_model = 7;
    */

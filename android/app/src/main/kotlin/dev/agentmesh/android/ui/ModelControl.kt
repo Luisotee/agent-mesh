@@ -115,7 +115,7 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, account: S
 fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, defaultModel: String = "", defaultEffort: String = "", onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            VendorIcon(kind, model, size = 14.dp)
+            VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
             Text(listOf(if (model.isNotEmpty()) modelLabel(model) else if (defaultModel.isNotEmpty()) modelLabel(defaultModel) else cliName(kind), effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }, account).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp))
         }
@@ -345,7 +345,7 @@ private fun FirstPage(
             item { GroupLabel("Effort") }
             item {
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(defaultOf(kind).second.ifEmpty { "Default" }) }, modifier = Modifier.testTag("effort-default"))
+                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(defaultOf(kind).second.takeIf { model.isEmpty() }.orEmpty().ifEmpty { "Default" }) }, modifier = Modifier.testTag("effort-default"))
                     EFFORTS.forEach { e ->
                         FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
                     }
