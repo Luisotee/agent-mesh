@@ -104,8 +104,8 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       : []
   // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
   const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
-  const tail: MenuEntry[] = [
-    'separator',
+  // Cursor has no separate effort axis (its effort, where it has one, is in the model id), so its menu offers none.
+  const effortRow: MenuEntry[] = o.kind === 'cursor' ? [] : [
     {
       label: 'Effort',
       hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
@@ -116,6 +116,10 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
         ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],
     },
+  ]
+  const tail: MenuEntry[] = [
+    'separator',
+    ...effortRow,
     ...accountRow,
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
   ]
