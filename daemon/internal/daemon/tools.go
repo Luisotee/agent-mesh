@@ -309,6 +309,31 @@ func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsRes
 	if err != nil {
 		return nil, err
 	}
+	// Under `inherit` a Codex/Cursor launch writes no policy file and reads only its own global/repo configs,
+	// so the listing names those servers as loaded (the policy list alone would claim Claude's servers load).
+	if mode == claude.MCPInherit {
+		env := d.agentEnv(a, "")
+		repoDir := a.Worktree
+		if repoDir == "" {
+			repoDir = a.Repo
+		}
+		var own []string
+		collect := func(m map[string]string) {
+			for n := range m {
+				own = append(own, n)
+			}
+		}
+		if a.Kind == codex.Kind {
+			collect(codex.GlobalMCPServers(env))
+			collect(codex.RepoMCPServers(repoDir))
+		} else if a.Kind == cursor.Kind {
+			collect(cursor.GlobalMCPServers(env))
+			collect(cursor.RepoMCPServers(repoDir))
+		}
+		if len(own) > 0 {
+			loaded = dedupe(append(loaded, own...))
+		}
+	}
 	added := dedupe(append(append([]string{}, a.AddedTools...), a.Mcp...))
 	slices.Sort(added)
 	return &v1.ListToolsResponse{Lean: false, McpMode: mode, McpLoaded: loaded, McpCut: cut, Added: added}, nil
@@ -668,7 +693,7 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 		return nil
 	}
 	if kind != claude.Kind {
-		return invalid("tools are a Claude lean-session list: a %s session has no per-agent tool list to add them to (its MCP servers come with --mcp on spawn or resume, or `mesh tools add <server>`)", kind)
+		return invalid("tools are a Claude lean-session list: a %s session has no per-agent tool list to trim or add back", kind)
 	}
 	if !d.leanForRole(r, role) {
 		return failedPrecondition("tools are for a lean session: this one starts with everything already (claude.lean is off, or the agent is a root and claude.lean_roots is off)")

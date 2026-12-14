@@ -21,6 +21,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -46,7 +47,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		return nil, err
 	}
 	if !d.rt.adapters.HasCapability(found.Kind, adapter.CapRewind) {
-		if found.Kind == "cursor" {
+		if found.Kind == cursor.Kind {
 			return nil, failedPrecondition("rewind isn't available for a Cursor agent from the daemon: type /rewind in its terminal (%s)", found.Name)
 		}
 		return nil, failedPrecondition("rewind isn't available for %s: use its terminal (%s)", found.Kind, found.Name)

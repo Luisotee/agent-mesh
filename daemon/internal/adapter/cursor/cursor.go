@@ -238,7 +238,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			}
 		}
 		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json", Content: mcpContent, Mode: 0o600,
-			GitExclude: true, MergeTracked: !fencedHead})
+			GitExclude: true, MergeTracked: false}) // the adapter already merged a repo's own file in, per server name
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, WorktreeFiles: files}), nil
 }

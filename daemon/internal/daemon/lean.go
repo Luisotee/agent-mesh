@@ -27,7 +27,7 @@ import (
 // mcpAgentKind reports whether a kind's launch takes the mesh's MCP policy: a Claude agent's lean session
 // (`--mcp-config`), an OpenCode agent's per-launch `mcp` config, and an agy agent's `.agents/mcp_config.json` all come
 // from the user's Claude MCP definitions, with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the
-// shared-server lease covers all three.
+// shared-server lease covers every kind listed.
 func mcpAgentKind(kind string) bool {
 	return kind == claude.Kind || kind == opencode.Kind || kind == agy.Kind || kind == codex.Kind || kind == cursor.Kind
 }
@@ -242,7 +242,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// An agy, Codex or Cursor agent's per-launch MCP servers, using the same `claude.mcp`, `claude.mcp_keep`,
 		// `claude.mcp_exclusive`, and `--mcp` policy as Claude and OpenCode (written as `.agents/mcp_config.json`,
 		// `[mcp_servers.*]` in `.codex/config.toml`, or `.cursor/mcp.json` by the respective adapter). `inherit`
-		// writes no file so the CLI reads only its own global/repo configs. None of the three has a strict-config
+		// writes no file so the CLI reads only its own global/repo configs. None of them has a strict-config
 		// or config-dir isolation to cut global servers, so lean tool/skill cuts stay Claude/OpenCode-only.
 		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
 		if err != nil {
@@ -432,7 +432,7 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 		return nil
 	}
 	if !mcpAgentKind(kind) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode and agy agents: %s has no per-launch MCP config to pass servers into", kind))
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode, agy, Codex and Cursor agents: %s has no per-launch MCP config to pass servers into", kind))
 	}
 	mode, err := d.settingString(d.store.Read(ctx), "claude.mcp")
 	if err != nil {

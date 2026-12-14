@@ -61,7 +61,6 @@ func CutSession(path, offsetStr, oldID, newID string) (string, error) {
 		}
 		out.Write(withMetaID(raw, newID))
 		out.WriteByte('\n')
-		_ = lineStart
 	}
 	if err := sc.Err(); err != nil {
 		return "", err
@@ -169,8 +168,8 @@ func promptLineText(raw []byte) (string, bool) {
 	return "", false
 }
 
-// isAnsweredLine reports whether a rollout line is an assistant answer (an agent_message, or an
-// assistant message response_item).
+// isAnsweredLine reports whether a rollout line is assistant-origin work (an agent_message, an assistant
+// message, or a tool call the assistant made): a turn that answered only through tool calls still counts.
 func isAnsweredLine(raw []byte) bool {
 	var rl rolloutLine
 	if json.Unmarshal(raw, &rl) != nil {
@@ -184,6 +183,9 @@ func isAnsweredLine(raw []byte) bool {
 	case "event_msg":
 		return p.Type == "agent_message" && strings.TrimSpace(p.Message) != ""
 	case "response_item":
+		if p.Type == "function_call" || p.Type == "custom_tool_call" {
+			return true // assistant-made, whatever the payload calls its role
+		}
 		return (p.Type == "message" || p.Type == "message_from_event_stream_only") && p.Role == "assistant" && strings.TrimSpace(contentText(p)) != ""
 	}
 	return false
@@ -208,8 +210,13 @@ func withMetaID(line []byte, id string) []byte {
 	if err != nil {
 		return append([]byte(nil), line...)
 	}
-	rl.Payload = payload
-	out, err := json.Marshal(rl)
+	// Rebuild the whole line as a field map so any other top-level field survives the id change.
+	whole := map[string]json.RawMessage{}
+	if json.Unmarshal(line, &whole) != nil {
+		return append([]byte(nil), line...)
+	}
+	whole["payload"] = payload
+	out, err := json.Marshal(whole)
 	if err != nil {
 		return append([]byte(nil), line...)
 	}
