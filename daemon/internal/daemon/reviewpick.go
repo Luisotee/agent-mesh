@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -195,7 +194,8 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 }
 
 // pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
-// The second result is why not, "" when it is fine. A held free OpenCode model falls to the cheap paid Go model first.
+// The second result is why not, "" when it is fine: a held model is passed over, so the slot's walk tries its next
+// entry (the cheap paid Go model only where the chain itself reaches it).
 func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
@@ -210,17 +210,6 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 	}
 	now := d.now()
 	if until, err := d.anyAccountFree(r, kind, model, now); err == nil && !until.IsZero() {
-		cheap := d.goCheapModel(r)
-		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, cheap) && func() bool { ok, _ := d.pickAllowed(r, kind, cheap); return ok }() {
-			if gu, gerr := d.anyAccountFree(r, opencode.Kind, cheap, now); gerr == nil && gu.IsZero() {
-				lim := d.reserveLimits(r, opencode.Kind)
-				if d.goModelAtReserveCached("", cheap, lim, true) == nil {
-					p := newPick(opencode.Kind, cheap, true)
-					p.note = model + " is held: this slot runs on the cheap paid Go model"
-					return p, ""
-				}
-			}
-		}
 		return reviewerPick{}, model + " is held until " + until.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	return newPick(kind, model, true), ""
