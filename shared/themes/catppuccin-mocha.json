@@ -42,6 +42,7 @@
     "vendor-claude": "#d97757",
     "vendor-gemini": "#a58be0",
     "vendor-openai": "#cdd6f4",
+    "vendor-cursor": "#cdd6f4",
     "vendor-copilot": "#cdd6f4",
     "vendor-opencode": "#cdd6f4",
     "vendor-deepseek": "#6b84ff",

@@ -8,6 +8,7 @@ const COLOR: Record<Vendor, string> = {
   gemini: 'text-vendor-gemini',
   openai: 'text-vendor-openai',
   copilot: 'text-vendor-copilot',
+  cursor: 'text-vendor-cursor',
   opencode: 'text-vendor-opencode',
   deepseek: 'text-vendor-deepseek',
   moonshot: 'text-vendor-moonshot',
@@ -31,7 +32,7 @@ const COLOR: Record<Vendor, string> = {
  */
 export function VendorIcon({ kind = '', model = '', vendor, className, decorative }: { kind?: string; model?: string; vendor?: Vendor; className?: string; /** Beside text that already names it (a tab): no label of its own. */ decorative?: boolean }) {
   const v = vendor ?? vendorOf(kind, model)
-  const mark = v === 'other' || v === 'openai' ? '' : MARKS[v]
+  const mark = v === 'other' || v === 'openai' || v === 'cursor' ? '' : MARKS[v]
   const label = v === 'other' && kind ? kind : VENDOR_NAME[v]
   if (mark) {
     return (

@@ -6,6 +6,26 @@ The short version is in the [README](../README.md#install). This page has what i
 
 You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), macOS ([notes](#macos)) or Windows 10 1803 or later ([native](#windows), no WSL needed), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three. Codex (`codex`) and Cursor (`cursor-agent`) adapters exist too (unverified live: neither was installed on the development host), for workers, askers and reviewers on named tiers, with no quota read, no `mesh adopt` and no attachments yet; a host without them is unaffected, and one with them can pick them by kind or tier. A GitHub Copilot CLI adapter exists but stays out of automatic picks until verified.
 
+### What each CLI can do here
+
+Codex and Cursor support below is from their published docs, unverified live (neither was installed on the development host; `VerifiedVersions` stays empty for both until someone runs them there). Where a CLI cannot do something, the daemon says so in its refusal or notice instead of pretending.
+
+| Area | Claude Code | Antigravity (`agy`) | OpenCode (1 and 2) | Codex | Cursor |
+|---|---|---|---|---|---|
+| Hooks and turn-end | hooks | hooks; no startup hook (idle by terminal settle) | plugin events, idle by terminal settle | hooks | hooks |
+| Message delivery | native inbox socket | typed (draft-guarded) | native control channel | typed (draft-guarded) | typed (draft-guarded) |
+| Permission prompts relayed to the apps | yes | questions and plans; no general tool-permission relay | yes | not yet (terminal only) | not yet (terminal only) |
+| Read-only fence | deny rules | plugin guard | plugin guard | `--sandbox read-only` | `--mode plan` (advisory, not a sandbox) |
+| Lean tools / MCP trim (`mesh tools`) | yes | MCP trimmed at launch; no per-agent tool list yet | MCP trimmed at launch; no per-agent tool list yet | MCP servers named at spawn are ignored today | same |
+| Usage read and quota reserve | yes | yes | OpenCode Go plan only | no readable limit yet; hand holds cover it | no readable limit; hand holds cover it, and Cursor stays pickable as a lead with a one-time notice |
+| Context size and compaction | yes, live and headless | yes, headless | measured; headless compaction not yet | not measured yet | not measured yet |
+| Resume | exact session id | conversation lookup | session lookup | `codex resume <id>` | bare `--resume` in the TUI (the folder's last chat); exact id is print-mode only |
+| Rewind | yes | yes | `/undo` | not yet | not yet (typed `/rewind` in its terminal) |
+| Questions and plans relayed | yes | yes | questions yes; no plan-exit equivalent | needs-input notice only | not yet |
+| Effort | model id / flag | in the model id | model id | `-c model_reasoning_effort=` | in the model id; there is no separate effort flag |
+| Login detection | credentials file / env | token file | auth file; free models need none | `auth.json` / `OPENAI_API_KEY` | `CURSOR_API_KEY` env; otherwise unknown, never guessed logged out |
+| Verified live versions | yes | yes | yes (1.x and 2.x) | none yet | none yet |
+
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
 
