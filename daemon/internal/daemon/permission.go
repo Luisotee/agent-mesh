@@ -451,7 +451,7 @@ func neverForward(worktree, runDir, tool, summary string) string {
 				}
 			}
 		}
-	case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "external_directory":
+	case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "apply_patch", "external_directory":
 		// Fails closed: a write whose path or worktree is not known, or whose path can't be placed, stays with the person.
 		if worktree == "" {
 			return "a write whose worktree is unknown"

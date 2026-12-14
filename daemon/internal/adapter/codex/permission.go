@@ -1,26 +1,76 @@
 package codex
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // PermissionTimeout is the seconds a Codex PermissionRequest hook may run: it is held while the agent's parent or
 // the user decides (`permission.wait`, `permission.user_wait`, at most 3600), as Claude's PermissionRequest hook is.
 const PermissionTimeout = 3700
 
-// PermissionSummary is what a parent is told of a PermissionRequest: the tool's command or path, never a patch body or
-// an MCP argument blob. Codex's human-readable approval reason (`description`) is the fallback when the input has no
-// command or path of its own. Anything else gives an empty summary; the parent still sees the tool name.
-func PermissionSummary(input json.RawMessage) string {
+// ToolApplyPatch is the tool name Codex reports a patch edit under; its prompt is judged as a file write.
+const ToolApplyPatch = "apply_patch"
+
+// PermissionTool is the tool name a prompt is sent to the daemon under: a shell prompt always as `Bash`, so the
+// daemon's publish and deploy checks read it as they read a Claude `Bash` prompt's, whatever name a Codex version
+// gives the shell tool (`exec_command` in some). Any other name is its own.
+func PermissionTool(tool string) string {
+	switch tool {
+	case "exec_command", "shell":
+		return "Bash"
+	}
+	return tool
+}
+
+// PermissionSummary is what a parent is told of a PermissionRequest: the tool's command or path, never a patch body
+// (an apply_patch prompt's summary is only the paths its patch headers name) and never an MCP call's arguments (an
+// `mcp__…` tool's summary is its name alone; an argument could carry file contents or secrets). Codex's
+// human-readable approval reason (`description`) is the fallback for a non-MCP tool when the input has no command
+// or path of its own. Anything else gives an empty summary, and the hook then does not forward the prompt at all:
+// Codex prints nothing and its own prompt follows, so nobody is asked to decide blind.
+func PermissionSummary(tool string, input json.RawMessage) string {
+	if strings.HasPrefix(tool, "mcp__") {
+		return tool
+	}
 	var in map[string]json.RawMessage
 	if json.Unmarshal(input, &in) != nil {
 		return ""
 	}
-	for _, k := range []string{"command", "file_path", "notebook_path", "path", "url", "pattern", "query", "description"} {
+	field := func(k string) string {
 		var s string
-		if raw, ok := in[k]; ok && json.Unmarshal(raw, &s) == nil && s != "" {
+		if raw, ok := in[k]; ok && json.Unmarshal(raw, &s) == nil {
+			return s
+		}
+		return ""
+	}
+	if tool == ToolApplyPatch {
+		return patchPaths(field("command"))
+	}
+	for _, k := range []string{"command", "file_path", "notebook_path", "path", "url", "pattern", "query", "description"} {
+		if s := field(k); s != "" {
 			return s
 		}
 	}
 	return ""
+}
+
+// patchPaths is the target paths a patch names, one to a line (the file-write prompt shape the daemon judges):
+// its `*** Add File:`, `*** Update File:`, `*** Delete File:` and `*** Move to:` headers. The patch body is not
+// read beyond those lines. Empty when the patch names no path the headers can be read from.
+func patchPaths(patch string) string {
+	var paths []string
+	for _, line := range strings.Split(patch, "\n") {
+		for _, prefix := range []string{"*** Add File:", "*** Update File:", "*** Delete File:", "*** Move to:"} {
+			if rest, ok := strings.CutPrefix(line, prefix); ok {
+				if p := strings.TrimSpace(rest); p != "" {
+					paths = append(paths, p)
+				}
+				break
+			}
+		}
+	}
+	return strings.Join(paths, "\n")
 }
 
 // PermissionJSON is what a Codex PermissionRequest hook prints to answer a prompt: `allow`, or `deny` with the

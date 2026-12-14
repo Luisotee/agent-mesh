@@ -762,7 +762,12 @@ func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
 	if err := json.Unmarshal(payload, &in); err != nil || in.Tool == "" {
 		return nil
 	}
-	req := &v1.RequestPermissionRequest{Tool: in.Tool, Summary: codex.PermissionSummary(in.Input), ToolUseId: in.ToolUseID}
+	tool := codex.PermissionTool(in.Tool)
+	summary := codex.PermissionSummary(tool, in.Input)
+	if strings.TrimSpace(summary) == "" {
+		return nil // nothing readable to decide on: print nothing and Codex's own prompt follows
+	}
+	req := &v1.RequestPermissionRequest{Tool: tool, Summary: summary, ToolUseId: in.ToolUseID}
 	res, err := askDaemon(o, p, req, codex.PermissionTimeout)
 	if err != nil || res == nil {
 		return err
@@ -796,7 +801,7 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte) error 
 		return nil
 	}
 	tool, summary, ok := cursor.ParsePermission(o.Event, payload)
-	if !ok {
+	if !ok || strings.TrimSpace(summary) == "" {
 		ask()
 		return nil
 	}
