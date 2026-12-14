@@ -605,6 +605,8 @@ func (d *Daemon) forgetAccountUsage(id string) {
 	d.rt.usage.mu.Lock()
 	delete(d.rt.usage.agyRows, id)
 	delete(d.rt.usage.agyFetched, id)
+	delete(d.rt.usage.codexRates, id)
+	delete(d.rt.usage.codexFailed, id)
 	d.rt.usage.mu.Unlock()
 }
 

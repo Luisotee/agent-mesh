@@ -244,6 +244,11 @@ func (d *Daemon) reconcileCodexHolds(ctx context.Context, account string, r *cod
 			sp := w.used >= claudeSpent || (w.used >= claudeNearSpent && !w.resets.IsZero() && absDur(w.resets.Sub(h.Until)) <= holdResetSlack)
 			spent, resets = append(spent, sp), append(resets, w.resets)
 		}
+		if r.seen < 2 {
+			// A response missing a window says nothing about it (as reconcileClaudeHolds treats a missing
+			// core window): one non-spent window alone must not lift the hold.
+			spent, resets = append(spent, true), append(resets, time.Time{})
+		}
 		if v, ok := decide(h, spent, resets, now); ok {
 			verdicts = append(verdicts, v)
 		}

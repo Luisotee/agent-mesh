@@ -2,13 +2,14 @@ package daemon
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os/exec"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 )
 
 // Codex quota (from docs, unverified live – no `codex` on the writing host): the app-server's
@@ -36,6 +37,9 @@ type codexRateReading struct {
 	}
 	credits int
 	at      time.Time
+	// seen counts the windows the response actually carried (primary and secondary): a partial response
+	// missing one is unknown for that window, never an unspent one (reconcileCodexHolds).
+	seen int
 }
 
 // fetchCodexRateLimits talks JSON-RPC to a short-lived `codex app-server` over stdio.
@@ -59,11 +63,15 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 	if err != nil {
 		return nil
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr // kept for the account's failure note, never shown as a reading
+	cmd.Stderr = io.Discard          // never shown as a reading, and unbounded buffering of a chatty child helps nobody
+	group := proc.Isolate(cmd, true) // its own process group: a timeout kills helpers it spawned, not just the child
+	cmd.Cancel = group.Kill
+	cmd.WaitDelay = 500 * time.Millisecond
 	if err := cmd.Start(); err != nil {
 		return nil
 	}
+	group.Started()
+	defer group.Close()
 	defer func() {
 		cancel() // before Wait: a child that ignores stdin EOF is killed by the context, not waited on to the deadline
 		_ = stdin.Close()
@@ -125,6 +133,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 				reading.credits = res.RateLimitResetCredits.AvailableCount
 			}
 			if w := res.RateLimits.Primary; w != nil {
+				reading.seen++
 				reading.windows = append(reading.windows, struct {
 					label  string
 					weekly bool
@@ -133,6 +142,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 				}{label: "primary window", used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			if w := res.RateLimits.Secondary; w != nil {
+				reading.seen++
 				reading.windows = append(reading.windows, struct {
 					label  string
 					weekly bool
@@ -184,6 +194,11 @@ func (d *Daemon) codexRateLimits(ctx context.Context, account string, force bool
 	env := d.cliBaseEnv()
 	for k, v := range d.accountEnvFor(codex.Kind, account) {
 		env[k] = v // an added account's own CODEX_HOME, as its launches use
+	}
+	if account == "" {
+		if h := d.usageEnv("CODEX_HOME"); h != "" {
+			env["CODEX_HOME"] = h // the default login's own home, as its launches use (cliBaseEnv omits it)
+		}
 	}
 	r := d.fetchCodexRateLimits(ctx, env)
 	d.rt.usage.mu.Lock()
