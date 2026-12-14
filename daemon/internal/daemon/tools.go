@@ -14,6 +14,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -26,6 +27,22 @@ import (
 )
 
 var claudeAIConnectorRE = regexp.MustCompile(`(?i)^claude[._ ]ai\b`)
+
+// barredSelfTools reports whether a itself (actor is a) is kept from the user's MCP servers: a fenced or
+// read-only role (a reviewer on an untrusted PR head, an asker on a third-party repo), a peer asker, or a
+// guest-barred agent. Such a session must not attach a cut user MCP server to itself (`mesh tools add` runs
+// from its own terminal, prompt-injectable like any shell command), nor enumerate the cut servers: only a
+// trusted parent or device grants servers to it, at launch or resume.
+func (d *Daemon) barredSelfTools(r store.Reader, actor *v1.Actor, a *v1.Agent) bool {
+	if !IsAgent(actor.Class) || actor.Id != a.Id {
+		return false
+	}
+	return adapter.Fenced(a.Role) || adapter.ReadOnly(a.Role) || a.Peer || d.guestBarred(r, a)
+}
+
+func barredSelfToolsMsg(a *v1.Agent) error {
+	return denied("%s is a %s session: it cannot attach MCP servers to itself; its parent grants them at launch or resume", a.Name, a.Kind)
+}
 
 // canAccessTools reports whether actor may inspect (when write is false) or modify (when write is true) a's lean tools.
 func canAccessTools(actor *v1.Actor, a *v1.Agent, write bool) error {
@@ -316,6 +333,9 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 			if err != nil {
 				return nil, err
 			}
+			if d.barredSelfTools(r, actor, a) {
+				out.McpCut = nil // a fenced/guest session does not enumerate the user's cut servers
+			}
 			return connect.NewResponse(out), nil
 		}
 		return nil, notLeanKind(a)
@@ -323,6 +343,9 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 	out, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
 	if err != nil {
 		return nil, err
+	}
+	if d.barredSelfTools(r, actor, a) {
+		out.McpCut = nil
 	}
 	return connect.NewResponse(out), nil
 }
@@ -373,6 +396,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	if err := canAccessTools(actor, a0, true); err != nil {
 		return nil, err
 	}
+	if d.barredSelfTools(r0, actor, a0) {
+		return nil, barredSelfToolsMsg(a0)
+	}
 	if a0.Kind == claude.Kind && !d.leanForRole(r0, a0.Role) { // another CLI is refused below, as before
 		if a0.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.leanSetting(r0) {
 			return nil, failedPrecondition("a root starts with everything (claude.lean_roots is off): there is nothing to add")
@@ -391,6 +417,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		}
 		if err := canAccessTools(tx.Actor, a, true); err != nil {
 			return err
+		}
+		if d.barredSelfTools(tx.Reader, tx.Actor, a) {
+			return barredSelfToolsMsg(a)
 		}
 		if a.Kind != claude.Kind {
 			// A non-Claude session has no lean tool list, but an MCP server its launch cut can be added back

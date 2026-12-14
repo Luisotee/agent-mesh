@@ -572,7 +572,7 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 			}
 		}
 		add(opencode.RepoMCPServers(repoDir))
-	} else { // agy
+	} else if a.Kind == agy.Kind {
 		if mode != claude.MCPInherit {
 			// The policy file's servers load beside agy's own configs (it cannot cut the global ones).
 			for _, n := range loaded {
@@ -581,6 +581,14 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 		} // under `inherit` no file is written: only its global and repo configs load
 		add(agy.GlobalMCPServers(env))
 		add(agy.RepoMCPServers(repoDir))
+	} else {
+		// Codex and Cursor: only the policy file's servers are counted. Their own global/repo config readers do
+		// not exist yet, so agy's must not stand in for them (a false exclusive lease, or a missed one).
+		if mode != claude.MCPInherit {
+			for _, n := range loaded {
+				set[n] = true
+			}
+		}
 	}
 	names := make([]string, 0, len(set))
 	for n := range set {

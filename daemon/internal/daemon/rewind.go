@@ -106,7 +106,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	}
 	out := &v1.RewindAgentResponse{}
 	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
-	var cutFrom, cutID, cutKind string
+	var cutFrom, cutID, cutKind, cutOld string
 	var revived bool
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(found.Id)
@@ -131,7 +131,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 			if path == "" {
 				return failedPrecondition("%s's conversation file is not on this host", a.Name)
 			}
-			text, err = codex.CutSession(path, uid, next)
+			text, err = codex.CutSession(path, uid, a.SessionId, next)
 			from = path
 		} else {
 			path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
@@ -148,7 +148,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		case err != nil:
 			return err
 		}
-		cutFrom, cutID, cutKind = from, next, a.Kind
+		cutFrom, cutID, cutKind, cutOld = from, next, a.Kind, a.SessionId
 		a.SessionId = next
 		if stopped(a) {
 			if _, err := d.revive(tx, a, reviveSpec{why: "rewound", compact: "no"}); err != nil {
@@ -169,7 +169,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 			case agy.Kind:
 				agy.RemoveCut(cutFrom, cutID)
 			case codex.Kind:
-				codex.RemoveCut(cutFrom, cutID)
+				codex.RemoveCut(cutFrom, cutOld, cutID)
 			default:
 				claude.RemoveCut(cutFrom, cutID)
 			}

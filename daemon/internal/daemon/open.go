@@ -14,6 +14,8 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -143,6 +145,12 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 			if cerr := clearAgyMeshHooks(ctx, a.Worktree); cerr != nil {
 				d.log.Warn("clearing agy hooks before open", "agent", a.Name, "err", cerr)
 			}
+		}
+		if a.Kind == codex.Kind {
+			clearCodexMCPWorktree(ctx, a.Worktree)
+		}
+		if a.Kind == cursor.Kind {
+			clearCursorMCPWorktree(ctx, a.Worktree)
 		}
 		wmu.Unlock()
 	}

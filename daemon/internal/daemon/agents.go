@@ -2052,16 +2052,29 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		}
 		files = append(files, d.agySkillFiles(ctx, a)...)
 	}
-	if a.Kind == agy.Kind && !adapter.Fenced(a.Role) && a.Worktree != "" {
-		hasMCP := false
-		for _, f := range plan.WorktreeFiles {
-			if filepath.ToSlash(filepath.Clean(f.Path)) == ".agents/mcp_config.json" {
-				hasMCP = true
-				break
+	if !adapter.Fenced(a.Role) && a.Worktree != "" {
+		// A relaunch that loads no MCP servers writes no MCP file, so an earlier launch's daemon file (agy's
+		// `.agents/mcp_config.json`, Codex's mesh block in `.codex/config.toml`, Cursor's `.cursor/mcp.json`)
+		// must be cleared or the revoked servers keep loading.
+		mcpPath := map[string]string{agy.Kind: ".agents/mcp_config.json", codex.Kind: ".codex/config.toml", cursor.Kind: ".cursor/mcp.json"}[a.Kind]
+		if mcpPath != "" {
+			hasMCP := false
+			for _, f := range plan.WorktreeFiles {
+				if filepath.ToSlash(filepath.Clean(f.Path)) == mcpPath {
+					hasMCP = true
+					break
+				}
 			}
-		}
-		if !hasMCP {
-			clearAgyMCPWorktree(ctx, a.Worktree)
+			if !hasMCP {
+				switch a.Kind {
+				case agy.Kind:
+					clearAgyMCPWorktree(ctx, a.Worktree)
+				case codex.Kind:
+					clearCodexMCPWorktree(ctx, a.Worktree)
+				case cursor.Kind:
+					clearCursorMCPWorktree(ctx, a.Worktree)
+				}
+			}
 		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {

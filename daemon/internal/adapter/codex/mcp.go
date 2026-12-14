@@ -161,6 +161,10 @@ func configWithMCP(base string, entries map[string]mcpServer, env map[string]str
 	return b.String()
 }
 
+// StripMCPBlock removes the mesh's MCP block from a `.codex/config.toml` content, leaving a repo's own
+// config as it stands without it (the daemon's stale-file cleanup on a relaunch that loads no servers).
+func StripMCPBlock(s string) string { return stripMCPBlock(s) }
+
 func stripMCPBlock(s string) string {
 	i := strings.Index(s, mcpBlockBegin)
 	if i < 0 {

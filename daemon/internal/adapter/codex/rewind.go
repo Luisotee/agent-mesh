@@ -29,12 +29,12 @@ const maxRolloutLine = 64 << 20
 // newID, and returns that prompt's text. Lines before the prompt are kept as they are except a
 // session_meta line's payload id, set to newID. The original is left as it was. From docs, unverified
 // live: if the rollout shape differs, the cut refuses (ErrNotAPrompt) rather than guessing.
-func CutSession(path, offsetStr, newID string) (string, error) {
+func CutSession(path, offsetStr, oldID, newID string) (string, error) {
 	offset, err := strconv.ParseInt(offsetStr, 10, 64)
 	if err != nil || offset < 0 || newID == "" || strings.ContainsAny(newID, `/\`) {
 		return "", ErrNotAPrompt
 	}
-	dst, err := cutDest(path, newID)
+	dst, err := cutDest(path, oldID, newID)
 	if err != nil {
 		return "", err
 	}
@@ -85,18 +85,26 @@ func CutSession(path, offsetStr, newID string) (string, error) {
 }
 
 // RemoveCut removes the copy CutSession wrote for newID beside path (a rewind refused after the cut).
-func RemoveCut(path, newID string) {
-	if dst, err := cutDest(path, newID); err == nil {
+func RemoveCut(path, oldID, newID string) {
+	if dst, err := cutDest(path, oldID, newID); err == nil {
 		_ = os.Remove(dst)
 	}
 }
 
 // cutDest is the rollout filename for newID beside path: the source name with its session-id suffix
-// replaced. A name that does not end in -<id>.jsonl cannot be made a findable rollout, so it refuses.
-func cutDest(path, newID string) (string, error) {
+// replaced. The old id is a full UUID (several hyphen segments), so the whole `-<oldID>` suffix comes off
+// (a repeated rewind must not accumulate UUID prefixes). A name that does not end in -<oldID>.jsonl cannot
+// be made a findable rollout, so it refuses.
+func cutDest(path, oldID, newID string) (string, error) {
 	base := filepath.Base(path)
 	stem, ok := strings.CutSuffix(base, ".jsonl")
 	if !ok {
+		return "", ErrNotAPrompt
+	}
+	if oldID != "" {
+		if s, cut := strings.CutSuffix(stem, "-"+oldID); cut {
+			return filepath.Join(filepath.Dir(path), s+"-"+newID+".jsonl"), nil
+		}
 		return "", ErrNotAPrompt
 	}
 	i := strings.LastIndex(stem, "-")
