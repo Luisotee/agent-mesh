@@ -190,22 +190,35 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
 		// With no account pinned, the first account in try order on which the model is not held takes it (a model
 		// held on the default login may be free on an added one); every account held keeps it on the first
-		// account, with the hold note. A pin still wins: only that account is ever tried.
+		// account, with the hold note. A pin still wins: only that account is ever tried. An account at its Go or
+		// agy reserve is passed over too, as in firstFreeJob, or reserveCheck at launch would refuse the spawn
+		// though a later account could run it.
 		account := pin
 		if pin == "" {
 			now := d.now()
+			lim := d.reserveLimits(r, kind)
 			for _, acct := range d.accountTryOrder(r, kind, model, "") {
 				var until time.Time
 				var err error
-				if goModel(kind, model) {
+				isGo := goModel(kind, model)
+				if isGo {
 					until, _, err = d.goEntryHold(r, kind, acct, model, now)
 				} else {
 					until, _, err = d.modelHoldFor(r, kind, acct, model, now)
 				}
-				if err == nil && until.IsZero() {
-					account = acct
-					break
+				if err != nil || !until.IsZero() {
+					continue
 				}
+				if isGo {
+					glim := d.reserveLimits(r, opencode.Kind)
+					if !glim.off() && d.goModelAtReserveCached(goHoldAccount(kind, acct), model, glim, reviewer) != nil {
+						continue
+					}
+				} else if kind == agy.Kind && !lim.off() && d.agyModelAtReserveCached(acct, model, eff, lim, reviewer) != nil {
+					continue
+				}
+				account = acct
+				break
 			}
 		}
 		if until, _, err := d.modelHoldFor(r, kind, account, model, d.now()); err == nil && !until.IsZero() {
