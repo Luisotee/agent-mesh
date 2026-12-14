@@ -186,6 +186,34 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			servers[name] = entry
 		}
 	}
+	// A repo's own `.cursor/mcp.json` already in the worktree (committed, copied in, or the agent's) keeps
+	// its servers beside the launch's chosen ones, never overwritten away: merge it under the chosen (the
+	// chosen win a name clash). When the daemon has snapshotted an earlier merge, that snapshot is the
+	// repo's own bytes, not the merged file a later launch reads back.
+	var ownRaw []byte
+	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
+		// fenced: the PR head's own servers never merge (below)
+	} else {
+		if snap, serr := os.ReadFile(filepath.Join(m.Cwd, ".cursor", "mcp.json.agent-mesh-orig")); serr == nil {
+			ownRaw = snap
+		} else if own, oerr := os.ReadFile(filepath.Join(m.Cwd, ".cursor", "mcp.json")); oerr == nil {
+			ownRaw = own
+		}
+		if len(ownRaw) > 0 {
+			var doc struct {
+				McpServers map[string]any `json:"mcpServers"`
+			}
+			if json.Unmarshal(ownRaw, &doc) == nil {
+				for n, e := range doc.McpServers {
+					if _, chosen := servers[n]; !chosen {
+						servers[n] = e
+					}
+				}
+			} else {
+				ownRaw = nil // unreadable own config: not merged, and not snapshotted over either
+			}
+		}
+	}
 	if len(servers) > 0 {
 		out, merr := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
 		if merr != nil {
@@ -200,6 +228,14 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if len(servers) > 0 || fencedHead {
 		if len(mcpContent) == 0 {
 			mcpContent = []byte("{\"mcpServers\":{}}\n")
+		}
+		// Snapshot a repo's own file the daemon is about to overwrite, so its cleanup can put it back
+		// (clearCursorMCPWorktree); an existing snapshot is the original already and stays untouched.
+		if ownRaw != nil && !fencedHead {
+			if _, serr := os.Stat(filepath.Join(m.Cwd, ".cursor", "mcp.json.agent-mesh-orig")); os.IsNotExist(serr) {
+				files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json.agent-mesh-orig", Content: ownRaw, Mode: 0o600,
+					GitExclude: true})
+			}
 		}
 		files = append(files, &adapterv1.WorktreeFile{Path: ".cursor/mcp.json", Content: mcpContent, Mode: 0o600,
 			GitExclude: true, MergeTracked: !fencedHead})

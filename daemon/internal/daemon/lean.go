@@ -581,14 +581,24 @@ func (d *Daemon) actualLoadedNames(r store.Reader, a *v1.Agent, env map[string]s
 		} // under `inherit` no file is written: only its global and repo configs load
 		add(agy.GlobalMCPServers(env))
 		add(agy.RepoMCPServers(repoDir))
-	} else {
-		// Codex and Cursor: only the policy file's servers are counted. Their own global/repo config readers do
-		// not exist yet, so agy's must not stand in for them (a false exclusive lease, or a missed one).
+	} else if a.Kind == codex.Kind {
 		if mode != claude.MCPInherit {
 			for _, n := range loaded {
 				set[n] = true
 			}
 		}
+		// Codex loads its global config in every launch, and the repo's own `.codex/config.toml` beside
+		// the mesh block the launch writes, so both count toward an exclusive lease.
+		add(codex.GlobalMCPServers(env))
+		add(codex.RepoMCPServers(repoDir))
+	} else if a.Kind == cursor.Kind {
+		if mode != claude.MCPInherit {
+			for _, n := range loaded {
+				set[n] = true
+			}
+		}
+		add(cursor.GlobalMCPServers(env))
+		add(cursor.RepoMCPServers(repoDir))
 	}
 	names := make([]string, 0, len(set))
 	for n := range set {

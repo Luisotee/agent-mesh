@@ -3,6 +3,7 @@ package cursor
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 )
 
@@ -86,6 +87,44 @@ func addedMCPServers(added []byte, env map[string]string) (map[string]any, error
 		return nil, err
 	}
 	return translateMCPServers(entries, env), nil
+}
+
+// RepoMCPServers are the MCP servers a repo's own `.cursor/mcp.json` declares.
+func RepoMCPServers(dir string) map[string]string {
+	if dir == "" {
+		return nil
+	}
+	return mcpsInJSONFile(filepath.Join(dir, ".cursor", "mcp.json"))
+}
+
+// GlobalMCPServers are the MCP servers the user's global Cursor config (`~/.cursor/mcp.json`) declares.
+// Cursor loads them in every launch, so a lease over a shared server must count them.
+func GlobalMCPServers(env map[string]string) map[string]string {
+	home := env["HOME"]
+	if home == "" {
+		return nil
+	}
+	return mcpsInJSONFile(filepath.Join(home, ".cursor", "mcp.json"))
+}
+
+func mcpsInJSONFile(path string) map[string]string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		McpServers map[string]struct {
+			URL string `json:"url"`
+		} `json:"mcpServers"`
+	}
+	if json.Unmarshal(b, &doc) != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for n, s := range doc.McpServers {
+		out[n] = s.URL
+	}
+	return out
 }
 
 // envRef matches `${NAME}` and `${NAME:-default}` (Claude Code's MCP config substitution).

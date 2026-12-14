@@ -211,7 +211,10 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			}
 		}
 		content := configWithMCP(base, entries, env)
-		if strings.TrimSpace(content) != "" {
+		// Only a content carrying the mesh block is written: a block-less result (every entry unusable, or
+		// already defined by the repo's own config) leaves the repo's file as it stands, instead of marking
+		// it skip-worktree over an unchanged copy no cleanup could tell from a daemon-written one.
+		if strings.Contains(content, mcpBlockBegin) {
 			files = append(files, &adapterv1.WorktreeFile{Path: ".codex/config.toml", Content: []byte(content), Mode: 0o600,
 				GitExclude: true, MergeTracked: false})
 		} else if fencedHead {

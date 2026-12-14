@@ -146,6 +146,17 @@ const (
 // entries appended: a block from an earlier launch is stripped first.
 func configWithMCP(base string, entries map[string]mcpServer, env map[string]string) string {
 	base = stripMCPBlock(base)
+	// A server the repo's own config already defines keeps that definition: appending a second
+	// `[mcp_servers.<name>]` table for it would be a duplicate table Codex should reject.
+	if own := ownMCPNames(base); len(own) > 0 {
+		filtered := make(map[string]mcpServer, len(entries))
+		for n, e := range entries {
+			if !own[n] {
+				filtered[n] = e
+			}
+		}
+		entries = filtered
+	}
 	body := mcpConfigTOML(entries, env)
 	if body == "" {
 		return base
@@ -166,15 +177,83 @@ func configWithMCP(base string, entries map[string]mcpServer, env map[string]str
 func StripMCPBlock(s string) string { return stripMCPBlock(s) }
 
 func stripMCPBlock(s string) string {
-	i := strings.Index(s, mcpBlockBegin)
-	if i < 0 {
+	// Match markers on whole lines: a begin marker with no end (an agent edit, a partial write) must not
+	// truncate the repo settings that follow it, so the input is then left unchanged.
+	lines := strings.SplitAfter(s, "\n")
+	begin, end := -1, -1
+	for i, l := range lines {
+		trimmed := strings.TrimRight(l, "\r\n")
+		switch {
+		case begin < 0 && trimmed == mcpBlockBegin:
+			begin = i
+		case begin >= 0 && end < 0 && trimmed == mcpBlockEnd:
+			end = i
+		}
+	}
+	if begin < 0 || end < 0 {
 		return s
 	}
-	j := strings.Index(s[i:], mcpBlockEnd)
-	if j < 0 {
-		return s[:i]
+	return strings.Join(lines[:begin], "") + strings.Join(lines[end+1:], "")
+}
+
+// ownMCPNames are the MCP server names a `.codex/config.toml` content already defines as
+// `[mcp_servers.<name>]` tables (bare or quoted TOML keys).
+func ownMCPNames(content string) map[string]bool {
+	out := map[string]bool{}
+	for _, line := range strings.Split(content, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "[mcp_servers.") || !strings.HasSuffix(line, "]") {
+			continue
+		}
+		name := strings.TrimSpace(line[len("[mcp_servers.") : len(line)-1])
+		if unq, err := strconv.Unquote(name); err == nil {
+			name = unq
+		} else {
+			name = strings.Trim(name, `"`)
+		}
+		if name != "" {
+			out[name] = true
+		}
 	}
-	return s[:i] + s[i+j+len(mcpBlockEnd):]
+	return out
+}
+
+// RepoMCPServers are the MCP servers a repo's own `.codex/config.toml` defines.
+func RepoMCPServers(dir string) map[string]string {
+	if dir == "" {
+		return nil
+	}
+	b, err := os.ReadFile(dir + "/.codex/config.toml")
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for n := range ownMCPNames(string(b)) {
+		out[n] = ""
+	}
+	return out
+}
+
+// GlobalMCPServers are the MCP servers the user's global Codex config (`$CODEX_HOME/config.toml`, else
+// `~/.codex/config.toml`) defines. Codex loads them in every launch, so a lease must count them.
+func GlobalMCPServers(env map[string]string) map[string]string {
+	home := env["CODEX_HOME"]
+	if home == "" {
+		home = env["HOME"]
+		if home == "" {
+			return nil
+		}
+		home += "/.codex"
+	}
+	b, err := os.ReadFile(home + "/config.toml")
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for n := range ownMCPNames(string(b)) {
+		out[n] = ""
+	}
+	return out
 }
 
 // envRef matches `${NAME}` and `${NAME:-default}` (Claude Code's MCP config substitution).

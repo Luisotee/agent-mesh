@@ -479,6 +479,13 @@ func clearCodexMCPWorktree(ctx context.Context, worktree string) {
 	if err != nil {
 		return
 	}
+	// A tracked file left skip-worktree by an earlier daemon write is always restored to its committed
+	// version, block or no block: left marked, git would hide every later agent edit of it.
+	if out, err := git(ctx, worktree, "ls-files", "-v", "--", slashRel); err == nil && strings.HasPrefix(out, "S ") {
+		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
+		_, _ = git(ctx, worktree, "checkout", "--", slashRel)
+		return
+	}
 	stripped := codex.StripMCPBlock(string(raw))
 	if stripped == string(raw) {
 		return
@@ -527,6 +534,15 @@ func clearCursorMCPWorktree(ctx context.Context, worktree string) {
 	if out, err := git(ctx, worktree, "ls-files", "-v", "--", slashRel); err == nil && strings.HasPrefix(out, "S ") {
 		_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", slashRel)
 		_, _ = git(ctx, worktree, "checkout", "--", slashRel)
+		return
+	}
+	// An untracked file a launch merged into was snapshotted first (`.cursor/mcp.json.agent-mesh-orig`):
+	// put the repo's own bytes back rather than deleting its config with the daemon's merged one.
+	if snapRaw, serr := os.ReadFile(filepath.Join(worktree, ".cursor", "mcp.json.agent-mesh-orig")); serr == nil {
+		_ = fsutil.WriteAtomic(p, snapRaw, 0o600)
+		_ = os.Remove(filepath.Join(worktree, ".cursor", "mcp.json.agent-mesh-orig"))
+		tidyIgnore(worktree, ".cursor/mcp.json.agent-mesh-orig")
+		tidyIgnore(worktree, slashRel)
 		return
 	}
 	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/mcp.json") {

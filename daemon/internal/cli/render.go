@@ -820,7 +820,11 @@ func renderTools(m proto.Message, w io.Writer) {
 	t := m.(*v1.ListToolsResponse)
 	if !t.Lean {
 		if len(t.McpLoaded) == 0 && len(t.McpCut) == 0 {
-			fmt.Fprintln(w, "this session runs with everything (claude.lean is off, or it is a root and claude.lean_roots is off)")
+			if t.McpMode == "" { // a Claude session with lean off: its message names Claude's settings, not MCP's
+				fmt.Fprintln(w, "this session runs with everything (claude.lean is off, or it is a root and claude.lean_roots is off)")
+			} else {
+				fmt.Fprintf(w, "mcp (%s): loaded []\n", t.McpMode)
+			}
 			return
 		}
 		// A non-Claude session: no lean tool list, but its launch's MCP policy (loaded and cut servers).

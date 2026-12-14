@@ -76,10 +76,9 @@ func (d *Daemon) resolveTargetAgent(r store.Reader, actor *v1.Actor, ref string)
 
 func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env map[string]string) (*v1.ListToolsResponse, error) {
 	if !d.leanForRole(r, a.Role) {
-		return &v1.ListToolsResponse{
-			Lean:    false,
-			McpMode: claude.MCPInherit,
-		}, nil
+		// No McpMode: the CLI's message for this shape names claude.lean, and a non-Claude session's (which
+		// always carries its mode) names its MCP mode instead.
+		return &v1.ListToolsResponse{Lean: false}, nil
 	}
 	root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
 	deny, hidden, workerHidden, pluginsRaw, err := d.leanClaudeLists(r, a)
