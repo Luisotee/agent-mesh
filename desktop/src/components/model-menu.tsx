@@ -81,7 +81,7 @@ function providerGroups(kind: string, model: string, models: string[]): Array<{ 
 
 /**
  * The cascading menu of the model chips (a draft's and a live agent's): the CLIs at the top, or when the CLI is fixed its
- * providers (its models, when it has one provider), each opening a second menu with the models, then an Effort submenu and,
+ * providers (its models, when it has one provider), each opening a second menu with the models, then an Effort submenu (none for Cursor) and,
  * for a live agent, "Other model…". Pure: the chips own the host calls, so a pick is one callback.
  */
 export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
@@ -104,8 +104,8 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       : []
   // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
   const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
-  const tail: MenuEntry[] = [
-    'separator',
+  // Cursor has no separate effort axis (its effort, where it has one, is in the model id), so its menu offers none.
+  const effortRow: MenuEntry[] = o.kind === 'cursor' ? [] : [
     {
       label: 'Effort',
       hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
@@ -116,9 +116,15 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
         ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
       ],
     },
+  ]
+  const tailRest: MenuEntry[] = [
+    ...effortRow,
     ...accountRow,
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
   ]
+  // The separator leads the tail only when something follows it: a Cursor draft with no account row would
+  // otherwise end its menu on a dangling divider.
+  const tail: MenuEntry[] = tailRest.length > 0 ? ['separator', ...tailRest] : []
   const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })
   const defaultRow = (k: string): MenuEntry => {
     const def = o.defaultOf?.(k)
