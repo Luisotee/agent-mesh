@@ -18,7 +18,9 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -43,7 +45,7 @@ const (
 	compactSettle = 20 * time.Second
 
 	capContext         = "context"          // the adapter can measure a conversation
-	capCompactHeadless = "compact-headless" // the adapter can plan a headless compaction (Claude, agy)
+	capCompactHeadless = "compact-headless" // the adapter can plan a headless compaction (agy, Codex, Cursor, OpenCode)
 	capCompactLive     = "compact-live"     // Claude: a warm prompt cache whose compaction can be typed into the live session
 )
 
@@ -156,6 +158,9 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 	if mode == "no" || a.Plain || (!d.rt.adapters.HasCapability(a.Kind, capCompactLive) && !d.rt.adapters.HasCapability(a.Kind, capCompactHeadless)) {
 		return nil // a plain agent's conversation is the user's to compact; OpenCode compacts itself
 	}
+	if a.Kind == opencode.Kind && mode == "auto" {
+		return nil // OpenCode compacts itself near the top of its window; the mesh turn would only duplicate it
+	}
 	readOnly := adapter.ReadOnly(a.Role) || isReadOnlyTask(spec.taskText)
 	pc := &v1.PendingCompaction{Id: ids.New("c", 10), Why: "resume", Focus: spec.focus, RequestedAt: tsOf(tx.Now())}
 	if pc.Focus == "" {
@@ -182,7 +187,9 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 			return err
 		}
 		pc.WarmAt = int64(warm * scale)
-		pc.Unmeasured = spec.crossRun && !readOnly
+		// Only agy's size is unreadable here: a Codex/Cursor/OpenCode conversation the mesh cannot measure stays
+		// unmeasured and is not compacted blindly on every cross-run resume.
+		pc.Unmeasured = a.Kind == agy.Kind && spec.crossRun && !readOnly
 	}
 	if pc.WarmAt == 0 && pc.ColdAt == 0 && !pc.Unmeasured {
 		return nil
@@ -524,6 +531,9 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	req := &adapterv1.PlanCompactRequest{Binary: d.rt.cfg.Binaries[a.Kind], SessionId: a.SessionId, Cwd: a.Worktree,
 		Env: env, Model: claudeGoModel(a.Kind, model), Effort: effort, Focus: pc.Focus, Lean: lean}
+	if a.Kind != claude.Kind && (adapter.ReadOnly(a.Role) || a.DenyEdits) {
+		req.DenyTools = []string{"edit"} // the adapter reads this as "keep the fence" (its launch fence flag/env)
+	}
 	if a.Kind == claude.Kind {
 		if adapter.ReadOnly(a.Role) || a.DenyEdits {
 			req.DenyTools = claude.DenyRules(a.Worktree, a.Repo)
@@ -577,6 +587,11 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 			outcome = "compaction failed, so it goes on as it was: " + lastChars(strings.TrimSpace(out+" "+err.Error()), 300)
 		} else {
 			after = tokensOf(d.measureContext(rctx, snapshot))
+			if usage.Tokens > 0 && after > 0 && after >= usage.Tokens {
+				// A headless turn that did not shrink the conversation (a plain prompt where a slash command was
+				// expected, say) is not a compaction: say so instead of recording a false "done" every resume.
+				outcome = fmt.Sprintf("compaction finished but the conversation did not shrink (%d tokens before, %d after), so it goes on as it was", usage.Tokens, after)
+			}
 		}
 		if sctx.Err() != nil {
 			return

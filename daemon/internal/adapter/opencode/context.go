@@ -13,6 +13,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 )
 
 // defaultCacheTTL is the prompt-cache lifetime assumed for OpenCode providers (5 minutes, matching Anthropic/DeepSeek
@@ -127,8 +128,13 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 		env[k] = v
 	}
 	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") {
-			delete(env, k)
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != "AGENT_MESH_PLUGIN_DIRS" {
+			delete(env, k) // keep the no-guidance guard and the mesh plugin (the fence) for this turn
+		}
+	}
+	if len(m.DenyTools) > 0 { // a read-only agent's compaction turn keeps its fence
+		if perm, perr := PermissionJSON(m.Cwd, m.Cwd, "", false); perr == nil {
+			env["OPENCODE_PERMISSION"] = perm
 		}
 	}
 	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil

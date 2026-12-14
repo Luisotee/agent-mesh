@@ -13,6 +13,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 )
 
 // Context measurement (from docs, unverified live – no `cursor-agent` on the writing host): Cursor's agent
@@ -25,13 +26,14 @@ func usageSize(v any) int64 {
 	if !ok {
 		return 0
 	}
-	var best int64
+	// Prefer the prompt size (input/prompt keys); total is input+output (or cumulative in some shapes), so it
+	// is only a fallback when no prompt key is present.
 	for _, k := range []string{"input_tokens", "inputTokens", "prompt_tokens", "promptTokens", "total_tokens", "totalTokens"} {
-		if n, ok := m[k].(float64); ok && int64(n) > best {
-			best = int64(n)
+		if n, ok := m[k].(float64); ok && n > 0 {
+			return int64(n)
 		}
 	}
-	return best
+	return 0
 }
 
 // transcriptTokens scans a transcript's tail for the last usage figure its lines carry.
@@ -66,7 +68,16 @@ func transcriptTokens(path string) (int64, bool) {
 		}
 		if n := usageSize(obj["usage"]); n > 0 {
 			tokens, have = n, true
+			continue
 		}
+		if msg, ok := obj["message"].(map[string]any); ok {
+			if n := usageSize(msg["usage"]); n > 0 {
+				tokens, have = n, true
+			}
+		}
+	}
+	if sc.Err() != nil {
+		return 0, false // an oversized line ended the scan: unmeasured, never a stale guess
 	}
 	return tokens, have
 }
@@ -103,7 +114,10 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	if strings.TrimSpace(m.Focus) != "" {
 		prompt += " " + m.Focus
 	}
-	argv := []string{bin, "-p", "--resume", m.SessionId}
+	argv := []string{bin, "-p", "--mode", "plan", "--resume", m.SessionId}
+	if len(m.DenyTools) == 0 {
+		argv = []string{bin, "-p", "--resume", m.SessionId}
+	}
 	if m.Model != "" && m.Model != "auto" {
 		argv = append(argv, "--model", m.Model)
 	}
@@ -113,8 +127,8 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 		env[k] = v
 	}
 	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") {
-			delete(env, k)
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv {
+			delete(env, k) // keep the no-guidance guard: this turn must not take the user's guidance
 		}
 	}
 	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil

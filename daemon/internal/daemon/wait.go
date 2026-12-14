@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -199,7 +200,7 @@ func (d *Daemon) contextMarks(r store.Reader, a *v1.Agent, window int64) []*v1.C
 	switch {
 	case d.rt.adapters.HasCapability(a.Kind, capCompactLive):
 		resumeKey, resumeLabel = "compact.claude_cold", "The mesh compacts this conversation when it is resumed after its cache expired"
-	case d.rt.adapters.HasCapability(a.Kind, capCompactHeadless):
+	case d.rt.adapters.HasCapability(a.Kind, capCompactHeadless) && a.Kind != opencode.Kind:
 		resumeKey, resumeLabel = "compact.agy", "The mesh compacts this conversation when it is resumed"
 	}
 	resume := func(scale int64, label string) {

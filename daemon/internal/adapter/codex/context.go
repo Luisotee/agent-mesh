@@ -13,6 +13,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 )
 
 // Context measurement (from docs, unverified live – no `codex` on the writing host): Codex's rollout file
@@ -102,6 +103,9 @@ func rolloutTokens(path string) (int64, bool) {
 			tokens, have = n, true
 		}
 	}
+	if sc.Err() != nil {
+		return 0, false // an oversized line ended the scan: unmeasured, never a stale guess
+	}
 	return tokens, have
 }
 
@@ -137,14 +141,17 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 		prompt += " " + m.Focus
 	}
 	argv := append([]string{bin, "exec"}, modelArgs(m.Model, m.Effort)...)
+	if len(m.DenyTools) > 0 { // a read-only agent's compaction turn keeps its fence
+		argv = append(argv, "--sandbox", "read-only")
+	}
 	argv = append(argv, "resume", m.SessionId, prompt)
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v
 	}
 	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") {
-			delete(env, k)
+		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv {
+			delete(env, k) // keep the no-guidance guard: this turn must not take the user's guidance
 		}
 	}
 	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil
