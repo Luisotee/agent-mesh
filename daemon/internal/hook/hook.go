@@ -140,6 +140,18 @@ func Run(o Options) error {
 		}
 	}
 	if readErr != nil {
+		// A Cursor permission hook is failClosed: even with unreadable stdin it must print a valid answer.
+		// A foreign session (--own, CheckOnly) gets `ask` for the person at its terminal; the agent's own
+		// session gets `deny`, fail-closed. (PostToolUse-style events keep the plain error return.)
+		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
+			if o.CheckOnly {
+				if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
+					o.Stdout.Write(out)
+				}
+			} else if out := cursor.PermissionJSON("deny", "Denied through agent-mesh: the prompt could not be read", "agent-mesh could not read this permission prompt, so the action was not approved for you. Retry it."); out != nil {
+				o.Stdout.Write(out)
+			}
+		}
 		return readErr
 	}
 	if o.CheckOnly {
@@ -185,7 +197,7 @@ func Run(o Options) error {
 	if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") {
 		// Held for the agent's parent; every path prints a valid answer (a `deny` when nobody answered), because
 		// an invalid Cursor permission response blocks the action and a missing one must not silently allow it.
-		return errors.Join(captureErr, requestCursorPermission(o, p, payload))
+		return errors.Join(captureErr, requestCursorPermission(o, p, payload, fired))
 	}
 	if preTool {
 		return errors.Join(captureErr, reportQuick(o, p, payload, fired))
@@ -791,7 +803,7 @@ func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
 // printing nothing would too, so when nobody answers in time or the daemon can't be reached it prints `deny`
 // (Cursor's `ask` is not honored in every mode) and the action does not run. A launch that already bypasses approvals (its environment
 // says so, see cursor.EnvSkipPermissions) is allowed at once, as the launch intended.
-func requestCursorPermission(o Options, p statedir.Paths, payload []byte) error {
+func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired time.Time) error {
 	print := func(permission, userMessage, agentMessage string) {
 		if o.Stdout != nil {
 			if out := cursor.PermissionJSON(permission, userMessage, agentMessage); out != nil {
@@ -806,6 +818,9 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte) error 
 			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you. Answer prompts through agent-mesh (mesh permission / the apps), then retry.")
 	}
 	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
+		// Still report the activity (shell/MCP use): the pre-PR hook reached DecodeHook, and LastActivity
+		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
+		_ = reportQuick(o, p, payload, fired)
 		print("allow", "", "")
 		return nil
 	}

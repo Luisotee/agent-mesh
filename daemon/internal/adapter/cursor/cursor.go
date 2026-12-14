@@ -227,6 +227,8 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix)}}})
 	case "beforeShellExecution", "PreToolUse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "shell"}}})
+	case "beforeMCPExecution":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "mcp"}}})
 	case "afterAgentResponse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "response"}}})
 	case "Stop", "stop":

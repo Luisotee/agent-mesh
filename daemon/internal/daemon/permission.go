@@ -24,6 +24,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
@@ -555,6 +556,12 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 				return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
 					Reason: "agent-mesh: a read-only/planning agent may not " + pub + "; do not retry it unchanged"}), nil
 			}
+		}
+		if a.Kind == cursor.Kind {
+			// Cursor fires this hook for every shell/MCP call, so holding a read-only agent's benign
+			// commands for the user would stall each one for the full user wait: writes and publishes are
+			// denied above, and what remains is the read-only work the launch exists to do.
+			return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "allow"}), nil
 		}
 	}
 
