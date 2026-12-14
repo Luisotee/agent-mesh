@@ -274,6 +274,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	if err := mayChainSwitch(actor, pred); err != nil {
 		return nil, err
 	}
+	widened := mayMove(actor, pred, "switch") != nil
 	askedBy := chainAskedBy(actor, pred)
 	why := m.Why
 	if askedBy != "" {
@@ -299,6 +300,19 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		if run.Status == v1.RunStatus_RUN_STATUS_CLOSED {
 			return nil, failedPrecondition("%s's run (%s) is closed: its lead cannot be put onto the chain", pred.Name, pred.RunId)
 		}
+		if d.isSetupRun(r, pred.RunId) {
+			return nil, failedPrecondition("%s leads the setup run: another run's lead cannot put it on the chain", pred.Name)
+		}
+	}
+	if widened && IsAgent(actor.Class) {
+		// The two widenings are for an ordinary local lead, never a bridge root, a guest run's
+		// agent, a recording interpreter or a plain/adopted chat acting across runs (or on
+		// itself): those callers never mutate another run's lead, and fail closed unread.
+		caller, cerr := r.GetAgent(actor.Id)
+		if cerr != nil || caller == nil || caller.Plain || caller.Bridge || isAdopted(caller) ||
+			d.guestBarred(r, caller) || d.crossHostBarred(r, caller) || d.recordingRun(r, caller.RunId) {
+			return nil, denied("only an ordinary local run's lead may put a lead on `leads.chain` this way: a bridge, guest-run, recording, plain or adopted agent may not")
+		}
 	}
 	pin := ""
 	if pred.AccountPinned {
@@ -318,7 +332,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		// Hand over the way a failover does, with the successor stamped from the picked entry.
 		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: why}
 		spawnCtx, spawnActor := ctx, actor
-		if mayMove(actor, pred, "switch") != nil {
+		if widened {
 			// Neither widened caller can spawn the successor root itself: a root may not start a
 			// root, and an agent only in its own run. The daemon spawns it (as a failover does),
 			// in the predecessor's run and name-checked; who asked stays in `why`/`asked_by`.
