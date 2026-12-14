@@ -284,7 +284,11 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		}
 		wModel, wEffort, wDeny := target(e)
 		e.LeadEntry = pick.Stamp
-		if effort != wEffort {
+		// The walk's account is part of the pick (as at a spawn): apply it, so a root whose own login is
+		// held moves to the free account the entry was usable on, instead of staying stamped on the held one.
+		accountChanged := pick.Account != e.Account
+		e.Account = pick.Account
+		if effort != wEffort || accountChanged {
 			if out.Reopen, gerr = requestReopen(tx, e, wModel, effort, wDeny, "moved", m.Why); gerr != nil {
 				return gerr
 			}
