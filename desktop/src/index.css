@@ -44,6 +44,7 @@
   --color-vendor-gemini: var(--vendor-gemini);
   --color-vendor-openai: var(--vendor-openai);
   --color-vendor-copilot: var(--vendor-copilot);
+  --color-vendor-cursor: var(--vendor-cursor);
   --color-vendor-opencode: var(--vendor-opencode);
   --color-vendor-deepseek: var(--vendor-deepseek);
   --color-vendor-moonshot: var(--vendor-moonshot);
