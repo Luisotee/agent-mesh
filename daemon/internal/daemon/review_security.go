@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -240,6 +241,15 @@ func (d *Daemon) securityNearReserve(ctx context.Context, r store.Reader, kind, 
 		for key, w := range snap.Windows {
 			if claudeWindowApplies(key, model) && !claudeWindowStale(w, now) && near(w.Used, key != "five_hour") {
 				return true
+			}
+		}
+	case kind == codex.Kind:
+		if r := d.codexRateLimitsCached(""); r != nil {
+			now := d.now()
+			for _, w := range r.windows {
+				if !codexWindowStale(w.resets, now) && near(w.used, w.weekly) {
+					return true
+				}
 			}
 		}
 	case kind == "agy":

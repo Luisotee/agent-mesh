@@ -169,6 +169,17 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 	if m, ok := readGoMeter(d.paths.GoUsageFor("")); ok {
 		goLines("OpenCode Go", m)
 	}
+	// Codex's last app-server reading, from cache only (a brief makes no process call): pace lines as for the
+	// other pools, named honestly as unverified-live shapes.
+	d.rt.usage.mu.Lock()
+	codexReading := d.rt.usage.codexRates[""]
+	d.rt.usage.mu.Unlock()
+	if codexReading != nil {
+		for _, w := range codexReading.windows {
+			elapsed, _ := paceOf(w.used, w.resets, windowOf(w.weekly), now)
+			add("Codex "+w.label, w.used, elapsed, w.resets, w.weekly, "it can run out before its reset")
+		}
+	}
 	// An added account's own meters, from its cache: a brief makes no network call, and a meter that never ran for
 	// the account has no reading to steer by.
 	for _, kind := range []string{"claude", agy.Kind, opencode.Kind} {

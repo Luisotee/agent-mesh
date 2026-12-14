@@ -30,6 +30,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -88,6 +90,8 @@ type usageState struct {
 	agyFetched  map[string]time.Time
 	agyResolved map[agyResolveKey]agyResolvedName
 	alerted     map[string]map[string]time.Time // runID -> alertKey -> expiresAt
+	codexRates  map[string]*codexRateReading    // account -> last app-server rate-limits reading
+	codexFailed map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
 }
 
 type agyReserveHit struct {
@@ -601,6 +605,8 @@ func (d *Daemon) forgetAccountUsage(id string) {
 	d.rt.usage.mu.Lock()
 	delete(d.rt.usage.agyRows, id)
 	delete(d.rt.usage.agyFetched, id)
+	delete(d.rt.usage.codexRates, id)
+	delete(d.rt.usage.codexFailed, id)
 	d.rt.usage.mu.Unlock()
 }
 
@@ -797,11 +803,15 @@ func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account st
 				d.claudeUsage(ctx, account, true, false)
 			case "agy":
 				d.agyUsageRows(ctx, account, true, false)
+			case codex.Kind:
+				d.codexRateLimits(ctx, account, true) // forced: a fresh reading is what lifts the hold (reconcileCodexHolds)
 			}
 		}
 		return
 	}
 	switch kind {
+	case codex.Kind:
+		d.codexRateLimits(ctx, account, false)
 	case "claude":
 		d.recordUsage(ctx, account, d.claudeUsage(ctx, account, true, false), nil, time.Time{})
 	case "agy":
@@ -1046,6 +1056,18 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 			return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
 				what, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
 		}
+	case codex.Kind:
+		if hit := d.codexAtReserve(ctx, account, lim, reviewer, allowLive); hit != nil {
+			resetPart := ""
+			if hit.resets != "" {
+				resetPart = ", resets " + hit.resets
+			}
+			return exhausted("%s: codex %s is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
+				what, hit.label, hit.used, stopKey(hit.weekly), hit.line, resetPart)
+		}
+	case cursor.Kind:
+		// Cursor has no readable usage limit (docs checked; a CLI limitation, named in `mesh usage`): no
+		// reserve can page on it, so it is never held here – hand-set holds cover it and it stays pickable.
 	}
 	return nil
 }
@@ -1195,6 +1217,31 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 	out.AgyRows = d.agyRowsProto(r, "", rows, agyAt, alimits)
 	d.recordUsage(ctx, "", snap, rows, agyAt)
+	// Codex and Cursor quotas, named honestly: Codex's app-server reading (ChatGPT auth only; an API-key
+	// host reads nothing and hand holds cover it), and Cursor's gap (no readable limit in its docs, so no
+	// reserve pages on it – it stays pickable as a lead and hand holds are the cover).
+	if d.installed(codex.Kind) {
+		if cr := d.codexRateLimits(ctx, "", refresh); cr != nil {
+			for _, w := range cr.windows {
+				if codexWindowStale(w.resets, d.now()) {
+					continue
+				}
+				line := fmt.Sprintf("codex %s: %.0f%% used", w.label, w.used)
+				if !w.resets.IsZero() {
+					line += ", resets " + w.resets.UTC().Format(time.RFC3339)
+				}
+				out.Notes = append(out.Notes, line)
+			}
+			if cr.credits > 0 {
+				out.Notes = append(out.Notes, fmt.Sprintf("codex: %d rate-limit reset credit(s) available (never auto-consumed)", cr.credits))
+			}
+		} else {
+			out.Notes = append(out.Notes, "codex: no rate-limit reading here (the app-server limits need ChatGPT auth; an API-key host is covered by hand-set holds only)")
+		}
+	}
+	if d.installed(cursor.Kind) {
+		out.Notes = append(out.Notes, "cursor: no readable usage limit, so no quota reserve covers it; it stays pickable (leads included) and hand-set holds are the cover")
+	}
 	out.Unit = refPoolName
 	pools, _ := r.UsagePools()
 	for _, pool := range pools {
@@ -1308,7 +1355,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 
 	// Each added account's own reading: the top-level fields above are the default login's.
-	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind} {
+	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind, codex.Kind} {
 		added, err := r.ListAccounts(kind)
 		if err != nil {
 			continue
@@ -1333,6 +1380,28 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			case opencode.Kind:
 				if am, ok := d.goUsage(ctx, ac.ID, true, refresh); ok {
 					entry.Go = d.goWindowsProto(am, golim)
+				}
+			case codex.Kind:
+				// No Codex field on AccountUsage: its windows ride as notes (named, with the account), and its
+				// holds ride the block below, so an added Codex account is never silently unmeasured.
+				if cr := d.codexRateLimits(ctx, ac.ID, refresh); cr != nil {
+					named := false
+					for _, w := range cr.windows {
+						if codexWindowStale(w.resets, d.now()) {
+							continue
+						}
+						line := fmt.Sprintf("codex account %s %s: %.0f%% used", accountLabel(r, codex.Kind, ac.ID), w.label, w.used)
+						if !w.resets.IsZero() {
+							line += ", resets " + w.resets.UTC().Format(time.RFC3339)
+						}
+						out.Notes = append(out.Notes, line)
+						named = true
+					}
+					if !named {
+						out.Notes = append(out.Notes, fmt.Sprintf("codex account %s: no live rate-limit reading (its windows have reset)", accountLabel(r, codex.Kind, ac.ID)))
+					}
+				} else {
+					out.Notes = append(out.Notes, fmt.Sprintf("codex account %s: no rate-limit reading here (hand-set holds only)", accountLabel(r, codex.Kind, ac.ID)))
 				}
 			}
 			// The account's own holds ride along even when it has no reading this time: an account at a limit
@@ -1409,7 +1478,7 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 
 	formatSummary := func(over bool, r store.Reader) string {
 		var plans []string
-		for _, kind := range []string{"claude", "agy", opencode.Kind} {
+		for _, kind := range []string{"claude", "agy", opencode.Kind, codex.Kind} {
 			lim := d.reserveLimits(r, kind)
 			plans = append(plans, fmt.Sprintf("%s %.0f%%/%.0f%%", planOf(kind), lim.short, lim.weekly))
 		}
