@@ -188,10 +188,30 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		}
 		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
-		if until, _, err := d.modelHoldFor(r, kind, pin, model, d.now()); err == nil && !until.IsZero() {
+		// With no account pinned, the first account in try order on which the model is not held takes it (a model
+		// held on the default login may be free on an added one); every account held keeps it on the first
+		// account, with the hold note. A pin still wins: only that account is ever tried.
+		account := pin
+		if pin == "" {
+			now := d.now()
+			for _, acct := range d.accountTryOrder(r, kind, model, "") {
+				var until time.Time
+				var err error
+				if goModel(kind, model) {
+					until, _, err = d.goEntryHold(r, kind, acct, model, now)
+				} else {
+					until, _, err = d.modelHoldFor(r, kind, acct, model, now)
+				}
+				if err == nil && until.IsZero() {
+					account = acct
+					break
+				}
+			}
+		}
+		if until, _, err := d.modelHoldFor(r, kind, account, model, d.now()); err == nil && !until.IsZero() {
 			note = withNote(note, heldPickNote(model, until, d.now()))
 		}
-		return model, eff, pin, note, nil
+		return model, eff, account, note, nil
 	}
 	if tier == "" {
 		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+

@@ -16,7 +16,7 @@ import (
 const opencodeGoPrefix = "opencode-go/"
 
 // goCheapModel is the cheap paid Go model the daemon uses wherever one is needed (titles, recording picks, the
-// held-free-slot fallback, the Go reserve alert): the first model of the host's `opencode.go_cheap` list, which
+// Go reserve alert): the first model of the host's `opencode.go_cheap` list, which
 // ships as the cheap paid Go model (DeepSeek V4.1 Flash in 2026-12). A host that changes `opencode.go_cheap` moves
 // every cheap-line pick at once, without a code change.
 func (d *Daemon) goCheapModel(r store.Reader) string {
