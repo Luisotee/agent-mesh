@@ -222,7 +222,7 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 		return nil
 	}
 	m := &v1.SwitchAgentRequest{Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: "automatic lead failover: " + reason}
-	res, err := d.switchRootFor(ctx, meshdActor, pred, pick.Kind, m, reason, pick.Stamp)
+	res, err := d.switchRootFor(ctx, meshdActor, ctx, pred, pick.Kind, m, reason, pick.Stamp)
 	if err != nil {
 		return err
 	}
@@ -300,9 +300,6 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		if run.Status == v1.RunStatus_RUN_STATUS_CLOSED {
 			return nil, failedPrecondition("%s's run (%s) is closed: its lead cannot be put onto the chain", pred.Name, pred.RunId)
 		}
-		if d.isSetupRun(r, pred.RunId) {
-			return nil, failedPrecondition("%s leads the setup run: another run's lead cannot put it on the chain", pred.Name)
-		}
 	}
 	if widened && IsAgent(actor.Class) {
 		// The two widenings are for an ordinary local lead, never a bridge root, a guest run's
@@ -313,6 +310,12 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 			d.guestBarred(r, caller) || d.crossHostBarred(r, caller) || d.recordingRun(r, caller.RunId) {
 			return nil, denied("only an ordinary local run's lead may put a lead on `leads.chain` this way: a bridge, guest-run, recording, plain or adopted agent may not")
 		}
+	}
+	if widened && d.isSetupRun(r, pred.RunId) {
+		// Neither widened case reaches the setup run — not another run's lead putting its root on
+		// the chain, and not the setup root putting itself there. (A device, which may always
+		// switch it, is not widened and keeps the usual path.)
+		return nil, failedPrecondition("%s leads the setup run: it cannot be put on the chain by a lead's --chain switch", pred.Name)
 	}
 	pin := ""
 	if pred.AccountPinned {
@@ -331,15 +334,23 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	if !sameEntry || stopped(pred) || pred.SessionId == "" {
 		// Hand over the way a failover does, with the successor stamped from the picked entry.
 		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: why}
-		spawnCtx, spawnActor := ctx, actor
+		spawnCtx := ctx
 		if widened {
 			// Neither widened caller can spawn the successor root itself: a root may not start a
 			// root, and an agent only in its own run. The daemon spawns it (as a failover does),
-			// in the predecessor's run and name-checked; who asked stays in `why`/`asked_by`.
-			spawnActor = &v1.Actor{Id: "meshd", Name: "meshd", Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: pred.RunId}
+			// in the predecessor's run and name-checked; who asked stays in `why`/`asked_by`, and
+			// the real actor still makes the handover's writes. The spawn runs under the shared
+			// daemon actor, so the caller's mutation id is scoped to it and this run: forwarded
+			// raw, another caller's same id would replay this run's successor into its own.
+			spawnActor := &v1.Actor{Id: "meshd", Name: "meshd", Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: pred.RunId}
 			spawnCtx = auth.WithActor(ctx, spawnActor)
+			if mid := m.Meta.GetMutationId(); mid != "" {
+				hm.Meta = &v1.RequestMeta{MutationId: actor.Id + ":" + pred.RunId + ":" + mid, ExpiresAt: m.Meta.GetExpiresAt()}
+			} else {
+				hm.Meta = nil
+			}
 		}
-		res, herr := d.switchRootFor(spawnCtx, spawnActor, pred, pick.Kind, hm, "", pick.Stamp)
+		res, herr := d.switchRootFor(ctx, actor, spawnCtx, pred, pick.Kind, hm, "", pick.Stamp)
 		if herr != nil {
 			return nil, herr
 		}

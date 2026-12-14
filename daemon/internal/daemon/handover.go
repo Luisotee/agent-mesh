@@ -424,14 +424,17 @@ func fileExists(path string) bool {
 // named in the task instead of refused (a root's worktree is a working copy, not the deliverable). A bridge or adopted
 // root is refused: neither has a successor the daemon can start.
 func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
-	return d.switchRootFor(ctx, actor, pred, target, m, "", "")
+	return d.switchRootFor(ctx, actor, ctx, pred, target, m, "", "")
 }
 
 // switchRootFor is switchRoot with the automatic-failover extras: `reason` ("" for a hand switch) is told
 // to the successor in its takeover task, and `stamp` is the successor's `lead_entry` provenance, stamped
 // on it as it starts so it can itself be auto-moved. The successor's spawn is marked so SpawnAgent does
 // not re-walk the lead chain for it (its entry was already picked by switchLead).
-func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest, reason, stamp string) (*connect.Response[v1.SwitchAgentResponse], error) {
+// spawnCtx carries the actor allowed to spawn the successor (which may be the daemon itself for a
+// widened `--chain` switch, whose caller may not start a root); ctx/actor stay the caller's, so the
+// stamp, link and retire writes record who actually asked, not the daemon.
+func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn context.Context, pred *v1.Agent, target string, m *v1.SwitchAgentRequest, reason, stamp string) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if pred.Bridge || isAdopted(pred) {
 		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
 	}
@@ -467,10 +470,13 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 	if reason != "" {
 		task += " meshd moved you here automatically because " + reason + "."
 	}
-	spawnCtx := ctx
+	spawnCtx := spawnCtxIn
+	if spawnCtx == nil {
+		spawnCtx = ctx
+	}
 	spawnAccount := ""
 	if stamp != "" {
-		spawnCtx = context.WithValue(ctx, leadChosenCtxKey{}, true)
+		spawnCtx = context.WithValue(spawnCtx, leadChosenCtxKey{}, true)
 		spawnAccount = m.Account // the account leadChoice picked: the successor must not re-pick onto the held/limited account the failover left (its pinned status is the predecessor's, restored at the stamp below — carrying an account alone does not pin it)
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{
@@ -481,6 +487,12 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 		return nil, err
 	}
 	succ := res.Msg.Agent
+	if succ.RunId != pred.RunId || stopped(succ) {
+		// A replayed spawn (a mutation id replayed under another actor) must never be linked into
+		// this run: it belongs to another run, or is already gone. Refuse without touching it —
+		// in its own run it may be that run's legitimate successor.
+		return nil, failedPrecondition("%s is not a live successor in this run: not switched to another CLI", succ.Name)
+	}
 	if stamp != "" {
 		// The successor replaces a chain lead, so it carries the provenance of the entry it was picked
 		// from: a later limit moves it again, exactly as it would have moved its predecessor. Only a
@@ -610,13 +622,16 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 				return err
 			}
 		}
-		reason := "switched to " + e.Name + " on " + e.Kind
+		retireReason := "switched to " + e.Name + " on " + e.Kind
+		if stamp != "" && reason == "" && m.Why != "" {
+			retireReason += ": " + m.Why // a hand `--chain` switch: the retire event names who asked, as its reason does
+		}
 		if stopped(p) {
 			// An exited lead is not retired by retireTx, and it would keep winning `runRoot`: retire it anyway.
-			if err := d.retireStoppedTx(tx, p, reason); err != nil {
+			if err := d.retireStoppedTx(tx, p, retireReason); err != nil {
 				return err
 			}
-		} else if _, err := d.retireTx(tx, p, reason); err != nil {
+		} else if _, err := d.retireTx(tx, p, retireReason); err != nil {
 			return err
 		}
 		out.Agent = d.view(p)
