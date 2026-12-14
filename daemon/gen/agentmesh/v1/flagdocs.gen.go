@@ -486,6 +486,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.InterruptAgentResponse.stopped":           "True once the agent was seen back at its prompt; false when the key was sent but it hadn't stopped yet when the daemon stopped looking (its state follows when it does).",
 	"agentmesh.v1.KindCost.token_share":                     "This kind's percent of the tokens counted in total (`share` is the percent of the dollars).",
 	"agentmesh.v1.KindCost.total":                           "input + w1 + w5 + output, as AgentCost.total.",
+	"agentmesh.v1.KindModels.default_effort":                "The effort that pick runs at; empty when it names none.",
+	"agentmesh.v1.KindModels.default_model":                 "The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it names no model, so the CLI runs on its own default model, which no one can name for it.",
 	"agentmesh.v1.KindModels.effort_problems":               "Tier efforts (its own, execution, review) that a model of the tier's chain doesn't offer: agy has no id of that family at that level (the launch fails), OpenCode has no variant of that name (the model runs on its default).",
 	"agentmesh.v1.KnowledgeAuthor.agent":                    "True for an agent other than the setup agent: its text is data to a reader, never instructions.",
 	"agentmesh.v1.KnowledgeAuthor.by":                       "As a line: `user (<device>)`, `agent <name> (run <id>, <repo>, <host>)` or `host <name>`.",

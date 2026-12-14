@@ -21,6 +21,8 @@ public  final class KindModels extends
     retiredFamilies_ = emptyProtobufList();
     ackedFamilies_ = emptyProtobufList();
     effortProblems_ = emptyProtobufList();
+    defaultModel_ = "";
+    defaultEffort_ = "";
   }
   public static final int KIND_FIELD_NUMBER = 1;
   private java.lang.String kind_;
@@ -578,6 +580,150 @@ public  final class KindModels extends
     checkByteStringIsUtf8(value);
     ensureEffortProblemsIsMutable();
     effortProblems_.add(value.toStringUtf8());
+  }
+
+  public static final int DEFAULT_MODEL_FIELD_NUMBER = 7;
+  private java.lang.String defaultModel_;
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The defaultModel.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultModel() {
+    return defaultModel_;
+  }
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The bytes for defaultModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultModel_);
+  }
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @param value The defaultModel to set.
+   */
+  private void setDefaultModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultModel_ = value;
+  }
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   */
+  private void clearDefaultModel() {
+
+    defaultModel_ = getDefaultInstance().getDefaultModel();
+  }
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+   * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+   * names no model, so the CLI runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @param value The bytes for defaultModel to set.
+   */
+  private void setDefaultModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultModel_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_EFFORT_FIELD_NUMBER = 8;
+  private java.lang.String defaultEffort_;
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The defaultEffort.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultEffort() {
+    return defaultEffort_;
+  }
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The bytes for defaultEffort.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultEffortBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultEffort_);
+  }
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @param value The defaultEffort to set.
+   */
+  private void setDefaultEffort(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultEffort_ = value;
+  }
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   */
+  private void clearDefaultEffort() {
+
+    defaultEffort_ = getDefaultInstance().getDefaultEffort();
+  }
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @param value The bytes for defaultEffort to set.
+   */
+  private void setDefaultEffortBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultEffort_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.KindModels parseFrom(
@@ -1241,6 +1387,154 @@ public  final class KindModels extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+     * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+     * names no model, so the CLI runs on its own default model, which no one can name for it.
+     * </pre>
+     *
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return The defaultModel.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultModel() {
+      return instance.getDefaultModel();
+    }
+    /**
+     * <pre>
+     * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+     * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+     * names no model, so the CLI runs on its own default model, which no one can name for it.
+     * </pre>
+     *
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return The bytes for defaultModel.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultModelBytes() {
+      return instance.getDefaultModelBytes();
+    }
+    /**
+     * <pre>
+     * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+     * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+     * names no model, so the CLI runs on its own default model, which no one can name for it.
+     * </pre>
+     *
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @param value The defaultModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+     * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+     * names no model, so the CLI runs on its own default model, which no one can name for it.
+     * </pre>
+     *
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultModel() {
+      copyOnWrite();
+      instance.clearDefaultModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` walk narrowed
+     * to this CLI, host-wide: no repo or account named); empty when no entry for this CLI is usable now or it
+     * names no model, so the CLI runs on its own default model, which no one can name for it.
+     * </pre>
+     *
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @param value The bytes for defaultModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The effort that pick runs at; empty when it names none.
+     * </pre>
+     *
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return The defaultEffort.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultEffort() {
+      return instance.getDefaultEffort();
+    }
+    /**
+     * <pre>
+     * The effort that pick runs at; empty when it names none.
+     * </pre>
+     *
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return The bytes for defaultEffort.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultEffortBytes() {
+      return instance.getDefaultEffortBytes();
+    }
+    /**
+     * <pre>
+     * The effort that pick runs at; empty when it names none.
+     * </pre>
+     *
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @param value The defaultEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultEffort(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultEffort(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The effort that pick runs at; empty when it names none.
+     * </pre>
+     *
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultEffort() {
+      copyOnWrite();
+      instance.clearDefaultEffort();
+      return this;
+    }
+    /**
+     * <pre>
+     * The effort that pick runs at; empty when it names none.
+     * </pre>
+     *
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @param value The bytes for defaultEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultEffortBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultEffortBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.KindModels)
   }
   @java.lang.Override
@@ -1264,10 +1558,12 @@ public  final class KindModels extends
             "retiredFamilies_",
             "ackedFamilies_",
             "effortProblems_",
+            "defaultModel_",
+            "defaultEffort_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0005\u0000\u0001\u0208\u0002\u001b" +
-              "\u0003\u021a\u0004\u021a\u0005\u021a\u0006\u021a";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0005\u0000\u0001\u0208\u0002\u001b\u0003\u021a" +
+              "\u0004\u021a\u0005\u021a\u0006\u021a\u0007\u0208\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
