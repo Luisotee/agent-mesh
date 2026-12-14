@@ -57,6 +57,7 @@ import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.modelChoices
 import dev.agentmesh.android.derive.firstUsableCli
 import dev.agentmesh.android.derive.label
+import dev.agentmesh.android.derive.leadDefault
 import dev.agentmesh.android.derive.projectLaunch
 import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.android.derive.withProjectLaunch
@@ -100,7 +101,10 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     var language by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val listed = if (picking) rememberModelsRead(runtime) else null
+    val listed = rememberModelsRead(runtime)
+    // A lead with nothing named runs on its `leads.chain` pick for the CLI, which the host reports; a plain
+    // agent runs on the CLI's own model, which no one can name, and a worker names a tier or a model.
+    val defaultOf: (String) -> Pair<String, String> = { k -> if (spec.role == DraftRole.Lead) leadDefault(listed, k) else "" to "" }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -154,7 +158,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 )
                 // The CLI, model and effort are one chip that opens the two-page sheet; a plain agent's CLI is fixed.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account)) { picking = true }
+                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account), defaultModel = defaultOf(kind).first, defaultEffort = defaultOf(kind).second) { picking = true }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
@@ -179,7 +183,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         title = "Model", note = "", kinds = if (spec.role == DraftRole.Agent) listOf(kind) else kinds, kind = kind, model = model, effort = effort, draft = true,
         accounts = state.accounts, account = account,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
-        enabled = true, error = "", offline = false, unavailable = unavailable,
+        enabled = true, error = "", offline = false, unavailable = unavailable, defaultOf = defaultOf,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
         onModel = { k, m -> if (k != kind) { kind = k; effort = ""; account = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },

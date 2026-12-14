@@ -513,7 +513,29 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 	return d.formatModelNoticeFor(d.withEfforts(d.store.Read(ctx), out))
 }
 
-func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1.CheckModelsResponse {
+// leadDefaults is what a new lead on each CLI runs on when the caller names no model or effort: the
+// `leads.chain` walk narrowed to that CLI, as SpawnAgent runs it for a named kind. Computed outside any
+// transaction (the walk warms quota readings and may shell out); when no entry is usable right now, the
+// first configured entry for the CLI stands in, so the picker still names the intended default.
+func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
+	out := map[string][2]string{}
+	chain, _ := d.leadChain(r)
+	for _, kind := range d.rt.adapters.Kinds() {
+		if pick := d.leadChoice(ctx, d.store.Read(ctx), "", "", kind, "", nil); pick.OK {
+			out[kind] = [2]string{pick.Model, pick.Effort}
+			continue
+		}
+		for _, e := range chain {
+			if e.Kind == kind {
+				out[kind] = [2]string{e.Model, e.Effort}
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState, defaults map[string][2]string) *v1.CheckModelsResponse {
 	s = d.withEfforts(r, s)
 	kindsSet := map[string]bool{}
 	for k := range s.Listed {
@@ -545,6 +567,8 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState) *v1
 			RetiredFamilies: append([]string(nil), s.Retired[kind]...),
 			AckedFamilies:   append([]string(nil), s.Acked[kind]...),
 			EffortProblems:  append([]string(nil), s.Efforts[kind]...),
+			DefaultModel:    defaults[kind][0],
+			DefaultEffort:   defaults[kind][1],
 		}
 		for _, fam := range s.Listed[kind] {
 			km.Listed = append(km.Listed, &v1.ModelFamilyEntry{
@@ -588,11 +612,13 @@ func (d *Daemon) CheckModels(ctx context.Context, req *connect.Request[v1.CheckM
 		offered = d.offeredEfforts(ctx, force)
 	}
 
+	defaults := d.leadDefaults(ctx, r)
+
 	out := &v1.CheckModelsResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceCheckModelsProcedure, out, func(tx *store.Tx) error {
 		cur := loadModelCheckState(tx.Reader)
 		if !force && cur.At > 0 && tx.Now().Sub(time.Unix(cur.At, 0)) < modelCheckTTL {
-			*out = *d.buildCheckModelsResponse(tx.Reader, cur)
+			*out = *d.buildCheckModelsResponse(tx.Reader, cur, defaults)
 			return nil
 		}
 		acked := map[string][]string{}
@@ -609,7 +635,7 @@ func (d *Daemon) CheckModels(ctx context.Context, req *connect.Request[v1.CheckM
 		if err := saveModelCheckState(tx, next); err != nil {
 			return err
 		}
-		*out = *d.buildCheckModelsResponse(tx.Reader, next)
+		*out = *d.buildCheckModelsResponse(tx.Reader, next, defaults)
 		return nil
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {

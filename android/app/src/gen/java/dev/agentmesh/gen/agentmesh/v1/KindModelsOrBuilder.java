@@ -155,4 +155,48 @@ public interface KindModelsOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortProblemsBytes(int index);
+
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` entry narrowed
+   * to this CLI, resolved as a spawn would resolve it now); empty when that entry names no model, so the CLI
+   * runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The defaultModel.
+   */
+  java.lang.String getDefaultModel();
+  /**
+   * <pre>
+   * The model the host picks for a new lead on this CLI when none is named (the `leads.chain` entry narrowed
+   * to this CLI, resolved as a spawn would resolve it now); empty when that entry names no model, so the CLI
+   * runs on its own default model, which no one can name for it.
+   * </pre>
+   *
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The bytes for defaultModel.
+   */
+  com.google.protobuf.ByteString
+      getDefaultModelBytes();
+
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The defaultEffort.
+   */
+  java.lang.String getDefaultEffort();
+  /**
+   * <pre>
+   * The effort that pick runs at; empty when it names none.
+   * </pre>
+   *
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The bytes for defaultEffort.
+   */
+  com.google.protobuf.ByteString
+      getDefaultEffortBytes();
 }

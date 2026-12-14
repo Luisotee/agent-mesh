@@ -32,6 +32,12 @@ fun currentFamily(families: List<String>, model: String): String =
 /** The families the host lists for a CLI kind, from a `CheckModels` answer. */
 fun familiesOf(r: CheckModelsResponse, kind: String): List<String> = r.kindsList.firstOrNull { it.kind == kind }?.listedList?.map { it.family }.orEmpty()
 
+/** What a new lead on a CLI runs on when none is named, from a `CheckModels` answer (empty for the CLI's own). */
+fun leadDefault(r: CheckModelsResponse?, kind: String): Pair<String, String> {
+    val found = r?.kindsList?.firstOrNull { it.kind == kind }
+    return (found?.defaultModel.orEmpty()) to (found?.defaultEffort.orEmpty())
+}
+
 private val FALLBACK_TIERS = listOf("light", "mid", "strong", "top")
 
 /** The tiers a host defines for a CLI (`tiers.<cli>.<tier>.*` settings), or the usual four before they are loaded. */

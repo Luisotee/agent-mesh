@@ -10,7 +10,7 @@ import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
 import type { HostRuntime } from '@/model'
-import { familiesOf, modelChoices, modelLine, refusal } from '@/models'
+import { familiesOf, leadDefault, modelChoices, modelLine, refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
@@ -124,7 +124,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
-            <DraftPicker host={host} accounts={accounts} kinds={lockedKind ? [kind] : kinds} unavailable={unavailable} kind={kind} model={model} effort={effort} account={account} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setAccount(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} onAccount={setAccount} />
+            <DraftPicker host={host} role={draft.role} accounts={accounts} kinds={lockedKind ? [kind] : kinds} unavailable={unavailable} kind={kind} model={model} effort={effort} account={account} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setAccount(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} onAccount={setAccount} />
             {draft.role === 'worker' && pool.length > 0 && <HostPicker hosts={pool} value={on} onChange={setOn} disabled={busy} />}
             <LaunchOptions
               kind={kind}
@@ -159,9 +159,14 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is 
  * The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the cascading menu (the CLIs, each opening
  * its models; the effort). An empty model or effort is the host's default.
  */
-function DraftPicker({ host, accounts, kinds, unavailable, kind, model, effort, account, onKind, onModel, onEffort, onAccount }: { host: HostRuntime; accounts: import('@/gen/agentmesh/v1/types_pb').Account[]; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; account: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void; onAccount(a: string): void }) {
+function DraftPicker({ host, role, accounts, kinds, unavailable, kind, model, effort, account, onKind, onModel, onEffort, onAccount }: { host: HostRuntime; role: Draft['role']; accounts: import('@/gen/agentmesh/v1/types_pb').Account[]; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; account: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void; onAccount(a: string): void }) {
   const settings = useHostState(host, (s) => s.settings)
   const { listed, loading, load } = useModelsRead(host)
+  // A lead with nothing named runs on its `leads.chain` pick for the CLI, which the host reports; a plain agent
+  // runs on the CLI's own model, which no one can name, and a worker names a tier or a model.
+  const defaultOf = (k: string) => (role === 'lead' ? leadDefault(listed, k) : { model: '', effort: '' })
+  const own = defaultOf(kind)
+  useEffect(() => load(), [load])
   const entries = modelMenuEntries({
     kinds,
     kind,
@@ -172,6 +177,7 @@ function DraftPicker({ host, accounts, kinds, unavailable, kind, model, effort, 
     accounts,
     account,
     modelsOf: (k) => modelChoices(settings, k, familiesOf(listed, k)),
+    defaultOf,
     loading,
     // A model of another CLI changes the CLI too (and resets what belonged to the old one).
     onModel: (k, m) => {
@@ -199,7 +205,7 @@ function DraftPicker({ host, accounts, kinds, unavailable, kind, model, effort, 
         >
           <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className="size-3.5 shrink-0" />
           <span data-testid="model-chip" className="min-w-0">
-            {[modelLine({ kind, model, effort }), accountNow].filter(Boolean).join(' · ')}
+            {[modelLine({ kind, model: model || own.model, effort: effort || (!model ? own.effort : '') }), accountNow].filter(Boolean).join(' · ')}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>
