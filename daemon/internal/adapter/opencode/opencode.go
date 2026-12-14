@@ -238,7 +238,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "OpenCode",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"session-lookup", "context", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket, "rewind"},
+		Capabilities:     []string{"session-lookup", "context", "compact-headless", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket, "rewind"},
 	}), nil
 }
 

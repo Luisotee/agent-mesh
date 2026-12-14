@@ -39,7 +39,11 @@ func GuidanceHook(env Env, args []string) int {
 	if _, done := parseHand(fs, args, env); done {
 		return ExitOK // a hook exits 0 whatever it was given
 	}
-	if *user && (env.Getenv("AGENT_MESH_AGENT") != "" || env.Getenv(client.NoGuidanceEnv) != "") {
+	// NoGuidanceEnv silences every guidance hook, --user or not: meshd's headless turns set it, and the adapters'
+	// own hooks (Codex, Cursor, OpenCode's plugin) invoke this command without --user, so gating it on --user
+	// would hand a compaction turn the user's private guidance as the device.
+	if env.Getenv(client.NoGuidanceEnv) != "" || env.Getenv(client.NoDeviceEnv) != "" ||
+		(*user && env.Getenv("AGENT_MESH_AGENT") != "") {
 		return ExitOK
 	}
 	var payload struct {

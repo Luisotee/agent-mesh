@@ -18,7 +18,9 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -43,7 +45,7 @@ const (
 	compactSettle = 20 * time.Second
 
 	capContext         = "context"          // the adapter can measure a conversation
-	capCompactHeadless = "compact-headless" // the adapter can plan a headless compaction (Claude, agy)
+	capCompactHeadless = "compact-headless" // the adapter can plan a headless compaction (agy, Codex, Cursor, OpenCode)
 	capCompactLive     = "compact-live"     // Claude: a warm prompt cache whose compaction can be typed into the live session
 )
 
@@ -156,6 +158,9 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 	if mode == "no" || a.Plain || (!d.rt.adapters.HasCapability(a.Kind, capCompactLive) && !d.rt.adapters.HasCapability(a.Kind, capCompactHeadless)) {
 		return nil // a plain agent's conversation is the user's to compact; OpenCode compacts itself
 	}
+	if a.Kind == opencode.Kind && mode == "auto" {
+		return nil // OpenCode compacts itself near the top of its window; the mesh turn would only duplicate it
+	}
 	readOnly := adapter.ReadOnly(a.Role) || isReadOnlyTask(spec.taskText)
 	pc := &v1.PendingCompaction{Id: ids.New("c", 10), Why: "resume", Focus: spec.focus, RequestedAt: tsOf(tx.Now())}
 	if pc.Focus == "" {
@@ -182,7 +187,9 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 			return err
 		}
 		pc.WarmAt = int64(warm * scale)
-		pc.Unmeasured = spec.crossRun && !readOnly
+		// Only agy's size is unreadable here: a Codex/Cursor/OpenCode conversation the mesh cannot measure stays
+		// unmeasured and is not compacted blindly on every cross-run resume.
+		pc.Unmeasured = a.Kind == agy.Kind && spec.crossRun && !readOnly
 	}
 	if pc.WarmAt == 0 && pc.ColdAt == 0 && !pc.Unmeasured {
 		return nil
@@ -506,6 +513,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	env := d.cliBaseEnv()
 	// The user's own guidance hook would take this headless turn for the user's session: it is the agent's.
 	env[client.NoGuidanceEnv] = "1"
+	env[client.NoDeviceEnv] = "1" // no agent token rides this turn, and none may be borrowed from the device token
 	// The session runs on the model compactTarget picked (a pending reopen may change it), so that is the model asked about.
 	onTarget := proto.Clone(a).(*v1.Agent)
 	onTarget.Model = model
@@ -524,6 +532,9 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	req := &adapterv1.PlanCompactRequest{Binary: d.rt.cfg.Binaries[a.Kind], SessionId: a.SessionId, Cwd: a.Worktree,
 		Env: env, Model: claudeGoModel(a.Kind, model), Effort: effort, Focus: pc.Focus, Lean: lean}
+	if a.Kind != claude.Kind && (adapter.ReadOnly(a.Role) || a.DenyEdits) {
+		req.DenyTools = []string{"edit"} // the adapter reads this as "keep the fence" (its launch fence flag/env)
+	}
 	if a.Kind == claude.Kind {
 		if adapter.ReadOnly(a.Role) || a.DenyEdits {
 			req.DenyTools = claude.DenyRules(a.Worktree, a.Repo)
@@ -534,6 +545,12 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		// The headless session has no hooks and skips permissions: the deny rules are its only guard, and they name the
 		// state dir, which this env (the daemon's own, not an agent's) does not carry.
 		req.DenyTools = append(req.DenyTools, claude.SecretReadRules(map[string]string{client.StateEnv: d.paths.Dir})...)
+	}
+	if err := d.fenceForCompaction(ctx, ad, a); err != nil {
+		// A fenced agent's compaction never runs unfenced: its worktree (or a peer's checkout) holds a PR head's
+		// code-running config until the same fence its launch applies is in place, and if that cannot be built
+		// the compaction is skipped and the agent goes on as it was.
+		return false, d.endCompaction(ctx, a, pc, "skipped, so it was not run unfenced: "+err.Error(), usage.Tokens, 0)
 	}
 	plan, err := ad.PlanCompact(ctx, connect.NewRequest(req))
 	if err != nil {
@@ -577,6 +594,11 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 			outcome = "compaction failed, so it goes on as it was: " + lastChars(strings.TrimSpace(out+" "+err.Error()), 300)
 		} else {
 			after = tokensOf(d.measureContext(rctx, snapshot))
+			if usage.Tokens > 0 && after > 0 && after >= usage.Tokens {
+				// A headless turn that did not shrink the conversation (a plain prompt where a slash command was
+				// expected, say) is not a compaction: say so instead of recording a false "done" every resume.
+				outcome = fmt.Sprintf("compaction finished but the conversation did not shrink (%d tokens before, %d after), so it goes on as it was", usage.Tokens, after)
+			}
 		}
 		if sctx.Err() != nil {
 			return
@@ -588,6 +610,33 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		d.rt.ctxwork.end(snapshot.Id) // closing: nothing runs it, and the next start ends the request
 	}
 	return true, nil
+}
+
+// fenceForCompaction puts a fenced agent's worktree (or a peer asker's shared checkout) under the same fence its
+// normal launch would start under, before a headless compaction is planned or run in it. compactHeadless runs
+// before the reopen that calls startTerminal, and the worktree may be unfenced by then: restored and recreated
+// after an archive, or carrying files a newer PR head added that no launch has fenced yet. The neutral files are
+// the launch plan's own (planLaunch for its WorktreeFiles only; its argv and env are discarded), so the compaction
+// fences exactly what the launch fences. A non-fenced agent (a worker in its own worktree, a researcher on the
+// run's repo) needs none: its launch starts unfenced too.
+func (d *Daemon) fenceForCompaction(ctx context.Context, ad adapter.Adapter, a *v1.Agent) error {
+	peer := peerFenced(a)
+	own := !a.Peer && adapter.Fenced(a.Role) && a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo)
+	if !peer && !own {
+		return nil
+	}
+	tok, err := os.ReadFile(d.paths.AgentToken(a.Id))
+	if err != nil {
+		return fmt.Errorf("reading %s's token to fence its compaction: %w", a.Name, err)
+	}
+	plan, _, err := d.planLaunch(ctx, ad, a, strings.TrimSpace(string(tok)), a.SessionId)
+	if err != nil {
+		return fmt.Errorf("planning %s's launch to fence its compaction: %w", a.Name, err)
+	}
+	if peer {
+		return d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, nil)
+	}
+	return applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
 }
 
 func lastChars(s string, n int) string {

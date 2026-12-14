@@ -35,7 +35,7 @@ var hookEvents = []struct {
 	name    string
 	matcher string
 }{
-	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""}, {"Notification", ""}, {"SessionEnd", ""},
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"Stop", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
 }
 
 // GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).
@@ -94,7 +94,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Codex",
-		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", capTranscript}}), nil
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "context", "compact-headless", capTranscript}}), nil
 }
 
 // LookupSession returns empty: the session id comes from the SessionStart hook (Codex picks it).
@@ -250,6 +250,8 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		if strings.Contains(lower, "approv") || strings.Contains(lower, "permission") || strings.Contains(lower, "question") {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: p.Message}}})
 		}
+	case "PreCompact":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Compacting{Compacting: &adapterv1.Compacting{}}})
 	case "Stop":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 	case "SessionEnd":

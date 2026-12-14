@@ -287,6 +287,14 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 func dialAs(env Env, state string) (*client.Conn, error) {
 	tok := env.Getenv(client.TokenEnv)
 	if tok == "" {
+		if env.Getenv(client.NoDeviceEnv) != "" {
+			return nil, fmt.Errorf("this process runs in meshd's own headless turn (%s is set), with no agent token of its "+
+				"own: it never falls back to the device token, which is the user's and may do what the compacted agent may not", client.NoDeviceEnv)
+		}
+		if pid, ok := noDeviceAbove(state); ok {
+			return nil, fmt.Errorf("this mesh runs inside meshd's headless turn (process %d has its %s), with no agent "+
+				"token of its own: it never falls back to the device token", pid, client.NoDeviceEnv)
+		}
 		if pid, ok := agentAbove(state); ok {
 			return nil, fmt.Errorf("this mesh runs inside a mesh agent's session (process %d has its %s), with that variable "+
 				"emptied: an agent acts as itself, never as the user's device. An agent: run mesh with %s as your "+
@@ -316,6 +324,24 @@ func agentAbove(state string) (int, bool) {
 		if s := e[client.StateEnv]; s != "" && sameDir(s) == want {
 			return p, true
 		}
+	}
+	return 0, false
+}
+
+// noDeviceAbove finds a process above this one that meshd spawned for a headless turn (its environment carries
+// NoDeviceEnv for this state dir): a `mesh` under it with no token of its own must not fall back to the device
+// token, exactly as agentAbove refuses it for an agent's own session.
+func noDeviceAbove(state string) (int, bool) {
+	want := sameDir(state)
+	for _, p := range ancestorsOf() {
+		e, err := environOf(p)
+		if err != nil || e[client.NoDeviceEnv] == "" {
+			continue
+		}
+		if s := e[client.StateEnv]; s != "" && sameDir(s) != want {
+			continue
+		}
+		return p, true
 	}
 	return 0, false
 }

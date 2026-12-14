@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
 )
 
@@ -55,6 +56,7 @@ func (d *Daemon) opencodeHeadlessTurn(ctx context.Context, model, system, text s
 	// The turn reads untrusted text (a recording's transcript, READMEs) on a model that may be a free third party's, and
 	// answers in text: no tool at all (an `opencode run` with no rule runs bash unasked: checked live on 1.19.6, it wrote
 	// the ssh agent's socket path to a file), no ssh agent, and no provider credentials its model doesn't use.
+	env[client.NoDeviceEnv] = "1" // a mesh run by anything this turn reaches never falls back to the device token
 	env["OPENCODE_PERMISSION"] = headlessDenyAll
 	delete(env, "SSH_AUTH_SOCK")
 	withholdProviderEnv(env, opencode.Kind, model, nil)
