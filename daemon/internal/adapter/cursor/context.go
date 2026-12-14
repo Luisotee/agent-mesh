@@ -114,10 +114,10 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	if strings.TrimSpace(m.Focus) != "" {
 		prompt += " " + m.Focus
 	}
-	argv := []string{bin, "-p", "--mode", "plan", "--resume", m.SessionId}
-	if len(m.DenyTools) == 0 {
-		argv = []string{bin, "-p", "--resume", m.SessionId}
-	}
+	// Every compaction turn runs in Ask mode, the tightest mode the CLI offers (`--mode` takes `plan` or `ask`;
+	// Ask is read-only search, where Plan can still write plan files): `/summarize` needs no tool, so the turn
+	// never runs with the session's ordinary tool access (from docs, unverified live).
+	argv := []string{bin, "-p", "--mode", "ask", "--resume", m.SessionId}
 	if m.Model != "" && m.Model != "auto" {
 		argv = append(argv, "--model", m.Model)
 	}

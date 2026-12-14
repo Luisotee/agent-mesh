@@ -140,10 +140,9 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	if strings.TrimSpace(m.Focus) != "" {
 		prompt += " " + m.Focus
 	}
-	argv := append([]string{bin, "exec"}, modelArgs(m.Model, m.Effort)...)
-	if len(m.DenyTools) > 0 { // a read-only agent's compaction turn keeps its fence
-		argv = append(argv, "--sandbox", "read-only")
-	}
+	// Every compaction turn is pinned to the read-only sandbox, whatever the agent's role: `/compact` needs no
+	// tool, so the turn never runs with the session's ordinary write access (from docs, unverified live).
+	argv := append(append([]string{bin, "exec"}, modelArgs(m.Model, m.Effort)...), "--sandbox", "read-only")
 	argv = append(argv, "resume", m.SessionId, prompt)
 	env := map[string]string{}
 	for k, v := range m.Env {
