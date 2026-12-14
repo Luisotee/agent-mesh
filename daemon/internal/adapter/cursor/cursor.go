@@ -82,7 +82,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
 	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Cursor",
-		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", capTranscript}}), nil
+		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "startup-hook", "session-id", "context", "compact-headless", capTranscript}}), nil
 }
 
 // LookupSession returns empty: the conversation id comes from the sessionStart hook, and a TUI reopen uses the

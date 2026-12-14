@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -96,4 +98,38 @@ func measureSessionDB(db *sql.DB, sessionID string) (int64, time.Time, bool) {
 		return n, writtenAt, true
 	}
 	return 0, time.Time{}, false
+}
+
+// PlanCompact is a one-off headless `opencode run --session <id>` turn whose only job is `/compact <focus>`
+// (the session's own compaction command; the server's POST /api/session/{id}/compact endpoint has no daemon
+// server to post to here, so the run turn is the headless path that works for both lines). A failed turn is
+// safe: the daemon records it and the agent goes on as it was.
+func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.PlanCompactRequest]) (*connect.Response[adapterv1.PlanCompactResponse], error) {
+	m := req.Msg
+	if m.SessionId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("no conversation to compact"))
+	}
+	bin := m.Binary
+	if bin == "" {
+		bin = "opencode"
+	}
+	prompt := "/compact"
+	if strings.TrimSpace(m.Focus) != "" {
+		prompt += " " + m.Focus
+	}
+	argv := []string{bin, "run", "--session", m.SessionId}
+	if m.Model != "" {
+		argv = append(argv, "--model", m.Model)
+	}
+	argv = append(argv, prompt)
+	env := map[string]string{}
+	for k, v := range m.Env {
+		env[k] = v
+	}
+	for k := range env {
+		if strings.HasPrefix(k, "AGENT_MESH_") {
+			delete(env, k)
+		}
+	}
+	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil
 }

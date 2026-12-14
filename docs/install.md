@@ -18,7 +18,7 @@ Codex and Cursor support below is from their published docs, unverified live (ne
 | Read-only fence | deny rules | plugin guard | plugin guard | `--sandbox read-only` | `--mode plan` (advisory, not a sandbox) |
 | Lean tools / MCP trim (`mesh tools`) | yes | MCP trimmed at launch; no per-agent tool list yet | MCP trimmed at launch; no per-agent tool list yet | MCP servers named at spawn are ignored today | same |
 | Usage read and quota reserve | yes | yes | OpenCode Go plan only | no readable limit yet; hand holds cover it | no readable limit; hand holds cover it, and Cursor stays pickable as a lead with a one-time notice |
-| Context size and compaction | yes, live and headless | yes, headless | measured; headless compaction not yet | not measured yet | not measured yet |
+| Context size and compaction | yes, live and headless | yes, headless | measured, and headless compaction now planned (`opencode run`) | measured from the rollout's last `token_count` when present, else unmeasured; headless `/compact` turn planned (from docs, unverified live) | measured only when its transcript carries usage figures, else unmeasured; headless `/summarize` turn planned (from docs, unverified live) |
 | Resume | exact session id | conversation lookup | session lookup | `codex resume <id>` | bare `--resume` in the TUI (the folder's last chat); exact id is print-mode only |
 | Rewind | yes | yes | `/undo` | not yet | not yet (typed `/rewind` in its terminal) |
 | Questions and plans relayed | yes | yes | questions yes; no plan-exit equivalent | needs-input notice only | not yet |
