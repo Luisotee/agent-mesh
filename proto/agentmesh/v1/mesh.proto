@@ -3911,8 +3911,15 @@ message SwitchAgentRequest {
   // `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
   // conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
   // same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
-  // effort, account, kind, profile, next or launch arguments may go with it.
+  // effort, account, kind, profile, next or launch arguments may go with it. A root may put itself on the
+  // chain, and a run's root may put another same-host run's root on it by naming that run in `run_id`; every
+  // other caller keeps the usual rule for a switch. Who asked is said in the response (`asked_by`) and
+  // recorded with the reason.
   bool chain = 12;
+  // The run whose root a `--chain` switch puts on `leads.chain`, naming an agent of another run by name
+  // (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
+  // device may switch across runs this way; without `chain` a switch never leaves the caller's run.
+  string run_id = 13;
 }
 
 message SwitchAgentResponse {
@@ -3927,6 +3934,9 @@ message SwitchAgentResponse {
   // same-CLI switch, which reopens `agent` in its own conversation. For a run's root it is the run's new lead
   // (the old one is retired), so a client showing the old lead's tab follows this agent.
   Agent executor = 5;
+  // Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+  // so the response names the hand-over's asker; unset on every other switch.
+  string asked_by = 6;
 }
 
 message ResumeAgentRequest {

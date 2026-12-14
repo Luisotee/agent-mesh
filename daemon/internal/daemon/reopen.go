@@ -925,6 +925,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.Chain && (picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil) {
 		return nil, invalid("--chain takes no tier, model, effort, account, kind, profile, next or launch arguments: it puts a run's root onto `leads.chain` as picked")
 	}
+	if m.RunId != "" && !m.Chain {
+		return nil, invalid("--run-id goes with --chain only: it names the run whose root to put on `leads.chain`")
+	}
 	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain {
 		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, or next (the next model of its chain)")
 	}
@@ -935,7 +938,19 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	actor := auth.ActorFrom(ctx)
 	if m.Chain {
 		r := d.store.Read(ctx)
-		a, err := d.FindAgent(r, actor, m.Agent)
+		var a *v1.Agent
+		var err error
+		if m.RunId != "" {
+			// Naming another run is the cross-run `--chain` case: only a run's root (or a device, which
+			// mayMove already allows) may look outside its own run, and only to put that run's root on
+			// the chain (switchRootToChain refuses anything else).
+			if IsAgent(actor.Class) && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
+				return nil, denied("only a run's root or a device may put another run's lead onto the chain")
+			}
+			a, err = d.FindAgentInRun(r, m.Agent, m.RunId)
+		} else {
+			a, err = d.FindAgent(r, actor, m.Agent)
+		}
 		if err != nil {
 			return nil, err
 		}

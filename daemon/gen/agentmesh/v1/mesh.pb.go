@@ -9268,8 +9268,15 @@ type SwitchAgentRequest struct {
 	// `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
 	// conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
 	// same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
-	// effort, account, kind, profile, next or launch arguments may go with it.
-	Chain         bool `protobuf:"varint,12,opt,name=chain,proto3" json:"chain,omitempty"`
+	// effort, account, kind, profile, next or launch arguments may go with it. A root may put itself on the
+	// chain, and a run's root may put another same-host run's root on it by naming that run in `run_id`; every
+	// other caller keeps the usual rule for a switch. Who asked is said in the response (`asked_by`) and
+	// recorded with the reason.
+	Chain bool `protobuf:"varint,12,opt,name=chain,proto3" json:"chain,omitempty"`
+	// The run whose root a `--chain` switch puts on `leads.chain`, naming an agent of another run by name
+	// (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
+	// device may switch across runs this way; without `chain` a switch never leaves the caller's run.
+	RunId         string `protobuf:"bytes,13,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9388,6 +9395,13 @@ func (x *SwitchAgentRequest) GetChain() bool {
 	return false
 }
 
+func (x *SwitchAgentRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 type SwitchAgentResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Agent   *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
@@ -9400,7 +9414,10 @@ type SwitchAgentResponse struct {
 	// The successor on another CLI that took the work over, linked to `agent` as its executor; unset on a
 	// same-CLI switch, which reopens `agent` in its own conversation. For a run's root it is the run's new lead
 	// (the old one is retired), so a client showing the old lead's tab follows this agent.
-	Executor      *Agent `protobuf:"bytes,5,opt,name=executor,proto3" json:"executor,omitempty"`
+	Executor *Agent `protobuf:"bytes,5,opt,name=executor,proto3" json:"executor,omitempty"`
+	// Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+	// so the response names the hand-over's asker; unset on every other switch.
+	AskedBy       string `protobuf:"bytes,6,opt,name=asked_by,json=askedBy,proto3" json:"asked_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9468,6 +9485,13 @@ func (x *SwitchAgentResponse) GetExecutor() *Agent {
 		return x.Executor
 	}
 	return nil
+}
+
+func (x *SwitchAgentResponse) GetAskedBy() string {
+	if x != nil {
+		return x.AskedBy
+	}
+	return ""
 }
 
 type ResumeAgentRequest struct {
@@ -16901,7 +16925,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
-	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xd1\x02\n" +
+	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xe8\x02\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -16915,14 +16939,16 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x18\n" +
 	"\aaccount\x18\v \x01(\tR\aaccount\x12\x14\n" +
-	"\x05chain\x18\f \x01(\bR\x05chain\"\xef\x01\n" +
+	"\x05chain\x18\f \x01(\bR\x05chain\x12\x15\n" +
+	"\x06run_id\x18\r \x01(\tR\x05runId\"\x8a\x02\n" +
 	"\x13SwitchAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12\x1d\n" +
 	"\n" +
 	"cache_lost\x18\x04 \x01(\bR\tcacheLost\x12/\n" +
-	"\bexecutor\x18\x05 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xf6\x02\n" +
+	"\bexecutor\x18\x05 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x19\n" +
+	"\basked_by\x18\x06 \x01(\tR\aaskedBy\"\xf6\x02\n" +
 	"\x12ResumeAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +

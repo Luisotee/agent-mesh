@@ -206,11 +206,38 @@ public interface SwitchAgentRequestOrBuilder extends
    * `lead_entry` in place (no restart, unless the entry's effort differs, which reopens it in its own
    * conversation at that effort); otherwise the run hands over to a successor on that entry, stamped the
    * same way, as an automatic lead failover does. Only a run's root (not a plain agent); no tier, model,
-   * effort, account, kind, profile, next or launch arguments may go with it.
+   * effort, account, kind, profile, next or launch arguments may go with it. A root may put itself on the
+   * chain, and a run's root may put another same-host run's root on it by naming that run in `run_id`; every
+   * other caller keeps the usual rule for a switch. Who asked is said in the response (`asked_by`) and
+   * recorded with the reason.
    * </pre>
    *
    * <code>bool chain = 12 [json_name = "chain"];</code>
    * @return The chain.
    */
   boolean getChain();
+
+  /**
+   * <pre>
+   * The run whose root a `--chain` switch puts on `leads.chain`, naming an agent of another run by name
+   * (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
+   * device may switch across runs this way; without `chain` a switch never leaves the caller's run.
+   * </pre>
+   *
+   * <code>string run_id = 13 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <pre>
+   * The run whose root a `--chain` switch puts on `leads.chain`, naming an agent of another run by name
+   * (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
+   * device may switch across runs this way; without `chain` a switch never leaves the caller's run.
+   * </pre>
+   *
+   * <code>string run_id = 13 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
 }

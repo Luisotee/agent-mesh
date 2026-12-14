@@ -77,4 +77,26 @@ public interface SwitchAgentResponseOrBuilder extends
    * @return The executor.
    */
   dev.agentmesh.gen.agentmesh.v1.Agent getExecutor();
+
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @return The askedBy.
+   */
+  java.lang.String getAskedBy();
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @return The bytes for askedBy.
+   */
+  com.google.protobuf.ByteString
+      getAskedByBytes();
 }

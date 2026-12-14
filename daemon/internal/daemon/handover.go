@@ -530,6 +530,15 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, pred *v1.Ag
 		if !stopped(p) && !atPrompt(p.State) {
 			return failedPrecondition("%s started a turn while its successor was starting: not switched; let it finish, then switch it again", p.Name)
 		}
+		// The successor is a root: it inherits the predecessor's parent, not whoever spawned it (a lead
+		// putting itself, or another run's lead, on the chain would otherwise become its own successor's
+		// parent — and the re-parenting below would make it its own parent).
+		if e.ParentId != p.ParentId {
+			e.ParentId = p.ParentId
+			if err := tx.PutAgent(e); err != nil {
+				return err
+			}
+		}
 		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parent them
 		// (retired ones too, so a resume or revive works) before the retire sweeps nothing that answers to a live lead.
 		// No event carries a parent: the apps list the agents again when the retire lands (desktop/src/refresh.ts,

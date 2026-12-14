@@ -237,12 +237,50 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 // is stamped `lead_entry` in place, reopening only when the entry's effort differs from the one it runs on
 // (a same-CLI effort switch). Otherwise the run hands over to a successor on that entry, stamped the same
 // way (switchRootFor, as a failover does).
+// mayChainSwitch is who may put a running lead onto `leads.chain`: the usual switch rule (a device, or
+// the agent's parent), widened in exactly two narrow cases — a root putting itself on the chain, and a
+// run's root putting another same-host run's root on it. The caller has already refused a non-root, a
+// plain, a remote (another host's), a bridge or an adopted root, so neither widening reaches those.
+func mayChainSwitch(actor *v1.Actor, pred *v1.Agent) error {
+	if err := mayMove(actor, pred, "switch"); err == nil {
+		return nil
+	}
+	if actor.Id == pred.Id {
+		return nil // itself: a root has no parent, and the daemon itself does this at a failover
+	}
+	if actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && actor.RunId != "" && actor.RunId != pred.RunId {
+		return nil // another run's root, on this host (a remote pred is refused by the caller)
+	}
+	return mayMove(actor, pred, "switch")
+}
+
+// chainAskedBy names who asked for a `--chain` switch, for the response (`asked_by`) and the recorded
+// reason: the asking lead's name, with its run when it is another run's.
+func chainAskedBy(actor *v1.Actor, pred *v1.Agent) string {
+	if actor == nil || actor.Name == "" {
+		return ""
+	}
+	if actor.RunId != "" && pred != nil && actor.RunId != pred.RunId {
+		return actor.Name + " (run " + actor.RunId + ")"
+	}
+	return actor.Name
+}
+
 func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v1.Agent, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if pred.Role != v1.AgentRole_AGENT_ROLE_ROOT || pred.Plain {
 		return nil, failedPrecondition("%s is not a run's lead: --chain puts a run's root onto `leads.chain`, so name the run's root", pred.Name)
 	}
-	if err := mayMove(actor, pred, "switch"); err != nil {
+	if err := mayChainSwitch(actor, pred); err != nil {
 		return nil, err
+	}
+	askedBy := chainAskedBy(actor, pred)
+	why := m.Why
+	if askedBy != "" {
+		if why != "" {
+			why = "asked by " + askedBy + ": " + why
+		} else {
+			why = "asked by " + askedBy
+		}
 	}
 	if pred.RemoteId != "" {
 		return nil, failedPrecondition("%s runs on another host: it cannot be put onto this host's `leads.chain` from here; switch it to the chain in its host's own run instead", pred.Name)
@@ -251,6 +289,16 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
 	}
 	r := d.store.Read(ctx)
+	if IsAgent(actor.Class) && actor.RunId != "" && actor.RunId != pred.RunId {
+		// The cross-run widening reaches a run still going, never a closed one it would revive.
+		run, gerr := r.GetRun(pred.RunId)
+		if gerr != nil {
+			return nil, gerr
+		}
+		if run.Status == v1.RunStatus_RUN_STATUS_CLOSED {
+			return nil, failedPrecondition("%s's run (%s) is closed: its lead cannot be put onto the chain", pred.Name, pred.RunId)
+		}
+	}
 	pin := ""
 	if pred.AccountPinned {
 		pin = pred.Account
@@ -267,8 +315,13 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	sameEntry := pick.Kind == pred.Kind && (pick.Model == "" || pick.Model == wasModel)
 	if !sameEntry || stopped(pred) || pred.SessionId == "" {
 		// Hand over the way a failover does, with the successor stamped from the picked entry.
-		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: m.Why}
-		return d.switchRootFor(ctx, actor, pred, pick.Kind, hm, "", pick.Stamp)
+		hm := &v1.SwitchAgentRequest{Meta: m.Meta, Model: pick.Model, Effort: pick.Effort, Account: pick.Account, Why: why}
+		res, herr := d.switchRootFor(ctx, actor, pred, pick.Kind, hm, "", pick.Stamp)
+		if herr != nil {
+			return nil, herr
+		}
+		res.Msg.AskedBy = askedBy
+		return res, nil
 	}
 	// In place: stamp the root, and set its effort to the entry's when it differs (a same-model effort
 	// switch keeps its cache; no restart when nothing changes).
@@ -276,7 +329,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	if pick.Model == "" {
 		effort, _ = d.fitEffort(ctx, r, pred.Kind, wasModel, effort)
 	}
-	out := &v1.SwitchAgentResponse{}
+	out := &v1.SwitchAgentResponse{AskedBy: askedBy}
 	err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		e, gerr := tx.GetAgent(pred.Id)
 		if gerr != nil {
@@ -289,7 +342,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 		accountChanged := pick.Account != e.Account
 		e.Account = pick.Account
 		if effort != wEffort || accountChanged {
-			if out.Reopen, gerr = requestReopen(tx, e, wModel, effort, wDeny, "moved", m.Why); gerr != nil {
+			if out.Reopen, gerr = requestReopen(tx, e, wModel, effort, wDeny, "moved", why); gerr != nil {
 				return gerr
 			}
 		}

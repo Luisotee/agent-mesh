@@ -1056,14 +1056,18 @@ func renderSwitch(m proto.Message, w io.Writer) {
 	if name == "" {
 		name = r.Agent.GetId()
 	}
+	asked := ""
+	if r.AskedBy != "" {
+		asked = " (asked by " + r.AskedBy + ")"
+	}
 	if r.Executor != nil {
 		if r.Agent.GetRole() == v1.AgentRole_AGENT_ROLE_ROOT {
-			fmt.Fprintf(w, "the lead moved to %s: %s (%s/%s) is the run's lead now; %s\n",
-				r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache)
+			fmt.Fprintf(w, "the lead moved to %s: %s (%s/%s) is the run's lead now; %s%s\n",
+				r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
 			return
 		}
-		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s\n",
-			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache)
+		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s%s\n",
+			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
 		return
 	}
 	model, effort := r.Agent.GetModel(), r.Agent.GetEffort()
@@ -1074,7 +1078,7 @@ func renderSwitch(m proto.Message, w io.Writer) {
 	if effort != "" {
 		where += " at " + effort + " effort"
 	}
-	fmt.Fprintf(w, "%s switched to %s: %s\n", name, where, cache)
+	fmt.Fprintf(w, "%s switched to %s: %s%s\n", name, where, cache, asked)
 }
 
 // askHead is an ask's one line: id, kind, status and what it is about (the PR and round, or the size).

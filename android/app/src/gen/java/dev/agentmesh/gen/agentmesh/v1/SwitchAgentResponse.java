@@ -15,6 +15,7 @@ public  final class SwitchAgentResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.SwitchAgentResponse)
     SwitchAgentResponseOrBuilder {
   private SwitchAgentResponse() {
+    askedBy_ = "";
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -277,6 +278,78 @@ public  final class SwitchAgentResponse extends
   private void clearExecutor() {
     executor_ = null;
     bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
+  public static final int ASKED_BY_FIELD_NUMBER = 6;
+  private java.lang.String askedBy_;
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @return The askedBy.
+   */
+  @java.lang.Override
+  public java.lang.String getAskedBy() {
+    return askedBy_;
+  }
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @return The bytes for askedBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskedByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(askedBy_);
+  }
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @param value The askedBy to set.
+   */
+  private void setAskedBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    askedBy_ = value;
+  }
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   */
+  private void clearAskedBy() {
+
+    askedBy_ = getDefaultInstance().getAskedBy();
+  }
+  /**
+   * <pre>
+   * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+   * so the response names the hand-over's asker; unset on every other switch.
+   * </pre>
+   *
+   * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+   * @param value The bytes for askedBy to set.
+   */
+  private void setAskedByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    askedBy_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse parseFrom(
@@ -646,6 +719,80 @@ public  final class SwitchAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+     * so the response names the hand-over's asker; unset on every other switch.
+     * </pre>
+     *
+     * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+     * @return The askedBy.
+     */
+    @java.lang.Override
+    public java.lang.String getAskedBy() {
+      return instance.getAskedBy();
+    }
+    /**
+     * <pre>
+     * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+     * so the response names the hand-over's asker; unset on every other switch.
+     * </pre>
+     *
+     * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+     * @return The bytes for askedBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskedByBytes() {
+      return instance.getAskedByBytes();
+    }
+    /**
+     * <pre>
+     * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+     * so the response names the hand-over's asker; unset on every other switch.
+     * </pre>
+     *
+     * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+     * @param value The askedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskedBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAskedBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+     * so the response names the hand-over's asker; unset on every other switch.
+     * </pre>
+     *
+     * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAskedBy() {
+      copyOnWrite();
+      instance.clearAskedBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
+     * so the response names the hand-over's asker; unset on every other switch.
+     * </pre>
+     *
+     * <code>string asked_by = 6 [json_name = "askedBy"];</code>
+     * @param value The bytes for askedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskedByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskedByBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentResponse)
   }
   @java.lang.Override
@@ -668,10 +815,11 @@ public  final class SwitchAgentResponse extends
             "reopen_",
             "cacheLost_",
             "executor_",
+            "askedBy_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u1009\u0002\u0004\u0007\u0005\u1009\u0003";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u1009\u0002\u0004\u0007\u0005\u1009\u0003\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
