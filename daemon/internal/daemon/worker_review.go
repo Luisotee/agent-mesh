@@ -619,7 +619,7 @@ type gitFacts struct {
 	after       map[string]int
 	over        map[string]bool               // by PR key, the PRs of its rounds that are merged or closed
 	secNoUsable bool                          // no usable security reviewer on this host, computed outside the write
-	classByKey  map[string]reviewclass.Result // each of the worker's PRs' classification, by PR key (present only when classified)
+	classByKey  map[string]reviewclass.Result // each PR the `done` names: its classification by PR key (a Failed result when the diff could not be read)
 }
 
 // secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
@@ -874,6 +874,22 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		secNote = "; " + strings.Join(secWhy, "; ")
 	}
 	if len(rounds) == 0 {
+		if hasClass && class.Failed {
+			// Fail closed: an unreadable diff never settles unreviewed. No noRoundWord, so the
+			// `done` is not bounced back with a command to ask a round — the parent sees NEEDS YOU.
+			return head + "NEEDS YOU: could not classify PR #" + number + " (" + class.String() + "): ask the worker to retry its `done` once git/GitHub can read the diff" + secNote, "needs you", false
+		}
+		if hasClass && class.Class == reviewclass.Trivial && len(secWhy) == 0 {
+			// A trivial PR is self-reviewed only: an outside round is refused, so "no round" here
+			// is settled, not missing (without this case the worker loops: bounced to ask a round
+			// it is forbidden to ask). A security review that is required but missing still holds
+			// it, through secWhy/secNote below.
+			settled := "trivial: self-reviewed"
+			if secSettled != "" {
+				settled += "; " + secSettled
+			}
+			return head + "SETTLED: " + settled + " (" + checks + ")", "settled", false
+		}
 		others, err := prAsksByKey(r, url)
 		var by []string
 		if err == nil {
@@ -895,6 +911,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	queued := 0 // like a round still collecting, a queued one waits on the daemon, not on the user
 	var findings, agreed, other, disagreed, declinedBlocking int32
 	steps := 0
+	if hasClass && class.Failed {
+		why = append(why, "could not classify ("+class.String()+"): the diff could not be read, so no class is settled")
+	}
 	why = append(why, secWhy...)
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {

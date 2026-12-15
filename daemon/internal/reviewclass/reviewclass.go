@@ -21,11 +21,13 @@ const (
 
 // Rule is one trigger: a path glob, and optionally a regex matched against the diff's added and
 // removed lines (content, without the +/- prefix). RemovedOnly limits the regex to removed
-// lines (a removed-error-handling trigger). An empty regex matches on the path alone.
+// lines (a removed-error-handling trigger). An empty regex matches on the path alone. Repo scopes
+// the rule to one repository (its top path or its base name); empty is every repo (the feed's rules).
 type Rule struct {
 	Glob        string `json:"glob"`
 	Regex       string `json:"regex,omitempty"`
 	RemovedOnly bool   `json:"removed_only,omitempty"`
+	Repo        string `json:"repo,omitempty"`
 }
 
 // Force pins a class to paths (`review.class.paths`): a forced security or risky path adds that
@@ -40,6 +42,9 @@ type Input struct {
 	Paths   []string
 	Added   []string
 	Removed []string
+	// Truncated says the line lists were capped and content beyond the cap was not scanned: such a
+	// diff is risky, because a content trigger past the cap could have been missed.
+	Truncated bool
 }
 
 // Result is the classification of one head: the primary class (security over risky over
@@ -49,8 +54,12 @@ type Result struct {
 	Class   string
 	Classes []string
 	Why     string
-	// Lockfile says a lockfile changed (the scanners' osv/govulncheck step reads it).
+	// Lockfile says a lockfile changed: the dependency scanners' step reads it, and it keeps the PR
+	// out of trivial (a lockfile-only change still gets an outside review and its scanners).
 	Lockfile bool
+	// Failed says the diff could not be read (git or GitHub failed): Class is empty and no class is
+	// guessed. Callers fail closed on it — an outcome stays NEEDS YOU, a relay step is refused.
+	Failed bool
 }
 
 // Has reports whether class applies.
@@ -65,6 +74,13 @@ func (r Result) Has(class string) bool {
 
 // String is the one-line form the responses carry: "security+risky: <why>".
 func (r Result) String() string {
+	if r.Failed {
+		s := "unclassified"
+		if r.Why != "" {
+			s += ": " + r.Why
+		}
+		return s
+	}
 	if len(r.Classes) == 0 {
 		return r.Class
 	}
@@ -83,9 +99,9 @@ var lockfiles = map[string]bool{
 }
 
 // Classify decides the class of one diff. trivialGlobs name the files a self-review covers
-// (prose, images, generated/golden/lock); every changed file must match one, and no force may
-// pin a file out of it. sec and risky rules are the feed's triggers plus the repo's own
-// additions; forces come from review.class.paths.
+// (prose, images, generated/golden); every changed file must match one, no force may pin a file
+// out of it, and a lockfile change is never trivial. sec and risky rules are the feed's triggers
+// plus the repo's own additions; forces come from review.class.paths.
 func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force) Result {
 	var res Result
 	for _, p := range in.Paths {
@@ -181,7 +197,13 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 			whys = append(whys, "risky: "+p+" is forced risky by review.class.paths")
 		}
 	}
-	trivial := len(in.Paths) > 0
+	if in.Truncated && !res.Has(Risky) {
+		res.Classes = append(res.Classes, Risky)
+		whys = append(whys, "risky: the diff's content was truncated at the scan cap, so a content trigger may have been missed")
+	}
+	// A lockfile change is never trivial: it is the very change the dependency scanners read, so a
+	// lockfile-only PR still gets an outside review (and its scanners), whatever the trivial globs say.
+	trivial := len(in.Paths) > 0 && !res.Lockfile
 	for _, p := range in.Paths {
 		if f, ok := forced[p]; ok {
 			if f != Trivial {

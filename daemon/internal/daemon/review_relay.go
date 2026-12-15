@@ -145,10 +145,20 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	// The daemon classes this head from its diff (reviewclass): a security-classed PR gets its security
 	// review before relay step 1, below, and takes the security relay slot.
 	class := d.classifyPR(ctx, r, top, pr)
+	if n == 0 && class.Failed {
+		// Fail closed: without a class the security gate before step 1 cannot be decided, so the
+		// relay does not start on a guessed standard.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"PR #%d could not be classified (%s): the daemon reads the diff at each head before step 1, so fix the repo access (git/GitHub) and start the relay again", pr.Number, class.String()))
+	}
 	if n == 0 {
 		// A security-classed PR gets its security review before relay step 1: the ordinary reviewers then read the
 		// code its findings already fixed.
-		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil, class, true) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
+		self := d.selfWorker(r, actor)
+		if self == nil {
+			self = prAuthorAgent(ctx, r, top, pr.HeadRef) // a root starting the relay: the author's force and diff class still gate it
+		}
+		if self != nil && d.securityRequired(r, self, nil, class, true) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
 			if all, err := r.PRAsks(pr.URL); err == nil {
 				_, sec := securitySplit(all)
 				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
@@ -309,15 +319,16 @@ func answeringPick(a *v1.Ask) reviewerPick {
 }
 
 // relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when the daemon
-// classed the head's diff security (reviewclass) and its author's repo is not in `review.security.skip`,
-// else `review.relay` — the diff decides, never a worker's old `--security` marking. The author is found as
-// reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
+// classed the head's diff security (reviewclass) or a root/user forced a security review on its author
+// (`--security` at spawn/approve, stored on the worker), and its author's repo is not in
+// `review.security.skip`, else `review.relay`. The author is found as reviewAuthor finds it: the worker
+// whose branch the PR is from, else the caller when it is a worker.
 func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string, class reviewclass.Result) string {
 	a := prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && class.Has(reviewclass.Security) && d.securityEnabled(r, a.Repo) {
+	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, a.Repo) {
 		return "review.relay.security"
 	}
 	return "review.relay"

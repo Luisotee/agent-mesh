@@ -182,7 +182,7 @@ func reviewTask(s reviewSpec) string {
 		if s.stayAt != "" || s.ownBranch {
 			fmt.Fprintf(&b, codeReviewOwn, head)
 		}
-	} else if !noNew && s.last == "" && s.class.Class != "" && s.class.Class != reviewclass.Trivial {
+	} else if !noNew && s.last == "" && s.class.Class != reviewclass.Trivial { // a Failed class (Class "") is not trivial either: the scanners still run
 		b.WriteString(scannerNote)
 		if s.class.Lockfile {
 			b.WriteString(scannerNoteDeps)

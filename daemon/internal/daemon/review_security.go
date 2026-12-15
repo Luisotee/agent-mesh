@@ -70,12 +70,35 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 }
 
 // securityRequired reports whether the PR of a worker must have a security review before it is settled: the
-// daemon classed its diff security (reviewclass) in a repo the security review is on for, or a security review
-// of it exists (someone judged it to need one). A worker's old `--security` marking counts for nothing: the
-// diff decides. hasClass is false on a read path that could not classify (the brief's word), where only an
-// existing security review makes one required.
+// daemon classed its diff security (reviewclass) in a repo the security review is on for, a root or the user
+// forced one at spawn/approve (`--security`, stored on the worker — a worker's own marking is never stored),
+// or a security review of it exists (someone judged it to need one). The force stacks on top of the diff
+// class; a Failed classification never counts as security, and its outcome stays NEEDS YOU on its own word.
+// hasClass is false on a read path that did not classify (the brief's word), where the stored force and an
+// existing security review still make one required.
 func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
-	return len(sec) > 0 || hasClass && self != nil && class.Has(reviewclass.Security) && d.securityEnabled(r, self.Repo)
+	if len(sec) > 0 {
+		return true
+	}
+	if self == nil || !d.securityEnabled(r, self.Repo) {
+		return false
+	}
+	return self.Security || hasClass && !class.Failed && class.Has(reviewclass.Security)
+}
+
+// securityForcedBy reports whether the actor may force a security review onto a worker with
+// `--security` at spawn/approve: the user (a device), a run's lead (a root), or the host bridging
+// for one. A worker's own `--security` is ignored (recorded with a notice, never stored), so a
+// worker cannot mark its own PR — or clear a lead's marking — either way.
+func securityForcedBy(actor *v1.Actor) bool {
+	if actor == nil {
+		return false
+	}
+	switch actor.Class {
+	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_HOST:
+		return true
+	}
+	return false
 }
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
@@ -85,7 +108,7 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noUsabl
 		if required && noUsableReviewer {
 			why = append(why, "security review not run: no usable reviewer on this host (the PR's own review went on without it)")
 		} else if required {
-			why = append(why, fmt.Sprintf("the daemon classes it security and it has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
+			why = append(why, fmt.Sprintf("it needs a security review (the daemon classes it security, or a root/user forced one with `--security`) and has none: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
 		}
 		return why, ""
 	}
