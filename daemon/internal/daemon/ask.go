@@ -587,7 +587,8 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	effort := m.Effort
 	if spawnModel != "" {
-		effort, _ = d.jobEffort(ctx, r, kind, spawnModel, revJob, m.Effort, fallback)
+		mode, _ := d.modeFor(r, actor.RunId, top)
+		effort, _ = d.jobEffort(ctx, r, kind, spawnModel, revJob, m.Effort, fallback, mode)
 	} else if effort == "" {
 		effort = fallback
 	}
@@ -1182,7 +1183,8 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	}
 	effort := fallback
 	if pin := j.pinnedModel(); pin != "" {
-		effort, _ = d.jobEffort(ctx, r, j.kind, pin, revJob, j.effort, fallback)
+		mode, _ := d.modeFor(r, actor.RunId, j.top)
+		effort, _ = d.jobEffort(ctx, r, j.kind, pin, revJob, j.effort, fallback, mode)
 	} else if j.effort != "" {
 		effort = j.effort
 	}

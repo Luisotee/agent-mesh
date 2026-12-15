@@ -449,6 +449,12 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 	if !job.FreeFirst {
 		job.FreeFirst = d.freeFirstFor(r, job.Kind)
 	}
+	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
+	// or the security pass). A caller that knows the run sets job.Band itself (`bandFor`); here the repo's
+	// mode, else the host's, is what a repo-less rank can see.
+	if job.Band == "" && !job.Strength {
+		job.Band = d.modeBand(r, d.repoMode(r, repo))
+	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	ranked, rnotes := routing.Rank(job, cands)
 	return ranked, append(notes, rnotes...)

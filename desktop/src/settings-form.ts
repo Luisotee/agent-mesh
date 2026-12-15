@@ -23,6 +23,8 @@ export function controlFor(type: string, choices: string[]): Control {
       return { kind: 'bool' }
     case 'int':
       return { kind: 'number', integer: true, min: 0 }
+    case 'signed_int':
+      return { kind: 'number', integer: true, min: -2, max: 2 }
     case 'percent':
       return { kind: 'number', integer: true, min: 0, max: 100 }
     case 'seconds':

@@ -256,32 +256,75 @@ func (d *Daemon) fitEffort(ctx context.Context, r store.Reader, kind, model, eff
 // (its tier's effort, `exec_effort`, `review_effort` or its role's). The result is fitted to the
 // levels the model offers. A `skip` entry does not stop a model that was picked (named outright, or
 // left when a chain had nothing else): the catalog or fallback applies.
-func (d *Daemon) jobEffort(ctx context.Context, r store.Reader, kind, model, job, named, fallback string) (effort, note string) {
-	return d.jobEffortCat(ctx, r, kind, model, job, named, fallback, "")
+func (d *Daemon) jobEffort(ctx context.Context, r store.Reader, kind, model, job, named, fallback, mode string) (effort, note string) {
+	return d.jobEffortCat(ctx, r, kind, model, job, named, fallback, "", mode)
 }
 
 // jobEffortCat is jobEffort with the picked candidate's catalog effort already known (a computed
-// chain's per-model effort at the pick's level): it sits between the pin and the fallback.
-func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, job, named, fallback, catalogEffort string) (effort, note string) {
+// chain's per-model effort at the pick's level): it sits between the pin and the fallback. The mode's
+// `effort_step` shifts that catalog (or fallback) effort last, on good-enough jobs only: never a named
+// effort, never a `models.efforts` pin, and never lead, plan or the security pass (the strength jobs).
+// An empty mode reads as the host's.
+func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, job, named, fallback, catalogEffort, mode string) (effort, note string) {
 	effort = named
 	if effort == "" {
 		if mapped, ok := d.mappedEffort(r, kind, model, job); ok && mapped != "skip" {
 			effort = mapped
-		} else if catalogEffort != "" {
-			effort = catalogEffort
-		} else if ce := d.catalogEffortForModel(r, kind, model, job); ce != "" {
-			effort = ce
 		} else {
-			effort = fallback
+			if catalogEffort != "" {
+				effort = catalogEffort
+			} else if ce := d.catalogEffortForModel(r, kind, model, job); ce != "" {
+				effort = ce
+			} else {
+				effort = fallback
+			}
+			if goodEnoughJob(job) {
+				effort = shiftEffort(effort, d.modeEffortStep(r, mode))
+			}
 		}
 	}
 	return d.fitEffort(ctx, r, kind, model, effort)
 }
 
+// goodEnoughJob reports whether job takes a mode's effort step: the good-enough jobs (builds, lookups
+// and research, standard reviews), never plan or the risky review that carries the security pass.
+func goodEnoughJob(job string) bool {
+	switch job {
+	case "build", "build_ui", "trivial", "research", "review", "review_small", "review_large":
+		return true
+	}
+	return false
+}
+
+// shiftEffort moves effort by step levels in `settings.Efforts`, clamped to the ladder's ends. An
+// effort that is not a level ("" included) is left alone.
+func shiftEffort(effort string, step int) string {
+	if step == 0 {
+		return effort
+	}
+	i := slices.Index(settings.Efforts, effort)
+	if i < 0 {
+		return effort
+	}
+	i += step
+	if i < 0 {
+		i = 0
+	}
+	if i >= len(settings.Efforts) {
+		i = len(settings.Efforts) - 1
+	}
+	return settings.Efforts[i]
+}
+
 // effortForModel is jobEffort for the reserve checks: the effort a model would run at for a job given a
 // fallback, with no named effort.
 func (d *Daemon) effortForModel(ctx context.Context, r store.Reader, kind, model, job, fallback string) string {
-	e, _ := d.jobEffort(ctx, r, kind, model, job, "", fallback)
+	return d.effortForModelMode(ctx, r, kind, model, job, fallback, "")
+}
+
+// effortForModelMode is effortForModel at a known mode ("" reads as the host's).
+func (d *Daemon) effortForModelMode(ctx context.Context, r store.Reader, kind, model, job, fallback, mode string) string {
+	e, _ := d.jobEffort(ctx, r, kind, model, job, "", fallback, mode)
 	return e
 }
 

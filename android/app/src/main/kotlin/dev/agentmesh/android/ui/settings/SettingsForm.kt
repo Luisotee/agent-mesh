@@ -31,6 +31,7 @@ private val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
 fun controlFor(type: String, choices: List<String>): Control = when (type) {
     "bool" -> Control.Bool
     "int" -> Control.Number(true, 0.0)
+    "signed_int" -> Control.Number(true, -2.0, 2.0)
     "percent" -> Control.Number(true, 0.0, 100.0)
     "seconds" -> Control.Number(false, 0.0, 1e9)
     "effort" -> Control.Select(choices.ifEmpty { EFFORTS })

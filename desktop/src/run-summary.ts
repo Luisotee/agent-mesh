@@ -6,13 +6,21 @@ import { tokens } from './usage'
  * follows and where it comes from, and what it cost each subscription. (The workers' road is `pipeline.ts`.)
  */
 
-export type Mode = 'standard' | 'budget'
+export type Mode = 'economy' | 'balanced' | 'quality'
 export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
-  { id: 'standard', label: 'Standard', hint: 'The lead judges each task on merit' },
-  { id: 'budget', label: 'Budget', hint: 'The cheapest models that can do the job' },
+  { id: 'economy', label: 'Economy', hint: 'The low end of the fitting band, one effort step lower on good-enough work' },
+  { id: 'balanced', label: 'Balanced', hint: 'The fitting band as it comes; the lead judges each task on merit' },
+  { id: 'quality', label: 'Quality', hint: 'The high end of the fitting band' },
 ]
 
-export const isMode = (m: string): m is Mode => m === 'standard' || m === 'budget'
+// The old names a host may still report (`standard`, `budget`) read as their new ones.
+export function normalizeMode(m: string): Mode | '' {
+  if (m === 'standard') return 'balanced'
+  if (m === 'budget') return 'economy'
+  return m === 'economy' || m === 'balanced' || m === 'quality' ? m : ''
+}
+
+export const isMode = (m: string): m is Mode => normalizeMode(m) !== ''
 
 /**
  * Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. A run without a mode of
@@ -20,13 +28,13 @@ export const isMode = (m: string): m is Mode => m === 'standard' || m === 'budge
  */
 export function modeSourceText(source: string, mode = '', project = ''): string {
   if (source === 'run') return 'Set for this run'
-  const value = MODES.find((m) => m.id === mode)?.label
+  const value = MODES.find((m) => m.id === normalizeMode(mode))?.label
   const from = source.startsWith('project') ? project ? `the ${project} project's default` : "the project's default" : 'the host default'
   return value ? `${value}, from ${from}` : `From ${from}`
 }
 
 /** A project's own mode as the select's value (`inherit` for none). */
-export const projectModeValue = (m: string) => (isMode(m) ? m : 'inherit')
+export const projectModeValue = (m: string) => (isMode(m) ? normalizeMode(m) : 'inherit')
 
 export interface PlanLine {
   plan: string

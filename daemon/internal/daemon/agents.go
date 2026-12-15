@@ -1548,7 +1548,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		} else {
 			var pickedAcct string
-			if model, effort, pickedAcct, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin); err != nil {
+			spawnMode, _ := d.modeFor(r, runID, freeRepo)
+			if model, effort, pickedAcct, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnMode); err != nil {
 				return nil, err
 			}
 			if !accountPinned {

@@ -43,7 +43,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if m.Mode != "" && !validMode(m.Mode) && !catalogJobs[job] {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
-	if m.Mode != "" && catalogJobs[job] && !validMode(m.Mode) && m.Mode != "economy" && m.Mode != "balanced" && m.Mode != "quality" && m.Mode != modeBudget && m.Mode != modeStandard {
+	if m.Mode != "" && catalogJobs[job] && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
 	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
@@ -221,7 +221,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if p.Effort != "" {
 			fb = p.Effort
 		}
-		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb)
+		mode, _ := d.modeFor(r, runID, repo)
+		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb, mode)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
 	default: // worker, frontend, backend, plan
 		tier := m.Tier
@@ -342,13 +343,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		strength = level == routing.Strong
 	}
 	sizeName := level.String()
-	band := "fit"
-	switch mode {
-	case "economy", modeBudget:
-		band = "low"
-	case "quality":
-		band = "high"
-	}
+	band := d.modeBand(r, mode)
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	freeFirst := false

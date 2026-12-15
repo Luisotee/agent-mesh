@@ -47,6 +47,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	// Every asker role takes the `models.efforts` research job for its effort and skip test (the
 	// pre-catalog semantics, kept): a lookup's kind-off job above is askJob, its effort-map job is this.
 	effortJob := "research"
+	mode, _ := d.modeFor(r, runID, repo)
+	if !job.Strength {
+		job.Band = d.modeBand(r, mode)
+	}
 	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
 	var pinKinds []string
 	if only == "" {
@@ -83,7 +87,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			return "", "", "", false
 		}
 		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
-			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort)
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return on.Model, eff2, on.Account, true
 			} else {
@@ -176,7 +180,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		var rerr error
 		for _, on := range cands {
-			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model])
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model], mode)
 			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return k, on.Model, eff2, note2, on.Account, nil
 			}
@@ -253,7 +257,11 @@ func routingJobFor(job string) routing.Job {
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
 func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
-	ranked, _ := d.rankedCandidates(context.Background(), r, routingJobFor(job), "", repo)
+	rjob := routingJobFor(job)
+	if !rjob.Strength {
+		rjob.Band = d.bandFor(r, runID, repo)
+	}
+	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo)
 	for _, c := range ranked {
 		if !d.kindOffFor(r, c.CLI, job) {
 			return c.CLI
@@ -364,6 +372,7 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		k = d.defaultKindJob(r, runID, repo, "", job)
 	}
 	d.warmOpenCodeModels(ctx, k)
-	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "")
+	mode, _ := d.modeFor(r, runID, repo)
+	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "", mode)
 	return k, m, e, account, err
 }
