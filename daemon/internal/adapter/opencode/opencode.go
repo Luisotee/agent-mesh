@@ -1095,7 +1095,7 @@ func mcpServers(path string, env map[string]string) (map[string]any, error) {
 }
 
 // addedMCPServers parses the daemon's `added_mcp_servers` (a JSON object of Claude-shape entries, such as the
-// `browser` server for `--chrome`) into OpenCode 1.x's `mcp` map. They join after the policy's disable loop, so
+// `browse` server for `--chrome`) into OpenCode 1.x's `mcp` map. They join after the policy's disable loop, so
 // the policy never disables them, and they apply under `inherit` too.
 func addedMCPServers(added []byte, env map[string]string) (map[string]any, error) {
 	if len(added) == 0 {
@@ -1444,7 +1444,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			}
 		}
 	}
-	// The daemon's added servers (the `browser` server for `--chrome`) join after the disable loop, so the
+	// The daemon's added servers (the `browse` server for `--chrome`) join after the disable loop, so the
 	// policy never disables them, and they apply under `inherit` too, where there is no lean file.
 	if len(m.AddedMcpServers) > 0 {
 		added, err := addedMCPServers(m.AddedMcpServers, env)

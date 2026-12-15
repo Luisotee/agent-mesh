@@ -471,15 +471,15 @@ func DefaultLeaves() []Leaf {
 	}
 	for _, k := range AgentKinds {
 		kind := k
-		chromeNote := "`--chrome` is the user's browser (claude's own; the browse MCP server for agy and opencode)"
+		example := "for example `--chrome` is the user's browser (the browse MCP server)"
 		if kind == "claude" {
-			chromeNote = "`--chrome` is the user's browser (claude's own)"
+			example = "for example `--chrome` is the user's browser (claude's own; `--mcp browse` adds the browse MCP server instead)"
 		}
-		if kind == "agy" || kind == "opencode" {
-			chromeNote = "`--chrome` is the user's browser (the browse MCP server)"
+		if kind == "copilot" {
+			example = "this CLI has no browser switch"
 		}
 		ls = append(ls, Leaf{Key: "launch.args." + kind, Label: "Launch arguments, " + kind, Group: GroupAgents, Type: Strings, Default: []any{},
-			Summary: "extra command-line arguments every " + kind + " agent starts with, kept on the agent so a resume and a reopen carry them (for example " + chromeNote + "); a project's `launch.projects` entry replaces them for its repo. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
+			Summary: "extra command-line arguments every " + kind + " agent starts with, kept on the agent so a resume and a reopen carry them (" + example + "); a project's `launch.projects` entry replaces them for its repo. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
 			Validate: func(v any) error {
 				args, err := LaunchArgsOf(v)
 				if err != nil {
@@ -489,7 +489,7 @@ func DefaultLeaves() []Leaf {
 			}})
 	}
 	ls = append(ls, Leaf{Key: "browser.mcp", Label: "Browser MCP server", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"browse", "mcp"},
-		Summary: "the argv of the user's browser MCP server for `--chrome` on agy and opencode (argv[0] resolved in ~/.local/bin first, then on the agent's PATH; a candidate that resolves to xdg-open is never accepted). The daemon strips `--chrome` and adds this as the `browser` server; when the binary is missing the agent starts without browser tools and is told how to install it"})
+		Summary: "the argv of the user's browser MCP server, given the same way on every CLI except copilot: `--chrome` (claude's own flag; on agy, opencode, codex and cursor the daemon strips it and adds this as the `browse` server) or `--mcp browse` on any of them (argv[0] resolved in ~/.local/bin first, then on the agent's PATH; a candidate that resolves to xdg-open is never accepted). When the binary is missing the agent starts without browser tools and is told how to install it"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})

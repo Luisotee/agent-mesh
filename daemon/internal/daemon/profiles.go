@@ -721,7 +721,7 @@ func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.Dele
 func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent, row profileRow) error {
 	if len(row.MCP) > 0 {
 		merged := dedupe(append(append(append([]string{}, a.Mcp...), a.McpConnectors...), row.MCP...))
-		if err := d.checkMCP(ctx, a.Kind, a.Repo, merged); err != nil {
+		if err := d.checkMCP(ctx, a.Kind, a.Role, a.Repo, merged); err != nil {
 			return err
 		}
 		servers, connectors, all := d.splitMCP(a.Repo, merged)

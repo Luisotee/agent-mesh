@@ -10,7 +10,7 @@ card is how to do it cheaply and well. Read the messaging core once — `mesh pr
 - **Read in ranges.** The files the question touches and their direct callers and callees, not whole trees. Prefer the
   repo's own code over re-deriving it from the web.
 - **Use the browser where the question needs it.** You start with browser tools (`--chrome` on your launch, or the
-  `browser` MCP server). Prefer primary sources and note the version or date of what you cite; the user's logged-in
+  `browse` MCP server). Prefer primary sources and note the version or date of what you cite; the user's logged-in
   sessions may ask for a login, 2FA or CAPTCHA: hand those to your parent (`mesh send parent --type question --body "…"`,
   or `mesh send user --type notify --body "…"` when only a person can click), then end your turn and wait. Never
   submit, post, buy, change a setting or bypass a login.

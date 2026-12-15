@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -203,7 +204,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// session is OpenCode's own (`opencode.lean`): the user's global config is kept out of the launch (its MCP
 		// servers and skills cost ~75.9k of a ~89.7k-token first call, measured 2026-11-30), and the tools and skills
 		// below are cut.
-		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env, false)
 		if err != nil {
 			return nil, err
 		}
@@ -244,7 +245,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// `[mcp_servers.*]` in `.codex/config.toml`, or `.cursor/mcp.json` by the respective adapter). `inherit`
 		// writes no file so the CLI reads only its own global/repo configs. None of them has a strict-config
 		// or config-dir isolation to cut global servers, so lean tool/skill cuts stay Claude/OpenCode-only.
-		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env, false)
 		if err != nil {
 			return nil, err
 		}
@@ -254,6 +255,26 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		return &adapterv1.LeanLaunch{McpConfigPath: pc}, nil
 	}
 	if a.Kind != claude.Kind || !d.leanForRole(d.store.Read(ctx), a.Role) {
+		// A non-lean Claude launch still carries a `--mcp browse` server: its adapter has no added-servers path,
+		// so the synthetic entry rides an MCP file holding everything the launch loads anyway.
+		if a.Kind == claude.Kind && browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+			// forceAll: this launch is not lean, so its file must hold every known server (a policy file
+			// would silently cut the user-scope servers a non-lean launch loads); with no resolvable
+			// browse binary the file is "" and the launch loads its config as before.
+			path, err := d.writeMCPFile(d.store.Read(ctx), a, env, true)
+			if err != nil {
+				return nil, err
+			}
+			if path != "" {
+				// A non-lean launch loads every connector unless it named a subset (then the rest are denied).
+				ll := &adapterv1.LeanLaunch{McpConfigPath: path, ConnectorsAll: true}
+				if len(a.McpConnectors) > 0 && !a.McpAll {
+					ll.ConnectorsAll = false
+					ll.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
+				}
+				return ll, nil
+			}
+		}
 		return nil, nil
 	}
 	r := d.store.Read(ctx)
@@ -277,7 +298,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		HideClaudeaiSkills:    keepSkills != true && !slices.Contains(a.AddedTools, claude.ClaudeAISkills),
 		DisablePromptSnapshot: a.ToolsAdded,
 	}
-	path, err := d.writeMCPFile(r, a, env)
+	path, err := d.writeMCPFile(r, a, env, false)
 	if err != nil {
 		return nil, err
 	}
@@ -287,18 +308,43 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	if len(a.McpConnectors) > 0 && !a.McpAll {
 		lean.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
 	}
+	// A strict file turns claude.ai connectors off unless the adapter is told they load beside it: every
+	// connector when `mcp_all` or an `inherit` load named none, none as a blanket (a named subset above
+	// governs through its denials).
+	if a.McpAll {
+		lean.ConnectorsAll = true
+	} else if len(a.McpConnectors) == 0 {
+		if mode, err := d.settingString(r, "claude.mcp"); err == nil && mode == claude.MCPInherit {
+			lean.ConnectorsAll = true
+		} else if err != nil {
+			return nil, err
+		}
+	}
 	return lean, nil
 }
 
 // writeMCPFile writes the file of the MCP servers a launch loads (the user's Claude config read through `claude.mcp`,
 // `claude.mcp_keep`, the spawn's names and the shared-server lease), and returns its path: "" when the launch loads
-// everything the user's config has (`claude.mcp` `inherit`, or `mcp_all`), where no file is needed.
-func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string) (string, error) {
+// everything the user's config has (`claude.mcp` `inherit`, or `mcp_all`), where no file is needed. One exception:
+// a Claude `--mcp browse` launch always gets a file, holding every server it would load anyway plus the synthetic
+// `browse` entry, because Claude's adapter has no added-servers path. Other kinds take `browse` through
+// `added_mcp_servers` only, so when the synthetic entry resolves the name is filtered out of their file list
+// here (only Claude's file merges it). forceAll makes the file hold every known server: a non-lean Claude
+// launch's, which would otherwise be narrowed to the policy file.
+func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string, forceAll bool) (string, error) {
 	mode, err := d.settingString(r, "claude.mcp")
 	if err != nil {
 		return "", err
 	}
-	if mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors) {
+	allKnown := forceAll || mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors)
+	var browse map[string]any
+	if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+		browse, _ = d.browseEntry(r, env) // a missing binary leaves it out; browserLaunch notes it
+	}
+	// Only Claude's file can carry the synthetic entry (it has no added-servers path); for every other
+	// kind an all-known launch loads its own config, so a resolvable browse must not force a file holding
+	// the user's Claude config onto it.
+	if allKnown && (browse == nil || a.Kind != claude.Kind) {
 		return "", nil
 	}
 	keep, err := d.settingStrings(r, "claude.mcp_keep")
@@ -318,13 +364,44 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 		except = append(except, n)
 		d.log.Info("an exclusive MCP server another agent holds is left out", "agent", a.Name, "server", n, "holder", h.Name)
 	}
+	// The synthetic entry, when it resolves, replaces any user entry named `browse`; when it does not, a
+	// user's own `browse` server stays reachable by name.
+	extra := slices.Clone(a.Mcp)
+	if browse != nil {
+		extra = slices.DeleteFunc(extra, func(n string) bool { return n == browserServer })
+	}
 	// A peer asker's repo is a third party's clone: its own settings approve none of its servers.
-	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, a.Peer, mode, keep, a.Mcp, except)
+	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, a.Peer, mode, keep, extra, except)
 	if err != nil {
 		return "", err
 	}
 	if len(missing) > 0 {
 		d.log.Warn("MCP servers the user's Claude config doesn't define are left out", "agent", a.Name, "servers", missing)
+	}
+	if a.Kind == claude.Kind && (allKnown || browse != nil) {
+		var doc struct {
+			Servers map[string]any `json:"mcpServers"`
+		}
+		if err := json.Unmarshal(cfg, &doc); err != nil {
+			return "", err
+		}
+		if doc.Servers == nil {
+			doc.Servers = map[string]any{}
+		}
+		if allKnown {
+			for n, s := range claude.KnownMCPServersOf(env, a.Repo, a.Peer, nil) {
+				if !slices.Contains(except, n) {
+					doc.Servers[n] = s.Config
+				}
+			}
+		}
+		if browse != nil && a.Kind == claude.Kind {
+			doc.Servers[browserServer] = browse
+		}
+		cfg, err = json.MarshalIndent(map[string]any{"mcpServers": doc.Servers}, "", " ")
+		if err != nil {
+			return "", err
+		}
 	}
 	path := d.leanMCPFile(a.Id)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -424,16 +501,31 @@ func (d *Daemon) leaseNames(r store.Reader, servers []string, all bool) ([]strin
 	return out, nil
 }
 
-// checkMCP refuses a spawn's or resume's `mcp` names the agent can't have: not a Claude agent, a launch that isn't
+// checkMCP refuses a spawn's or resume's `mcp` names the agent can't have: not an MCP-capable CLI, a launch that isn't
 // lean (every server loads already), or a name the user's config doesn't define for the repo. `claude.ai` and a
-// connector's name are for a Claude agent.
-func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string) error {
+// connector's name are for a Claude agent. The synthetic `browse` needs no user entry and works in every MCP mode,
+// but a fenced role gets no browser.
+func (d *Daemon) checkMCP(ctx context.Context, kind string, role v1.AgentRole, repo string, names []string) error {
 	if len(names) == 0 {
 		return nil
 	}
 	if !mcpAgentKind(kind) {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode, agy, Codex and Cursor agents: %s has no per-launch MCP config to pass servers into", kind))
 	}
+	var rest []string
+	for _, n := range names {
+		if n == browserServer {
+			if adapter.Fenced(role) {
+				return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("`browse` is the user's browser: a fenced agent (asker or reviewer) gets no browser"))
+			}
+			continue
+		}
+		rest = append(rest, n)
+	}
+	if len(rest) == 0 {
+		return nil
+	}
+	names = rest
 	mode, err := d.settingString(d.store.Read(ctx), "claude.mcp")
 	if err != nil {
 		return err

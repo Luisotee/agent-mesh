@@ -225,13 +225,14 @@ type PlanLaunchRequest struct {
 	// launch config.
 	CompactAt int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
 	// The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
-	// daemon has already refused the flags the adapter owns. For agy and OpenCode `--chrome` never reaches the CLI:
-	// the daemon strips it and adds the browser MCP server in `added_mcp_servers` instead.
+	// daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Cursor `--chrome` never
+	// reaches the CLI: the daemon strips it and adds the `browse` MCP server in `added_mcp_servers` instead.
 	ExtraArgs []string `protobuf:"bytes,19,rep,name=extra_args,json=extraArgs,proto3" json:"extra_args,omitempty"`
 	// Extra MCP servers the adapter adds to the launch whatever the MCP policy is (a JSON object from a name to a
 	// Claude-shape server entry: `command`/`args`/`env` or `url`/`headers`). They are never disabled or replaced by
 	// the policy's cut, and they apply under `claude.mcp=inherit` too, where there is no lean file. The daemon uses
-	// it for the user's browser (`--chrome` on agy and OpenCode: the `browser` server from `browser.mcp`).
+	// it for the user's browser (`--chrome` on agy, OpenCode, Codex and Cursor, or `--mcp browse` on any of them
+	// plus Claude: the `browse` server from `browser.mcp`).
 	AddedMcpServers []byte `protobuf:"bytes,20,opt,name=added_mcp_servers,json=addedMcpServers,proto3" json:"added_mcp_servers,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -430,11 +431,14 @@ type LeanLaunch struct {
 	// strip.
 	Lean bool `protobuf:"varint,7,opt,name=lean,proto3" json:"lean,omitempty"`
 	// claude.ai connectors this launch denies (`--settings` `deniedMcpServers`), full names (`claude.ai Gmail`):
-	// every other known connector, when the launch named one. Only read when `mcp_config_path` is empty (a strict
-	// launch turns every connector off already).
+	// every other known connector, when the launch named one.
 	DeniedConnectors []string `protobuf:"bytes,8,rep,name=denied_connectors,json=deniedConnectors,proto3" json:"denied_connectors,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The launch loads every claude.ai connector the account has (it named `claude.ai`, `mcp_all`, or a full
+	// non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on beside
+	// the strict file instead of turning them off. False while a subset is named (`denied_connectors` governs).
+	ConnectorsAll bool `protobuf:"varint,9,opt,name=connectors_all,json=connectorsAll,proto3" json:"connectors_all,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LeanLaunch) Reset() {
@@ -521,6 +525,13 @@ func (x *LeanLaunch) GetDeniedConnectors() []string {
 		return x.DeniedConnectors
 	}
 	return nil
+}
+
+func (x *LeanLaunch) GetConnectorsAll() bool {
+	if x != nil {
+		return x.ConnectorsAll
+	}
+	return false
 }
 
 type WorktreeFile struct {
@@ -2696,7 +2707,7 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\x11added_mcp_servers\x18\x14 \x01(\fR\x0faddedMcpServers\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc4\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xeb\x02\n" +
 	"\n" +
 	"LeanLaunch\x12\x1d\n" +
 	"\n" +
@@ -2708,7 +2719,8 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\x0fmcp_config_path\x18\x05 \x01(\tR\rmcpConfigPath\x126\n" +
 	"\x17disable_prompt_snapshot\x18\x06 \x01(\bR\x15disablePromptSnapshot\x12\x12\n" +
 	"\x04lean\x18\a \x01(\bR\x04lean\x12+\n" +
-	"\x11denied_connectors\x18\b \x03(\tR\x10deniedConnectors\"\x96\x01\n" +
+	"\x11denied_connectors\x18\b \x03(\tR\x10deniedConnectors\x12%\n" +
+	"\x0econnectors_all\x18\t \x01(\bR\rconnectorsAll\"\x96\x01\n" +
 	"\fWorktreeFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\fR\acontent\x12\x12\n" +

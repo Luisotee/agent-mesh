@@ -1528,7 +1528,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if hasMCPFlag {
 		if !clearMCP {
-			if err := d.checkMCP(ctx, a0.Kind, a0.Repo, reqMCP); err != nil {
+			if err := d.checkMCP(ctx, a0.Kind, a0.Role, a0.Repo, reqMCP); err != nil {
 				return nil, err
 			}
 			servers, connectors, all := d.splitMCP(a0.Repo, reqMCP)

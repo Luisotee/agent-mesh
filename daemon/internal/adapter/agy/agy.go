@@ -698,7 +698,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		mcpContent = raw
 	}
-	// The daemon's added servers (the `browser` server for `--chrome`) join whatever the policy chose, and
+	// The daemon's added servers (the `browse` server for `--chrome`) join whatever the policy chose, and
 	// also apply when there is no lean file at all (`claude.mcp=inherit`).
 	if len(m.AddedMcpServers) > 0 {
 		added, aerr := addedMCPServers(m.AddedMcpServers, env)
