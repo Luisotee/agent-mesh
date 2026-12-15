@@ -80,6 +80,18 @@ func (d *Daemon) tierChainFor(r store.Reader, kind, tier string, catKind routing
 		if err != nil {
 			return nil, "", nil, err
 		}
+		if len(rt.Chain) == 0 {
+			// No explicit model: the profile stands for its base tier, computed from the catalog
+			// like any unset tier (a profile's own effort still wins).
+			chain, effort, efforts, err := d.tierChainFor(r, rt.Kind, rt.Tier, catKind)
+			if err != nil {
+				return nil, "", nil, err
+			}
+			if rt.Effort != "" {
+				effort = rt.Effort
+			}
+			return chain, effort, efforts, nil
+		}
 		return rt.Chain, rt.Effort, nil, nil
 	}
 	key := "tiers." + kind + "." + tier + "."
@@ -222,7 +234,10 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		fb := fallback
 		if tier != "" {
 			_, e, err := d.tierChain(r, kind, tier)
-			if err != nil {
+			if err != nil && !strings.Contains(err.Error(), "no catalog model") {
+				// A named model needs no ranked chain: the tier only lends its fallback effort.
+				// A CLI with no catalog model for the tier (Copilot on a cleared pin) still runs
+				// the named model; a tier that does not exist is still refused above.
 				return "", "", "", "", err
 			}
 			if fb == "" {

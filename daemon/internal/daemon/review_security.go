@@ -150,14 +150,15 @@ const (
 )
 
 // securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way).
-func (d *Daemon) securityChain(r store.Reader) []string {
+// repo is the PR's repo top, for a computed chain's `repos.no_free_models` rule.
+func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	v, err := d.Setting(r, "review.security.chain")
 	if err != nil {
 		return nil
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return d.catalogReviewChain(r, routing.Strong, true, "")
+		return d.catalogReviewChain(r, routing.Strong, true, "", repo)
 	}
 	if sl, ok := slots[0].([]any); ok {
 		var out []string
@@ -286,7 +287,7 @@ func (d *Daemon) securityHeadroom(ctx context.Context, r store.Reader, runID, ki
 // never held; a CLI off for reviews by default is used only when nothing else is usable (never lock the
 // host out). ok is false with every entry's reason in notes when none is usable.
 func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor) (reviewerPick, []string, bool) {
-	chain := d.securityChain(r)
+	chain := d.securityChain(r, top)
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
 	}

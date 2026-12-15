@@ -2126,7 +2126,7 @@
       }
     }
   },
-  "note": "serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
+  "note": "serial 16: Copilot keeps its generic [\"auto\"] pin in its tiers and asker roles (the catalog has no Copilot route to rank, so an emptied Copilot chain resolved to nothing); an empty Copilot chain a user sets still errors by name, and a named Copilot model with a tier runs on the tier's effort alone. \"*\" in opencode.go_models (serial 15) means every priced-cheap Go model — priced at or below the cheap line — never a dearer Go model. serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
   "plans": {
     "agy": {
       "free": {
@@ -2255,7 +2255,7 @@
       }
     }
   },
-  "serial": 15,
+  "serial": 16,
   "settings": {
     "leads.chain": [],
     "models.efforts": {},
@@ -2283,7 +2283,9 @@
     "roles.asker.codex.effort": "medium",
     "roles.asker.codex.model": [],
     "roles.asker.copilot.effort": "medium",
-    "roles.asker.copilot.model": [],
+    "roles.asker.copilot.model": [
+      "auto"
+    ],
     "roles.asker.cursor.effort": "medium",
     "roles.asker.cursor.model": [],
     "roles.asker.kinds": [],
@@ -2296,7 +2298,9 @@
     "roles.researcher.codex.effort": "high",
     "roles.researcher.codex.model": [],
     "roles.researcher.copilot.effort": "high",
-    "roles.researcher.copilot.model": [],
+    "roles.researcher.copilot.model": [
+      "auto"
+    ],
     "roles.researcher.cursor.effort": "high",
     "roles.researcher.cursor.model": [],
     "roles.researcher.kinds": [],
@@ -2309,7 +2313,9 @@
     "roles.understand.codex.effort": "medium",
     "roles.understand.codex.model": [],
     "roles.understand.copilot.effort": "medium",
-    "roles.understand.copilot.model": [],
+    "roles.understand.copilot.model": [
+      "auto"
+    ],
     "roles.understand.cursor.effort": "medium",
     "roles.understand.cursor.model": [],
     "roles.understand.kinds": [],
@@ -2499,17 +2505,23 @@
     "tiers.codex.strong.review_effort": "high",
     "tiers.copilot.light.effort": "low",
     "tiers.copilot.light.exec_effort": "low",
-    "tiers.copilot.light.model": [],
+    "tiers.copilot.light.model": [
+      "auto"
+    ],
     "tiers.copilot.light.note": "trivial tasks (copy, translations, a version bump, config) and short mechanical text",
     "tiers.copilot.light.review_effort": "low",
     "tiers.copilot.mid.effort": "medium",
     "tiers.copilot.mid.exec_effort": "medium",
-    "tiers.copilot.mid.model": [],
+    "tiers.copilot.mid.model": [
+      "auto"
+    ],
     "tiers.copilot.mid.note": "executing a clear plan, small tasks, routine questions and follow-ups, reviews of routine PRs (small or large)",
     "tiers.copilot.mid.review_effort": "medium",
     "tiers.copilot.strong.effort": "high",
     "tiers.copilot.strong.exec_effort": "high",
-    "tiers.copilot.strong.model": [],
+    "tiers.copilot.strong.model": [
+      "auto"
+    ],
     "tiers.copilot.strong.note": "planning, unclear or risky work (money, data that matters, secrets or the machine exposed to others, a deploy: not concurrency, local permission logic, protocol changes or the daemon's own internals), a bug of unknown cause, reviews of risky PRs",
     "tiers.copilot.strong.review_effort": "high",
     "tiers.cursor.light.effort": "low",

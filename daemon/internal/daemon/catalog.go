@@ -525,9 +525,11 @@ func (d *Daemon) routeFor(ctx context.Context, r store.Reader, job routing.Job, 
 
 // catalogReviewChain is the computed reviewer entries (`kind:model`) for a review level: the ranked
 // catalog candidates for review at that level, other family than the author first when one is named.
-func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily string) []string {
+// repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code from the
+// free models in a computed chain exactly as in a pinned one.
+func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily, repo string) []string {
 	job := routing.Job{Kind: routing.Review, Level: level, Strength: strength, AuthorFamily: authorFamily}
-	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", "")
+	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", repo)
 	var out []string
 	for _, c := range ranked {
 		out = append(out, routePickName(c.CLI, c.ID))
@@ -541,7 +543,7 @@ func (d *Daemon) kindForModel(ctx context.Context, r store.Reader, model string)
 	seen := map[string]bool{}
 	var clis []string
 	add := func(k string) {
-		if !seen[k] {
+		if !seen[k] && d.installed(k) {
 			seen[k] = true
 			clis = append(clis, k)
 		}
@@ -556,6 +558,14 @@ func (d *Daemon) kindForModel(ctx context.Context, r store.Reader, model string)
 	if costs, known := d.openCodeCosts(); known {
 		if _, ok := costs[model]; ok {
 			add(opencode.Kind)
+		}
+	}
+	// agy's live listing names families the catalog may lag; an uninstalled agy names nothing.
+	if d.installed("agy") {
+		for _, fam := range d.listedFamilies(ctx, false)["agy"] {
+			if fam == model {
+				add("agy")
+			}
 		}
 	}
 	if len(clis) == 1 {

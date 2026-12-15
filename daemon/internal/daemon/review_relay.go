@@ -203,7 +203,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef)
-	slot, err := d.relaySlot(r, relayKey, job.step)
+	slot, err := d.relaySlot(r, relayKey, job.step, top)
 	if err != nil {
 		return nil, err
 	}
@@ -320,14 +320,15 @@ func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Act
 }
 
 // relaySlot is the entries of step n's slot of the relay setting `key` (the last slot serves a step beyond the list).
-func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, error) {
+// repo is the PR's repo top, for a computed slot's `repos.no_free_models` rule.
+func (d *Daemon) relaySlot(r store.Reader, key string, step int, repo string) ([]string, error) {
 	v, err := d.Setting(r, key)
 	if err != nil {
 		return nil, err
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		out := d.catalogReviewChain(r, routing.Strong, true, "")
+		out := d.catalogReviewChain(r, routing.Strong, true, "", repo)
 		if len(out) == 0 {
 			return nil, invalid("%s has no slot and no catalog reviewer can run now", key)
 		}

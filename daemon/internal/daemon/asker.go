@@ -44,6 +44,9 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		job = routing.Job{Kind: routing.Research, Level: routing.Mid}
 		askJob = "research"
 	}
+	// Every asker role takes the `models.efforts` research job for its effort and skip test (the
+	// pre-catalog semantics, kept): a lookup's kind-off job above is askJob, its effort-map job is this.
+	effortJob := "research"
 	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
 	var pinKinds []string
 	if only == "" {
@@ -59,7 +62,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			why = append(why, k+": "+reason)
 			return "", "", "", false
 		}
-		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), "research"); !ok {
+		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), effortJob); !ok {
 			if note == "" {
 				note = "not available"
 			}
@@ -75,12 +78,12 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 				e = "medium"
 			}
 		}
-		if d.skipForJob(r, k, m, "research") {
-			why = append(why, k+": `models.efforts` passes "+m+" over for research")
+		if d.skipForJob(r, k, m, effortJob) {
+			why = append(why, k+": `models.efforts` passes "+m+" over for "+effortJob)
 			return "", "", "", false
 		}
 		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
-			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, "research", effort, e, cellEffort)
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return on.Model, eff2, on.Account, true
 			} else {
@@ -92,10 +95,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	}
 	if only != "" || len(pinKinds) == 0 {
 		for _, c := range ranked {
-			if len(pinKinds) > 0 && !listContains(pinKinds, c.CLI) {
-				continue
-			}
-			if d.kindOffFor(r, c.CLI, askJob) && only == "" && len(pinKinds) == 0 {
+			if d.kindOffFor(r, c.CLI, askJob) && only == "" {
 				// A CLI turned off for this job is skipped for a default pick (never lock out:
 				// if every candidate is off, the walk below still runs it).
 				continue
@@ -130,7 +130,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		d.warmOpenCodeModels(ctx, k)
 		freeOff := d.freeOffFor(r, k, repo)
-		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, "research"); !ok {
+		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, effortJob); !ok {
 			if note == "" {
 				note = "not available"
 			}
@@ -162,7 +162,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		var kept []string
 		for _, m := range models {
-			if !d.skipForJob(r, k, m, "research") {
+			if !d.skipForJob(r, k, m, effortJob) {
 				kept = append(kept, m)
 			}
 		}
@@ -176,7 +176,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		var rerr error
 		for _, on := range cands {
-			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, "research", effort, e, efforts[on.Model])
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model])
 			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return k, on.Model, eff2, note2, on.Account, nil
 			}

@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -178,6 +179,14 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 	}
 	if reason := d.cliSkipReason(rt.Kind); reason != "" {
 		return reviewerPick{}, rt.Kind + " is " + reason
+	}
+	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
+		// No explicit model: the profile's base tier, computed from the catalog (or its pin).
+		chain, _, _, err := d.tierChainFor(r, rt.Kind, rt.Tier, routing.Review)
+		if err != nil {
+			return reviewerPick{}, err.Error()
+		}
+		rt.Chain = chain
 	}
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"

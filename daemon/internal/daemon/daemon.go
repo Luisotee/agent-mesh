@@ -203,15 +203,16 @@ type Daemon struct {
 	feedFollow    bool
 	feedLoaded    bool
 
-	setupMu      sync.Mutex // StartSetup, so two callers make one setup run
-	streamsMu    sync.Mutex
-	streams      map[string]map[uint64]context.CancelFunc
-	nextStream   uint64
-	bgWG         sync.WaitGroup
-	sizeEst      sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titled       sync.Map      // run id -> true: a run an AI title was tried for in this process
-	archiveTold  sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
-	archiveRetry sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
+	setupMu       sync.Mutex // StartSetup, so two callers make one setup run
+	streamsMu     sync.Mutex
+	streams       map[string]map[uint64]context.CancelFunc
+	nextStream    uint64
+	bgWG          sync.WaitGroup
+	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
+	titled        sync.Map      // run id -> true: a run an AI title was tried for in this process
+	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
+	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
 
 	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)
 	outboxWake     chan struct{}  // a message to a paired host is queued or a host answered: replay now (outbox.go)

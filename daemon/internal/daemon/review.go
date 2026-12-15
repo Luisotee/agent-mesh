@@ -376,12 +376,14 @@ func (d *Daemon) copilotAvailable(r store.Reader, tier string) (bool, string) {
 		return false, ""
 	}
 	if tier != "" {
-		rt, err := d.resolveRoute(r, copilot.Kind, tier)
+		// The same resolution the pick uses (tierChainFor): a pin, else the catalog — so a
+		// cleared Copilot pin with no catalog route reads unavailable here, not available.
+		chain, _, _, err := d.tierChainFor(r, copilot.Kind, tier, routing.Review)
 		if err != nil {
-			return false, fmt.Sprintf("copilot has no %s tier", tier)
+			return false, err.Error()
 		}
-		kept, refused := d.filterChain(r, copilot.Kind, d.expandChain(copilot.Kind, rt.Chain))
-		if len(rt.Chain) > 0 && len(kept) == 0 && len(refused) > 0 {
+		kept, refused := d.filterChain(r, copilot.Kind, d.expandChain(copilot.Kind, chain))
+		if len(chain) > 0 && len(kept) == 0 && len(refused) > 0 {
 			return false, fmt.Sprintf("every model of the copilot %s tier is refused by `models.avoid`/`models.training`: %s", tier, strings.Join(refused, "; "))
 		}
 	}
@@ -585,7 +587,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		slots, _ := v.([]any)
 		if len(slots) == 0 {
 			lvl := levelOfTier(tier)
-			chain := d.catalogReviewChain(r, lvl, lvl == routing.Strong, "")
+			chain := d.catalogReviewChain(r, lvl, lvl == routing.Strong, "", top)
 			if len(chain) > 0 {
 				var anys []any
 				for _, e := range chain {

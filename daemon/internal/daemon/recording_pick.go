@@ -333,7 +333,7 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 }
 
 // recordingKindOrder is the order a recording derives its CLIs from: `roles.asker.kinds`, the chain the user already
-// edits and the setup agent fits to their plans, shaped by budget mode like any default pick (`budgetKinds`). repo is
+// edits and the setup agent fits to their plans (an empty list is computed from the catalog). repo is
 // the place's folder (empty for the pick itself, a group or scratch, which reads as host mode). When none of the
 // listed CLIs is usable, the other installed CLIs follow in setup order, as in askerChoiceInNote, so a host is never
 // locked out because the maintainers' chain names only CLIs it lacks.
