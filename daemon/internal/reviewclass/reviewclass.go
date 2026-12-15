@@ -7,6 +7,7 @@ package reviewclass
 import (
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -27,8 +28,8 @@ type Rule struct {
 	RemovedOnly bool   `json:"removed_only,omitempty"`
 }
 
-// Force pins a class to paths whatever else matches (review.class.paths): a forced path is never
-// trivial, and a forced standard path is not escalated by a glob-only rule on that path alone.
+// Force pins a class to paths (`review.class.paths`): a forced security or risky path adds that
+// class; a forced standard path is never trivial; a forced trivial path counts as trivial-matching.
 type Force struct {
 	Glob  string `json:"glob"`
 	Class string `json:"class"`
@@ -126,6 +127,9 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 					}
 					for _, l := range src {
 						if rx.MatchString(l) {
+							if ru.Glob == "" {
+								return "a line matches " + describe(ru), true
+							}
 							return p + " matches " + describe(ru), true
 						}
 					}
@@ -145,11 +149,36 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 		res.Classes = append(res.Classes, Risky)
 		whys = append(whys, "risky: "+why)
 	}
+	// A pin to security or risky adds that class (stacking with the triggers); a pin to standard or
+	// risky or security takes its path out of trivial, and a pin to trivial makes its path count as
+	// trivial-matching. Sorted paths keep the why in path order.
+	forcedPaths := make([]string, 0, len(forced))
+	for p := range forced {
+		forcedPaths = append(forcedPaths, p)
+	}
+	sort.Strings(forcedPaths)
+	for _, p := range forcedPaths {
+		switch forced[p] {
+		case Security:
+			if !res.Has(Security) {
+				res.Classes = append(res.Classes, Security)
+			}
+			whys = append(whys, "security: "+p+" is forced security by review.class.paths")
+		case Risky:
+			if !res.Has(Risky) {
+				res.Classes = append(res.Classes, Risky)
+			}
+			whys = append(whys, "risky: "+p+" is forced risky by review.class.paths")
+		}
+	}
 	trivial := len(in.Paths) > 0
 	for _, p := range in.Paths {
-		if _, f := forced[p]; f {
-			trivial = false
-			break
+		if f, ok := forced[p]; ok {
+			if f != Trivial {
+				trivial = false
+				break
+			}
+			continue
 		}
 		if !matchAny(trivialGlobs, p) {
 			trivial = false
@@ -171,6 +200,14 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 			whys = append(whys, "no trivial, security or risky trigger matched")
 		}
 	}
+	// Classes read strongest first, whatever order the triggers and pins found them in.
+	var ordered []string
+	for _, c := range []string{Security, Risky, Trivial, Standard} {
+		if res.Has(c) {
+			ordered = append(ordered, c)
+		}
+	}
+	res.Classes = ordered
 	switch {
 	case res.Has(Security):
 		res.Class = Security
