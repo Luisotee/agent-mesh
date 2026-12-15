@@ -103,8 +103,9 @@ type Candidate struct {
 // Rank orders cands for job: the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
 // then the remaining candidates as fallbacks, each group stable-sorted by other-family, pool (surplus,
-// free-first free, normal, tight), the band preference, routing order, and prefer last. Unsuitable
-// candidates never rank. Prefer sits last so the approved defaults' rows hold: a preferred family never
+// free-first free, normal, tight), the band preference, routing order, and prefer last. An unsuitable
+// candidate ranks only when nothing better is on the host, and then with a note. Prefer sits last so
+// the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
 func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	if len(cands) == 0 {
