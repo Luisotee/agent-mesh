@@ -1388,9 +1388,9 @@ export type SpawnAgentRequest = Message<"agentmesh.v1.SpawnAgentRequest"> & {
   group: string;
 
   /**
-   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-   * compatibility. A root may still force a pass with `mesh ask --review <PR> --security`.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    *
    * @generated from field: bool security = 23;
    */
@@ -4577,8 +4577,8 @@ export type ApproveAgentRequest = Message<"agentmesh.v1.ApproveAgentRequest"> & 
   profile: string;
 
   /**
-   * Ignored: see SpawnAgentRequest.security. The daemon classes each PR head from its diff, so this
-   * does nothing; `--security` at approve is ignored (recorded as a decision), never refused.
+   * See SpawnAgentRequest.security: a root's or the user's `--security` at approve is stored on the
+   * worker as an extra force on top of the diff class; a worker's own is ignored (recorded as a decision).
    *
    * @generated from field: bool security = 12;
    */
