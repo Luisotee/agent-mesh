@@ -204,7 +204,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// session is OpenCode's own (`opencode.lean`): the user's global config is kept out of the launch (its MCP
 		// servers and skills cost ~75.9k of a ~89.7k-token first call, measured 2026-11-30), and the tools and skills
 		// below are cut.
-		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env, false)
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +245,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// `[mcp_servers.*]` in `.codex/config.toml`, or `.cursor/mcp.json` by the respective adapter). `inherit`
 		// writes no file so the CLI reads only its own global/repo configs. None of them has a strict-config
 		// or config-dir isolation to cut global servers, so lean tool/skill cuts stay Claude/OpenCode-only.
-		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env, false)
 		if err != nil {
 			return nil, err
 		}
@@ -258,7 +258,10 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		// A non-lean Claude launch still carries a `--mcp browse` server: its adapter has no added-servers path,
 		// so the synthetic entry rides an MCP file holding everything the launch loads anyway.
 		if a.Kind == claude.Kind && browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
-			path, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+			// forceAll: this launch is not lean, so its file must hold every known server (a policy file
+			// would silently cut the user-scope servers a non-lean launch loads); with no resolvable
+			// browse binary the file is "" and the launch loads its config as before.
+			path, err := d.writeMCPFile(d.store.Read(ctx), a, env, true)
 			if err != nil {
 				return nil, err
 			}
@@ -295,7 +298,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		HideClaudeaiSkills:    keepSkills != true && !slices.Contains(a.AddedTools, claude.ClaudeAISkills),
 		DisablePromptSnapshot: a.ToolsAdded,
 	}
-	path, err := d.writeMCPFile(r, a, env)
+	path, err := d.writeMCPFile(r, a, env, false)
 	if err != nil {
 		return nil, err
 	}
@@ -325,15 +328,17 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 // everything the user's config has (`claude.mcp` `inherit`, or `mcp_all`), where no file is needed. One exception:
 // a Claude `--mcp browse` launch always gets a file, holding every server it would load anyway plus the synthetic
 // `browse` entry, because Claude's adapter has no added-servers path. Other kinds take `browse` through
-// `added_mcp_servers` only, so the name is filtered out of their file list here.
-func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string) (string, error) {
+// `added_mcp_servers` only, so when the synthetic entry resolves the name is filtered out of their file list
+// here (only Claude's file merges it). forceAll makes the file hold every known server: a non-lean Claude
+// launch's, which would otherwise be narrowed to the policy file.
+func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string, forceAll bool) (string, error) {
 	mode, err := d.settingString(r, "claude.mcp")
 	if err != nil {
 		return "", err
 	}
-	allKnown := mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors)
+	allKnown := forceAll || mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors)
 	var browse map[string]any
-	if a.Kind == claude.Kind && browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+	if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
 		browse, _ = d.browseEntry(r, env) // a missing binary leaves it out; browserLaunch notes it
 	}
 	if allKnown && browse == nil {
@@ -356,7 +361,12 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 		except = append(except, n)
 		d.log.Info("an exclusive MCP server another agent holds is left out", "agent", a.Name, "server", n, "holder", h.Name)
 	}
-	extra := slices.DeleteFunc(slices.Clone(a.Mcp), func(n string) bool { return n == browserServer })
+	// The synthetic entry, when it resolves, replaces any user entry named `browse`; when it does not, a
+	// user's own `browse` server stays reachable by name.
+	extra := slices.Clone(a.Mcp)
+	if browse != nil {
+		extra = slices.DeleteFunc(extra, func(n string) bool { return n == browserServer })
+	}
 	// A peer asker's repo is a third party's clone: its own settings approve none of its servers.
 	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, a.Peer, mode, keep, extra, except)
 	if err != nil {
@@ -382,7 +392,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 				}
 			}
 		}
-		if browse != nil {
+		if browse != nil && a.Kind == claude.Kind {
 			doc.Servers[browserServer] = browse
 		}
 		cfg, err = json.MarshalIndent(map[string]any{"mcpServers": doc.Servers}, "", " ")
