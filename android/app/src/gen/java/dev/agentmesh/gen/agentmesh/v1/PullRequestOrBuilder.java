@@ -264,4 +264,115 @@ public interface PullRequestOrBuilder extends
    * @return The handLines.
    */
   int getHandLines();
+
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @return A list containing the reviewClasses.
+   */
+  java.util.List<java.lang.String>
+      getReviewClassesList();
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @return The count of reviewClasses.
+   */
+  int getReviewClassesCount();
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param index The index of the element to return.
+   * @return The reviewClasses at the given index.
+   */
+  java.lang.String getReviewClasses(int index);
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param index The index of the element to return.
+   * @return The reviewClasses at the given index.
+   */
+  com.google.protobuf.ByteString
+      getReviewClassesBytes(int index);
+
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @return The reviewClass.
+   */
+  java.lang.String getReviewClass();
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @return The bytes for reviewClass.
+   */
+  com.google.protobuf.ByteString
+      getReviewClassBytes();
+
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @return The reviewClassWhy.
+   */
+  java.lang.String getReviewClassWhy();
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @return The bytes for reviewClassWhy.
+   */
+  com.google.protobuf.ByteString
+      getReviewClassWhyBytes();
+
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @return The reviewClassHead.
+   */
+  java.lang.String getReviewClassHead();
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @return The bytes for reviewClassHead.
+   */
+  com.google.protobuf.ByteString
+      getReviewClassHeadBytes();
+
+  /**
+   * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+   * @return The reviewClassFailed.
+   */
+  boolean getReviewClassFailed();
+
+  /**
+   * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+   * @return The reviewClassLockfile.
+   */
+  boolean getReviewClassLockfile();
 }

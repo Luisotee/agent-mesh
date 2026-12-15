@@ -692,7 +692,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			// Each PR's classification from its diff (reviewclass), read here outside the write:
 			// the outcome lines print it, and a security-classed PR's missing security review is
 			// what secNoUsable then reports on.
-			facts.classByKey = d.classifyWorkerPRs(ctx, rd, self, req.Msg.Body)
+			facts.classByKey = d.classifyWorkerPRs(ctx, rd, self, req.Msg.Body, false)
 			secClassed := false
 			for _, cl := range facts.classByKey {
 				if cl.Has(reviewclass.Security) {

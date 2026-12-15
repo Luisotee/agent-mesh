@@ -19,7 +19,13 @@ import (
 // closed recorded PRs are skipped, and a PR GitHub cannot resolve (or the budget runs out on) gets a
 // Failed result (the outcome stays NEEDS YOU "could not classify" rather than settling unreviewed),
 // never an absent class. A PR just opened may not be recorded yet: the named ones are classed anyway.
-func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1.Agent, body string) map[string]reviewclass.Result {
+//
+// useCache serves a recorded PR's class from the cache on its row (at its recorded head) instead
+// of resolving it on GitHub: read paths only (reviewWord, for the brief and `prs`), so they do not
+// call GitHub per worker. The `done` pre-read passes false: it is the authority that settles, so
+// it re-resolves every head fresh and rewrites the cache — a class cached at a superseded head is
+// never trusted to settle a `done`.
+func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1.Agent, body string, useCache bool) map[string]reviewclass.Result {
 	prs, _ := r.AgentPRs(self.Id)
 	recorded := map[string]*v1.PullRequest{}
 	for _, p := range prs {
@@ -57,6 +63,14 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 		if p := recorded[k]; p != nil && (p.State == "merged" || p.State == "closed") {
 			continue // over: its class is no news, and resolving it would only slow the `done`
 		}
+		if useCache {
+			if p := recorded[k]; p != nil {
+				if res, ok := cachedReviewClass(p); ok {
+					out[k] = res // classed at this head by an earlier pass: no GitHub read needed
+					continue
+				}
+			}
+		}
 		pr, err := d.resolvePR(gctx, self.Repo, u)
 		if err != nil || pr == nil {
 			why := "could not classify"
@@ -69,6 +83,9 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 		res := d.classifyPR(gctx, r, self.Repo, pr)
 		out[prKey(pr.URL)] = res
 		out[k] = res
+		if recorded[k] != nil {
+			d.cacheReviewClass(ctx, self.Id, recorded[k].Url, pr.Head, res)
+		}
 	}
 	if len(out) == 0 {
 		return nil
@@ -76,11 +93,52 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 	return out
 }
 
+// cachedReviewClass is the classification cached on a PR row by an earlier classification pass,
+// trusted only while the row's head is still the head it was computed at.
+func cachedReviewClass(p *v1.PullRequest) (reviewclass.Result, bool) {
+	if p == nil || p.ReviewClassHead == "" || p.Head == "" || p.Head != p.ReviewClassHead {
+		return reviewclass.Result{}, false
+	}
+	return reviewclass.Result{Class: p.ReviewClass, Classes: p.ReviewClasses, Why: p.ReviewClassWhy, Lockfile: p.ReviewClassLockfile}, true
+}
+
+// cacheReviewClass stores a fresh classification on the PR's recorded row, at the head it was
+// computed at, so a later read (the brief, `prs`) does not resolve the PR on GitHub again. It
+// runs in its own write: every caller of classifyWorkerPRs is outside a store write (the `done`
+// pre-read, a read handler). Best effort: a failed cache never fails the classification, and a
+// Failed result is never cached (a transient unreadable diff must not pin NEEDS YOU at this head).
+func (d *Daemon) cacheReviewClass(ctx context.Context, agentID, url, head string, res reviewclass.Result) {
+	if d.store == nil || head == "" || res.Failed {
+		return
+	}
+	_ = d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		prs, err := tx.AgentPRs(agentID)
+		if err != nil {
+			return err
+		}
+		for _, p := range prs {
+			if prKey(p.Url) != prKey(url) {
+				continue
+			}
+			p.ReviewClasses = res.Classes
+			p.ReviewClass = res.Class
+			p.ReviewClassWhy = res.Why
+			p.ReviewClassHead = head
+			p.ReviewClassFailed = false
+			p.ReviewClassLockfile = res.Lockfile
+			p.Head = head // the head GitHub just gave: the row and its cache agree again
+			return tx.PutAgentPR(p)
+		}
+		return nil
+	})
+}
+
 // classifyPR decides a PR head's review class from its diff (reviewclass): the changed paths at the
 // merge base (both sides of a rename, via --name-status -z, which also leaves non-ASCII paths
 // unquoted), and the added/removed lines of the hand-written diff (the same range reviewMaterial
-// hands a reviewer, generated/lock/golden excluded) plus the content of any file added under a
-// generated-code path (hand-written shipped code under a generated name: never trivial, scanned).
+// hands a reviewer, generated/lock/golden excluded) plus the content of every changed file under a
+// generated-code path the gates do not regenerate (scanGeneratedPath: hand-written shipped code
+// under a generated name — never trivial, scanned).
 // The path list is deliberately unfiltered — a path trigger firing on a generated file classes the
 // PR safe-side (an extra review, never a missed one). A diff that cannot be read (no merge base,
 // git failing) is Failed, never a guessed standard: callers fail closed on it (an outcome stays
@@ -100,7 +158,7 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 	if err != nil {
 		return failed(firstLine(err.Error()))
 	}
-	paths, addedGen := nameStatusPaths(namesOut)
+	paths, scannedGen := nameStatusPaths(namesOut)
 	diffOut, err := git(ctx, repo, reviewDiffArgs(rng, "-U0")...)
 	if err != nil {
 		return failed(firstLine(err.Error()))
@@ -135,35 +193,30 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 		}
 	}
 	scanDiff(diffOut)
-	if len(addedGen) > 0 {
-		// A file added under a generated-code path is hand-written shipped code the hand-written
-		// diff above excludes: scan its content too, or a trigger there would never fire.
-		args := []string{"diff", "-U0", rng, "--"}
-		for _, p := range addedGen {
-			args = append(args, ":(literal)"+p)
-		}
-		genOut, err := git(ctx, repo, args...)
+	if len(scannedGen) > 0 {
+		// A changed file under a generated-code path the gates do not regenerate is hand-written
+		// shipped code the hand-written diff above excludes: scan its content too, or a trigger
+		// there would never fire.
+		genOut, err := literalPathDiff(ctx, repo, rng, "-U0", scannedGen)
 		if err != nil {
 			return failed(firstLine(err.Error()))
 		}
 		scanDiff(genOut)
 	}
-	return d.classifyDiff(r, repo, reviewclass.Input{Paths: paths, Added: added, Removed: removed, Truncated: truncated, AddedGenerated: len(addedGen) > 0})
+	return d.classifyDiff(r, repo, reviewclass.Input{Paths: paths, Added: added, Removed: removed, Truncated: truncated, ScannedGenerated: len(scannedGen) > 0})
 }
 
 // nameStatusPaths reads `git diff --name-status -z` output: NUL-separated fields, a status field
 // (a letter, plus a score for a rename/copy) then one path — two for a rename or copy, old and new,
-// both kept so a rename into or out of a trigger path cannot dodge it. It also returns the paths of
-// files added (status A, or a copy's destination) under a generated-code path: those are new
-// hand-written code under a generated name, never trivial, and classifyPR scans their content.
-func nameStatusPaths(out string) (paths, addedGen []string) {
+// both kept so a rename into or out of a trigger path cannot dodge it. It also returns the
+// destination paths the classifier and the reviewer material must scan (scanGeneratedPath): a
+// change under a generated-code path the gates do not regenerate is hand-written shipped code
+// until proven otherwise — never trivial, and its content is scanned and handed to the reviewer.
+func nameStatusPaths(out string) (paths, scannedGen []string) {
 	fields := strings.Split(out, "\x00")
-	added := func(st, p string) {
-		if p == "" {
-			return
-		}
-		if (strings.HasPrefix(st, "A") || strings.HasPrefix(st, "C")) && matchAnyGlob(generatedCodeGlobs, p) {
-			addedGen = append(addedGen, p)
+	scan := func(st, p string) {
+		if scanGeneratedPath(st, p) {
+			scannedGen = append(scannedGen, p)
 		}
 	}
 	for i := 0; i < len(fields); i++ {
@@ -177,19 +230,37 @@ func nameStatusPaths(out string) (paths, addedGen []string) {
 					paths = append(paths, fields[j])
 				}
 			}
-			if strings.HasPrefix(st, "C") && i+2 < len(fields) {
-				added(st, fields[i+2])
+			if i+2 < len(fields) {
+				scan(st, fields[i+2]) // the destination: where the content now lives
 			}
 			i += 2
 			continue
 		}
 		if i+1 < len(fields) && fields[i+1] != "" {
 			paths = append(paths, fields[i+1])
-			added(st, fields[i+1])
+			scan(st, fields[i+1])
 		}
 		i++
 	}
-	return paths, addedGen
+	return paths, scannedGen
+}
+
+// scanGeneratedPath reports whether a changed file's content must be scanned and reviewed even
+// though it sits under a generated-code path: every **/*.gen.go outside the gen folders (no gate
+// regenerates those, whatever the status — added, copied, renamed or merely modified), and a
+// file added, copied or renamed under a gen folder (a plain modification there is a regeneration
+// the gates check, so it stays out).
+func scanGeneratedPath(status, p string) bool {
+	if p == "" {
+		return false
+	}
+	inFolder := matchAnyGlob(generatedFolderGlobs, p)
+	switch {
+	case strings.HasPrefix(status, "A"), strings.HasPrefix(status, "C"), strings.HasPrefix(status, "R"):
+		return inFolder || matchAnyGlob(generatedCodeGlobs, p)
+	default:
+		return !inFolder && matchAnyGlob(generatedCodeGlobs, p)
+	}
 }
 
 // matchAnyGlob reports whether p matches any of globs (reviewclass.Match).

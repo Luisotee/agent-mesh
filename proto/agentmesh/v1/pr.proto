@@ -43,6 +43,18 @@ message PullRequest {
   // lines added plus removed, as of `head`. Both 0 while it has not been measured.
   int32 hand_files = 16;
   int32 hand_lines = 17;
+  // The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+  // `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+  // or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+  // GitHub for every worker. Empty until classed.
+  repeated string review_classes = 18;
+  string review_class = 19;
+  string review_class_why = 20;
+  // The head commit the cached classification was computed at; a read trusts it only while it is
+  // still the row's `head`.
+  string review_class_head = 21;
+  bool review_class_failed = 22;
+  bool review_class_lockfile = 23;
 }
 
 // WorkEvidence is what a worker's branch and worktree show of its work, for a worker with no PR.

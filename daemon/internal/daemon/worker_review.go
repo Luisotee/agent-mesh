@@ -843,7 +843,8 @@ func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) st
 	}
 	// Never "settled" without a class: an outcome computed with no classification read (or one
 	// settled on a round alone) could be a security-classed PR whose requirement went unchecked,
-	// so class the PRs first (the same bounded pass a `done` runs) and judge again.
+	// so class the PRs first (the same bounded pass a `done` runs, usually served from the class
+	// cached on the PR row at its head, with no GitHub read per worker) and judge again.
 	needClass := false
 	for _, o := range outs {
 		if o.noClass {
@@ -852,7 +853,7 @@ func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) st
 		}
 	}
 	if needClass {
-		outs = d.reviewOutcomes(r, a, "", gitFacts{classByKey: d.classifyWorkerPRs(ctx, r, a, "")})
+		outs = d.reviewOutcomes(r, a, "", gitFacts{classByKey: d.classifyWorkerPRs(ctx, r, a, "", true)})
 	}
 	word := "settled"
 	for _, o := range outs {

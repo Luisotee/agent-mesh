@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/pr.proto.
  */
 export const file_agentmesh_v1_pr: GenFile = /*@__PURE__*/
-  fileDesc("ChVhZ2VudG1lc2gvdjEvcHIucHJvdG8SDGFnZW50bWVzaC52MSL0AgoLUHVsbFJlcXVlc3QSEAoIYWdlbnRfaWQYASABKAkSCwoDdXJsGAIgASgJEg4KBm51bWJlchgDIAEoBRINCgVzdGF0ZRgEIAEoCRINCgVkcmFmdBgFIAEoCBIOCgZjaGVja3MYBiABKAkSDgoGc291cmNlGAcgASgJEi4KCmNoZWNrZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0YWxlGAkgASgIEgwKBGhlbGQYCiABKAgSEAoIaGVhZF9yZWYYCyABKAkSMwoPZmVlZGJhY2tfY3Vyc29yGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmYWlsaW5nX2hlYWQYDSABKAkSGAoQZmVlZGJhY2tfcmVzdW1lcxgOIAEoBRIMCgRoZWFkGA8gASgJEhIKCmhhbmRfZmlsZXMYECABKAUSEgoKaGFuZF9saW5lcxgRIAEoBSJ6CgxXb3JrRXZpZGVuY2USDwoHY29tbWl0cxgBIAEoBRITCgtoYXNfY29tbWl0cxgCIAEoCBIOCgZwdXNoZWQYAyABKAgSEgoKaGFzX3B1c2hlZBgEIAEoCBINCgVkaXJ0eRgFIAEoCBIRCgloYXNfZGlydHkYBiABKAgi0gEKEUFnZW50UHVsbFJlcXVlc3RzEhAKCGFnZW50X2lkGAEgASgJEhIKCmFnZW50X25hbWUYAiABKAkSMAoNcHVsbF9yZXF1ZXN0cxgDIAMoCzIZLmFnZW50bWVzaC52MS5QdWxsUmVxdWVzdBIsCghldmlkZW5jZRgEIAEoCzIaLmFnZW50bWVzaC52MS5Xb3JrRXZpZGVuY2USEQoJcmV2aWV3aW5nGAUgAygJEhMKC3JlYWRfZmFpbGVkGAYgASgIEg8KB3Jldmlld3MYByABKAkiSQoXTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg0KBWFnZW50GAIgASgJEg8KB3JlZnJlc2gYAyABKAgiYwoYTGlzdFB1bGxSZXF1ZXN0c1Jlc3BvbnNlEi8KBmFnZW50cxgBIAMoCzIfLmFnZW50bWVzaC52MS5BZ2VudFB1bGxSZXF1ZXN0cxIWCg5naXRodWJfcHJvYmxlbRgCIAEoCSJuChJQdWxsUmVxdWVzdENoYW5nZWQSLwoMcHVsbF9yZXF1ZXN0GAEgASgLMhkuYWdlbnRtZXNoLnYxLlB1bGxSZXF1ZXN0EhIKCmZyb21fc3RhdGUYAiABKAkSEwoLZnJvbV9jaGVja3MYAyABKAliBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChVhZ2VudG1lc2gvdjEvcHIucHJvdG8SDGFnZW50bWVzaC52MSKTBAoLUHVsbFJlcXVlc3QSEAoIYWdlbnRfaWQYASABKAkSCwoDdXJsGAIgASgJEg4KBm51bWJlchgDIAEoBRINCgVzdGF0ZRgEIAEoCRINCgVkcmFmdBgFIAEoCBIOCgZjaGVja3MYBiABKAkSDgoGc291cmNlGAcgASgJEi4KCmNoZWNrZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0YWxlGAkgASgIEgwKBGhlbGQYCiABKAgSEAoIaGVhZF9yZWYYCyABKAkSMwoPZmVlZGJhY2tfY3Vyc29yGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmYWlsaW5nX2hlYWQYDSABKAkSGAoQZmVlZGJhY2tfcmVzdW1lcxgOIAEoBRIMCgRoZWFkGA8gASgJEhIKCmhhbmRfZmlsZXMYECABKAUSEgoKaGFuZF9saW5lcxgRIAEoBRIWCg5yZXZpZXdfY2xhc3NlcxgSIAMoCRIUCgxyZXZpZXdfY2xhc3MYEyABKAkSGAoQcmV2aWV3X2NsYXNzX3doeRgUIAEoCRIZChFyZXZpZXdfY2xhc3NfaGVhZBgVIAEoCRIbChNyZXZpZXdfY2xhc3NfZmFpbGVkGBYgASgIEh0KFXJldmlld19jbGFzc19sb2NrZmlsZRgXIAEoCCJ6CgxXb3JrRXZpZGVuY2USDwoHY29tbWl0cxgBIAEoBRITCgtoYXNfY29tbWl0cxgCIAEoCBIOCgZwdXNoZWQYAyABKAgSEgoKaGFzX3B1c2hlZBgEIAEoCBINCgVkaXJ0eRgFIAEoCBIRCgloYXNfZGlydHkYBiABKAgi0gEKEUFnZW50UHVsbFJlcXVlc3RzEhAKCGFnZW50X2lkGAEgASgJEhIKCmFnZW50X25hbWUYAiABKAkSMAoNcHVsbF9yZXF1ZXN0cxgDIAMoCzIZLmFnZW50bWVzaC52MS5QdWxsUmVxdWVzdBIsCghldmlkZW5jZRgEIAEoCzIaLmFnZW50bWVzaC52MS5Xb3JrRXZpZGVuY2USEQoJcmV2aWV3aW5nGAUgAygJEhMKC3JlYWRfZmFpbGVkGAYgASgIEg8KB3Jldmlld3MYByABKAkiSQoXTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg0KBWFnZW50GAIgASgJEg8KB3JlZnJlc2gYAyABKAgiYwoYTGlzdFB1bGxSZXF1ZXN0c1Jlc3BvbnNlEi8KBmFnZW50cxgBIAMoCzIfLmFnZW50bWVzaC52MS5BZ2VudFB1bGxSZXF1ZXN0cxIWCg5naXRodWJfcHJvYmxlbRgCIAEoCSJuChJQdWxsUmVxdWVzdENoYW5nZWQSLwoMcHVsbF9yZXF1ZXN0GAEgASgLMhkuYWdlbnRtZXNoLnYxLlB1bGxSZXF1ZXN0EhIKCmZyb21fc3RhdGUYAiABKAkSEwoLZnJvbV9jaGVja3MYAyABKAliBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * PullRequest is a pull request an agent owns, as GitHub last said it.
@@ -134,6 +134,44 @@ export type PullRequest = Message<"agentmesh.v1.PullRequest"> & {
    * @generated from field: int32 hand_lines = 17;
    */
   handLines: number;
+
+  /**
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   *
+   * @generated from field: repeated string review_classes = 18;
+   */
+  reviewClasses: string[];
+
+  /**
+   * @generated from field: string review_class = 19;
+   */
+  reviewClass: string;
+
+  /**
+   * @generated from field: string review_class_why = 20;
+   */
+  reviewClassWhy: string;
+
+  /**
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   *
+   * @generated from field: string review_class_head = 21;
+   */
+  reviewClassHead: string;
+
+  /**
+   * @generated from field: bool review_class_failed = 22;
+   */
+  reviewClassFailed: boolean;
+
+  /**
+   * @generated from field: bool review_class_lockfile = 23;
+   */
+  reviewClassLockfile: boolean;
 };
 
 /**

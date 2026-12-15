@@ -27,6 +27,10 @@ public  final class PullRequest extends
     headRef_ = "";
     failingHead_ = "";
     head_ = "";
+    reviewClasses_ = emptyProtobufList();
+    reviewClass_ = "";
+    reviewClassWhy_ = "";
+    reviewClassHead_ = "";
   }
   private int bitField0_;
   public static final int AGENT_ID_FIELD_NUMBER = 1;
@@ -925,6 +929,380 @@ public  final class PullRequest extends
   private void clearHandLines() {
 
     handLines_ = 0;
+  }
+
+  public static final int REVIEW_CLASSES_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> reviewClasses_;
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @return A list containing the reviewClasses.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getReviewClassesList() {
+    return reviewClasses_;
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @return The count of reviewClasses.
+   */
+  @java.lang.Override
+  public int getReviewClassesCount() {
+    return reviewClasses_.size();
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param index The index of the element to return.
+   * @return The reviewClasses at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getReviewClasses(int index) {
+    return reviewClasses_.get(index);
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the reviewClasses at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReviewClassesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        reviewClasses_.get(index));
+  }
+  private void ensureReviewClassesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        reviewClasses_;  if (!tmp.isModifiable()) {
+      reviewClasses_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param index The index to set the value at.
+   * @param value The reviewClasses to set.
+   */
+  private void setReviewClasses(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureReviewClassesIsMutable();
+    reviewClasses_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param value The reviewClasses to add.
+   */
+  private void addReviewClasses(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureReviewClassesIsMutable();
+    reviewClasses_.add(value);
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param values The reviewClasses to add.
+   */
+  private void addAllReviewClasses(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureReviewClassesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, reviewClasses_);
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   */
+  private void clearReviewClasses() {
+    reviewClasses_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+   * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+   * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+   * GitHub for every worker. Empty until classed.
+   * </pre>
+   *
+   * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+   * @param value The bytes of the reviewClasses to add.
+   */
+  private void addReviewClassesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureReviewClassesIsMutable();
+    reviewClasses_.add(value.toStringUtf8());
+  }
+
+  public static final int REVIEW_CLASS_FIELD_NUMBER = 19;
+  private java.lang.String reviewClass_;
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @return The reviewClass.
+   */
+  @java.lang.Override
+  public java.lang.String getReviewClass() {
+    return reviewClass_;
+  }
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @return The bytes for reviewClass.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReviewClassBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(reviewClass_);
+  }
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @param value The reviewClass to set.
+   */
+  private void setReviewClass(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    reviewClass_ = value;
+  }
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   */
+  private void clearReviewClass() {
+
+    reviewClass_ = getDefaultInstance().getReviewClass();
+  }
+  /**
+   * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+   * @param value The bytes for reviewClass to set.
+   */
+  private void setReviewClassBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    reviewClass_ = value.toStringUtf8();
+
+  }
+
+  public static final int REVIEW_CLASS_WHY_FIELD_NUMBER = 20;
+  private java.lang.String reviewClassWhy_;
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @return The reviewClassWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getReviewClassWhy() {
+    return reviewClassWhy_;
+  }
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @return The bytes for reviewClassWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReviewClassWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(reviewClassWhy_);
+  }
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @param value The reviewClassWhy to set.
+   */
+  private void setReviewClassWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    reviewClassWhy_ = value;
+  }
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   */
+  private void clearReviewClassWhy() {
+
+    reviewClassWhy_ = getDefaultInstance().getReviewClassWhy();
+  }
+  /**
+   * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+   * @param value The bytes for reviewClassWhy to set.
+   */
+  private void setReviewClassWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    reviewClassWhy_ = value.toStringUtf8();
+
+  }
+
+  public static final int REVIEW_CLASS_HEAD_FIELD_NUMBER = 21;
+  private java.lang.String reviewClassHead_;
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @return The reviewClassHead.
+   */
+  @java.lang.Override
+  public java.lang.String getReviewClassHead() {
+    return reviewClassHead_;
+  }
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @return The bytes for reviewClassHead.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReviewClassHeadBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(reviewClassHead_);
+  }
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @param value The reviewClassHead to set.
+   */
+  private void setReviewClassHead(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    reviewClassHead_ = value;
+  }
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   */
+  private void clearReviewClassHead() {
+
+    reviewClassHead_ = getDefaultInstance().getReviewClassHead();
+  }
+  /**
+   * <pre>
+   * The head commit the cached classification was computed at; a read trusts it only while it is
+   * still the row's `head`.
+   * </pre>
+   *
+   * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+   * @param value The bytes for reviewClassHead to set.
+   */
+  private void setReviewClassHeadBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    reviewClassHead_ = value.toStringUtf8();
+
+  }
+
+  public static final int REVIEW_CLASS_FAILED_FIELD_NUMBER = 22;
+  private boolean reviewClassFailed_;
+  /**
+   * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+   * @return The reviewClassFailed.
+   */
+  @java.lang.Override
+  public boolean getReviewClassFailed() {
+    return reviewClassFailed_;
+  }
+  /**
+   * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+   * @param value The reviewClassFailed to set.
+   */
+  private void setReviewClassFailed(boolean value) {
+    
+    reviewClassFailed_ = value;
+  }
+  /**
+   * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+   */
+  private void clearReviewClassFailed() {
+
+    reviewClassFailed_ = false;
+  }
+
+  public static final int REVIEW_CLASS_LOCKFILE_FIELD_NUMBER = 23;
+  private boolean reviewClassLockfile_;
+  /**
+   * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+   * @return The reviewClassLockfile.
+   */
+  @java.lang.Override
+  public boolean getReviewClassLockfile() {
+    return reviewClassLockfile_;
+  }
+  /**
+   * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+   * @param value The reviewClassLockfile to set.
+   */
+  private void setReviewClassLockfile(boolean value) {
+    
+    reviewClassLockfile_ = value;
+  }
+  /**
+   * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+   */
+  private void clearReviewClassLockfile() {
+
+    reviewClassLockfile_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.PullRequest parseFrom(
@@ -1965,6 +2343,389 @@ public  final class PullRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @return A list containing the reviewClasses.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getReviewClassesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getReviewClassesList());
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @return The count of reviewClasses.
+     */
+    @java.lang.Override
+    public int getReviewClassesCount() {
+      return instance.getReviewClassesCount();
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param index The index of the element to return.
+     * @return The reviewClasses at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getReviewClasses(int index) {
+      return instance.getReviewClasses(index);
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the reviewClasses at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReviewClassesBytes(int index) {
+      return instance.getReviewClassesBytes(index);
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param index The index to set the value at.
+     * @param value The reviewClasses to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClasses(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setReviewClasses(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param value The reviewClasses to add.
+     * @return This builder for chaining.
+     */
+    public Builder addReviewClasses(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addReviewClasses(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param values The reviewClasses to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllReviewClasses(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllReviewClasses(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClasses() {
+      copyOnWrite();
+      instance.clearReviewClasses();
+      return this;
+    }
+    /**
+     * <pre>
+     * The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+     * `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+     * or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+     * GitHub for every worker. Empty until classed.
+     * </pre>
+     *
+     * <code>repeated string review_classes = 18 [json_name = "reviewClasses"];</code>
+     * @param value The bytes of the reviewClasses to add.
+     * @return This builder for chaining.
+     */
+    public Builder addReviewClassesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addReviewClassesBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+     * @return The reviewClass.
+     */
+    @java.lang.Override
+    public java.lang.String getReviewClass() {
+      return instance.getReviewClass();
+    }
+    /**
+     * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+     * @return The bytes for reviewClass.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReviewClassBytes() {
+      return instance.getReviewClassBytes();
+    }
+    /**
+     * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+     * @param value The reviewClass to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClass(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setReviewClass(value);
+      return this;
+    }
+    /**
+     * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClass() {
+      copyOnWrite();
+      instance.clearReviewClass();
+      return this;
+    }
+    /**
+     * <code>string review_class = 19 [json_name = "reviewClass"];</code>
+     * @param value The bytes for reviewClass to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setReviewClassBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+     * @return The reviewClassWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getReviewClassWhy() {
+      return instance.getReviewClassWhy();
+    }
+    /**
+     * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+     * @return The bytes for reviewClassWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReviewClassWhyBytes() {
+      return instance.getReviewClassWhyBytes();
+    }
+    /**
+     * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+     * @param value The reviewClassWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setReviewClassWhy(value);
+      return this;
+    }
+    /**
+     * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClassWhy() {
+      copyOnWrite();
+      instance.clearReviewClassWhy();
+      return this;
+    }
+    /**
+     * <code>string review_class_why = 20 [json_name = "reviewClassWhy"];</code>
+     * @param value The bytes for reviewClassWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setReviewClassWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The head commit the cached classification was computed at; a read trusts it only while it is
+     * still the row's `head`.
+     * </pre>
+     *
+     * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+     * @return The reviewClassHead.
+     */
+    @java.lang.Override
+    public java.lang.String getReviewClassHead() {
+      return instance.getReviewClassHead();
+    }
+    /**
+     * <pre>
+     * The head commit the cached classification was computed at; a read trusts it only while it is
+     * still the row's `head`.
+     * </pre>
+     *
+     * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+     * @return The bytes for reviewClassHead.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReviewClassHeadBytes() {
+      return instance.getReviewClassHeadBytes();
+    }
+    /**
+     * <pre>
+     * The head commit the cached classification was computed at; a read trusts it only while it is
+     * still the row's `head`.
+     * </pre>
+     *
+     * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+     * @param value The reviewClassHead to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassHead(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setReviewClassHead(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The head commit the cached classification was computed at; a read trusts it only while it is
+     * still the row's `head`.
+     * </pre>
+     *
+     * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClassHead() {
+      copyOnWrite();
+      instance.clearReviewClassHead();
+      return this;
+    }
+    /**
+     * <pre>
+     * The head commit the cached classification was computed at; a read trusts it only while it is
+     * still the row's `head`.
+     * </pre>
+     *
+     * <code>string review_class_head = 21 [json_name = "reviewClassHead"];</code>
+     * @param value The bytes for reviewClassHead to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassHeadBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setReviewClassHeadBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+     * @return The reviewClassFailed.
+     */
+    @java.lang.Override
+    public boolean getReviewClassFailed() {
+      return instance.getReviewClassFailed();
+    }
+    /**
+     * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+     * @param value The reviewClassFailed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassFailed(boolean value) {
+      copyOnWrite();
+      instance.setReviewClassFailed(value);
+      return this;
+    }
+    /**
+     * <code>bool review_class_failed = 22 [json_name = "reviewClassFailed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClassFailed() {
+      copyOnWrite();
+      instance.clearReviewClassFailed();
+      return this;
+    }
+
+    /**
+     * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+     * @return The reviewClassLockfile.
+     */
+    @java.lang.Override
+    public boolean getReviewClassLockfile() {
+      return instance.getReviewClassLockfile();
+    }
+    /**
+     * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+     * @param value The reviewClassLockfile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewClassLockfile(boolean value) {
+      copyOnWrite();
+      instance.setReviewClassLockfile(value);
+      return this;
+    }
+    /**
+     * <code>bool review_class_lockfile = 23 [json_name = "reviewClassLockfile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewClassLockfile() {
+      copyOnWrite();
+      instance.clearReviewClassLockfile();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PullRequest)
   }
   @java.lang.Override
@@ -1999,12 +2760,18 @@ public  final class PullRequest extends
             "head_",
             "handFiles_",
             "handLines_",
+            "reviewClasses_",
+            "reviewClass_",
+            "reviewClassWhy_",
+            "reviewClassHead_",
+            "reviewClassFailed_",
+            "reviewClassLockfile_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0004\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u0208\b\u1009\u0000\t\u0007" +
               "\n\u0007\u000b\u0208\f\u1009\u0001\r\u0208\u000e\u0004\u000f\u0208\u0010\u0004\u0011" +
-              "\u0004";
+              "\u0004\u0012\u021a\u0013\u0208\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

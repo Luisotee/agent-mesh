@@ -745,6 +745,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.PullRequest.head":                         "The PR's head commit as GitHub last said (headRefOid); empty until a read gave it. A worker's `done` compares it with the head its last review round covered (the \"commits after the last reviewed head\" of its outcome line).",
 	"agentmesh.v1.PullRequest.head_ref":                     "The PR's head branch (GitHub's headRefName); empty until a read gave it. A worker's own PR is the one whose head is its branch.",
 	"agentmesh.v1.PullRequest.held":                         "The user holds the merge (HoldPullRequest): a root never merges it until it is released.",
+	"agentmesh.v1.PullRequest.review_class_head":            "The head commit the cached classification was computed at; a read trusts it only while it is still the row's `head`.",
+	"agentmesh.v1.PullRequest.review_classes":               "The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read, or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on GitHub for every worker. Empty until classed.",
 	"agentmesh.v1.PullRequest.source":                       "Where the daemon found it: \"branch\" (`gh pr list --head`) or \"report\" (a link in the agent's `done`).",
 	"agentmesh.v1.PullRequest.stale":                        "The last read failed: state and checks are the last ones seen.",
 	"agentmesh.v1.PullRequest.state":                        "\"open\", \"merged\", \"closed\", or \"unknown\" when GitHub was never read.",

@@ -7,18 +7,23 @@ import (
 	"unicode/utf8"
 )
 
-// generatedCodeGlobs is compiled generated code: what the generators write into the tree. A reviewer
-// need not read a regeneration, but the paths are never trivial (see classifyPR): a hand-written file
-// added under one is ordinary shipped code and is scanned and reviewed like any other.
-var generatedCodeGlobs = []string{
+// generatedFolderGlobs is compiled generated code the gates regenerate and check (the gen
+// folders): a plain modification there is a regeneration a reviewer need not read. generatedCodeGlobs
+// adds **/*.gen.go, which no gate regenerates outside daemon/gen.
+var generatedFolderGlobs = []string{
 	"daemon/gen/**",
 	"desktop/src/gen/**",
 	"android/app/src/gen/**",
-	"**/*.gen.go",
 }
 
+// generatedCodeGlobs is compiled generated code: what the generators write into the tree. A reviewer
+// need not read a regeneration, but the paths are never trivial (see classifyPR): a change the gates
+// do not regenerate (scanGeneratedPath) is ordinary shipped code and is scanned and reviewed as such.
+var generatedCodeGlobs = append(append([]string{}, generatedFolderGlobs...), "**/*.gen.go")
+
 // reviewExcludes is what a reviewer need not read: generated code, lockfiles and golden files, which the gates
-// regenerate or check. A diff of them is large and tells a reviewer nothing it can act on.
+// regenerate or check. A diff of them is large and tells a reviewer nothing it can act on. The files
+// scanGeneratedPath names are the exception: reviewMaterial and classifyPR add their diff back themselves.
 var reviewExcludes = append(append([]string{}, generatedCodeGlobs...),
 	"**/*.golden",
 	"pnpm-lock.yaml",
@@ -37,8 +42,10 @@ const (
 )
 
 // reviewMaterial is the change itself, for a reviewer's task: the title and description, the hand-written files,
-// the stat and a diff, with generated code, lockfiles and golden files left out. last narrows it to the fixes since
-// an earlier review. It is empty when the merge base is unknown: the task then keeps the command that shows it.
+// the stat and a diff, with generated code, lockfiles and golden files left out. A file under a generated-code
+// path that the gates do not regenerate (scanGeneratedPath) is listed with the hand-written files and its diff
+// included: it is shipped code until proven regenerated. last narrows it to the fixes since an earlier review.
+// It is empty when the merge base is unknown: the task then keeps the command that shows it.
 func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, last string) string {
 	base := pr.Base
 	if last != "" && narrowSince(ctx, repo, last, pr.Head) {
@@ -65,6 +72,25 @@ func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, la
 	if err != nil {
 		return ""
 	}
+	nsOut, err := git(ctx, repo, "diff", "--name-status", "-z", "--find-renames", rng, "--", ".")
+	if err != nil {
+		return ""
+	}
+	_, scannedGen := nameStatusPaths(nsOut)
+	if len(scannedGen) > 0 {
+		// The hand-written diff above excludes them: add their diff back, or the reviewer is told
+		// to judge files it cannot see.
+		genDiff, err := literalPathDiff(ctx, repo, rng, "-U2", scannedGen)
+		if err != nil {
+			return ""
+		}
+		if genDiff != "" {
+			if diff != "" {
+				diff += "\n"
+			}
+			diff += genDiff
+		}
+	}
 
 	var b strings.Builder
 	b.WriteString("\n\n## The change\n")
@@ -80,7 +106,18 @@ func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, la
 			b.WriteString("(the PR description is cut here)\n")
 		}
 	}
-	if names := lines(kept); len(names) > 0 {
+	names := lines(kept)
+	seenName := make(map[string]bool, len(names))
+	for _, n := range names {
+		seenName[n] = true
+	}
+	for _, p := range scannedGen { // reviewed like hand-written code, so listed with it
+		if !seenName[p] {
+			seenName[p] = true
+			names = append(names, p)
+		}
+	}
+	if len(names) > 0 {
 		fmt.Fprintf(&b, "\nHand-written files (%d):\n", len(names))
 		for i, n := range names {
 			if i == materialNamesMax {
@@ -90,7 +127,7 @@ func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, la
 			b.WriteString("- " + n + "\n")
 		}
 	}
-	if excluded := missing(lines(full), lines(kept)); len(excluded) > 0 {
+	if excluded := missing(missing(lines(full), lines(kept)), scannedGen); len(excluded) > 0 {
 		shown := excluded
 		more := 0
 		if len(shown) > materialListMax {
@@ -122,6 +159,16 @@ func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, la
 		}
 	}
 	return b.String()
+}
+
+// literalPathDiff is a git diff of rng restricted to paths, each a literal pathspec (a scanned
+// generated file's name is never a pattern): the scanned set's own diff, which the main diff excludes.
+func literalPathDiff(ctx context.Context, repo, rng, flag string, paths []string) (string, error) {
+	args := []string{"diff", flag, rng, "--"}
+	for _, p := range paths {
+		args = append(args, ":(literal)"+p)
+	}
+	return git(ctx, repo, args...)
 }
 
 // reviewDiffArgs is a git diff over rng that skips reviewExcludes: each is a pathspec with . in front, so the

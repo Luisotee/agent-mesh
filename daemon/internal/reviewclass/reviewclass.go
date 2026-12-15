@@ -45,10 +45,11 @@ type Input struct {
 	// Truncated says the line lists were capped and content beyond the cap was not scanned: such a
 	// diff is risky, because a content trigger may have been missed past the cap.
 	Truncated bool
-	// AddedGenerated says a file was added under a generated-code path (a gen folder or a
-	// *.gen.go name): compiled code written by hand could hide there, so the PR is never
-	// trivial whatever the trivial globs say, and the daemon scans the added file's content.
-	AddedGenerated bool
+	// ScannedGenerated says a file changed under a generated-code path the gates do not
+	// regenerate (any **/*.gen.go outside daemon/gen, or a file added/copied/renamed under a
+	// gen folder): compiled code written by hand could hide there, so the PR is never trivial
+	// whatever the trivial globs say, and the daemon scans the file's changed content.
+	ScannedGenerated bool
 }
 
 // Result is the classification of one head: the primary class (security over risky over
@@ -104,9 +105,10 @@ var lockfiles = map[string]bool{
 
 // Classify decides the class of one diff. trivialGlobs name the files a self-review covers
 // (prose, images, golden/lock files); every changed file must match one, no force may pin a
-// file out of it, a lockfile change is never trivial, and a file added under a generated-code
-// path is never trivial. sec and risky rules are the feed's triggers plus the repo's own
-// additions, matched case-insensitively on paths; forces come from review.class.paths.
+// file out of it, a lockfile change is never trivial, and a file changed under a
+// generated-code path the gates do not regenerate is never trivial. sec and risky rules are
+// the feed's triggers plus the repo's own additions, matched case-insensitively on paths;
+// forces come from review.class.paths.
 func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force) Result {
 	var res Result
 	for _, p := range in.Paths {
@@ -210,7 +212,7 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 	}
 	// A lockfile change is never trivial: it is the very change the dependency scanners read, so a
 	// lockfile-only PR still gets an outside review (and its scanners), whatever the trivial globs say.
-	trivial := len(in.Paths) > 0 && !res.Lockfile && !in.AddedGenerated
+	trivial := len(in.Paths) > 0 && !res.Lockfile && !in.ScannedGenerated
 	for _, p := range in.Paths {
 		if f, ok := forced[p]; ok {
 			if f != Trivial {
@@ -230,8 +232,8 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 	}
 	if len(res.Classes) == 0 {
 		res.Classes = append(res.Classes, Standard)
-		if in.AddedGenerated {
-			whys = append(whys, "a file was added under a generated-code path, so the PR is not trivial")
+		if in.ScannedGenerated {
+			whys = append(whys, "a file changed under a generated-code path the gates do not regenerate, so the PR is not trivial")
 		}
 		// A forced path is worth naming: it is why a prose-only diff is not trivial here.
 		if len(forcedPaths) > 0 {
