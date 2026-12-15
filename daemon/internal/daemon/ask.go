@@ -522,7 +522,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			return nil, err
 		}
 		ensureOriginHead(ctx, top, pr)
-	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, true); err != nil {
+	} else if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, true); err != nil {
 		return nil, err
 	}
 	kind, err := d.askKindFor(ctx, r, m.Kind, m.Model)
@@ -656,7 +656,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if err := d.securityCeiling(tx.Reader, actor, pr); err != nil {
 				return err
 			}
-		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size, false, true); err != nil {
+		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, top, m.Size, false, true); err != nil {
 			return err
 		}
 		return tx.PutAsk(ask)
@@ -712,7 +712,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
+	if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
 	// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it (a relay's
@@ -830,7 +830,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	if queue {
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, false)
+			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, false)
 		})
 	}
 	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"classification: " + class.String()}, notes...)}
@@ -839,6 +839,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		out.Notes = append(out.Notes, waitNote)
 	}
 	narrow := narrowSince(ctx, top, since, pr.Head)
+	// fallTaken is shared by every slot's cap fall-through: a replacement family is never another
+	// slot's pick or replacement, and the per-slot tag below keeps each replacement's spawn its own.
+	fallTaken := append([]reviewerPick{}, picks...)
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
 			effort, tier := m.Effort, m.Tier
@@ -857,15 +860,14 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			// spawn refused) gives this slot to the next ranked candidate of another family, in the
 			// same round — never a "No answer" member for a reviewer that was never asked.
 			reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
-			taken := append([]reviewerPick{}, picks...) // every family already in the round stays out
 			for attempt := 0; attempt < 4; attempt++ {
-				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, taken...)
+				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, fallTaken...)
 				if aerr != nil || len(alts) == 0 {
 					break
 				}
 				alt := alts[0]
-				taken = append(taken, alt)
-				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d", alt.Kind, attempt+1)))
+				fallTaken = append(fallTaken, alt)
+				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d-%d", alt.Kind, i, attempt+1)))
 				if aa != nil {
 					return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the next ranked candidate took the slot)")
 				}
@@ -897,7 +899,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 					return err
 				}
 			}
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false)
+			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false)
 		})
 }
 

@@ -959,10 +959,14 @@ func escalationsOf(asks []*v1.Ask) (security, risky bool) {
 	return security, risky
 }
 
-// roundHadBlocking reports whether any answered member reported a blocking finding.
+// blockingRE is a finding marked blocking the way the task asks (`**blocking**`, `blocking:` or a
+// list item starting "blocking"), not the word in passing ("non-blocking", "no blocking findings").
+var blockingRE = regexp.MustCompile(`(?mi)(?:\*\*blocking\*\*|^\s*(?:[-*•]\s*)?(?:\*\*)?blocking\s*[:—-]|^\s*(?:[-*•]\s*)blocking\b)`)
+
+// roundHadBlocking reports whether any answered member marked a finding blocking.
 func roundHadBlocking(a *v1.Ask) bool {
 	for _, m := range a.Members {
-		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED && strings.Contains(strings.ToLower(m.Text), "blocking") {
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED && blockingRE.MatchString(m.Text) {
 			return true
 		}
 	}

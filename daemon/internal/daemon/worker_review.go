@@ -415,7 +415,7 @@ func openRound(r store.Reader, pr, except string) (*v1.Ask, error) {
 // root may still run one. A round is also refused while another of the PR is open, or two asked together would
 // both pass the count of the finished ones. A relay step skips the count (relay). A single reviewer (single) of a head
 // that already has one of the worker's joins that sequence of models, one round, up to `modelSequenceMax`.
-func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, size string, relay, single bool) error {
+func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, repo, size string, relay, single bool) error {
 	if d.selfWorker(r, actor) == nil {
 		return nil
 	}
@@ -436,7 +436,7 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 	if relay {
 		return nil // a relay step is no round: the mode's `risky_steps` bounds the relay (relayStep counts by RelayStep)
 	}
-	max := d.reviewCeiling(r, actor.RunId, "", size)
+	max := d.reviewCeiling(r, actor.RunId, repo, size)
 	used, err := workerRoundsUsed(r, actor.Id, pr.URL, "")
 	if err != nil {
 		return err
@@ -460,7 +460,7 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 		// The mode's fix-check: one extra round that reads only the fix commits, after a round that
 		// found blocking issues and a head that moved fixing them. Not a fresh round of the whole PR:
 		// reviewRoundOf sets `since` to that round's head, so the material is the fixes only.
-		if used == max && d.modeFixCheck(r, actor.RunId, "") && d.lastRoundHadBlocking(r, actor.Id, pr) {
+		if used == max && d.modeFixCheck(r, actor.RunId, repo) && d.lastRoundHadBlocking(r, actor.Id, pr) {
 			return nil
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(

@@ -188,6 +188,11 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	stepCount := d.modeRiskySteps(r, actor.RunId, top)
+	for _, a := range steps { // a relay started under a wider mode keeps its count (as relayHint reads it)
+		if int(a.RelayStep) > stepCount {
+			stepCount = int(a.RelayStep)
+		}
+	}
 	if n >= stepCount {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"the relay is complete (%d steps): check the author's fix commits yourself (`git diff %s..<new head>`); no further review unless the user asks",
@@ -318,7 +323,7 @@ func (d *Daemon) queueRelayStep(ctx context.Context, actor *v1.Actor, m *v1.AskR
 		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now), Deadline: timestamppb.New(until),
 		RelayStep: int32(job.step), RelayOf: job.of}
 	return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
-		return d.workerCeiling(r, actor, m.Meta, pr, cm.Size, true, false)
+		return d.workerCeiling(r, actor, m.Meta, pr, top, cm.Size, true, false)
 	})
 }
 
