@@ -341,7 +341,10 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 	if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
 		browse, _ = d.browseEntry(r, env) // a missing binary leaves it out; browserLaunch notes it
 	}
-	if allKnown && browse == nil {
+	// Only Claude's file can carry the synthetic entry (it has no added-servers path); for every other
+	// kind an all-known launch loads its own config, so a resolvable browse must not force a file holding
+	// the user's Claude config onto it.
+	if allKnown && (browse == nil || a.Kind != claude.Kind) {
 		return "", nil
 	}
 	keep, err := d.settingStrings(r, "claude.mcp_keep")
@@ -375,7 +378,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 	if len(missing) > 0 {
 		d.log.Warn("MCP servers the user's Claude config doesn't define are left out", "agent", a.Name, "servers", missing)
 	}
-	if allKnown || browse != nil {
+	if a.Kind == claude.Kind && (allKnown || browse != nil) {
 		var doc struct {
 			Servers map[string]any `json:"mcpServers"`
 		}
