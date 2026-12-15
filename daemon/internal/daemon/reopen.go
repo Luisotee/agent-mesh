@@ -808,11 +808,8 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
-	if m.Security {
-		if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
-			return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", a.Role)
-		}
-	}
+	// `--security` at approve marks nothing any more: the daemon classes each PR head from its diff
+	// (reviewclass), so it is ignored below (the approve answer says so); it is not refused.
 	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
@@ -1008,7 +1005,10 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			a.ReviewRisk = strings.TrimSpace(m.Risk)
 		}
 		if m.Security {
-			a.Security = true
+			// No note field on this answer: the ignore is recorded as a decision on the run.
+			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{Decision: &v1.RunDecision{By: tx.Actor, Text: "--security is ignored: the daemon classes each PR head from its diff, so no marking is needed"}}}}); err != nil {
+				return err
+			}
 		}
 		out.Agent = a
 		return tx.PutAgent(a)

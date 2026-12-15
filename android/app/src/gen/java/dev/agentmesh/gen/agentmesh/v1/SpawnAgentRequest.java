@@ -1590,9 +1590,9 @@ public  final class SpawnAgentRequest extends
   private boolean security_;
   /**
    * <pre>
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-   * until that is judged. A worker only.
+   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -1604,9 +1604,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-   * until that is judged. A worker only.
+   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -1618,9 +1618,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-   * until that is judged. A worker only.
+   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -3842,9 +3842,9 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-     * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-     * until that is judged. A worker only.
+     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>
@@ -3856,9 +3856,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-     * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-     * until that is judged. A worker only.
+     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>
@@ -3872,9 +3872,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-     * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-     * until that is judged. A worker only.
+     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
+     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
+     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>

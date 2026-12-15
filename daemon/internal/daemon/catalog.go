@@ -16,6 +16,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
+// nearReservePct is how many points under a window's reserve line count as near it (a tight pool).
+const nearReservePct = 10.0
+
 // catalogKindJobs maps a catalog kind to the plan-job a CLI must allow for a default pick of it.
 var catalogKindJobs = map[routing.Kind]string{
 	routing.Lead:       "plan",
@@ -218,7 +221,7 @@ func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model stri
 	windows := d.poolWindows(ctx, r, kind, model)
 	now := d.now()
 	for _, w := range windows {
-		if !lim.off() && w.used >= lim.stopLine(w.weekly)-securityNearReservePct {
+		if !lim.off() && w.used >= lim.stopLine(w.weekly)-nearReservePct {
 			return routing.Tight
 		}
 		if _, pace := paceOf(w.used, w.resets, w.window, now); pace != "" {

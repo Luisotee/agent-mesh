@@ -8,8 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -70,11 +69,13 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 	return rounds, sec
 }
 
-// securityRequired reports whether the PR of a worker must have a security review before it is settled: the root
-// marked the worker security-sensitive (`--security` at spawn or approve) in a repo the security review is on
-// for, or a security review of it exists (someone judged it to need one).
-func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask) bool {
-	return len(sec) > 0 || self.Security && d.securityEnabled(r, self.Repo)
+// securityRequired reports whether the PR of a worker must have a security review before it is settled: the
+// daemon classed its diff security (reviewclass) in a repo the security review is on for, or a security review
+// of it exists (someone judged it to need one). A worker's old `--security` marking counts for nothing: the
+// diff decides. hasClass is false on a read path that could not classify (the brief's word), where only an
+// existing security review makes one required.
+func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
+	return len(sec) > 0 || hasClass && self != nil && class.Has(reviewclass.Security) && d.securityEnabled(r, self.Repo)
 }
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
@@ -84,7 +85,7 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noUsabl
 		if required && noUsableReviewer {
 			why = append(why, "security review not run: no usable reviewer on this host (the PR's own review went on without it)")
 		} else if required {
-			why = append(why, fmt.Sprintf("it is security-sensitive and has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
+			why = append(why, fmt.Sprintf("the daemon classes it security and it has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
 		}
 		return why, ""
 	}
@@ -134,23 +135,17 @@ func securityReported(r store.Reader, a *v1.Ask) bool {
 	return false
 }
 
-// The security chain's scoring (`review.security.chain`): strength class times quota headroom, in one place.
-const (
-	securityStrengthStrong = 3
-	securityStrengthMid    = 2
-	securityStrengthLight  = 1
-	// A bare kind entry takes its strong class.
-	securityStrengthBare = securityStrengthStrong
+// computedSecurityChain is the computed security ordering when no chain/setting is pinned: the catalog's
+// (review, strong, strength) ranking for the repo. It is the one shared ordering for the security pass and
+// for `review.relay.security`'s computed slot — and it never reorders by price: a free model is a full
+// agent here, so no entry is demoted for being free (the old paid-first partition is gone).
+func (d *Daemon) computedSecurityChain(r store.Reader, repo string) []string {
+	return d.catalogReviewChain(r, routing.Strong, true, "", repo)
+}
 
-	securityHeadroomFull    = 1.0
-	securityHeadroomNear    = 0.4
-	securityHeadroomBlocked = 0.0
-	// securityNearReservePct is how many points under a window's reserve line count as near it.
-	securityNearReservePct = 10.0
-)
-
-// securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way).
-// repo is the PR's repo top, for a computed chain's `repos.no_free_models` rule.
+// securityChain is the one slot of `review.security.chain` (a flat list of entries is read the same way),
+// or the computed ordering when none is pinned. repo is the PR's repo top, for a computed chain's
+// `repos.no_free_models` rule.
 func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	v, err := d.Setting(r, "review.security.chain")
 	if err != nil {
@@ -158,20 +153,7 @@ func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		chain := d.catalogReviewChain(r, routing.Strong, true, "", repo)
-		// A security reviewer is the strongest fitting model, not the cheapest: routing.free_first
-		// lists review, so a computed chain can rank a free model first. Keep free entries in the
-		// chain as fallbacks (never lock a host out), but behind every paid one.
-		var paid, free []string
-		for _, e := range chain {
-			k, m := splitSlot(e)
-			if d.planFree(k, m) {
-				free = append(free, e)
-			} else {
-				paid = append(paid, e)
-			}
-		}
-		return append(paid, free...)
+		return d.computedSecurityChain(r, repo)
 	}
 	if sl, ok := slots[0].([]any); ok {
 		var out []string
@@ -191,114 +173,11 @@ func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	return out
 }
 
-func sameTierModel(a, b string) bool {
-	return a == b || strings.HasSuffix(a, "/"+b) || strings.HasSuffix(b, "/"+a)
-}
-
-// securityStrength is an entry's strength class: tier membership in the feed's tier chains (strong 3, mid 2,
-// light 1), or, for a bare kind with no model to tell, its tier's class (a bare kind: its strong class).
-func (d *Daemon) securityStrength(r store.Reader, kind, model, tier string) int {
-	if model != "" {
-		for _, tc := range []struct {
-			name  string
-			score int
-		}{{"strong", securityStrengthStrong}, {"mid", securityStrengthMid}, {"light", securityStrengthLight}} {
-			chain, _, err := d.tierChain(r, kind, tc.name)
-			if err != nil {
-				continue
-			}
-			for _, m := range chain {
-				if sameTierModel(m, model) {
-					return tc.score
-				}
-			}
-		}
-		return securityStrengthLight
-	}
-	switch tier {
-	case "strong", "top":
-		return securityStrengthBare
-	case "mid":
-		return securityStrengthMid
-	default:
-		return securityStrengthLight
-	}
-}
-
-// securityNearReserve reports whether a window the model draws on is within securityNearReservePct points of
-// its reserve line, on the readings the reserve check already uses.
-func (d *Daemon) securityNearReserve(ctx context.Context, r store.Reader, kind, model string) bool {
-	limKind := kind
-	if goModel(kind, model) {
-		limKind = "opencode"
-	}
-	lim := d.reserveLimits(r, limKind)
-	if lim.off() {
-		return false
-	}
-	near := func(used float64, weekly bool) bool {
-		return used >= lim.stopLine(weekly)-securityNearReservePct
-	}
-	switch {
-	case goModel(kind, model):
-		meter, _ := d.goUsage(ctx, goHoldAccount(kind, ""), false, false)
-		for _, w := range meter.Windows {
-			if near(w.Percent, w.Key != "rolling") {
-				return true
-			}
-		}
-	case kind == "claude":
-		snap := d.claudeUsage(ctx, "", false, false)
-		if snap == nil {
-			return false
-		}
-		now := d.now()
-		for key, w := range snap.Windows {
-			if claudeWindowApplies(key, model) && !claudeWindowStale(w, now) && near(w.Used, key != "five_hour") {
-				return true
-			}
-		}
-	case kind == codex.Kind:
-		if r := d.codexRateLimitsCached(""); r != nil {
-			now := d.now()
-			for _, w := range r.windows {
-				if !codexWindowStale(w.resets, now) && near(w.used, w.weekly) {
-					return true
-				}
-			}
-		}
-	case kind == "agy":
-		rows, _ := d.cachedAgyUsageRows("", d.now())
-		// Only the entry's own model rows count, as in agyModelAtReserveCached: another model's near-reserve
-		// row must not drop this entry's headroom.
-		id, disp := d.resolveAgyModelDisplay(ctx, model, "", false)
-		lim = lim.forModel(id, disp)
-		for _, row := range agy.ModelRows(id, disp, rows) {
-			if near(100-float64(row.Left), row.Weekly()) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// securityHeadroom is an entry's quota headroom: 0 when ReserveGuard refuses it (at a limit or its reserve,
-// held pools included via the pick checks), 0.4 near a reserve, 1 otherwise.
-func (d *Daemon) securityHeadroom(ctx context.Context, r store.Reader, runID, kind, model string) float64 {
-	if err := d.ReserveGuard(ctx, r, runID, kind, "", model, "", "the security review", true); err != nil {
-		return securityHeadroomBlocked
-	}
-	if d.securityNearReserve(ctx, r, kind, model) {
-		return securityHeadroomNear
-	}
-	return securityHeadroomFull
-}
-
-// pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: mode shaping
-// and `authorLast` first, then each usable entry scored strength times
-// headroom, ties by chain order. Entries that cannot run now are passed by with their reason in notes,
-// never held; a CLI off for reviews by default is used only when nothing else is usable (never lock the
-// host out). ok is false with every entry's reason in notes when none is usable.
+// pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: `authorLast`
+// first, then the first entry that can run now — the chain (or the computed catalog ordering) is the rank;
+// there is no strength-times-headroom scoring any more. Entries that cannot run now are passed by with
+// their reason in notes, never held; a CLI off for reviews by default is used only when nothing else is
+// usable (never lock the host out). ok is false with every entry's reason in notes when none is usable.
 func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor) (reviewerPick, []string, bool) {
 	chain := d.securityChain(r, top)
 	if len(chain) == 0 {
@@ -343,8 +222,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		return p, ""
 	}
 	var notes []string
-	var best, offBest reviewerPick
-	bestScore, offBestScore := -1.0, -1.0
+	var fallback reviewerPick // the first usable entry a CLI turned off for reviews: asked only if nothing else is
 	for _, e := range chain {
 		p, why := resolveEntry(e)
 		if p.Kind == "" {
@@ -357,33 +235,26 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		if model == "" {
 			_, model = splitSlot(e)
 		}
-		headroom := d.securityHeadroom(ctx, r, runID, p.Kind, model)
-		if headroom == securityHeadroomBlocked {
+		if err := d.ReserveGuard(ctx, r, runID, p.Kind, "", model, "", "the security review", true); err != nil {
 			notes = append(notes, fmt.Sprintf("%s (%s) is at its limit or reserve: passed by", e, p.Kind))
 			continue
 		}
-		score := float64(d.securityStrength(r, p.Kind, model, p.Tier)) * headroom
 		if offForReview, _ := d.kindFiltered(r, p.Kind, "review"); offForReview {
-			if score > offBestScore {
-				offBest, offBestScore = p, score
+			if fallback.Kind == "" {
+				fallback = p
 			}
 			continue
 		}
-		if score > bestScore {
-			best, bestScore = p, score
-		}
+		return p, notes, true
 	}
-	if best.Kind == "" && offBest.Kind != "" {
-		best = offBest
-		notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other entry of `review.security.chain` is usable: it is asked anyway", offBest.Kind))
+	if fallback.Kind != "" {
+		notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other entry of `review.security.chain` is usable: it is asked anyway", fallback.Kind))
+		return fallback, notes, true
 	}
-	if best.Kind == "" {
-		if len(notes) == 0 {
-			notes = []string{"no entry of `review.security.chain` is installed or free"}
-		}
-		return reviewerPick{}, notes, false
+	if len(notes) == 0 {
+		notes = []string{"no entry of `review.security.chain` is installed or free"}
 	}
-	return best, notes, true
+	return reviewerPick{}, notes, false
 }
 
 // hasUsableSecurityReviewer reports whether the chain pick would find a reviewer now (used to skip, never

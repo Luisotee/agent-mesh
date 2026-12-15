@@ -195,7 +195,8 @@ public interface ApproveAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+   * Ignored: see SpawnAgentRequest.security. The daemon classes each PR head from its diff, so this
+   * does nothing; `--security` at approve is ignored (recorded as a decision), never refused.
    * </pre>
    *
    * <code>bool security = 12 [json_name = "security"];</code>

@@ -1,0 +1,236 @@
+// Package reviewclass is the pure classification of a pull request's diff: changed paths and
+// added/removed lines in, a class out. The daemon reads the diff (reviewclassify.go) and applies
+// the repo's settings; this package only matches, so a class is a fact about the change, never
+// about who asked. Classes stack: a change can be security and risky at once.
+package reviewclass
+
+import (
+	"path"
+	"regexp"
+	"strings"
+)
+
+// Classes, strongest first when several apply.
+const (
+	Security = "security"
+	Risky    = "risky"
+	Standard = "standard"
+	Trivial  = "trivial"
+)
+
+// Rule is one trigger: a path glob, and optionally a regex matched against the diff's added and
+// removed lines (content, without the +/- prefix). RemovedOnly limits the regex to removed
+// lines (a removed-error-handling trigger). An empty regex matches on the path alone.
+type Rule struct {
+	Glob        string `json:"glob"`
+	Regex       string `json:"regex,omitempty"`
+	RemovedOnly bool   `json:"removed_only,omitempty"`
+}
+
+// Force pins a class to paths whatever else matches (review.class.paths): a forced path is never
+// trivial, and a forced standard path is not escalated by a glob-only rule on that path alone.
+type Force struct {
+	Glob  string `json:"glob"`
+	Class string `json:"class"`
+}
+
+// Input is one head's diff.
+type Input struct {
+	Paths   []string
+	Added   []string
+	Removed []string
+}
+
+// Result is the classification of one head: the primary class (security over risky over
+// standard; trivial only when nothing else applies), every class that applies, and why — the
+// matched path and rule, for the ask response and the PR's outcome line.
+type Result struct {
+	Class   string
+	Classes []string
+	Why     string
+	// Lockfile says a lockfile changed (the scanners' osv/govulncheck step reads it).
+	Lockfile bool
+}
+
+// Has reports whether class applies.
+func (r Result) Has(class string) bool {
+	for _, c := range r.Classes {
+		if c == class {
+			return true
+		}
+	}
+	return false
+}
+
+// String is the one-line form the responses carry: "security+risky: <why>".
+func (r Result) String() string {
+	if len(r.Classes) == 0 {
+		return r.Class
+	}
+	s := strings.Join(r.Classes, "+")
+	if r.Why != "" {
+		s += ": " + r.Why
+	}
+	return s
+}
+
+// lockfiles are the paths whose change turns the dependency scanners on.
+var lockfiles = map[string]bool{
+	"pnpm-lock.yaml": true, "package-lock.json": true, "yarn.lock": true,
+	"go.sum": true, "go.mod": true, "Cargo.lock": true, "Gemfile.lock": true,
+	"composer.lock": true, "requirements.txt": true, "uv.lock": true, "poetry.lock": true,
+}
+
+// Classify decides the class of one diff. trivialGlobs name the files a self-review covers
+// (prose, images, generated/golden/lock); every changed file must match one, and no force may
+// pin a file out of it. sec and risky rules are the feed's triggers plus the repo's own
+// additions; forces come from review.class.paths.
+func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force) Result {
+	var res Result
+	for _, p := range in.Paths {
+		if lockfiles[path.Base(p)] {
+			res.Lockfile = true
+		}
+	}
+	lines := append(append([]string{}, in.Added...), in.Removed...)
+	removedLines := in.Removed
+
+	forced := map[string]string{} // path -> forced class
+	for _, f := range forces {
+		for _, p := range in.Paths {
+			if Match(f.Glob, p) {
+				forced[p] = f.Class
+			}
+		}
+	}
+	match := func(rules []Rule) (string, bool) {
+		for _, ru := range rules {
+			if ru.Glob == "" && ru.Regex == "" {
+				continue
+			}
+			var rx *regexp.Regexp
+			if ru.Regex != "" {
+				var err error
+				if rx, err = regexp.Compile(ru.Regex); err != nil {
+					continue // a trigger that does not compile matches nothing, never everything
+				}
+			}
+			for _, p := range in.Paths {
+				if ru.Glob != "" && !Match(ru.Glob, p) {
+					continue
+				}
+				if rx != nil {
+					src := lines
+					if ru.RemovedOnly {
+						src = removedLines
+					}
+					for _, l := range src {
+						if rx.MatchString(l) {
+							return p + " matches " + describe(ru), true
+						}
+					}
+					continue
+				}
+				return p + " matches " + describe(ru), true
+			}
+		}
+		return "", false
+	}
+	var whys []string
+	if why, ok := match(sec); ok {
+		res.Classes = append(res.Classes, Security)
+		whys = append(whys, "security: "+why)
+	}
+	if why, ok := match(risky); ok {
+		res.Classes = append(res.Classes, Risky)
+		whys = append(whys, "risky: "+why)
+	}
+	trivial := len(in.Paths) > 0
+	for _, p := range in.Paths {
+		if _, f := forced[p]; f {
+			trivial = false
+			break
+		}
+		if !matchAny(trivialGlobs, p) {
+			trivial = false
+			break
+		}
+	}
+	if trivial && len(res.Classes) == 0 {
+		res.Classes = append(res.Classes, Trivial)
+		whys = append(whys, "every file matches review.class.trivial")
+	}
+	if len(res.Classes) == 0 {
+		res.Classes = append(res.Classes, Standard)
+		// A forced path is worth naming: it is why a prose-only diff is not trivial here.
+		for p, c := range forced {
+			whys = append(whys, p+" is forced "+c+" by review.class.paths")
+			break
+		}
+		if len(whys) == 0 {
+			whys = append(whys, "no trivial, security or risky trigger matched")
+		}
+	}
+	switch {
+	case res.Has(Security):
+		res.Class = Security
+	case res.Has(Risky):
+		res.Class = Risky
+	case res.Has(Trivial):
+		res.Class = Trivial
+	default:
+		res.Class = Standard
+	}
+	res.Why = strings.Join(whys, "; ")
+	return res
+}
+
+func describe(r Rule) string {
+	switch {
+	case r.Glob != "" && r.Regex != "":
+		return "glob " + r.Glob + ", regex " + r.Regex
+	case r.Glob != "":
+		return "glob " + r.Glob
+	default:
+		return "regex " + r.Regex
+	}
+}
+
+func matchAny(globs []string, p string) bool {
+	for _, g := range globs {
+		if Match(g, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Match reports whether name matches a slash glob: `*` within a segment, `**` across segments
+// (a leading `**/` also matches at the top), `?` one non-slash character. An empty glob matches
+// nothing.
+func Match(glob, name string) bool {
+	if glob == "" {
+		return false
+	}
+	gs := strings.Split(glob, "/")
+	ns := strings.Split(name, "/")
+	return matchSegs(gs, ns)
+}
+
+func matchSegs(gs, ns []string) bool {
+	if len(gs) == 0 {
+		return len(ns) == 0
+	}
+	if gs[0] == "**" {
+		// Zero segments, or consume one name segment and stay.
+		if matchSegs(gs[1:], ns) {
+			return true
+		}
+		return len(ns) > 0 && matchSegs(gs, ns[1:])
+	}
+	if len(ns) == 0 {
+		return false
+	}
+	ok, _ := path.Match(gs[0], ns[0])
+	return ok && matchSegs(gs[1:], ns[1:])
+}

@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -616,8 +617,9 @@ type gitFacts struct {
 	userBranch  string // the branch checked out in the repo's main checkout (userCheckoutBranch)
 	userKnown   bool   // git could say
 	after       map[string]int
-	over        map[string]bool // by PR key, the PRs of its rounds that are merged or closed
-	secNoUsable bool            // no usable security reviewer on this host, computed outside the write
+	over        map[string]bool               // by PR key, the PRs of its rounds that are merged or closed
+	secNoUsable bool                          // no usable security reviewer on this host, computed outside the write
+	classByKey  map[string]reviewclass.Result // each of the worker's PRs' classification, by PR key (present only when classified)
 }
 
 // secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
@@ -798,7 +800,8 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable)
+		cl, hasCl := facts.classByKey[k]
+		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable, cl, hasCl)
 		outs = append(outs, outcome{l, st, others})
 	}
 	for _, u := range urls {
@@ -851,15 +854,18 @@ func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int, secNoUsable bool) (line, state string, othersAsked bool) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int, secNoUsable bool, class reviewclass.Result, hasClass bool) (line, state string, othersAsked bool) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
 		checks = "checks " + p.Checks
 	}
+	if hasClass {
+		checks += "; classification: " + class.String()
+	}
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
-	required := d.securityRequired(r, self, sec)
+	required := d.securityRequired(r, self, sec, class, hasClass)
 	// secNoUsable is computed by the caller outside any store write (the pick warms usage readings, which write):
 	// the `done` path pre-reads it into gitFacts; computing it here deadlocked on the write lock the `done` holds.
 	secWhy, secSettled := securityOutcome(self, url, sec, required, secNoUsable)

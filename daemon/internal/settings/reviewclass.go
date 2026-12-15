@@ -1,0 +1,150 @@
+package settings
+
+import (
+	"fmt"
+	"regexp"
+)
+
+// The review-classification leaves (plan PR 4, design §6): the daemon classifies every PR head
+// from its diff — trivial, standard, risky, security (stacking) — and the leaves here are the
+// triggers. The feed carries the defaults (`review.class.*`); a repo adds its own triggers in
+// `review.security.paths` / `review.risky.paths` and pins classes in `review.class.paths`.
+
+func classRule(glob, rx string) map[string]any {
+	m := map[string]any{"glob": glob}
+	if rx != "" {
+		m["regex"] = rx
+	}
+	return m
+}
+
+func classRulesList(rules ...map[string]any) []any {
+	out := make([]any, 0, len(rules))
+	for _, r := range rules {
+		out = append(out, r)
+	}
+	return out
+}
+
+// checkClassRules validates one triggers list: objects with a glob and/or a regex (and an
+// optional removed_only flag), the regex compiling.
+func checkClassRules(v any) error {
+	list, ok := v.([]any)
+	if !ok {
+		return fmt.Errorf("class triggers must be a JSON list of {\"glob\": ..., \"regex\": ...} objects")
+	}
+	for i, x := range list {
+		m, ok := x.(map[string]any)
+		if !ok {
+			return fmt.Errorf("class triggers[%d] must be an object with glob and/or regex", i)
+		}
+		glob, _ := m["glob"].(string)
+		rx, _ := m["regex"].(string)
+		if glob == "" && rx == "" {
+			return fmt.Errorf("class triggers[%d] names neither a glob nor a regex", i)
+		}
+		for k := range m {
+			if k != "glob" && k != "regex" && k != "removed_only" {
+				return fmt.Errorf("class triggers[%d] names unknown field %q (glob, regex, removed_only)", i, k)
+			}
+		}
+		if rx != "" {
+			if _, err := regexp.Compile(rx); err != nil {
+				return fmt.Errorf("class triggers[%d] regex %q does not compile: %v", i, rx, err)
+			}
+		}
+	}
+	return nil
+}
+
+// checkClassForces validates `review.class.paths`: objects pinning a glob to a class.
+func checkClassForces(v any) error {
+	list, ok := v.([]any)
+	if !ok {
+		return fmt.Errorf("review.class.paths must be a JSON list of {\"glob\": ..., \"class\": ...} objects")
+	}
+	classes := map[string]bool{"security": true, "risky": true, "standard": true, "trivial": true}
+	for i, x := range list {
+		m, ok := x.(map[string]any)
+		if !ok {
+			return fmt.Errorf("review.class.paths[%d] must be an object with glob and class", i)
+		}
+		glob, _ := m["glob"].(string)
+		class, _ := m["class"].(string)
+		if glob == "" {
+			return fmt.Errorf("review.class.paths[%d] names no glob", i)
+		}
+		if !classes[class] {
+			return fmt.Errorf("review.class.paths[%d] class %q: one of security, risky, standard, trivial", i, class)
+		}
+	}
+	return nil
+}
+
+// defaultClassTrivial is the feed's trivial globs: prose, images, generated/golden/lock files.
+func defaultClassTrivial() []any {
+	return []any{
+		"**/*.md",
+		"**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.svg", "**/*.ico",
+		"daemon/gen/**", "desktop/src/gen/**", "android/app/src/gen/**", "**/*.gen.go", "**/*.golden",
+		"pnpm-lock.yaml", "**/pnpm-lock.yaml", "package-lock.json", "**/package-lock.json",
+		"yarn.lock", "**/yarn.lock", "go.sum", "**/go.sum", "Cargo.lock", "**/Cargo.lock",
+		"Gemfile.lock", "**/Gemfile.lock", "composer.lock", "**/composer.lock",
+		"uv.lock", "**/uv.lock", "poetry.lock", "**/poetry.lock",
+		"requirements.txt", "**/requirements.txt",
+	}
+}
+
+// defaultClassSecurity is the feed's security triggers: paths and content that touch secrets,
+// authentication, network exposure, untrusted input, cryptography, access-setting infra, or
+// payment. A new dependency is not itself a trigger.
+func defaultClassSecurity() []any {
+	return classRulesList(
+		classRule("**/*auth*", ""),
+		classRule("**/*session*", ""),
+		classRule("**/*secret*", ""),
+		classRule("**/*credential*", ""),
+		classRule("**/*token*", ""),
+		classRule("**/*crypto*", ""),
+		classRule("**/*cipher*", ""),
+		classRule("**/*firewall*", ""),
+		classRule("**/*billing*", ""),
+		classRule("**/*payment*", ""),
+		classRule("**/*permission*", ""),
+		classRule("**/*guard*", ""),
+		classRule("**/*sandbox*", ""),
+		classRule("", `(?i)\b(password|passwd|credential|secret|api[_-]?key|access[_-]?key)\b`),
+		classRule("", `(?i)\b(cipher|encrypt|decrypt|hmac|bcrypt|argon2)\b`),
+		classRule("", `(?i)(net\.Listen|\.Listen\(|0\.0\.0\.0|Access-Control-Allow-Origin|\bCORS\b|firewall)`),
+		classRule("", `(?i)(exec\.Command|os\.system|shell\s*=\s*True|RawSQL|fmt\.Sprintf\([^)]*(SELECT|INSERT|UPDATE|DELETE))`),
+		classRule("", `(?i)\b(stripe|billing|payment|invoice)\b`),
+		classRule("", `(?i)(allowlist|denylist|access control|authorization|authenticate|permission denied)`),
+	)
+}
+
+// defaultClassRisky is the feed's risky triggers: migrations/schema, proto/public API,
+// concurrency and queues, deploy/CI/infra, and removed error handling.
+func defaultClassRisky() []any {
+	return classRulesList(
+		classRule("**/migrations/**", ""),
+		classRule("**/*migration*", ""),
+		classRule("**/schema/**", ""),
+		classRule("**/*schema*", ""),
+		classRule("**/*.proto", ""),
+		classRule(".github/**", ""),
+		classRule("**/Dockerfile*", ""),
+		classRule("**/docker-compose*", ""),
+		classRule("**/*.tf", ""),
+		classRule("**/deploy/**", ""),
+		classRule("**/infra/**", ""),
+		classRule("**/*queue*", ""),
+		classRule("", `(?i)(sync\.Mutex|sync\.RWMutex|\.Lock\(\)|atomic\.|sync\.WaitGroup)`),
+		classRule("", `(?i)(enqueue|dequeue)`),
+		map[string]any{"glob": "", "removed_only": true, "regex": `(?i)(return err|fmt\.Errorf|errors\.New|raise |throw )`},
+	)
+}
+
+// defaultClassForces is the feed's class pins: agent-read protocol text is never trivial.
+func defaultClassForces() []any {
+	return []any{map[string]any{"glob": "daemon/share/**", "class": "standard"}}
+}
