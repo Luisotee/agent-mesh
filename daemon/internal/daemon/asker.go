@@ -253,20 +253,14 @@ func routingJobFor(job string) routing.Job {
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
 func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
-	cand, ok := d.routeFor(context.Background(), r, routingJobFor(job), "", repo)
-	if ok && !d.kindOffFor(r, cand.CLI, job) {
-		return cand.CLI
+	ranked, _ := d.rankedCandidates(context.Background(), r, routingJobFor(job), "", repo)
+	for _, c := range ranked {
+		if !d.kindOffFor(r, c.CLI, job) {
+			return c.CLI
+		}
 	}
-	// Walk the ranked CLIs for one not turned off for the job.
-	if ranked, _ := d.rankedCandidates(context.Background(), r, routingJobFor(job), "", repo); len(ranked) > 0 {
-		for _, c := range ranked {
-			if !d.kindOffFor(r, c.CLI, job) {
-				return c.CLI
-			}
-		}
-		if ok {
-			return cand.CLI // every ranked CLI is turned off: never lock the host out
-		}
+	if len(ranked) > 0 {
+		return ranked[0].CLI // every ranked CLI is turned off: never lock the host out
 	}
 	for _, k := range settings.AgentKinds {
 		if d.usableCLI(k) && !d.kindOffFor(r, k, job) {
