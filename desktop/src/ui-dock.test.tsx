@@ -204,7 +204,7 @@ describe('WatchAll tiles follow the host\'s store', () => {
 })
 
 describe('SidePanel', () => {
-  const costResp = create(GetCostResponseSchema, { usd: 7.5, plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] })], agents: [create(AgentCostSchema, { name: 'app-fix', usd: 2 }), create(AgentCostSchema, { name: 'app-lead', usd: 5.5 })] })
+  const costResp = create(GetCostResponseSchema, { usd: 7.5, plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', roles: [create(RoleCostSchema, { role: 'lead', tokens: 600n }), create(RoleCostSchema, { role: 'build', tokens: 400n })] })], agents: [create(AgentCostSchema, { name: 'app-fix', usd: 2 }), create(AgentCostSchema, { name: 'app-lead', usd: 5.5 })] })
   const usageResp = create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, claude: create(ClaudeUsageSchema, { windows: [create(ClaudeUsageWindowSchema, { label: 'weekly window', used: 95 })], atReserve: ['weekly window'] }) })
 
   function panelFixture() {

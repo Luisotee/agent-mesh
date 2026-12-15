@@ -13,9 +13,10 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// A report's tokens by subscription and by role (v1.PlanCost): where a run's spend went, for the apps' right
-// sidebar. The plan is told from the CLI and the model (a Claude worker on a Go model is billed by OpenCode Go, an
-// OpenCode `-free` model is the free tier); the role is the agent's, the last word of its cost kind.
+// A report's tokens by subscription (pool) and by kind of work (v1.PlanCost): where a run's spend went, for the
+// apps' right sidebar. The plan is told from the CLI and the model (a Claude worker on a Go model is billed by
+// OpenCode Go, an OpenCode `-free` model is the free tier); the kind of work comes from the agent's role and,
+// for a worker, its phase (plan vs build) — `workKindOf`.
 
 const (
 	planClaude       = "claude"
@@ -74,6 +75,27 @@ func costPlanOf(cli, model string, goBare map[string]bool) string {
 		return planOpenCodeGo
 	}
 	return planClaude
+}
+
+// workKindOf is the kind of work a call was: a worker's plan phase is plan, its execution build; an
+// asker is a lookup (its question type is not told here, so understand stays inside lookup).
+func workKindOf(role, phase string) string {
+	switch role {
+	case "root":
+		return "lead"
+	case "worker":
+		if phase == "plan" {
+			return "plan"
+		}
+		return "build"
+	case "reviewer":
+		return "review"
+	case "researcher":
+		return "research"
+	case "asker", "peer":
+		return "lookup"
+	}
+	return "other"
 }
 
 // roleOf is the role of a cost kind ("opencode worker" is a worker): "other" for a session outside the agents.

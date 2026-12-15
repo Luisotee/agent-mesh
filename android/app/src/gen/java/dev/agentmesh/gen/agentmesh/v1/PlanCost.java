@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
+ * PlanCost is what the report's calls spent on one subscription, split by the kind of work that spent it.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.PlanCost}
@@ -738,7 +738,7 @@ public  final class PlanCost extends
 
   /**
    * <pre>
-   * PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
+   * PlanCost is what the report's calls spent on one subscription, split by the kind of work that spent it.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.PlanCost}

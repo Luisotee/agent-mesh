@@ -1403,7 +1403,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	} else if ct.priced {
 		usd = claudeCallCost(call.model, call.input, call.w5, call.w1, call.read, call.output)
 	}
-	ct.plans[planRoleKey{costPlanOf(call.cli, modelName, ct.goBare), roleOf(kind)}] += tokenTotal(call.input, call.w1, call.w5, call.output)
+	ct.plans[planRoleKey{costPlanOf(call.cli, modelName, ct.goBare), workKindOf(roleOf(kind), phase)}] += tokenTotal(call.input, call.w1, call.w5, call.output)
 	kindKey := kind
 	if sub {
 		kindKey += " subagents"

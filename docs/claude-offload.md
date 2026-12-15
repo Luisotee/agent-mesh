@@ -7,8 +7,8 @@ Section 9 lists what to build. Sections 1–8 are the evidence and the user's de
 ## 1. The user's decisions
 
 - **Plans:** Claude Max 5x (the big pool), Google AI Pro for agy (small), OpenCode's free models, and OpenCode Go $10. No Go Plus.
-- **Claude keeps the root.** The user doesn't want root agents on other models.
-- **Reviews: no Claude.** "We basically never use claude for reviews anymore": reviews go to OpenCode models and agy (personal use, for now).
+- **Claude keeps the root (retired 2026-12-15).** The lead is now catalog-ranked like other picks (strong, at its entry's effort in every mode).
+- **Reviews: no Claude (retired 2026-12-15).** Reviewer slots rank the signed catalog like other picks (author's family skipped when another is usable); Claude may review where it fits. (Was: "We basically never use claude for reviews anymore": reviews go to OpenCode models and agy.)
 - **Quality is not Claude.** A quality lean means the best model for the role on its record, from any vendor: "There are very capable models in opencode that would be better than sonnet."
 - **Two OpenCode models count as two opinions.** A review needs two model families, not two CLIs.
 - **The cold hand-off rule is gone.** `CLAUDE.md`'s "Model changes happen only by reopening the same conversation… Reject designs that add delegation tiers or cold hand-offs" was deleted (uncommitted on `main` at the time of writing). A plan may now be executed by another model or another agent.
@@ -183,7 +183,7 @@ That totals about **30–35% of the mesh's Claude load**, against about 18% on t
 | Askers and peers, questions that need understanding ("how does X work", "why") | Sonnet `medium`, Neon, Kimi | – | Codebase Q&A needs a strong model: Haiku scores 34 on AA SWE-Atlas Q&A against Sonnet's 64 and Neon's 68 (G). No free model has a Q&A score, and DeepSeek is Haiku-level at agent work. Askers are ~1.4% of the load, so the saving isn't worth a wrong answer feeding a plan. |
 | Small PR review | DeepSeek `high` | hy4-flash, seaglass | Never beam. |
 | Large routine PR review | DeepSeek plus another family (hy4-flash or seaglass) | Hydrogen or Neon for the second | Hydrogen has no record yet: log its verdicts. |
-| Risky PR review | A relay of Neon, then Kimi or DeepSeek, then Neon on the fixes | When agy is spent: wait for its reset | No Claude, per the user. "Risky" as defined in `ORCHESTRATE.md`. |
+| Risky PR review | A relay of Neon, then Kimi or DeepSeek, then Neon on the fixes | When agy is spent: wait for its reset | Strong in every mode, CLI by ranking. "Risky" as defined in `ORCHESTRATE.md`. |
 | Frontend | By merit | – | The Claude-only rule is retired. DeepSeek and Kimi trail Opus by 136–161 Elo on WebDev, so designed UI stays on Claude or Neon. |
 
 **Leaning by quota:**
@@ -234,7 +234,7 @@ The lean follows each pool's pace in both directions (section 7), instead of onl
 ### 9.5 Reviews by model family
 
 - A review slot can name a model or a tier, not only a CLI, and "no repeat" applies to the model family. Two OpenCode models of different families are then two reviewers.
-- The risky relay picks its steps by family too. Today it picks from every installed CLI (`pickReviewers` mode `"all"`, `daemon/internal/daemon/review_relay.go`), so it can pick Claude. It should respect the user's exclusion.
+- The risky relay picks its steps by family too. Today it picks from every installed CLI (`pickReviewers` mode `"all"`, `daemon/internal/daemon/review_relay.go`), so it can pick Claude — since the routing redesign that is by ranking, with no CLI excluded by rule.
 - No reviewer is the model that wrote the PR.
 
 ### 9.6 Askers and peers by question type
@@ -273,7 +273,7 @@ Arms 1 and 2 measure the harness; arms 2 and 3 measure the hand-over.
   - the cold hand-off rule deleted from `CLAUDE.md`;
   - `daemon/CLAUDE.md`'s "Same conversation" line reworded;
   - a "Cross-CLI execution" line added to `TODO.md`.
-- **Host settings set on 2026-11-29**, with no Claude:
+- **Host settings set on 2026-11-29** (since superseded: empty slots fall back to the catalog ranking, so unset pins follow again):
   - `review.reviewers.small = [["opencode","agy"]]`;
   - `review.reviewers.large = [["opencode","agy"],["agy","opencode"]]`;
   - `review.tier.large = "strong"`.

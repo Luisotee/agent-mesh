@@ -175,6 +175,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.exclusiveHeldLines(r)...)
 		out = append(out, d.profileLines(r)...)
+		out = append(out, d.weekWorkLines(ctx)...)
 		out = append(out, d.reviewerRecord(r)...)
 	} else { // a worker's (or a device's view of one) brief names the mode in one line; the root gets what it means above
 		mode, source := d.modeFor(r, run.Id, "")
@@ -621,6 +622,31 @@ func (d *Daemon) profileLines(r store.Reader) []string {
 		out = append(out, line)
 	}
 	return out
+}
+
+// weekWorkLines is this week's tokens by pool and kind of work, from the same report `mesh cost --since 7d`
+// shows; a report that cannot be read costs the brief nothing (the line is simply left out).
+func (d *Daemon) weekWorkLines(ctx context.Context) []string {
+	res, err := d.GetCost(ctx, connect.NewRequest(&v1.GetCostRequest{Since: "7d"}))
+	if err != nil || res == nil || len(res.Msg.Plans) == 0 {
+		return nil
+	}
+	parts := make([]string, 0, len(res.Msg.Plans))
+	for _, p := range res.Msg.Plans {
+		works := make([]string, 0, len(p.Roles))
+		for _, role := range p.Roles {
+			if role.Tokens > 0 {
+				works = append(works, fmt.Sprintf("%s %s", role.Role, tokensShort(role.Tokens)))
+			}
+		}
+		if len(works) > 0 {
+			parts = append(parts, fmt.Sprintf("%s: %s", p.Label, strings.Join(works, ", ")))
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return []string{"this week by pool and kind of work (`mesh cost --since 7d`): " + strings.Join(parts, "; ")}
 }
 
 // reviewerRecord is what the last 30 days' verdicts say about each reviewer model at each effort, so the root

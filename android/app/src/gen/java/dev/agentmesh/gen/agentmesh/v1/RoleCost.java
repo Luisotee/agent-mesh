@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * RoleCost is one role's tokens within a PlanCost.
+ * RoleCost is one kind of work's tokens within a PlanCost.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.RoleCost}
@@ -25,7 +25,7 @@ public  final class RoleCost extends
   private java.lang.String role_;
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -37,7 +37,7 @@ public  final class RoleCost extends
   }
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -50,7 +50,7 @@ public  final class RoleCost extends
   }
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -64,7 +64,7 @@ public  final class RoleCost extends
   }
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -75,7 +75,7 @@ public  final class RoleCost extends
   }
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -199,7 +199,7 @@ public  final class RoleCost extends
 
   /**
    * <pre>
-   * RoleCost is one role's tokens within a PlanCost.
+   * RoleCost is one kind of work's tokens within a PlanCost.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.RoleCost}
@@ -217,7 +217,7 @@ public  final class RoleCost extends
 
     /**
      * <pre>
-     * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+     * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
      * </pre>
      *
      * <code>string role = 1 [json_name = "role"];</code>
@@ -229,7 +229,7 @@ public  final class RoleCost extends
     }
     /**
      * <pre>
-     * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+     * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
      * </pre>
      *
      * <code>string role = 1 [json_name = "role"];</code>
@@ -242,7 +242,7 @@ public  final class RoleCost extends
     }
     /**
      * <pre>
-     * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+     * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
      * </pre>
      *
      * <code>string role = 1 [json_name = "role"];</code>
@@ -257,7 +257,7 @@ public  final class RoleCost extends
     }
     /**
      * <pre>
-     * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+     * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
      * </pre>
      *
      * <code>string role = 1 [json_name = "role"];</code>
@@ -270,7 +270,7 @@ public  final class RoleCost extends
     }
     /**
      * <pre>
-     * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+     * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
      * </pre>
      *
      * <code>string role = 1 [json_name = "role"];</code>

@@ -63,9 +63,9 @@ func TestCostReportListsPlansWithTheirRoles(t *testing.T) {
 		rows = append(rows, row{p.Plan, p.Tokens, roles})
 	}
 	want := []row{
-		{planOpenCodeFree, 1_500, "reviewer:1500 "},
-		{planClaude, 270, "worker:210 root:60 "},
-		{planOpenCodeGo, 50, "worker:50 "},
+		{planOpenCodeFree, 1_500, "review:1500 "},
+		{planClaude, 270, "build:210 lead:60 "},
+		{planOpenCodeGo, 50, "build:50 "},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("plans %+v", rows)
