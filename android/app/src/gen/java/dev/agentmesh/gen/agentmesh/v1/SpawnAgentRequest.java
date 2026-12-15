@@ -1590,9 +1590,9 @@ public  final class SpawnAgentRequest extends
   private boolean security_;
   /**
    * <pre>
-   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -1604,9 +1604,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -1618,9 +1618,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-   * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-   * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>
@@ -3842,9 +3842,9 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+     * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+     * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+     * PRs. A worker's own `--security` here is ignored with a notice, never refused.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>
@@ -3856,9 +3856,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+     * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+     * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+     * PRs. A worker's own `--security` here is ignored with a notice, never refused.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>
@@ -3872,9 +3872,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Ignored: the daemon classes each PR head from its diff (`review.class.security`), so this marking
-     * does nothing; a worker's `--security` here is ignored with a notice, never refused. Kept for wire
-     * compatibility. A root may still force a pass with `mesh ask --review &lt;PR&gt; --security`.
+     * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+     * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+     * PRs. A worker's own `--security` here is ignored with a notice, never refused.
      * </pre>
      *
      * <code>bool security = 23 [json_name = "security"];</code>

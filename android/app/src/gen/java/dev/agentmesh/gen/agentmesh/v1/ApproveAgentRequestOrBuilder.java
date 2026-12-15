@@ -195,8 +195,8 @@ public interface ApproveAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Ignored: see SpawnAgentRequest.security. The daemon classes each PR head from its diff, so this
-   * does nothing; `--security` at approve is ignored (recorded as a decision), never refused.
+   * See SpawnAgentRequest.security: a root's or the user's `--security` at approve is stored on the
+   * worker as an extra force on top of the diff class; a worker's own is ignored (recorded as a decision).
    * </pre>
    *
    * <code>bool security = 12 [json_name = "security"];</code>
