@@ -9,9 +9,19 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
+
+// catalogJobs are the job names `mesh route` previews from the model catalog (the eight kinds of work).
+var catalogJobs = func() map[string]bool {
+	m := map[string]bool{}
+	for _, k := range settings.CatalogKinds {
+		m[k] = true
+	}
+	return m
+}()
 
 // routeJobs are the jobs `mesh route` previews: the choices a caller would otherwise ask the daemon for. The asker
 // and understand roles, a reviewer slot, and a builder by tier, with the frontend and backend shorthands the mode
@@ -27,10 +37,13 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if job == "" {
 		job = "worker"
 	}
-	if !routeJobs[job] {
-		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend, backend or plan", m.Job)
+	if !routeJobs[job] && !catalogJobs[job] {
+		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend, backend, plan, or a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
 	}
-	if m.Mode != "" && !validMode(m.Mode) {
+	if m.Mode != "" && !validMode(m.Mode) && !catalogJobs[job] {
+		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
+	}
+	if m.Mode != "" && catalogJobs[job] && !validMode(m.Mode) && m.Mode != "economy" && m.Mode != "balanced" && m.Mode != "quality" && m.Mode != modeBudget && m.Mode != modeStandard {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
 	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
@@ -58,6 +71,11 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			mode, source = d.modeFor(r, runID, repo)
 		}
 		lean := leanOf(mode, "")
+		if catalogJobs[job] {
+			var cerr error
+			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, lean, mode)
+			return cerr
+		}
 		p, err := d.routePick(ctx, r, m, job, runID, repo, lean)
 		if err != nil {
 			return err
@@ -293,6 +311,159 @@ func (d *Daemon) defaultFor(ctx context.Context, r store.Reader, job, question, 
 		return "", "", "", ""
 	}
 	return p.Kind, p.Model, p.Effort, p.Reason
+}
+
+// catalogRoute is the catalog preview `mesh route --job <kind>` prints beside today's pick: the ranked
+// catalog candidates for the kind at the caller's tier (defaulting per kind), today's pick unchanged, and
+// the reason each route was skipped. It changes no pick: PR 2 makes defaults come from this ranking.
+func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo, lean, mode string) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
+	kind := routing.Kind(job)
+	size := strings.ToLower(strings.TrimSpace(m.Tier))
+	namedOnly := false
+	level := routing.Mid
+	strength := false
+	switch size {
+	case "light":
+		level = routing.Light
+	case "mid", "":
+		level = routing.Mid
+	case "strong":
+		level = routing.Strong
+	case "top":
+		level = routing.Strong
+		namedOnly = true
+	default:
+		return "", "", "", nil, invalid("tier %q: light, mid, strong or top", m.Tier)
+	}
+	if size == "" {
+		switch kind {
+		case routing.Lead:
+			level = routing.Strong
+		case routing.Lookup:
+			level = routing.Light
+		case routing.Plan:
+			level = routing.Strong
+		}
+		if kind == routing.Review && (m.Size == "large") {
+			level = routing.Strong
+		}
+	}
+	switch kind {
+	case routing.Lead, routing.Plan:
+		strength = true
+	case routing.Review:
+		strength = level == routing.Strong
+	}
+	sizeName := level.String()
+	band := "fit"
+	switch mode {
+	case "economy", modeBudget:
+		band = "low"
+	case "quality":
+		band = "high"
+	}
+	ak, am := splitSlot(strings.TrimSpace(m.Author))
+	authorFamily := d.catalogFamilyOf(r, ak, am)
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly}
+	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
+	ranked, rankNotes := routing.Rank(rjob, cands)
+	notes = append(notes, rankNotes...)
+	if len(ranked) == 0 {
+		return "", "", "", nil, invalid("no catalog candidate for %s at %s (%s)", kind, sizeName, strings.Join(notes, "; "))
+	}
+	top := ranked[0]
+	pick = routePickName(top.CLI, top.Model)
+	basis = "catalog"
+	standing := func(c routing.Candidate) string {
+		s := fmt.Sprintf("%s, %s", c.Rating, c.Effort)
+		switch c.Pool {
+		case routing.Surplus:
+			s += ", pool resets soon"
+		case routing.Tight:
+			s += ", pool tight"
+		}
+		if c.Free {
+			s += ", free"
+		}
+		if c.NamedOnly {
+			s += ", named only"
+		}
+		return s
+	}
+	for _, c := range ranked {
+		chain = append(chain, &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)})
+	}
+	reason = fmt.Sprintf("catalog pick for %s at %s: %s (%s)", kind, sizeName, pick, standing(top))
+	if today := d.todayPickLabel(ctx, r, m, kind, level, sizeName, runID, repo, lean); today != "" {
+		reason += "; today's pick (unchanged until the engine takes over): " + today
+	}
+	if len(notes) > 0 {
+		reason += "; skipped: " + strings.Join(notes, "; ")
+	}
+	return pick, basis, reason, chain, nil
+}
+
+// catalogFamilyOf resolves an author slot (`agy/neon`, a bare id or a catalog key) to its model family.
+func (d *Daemon) catalogFamilyOf(r store.Reader, kind, model string) string {
+	if model == "" {
+		return ""
+	}
+	cat := d.catalog(r)
+	if cm, ok := cat[model]; ok {
+		return cm.Family
+	}
+	for _, cm := range cat {
+		for cli, rt := range cm.Routes {
+			if rt.ID == model && (kind == "" || cli == kind) {
+				return cm.Family
+			}
+		}
+	}
+	return ""
+}
+
+// todayPickLabel names today's (chain-based) pick for a catalog kind, for the preview's beside line.
+func (d *Daemon) todayPickLabel(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, kind routing.Kind, level routing.Level, sizeName, runID, repo, lean string) string {
+	if kind == routing.Lead && m.Kind == "" && m.Model == "" {
+		if p := d.leadChoice(ctx, r, runID, repo, "", "", nil); p.OK {
+			return fmt.Sprintf("%s (%s)", routePickName(p.Kind, p.Model), orDefault(p.Effort, "its tier effort"))
+		}
+		return ""
+	}
+	var job, tier, question, size string
+	switch kind {
+	case routing.Build:
+		job, tier = "worker", sizeName
+	case routing.BuildUI:
+		job, tier = "frontend", sizeName
+	case routing.Plan:
+		job, tier = "plan", sizeName
+	case routing.Review:
+		job, tier = "reviewer", sizeName
+		if sizeName == "light" {
+			size = "small"
+		} else if sizeName == "strong" {
+			size = "large"
+		}
+	case routing.Lookup:
+		job, question = "asker", "lookup"
+	case routing.Understand:
+		job, question = "understand", "understand"
+	case routing.Research:
+		job = "researcher"
+	case routing.Lead:
+		job, tier = "worker", "strong"
+	}
+	mm := &v1.RouteModelRequest{Job: job, Tier: tier, Size: size, Question: question, Kind: m.Kind, Model: m.Model, Effort: m.Effort, Repo: repo}
+	p, err := d.routePick(ctx, r, mm, job, runID, repo, lean)
+	if err != nil || p.Model == "" {
+		return ""
+	}
+	eff := p.Effort
+	if eff == "" {
+		eff = "its tier effort"
+	}
+	return fmt.Sprintf("%s (%s)", routePickName(p.Kind, p.Model), eff)
 }
 
 // recordModelWhy keeps the one-line reason a caller gave for a model pick as a decision the user may revisit.

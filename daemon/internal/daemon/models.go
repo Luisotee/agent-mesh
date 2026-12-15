@@ -418,6 +418,45 @@ func (d *Daemon) formatModelNoticeFor(s modelCheckState) string {
 	return formatModelNoticeFor(s, maintain)
 }
 
+// catalogMissingNotice names the listed model ids that have no entry in the model catalog (merged with
+// `models.pins`), so a new model is visible to add a rating for. "" when every listed id is catalogued
+// or nothing was listed.
+func (d *Daemon) catalogMissingNotice(r store.Reader, listed map[string][]string) string {
+	if len(listed) == 0 {
+		return ""
+	}
+	cat := d.catalog(r)
+	have := map[string]bool{}
+	for _, m := range cat {
+		for cli, rt := range m.Routes {
+			have[cli+"\x00"+rt.ID] = true
+		}
+	}
+	var missing []string
+	kinds := make([]string, 0, len(listed))
+	for k := range listed {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	for _, kind := range kinds {
+		for _, id := range listed[kind] {
+			if id == "" || have[kind+"\x00"+id] {
+				continue
+			}
+			missing = append(missing, kind+"/"+id)
+		}
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	shown := missing
+	more := ""
+	if len(missing) > 6 {
+		shown, more = missing[:6], fmt.Sprintf("; … %d more", len(missing)-6)
+	}
+	return fmt.Sprintf("listed ids with no catalog entry: %s%s (add a rating in `models.pins` or on the next feed; ratings show in `mesh route`)", strings.Join(shown, ", "), more)
+}
+
 // formatModelNoticeFor builds the one-line root notice when new or retired model families exist, or "".
 func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 	kinds := map[string]bool{}
@@ -552,6 +591,14 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState, def
 	}
 	out := &v1.CheckModelsResponse{
 		Notice: d.formatModelNoticeFor(s),
+	}
+	if missing := d.catalogMissingNotice(r, s.Listed); missing != "" {
+		if out.Notice != "" {
+			out.Notice += "; "
+		} else {
+			out.Notice = "mesh: "
+		}
+		out.Notice += missing
 	}
 	if s.At > 0 {
 		out.CheckedAt = timestamppb.New(time.Unix(s.At, 0))

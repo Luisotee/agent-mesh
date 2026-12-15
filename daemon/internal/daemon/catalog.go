@@ -1,0 +1,401 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// catalogKindJobs maps a catalog kind to the plan-job a CLI must allow for a default pick of it.
+var catalogKindJobs = map[routing.Kind]string{
+	routing.Lead:       "plan",
+	routing.Plan:       "plan",
+	routing.Build:      "build",
+	routing.BuildUI:    "build",
+	routing.Review:     "review",
+	routing.Lookup:     "ask",
+	routing.Understand: "research",
+	routing.Research:   "research",
+}
+
+// catalog merges the applied feed catalog (the embedded one, else a followed live feed's) with the
+// host's `models.pins`, cell by cell and route by route, so a feed update never wipes a pin and a pin
+// may add a model the catalog lacks.
+func (d *Daemon) catalog(r store.Reader) map[string]settings.CatalogModel {
+	base := d.appliedModels()
+	out := make(map[string]settings.CatalogModel, len(base))
+	for k, m := range base {
+		out[k] = m
+	}
+	v, err := d.Setting(r, "models.pins")
+	if err != nil || v == nil {
+		return out
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return out
+	}
+	var pins map[string]settings.CatalogModel
+	if err := json.Unmarshal(b, &pins); err != nil {
+		return out
+	}
+	for key, pin := range pins {
+		m := out[key]
+		if pin.Family != "" {
+			m.Family = pin.Family
+		}
+		if pin.AsOf != "" {
+			m.AsOf = pin.AsOf
+		}
+		if pin.Note != "" {
+			m.Note = pin.Note
+		}
+		if m.Fit == nil && len(pin.Fit) > 0 {
+			m.Fit = map[string]settings.CatalogCell{}
+		}
+		for kind, cell := range pin.Fit {
+			cur := m.Fit[kind]
+			if cell.Rating != "" {
+				cur.Rating = cell.Rating
+			}
+			if cell.Effort.Has() {
+				cur.Effort = cell.Effort
+			}
+			if cell.Raise != "" {
+				cur.Raise = cell.Raise
+			}
+			if cell.Evidence != "" {
+				cur.Evidence = cell.Evidence
+			}
+			m.Fit[kind] = cur
+		}
+		if m.Routes == nil && len(pin.Routes) > 0 {
+			m.Routes = map[string]settings.CatalogRoute{}
+		}
+		for cli, rt := range pin.Routes {
+			cur := m.Routes[cli]
+			if rt.ID != "" {
+				cur.ID = rt.ID
+			}
+			if len(rt.FitDelta) > 0 {
+				if cur.FitDelta == nil {
+					cur.FitDelta = map[string]int{}
+				}
+				for k, dv := range rt.FitDelta {
+					cur.FitDelta[k] = dv
+				}
+			}
+			if rt.NamedOnly {
+				cur.NamedOnly = true
+			}
+			if rt.Note != "" {
+				cur.Note = rt.Note
+			}
+			m.Routes[cli] = cur
+		}
+		out[key] = m
+	}
+	return out
+}
+
+// poolWindow is one quota window reading a pool state is worked out from.
+type poolWindow struct {
+	used    float64
+	resets  time.Time
+	window  time.Duration
+	weekly  bool
+	applies bool
+}
+
+// poolWindows reads the windows the reserve check already uses for kind/model, as (used%, reset, length).
+func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model string) []poolWindow {
+	now := d.now()
+	var out []poolWindow
+	switch {
+	case goModel(kind, model):
+		meter, _ := d.goUsage(ctx, goHoldAccount(kind, ""), false, false)
+		for _, w := range meter.Windows {
+			if w.Status != "" && w.Status != "ok" {
+				continue
+			}
+			weekly := w.Key != "rolling"
+			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: windowOf(weekly), weekly: weekly, applies: true})
+		}
+	case kind == "claude":
+		snap := d.claudeUsage(ctx, "", false, false)
+		if snap == nil {
+			return nil
+		}
+		for key, w := range snap.Windows {
+			if !claudeWindowApplies(key, model) || claudeWindowStale(w, now) {
+				continue
+			}
+			rt, ok := parseClaudeReset(w.Resets)
+			if !ok {
+				continue
+			}
+			weekly := key != "five_hour"
+			out = append(out, poolWindow{used: w.Used, resets: rt, window: windowOf(weekly), weekly: weekly, applies: true})
+		}
+	case kind == codex.Kind:
+		if rd := d.codexRateLimitsCached(""); rd != nil {
+			for _, w := range rd.windows {
+				if codexWindowStale(w.resets, now) {
+					continue
+				}
+				out = append(out, poolWindow{used: w.used, resets: w.resets, window: windowOf(w.weekly), weekly: w.weekly, applies: true})
+			}
+		}
+	case kind == "agy":
+		rows, at := d.cachedAgyUsageRows("", now)
+		if at.IsZero() {
+			return nil
+		}
+		id, disp := d.resolveAgyModelDisplay(ctx, model, "", false)
+		for _, row := range agy.ModelRows(id, disp, rows) {
+			rt, ok := parseAgyReset(row.Resets, at)
+			if !ok {
+				continue
+			}
+			out = append(out, poolWindow{used: float64(100 - row.Left), resets: rt, window: windowOf(row.Weekly()), weekly: row.Weekly(), applies: true})
+		}
+	}
+	return out
+}
+
+// poolState generalises the security review's reserve readings: Tight within the near-reserve band of
+// the reserve line, ahead of pace, or inside a DeepSeek-style peak window; Surplus when a long window
+// resets soon with quota unused (the `usage.reset_soon` condition); Normal otherwise, pools with no
+// readings (free pools, Cursor) included.
+func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model string) routing.PoolState {
+	if d.peakNow(r, kind, model, d.nowTime()) {
+		return routing.Tight
+	}
+	limKind := kind
+	if goModel(kind, model) {
+		limKind = "opencode"
+	}
+	lim := d.reserveLimits(r, limKind)
+	windows := d.poolWindows(ctx, r, kind, model)
+	now := d.now()
+	for _, w := range windows {
+		if !lim.off() && w.used >= lim.stopLine(w.weekly)-securityNearReservePct {
+			return routing.Tight
+		}
+		if _, pace := paceOf(w.used, w.resets, w.window, now); pace != "" {
+			return routing.Tight
+		}
+	}
+	if d.settingBool(r, "usage.reset_soon") {
+		var soonWindow, soonUnused float64
+		if v, err := d.Setting(r, "usage.reset_soon_window"); err == nil {
+			soonWindow, _ = v.(float64)
+		}
+		if v, err := d.Setting(r, "usage.reset_soon_unused"); err == nil {
+			soonUnused, _ = v.(float64)
+		}
+		if soonWindow > 0 {
+			for _, w := range windows {
+				if !w.weekly || w.resets.IsZero() {
+					continue
+				}
+				left := w.resets.Sub(now)
+				if left > 0 && left <= time.Duration(soonWindow*float64(time.Second)) && 100-w.used >= soonUnused {
+					return routing.Surplus
+				}
+			}
+		}
+	}
+	return routing.Normal
+}
+
+// candidates builds the runnable catalog candidates for job with the filters every default pick already
+// applies (installed and logged-in CLI, plan jobs and kinds_off, models.avoid/training facts, the Go
+// allowlist, a repo's no-free-models list, quota reserves, and the own live model listing where the
+// daemon read one), each with its skip reason in the notes. kindNarrow, when set, keeps only that CLI.
+// size names the job's level (`light`, `mid`, `strong`) for a cell's per-size effort.
+func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo, size string) ([]routing.Candidate, []string) {
+	cat := d.catalog(r)
+	planJob := catalogKindJobs[job.Kind]
+
+	prefer := map[string]bool{}
+	if v, err := d.Setting(r, "models.prefer"); err == nil {
+		if m, ok := v.(map[string]any); ok {
+			if l, ok := m[string(job.Kind)].([]any); ok {
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						prefer[s] = true
+					}
+				}
+			}
+		}
+	}
+	freeFirst := false
+	for _, k := range d.settingStringsOrNil(r, "routing.free_first") {
+		if k == string(job.Kind) {
+			freeFirst = true
+		}
+	}
+	job.FreeFirst = freeFirst
+
+	orderIndex := map[string]int{}
+	var orderList []string
+	if v, err := d.Setting(r, "routing.order"); err == nil {
+		if m, ok := v.(map[string]any); ok {
+			for _, key := range []string{string(job.Kind) + "." + size, string(job.Kind)} {
+				if l, ok := m[key].([]any); ok {
+					for _, x := range l {
+						if s, ok := x.(string); ok {
+							orderList = append(orderList, s)
+						}
+					}
+					if len(orderList) > 0 {
+						break
+					}
+				}
+			}
+		}
+	}
+	for i, k := range orderList {
+		orderIndex[k] = i
+	}
+
+	keys := make([]string, 0, len(cat))
+	for k := range cat {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	// The live listings the daemon has read: agy families and the OpenCode cost list. A route the
+	// listing names no longer (a delisted free model) is skipped with its reason; a listing never read
+	// skips nothing, so no host is locked out by a stale cache.
+	listed := d.listedFamilies(ctx, false)
+	if _, hasOC := cat["opus"]; hasOC {
+		d.warmOpenCodeModels(ctx, "opencode")
+	}
+	ocCosts, ocKnown := d.openCodeCosts()
+
+	var cands []routing.Candidate
+	var notes []string
+	seenNote := map[string]bool{}
+	note := func(s string) {
+		if !seenNote[s] {
+			seenNote[s] = true
+			notes = append(notes, s)
+		}
+	}
+	catIdx := 0
+	for _, key := range keys {
+		m := cat[key]
+		order := 0
+		if i, ok := orderIndex[key]; ok {
+			order = i
+		} else {
+			order = len(orderList) + catIdx
+		}
+		catIdx++
+		clis := make([]string, 0, len(m.Routes))
+		for cli := range m.Routes {
+			clis = append(clis, cli)
+		}
+		sort.Strings(clis)
+		for _, cli := range clis {
+			rt := m.Routes[cli]
+			id := rt.ID
+			name := routePickName(cli, id)
+			if kindNarrow != "" && cli != kindNarrow {
+				continue
+			}
+			if reason := d.cliSkipReason(cli); reason != "" {
+				note(fmt.Sprintf("%s skipped: %s is %s", name, cli, reason))
+				continue
+			}
+			if off, why := d.kindFiltered(r, cli, planJob); off {
+				note(fmt.Sprintf("%s skipped: %s", name, why))
+				continue
+			}
+			if ok, why := d.pickAllowed(r, cli, id); !ok {
+				note(fmt.Sprintf("%s skipped: %s", name, why))
+				continue
+			}
+			if !d.goAllowed(r, id) {
+				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
+				continue
+			}
+			if d.freeOffFor(r, cli, repo) != "" && d.planFree(cli, id) {
+				note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
+				continue
+			}
+			if cli == "opencode" && ocKnown {
+				if _, in := ocCosts[id]; !in {
+					note(fmt.Sprintf("%s skipped: not in OpenCode's live model list", name))
+					continue
+				}
+			}
+			if cli == "agy" {
+				if fams, ok := listed["agy"]; ok && len(fams) > 0 && !listContains(fams, id) && !strings.Contains(id, "/") {
+					note(fmt.Sprintf("%s skipped: not in agy's live model list", name))
+					continue
+				}
+			}
+			cell, hasCell := m.Fit[string(job.Kind)]
+			rating := routing.LevelOf(cell.Rating)
+			if !hasCell {
+				rating = routing.Light
+			}
+			if dv, ok := rt.FitDelta[string(job.Kind)]; ok {
+				rating += routing.Level(dv)
+				if rating < routing.Unsuitable {
+					rating = routing.Unsuitable
+				}
+				if rating > routing.Strong {
+					rating = routing.Strong
+				}
+			}
+			effort := ""
+			if hasCell {
+				effort = cell.Effort.EffortFor(size)
+			}
+			if effort == "" {
+				effort = "medium"
+			}
+			if err := d.reserveCheck(r, "", cli, "", id, effort, "the catalog preview", false); err != nil && !d.planFree(cli, id) {
+				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
+				continue
+			}
+			cands = append(cands, routing.Candidate{
+				CLI: cli, Model: id, ID: id, Family: m.Family,
+				Rating: rating, Effort: effort, Raise: cell.Raise,
+				Free: d.planFree(cli, id), Pool: d.poolState(ctx, r, cli, id),
+				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
+			})
+		}
+	}
+	return cands, notes
+}
+
+func (d *Daemon) settingStringsOrNil(r store.Reader, key string) []string {
+	l, err := d.settingStrings(r, key)
+	if err != nil {
+		return nil
+	}
+	return l
+}
+
+func listContains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
