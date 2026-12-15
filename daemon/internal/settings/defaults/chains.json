@@ -65,7 +65,2068 @@
   },
   "format": 1,
   "min_version": "0.1.0",
-  "note": "serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
+  "models": {
+    "big-pickle": {
+      "as_of": "2026-12-15",
+      "family": "",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        }
+      },
+      "note": "Stealth free model, trains on data. No family: counts as the author's family for every review.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/big-pickle"
+        }
+      }
+    },
+    "carbon": {
+      "as_of": "2026-12-15",
+      "family": "google",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "note": "3x Antigravity quota burn since 2026-12-01; reserve for hard research/review.",
+      "routes": {
+        "agy": {
+          "id": "carbon"
+        }
+      }
+    },
+    "composer-2.5": {
+      "as_of": "2026-12-15",
+      "family": "xai",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "medium",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "lead": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        }
+      },
+      "routes": {
+        "cursor": {
+          "id": "composer-2.5",
+          "note": "Grok Build route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "deepseek-v4.1-flash": {
+      "as_of": "2026-12-15",
+      "family": "deepseek",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "note": "OpenCode Go workhorse; weekday peak windows (facts peak_utc) burn the allowance at 2x.",
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/deepseek-v4.1-flash"
+        }
+      }
+    },
+    "deepseek-v4.1-flash-free": {
+      "as_of": "2026-12-15",
+      "family": "deepseek",
+      "fit": {
+        "build": {
+          "effort": {
+            "light": "high",
+            "mid": "max",
+            "strong": "max"
+          },
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": {
+            "light": "high",
+            "mid": "max",
+            "strong": "max"
+          },
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "note": "Free route capped at 200K context / 32K output; zero retention, no training. $0 at all hours (no peak windows).",
+      "routes": {
+        "opencode": {
+          "id": "opencode/deepseek-v4.1-flash-free"
+        }
+      }
+    },
+    "fable": {
+      "as_of": "2026-12-15",
+      "family": "anthropic",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "note": "Fable 5.2 needs paid usage credits or Max/Ultra on Claude Code; 30-day data retention.",
+      "routes": {
+        "claude": {
+          "id": "fable"
+        },
+        "cursor": {
+          "id": "claude-fable-5.2",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        },
+        "opencode": {
+          "id": "opencode/anthropic/claude-fable-5.2",
+          "note": "Console PAYG route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "flint-v1.1-free": {
+      "as_of": "2026-12-15",
+      "family": "",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "plan": {
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        }
+      },
+      "note": "Free route; trains on data.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/flint-v1.1-free"
+        }
+      }
+    },
+    "gemini-3.8-flash": {
+      "as_of": "2026-12-15",
+      "family": "google",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        }
+      },
+      "routes": {
+        "agy": {
+          "id": "gemini-3.8-flash",
+          "note": "Retired from consumer Antigravity 2026-11-30; id to verify against the live list"
+        }
+      }
+    },
+    "glm-5.3": {
+      "as_of": "2026-12-15",
+      "family": "glm",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/glm-5.3",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "glm-5.3-flash": {
+      "as_of": "2026-12-15",
+      "family": "glm",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/glm-5.3-flash",
+          "note": "Go route id to verify against the live list; never route non-OpenAI models through Codex"
+        }
+      }
+    },
+    "glm-5.4": {
+      "as_of": "2026-12-15",
+      "family": "glm",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/glm-5.4",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "gpt-6-luna": {
+      "as_of": "2026-12-15",
+      "family": "openai",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        }
+      },
+      "note": "Never a reviewer (near-zero recall).",
+      "routes": {
+        "codex": {
+          "id": "gpt-6-luna",
+          "note": "Codex route id to verify against the live list (setup fills it)"
+        },
+        "opencode": {
+          "id": "opencode-go/gpt-6-luna",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "gpt-6.1-terra": {
+      "as_of": "2026-12-15",
+      "family": "openai",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        }
+      },
+      "routes": {
+        "codex": {
+          "id": "gpt-6.1-terra",
+          "note": "Codex route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "gpt-6.2-sol": {
+      "as_of": "2026-12-15",
+      "family": "openai",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "codex": {
+          "id": "gpt-6.2-sol",
+          "note": "Codex route id to verify against the live list (setup fills it)"
+        },
+        "cursor": {
+          "id": "gpt-6.2-sol",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        },
+        "opencode": {
+          "id": "opencode/openai/gpt-6.2-sol",
+          "note": "Console PAYG route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "gpt-6.3-astra": {
+      "as_of": "2026-12-15",
+      "family": "openai",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "routes": {
+        "codex": {
+          "id": "gpt-6.3-astra",
+          "note": "Codex route id to verify against the live list (setup fills it)"
+        },
+        "cursor": {
+          "id": "gpt-6.3-astra",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "grok-4.3": {
+      "as_of": "2026-12-15",
+      "family": "xai",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        }
+      },
+      "routes": {
+        "cursor": {
+          "id": "grok-4.3",
+          "note": "Grok Build route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "grok-4.7": {
+      "as_of": "2026-12-15",
+      "family": "xai",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "cursor": {
+          "id": "grok-4.7",
+          "note": "Grok Build route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "grok-build-0.1": {
+      "as_of": "2026-12-15",
+      "family": "xai",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        }
+      },
+      "routes": {
+        "cursor": {
+          "id": "grok-build-0.1",
+          "note": "Grok Build route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "haiku": {
+      "as_of": "2026-12-15",
+      "family": "anthropic",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "note": "Price jumps 5x past 100K input tokens; keep to short lookup/understand jobs.",
+      "routes": {
+        "claude": {
+          "id": "haiku"
+        },
+        "opencode": {
+          "id": "opencode-go/claude-haiku-5.5",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "hy4": {
+      "as_of": "2026-12-15",
+      "family": "hunyuan",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        }
+      },
+      "note": "Tencent Hy4 on OpenCode Go (distinct from the free hy4-flash-free route).",
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/hy4"
+        }
+      }
+    },
+    "hy4-flash-free": {
+      "as_of": "2026-12-15",
+      "family": "hunyuan",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        }
+      },
+      "note": "Free route; zero retention, no training.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/hy4-flash-free"
+        }
+      }
+    },
+    "hydrogen": {
+      "as_of": "2026-12-15",
+      "family": "google",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "note": "Antigravity Free's only model; review rating is inference (no independent suite yet).",
+      "routes": {
+        "agy": {
+          "id": "hydrogen"
+        }
+      }
+    },
+    "iceman": {
+      "as_of": "2026-12-15",
+      "family": "",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "plan": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        }
+      },
+      "note": "Last-resort free model only (routing.order puts it last).",
+      "routes": {
+        "opencode": {
+          "id": "opencode/iceman-free"
+        }
+      }
+    },
+    "jev-1.13-free": {
+      "as_of": "2026-12-15",
+      "family": "",
+      "fit": {
+        "build": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "build_ui": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "plan": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        }
+      },
+      "note": "Not a text model (a classifier); unsuitable for every kind of work. Named picks still work.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/jev-1.13-free",
+          "note": "Free id to verify against the live list"
+        }
+      }
+    },
+    "kimi-k3.1-pro": {
+      "as_of": "2026-12-15",
+      "family": "kimi",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "note": "Strong reviewer on Go, but this feed keeps it named-only (the user's call, 2026-12-15).",
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/kimi-k3.1-pro",
+          "named_only": true,
+          "note": "Named only by default: never a default pick, stays off the Go allowlist default; naming it works where the host allows it"
+        }
+      }
+    },
+    "mimo-v2.6-flash-free": {
+      "as_of": "2026-12-15",
+      "family": "mimo",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        }
+      },
+      "note": "Free route; trains on data.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/mimo-v2.6-flash-free"
+        }
+      }
+    },
+    "minimax-m4": {
+      "as_of": "2026-12-15",
+      "family": "minimax",
+      "fit": {
+        "build": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/minimax-m4",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "muse-ember-1.1-free": {
+      "as_of": "2026-12-15",
+      "family": "meta",
+      "fit": {
+        "build": {
+          "effort": {
+            "light": "high",
+            "mid": "max",
+            "strong": "max"
+          },
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "max",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "max",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        }
+      },
+      "note": "Limited-time free promo; retained 30 days, no training. Skipped by itself once the live list delists it.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/muse-ember-1.1-free"
+        }
+      }
+    },
+    "muse-spark-1.3-contributor": {
+      "as_of": "2026-12-15",
+      "family": "meta",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "xhigh",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        }
+      },
+      "note": "Contributor terms train on prompts; models.training filters it where set. No max effort.",
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/muse-spark-1.3-contributor"
+        }
+      }
+    },
+    "nemotron-3.5-lightning-free": {
+      "as_of": "2026-12-15",
+      "family": "nvidia",
+      "fit": {
+        "build": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "build_ui": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "plan": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        }
+      },
+      "note": "Unsuitable for every kind of work; NVIDIA trial terms bar confidential data. Named picks still work.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/nemotron-3.5-lightning-free"
+        }
+      }
+    },
+    "nemotron-3.5-super-vl-free": {
+      "as_of": "2026-12-15",
+      "family": "nvidia",
+      "fit": {
+        "build": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "build_ui": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "plan": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "evidence": "measured",
+          "rating": "unsuitable"
+        }
+      },
+      "note": "Unsuitable for every kind of work; NVIDIA trial terms bar confidential data. Named picks still work.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/nemotron-3.5-super-vl-free"
+        }
+      }
+    },
+    "neon": {
+      "as_of": "2026-12-15",
+      "family": "google",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": {
+            "light": "high",
+            "mid": "medium",
+            "strong": "high"
+          },
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "routes": {
+        "agy": {
+          "id": "neon"
+        },
+        "cursor": {
+          "id": "gemini-4-neon",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "opus": {
+      "as_of": "2026-12-15",
+      "family": "anthropic",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": {
+            "light": "xhigh",
+            "mid": "medium",
+            "strong": "xhigh"
+          },
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "research": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "note": "Lead runs at medium (daily-driver effort); xhigh for strong plan/build work.",
+      "routes": {
+        "agy": {
+          "fit_delta": {
+            "build": -1,
+            "build_ui": -1,
+            "lead": -1,
+            "plan": -1,
+            "research": -1
+          },
+          "id": "opus",
+          "note": "512K cap and a small third-party pool in Antigravity; consumer pickers cap effort at high"
+        },
+        "claude": {
+          "id": "opus"
+        },
+        "cursor": {
+          "id": "claude-opus-5.5",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        },
+        "opencode": {
+          "id": "opencode/anthropic/claude-opus-5.5",
+          "note": "Console PAYG route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "qwen4-max": {
+      "as_of": "2026-12-15",
+      "family": "qwen",
+      "fit": {
+        "build": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/qwen4-max",
+          "note": "Go route id to verify against the live list"
+        }
+      }
+    },
+    "seaglass": {
+      "as_of": "2026-12-15",
+      "family": "seaglass",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "plan": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        }
+      },
+      "note": "Last-resort free model only (routing.order puts it last).",
+      "routes": {
+        "opencode": {
+          "id": "opencode/seaglass-alpha-free",
+          "note": "Stealth free id to verify against the live list"
+        }
+      }
+    },
+    "sonnet": {
+      "as_of": "2026-12-15",
+      "family": "anthropic",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "build_ui": {
+          "effort": {
+            "light": "xhigh",
+            "mid": "medium",
+            "strong": "xhigh"
+          },
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "xhigh",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        }
+      },
+      "note": "Sonnet build reaches strong only at max, where it is dominated by Opus xhigh; rated mid at high.",
+      "routes": {
+        "agy": {
+          "fit_delta": {
+            "build_ui": -1
+          },
+          "id": "sonnet",
+          "note": "512K cap and a small third-party pool in Antigravity; consumer pickers cap effort at high"
+        },
+        "claude": {
+          "id": "sonnet"
+        },
+        "cursor": {
+          "id": "claude-sonnet-5.5",
+          "note": "third-party route; id to verify against the live list (setup fills it)"
+        },
+        "opencode": {
+          "id": "opencode/anthropic/claude-sonnet-5.5",
+          "note": "Console PAYG route id to verify against the live list (setup fills it)"
+        }
+      }
+    },
+    "step-5": {
+      "as_of": "2026-12-15",
+      "family": "stepfun",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "lead": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        }
+      },
+      "routes": {
+        "opencode": {
+          "id": "opencode-go/step-5"
+        }
+      }
+    },
+    "subq-savant-1.4-free": {
+      "as_of": "2026-12-15",
+      "family": "subquadratic",
+      "fit": {
+        "build": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "build_ui": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "lead": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "plan": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "research": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "review": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "understand": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "mid"
+        }
+      },
+      "note": "Retrieval specialist for very large single-shot reads; slow, retained data, no training.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/subq-savant-1.4-free"
+        }
+      }
+    },
+    "tidepool": {
+      "as_of": "2026-12-15",
+      "family": "",
+      "fit": {
+        "build": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "build_ui": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "lead": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "lookup": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        },
+        "plan": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "research": {
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "review": {
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "understand": {
+          "effort": "medium",
+          "evidence": "practitioner",
+          "rating": "light"
+        }
+      },
+      "note": "Stealth free model; last resort.",
+      "routes": {
+        "opencode": {
+          "id": "opencode/tidepool-alpha-free"
+        }
+      }
+    }
+  },
+  "note": "serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
   "plans": {
     "agy": {
       "free": {
@@ -267,7 +2328,7 @@
       }
     }
   },
-  "serial": 13,
+  "serial": 14,
   "settings": {
     "leads.chain": [
       {
@@ -427,6 +2488,11 @@
         "review_small": "medium",
         "trivial": "low"
       }
+    },
+    "models.prefer": {
+      "build_ui": [
+        "anthropic"
+      ]
     },
     "opencode.go_cheap": [
       "opencode-go/deepseek-v4.1-flash",
@@ -604,6 +2670,138 @@
       "opencode-go/deepseek-v4.1-flash",
       "opencode-go/muse-spark-1.3-contributor"
     ],
+    "routing.free_first": [
+      "build",
+      "build_ui",
+      "review",
+      "lookup",
+      "understand"
+    ],
+    "routing.order": {
+      "build.light": [
+        "deepseek-v4.1-flash-free",
+        "muse-ember-1.1-free",
+        "big-pickle",
+        "hy4-flash-free",
+        "seaglass",
+        "iceman"
+      ],
+      "build.mid": [
+        "deepseek-v4.1-flash-free",
+        "muse-ember-1.1-free",
+        "deepseek-v4.1-flash",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "build.strong": [
+        "opus",
+        "neon",
+        "fable"
+      ],
+      "build_ui.light": [
+        "deepseek-v4.1-flash-free",
+        "hy4-flash-free",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "build_ui.mid": [
+        "deepseek-v4.1-flash-free",
+        "hydrogen",
+        "sonnet",
+        "seaglass",
+        "iceman"
+      ],
+      "build_ui.strong": [
+        "opus",
+        "sonnet",
+        "neon"
+      ],
+      "lead": [
+        "opus",
+        "neon",
+        "sonnet"
+      ],
+      "lookup": [
+        "deepseek-v4.1-flash-free",
+        "hy4-flash-free",
+        "mimo-v2.6-flash-free",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "plan": [
+        "neon",
+        "opus",
+        "sonnet",
+        "fable"
+      ],
+      "plan.mid": [
+        "neon",
+        "opus",
+        "sonnet"
+      ],
+      "plan.strong": [
+        "opus",
+        "neon",
+        "fable"
+      ],
+      "research.light": [
+        "hydrogen",
+        "deepseek-v4.1-flash",
+        "sonnet"
+      ],
+      "research.mid": [
+        "hydrogen",
+        "deepseek-v4.1-flash",
+        "sonnet"
+      ],
+      "research.strong": [
+        "neon",
+        "opus",
+        "carbon"
+      ],
+      "review.light": [
+        "deepseek-v4.1-flash-free",
+        "muse-ember-1.1-free",
+        "hy4-flash-free",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "review.mid": [
+        "deepseek-v4.1-flash-free",
+        "neon",
+        "sonnet",
+        "seaglass",
+        "iceman"
+      ],
+      "review.strong": [
+        "neon",
+        "opus",
+        "carbon"
+      ],
+      "understand.light": [
+        "deepseek-v4.1-flash-free",
+        "hy4-flash-free",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "understand.mid": [
+        "deepseek-v4.1-flash-free",
+        "hy4-flash-free",
+        "hydrogen",
+        "seaglass",
+        "iceman"
+      ],
+      "understand.strong": [
+        "neon",
+        "opus",
+        "sonnet"
+      ]
+    },
     "tiers.agy.light.effort": "medium",
     "tiers.agy.light.exec_effort": "medium",
     "tiers.agy.light.model": [
