@@ -164,7 +164,7 @@ func stripEnabled(servers map[string]any) {
 	}
 }
 
-// addedV2MCPServers parses the daemon's `added_mcp_servers` (such as the `browser` server for `--chrome`) into V2's
+// addedV2MCPServers parses the daemon's `added_mcp_servers` (such as the `browse` server for `--chrome`) into V2's
 // `mcp.servers`. They join after the lean file's servers, and apply with or without one.
 func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, error) {
 	if len(added) == 0 {
@@ -255,7 +255,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 			return nil, err
 		}
 	}
-	// The daemon's added servers (the `browser` server for `--chrome`): joined after the lean file's, with or
+	// The daemon's added servers (the `browse` server for `--chrome`): joined after the lean file's, with or
 	// without one (`inherit` has none).
 	if len(m.AddedMcpServers) > 0 {
 		added, err := addedV2MCPServers(m.AddedMcpServers, env)

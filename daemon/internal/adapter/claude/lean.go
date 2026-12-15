@@ -122,7 +122,7 @@ func leanSettings(env map[string]string, l *adapterv1.LeanLaunch) map[string]any
 		}
 		out["enabledPlugins"] = off
 	}
-	if l.McpConfigPath != "" {
+	if l.McpConfigPath != "" && !l.ConnectorsAll && len(l.DeniedConnectors) == 0 {
 		out["env"] = map[string]string{"ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
 	}
 	if len(l.DeniedConnectors) > 0 {

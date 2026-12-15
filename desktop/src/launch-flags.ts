@@ -2,8 +2,9 @@
  * The launch options an agent can carry (`mesh spawn --launch`): extra command-line arguments for its CLI. The toggles the
  * apps offer are flags the daemon accepts (`settings/launchargs.go` refuses the ones it sets itself: the model, the session,
  * the permission mode and the like); anything else is typed as text. Android has the same list (`LaunchFlags.kt`).
- * `--chrome` is the user's browser on every CLI: claude keeps its native flag, while agy and opencode get the `browser`
- * MCP server instead (the daemon strips the flag before argv: `daemon/internal/daemon/browser.go`).
+ * `--chrome` is the user's browser on every CLI except copilot: claude keeps its native flag, while agy, opencode,
+ * codex and cursor get the `browse` MCP server instead (the daemon strips the flag before argv:
+ * `daemon/internal/daemon/browser.go`).
  */
 export interface LaunchFlag {
   flag: string
@@ -21,8 +22,8 @@ export const LAUNCH_FLAGS: Record<string, LaunchFlag[]> = {
     { flag: '--print-logs', label: 'Print logs to stderr' },
   ],
   copilot: [],
-  codex: [],
-  cursor: [],
+  codex: [{ flag: '--chrome', label: 'Your browser (browse)' }],
+  cursor: [{ flag: '--chrome', label: 'Your browser (browse)' }],
 }
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Undefined for an unclosed quote. */

@@ -76,7 +76,7 @@ func mcpConfigJSON(path string, env map[string]string) ([]byte, int, error) {
 	return append(out, '\n'), len(servers), nil
 }
 
-// addedMCPServers parses the daemon's `added_mcp_servers` (Claude-shape entries, such as the `browser`
+// addedMCPServers parses the daemon's `added_mcp_servers` (Claude-shape entries, such as the `browse`
 // server for `--chrome`) into Cursor's shape. They are never disabled by the MCP policy's cut.
 func addedMCPServers(added []byte, env map[string]string) (map[string]any, error) {
 	if len(added) == 0 {

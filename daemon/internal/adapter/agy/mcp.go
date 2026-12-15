@@ -83,7 +83,7 @@ func mcpConfigJSON(path string, env map[string]string) ([]byte, int, error) {
 }
 
 // addedMCPServers parses the daemon's `added_mcp_servers` (a JSON object of Claude-shape entries, such as the
-// `browser` server for `--chrome`) into agy's format. They are never disabled by the MCP policy's cut.
+// `browse` server for `--chrome`) into agy's format. They are never disabled by the MCP policy's cut.
 func addedMCPServers(added []byte, env map[string]string) (map[string]any, error) {
 	if len(added) == 0 {
 		return nil, nil

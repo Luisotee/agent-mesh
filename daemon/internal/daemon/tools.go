@@ -208,6 +208,18 @@ func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cac
 			}
 		}
 	}
+	// The synthetic `browse` server needs no user entry: it is loaded when this launch asked for the user's
+	// browser, and cut (addable with `mesh tools add browse`) when the binary resolves but this launch lacks it.
+	// A user entry named `browse` already took its place above.
+	if _, isKnown := known[browserServer]; !isKnown && mcpAgentKind(a.Kind) && !adapter.Fenced(a.Role) {
+		if _, ok := d.browseEntry(r, env); ok {
+			if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+				loaded = append(loaded, browserServer)
+			} else {
+				cut = append(cut, browserServer)
+			}
+		}
+	}
 	slices.Sort(loaded)
 	slices.Sort(cut)
 	return mode, loaded, cut, nil

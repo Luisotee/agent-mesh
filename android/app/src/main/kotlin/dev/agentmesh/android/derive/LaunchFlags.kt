@@ -3,8 +3,9 @@ package dev.agentmesh.android.derive
 /**
  * The launch options an agent can carry (`mesh spawn --launch`): extra command-line arguments for its CLI. The toggles are
  * flags the daemon accepts (`settings/launchargs.go` refuses the ones it sets itself); anything else is typed as text. The
- * desktop has the same list (`launch-flags.ts`). `--chrome` is the user's browser on every CLI: claude keeps its native
- * flag, while agy and opencode get the `browser` MCP server instead (the daemon strips the flag before argv).
+ * desktop has the same list (`launch-flags.ts`). `--chrome` is the user's browser on every CLI except copilot:
+ * claude keeps its native flag, while agy, opencode, codex and cursor get the `browse` MCP server instead (the
+ * daemon strips the flag before argv).
  */
 data class LaunchFlag(val flag: String, val label: String)
 
@@ -19,8 +20,8 @@ val LAUNCH_FLAGS: Map<String, List<LaunchFlag>> = mapOf(
         LaunchFlag("--print-logs", "Print logs to stderr"),
     ),
     "copilot" to emptyList(),
-    "codex" to emptyList(),
-    "cursor" to emptyList(),
+    "codex" to listOf(LaunchFlag("--chrome", "Your browser (browse)")),
+    "cursor" to listOf(LaunchFlag("--chrome", "Your browser (browse)")),
 )
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Null for an unclosed quote. */

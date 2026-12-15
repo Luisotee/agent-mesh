@@ -122,7 +122,7 @@ func readMCPEntries(path string) (map[string]mcpServer, error) {
 	return doc.McpServers, nil
 }
 
-// parseAddedMCP parses the daemon's `added_mcp_servers` (Claude-shape entries, such as the `browser`
+// parseAddedMCP parses the daemon's `added_mcp_servers` (Claude-shape entries, such as the `browse`
 // server for `--chrome`).
 func parseAddedMCP(added []byte) (map[string]mcpServer, error) {
 	if len(added) == 0 {
