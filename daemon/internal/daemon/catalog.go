@@ -34,7 +34,36 @@ func (d *Daemon) catalog(r store.Reader) map[string]settings.CatalogModel {
 	base := d.appliedModels()
 	out := make(map[string]settings.CatalogModel, len(base))
 	for k, m := range base {
-		out[k] = m
+		// Deep-copy the nested maps: the merge below writes into Fit, Routes and each route's
+		// FitDelta, and base may be the process-global embedded catalog shared across requests.
+		cp := m
+		if m.Fit != nil {
+			cp.Fit = make(map[string]settings.CatalogCell, len(m.Fit))
+			for kind, cell := range m.Fit {
+				if cell.Effort.BySize != nil {
+					bySize := make(map[string]string, len(cell.Effort.BySize))
+					for size, effort := range cell.Effort.BySize {
+						bySize[size] = effort
+					}
+					cell.Effort.BySize = bySize
+				}
+				cp.Fit[kind] = cell
+			}
+		}
+		if m.Routes != nil {
+			cp.Routes = make(map[string]settings.CatalogRoute, len(m.Routes))
+			for cli, rt := range m.Routes {
+				if rt.FitDelta != nil {
+					delta := make(map[string]int, len(rt.FitDelta))
+					for kind, dv := range rt.FitDelta {
+						delta[kind] = dv
+					}
+					rt.FitDelta = delta
+				}
+				cp.Routes[cli] = rt
+			}
+		}
+		out[k] = cp
 	}
 	v, err := d.Setting(r, "models.pins")
 	if err != nil || v == nil {
@@ -271,7 +300,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	// listing names no longer (a delisted free model) is skipped with its reason; a listing never read
 	// skips nothing, so no host is locked out by a stale cache.
 	listed := d.listedFamilies(ctx, false)
-	if _, hasOC := cat["opus"]; hasOC {
+	hasOC := false
+	for _, m := range cat {
+		if _, ok := m.Routes["opencode"]; ok {
+			hasOC = true
+			break
+		}
+	}
+	if hasOC {
 		d.warmOpenCodeModels(ctx, "opencode")
 	}
 	ocCosts, ocKnown := d.openCodeCosts()
