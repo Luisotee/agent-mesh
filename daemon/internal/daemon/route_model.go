@@ -364,7 +364,13 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
-	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly}
+	freeFirst := false
+	for _, k := range d.settingStringsOrNil(r, "routing.free_first") {
+		if k == string(kind) {
+			freeFirst = true
+		}
+	}
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly, FreeFirst: freeFirst}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)

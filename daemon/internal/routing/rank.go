@@ -100,9 +100,12 @@ type Candidate struct {
 	NamedOnly              bool // route is named-only (catalog `named_only`)
 }
 
-// Rank orders cands for job: fit first (at least the level, else the best available with a note, never a
-// refusal), then strength or the good-enough band, then a stable sort by other-family, prefer, pool
-// (surplus, free-first free, normal, tight), the band preference, and catalog order.
+// Rank orders cands for job: the fitting group first (at least the level, else the best available with a
+// note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
+// then the remaining candidates as fallbacks, each group stable-sorted by other-family, pool (surplus,
+// free-first free, normal, tight), the band preference, routing order, and prefer last. Unsuitable
+// candidates never rank. Prefer sits last so the approved defaults' rows hold: a preferred family never
+// jumps a free model on a free-first kind, nor a model the row's order names first.
 func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	if len(cands) == 0 {
 		return nil, []string{fmt.Sprintf("no catalog candidate for %s", job.Kind)}
@@ -142,59 +145,67 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 		notes = append(notes, fmt.Sprintf("no model on this host is rated %s for %s; using the best available (%s)", level, job.Kind, best))
 		level = best
 	}
-	pool = fit
+	// primary is the group the pick comes from; the rest (rated, but below the level or outside the
+	// band) follow as fallbacks for walks that exhaust the primary group, never ahead of it.
+	var primary []Candidate
 	if job.Strength {
 		top := Unsuitable
-		for _, c := range pool {
+		for _, c := range fit {
 			if c.Rating > top {
 				top = c.Rating
 			}
 		}
-		var kept []Candidate
-		for _, c := range pool {
+		for _, c := range fit {
 			if c.Rating == top {
-				kept = append(kept, c)
+				primary = append(primary, c)
 			}
 		}
-		pool = kept
 	} else {
-		var band []Candidate
-		for _, c := range pool {
-			if c.Rating == level || c.Rating == level+1 {
-				band = append(band, c)
-			} else if c.Rating > level+1 && c.Pool == Surplus {
-				band = append(band, c)
+		for _, c := range fit {
+			// A higher-rated candidate stays in the band only from a surplus pool, or when it is a
+			// free model on a free-first kind (the free DeepSeek is the lookup default at every size).
+			if c.Rating == level || c.Rating == level+1 ||
+				(c.Rating > level+1 && (c.Pool == Surplus || (job.FreeFirst && c.Free))) {
+				primary = append(primary, c)
 			}
 		}
-		if len(band) == 0 {
+		if len(primary) == 0 {
 			// Keep the next rating up: the lowest rating above the level present.
 			next := Strong + 1
-			for _, c := range pool {
+			for _, c := range fit {
 				if c.Rating > level && c.Rating < next {
 					next = c.Rating
 				}
 			}
-			for _, c := range pool {
+			for _, c := range fit {
 				if c.Rating == next {
-					band = append(band, c)
+					primary = append(primary, c)
 				}
 			}
 		}
-		if len(band) > 0 {
-			pool = band
+		if len(primary) == 0 {
+			primary = fit
 		}
+	}
+	var rest []Candidate
+	seen := make(map[string]bool, len(primary))
+	for _, c := range primary {
+		seen[c.CLI+"\x00"+c.ID] = true
+	}
+	for _, c := range pool {
+		if seen[c.CLI+"\x00"+c.ID] || c.Rating == Unsuitable {
+			continue
+		}
+		seen[c.CLI+"\x00"+c.ID] = true
+		rest = append(rest, c)
 	}
 	bandPref := job.Band
 	if bandPref == "" {
 		bandPref = "fit"
 	}
-	sort.SliceStable(pool, func(i, j int) bool {
-		a, b := pool[i], pool[j]
+	less := func(a, b Candidate) bool {
 		if ao, bo := otherFamily(job, a), otherFamily(job, b); ao != bo {
 			return ao
-		}
-		if a.Prefer != b.Prefer {
-			return a.Prefer
 		}
 		if pa, pb := poolRank(job, a), poolRank(job, b); pa != pb {
 			return pa < pb
@@ -209,9 +220,14 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 				return a.Rating > b.Rating
 			}
 		}
-		return a.Order < b.Order
-	})
-	return pool, notes
+		if a.Order != b.Order {
+			return a.Order < b.Order
+		}
+		return a.Prefer && !b.Prefer
+	}
+	sort.SliceStable(primary, func(i, j int) bool { return less(primary[i], primary[j]) })
+	sort.SliceStable(rest, func(i, j int) bool { return less(rest[i], rest[j]) })
+	return append(primary, rest...), notes
 }
 
 // otherFamily reports whether c is of a different family than the job's author. A model with no family
