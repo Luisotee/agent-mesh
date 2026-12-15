@@ -96,7 +96,7 @@ Every agent shows where it is, in the apps and in `mesh overview` (a text view o
 
 ## Say it once: your preferences reach every agent
 
-How you work, and each project's private notes, are kept by agent-mesh (`mesh guidance`) and handed to every agent by itself when its session starts, whichever CLI it is: a worker, a reviewer, a free model, and your own Claude Code sessions. State a preference once ("a question is not an order", "small fixes need no reviewer") and every agent that follows has it. An agent that hears a lasting preference from you records it there, not in its own CLI's memory, which only that one CLI reads.
+How you work, and each project's private notes, are kept by agent-mesh (`mesh guidance`) and handed to every agent by itself when its session starts, whichever CLI it is: a worker, a reviewer, a free model, and your own Claude Code sessions. State a preference once ("a question is not an order", "small fixes need no reviewer") and every agent that follows has it. When you state a lasting preference about how you want agents to work, an agent records it there (and only then — when unsure, it records nothing), not in its own CLI's memory, which only that one CLI reads.
 
 ## Super projects: one agent across several repos
 
