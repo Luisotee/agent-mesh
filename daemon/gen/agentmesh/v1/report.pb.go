@@ -1977,7 +1977,7 @@ func (x *AuthorCostSummary) GetByRoot() int64 {
 	return 0
 }
 
-// PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
+// PlanCost is what the report's calls spent on one subscription, split by the kind of work that spent it.
 type PlanCost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) "copilot", "codex" or "cursor". A Claude
@@ -2097,10 +2097,10 @@ func (x *PlanCost) GetTokensNote() string {
 	return ""
 }
 
-// RoleCost is one role's tokens within a PlanCost.
+// RoleCost is one kind of work's tokens within a PlanCost.
 type RoleCost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+	// "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
 	Role          string `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
 	Tokens        int64  `protobuf:"varint,2,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2748,7 +2748,7 @@ type RouteModelRequest struct {
 	Repo string `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
 	// For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
 	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
-	// The mode to resolve under instead of the repo's or the host's: standard or budget.
+	// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
 	// `<kind>:<model>` from `--author`): the author's model family goes last in a slot.

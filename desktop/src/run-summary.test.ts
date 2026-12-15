@@ -22,7 +22,7 @@ describe('modes', () => {
 })
 
 describe('planLines', () => {
-  const plan = (p: MessageInitShape<typeof PlanCostSchema>) => create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, roles: [create(RoleCostSchema, { role: 'root', tokens: 750n }), create(RoleCostSchema, { role: 'worker', tokens: 250n })], ...p })
+  const plan = (p: MessageInitShape<typeof PlanCostSchema>) => create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, roles: [create(RoleCostSchema, { role: 'lead', tokens: 750n }), create(RoleCostSchema, { role: 'build', tokens: 250n })], ...p })
 
   it('shows a measured share as is and an estimated one with ≈, each with the note that says how', () => {
     const m = planLines([plan({ percent: 12.4, percentBasis: 'measured', percentNote: 'Measured: 1% is 250k.' })])[0]!
@@ -37,8 +37,8 @@ describe('planLines', () => {
   })
 
   it("says n/a, with the reason, when the plan has no window to take a share of, and gives each role's share of the tokens", () => {
-    const [l] = planLines([plan({ plan: 'opencode-free', percentBasis: '', percentNote: 'No meter.', tokens: 1_500_000n, roles: [create(RoleCostSchema, { role: 'root', tokens: 1_125_000n }), create(RoleCostSchema, { role: 'worker', tokens: 375_000n })] })])
+    const [l] = planLines([plan({ plan: 'opencode-free', percentBasis: '', percentNote: 'No meter.', tokens: 1_500_000n, roles: [create(RoleCostSchema, { role: 'lead', tokens: 1_125_000n }), create(RoleCostSchema, { role: 'build', tokens: 375_000n })] })])
     expect(l).toMatchObject({ percentText: 'n/a', basis: 'none', percentNote: 'No meter.', tokensText: '1.5M tokens' })
-    expect(l!.roles.map((r) => [r.role, r.share])).toEqual([['root', 0.75], ['worker', 0.25]])
+    expect(l!.roles.map((r) => [r.role, r.share])).toEqual([['lead', 0.75], ['build', 0.25]])
   })
 })

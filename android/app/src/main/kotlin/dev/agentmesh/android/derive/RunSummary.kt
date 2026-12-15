@@ -77,7 +77,7 @@ data class PlanLine(
 
 data class RoleShare(val role: String, val name: String, val tokens: Long, val share: Float)
 
-val ROLE_NAME = mapOf("root" to "Lead", "worker" to "Workers", "reviewer" to "Reviewers", "researcher" to "Researchers", "asker" to "Askers", "peer" to "Peers", "other" to "Other")
+val ROLE_NAME = mapOf("lead" to "Lead", "plan" to "Plan", "build" to "Build", "review" to "Reviews", "research" to "Research", "lookup" to "Lookups", "other" to "Other")
 
 private fun percentText(p: Double): String = if (p > 0 && p < 1) "<1%" else "${Math.round(p)}%"
 

@@ -529,7 +529,7 @@ func renderCost(m proto.Message, w io.Writer) {
 		}
 	}
 	if len(r.Plans) > 0 {
-		fmt.Fprintln(w, "\nby subscription and role (a % is of the plan's weekly window; an estimate counts the use outside the mesh in the window too):")
+		fmt.Fprintln(w, "\nby subscription (pool) and kind of work (a % is of the plan's weekly window; an estimate counts the use outside the mesh in the window too):")
 		rows := make([][]string, 0, len(r.Plans))
 		for _, p := range r.Plans {
 			roles := make([]string, 0, len(p.Roles))
@@ -549,7 +549,7 @@ func renderCost(m proto.Message, w io.Writer) {
 			}
 			rows = append(rows, []string{p.Label, total, share, strings.Join(roles, ", ")})
 		}
-		printTable(w, []string{"subscription", "total", "of its week", "roles"}, rows)
+		printTable(w, []string{"subscription", "total", "of its week", "kind of work"}, rows)
 		// How each figure was worked out, or why there is none: what the apps show on hover.
 		for _, p := range r.Plans {
 			if p.PercentNote != "" {

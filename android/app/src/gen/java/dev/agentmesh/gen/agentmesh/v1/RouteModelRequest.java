@@ -469,7 +469,7 @@ public  final class RouteModelRequest extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -481,7 +481,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -494,7 +494,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -508,7 +508,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -519,7 +519,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1203,7 +1203,7 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
-     * The mode to resolve under instead of the repo's or the host's: standard or budget.
+     * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1215,7 +1215,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The mode to resolve under instead of the repo's or the host's: standard or budget.
+     * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1228,7 +1228,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The mode to resolve under instead of the repo's or the host's: standard or budget.
+     * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1243,7 +1243,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The mode to resolve under instead of the repo's or the host's: standard or budget.
+     * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1256,7 +1256,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The mode to resolve under instead of the repo's or the host's: standard or budget.
+     * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>

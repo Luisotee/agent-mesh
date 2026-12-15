@@ -32,7 +32,7 @@ class RunSummaryTest {
         assertTrue(isModeValue("budget")); assertFalse(isModeValue("quality")); assertFalse(isModeValue("balanced")); assertFalse(isModeValue("inherit"))
     }
 
-    private fun plan(percent: Double, basis: String, tokens: Long = 1000, plan: String = "claude", roles: List<Pair<String, Long>> = listOf("root" to 750L, "worker" to 250L), tokensBasis: String = "measured", percentNote: String = "", tokensNote: String = "") =
+    private fun plan(percent: Double, basis: String, tokens: Long = 1000, plan: String = "claude", roles: List<Pair<String, Long>> = listOf("lead" to 750L, "build" to 250L), tokensBasis: String = "measured", percentNote: String = "", tokensNote: String = "") =
         PlanCost.newBuilder().setPlan(plan).setLabel(plan).setTokens(tokens).setPercent(percent).setPercentBasis(basis).setTokensBasis(tokensBasis).setPercentNote(percentNote).setTokensNote(tokensNote)
             .addAllRoles(roles.map { RoleCost.newBuilder().setRole(it.first).setTokens(it.second).build() }).build()
 
@@ -48,9 +48,9 @@ class RunSummaryTest {
     }
 
     @Test fun `says n a with the reason when the plan has no window, and gives each role's share of the tokens`() {
-        val free = planLines(listOf(plan(0.0, "", tokens = 1_500_000, plan = "opencode-free", percentNote = "No meter.", roles = listOf("root" to 1_125_000L, "worker" to 375_000L))))[0]
+        val free = planLines(listOf(plan(0.0, "", tokens = 1_500_000, plan = "opencode-free", percentNote = "No meter.", roles = listOf("lead" to 1_125_000L, "build" to 375_000L))))[0]
         assertEquals("n/a", free.percentText); assertEquals(PlanLine.Basis.None, free.basis); assertEquals(listOf("No meter."), free.notes)
-        assertEquals(listOf("Lead" to 0.75f, "Workers" to 0.25f), free.roles.map { it.name to it.share })
+        assertEquals(listOf("Lead" to 0.75f, "Build" to 0.25f), free.roles.map { it.name to it.share })
     }
 
     @Test fun `a phone shows the notes of an estimate and of a missing share, and none of a measured one`() {

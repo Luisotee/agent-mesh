@@ -1130,7 +1130,7 @@ export const AuthorCostSummarySchema: GenMessage<AuthorCostSummary> = /*@__PURE_
   messageDesc(file_agentmesh_v1_report, 14);
 
 /**
- * PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
+ * PlanCost is what the report's calls spent on one subscription, split by the kind of work that spent it.
  *
  * @generated from message agentmesh.v1.PlanCost
  */
@@ -1209,13 +1209,13 @@ export const PlanCostSchema: GenMessage<PlanCost> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_report, 15);
 
 /**
- * RoleCost is one role's tokens within a PlanCost.
+ * RoleCost is one kind of work's tokens within a PlanCost.
  *
  * @generated from message agentmesh.v1.RoleCost
  */
 export type RoleCost = Message<"agentmesh.v1.RoleCost"> & {
   /**
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    *
    * @generated from field: string role = 1;
    */
@@ -1591,7 +1591,7 @@ export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   question: string;
 
   /**
-   * The mode to resolve under instead of the repo's or the host's: standard or budget.
+   * The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
    *
    * @generated from field: string mode = 8;
    */

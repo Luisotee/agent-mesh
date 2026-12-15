@@ -12,7 +12,7 @@ public interface RoleCostOrBuilder extends
 
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
@@ -21,7 +21,7 @@ public interface RoleCostOrBuilder extends
   java.lang.String getRole();
   /**
    * <pre>
-   * "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+   * "lead", "plan", "build", "review", "research", "lookup", or "other" (a session outside the mesh's agents).
    * </pre>
    *
    * <code>string role = 1 [json_name = "role"];</code>
