@@ -252,14 +252,25 @@ func (d *Daemon) fitEffort(ctx context.Context, r store.Reader, kind, model, eff
 }
 
 // jobEffort is the effort a picked model runs at for a job: a named effort wins, else
-// `models.efforts[model][job]`, else the fallback (its tier's effort, `exec_effort`, `review_effort` or
-// its role's). The result is fitted to the levels the model offers. A `skip` entry does not stop a model
-// that was picked (named outright, or left when a chain had nothing else): the fallback applies.
+// `models.efforts[model][job]` (the user's pin), else the catalog cell's effort, else the fallback
+// (its tier's effort, `exec_effort`, `review_effort` or its role's). The result is fitted to the
+// levels the model offers. A `skip` entry does not stop a model that was picked (named outright, or
+// left when a chain had nothing else): the catalog or fallback applies.
 func (d *Daemon) jobEffort(ctx context.Context, r store.Reader, kind, model, job, named, fallback string) (effort, note string) {
+	return d.jobEffortCat(ctx, r, kind, model, job, named, fallback, "")
+}
+
+// jobEffortCat is jobEffort with the picked candidate's catalog effort already known (a computed
+// chain's per-model effort at the pick's level): it sits between the pin and the fallback.
+func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, job, named, fallback, catalogEffort string) (effort, note string) {
 	effort = named
 	if effort == "" {
 		if mapped, ok := d.mappedEffort(r, kind, model, job); ok && mapped != "skip" {
 			effort = mapped
+		} else if catalogEffort != "" {
+			effort = catalogEffort
+		} else if ce := d.catalogEffortForModel(r, kind, model, job); ce != "" {
+			effort = ce
 		} else {
 			effort = fallback
 		}
@@ -392,22 +403,4 @@ func peakWindowHolds(w string, t time.Time) bool {
 	}
 	mins := t.Hour()*60 + t.Minute()
 	return mins >= lo && mins < hi
-}
-
-// movePeakLast moves every model whose peak window holds now (UTC) to the end of the chain, keeping
-// the order of the rest and of the moved ones. A model is moved, never dropped, so nobody is locked out.
-func (d *Daemon) movePeakLast(r store.Reader, kind string, chain []string) []string {
-	now := d.nowTime()
-	var kept, moved []string
-	for _, m := range chain {
-		if d.peakNow(r, kind, m, now) {
-			moved = append(moved, m)
-		} else {
-			kept = append(kept, m)
-		}
-	}
-	if len(moved) == 0 {
-		return chain
-	}
-	return append(kept, moved...)
 }

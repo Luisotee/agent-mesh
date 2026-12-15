@@ -173,7 +173,7 @@ func (l Leaf) rule() string {
 	case Effort:
 		return "one of " + strings.Join(Efforts, ", ")
 	case Chain:
-		return "a non-empty list of model names"
+		return "a list of model names (an empty list means computed from the model catalog)"
 	case Slots:
 		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/<free-model>)"
 	case Kinds:
@@ -246,7 +246,7 @@ func Check(l Leaf, v any) (any, error) {
 			return bad()
 		}
 	case Chain:
-		if !list(v, text) || len(v.([]any)) == 0 {
+		if !list(v, text) {
 			return bad()
 		}
 	case Int:
@@ -494,11 +494,7 @@ func DefaultLeaves() []Leaf {
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
 	ls = append(ls, Leaf{Key: "leads.chain", Label: "Lead chain", Group: GroupAgents, Type: JSON, Feed: true,
-		Default: FeedDefault("leads.chain", []any{
-			map[string]any{"kind": "claude", "model": "opus", "effort": "high"},
-			map[string]any{"kind": "agy", "model": "neon", "effort": "high"},
-			map[string]any{"kind": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "high"},
-		}),
+		Default:  FeedDefault("leads.chain", []any{}),
 		Summary:  "the ordered chain a new run's lead is picked from when nothing is named: each entry is a CLI (`kind`), a model family (`model`, \"\" for that CLI's own default) and an effort (`effort`, \"\" for its default), shaped like `[{\"kind\": \"claude\", \"model\": \"opus\", \"effort\": \"high\"}]`. The first entry that is installed, not turned off for planning (`agents.kinds_off`, the CLI's plan), not refused by `models.avoid`/`models.training`, allowed on the run's repo, not held and not at its plan's reserve wins; skipped entries are named in the spawn's note. A lead picked here is moved by the daemon to the next usable entry when its pool runs out (`limits.auto` `switch`), between turns at its reserve, never mid-turn and never back automatically. Budget mode neither reorders this chain nor lowers its effort: a lead runs at its entry's effort in every mode. A kind named for a lead narrows the walk to that CLI's entries; a model, tier or profile named always wins",
 		Validate: checkLeadChain})
 	ls = append(ls, planLeaves()...)
@@ -528,7 +524,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "the three steps of the relay of a PR that is security-sensitive (its worker was started with `--security` and its repo is not in `review.security.skip`), shaped like `review.relay`: the strong tier of the big pool (else the strong tier of the small plan) reviews, the author fixes, the cheap paid pool reviews, the author fixes, the mid tier of the big pool (else of the small plan) reviews the fix commits. Its security review (picked from `review.security.chain`) runs before step 1 when a reviewer is usable, as for any such PR. A step whose entries cannot run now falls through its slot with the reasons named, and with no entry usable the step is not run (the outcome says why and the PR is not held); every other risky PR uses `review.relay`"},
 		Leaf{Key: "review.security.chain", Label: "Security review chain", Group: GroupReviews, Type: Slots, Choices: AgentKinds, Feed: true,
 			Default: FeedDefault("review.security.chain", []any{chain("claude:opus", "agy:neon", "opencode:opencode-go/muse-ember-1.1-free", "opencode", "agy", "claude")}),
-			Summary: "the chain one fresh security reviewer is picked from (`mesh ask --review <PR> --security`): a single slot of kinds or `kind:model` entries, scored by strength (tier membership: strong 3, mid 2, light 1; a bare kind takes its strong class) times quota headroom (0 at a limit or reserve, skipped with the reason; 0.4 near a reserve; 1 otherwise), ties by chain order with the PR author's family last; budget mode orders the slot and caps the tier first (`modeSlot`/`modeTier`). An entry that cannot run now is passed by for the next, never held; with no usable entry the review is not run and the outcome says so. A Claude entry runs `/security-review`; any other entry follows the bundled security-review skill, with the same scanners (gitleaks, osv-scanner, govulncheck) either way. An explicit `--kind`, `--model` or `--tier` from the user or a run's lead always wins over the chain; a worker's own security review is picked from the chain either way (a `--tier strong` from a worker is the chain pick too)"},
+			Summary: "the chain one fresh security reviewer is picked from (`mesh ask --review <PR> --security`): a single slot of kinds or `kind:model` entries, scored by strength (tier membership: strong 3, mid 2, light 1; a bare kind takes its strong class) times quota headroom (0 at a limit or reserve, skipped with the reason; 0.4 near a reserve; 1 otherwise), ties by chain order with the PR author's family last; an empty chain is computed from the model catalog (strong, strength) for the PR's repo. An entry that cannot run now is passed by for the next, never held; with no usable entry the review is not run and the outcome says so. A Claude entry runs `/security-review`; any other entry follows the bundled security-review skill, with the same scanners (gitleaks, osv-scanner, govulncheck) either way. An explicit `--kind`, `--model` or `--tier` from the user or a run's lead always wins over the chain; a worker's own security review is picked from the chain either way (a `--tier strong` from a worker is the chain pick too)"},
 		Leaf{Key: "review.security.skip", Label: "Repos without a security review", Group: GroupReviews, Type: Strings, Default: []any{},
 			Summary: "repos (a path, or a bare name of a repo's folder) opted out of the security review of security-sensitive PRs: the review is on by default in every repo, so this list is empty unless the user opted a repo out. A PR marked security-sensitive in a repo not listed here (`mesh spawn --security`, `mesh approve --security`, or the worker's own `mesh ask --review <PR> --security`) gets a security review by a fresh reviewer picked from `review.security.chain` with the installed scanners (gitleaks, osv-scanner, govulncheck) — `/security-review` on Claude, the bundled security-review skill on any other CLI — and its review outcome stays NEEDS YOU until that is judged; in a listed repo a worker may not ask it and a marked PR needs none. The scanners read the public vulnerability databases (api.osv.dev, vuln.go.dev), the one network use; a root may ask the review of any PR by hand. The user (a device) or a run's lead sets this, never a worker (its value is the old `review.security.repos` turned inside out: that key is retired, and a host that had opted repos in keeps them in, as every repo now is)"},
 		Leaf{Key: "review.re_review.skip", Label: "Reviewers not asked again after a fix", Group: GroupReviews, Type: Kinds, Default: chain("copilot"), Choices: AgentKinds,
@@ -772,7 +768,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an OpenCode agent's open reply may go with no new part while a tool call is running (a long gate, a test suite, a build) before its parent is told once; `opencode.stall_after` applies when no tool is running, and a declared wait holds either; 0 never tells"},
 		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings, Feed: true,
 			Default: FeedDefault("opencode.go_models", []any{}),
-			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
+			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A \"*\" entry allows every priced-cheap Go model (priced at or below the cheap line), never a dearer one. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,

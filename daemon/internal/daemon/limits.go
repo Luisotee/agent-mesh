@@ -1134,7 +1134,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 				role = "researcher"
 			}
 		}
-		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
+		chain, _, _, serr := d.roleChain(context.Background(), r, role, a.Kind, a.Repo)
 		if serr != nil || len(chain) == 0 {
 			return pickOn{}, nil, nil
 		}

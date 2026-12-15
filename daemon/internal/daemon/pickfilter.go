@@ -244,23 +244,6 @@ func (d *Daemon) filterChain(r store.Reader, kind string, chain []string) ([]str
 			skipped = append(skipped, why)
 		}
 	}
-	if len(kept) > 1 {
-		moved := d.movePeakLast(r, kind, kept)
-		if len(moved) != len(kept) || len(moved) > 0 {
-			// note appended only when order changed
-			changed := false
-			for i := range moved {
-				if moved[i] != kept[i] {
-					changed = true
-					break
-				}
-			}
-			if changed {
-				skipped = append(skipped, "(peak hour: moved last)")
-				kept = moved
-			}
-		}
-	}
 	return kept, skipped
 }
 

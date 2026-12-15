@@ -96,8 +96,6 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			if err != nil {
 				return nil, err
 			}
-			top, _ := d.repoTop(ctx, m.Repo) // the repo's own mode; with none resolved, the run root's repo's, else the host's
-			t = modeTier(leanOf(d.modeFor(rd, actor.RunId, top)), t)
 			m.Tier = t
 		}
 	}
@@ -264,7 +262,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		}
 		kind = row.Kind
 	}
-	if kind, err = askKind(kind, model); err != nil {
+	if kind, err = d.askKindFor(ctx, d.store.Read(ctx), kind, model); err != nil {
 		return nil, err
 	}
 	if kind == "" {
@@ -367,6 +365,18 @@ func orClaude(kind string) string {
 		return "claude"
 	}
 	return kind
+}
+
+// askKindFor is askKind with the catalog: a bare model id resolves to the CLI whose catalog route (or
+// live list) names it, never to Claude by assumption; when none or several list it, the error names them.
+func (d *Daemon) askKindFor(ctx context.Context, r store.Reader, kind, model string) (string, error) {
+	if kind != "" || model == "" {
+		return askKind(kind, model)
+	}
+	if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, opencodeGoPrefix) {
+		return askKind(kind, model)
+	}
+	return d.kindForModel(ctx, r, model)
 }
 
 // askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
@@ -506,11 +516,13 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, true); err != nil {
 		return nil, err
 	}
-	kind, err := askKind(m.Kind, m.Model)
+	kind, err := d.askKindFor(ctx, r, m.Kind, m.Model)
 	if err != nil {
 		return nil, err
 	}
-	kind = orClaude(kind)
+	if kind == "" {
+		kind = d.defaultKindJob(r, actor.RunId, top, "", "review")
+	}
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
 	spawnProfile := m.Profile

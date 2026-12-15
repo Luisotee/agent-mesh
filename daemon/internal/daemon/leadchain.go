@@ -11,6 +11,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -43,13 +44,23 @@ type leadPick struct {
 	OK   bool
 }
 
-// leadChain reads the `leads.chain` setting through the one shared parser.
+// leadChain reads the `leads.chain` setting through the one shared parser. An empty (unset) chain is
+// computed from the model catalog: the ranked lead candidates (strong, strength) as entries, each at its
+// cell's effort. A set chain is a pin, used as-is.
 func (d *Daemon) leadChain(r store.Reader) ([]settings.LeadEntry, error) {
 	v, err := d.Setting(r, "leads.chain")
 	if err != nil {
 		return nil, err
 	}
-	return settings.ParseLeadChain(v)
+	chain, err := settings.ParseLeadChain(v)
+	if err != nil || len(chain) > 0 {
+		return chain, err
+	}
+	ranked, _ := d.rankedCandidates(context.Background(), r, routing.Job{Kind: routing.Lead, Level: routing.Strong, Strength: true}, "", "")
+	for _, c := range ranked {
+		chain = append(chain, settings.LeadEntry{Kind: c.CLI, Model: c.ID, Effort: c.Effort})
+	}
+	return chain, nil
 }
 
 // leadEntryOf is a root's stored chain provenance: "" for a named, narrowed, fallback or plain lead,
