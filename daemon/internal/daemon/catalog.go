@@ -10,6 +10,7 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -343,6 +344,12 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if kindNarrow != "" && cli != kindNarrow {
 				continue
 			}
+			if strings.TrimSpace(id) == "" {
+				// A pin may add a route without naming an id; an id-less route names nothing to
+				// check, so it never becomes a candidate (acceptance filters need a real model).
+				note(fmt.Sprintf("%s (%s) skipped: the catalog route names no model id", key, cli))
+				continue
+			}
 			if reason := d.cliSkipReason(cli); reason != "" {
 				note(fmt.Sprintf("%s skipped: %s is %s", name, cli, reason))
 				continue
@@ -359,9 +366,17 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
 				continue
 			}
-			if d.freeOffFor(r, cli, repo) != "" && d.planFree(cli, id) {
-				note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
-				continue
+			if d.freeOffFor(r, cli, repo) != "" {
+				switch {
+				case d.planFree(cli, id):
+					note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
+					continue
+				case !ocKnown || ocCosts[id] != opencode.CostPaid:
+					// Fail closed like checkNotFree: a model the listing can't tell is paid is
+					// not a candidate for a repo set against free models.
+					note(fmt.Sprintf("%s skipped: this repo keeps its code from free models, and `opencode models` gives no paid price for %s, so the daemon can't tell it is paid", name, id))
+					continue
+				}
 			}
 			if cli == "opencode" && ocKnown {
 				if _, in := ocCosts[id]; !in {
