@@ -158,7 +158,20 @@ func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return d.catalogReviewChain(r, routing.Strong, true, "", repo)
+		chain := d.catalogReviewChain(r, routing.Strong, true, "", repo)
+		// A security reviewer is the strongest fitting model, not the cheapest: routing.free_first
+		// lists review, so a computed chain can rank a free model first. Keep free entries in the
+		// chain as fallbacks (never lock a host out), but behind every paid one.
+		var paid, free []string
+		for _, e := range chain {
+			k, m := splitSlot(e)
+			if d.planFree(k, m) {
+				free = append(free, e)
+			} else {
+				paid = append(paid, e)
+			}
+		}
+		return append(paid, free...)
 	}
 	if sl, ok := slots[0].([]any); ok {
 		var out []string

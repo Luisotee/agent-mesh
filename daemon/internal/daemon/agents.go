@@ -1387,7 +1387,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		kind = d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, spawnJobOf(roleEnvName(role), m.Plan), m.Tier, m.ExecTier)
+		k2, derr := d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, spawnJobOf(roleEnvName(role), m.Plan), m.Tier, m.ExecTier)
+		if derr != nil {
+			return nil, derr
+		}
+		kind = k2
 	}
 	ad, err := d.rt.adapters.Get(kind)
 	if err != nil {

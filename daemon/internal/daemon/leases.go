@@ -893,7 +893,11 @@ func (d *Daemon) leaseSpawnKind(r store.Reader, runID string, m *v1.SpawnAgentRe
 		kind = row.Kind
 	}
 	if kind == "" {
-		kind = d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnJobOf(roleEnvName(m.Role), m.Plan), m.Tier, m.ExecTier)
+		k2, derr := d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnJobOf(roleEnvName(m.Role), m.Plan), m.Tier, m.ExecTier)
+		if derr != nil {
+			return "", derr.Error()
+		}
+		kind = k2
 	}
 	if k, err := leaseKind(kind); err != nil || k == "" {
 		return "", "this host cannot resolve the worker's CLI (give --kind)"

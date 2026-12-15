@@ -532,7 +532,9 @@ func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strengt
 	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", repo)
 	var out []string
 	for _, c := range ranked {
-		out = append(out, routePickName(c.CLI, c.ID))
+		// Slot entries split on the first ":" (splitSlot), so name the pair cli:id here — never
+		// routePickName's cli/model form, which no consumer of a review chain can parse.
+		out = append(out, c.CLI+":"+c.ID)
 	}
 	return out
 }

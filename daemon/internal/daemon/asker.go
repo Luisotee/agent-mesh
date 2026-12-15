@@ -277,15 +277,18 @@ func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) s
 
 // defaultKindForJob is defaultKindJob for a spawn that may name a model or a tier, for one job: a bare
 // model id resolves to the CLI whose catalog route or live list names it (never Claude by assumption);
-// a tier the catalog default CLI cannot serve moves to a CLI that can.
-func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) string {
+// a tier the catalog default CLI cannot serve moves to a CLI that can. A bare id no installed CLI names,
+// or two name, is refused with kindForModel's error (as askKindFor refuses it), never silently rerouted.
+func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) (string, error) {
 	if model != "" {
 		if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, opencodeGoPrefix) {
-			return opencode.Kind
+			return opencode.Kind, nil
 		}
-		if k, err := d.kindForModel(context.Background(), r, model); err == nil {
-			return k
+		k, err := d.kindForModel(context.Background(), r, model)
+		if err != nil {
+			return "", err
 		}
+		return k, nil
 	}
 	kind := d.defaultKindJob(r, runID, repo, "", job)
 	hasTiers := func(k string) bool {
@@ -300,14 +303,14 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 		return true
 	}
 	if hasTiers(kind) {
-		return kind
+		return kind, nil
 	}
 	for _, k := range settings.AgentKinds {
 		if k == kind || !d.usableCLI(k) || d.kindOffFor(r, k, job) {
 			continue
 		}
 		if hasTiers(k) {
-			return k
+			return k, nil
 		}
 	}
 	for _, k := range settings.AgentKinds {
@@ -315,10 +318,10 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			continue
 		}
 		if hasTiers(k) {
-			return k
+			return k, nil
 		}
 	}
-	return kind
+	return kind, nil
 }
 
 // spawnJobOf is the job a spawn's default pick is for, by the spawn's role name (`roleEnvName`): a root
