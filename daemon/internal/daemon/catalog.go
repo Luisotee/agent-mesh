@@ -449,6 +449,12 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 	if !job.FreeFirst {
 		job.FreeFirst = d.freeFirstFor(r, job.Kind)
 	}
+	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
+	// or the security pass). A caller that knows the run sets job.Band itself (`bandFor`); here the repo's
+	// mode, else the host's, is what a repo-less rank can see.
+	if job.Band == "" && !job.Strength {
+		job.Band = d.modeBand(r, d.repoMode(r, repo))
+	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	ranked, rnotes := routing.Rank(job, cands)
 	return ranked, append(notes, rnotes...)
@@ -528,7 +534,16 @@ func (d *Daemon) routeFor(ctx context.Context, r store.Reader, job routing.Job, 
 // repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code from the
 // free models in a computed chain exactly as in a pinned one.
 func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily, repo string) []string {
+	return d.catalogReviewChainBand(r, level, strength, authorFamily, repo, "")
+}
+
+// catalogReviewChainBand is catalogReviewChain with the mode's band preset on the ranked job ("" leaves
+// the rank to the host mode's band, as in rankedCandidates; a strength job takes no band).
+func (d *Daemon) catalogReviewChainBand(r store.Reader, level routing.Level, strength bool, authorFamily, repo, band string) []string {
 	job := routing.Job{Kind: routing.Review, Level: level, Strength: strength, AuthorFamily: authorFamily}
+	if band != "" && !strength {
+		job.Band = band
+	}
 	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", repo)
 	var out []string
 	for _, c := range ranked {

@@ -19,33 +19,78 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The mode is how the host spends its plans: `standard` leaves the pick to the root's judgement, `budget`
-// holds default picks to the cheap pools. A run's own mode beats its repo's (`mode.projects`), which beats
-// the host's `mode`. The daemon enforces the mode only on picks nobody named: an explicit --kind, --model,
-// --tier or reviewer list always wins. A cheap pool that is not installed, logged in or has quota is skipped
-// with a notice, falling to the next; a task the cheap pools cannot do (the root names a CLI, tier or model)
-// always runs.
+// The mode is how the host spends its plans, as a table (`mode.<m>.*` in the settings): `economy` takes
+// the low end of the fitting band and one effort step lower on good-enough work, `balanced` (the default)
+// takes the band as it comes, and `quality` takes the high end. A run's own mode beats its repo's
+// (`mode.projects`), which beats the host's `mode`. No mode touches the lead, planning or the security
+// pass, and the daemon enforces the mode only on picks nobody named: an explicit --kind, --model, --tier
+// or reviewer list always wins. The old names still read through `settings.NormalMode` (`standard` as
+// `balanced`, `budget` as `economy`); a value nobody knows falls back to `balanced` with a log line.
 const (
-	modeStandard = "standard"
-	modeBudget   = "budget"
+	modeEconomy  = "economy"
+	modeBalanced = "balanced"
+	modeQuality  = "quality"
 )
 
-func validMode(m string) bool { return m == modeStandard || m == modeBudget }
+func validMode(m string) bool { return settings.NormalMode(m) != "" }
 
-// hostMode is the `mode` setting. A stored value from before the routing cleanup (`balanced`, `quality`,
-// anything else unknown) is treated as `standard` with a log line, never an error.
+// resolveMode is a named mode in its current name: empty reads as the host's, and one nobody knows
+// as `balanced`.
+func (d *Daemon) resolveMode(r store.Reader, m string) string {
+	if m == "" {
+		m = d.hostMode(r)
+	}
+	if n := settings.NormalMode(m); n != "" {
+		return n
+	}
+	return modeBalanced
+}
+
+// hostMode is the `mode` setting, in its current name.
 func (d *Daemon) hostMode(r store.Reader) string {
 	if v, err := d.Setting(r, "mode"); err == nil {
 		if s, ok := v.(string); ok {
-			if validMode(s) {
-				return s
+			if n := settings.NormalMode(s); n != "" {
+				return n
 			}
 			if s != "" {
-				d.log.Warn("unknown mode; using standard", "mode", s)
+				d.log.Warn("unknown mode; using balanced", "mode", s)
 			}
 		}
 	}
-	return modeStandard
+	return modeBalanced
+}
+
+// repoMode is the mode a repo alone decides: its entry in `mode.projects`, else the host's.
+func (d *Daemon) repoMode(r store.Reader, repo string) string {
+	if m, _ := d.projectMode(r, repo); m != "" {
+		return m
+	}
+	return d.hostMode(r)
+}
+
+// modeBand is a mode's `mode.<m>.band` leaf (its default when the mode is unknown or unset).
+func (d *Daemon) modeBand(r store.Reader, mode string) string {
+	key := "mode." + d.resolveMode(r, mode) + ".band"
+	if s, err := d.settingString(r, key); err == nil && (s == "low" || s == "fit" || s == "high") {
+		return s
+	}
+	return "fit"
+}
+
+// bandFor is the band of the mode in force for a run and a repo (either may be empty).
+func (d *Daemon) bandFor(r store.Reader, runID, repo string) string {
+	mode, _ := d.modeFor(r, runID, repo)
+	return d.modeBand(r, mode)
+}
+
+// modeEffortStep is a mode's `mode.<m>.effort_step` leaf (0 when it cannot be read).
+func (d *Daemon) modeEffortStep(r store.Reader, mode string) int {
+	n, err := d.settingInt(r, "mode."+d.resolveMode(r, mode)+".effort_step")
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // projectMode is the own mode of the repo (its top folder, or a linked worktree of it) in `mode.projects`, and the
@@ -76,11 +121,12 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 			if !inRepoList([]string{k}, dir) {
 				continue
 			}
-			if !validMode(s) {
-				d.log.Warn("unknown mode; using standard", "mode", s, "repo", k)
-				return modeStandard, k
+			if n := settings.NormalMode(s); n == "" {
+				d.log.Warn("unknown mode; using balanced", "mode", s, "repo", k)
+				return modeBalanced, k
+			} else {
+				return n, k
 			}
-			return s, k
 		}
 		return "", ""
 	}
@@ -99,12 +145,12 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source string) {
 	if runID != "" {
 		if run, err := r.GetRun(runID); err == nil {
-			if validMode(run.Mode) {
-				return run.Mode, "run"
+			if n := settings.NormalMode(run.Mode); n != "" {
+				return n, "run"
 			}
 			if run.Mode != "" {
-				d.log.Warn("unknown run mode; using standard", "mode", run.Mode, "run", runID)
-				return modeStandard, "run"
+				d.log.Warn("unknown run mode; using balanced", "mode", run.Mode, "run", runID)
+				return modeBalanced, "run"
 			}
 		}
 		if repo == "" {
@@ -121,8 +167,9 @@ func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source strin
 
 // modeGuidance is what each mode means (ORCHESTRATE, "Tiers"), told in the brief.
 var modeGuidance = map[string]string{
-	modeBudget:   "default picks come from the model catalog rank (fit first, quota as tie-break); free models never build. On a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on `strong`.",
-	modeStandard: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier to fit. The daemon's pick is a default, not a ceiling.",
+	modeEconomy:  "default picks take the low end of the fitting band at one effort step lower on good-enough work (builds, lookups, research, standard reviews); the lead, planning, risky work, a bug of unknown cause and the security pass stay on `strong` in every mode. On a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) when the work shows it needs more.",
+	modeBalanced: "no lean either way: default picks take the fitting band as it comes, at the catalog's effort. For each task, judge whether it needs a big model or a small one will do, and pick the tier to fit. The daemon's pick is a default, not a ceiling.",
+	modeQuality:  "default picks take the high end of the fitting band; the lead, planning and the security pass are strength jobs in every mode, so quality never buys strength there, only more room on good-enough work.",
 }
 
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {
@@ -144,7 +191,7 @@ func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 			keys := make([]string, 0, len(m))
 			for k := range m {
 				if s, _ := m[k].(string); validMode(s) {
-					keys = append(keys, k+" "+s)
+					keys = append(keys, k+" "+settings.NormalMode(s))
 				}
 			}
 			sort.Strings(keys)
@@ -183,6 +230,9 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 	mode := strings.ToLower(strings.TrimSpace(m.Mode))
 	if mode != "" && mode != "inherit" && !validMode(mode) {
 		return nil, invalid("mode %q: one of %s, inherit (drop its own value) or empty (read)", m.Mode, strings.Join(settings.Modes, ", "))
+	}
+	if mode != "" && mode != "inherit" {
+		mode = settings.NormalMode(mode) // the setter writes the new names; the old ones still read
 	}
 	actor := auth.ActorFrom(ctx)
 	runID := m.RunId

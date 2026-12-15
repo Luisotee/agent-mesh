@@ -23,11 +23,18 @@ fun sinceText(s: OverviewSince, at: Long?): String {
 }
 
 enum class Mode(val id: String, val label: String, val hint: String) {
-    Standard("standard", "Standard", "The lead judges each task on merit"),
-    Budget("budget", "Budget", "The cheapest models that can do the job"),
+    Economy("economy", "Economy", "The low end of the fitting band, one effort step lower on good-enough work"),
+    Balanced("balanced", "Balanced", "The fitting band as it comes; the lead judges each task on merit"),
+    Quality("quality", "Quality", "The high end of the fitting band"),
 }
 
-fun modeOf(id: String): Mode? = Mode.entries.firstOrNull { it.id == id }
+fun normalizeMode(id: String): String = when (id) {
+    "standard" -> "balanced"
+    "budget" -> "economy"
+    else -> id
+}
+
+fun modeOf(id: String): Mode? = Mode.entries.firstOrNull { it.id == normalizeMode(id) }
 
 fun isModeValue(id: String): Boolean = modeOf(id) != null
 
@@ -43,7 +50,7 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
 }
 
 /** A project's own mode as the select's value (`inherit` for none). */
-fun projectModeValue(m: String): String = if (isModeValue(m)) m else "inherit"
+fun projectModeValue(m: String): String = if (isModeValue(m)) normalizeMode(m) else "inherit"
 
 data class PlanLine(
     val plan: String,

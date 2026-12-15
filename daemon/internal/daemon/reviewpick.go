@@ -96,11 +96,12 @@ func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Act
 // tier, a tier the kind lacks, or every model skipped).
 // The bool reports the chain itself unusable (pickChain refused it, e.g. every model filtered out): a slot
 // must fall through to its next entry then, not spawn the CLI's default model on an empty pick.
-func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job string, skip func(model string) bool) (string, bool) {
+// band presets the mode's band on the computed tier chain ("" leaves the rank to the host mode's band).
+func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job string, skip func(model string) bool, band string) (string, bool) {
 	if tier == "" {
 		return "", false
 	}
-	chain, effort, err := d.pickChain(r, top, freeOff, kind, tier, true)
+	chain, effort, _, err := d.pickChainEfforts(r, top, freeOff, kind, tier, true, band)
 	if err != nil {
 		return "", true
 	}
@@ -128,8 +129,13 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 // models last and defers this pick when the slot has another entry), on a model other than the author's own when
 // the chain has one. false: nothing of this CLI adds a family.
 func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
+	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, "")
+}
+
+// resolvePickBand is resolvePick with the mode's band preset on the tier chain ("" as in resolvePick).
+func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor, band string) (reviewerPick, bool) {
 	af := author.family()
-	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil)
+	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil, band)
 	if m0 == "" && unusable {
 		return reviewerPick{}, false // the chain is refused (e.g. every model filtered): this CLI is not the pick
 	}
@@ -141,14 +147,14 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, t
 		return newPick(kind, m0, false), true
 	}
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
-	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return other(m) }); m1 != "" {
+	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return other(m) }, band); m1 != "" {
 		return newPick(kind, m1, true), true
 	}
 	if taken[f0] {
 		// The round has the chain's first family; the author's own family may still be left in it, on a model of
 		// the author's own other than the author's.
 		if af != "" && !taken[af] {
-			if m3, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }); m3 != "" {
+			if m3, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }, band); m3 != "" {
 				return newPick(kind, m3, true), true
 			}
 		}
@@ -157,7 +163,7 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, t
 	if kind != author.Kind || m0 != author.Model {
 		return newPick(kind, m0, false), true
 	}
-	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }); m2 != "" {
+	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, band); m2 != "" {
 		return newPick(kind, m2, true), true
 	}
 	return newPick(kind, m0, false), true

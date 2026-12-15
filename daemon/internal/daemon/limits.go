@@ -1007,7 +1007,8 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			}
 			a.Account = next.Account
 			model = next.Model
-			effort = d.effortForModel(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort)
+			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
+			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.

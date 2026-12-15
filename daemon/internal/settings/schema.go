@@ -24,17 +24,19 @@ import (
 type Type string
 
 const (
-	String   Type = "string"
-	Strings  Type = "strings"
-	Int      Type = "int"
-	Percent  Type = "percent"
-	Bool     Type = "bool"
-	Seconds  Type = "seconds"
-	Effort   Type = "effort"
-	Chain    Type = "chain"
-	Slots    Type = "slots"
-	Kinds    Type = "kinds"
-	MBOrAuto Type = "mb_or_auto"
+	String  Type = "string"
+	Strings Type = "strings"
+	Int     Type = "int"
+	// SignedInt is a whole number from -2 to 2 (a mode's effort step).
+	SignedInt Type = "signed_int"
+	Percent   Type = "percent"
+	Bool      Type = "bool"
+	Seconds   Type = "seconds"
+	Effort    Type = "effort"
+	Chain     Type = "chain"
+	Slots     Type = "slots"
+	Kinds     Type = "kinds"
+	MBOrAuto  Type = "mb_or_auto"
 	// IntOrAuto is "auto" (the daemon works it out from the host) or a whole number, 0 or more.
 	IntOrAuto Type = "int_or_auto"
 	JSON      Type = "json"
@@ -164,6 +166,8 @@ func (l Leaf) rule() string {
 		return "a list of non-empty strings"
 	case Int:
 		return "a whole number, 0 or more"
+	case SignedInt:
+		return "a whole number from -2 to 2"
 	case Percent:
 		return "a whole number 0 to 100"
 	case Bool:
@@ -253,6 +257,10 @@ func Check(l Leaf, v any) (any, error) {
 		if !whole(v, math.MaxInt32) {
 			return bad()
 		}
+	case SignedInt:
+		if f, ok := v.(float64); !ok || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) || f < -2 || f > 2 {
+			return bad()
+		}
 	case Percent:
 		if !whole(v, 100) {
 			return bad()
@@ -326,7 +334,23 @@ func Check(l Leaf, v any) (any, error) {
 }
 
 // Modes are the values of the `mode` setting, a run's mode and a repo's.
-var Modes = []string{"standard", "budget"}
+var Modes = []string{"economy", "balanced", "quality"}
+
+// NormalMode is a stored or named mode in its current name: the pre-redesign
+// `standard` reads as `balanced` and `budget` as `economy`, and a `balanced`
+// or `quality` stored before the earlier cleanup is live again with its new
+// meaning. "" when the value is none of those.
+func NormalMode(s string) string {
+	switch s {
+	case "standard":
+		return "balanced"
+	case "budget":
+		return "economy"
+	case "economy", "balanced", "quality":
+		return s
+	}
+	return ""
+}
 
 // checkModeProjects is the `mode.projects` leaf's check: an object from a non-empty repo to a mode.
 func checkModeProjects(v any) error {
@@ -338,7 +362,7 @@ func checkModeProjects(v any) error {
 		if strings.TrimSpace(k) == "" {
 			return fmt.Errorf("mode.projects has an empty repo name")
 		}
-		if s, ok := x.(string); !ok || !slices.Contains(Modes, s) {
+		if s, ok := x.(string); !ok || NormalMode(s) == "" {
 			return fmt.Errorf("mode.projects[%q] is %v: one of %s", k, x, strings.Join(Modes, ", "))
 		}
 	}
@@ -589,11 +613,47 @@ func DefaultLeaves() []Leaf {
 			Summary: "CLIs a default pick skips (a CLI this host has but does not want picked by default: less preferred, or kept for named use): naming one with `--kind` still runs it, and a default pick with every CLI turned off falls back to an installed one rather than locking the host out. A CLI that is not installed is skipped either way, so there is no need to edit chains for what this host lacks"},
 		Leaf{Key: "agents.kind_jobs", Label: "Jobs each CLI may be picked for", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{}, Validate: checkKindJobs,
 			Summary: "which jobs a default pick may use each CLI for (`plan`, `build`, `review`, `ask`, `research`): a JSON object from a CLI to its jobs, for example `{\"agy\": [\"plan\", \"review\"]}` keeps agy off default builds and lookups. A CLI named here beats what its plan variant (`plans.<kind>.id`) allows; a CLI not named takes its variant's jobs, or all. Naming a CLI with `--kind` still runs it, and a pick left with no CLI falls back rather than locking the host out"},
-		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "standard", Choices: Modes,
-			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): standard leaves the pick to the root's judgement, budget holds default picks to the cheap pools (free models first for lookups, then the cheap paid pool; reviews no higher than mid; the big pool last in the reviewer slots) and tells the root to lean on the cheaper tier. A named --kind, --model, --tier or reviewer list always wins; a cheap pool that is not installed or has no quota is skipped with a notice"},
+		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "balanced", Choices: Modes,
+			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): economy picks the low end of the fitting band and one effort step lower on good-enough work, balanced takes the fitting band as it comes, and quality takes the high end of the band. No mode touches the lead, planning or the security pass, which are strength jobs in every mode; a named --kind, --model, --tier or effort always wins. The old names `standard` and `budget` still read as `balanced` and `economy`"},
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
-			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `standard` or `budget`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
+			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `economy`, `balanced` or `quality` (the old `standard` and `budget` still read as `balanced` and `economy`); it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
 			Validate: checkModeProjects},
+		Leaf{Key: "mode.economy.band", Label: "Economy mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "low", Choices: []string{"low", "fit", "high"},
+			Summary: "the good-enough band economy mode prefers when a default pick ranks fitting models: `low` takes the level the job names, `fit` as it comes, `high` the top of the band"},
+		Leaf{Key: "mode.balanced.band", Label: "Balanced mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "fit", Choices: []string{"low", "fit", "high"},
+			Summary: "the good-enough band balanced mode prefers when a default pick ranks fitting models: `low` takes the level the job names, `fit` as it comes, `high` the top of the band"},
+		Leaf{Key: "mode.quality.band", Label: "Quality mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "high", Choices: []string{"low", "fit", "high"},
+			Summary: "the good-enough band quality mode prefers when a default pick ranks fitting models: `low` takes the level the job names, `fit` as it comes, `high` the top of the band"},
+		Leaf{Key: "mode.economy.effort_step", Label: "Economy mode effort step", Group: GroupAgents, Advanced: true, Type: SignedInt, Default: -1.0,
+			Summary: "how many effort levels economy mode shifts a good-enough job's effort (builds, lookups, research and standard reviews; never the lead, planning or the security pass), after a named effort and a `models.efforts` pin, clamped to what the model offers: -1 runs one level lower"},
+		Leaf{Key: "mode.balanced.effort_step", Label: "Balanced mode effort step", Group: GroupAgents, Advanced: true, Type: SignedInt, Default: 0.0,
+			Summary: "how many effort levels balanced mode shifts a good-enough job's effort (builds, lookups, research and standard reviews; never the lead, planning or the security pass), after a named effort and a `models.efforts` pin, clamped to what the model offers: 0 leaves it as the catalog or fallback set it"},
+		Leaf{Key: "mode.quality.effort_step", Label: "Quality mode effort step", Group: GroupAgents, Advanced: true, Type: SignedInt, Default: 0.0,
+			Summary: "how many effort levels quality mode shifts a good-enough job's effort (builds, lookups, research and standard reviews; never the lead, planning or the security pass), after a named effort and a `models.efforts` pin, clamped to what the model offers: 0 leaves it as the catalog or fallback set it"},
+		Leaf{Key: "mode.economy.review_rounds", Label: "Economy mode review rounds", Group: GroupAgents, Advanced: true, Type: Int, Default: 1.0,
+			Summary: "how many review rounds a standard PR gets in economy mode"},
+		Leaf{Key: "mode.balanced.review_rounds", Label: "Balanced mode review rounds", Group: GroupAgents, Advanced: true, Type: Int, Default: 1.0,
+			Summary: "how many review rounds a standard PR gets in balanced mode"},
+		Leaf{Key: "mode.quality.review_rounds", Label: "Quality mode review rounds", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
+			Summary: "how many review rounds a standard PR gets in quality mode"},
+		Leaf{Key: "mode.economy.fix_check", Label: "Economy mode fix check", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
+			Summary: "whether economy mode re-checks the fixes after a standard PR's first review round found blocking issues (a fix-only re-check, not a fresh round)"},
+		Leaf{Key: "mode.balanced.fix_check", Label: "Balanced mode fix check", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "whether balanced mode re-checks the fixes after a standard PR's first review round found blocking issues (a fix-only re-check, not a fresh round)"},
+		Leaf{Key: "mode.quality.fix_check", Label: "Quality mode fix check", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "whether quality mode re-checks the fixes after a standard PR's first review round found blocking issues (a fix-only re-check, not a fresh round)"},
+		Leaf{Key: "mode.economy.reviewers_large", Label: "Economy mode large-PR reviewers", Group: GroupAgents, Advanced: true, Type: Int, Default: 1.0,
+			Summary: "how many reviewers a large standard PR gets in economy mode"},
+		Leaf{Key: "mode.balanced.reviewers_large", Label: "Balanced mode large-PR reviewers", Group: GroupAgents, Advanced: true, Type: Int, Default: 1.0,
+			Summary: "how many reviewers a large standard PR gets in balanced mode"},
+		Leaf{Key: "mode.quality.reviewers_large", Label: "Quality mode large-PR reviewers", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
+			Summary: "how many reviewers a large standard PR gets in quality mode (two families where two are available)"},
+		Leaf{Key: "mode.economy.risky_steps", Label: "Economy mode risky steps", Group: GroupAgents, Advanced: true, Type: Int, Default: 1.0,
+			Summary: "how many steps a risky PR's review gets in economy mode (a standard round plus one strong pass)"},
+		Leaf{Key: "mode.balanced.risky_steps", Label: "Balanced mode risky steps", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
+			Summary: "how many steps a risky PR's review gets in balanced mode (mid, then strong)"},
+		Leaf{Key: "mode.quality.risky_steps", Label: "Quality mode risky steps", Group: GroupAgents, Advanced: true, Type: Int, Default: 3.0,
+			Summary: "how many steps a risky PR's review gets in quality mode (mid, strong, then mid again on the fixes)"},
 		Leaf{Key: "launch.projects", Label: "Launch options by project", Group: GroupProjects, Type: JSON, Default: map[string]any{},
 			Summary:  "a repo's own extra command-line arguments per CLI: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to an object from a CLI to a list of arguments, for example `{\"~/web\": {\"claude\": [\"--chrome\"]}}` (`--chrome` is the user's browser on every CLI); it beats `launch.args.<cli>`, and a spawn's own `--launch` beats both. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
 			Validate: checkLaunchProjects},

@@ -234,7 +234,8 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 		}
 		if next.Model != "" {
 			w.ok, w.why, w.model = true, "quota", next.Model
-			w.effort = d.effortForModel(context.Background(), r, a.Kind, next.Model, a.Job, effort)
+			mode, _ := d.modeFor(r, a.RunId, a.Repo)
+			w.effort = d.effortForModelMode(context.Background(), r, a.Kind, next.Model, a.Job, effort, mode)
 			if next.Account != a.Account {
 				w.account = next.Account
 				w.body = fmt.Sprintf("Your account (%s) hit its usage limit; you are now on %s on account %s, in the "+

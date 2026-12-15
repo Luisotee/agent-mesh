@@ -75,6 +75,12 @@ func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string,
 // the pinned chain when set, else the catalog-ranked ids for the CLI at the tier's level, with each
 // candidate's cell effort. `top` is strong with named-only routes allowed.
 func (d *Daemon) tierChainFor(r store.Reader, kind, tier string, catKind routing.Kind) ([]string, string, map[string]string, error) {
+	return d.tierChainForBand(r, kind, tier, catKind, "")
+}
+
+// tierChainForBand is tierChainFor with the mode's band preset on the ranked job ("" leaves the
+// rank to the host mode's band, as in rankedCandidates).
+func (d *Daemon) tierChainForBand(r store.Reader, kind, tier string, catKind routing.Kind, band string) ([]string, string, map[string]string, error) {
 	if strings.HasPrefix(tier, "@") {
 		rt, err := d.resolveRoute(r, kind, tier)
 		if err != nil {
@@ -83,7 +89,7 @@ func (d *Daemon) tierChainFor(r store.Reader, kind, tier string, catKind routing
 		if len(rt.Chain) == 0 {
 			// No explicit model: the profile stands for its base tier, computed from the catalog
 			// like any unset tier (a profile's own effort still wins).
-			chain, effort, efforts, err := d.tierChainFor(r, rt.Kind, rt.Tier, catKind)
+			chain, effort, efforts, err := d.tierChainForBand(r, rt.Kind, rt.Tier, catKind, band)
 			if err != nil {
 				return nil, "", nil, err
 			}
@@ -124,6 +130,9 @@ func (d *Daemon) tierChainFor(r store.Reader, kind, tier string, catKind routing
 	}
 	// Computed from the catalog: ranked ids for this CLI at the tier's level.
 	job := routing.Job{Kind: catKind, Level: levelOfTier(tier), NamedOnly: tier == "top"}
+	if band != "" && job.Level != routing.Strong {
+		job.Band = band // a mode's band shapes good-enough tiers only: never a strong (strength) pick
+	}
 	ranked, notes := d.rankedCandidates(context.Background(), r, job, kind, "")
 	if len(ranked) == 0 {
 		return nil, "", nil, invalid("no catalog model for %s %s can run (%s): name a model, or set tiers.%s.%s.model", kind, tier, strings.Join(notes, "; "), kind, tier)
@@ -186,17 +195,17 @@ func (d *Daemon) pickJob(r store.Reader, kind, tier, model, named, fallback, wha
 // leaves the tier's own effort (its chain's), then a named model's own fixed effort, then `high`, as before. It also
 // returns the account the model was picked on (a pin when one is given: a pinned agent stays on its account).
 func (d *Daemon) pickInJob(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job string) (string, string, error) {
-	m, e, _, err := d.pickInJobOn(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, "")
+	m, e, _, err := d.pickInJobOn(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, "", "")
 	return m, e, err
 }
 
 // pickInJobOn is pickInJob, and the account it picked the model on. It is pickInJobNote without the fit note.
-func (d *Daemon) pickInJobOn(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string) (string, string, string, error) {
-	m, e, account, _, err := d.pickInJobNote(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, pin)
+func (d *Daemon) pickInJobOn(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin, mode string) (string, string, string, error) {
+	m, e, account, _, err := d.pickInJobNote(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, pin, mode)
 	return m, e, account, err
 }
 
-func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string) (string, string, string, string, error) {
+func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin, mode string) (string, string, string, string, error) {
 	if freeOff != "" && kind == opencode.Kind && model != "" {
 		if err := d.checkNotFree(repo, freeOff, model); err != nil {
 			return "", "", "", "", err
@@ -257,10 +266,10 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 			if chosen.Model == "" {
 				return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
-			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
+			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb, mode)
 			return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen.Model, job)), nil
 		}
-		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb)
+		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb, mode)
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
 		// With no account pinned, the first account in try order on which the model is not held takes it (a model
 		// held on the default login may be free on an added one); every account held keeps it on the first
@@ -304,7 +313,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
-	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer)
+	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, d.modeBand(r, mode))
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -316,7 +325,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
-	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model])
+	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model], mode)
 	return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
 }
 
@@ -372,22 +381,17 @@ func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, ch
 	return ""
 }
 
-// pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
+// pickChainEfforts is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
 // OpenCode in the review order (reviewChain), without the free ones a repo keeps its code from. A reviewer's pick
 // (reviewerModel) and the spawn's own share it.
-func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, error) {
-	chain, e, _, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer)
-	return chain, e, err
-}
-
 // pickChainEfforts is pickChain plus the catalog cell effort per model when the chain was computed
 // (nil for a pin), so the pick runs at its cell's effort for the tier's level.
-func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, map[string]string, error) {
+func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, band string) ([]string, string, map[string]string, error) {
 	catKind := routing.Build
 	if reviewer {
 		catKind = routing.Review
 	}
-	chain, e, efforts, err := d.tierChainFor(r, kind, tier, catKind)
+	chain, e, efforts, err := d.tierChainForBand(r, kind, tier, catKind, band)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -1152,6 +1156,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		was, wasEffort, deny := target(a)
 		wasAccount := a.Account
 		account := a.Account
+		swMode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
 		model, effort := was, wasEffort
 		executing := a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
 		if m.Account != "" {
@@ -1244,9 +1249,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				}
 				model, account = next.Model, next.Account
 				if m.Effort != "" {
-					effort, _ = d.jobEffort(ctx, tx.Reader, a.Kind, model, a.Job, m.Effort, "")
+					effort, _ = d.jobEffort(ctx, tx.Reader, a.Kind, model, a.Job, m.Effort, "", swMode)
 				} else {
-					effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
+					effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
 				}
 			} else if m.Effort != "" {
 				effort = m.Effort
@@ -1254,7 +1259,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				effort = own // an exact id names its effort: the old one would move it to another model
 			} else {
 				// The old model's effort would move onto this one: derive this model's for the agent's job.
-				effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
+				effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
 			}
 			// A named model has no chain: `next` from it would go back to the tier's first model.
 			if executing {
@@ -1347,7 +1352,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, effort)
 		// `next` carries no effort of its own: the new model's effort for this job, never the old model's.
 		if m.Next && m.Effort == "" {
-			effort = d.effortForModel(ctx, tx.Reader, a.Kind, model, a.Job, effort)
+			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
 		}
 		nowProfile := a.Profile
 		if executing {
