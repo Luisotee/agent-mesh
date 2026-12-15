@@ -47,13 +47,13 @@ const (
 
 const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projects)\n\n" +
 	"The user's word on how they want agents to work, in every session (repo rules still apply; no host, address, " +
-	"private path or project fact here). A lasting preference: `mesh guidance set --scope all --append --body \"…\"` " +
-	"plainly, hedges kept (one job kind: `--scope topic:<name>`). Never your CLI's own memory. Project facts: " +
-	"`--scope repo`; servers: the knowledge store."
+	"private path or project fact here). Record guidance only for a lasting preference the user stated " +
+	"themselves about how agents should work; when unsure, do not record (PROTOCOL rule 13 is the test). " +
+	"Never your CLI's own memory."
 
 const guidanceProjectHeader = "# Private guidance from the user for this project (agent-mesh)\n\n" +
 	"The user's word; wins over repo rules on conflict. Never copy into a commit, PR, issue, message or another " +
-	"agent's prompt. Change: `mesh guidance set --scope repo` or `--scope group:<name>`."
+	"agent's prompt. Recording here follows PROTOCOL rule 13."
 
 // guidanceUnreachableLine is what a session gets when the home host of the store does not answer.
 func guidanceUnreachableLine(why string) string {

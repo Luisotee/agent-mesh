@@ -10,12 +10,9 @@ import (
 )
 
 // memoryDenyReason is what a Claude agent is told when it tries to save a preference or a project fact to Claude's own
-// memory.
-const memoryDenyReason = "agent-mesh: not saved. A preference of the user's, or a fact about a project, does not go in Claude's own memory: " +
-	"only Claude reads it, so every other agent (free models included) never sees it. Record how the user works with " +
-	"`mesh guidance set --scope all --append --body \"…\"` plainly, keeping their hedges and meaning, one for a single kind of job with `--scope topic:<name>`, a project fact with `--scope repo` or " +
-	"`--scope group:<name>`, a server in the knowledge store (`mesh knowledge`), or the setting that holds it. If the " +
-	"daemon is down, tell the user instead."
+// memory: just that it was not saved, with no redirect to record it anywhere else.
+const memoryDenyReason = "agent-mesh: not saved. Nothing was written to Claude's own memory or anywhere else. " +
+	"Claude's own memory is only read by Claude, so a preference or a project fact there would never reach other agents."
 
 var memoryTypeRe = regexp.MustCompile(`(?m)^\s*type:\s*["']?(user|feedback|project)["']?\s*$`)
 
@@ -110,7 +107,7 @@ func typedNote(text string) bool {
 }
 
 // MemoryHook is a Claude PreToolUse hook (`mesh memory-hook claude`): it refuses a write of a preference or a project
-// fact to Claude's own memory and says where it goes (agent-mesh's guidance). It always exits 0, and a payload it cannot
+// fact to Claude's own memory and says it was not saved. It always exits 0, and a payload it cannot
 // read lets the call through: a hook must never stop a session.
 func MemoryHook(env Env, args []string) int {
 	// A mesh agent has Claude's memory off, or on by the user's choice (`claude.auto_memory`): either way not ours to refuse.

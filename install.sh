@@ -198,7 +198,7 @@ for event, mark in marks.items():
         if event == "SessionStart":
             kept.append({"hooks": [{"type": "command", "command": f"{q} guidance-hook claude --user --part {part}", "timeout": 15}
                                    for part in ("all", "project")]})
-        else:  # refuses a preference or project fact saved to Claude's own memory (it belongs in the guidance)
+        else:  # refuses a preference or project fact saved to Claude's own memory (not saved anywhere)
             kept.append({"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": f"{q} memory-hook claude", "timeout": 10}]})
     if kept != groups:
         changed = True
