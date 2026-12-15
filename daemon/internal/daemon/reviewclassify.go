@@ -126,7 +126,9 @@ func (d *Daemon) cacheReviewClass(ctx context.Context, agentID, url, head string
 			p.ReviewClassHead = head
 			p.ReviewClassFailed = false
 			p.ReviewClassLockfile = res.Lockfile
-			p.Head = head // the head GitHub just gave: the row and its cache agree again
+			// p.Head is deliberately not written: HandFiles/Checks on the row are measures of
+			// that head, and moving Head alone would keep this head's size for the new one.
+			// The cache is keyed on ReviewClassHead; the next refreshPRs sets Head itself.
 			return tx.PutAgentPR(p)
 		}
 		return nil

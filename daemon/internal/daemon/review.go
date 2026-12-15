@@ -31,7 +31,8 @@ const reviewPrefix = "Review (read-only) of %s%s: review this pull request. Chan
 	"and post nothing on GitHub. %s Reply with one `done` that lists your findings, most severe first, each with file:line, the concrete " +
 	"failure (input or state, and what goes wrong), why it matters and a suggested fix. Mark each one **blocking** (a defect you reproduced " +
 	"or traced, with the input that makes it fail) or **advisory** (everything else). Report only what you confirmed in the code and mark " +
-	"the rest unverified. Or reply `failed`."
+	"the rest unverified. If this change also needs a security pass or a risky relay it was not classed for, add a line " +
+	"`escalate: security` or `escalate: risky`: the daemon adds that pass. Or reply `failed`."
 
 const (
 	reviewFresh = "Its head is checked out in your worktree. %s"
@@ -67,6 +68,14 @@ const (
 //
 //go:embed securityreview.md
 var bundledSecuritySkill string
+
+// bundledCodeReviewSkill is the pinned community code-review skill a non-Claude reviewer follows
+// (addyosmani/agent-skills' `code-review-and-quality`, MIT; the same text as the bundled skill under
+// share/skills/code-review-and-quality, whose UPSTREAM.md pins its commit), appended unchanged to its
+// task; a Claude reviewer runs its built-in `/code-review` instead (codeReview below).
+//
+//go:embed codereviewquality.md
+var bundledCodeReviewSkill string
 
 // securityReview is the core of a security review's task (`mesh ask --security`), where an ordinary review has
 // codeReview: the scanners that give a deterministic answer first, then the security review itself (Claude's
@@ -187,6 +196,9 @@ func reviewTask(s reviewSpec) string {
 		if s.class.Lockfile {
 			b.WriteString(scannerNoteDeps)
 		}
+	}
+	if !s.security && s.kind != "claude" && !noNew {
+		b.WriteString("\n\nThe bundled code-review-and-quality skill (pinned, unmodified):\n\n" + bundledCodeReviewSkill)
 	}
 	if !s.security && s.kind == "claude" && !noNew {
 		target := pr.URL
@@ -609,7 +621,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			return err
 		}
 		slots, _ := v.([]any)
-		if len(slots) == 0 {
+		computed := len(slots) == 0
+		if computed {
 			lvl := levelOfTier(tier)
 			chain := d.catalogReviewChainBand(r, lvl, lvl == routing.Strong, "", top, band)
 			if len(chain) > 0 {
@@ -618,6 +631,20 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					anys = append(anys, e)
 				}
 				slots = []any{anys}
+			}
+		}
+		// A large PR gets the mode's `reviewers_large` reviewers, two families where the mode says
+		// two: extra slots are dropped, and a computed chain (one slot) is repeated so its next
+		// family takes the second place (`taken` keeps the families apart).
+		if key == "large" {
+			n := d.modeReviewersLargeMode(r, lean)
+			if len(slots) > n {
+				notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer(s) in this mode (`mode.%s.reviewers_large`): %d slot(s) dropped", n, d.resolveMode(r, lean), len(slots)-n))
+				slots = slots[:n]
+			} else if computed && len(slots) == 1 {
+				for len(slots) < n {
+					slots = append(slots, slots[0])
+				}
 			}
 		}
 		for i, sl := range slots {
@@ -908,6 +935,40 @@ func roundsOf(r store.Reader, pr string) ([]*v1.Ask, error) {
 	return out, nil
 }
 
+// escalateRE finds a reviewer's escalation line (`escalate: security` / `escalate: risky`): the
+// reviewer asks the daemon to add that pass to the PR (nothing ever downgrades a class).
+var escalateRE = regexp.MustCompile(`(?mi)^\s*escalate:\s*(security|risky)\b`)
+
+// escalationsOf are the passes the answered members of these asks escalated to, by name.
+func escalationsOf(asks []*v1.Ask) (security, risky bool) {
+	for _, a := range asks {
+		for _, m := range a.Members {
+			if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
+				continue
+			}
+			for _, hit := range escalateRE.FindAllStringSubmatch(m.Text, -1) {
+				switch hit[1] {
+				case "security":
+					security = true
+				case "risky":
+					risky = true
+				}
+			}
+		}
+	}
+	return security, risky
+}
+
+// roundHadBlocking reports whether any answered member reported a blocking finding.
+func roundHadBlocking(a *v1.Ask) bool {
+	for _, m := range a.Members {
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED && strings.Contains(strings.ToLower(m.Text), "blocking") {
+			return true
+		}
+	}
+	return false
+}
+
 func answered(a *v1.Ask) int {
 	n := 0
 	for _, m := range a.Members {
@@ -918,26 +979,23 @@ func answered(a *v1.Ask) int {
 	return n
 }
 
-// roundsHint is the line under a round's result: where it stands against `review.rounds.<size>`, a ceiling and
-// not a quota.
+// roundsHint is the line under a round's result: where it stands against the mode's review-rounds
+// ceiling (at least `review.rounds.<size>`), a ceiling and not a quota.
 func (d *Daemon) roundsHint(r store.Reader, a *v1.Ask, finished bool) string {
 	if a.RelayStep > 0 {
-		return relayHint(a, finished)
+		return d.relayHint(r, a, finished)
 	}
 	key := sizeKey(a.Size)
-	max, err := d.settingInt(r, "review.rounds."+key)
-	if err != nil {
-		return ""
-	}
+	max := d.reviewCeiling(r, a.RunId, a.Repo, a.Size)
 	counted := a.Round
-	limit := fmt.Sprintf("%d of at most %d for a %s PR (`review.rounds.%s`)", a.Round, max, a.Size, key)
+	limit := fmt.Sprintf("%d of at most %d for a %s PR (the mode's `review_rounds`, at least `review.rounds.%s`)", a.Round, max, a.Size, key)
 	if callerIsWorker(r, a) {
 		return d.workerHint(r, a, finished, max)
 	}
 	switch {
 	case finished && answered(a) == 0:
 		return fmt.Sprintf("(this round didn't count: no reviewer answered; run it again. Rounds so far: %d of at most %d for a %s PR "+
-			"(`review.rounds.%s`))", counted-1, max, a.Size, key)
+			"(the mode's `review_rounds`, at least `review.rounds.%s`))", counted-1, max, a.Size, key)
 	case int(a.Round) > max:
 		return fmt.Sprintf("(round %s, past the ceiling: the rounds of a %s PR are used up. Check any fix yourself, `git diff %s..<new head>`; "+
 			"no re-review unless the user asks)", limit, a.Size, short(a.Head))
@@ -961,11 +1019,14 @@ func (d *Daemon) workerHint(r store.Reader, a *v1.Ask, finished bool, max int) s
 	if !finished || answered(a) > 0 {
 		used++
 	}
-	limit := fmt.Sprintf("%d of at most %d for a %s PR (`review.rounds.%s`)", used, max, a.Size, sizeKey(a.Size))
+	limit := fmt.Sprintf("%d of at most %d for a %s PR (the mode's `review_rounds`, at least `review.rounds.%s`)", used, max, a.Size, sizeKey(a.Size))
 	verdict := "record `mesh verdict --pr " + a.Pr + " --reviewer <name> --agree <n> --other <n> --disagree <n> --blocking <n>` for each reviewer"
 	switch {
 	case finished && answered(a) == 0:
 		return fmt.Sprintf("(this round didn't count: no reviewer answered; run it again. Rounds so far: %s)", limit)
+	case used >= max && d.modeFixCheck(r, a.RunId, a.Repo) && roundHadBlocking(a):
+		return fmt.Sprintf("(round %s, its last: judge each finding, fix what you agree with, push, %s, and report `done` with each finding fixed or declined with your reason "+
+			"(declined ones first). Blocking findings were reported: this mode allows one fix-check re-review of the fix commits only (`git diff %s..<new head>`); anything else is not re-reviewed)", limit, verdict, short(a.Head))
 	case used >= max:
 		return fmt.Sprintf("(round %s, its last: judge each finding, fix what you agree with, push, %s, and report `done` with each finding fixed or declined with your reason "+
 			"(declined ones first); no re-review: name the fix commits `git diff %s..<new head>` as not re-reviewed)", limit, verdict, short(a.Head))
@@ -1040,6 +1101,14 @@ func (d *Daemon) summary(r store.Reader, a *v1.Ask) string {
 			fmt.Fprintf(&b, "- %s (%s): %s\n", m.Name, m.Kind, lostLine(m))
 		} else {
 			fmt.Fprintf(&b, "- %s (%s): no answer: %s\n", m.Name, m.Kind, m.Line)
+		}
+	}
+	if escSec, escRisky := escalationsOf([]*v1.Ask{a}); escSec || escRisky {
+		if escSec {
+			fmt.Fprintf(&b, "\nescalated: a reviewer asked for a security pass (`escalate: security`): the daemon adds it — run `mesh ask --repo %s --review %s --security` and fix what you agree with when it reports", a.Repo, a.Pr)
+		}
+		if escRisky {
+			fmt.Fprintf(&b, "\nescalated: a reviewer asked for the risky relay (`escalate: risky`): the daemon adds it — run `mesh ask --repo %s --review %s --relay` step by step", a.Repo, a.Pr)
 		}
 	}
 	if a.AnswersPath != "" {

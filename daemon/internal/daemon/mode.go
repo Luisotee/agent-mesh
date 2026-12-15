@@ -93,6 +93,64 @@ func (d *Daemon) modeEffortStep(r store.Reader, mode string) int {
 	return n
 }
 
+// modeLeafInt is a mode's int leaf for the mode in force for a run and a repo (either may be empty):
+// `def` when it cannot be read.
+func (d *Daemon) modeLeafInt(r store.Reader, runID, repo, leaf string, def int) int {
+	mode, _ := d.modeFor(r, runID, repo)
+	n, err := d.settingInt(r, "mode."+mode+"."+leaf)
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+// modeReviewRounds is a mode's `mode.<m>.review_rounds` leaf, at least 1.
+func (d *Daemon) modeReviewRounds(r store.Reader, runID, repo string) int {
+	if n := d.modeLeafInt(r, runID, repo, "review_rounds", 1); n >= 1 {
+		return n
+	}
+	return 1
+}
+
+// modeFixCheck is a mode's `mode.<m>.fix_check` leaf (false when it cannot be read).
+func (d *Daemon) modeFixCheck(r store.Reader, runID, repo string) bool {
+	mode, _ := d.modeFor(r, runID, repo)
+	return d.settingBool(r, "mode."+mode+".fix_check")
+}
+
+// modeReviewersLargeMode is a named mode's `mode.<m>.reviewers_large` leaf, at least 1: pickReviewers
+// knows the mode (`lean`) but not the run, so it reads by name.
+func (d *Daemon) modeReviewersLargeMode(r store.Reader, mode string) int {
+	n, err := d.settingInt(r, "mode."+d.resolveMode(r, mode)+".reviewers_large")
+	if err != nil || n < 1 {
+		return 1
+	}
+	return n
+}
+
+// modeRiskySteps is a mode's `mode.<m>.risky_steps` leaf, clamped to 1..3 (the relay's steps).
+func (d *Daemon) modeRiskySteps(r store.Reader, runID, repo string) int {
+	n := d.modeLeafInt(r, runID, repo, "risky_steps", 2)
+	switch {
+	case n < 1:
+		return 1
+	case n > relayStepsMax:
+		return relayStepsMax
+	default:
+		return n
+	}
+}
+
+// reviewCeiling is how many review rounds a PR of this size gets: the mode's `review_rounds` leaf,
+// and at least `review.rounds.<size>`, so a ceiling a user raised by hand is never lowered by a mode.
+func (d *Daemon) reviewCeiling(r store.Reader, runID, repo, size string) int {
+	max := d.modeReviewRounds(r, runID, repo)
+	if n, err := d.settingInt(r, "review.rounds."+sizeKey(size)); err == nil && n > max {
+		max = n
+	}
+	return max
+}
+
 // projectMode is the own mode of the repo (its top folder, or a linked worktree of it) in `mode.projects`, and the
 // entry that named it. Entries are matched as the repo lists are (a path, or the folder's bare name).
 func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {

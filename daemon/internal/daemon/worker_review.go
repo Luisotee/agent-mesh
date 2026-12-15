@@ -434,12 +434,9 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 			pr.Number, open.Id, open.CallerName, open.Deadline.AsTime().UTC().Format("15:04:05Z")))
 	}
 	if relay {
-		return nil // a relay step is no round: `relaySteps` bounds the relay (relayStep counts by RelayStep)
+		return nil // a relay step is no round: the mode's `risky_steps` bounds the relay (relayStep counts by RelayStep)
 	}
-	max, err := d.settingInt(r, "review.rounds."+sizeKey(size))
-	if err != nil {
-		return err
-	}
+	max := d.reviewCeiling(r, actor.RunId, "", size)
 	used, err := workerRoundsUsed(r, actor.Id, pr.URL, "")
 	if err != nil {
 		return err
@@ -460,11 +457,28 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 		}
 	}
 	if used >= max {
+		// The mode's fix-check: one extra round that reads only the fix commits, after a round that
+		// found blocking issues and a head that moved fixing them. Not a fresh round of the whole PR:
+		// reviewRoundOf sets `since` to that round's head, so the material is the fixes only.
+		if used == max && d.modeFixCheck(r, actor.RunId, "") && d.lastRoundHadBlocking(r, actor.Id, pr) {
+			return nil
+		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"PR #%d has had %d of at most %d review rounds for a %s PR (`review.rounds.%s`): fix what you agree with from them and "+
+			"PR #%d has had %d of at most %d review rounds for a %s PR (the mode's `review_rounds`, at least `review.rounds.%s`): fix what you agree with from them and "+
 				"report `done`; your parent decides on more", pr.Number, used, max, size, sizeKey(size)))
 	}
 	return nil
+}
+
+// lastRoundHadBlocking reports whether the worker's last answered round of the PR reported a blocking
+// finding and the head has since moved (the fixes): the fix-check's two conditions.
+func (d *Daemon) lastRoundHadBlocking(r store.Reader, callerID string, pr *prInfo) bool {
+	rounds, err := roundsOf(r, pr.URL)
+	if err != nil || len(rounds) == 0 {
+		return false
+	}
+	last := rounds[len(rounds)-1]
+	return last.CallerId == callerID && last.Head != pr.Head && roundHadBlocking(last)
 }
 
 // reviewTier is the tier a review without one runs its reviewers on: `review.tier.<size>`.
@@ -890,9 +904,18 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
 	required := d.securityRequired(r, self, sec, class, hasClass)
+	// A reviewer may escalate: `escalate: security` adds the security pass (required, unless the repo
+	// opted out in `review.security.skip`), `escalate: risky` adds the relay below. Nothing downgrades.
+	escSec, escRisky := escalationsOf(append(append([]*v1.Ask{}, rounds...), sec...))
+	if escSec && d.securityEnabled(r, self.Repo) {
+		required = true
+	}
 	// secNoUsable is computed by the caller outside any store write (the pick warms usage readings, which write):
 	// the `done` path pre-reads it into gitFacts; computing it here deadlocked on the write lock the `done` holds.
 	secWhy, secSettled := securityOutcome(self, url, sec, required, secNoUsable)
+	if escSec && len(sec) == 0 && d.securityEnabled(r, self.Repo) {
+		secWhy = append(secWhy, "a reviewer escalated it to security (`escalate: security`)")
+	}
 	secNote := ""
 	if len(secWhy) > 0 {
 		secNote = "; " + strings.Join(secWhy, "; ")
@@ -997,12 +1020,14 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	if asked == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no reviewer could be asked")
 	}
-	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 {
+	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 || escRisky {
 		switch {
+		case steps == 0 && escRisky && d.reviewByOf(r, self) != reviewByRelay:
+			why = append(why, fmt.Sprintf("a reviewer escalated it to risky (`escalate: risky`): run the relay `mesh ask --repo %s --review %s --relay`", self.Repo, url))
 		case steps == 0:
 			why = append(why, "its relay has not started")
-		case steps < 3 && relayHasFindings(last):
-			why = append(why, fmt.Sprintf("its relay is unfinished (step %d of 3, with findings to fix)", steps))
+		case steps < d.modeRiskySteps(r, self.RunId, self.Repo) && relayHasFindings(last):
+			why = append(why, fmt.Sprintf("its relay is unfinished (step %d of %d, with findings to fix)", steps, d.modeRiskySteps(r, self.RunId, self.Repo)))
 		}
 	}
 	if p != nil && (p.Checks == "failing" || p.Checks == "pending") {

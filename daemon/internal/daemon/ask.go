@@ -756,10 +756,12 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	d.warmUsage(ctx, r, "agy", "") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
 	var picks []reviewerPick
 	var notes []string
+	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
+	lean := leanOf(d.modeFor(r, actor.RunId, top))
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
 		notes = relay.notes
-	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top, leanOf(d.modeFor(r, actor.RunId, top))); err != nil {
+	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, author, earlier, top, lean); err != nil {
 		return nil, err
 	}
 	tags := pickTags(picks)
@@ -847,7 +849,32 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
-		if agent != nil || relay == nil || len(relay.alts) == 0 {
+		if agent != nil {
+			return member, agent, note
+		}
+		if relay == nil && (m.Reviewers == "" || m.Reviewers == "auto") {
+			// Cap fall-through: a picked reviewer that cannot start (at its limit or reserve, its
+			// spawn refused) gives this slot to the next ranked candidate of another family, in the
+			// same round — never a "No answer" member for a reviewer that was never asked.
+			reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
+			taken := append([]reviewerPick{}, picks...) // every family already in the round stays out
+			for attempt := 0; attempt < 4; attempt++ {
+				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, taken...)
+				if aerr != nil || len(alts) == 0 {
+					break
+				}
+				alt := alts[0]
+				taken = append(taken, alt)
+				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d", alt.Kind, attempt+1)))
+				if aa != nil {
+					return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the next ranked candidate took the slot)")
+				}
+				reasons = append(reasons, fmt.Sprintf("%s: %s", am.Name, am.Line))
+			}
+			member.Line += "; the next ranked candidates could not start either: " + strings.Join(reasons[1:], "; ")
+			return member, nil, note
+		}
+		if relay == nil || len(relay.alts) == 0 {
 			return member, agent, note
 		}
 		// A relay step whose chosen entry could not be started (its spawn or reserve refused it) goes on to the slot's next
