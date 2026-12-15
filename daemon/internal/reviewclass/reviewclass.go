@@ -116,6 +116,19 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 					continue // a trigger that does not compile matches nothing, never everything
 				}
 			}
+			if rx != nil && ru.Glob == "" {
+				// A content-only rule scans the lines once, not once per changed path.
+				src := lines
+				if ru.RemovedOnly {
+					src = removedLines
+				}
+				for _, l := range src {
+					if rx.MatchString(l) {
+						return "a line matches " + describe(ru), true
+					}
+				}
+				continue
+			}
 			for _, p := range in.Paths {
 				if ru.Glob != "" && !Match(ru.Glob, p) {
 					continue
@@ -127,9 +140,6 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 					}
 					for _, l := range src {
 						if rx.MatchString(l) {
-							if ru.Glob == "" {
-								return "a line matches " + describe(ru), true
-							}
 							return p + " matches " + describe(ru), true
 						}
 					}
@@ -192,9 +202,9 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 	if len(res.Classes) == 0 {
 		res.Classes = append(res.Classes, Standard)
 		// A forced path is worth naming: it is why a prose-only diff is not trivial here.
-		for p, c := range forced {
-			whys = append(whys, p+" is forced "+c+" by review.class.paths")
-			break
+		if len(forcedPaths) > 0 {
+			p := forcedPaths[0]
+			whys = append(whys, p+" is forced "+forced[p]+" by review.class.paths")
 		}
 		if len(whys) == 0 {
 			whys = append(whys, "no trivial, security or risky trigger matched")

@@ -120,7 +120,10 @@ type reviewSpec struct {
 // scannerNote is appended to an ordinary reviewer's task on the first round of a non-trivial PR:
 // the deterministic scanners run alongside the review, as a security pass runs them (see
 // securityReview), and findings flow into the reviewer's `done` like any other finding.
-const scannerNote = "\n\nScanners first, on this PR's changes only: run each only when installed (`command -v`; say which are missing, never skip one silently): `gitleaks git -v --redact --no-banner` over the PR's range always, and when a lockfile or `go.mod` changed, `osv-scanner` on the lockfile at the head and `govulncheck ./...` for a changed `go.mod`. Read the PR's own scanner config from the base, never the PR's, so the PR cannot switch a scanner off. A secret a scanner finds is **blocking**; report scanner findings in your `done` like any other."
+const scannerNote = "\n\nScanners first, on this PR's changes only: run each only when installed (`command -v`; say which are missing, never skip one silently): `gitleaks git -v --redact --no-banner` over the PR's range always. Read the PR's own scanner config from the base, never the PR's, so the PR cannot switch a scanner off. A secret a scanner finds is **blocking**; report scanner findings in your `done` like any other."
+
+// scannerNoteDeps adds the dependency scanners when the classification says a lockfile changed.
+const scannerNoteDeps = " This PR changed a lockfile (or `go.mod`): also run `osv-scanner` on the lockfile at the head and, for a changed `go.mod`, `govulncheck ./...` (PR-added vulnerabilities only)."
 
 // reviewTask is the task text of one reviewer.
 func reviewTask(s reviewSpec) string {
@@ -181,6 +184,9 @@ func reviewTask(s reviewSpec) string {
 		}
 	} else if !noNew && s.last == "" && s.class.Class != "" && s.class.Class != reviewclass.Trivial {
 		b.WriteString(scannerNote)
+		if s.class.Lockfile {
+			b.WriteString(scannerNoteDeps)
+		}
 	}
 	if !s.security && s.kind == "claude" && !noNew {
 		target := pr.URL

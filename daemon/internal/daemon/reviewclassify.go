@@ -29,8 +29,10 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 
 // classifyPR decides a PR head's review class from its diff (reviewclass): the full changed-path
 // list at the merge base, and the added/removed lines of the hand-written diff (the same range
-// reviewMaterial hands a reviewer, generated/lock/golden excluded). An unknown merge base is
-// standard: never trivial, never security on a guess.
+// reviewMaterial hands a reviewer, generated/lock/golden excluded). The path list is deliberately
+// unfiltered — a path trigger firing on a generated file classes the PR safe-side (an extra review,
+// never a missed one), and a lockfile-only PR stays trivial by the feed's globs. An unknown merge
+// base is standard: never trivial, never security on a guess.
 func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr *prInfo) reviewclass.Result {
 	standard := reviewclass.Result{Class: reviewclass.Standard, Classes: []string{reviewclass.Standard}, Why: "no trivial, security or risky trigger matched"}
 	if pr == nil || pr.Base == "" || pr.Base == pr.Head {
@@ -45,10 +47,17 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 	if err != nil {
 		return standard
 	}
+	// Only hunk lines are content: a file header (`--- a/x`, `+++ b/x`) sits outside every hunk, and
+	// a content line beginning `++` or `--` must not be mistaken for one.
 	var added, removed []string
+	inHunk := false
 	for _, l := range strings.Split(diffOut, "\n") {
 		switch {
-		case strings.HasPrefix(l, "+++") || strings.HasPrefix(l, "---"):
+		case strings.HasPrefix(l, "@@"):
+			inHunk = true
+		case strings.HasPrefix(l, "diff --git"):
+			inHunk = false
+		case !inHunk:
 		case strings.HasPrefix(l, "+"):
 			if len(added) < 20000 {
 				added = append(added, l[1:])
