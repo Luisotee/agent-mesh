@@ -54,7 +54,7 @@ func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 			return false
 		}
 		for _, m := range list {
-			if m == model {
+			if m == "*" || m == model {
 				return true
 			}
 		}

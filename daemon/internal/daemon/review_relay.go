@@ -28,6 +28,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -326,7 +327,11 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, erro
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return nil, invalid("%s has no slot", key)
+		out := d.catalogReviewChain(r, routing.Strong, true, "")
+		if len(out) == 0 {
+			return nil, invalid("%s has no slot and no catalog reviewer can run now", key)
+		}
+		return out, nil
 	}
 	sl, _ := slots[min(step, len(slots))-1].([]any)
 	var out []string

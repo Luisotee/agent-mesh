@@ -10,6 +10,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -156,7 +157,7 @@ func (d *Daemon) securityChain(r store.Reader) []string {
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return nil
+		return d.catalogReviewChain(r, routing.Strong, true, "")
 	}
 	if sl, ok := slots[0].([]any); ok {
 		var out []string
@@ -280,7 +281,7 @@ func (d *Daemon) securityHeadroom(ctx context.Context, r store.Reader, runID, ki
 }
 
 // pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: mode shaping
-// (`modeSlot`, `modeTier` in budget) and `authorLast` first, then each usable entry scored strength times
+// and `authorLast` first, then each usable entry scored strength times
 // headroom, ties by chain order. Entries that cannot run now are passed by with their reason in notes,
 // never held; a CLI off for reviews by default is used only when nothing else is usable (never lock the
 // host out). ok is false with every entry's reason in notes when none is usable.
@@ -289,13 +290,12 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
 	}
-	mode, _ := d.modeFor(r, runID, top)
 	tierBase := explicitTier
 	if tierBase == "" {
 		tierBase = "strong"
 	}
-	tier := modeTier(mode, tierBase)
-	chain = authorLast(modeSlot(mode, chain), author)
+	tier := tierBase
+	chain = authorLast(chain, author)
 	off := d.freeModelsOff(r, top)
 	resolveEntry := func(e string) (reviewerPick, string) {
 		k, model := splitSlot(e)

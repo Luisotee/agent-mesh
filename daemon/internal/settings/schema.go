@@ -173,7 +173,7 @@ func (l Leaf) rule() string {
 	case Effort:
 		return "one of " + strings.Join(Efforts, ", ")
 	case Chain:
-		return "a non-empty list of model names"
+		return "a list of model names (an empty list means computed from the model catalog)"
 	case Slots:
 		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/<free-model>)"
 	case Kinds:
@@ -246,7 +246,7 @@ func Check(l Leaf, v any) (any, error) {
 			return bad()
 		}
 	case Chain:
-		if !list(v, text) || len(v.([]any)) == 0 {
+		if !list(v, text) {
 			return bad()
 		}
 	case Int:
@@ -494,11 +494,7 @@ func DefaultLeaves() []Leaf {
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
 	ls = append(ls, Leaf{Key: "leads.chain", Label: "Lead chain", Group: GroupAgents, Type: JSON, Feed: true,
-		Default: FeedDefault("leads.chain", []any{
-			map[string]any{"kind": "claude", "model": "opus", "effort": "high"},
-			map[string]any{"kind": "agy", "model": "neon", "effort": "high"},
-			map[string]any{"kind": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "high"},
-		}),
+		Default:  FeedDefault("leads.chain", []any{}),
 		Summary:  "the ordered chain a new run's lead is picked from when nothing is named: each entry is a CLI (`kind`), a model family (`model`, \"\" for that CLI's own default) and an effort (`effort`, \"\" for its default), shaped like `[{\"kind\": \"claude\", \"model\": \"opus\", \"effort\": \"high\"}]`. The first entry that is installed, not turned off for planning (`agents.kinds_off`, the CLI's plan), not refused by `models.avoid`/`models.training`, allowed on the run's repo, not held and not at its plan's reserve wins; skipped entries are named in the spawn's note. A lead picked here is moved by the daemon to the next usable entry when its pool runs out (`limits.auto` `switch`), between turns at its reserve, never mid-turn and never back automatically. Budget mode neither reorders this chain nor lowers its effort: a lead runs at its entry's effort in every mode. A kind named for a lead narrows the walk to that CLI's entries; a model, tier or profile named always wins",
 		Validate: checkLeadChain})
 	ls = append(ls, planLeaves()...)

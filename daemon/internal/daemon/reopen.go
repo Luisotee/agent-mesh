@@ -30,6 +30,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reducer"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -63,13 +64,23 @@ func failedPrecondition(format string, args ...any) error {
 
 // tierChain is a tier's model chain and effort for a kind, from the settings. A tier the kind doesn't have is
 // InvalidArgument, naming the ones it has. An `@<profile>` key resolves through the profile (profiles.go).
+// An empty (unset) tier chain is computed from the model catalog for that CLI at the tier's level
+// (tierChainFor with the build kind); a set chain is a pin, used as-is.
 func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string, error) {
+	chain, effort, _, err := d.tierChainFor(r, kind, tier, routing.Build)
+	return chain, effort, err
+}
+
+// tierChainFor is tierChain for one catalog kind of work (build for spawns, review for reviewers):
+// the pinned chain when set, else the catalog-ranked ids for the CLI at the tier's level, with each
+// candidate's cell effort. `top` is strong with named-only routes allowed.
+func (d *Daemon) tierChainFor(r store.Reader, kind, tier string, catKind routing.Kind) ([]string, string, map[string]string, error) {
 	if strings.HasPrefix(tier, "@") {
 		rt, err := d.resolveRoute(r, kind, tier)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
-		return rt.Chain, rt.Effort, nil
+		return rt.Chain, rt.Effort, nil, nil
 	}
 	key := "tiers." + kind + "." + tier + "."
 	if _, ok := d.schema.Lookup(key + "model"); !ok {
@@ -80,23 +91,71 @@ func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string,
 			}
 		}
 		if len(have) == 0 {
-			return nil, "", invalid("%s has no tiers in the settings: name a model", kind)
+			return nil, "", nil, invalid("%s has no tiers in the settings: name a model", kind)
 		}
-		return nil, "", invalid("%s has no %q tier: one of %s", kind, tier, strings.Join(have, ", "))
+		return nil, "", nil, invalid("%s has no %q tier: one of %s", kind, tier, strings.Join(have, ", "))
 	}
 	models, err := d.Setting(r, key+"model")
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	effort, err := d.Setting(r, key+"effort")
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	var chain []string
 	for _, m := range models.([]any) {
 		chain = append(chain, m.(string))
 	}
-	return chain, effort.(string), nil
+	if len(chain) > 0 {
+		return chain, effort.(string), nil, nil
+	}
+	// Computed from the catalog: ranked ids for this CLI at the tier's level.
+	job := routing.Job{Kind: catKind, Level: levelOfTier(tier), NamedOnly: tier == "top"}
+	ranked, notes := d.rankedCandidates(context.Background(), r, job, kind, "")
+	if len(ranked) == 0 {
+		return nil, "", nil, invalid("no catalog model for %s %s can run (%s): name a model, or set tiers.%s.%s.model", kind, tier, strings.Join(notes, "; "), kind, tier)
+	}
+	efforts := map[string]string{}
+	for _, c := range ranked {
+		chain = append(chain, c.ID)
+		efforts[c.ID] = c.Effort
+	}
+	return chain, effort.(string), efforts, nil
+}
+
+// roleChain is a role's model chain for one CLI: the pinned `roles.<role>.<cli>.model` when set, else
+// the catalog-ranked ids for the role's kind of work on that CLI, with each candidate's cell effort.
+func (d *Daemon) roleChain(ctx context.Context, r store.Reader, role, kind, repo string) ([]string, string, map[string]string, error) {
+	models, err := d.settingStrings(r, "roles."+role+"."+kind+".model")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	effort, err := d.settingString(r, "roles."+role+"."+kind+".effort")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if len(models) > 0 {
+		return models, effort, nil, nil
+	}
+	catKind, level := routing.Lookup, routing.Light
+	switch role {
+	case "understand":
+		catKind, level = routing.Understand, routing.Mid
+	case "researcher":
+		catKind, level = routing.Research, routing.Mid
+	}
+	job := routing.Job{Kind: catKind, Level: level}
+	ranked, notes := d.rankedCandidates(ctx, r, job, kind, repo)
+	efforts := map[string]string{}
+	for _, c := range ranked {
+		models = append(models, c.ID)
+		efforts[c.ID] = c.Effort
+	}
+	if len(models) == 0 {
+		return nil, effort, nil, invalid("no catalog model for the %s role on %s (%s)", role, kind, strings.Join(notes, "; "))
+	}
+	return models, effort, efforts, nil
 }
 
 // pickJob resolves what an agent runs on: a tier's first model with quota left (limits.go) at its effort, or a
@@ -230,7 +289,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
-	chain, e, err := d.pickChain(r, repo, freeOff, kind, tier, reviewer)
+	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer)
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -242,7 +301,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
-	eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb)
+	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model])
 	return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
 }
 
@@ -302,9 +361,20 @@ func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, ch
 // OpenCode in the review order (reviewChain), without the free ones a repo keeps its code from. A reviewer's pick
 // (reviewerModel) and the spawn's own share it.
 func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, error) {
-	chain, e, err := d.tierChain(r, kind, tier)
+	chain, e, _, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer)
+	return chain, e, err
+}
+
+// pickChainEfforts is pickChain plus the catalog cell effort per model when the chain was computed
+// (nil for a pin), so the pick runs at its cell's effort for the tier's level.
+func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, map[string]string, error) {
+	catKind := routing.Build
+	if reviewer {
+		catKind = routing.Review
+	}
+	chain, e, efforts, err := d.tierChainFor(r, kind, tier, catKind)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	chain = d.expandChain(kind, chain)
 	if reviewer && kind == opencode.Kind {
@@ -319,16 +389,16 @@ func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, rev
 	{
 		kept, skipped := d.filterChain(r, kind, chain)
 		if len(skipped) > 0 && len(kept) == 0 {
-			return nil, "", invalid("every model of the %s %s chain is refused by `models.avoid`/`models.training`: %s", kind, tier, strings.Join(skipped, "; "))
+			return nil, "", nil, invalid("every model of the %s %s chain is refused by `models.avoid`/`models.training`: %s", kind, tier, strings.Join(skipped, "; "))
 		}
 		chain = kept
 	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 	}
-	return chain, e, nil
+	return chain, e, efforts, nil
 }
 
 func validEffort(e string) bool {

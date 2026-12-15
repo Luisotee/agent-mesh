@@ -18,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -824,6 +825,25 @@ func (d *Daemon) advanceSchedule(t *store.Tx, s *v1.Schedule, next time.Time) er
 // fireSchedule claims a fire and starts what it says, recording the outcome. trigger is the history line; event is
 // set for an event fire.
 func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trigger string, next time.Time, event *v1.Event) {
+	// Peak-window deferral (cron only): an unnamed schedule whose catalog first pick is Tight only
+	// because its pool is in a peak window waits unclaimed for a later tick, instead of starting
+	// bulk work at peak prices. Spawns and asks still spill to the next candidate at peak.
+	if event == nil {
+		t := s.GetTarget()
+		if t.GetCli() == "" && t.GetModel() == "" {
+			r := d.store.Read(ctx)
+			job := routing.Job{Kind: routing.Build, Level: routing.Mid}
+			if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
+				job = routing.Job{Kind: routing.Lead, Level: routing.Strong, Strength: true}
+			} else if t.Tier != "" {
+				job = routing.Job{Kind: routing.Build, Level: levelOfTier(t.Tier)}
+			}
+			if cand, ok := d.routeFor(ctx, r, job, "", t.Repo); ok && cand.Pool == routing.Tight && d.peakNow(r, cand.CLI, cand.ID, d.nowTime()) {
+				d.log.Info("schedule deferred: first pick in a peak window", "schedule", s.Id, "pick", cand.CLI+"/"+cand.ID)
+				return
+			}
+		}
+	}
 	run, err := d.claimScheduleRun(ctx, s, fireKey, trigger, next)
 	if err != nil || run == nil {
 		if err != nil {

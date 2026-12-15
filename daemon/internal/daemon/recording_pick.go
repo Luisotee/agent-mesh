@@ -19,6 +19,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -342,9 +343,6 @@ func (d *Daemon) recordingKindOrder(r store.Reader, repo string) []string {
 		d.log.Warn("recording: roles.asker.kinds could not be read; using the installed CLIs", "err", err)
 		kinds = nil
 	}
-	if mode, _ := d.modeFor(r, "", repo); leanOf(mode, "") == modeBudget {
-		kinds = budgetKinds("asker", kinds)
-	}
 	usable := false
 	for _, k := range kinds {
 		if d.usableCLI(k) {
@@ -406,7 +404,7 @@ func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string
 			skipped = append(skipped, k+": "+reason)
 			continue
 		}
-		chain, err := d.settingStrings(r, "roles.asker."+k+".model")
+		chain, _, _, err := d.roleChain(ctx, r, "asker", k, repo)
 		if err != nil {
 			skipped = append(skipped, k+": "+errText(err))
 			continue
@@ -810,7 +808,7 @@ type recordingSpawn struct{ kind, model, tier string }
 // setting: the spawn would pick inside SpawnAgent by `models.training`, which the setting outranks for a
 // transcript, so the interpreting agent's tiers are named model by model here instead.
 func (d *Daemon) recordingTierSpawns(r store.Reader, kind, tier string) ([]recordingSpawn, []string) {
-	chain, err := d.settingStrings(r, "tiers."+kind+"."+tier+".model")
+	chain, _, _, err := d.tierChainFor(r, kind, tier, routing.Build)
 	if err != nil {
 		d.log.Warn("recording: a tier chain could not be read", "kind", kind, "tier", tier, "err", err)
 		return nil, nil

@@ -13,16 +13,13 @@ type LeadEntry struct {
 	Effort string
 }
 
-// ParseLeadChain reads a `leads.chain` value: a non-empty JSON list of {kind, model, effort} objects.
-// It is the one parser shared by the leaf's check and the daemon's pick, so a value the settings screen
-// accepts is exactly a value the pick walks.
+// ParseLeadChain reads a `leads.chain` value: a JSON list of {kind, model, effort} objects, empty
+// when the lead is computed from the model catalog. It is the one parser shared by the leaf's check
+// and the daemon's pick, so a value the settings screen accepts is exactly a value the pick walks.
 func ParseLeadChain(v any) ([]LeadEntry, error) {
 	l, ok := v.([]any)
 	if !ok {
 		return nil, fmt.Errorf("leads.chain must be a JSON list of {\"kind\", \"model\", \"effort\"} entries")
-	}
-	if len(l) == 0 {
-		return nil, fmt.Errorf("leads.chain must name at least one entry")
 	}
 	var out []LeadEntry
 	seen := map[LeadEntry]bool{}

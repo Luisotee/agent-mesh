@@ -128,9 +128,6 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 				// Say why an earlier listed CLI, or every listed CLI, was passed over: the pick's note
 				// is where a fallback (none of the listed CLIs installed) or a plan-jobs skip is told.
 				if listed, lerr := d.settingStrings(r, "roles."+role+".kinds"); lerr == nil {
-					if lean == modeBudget {
-						listed = budgetKinds(role, listed)
-					}
 					askJob := "ask"
 					if role == "understand" || role == "researcher" {
 						askJob = "research"
@@ -173,7 +170,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			kind = d.defaultKindJob(r, runID, repo, lean, job)
 		}
 		var err error
-		if kind, err = askKind(kind, m.Model); err != nil {
+		if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 			return routePick{}, err
 		}
 		model, effort, err := d.pickInJob(r, repo, d.freeOffFor(r, kind, repo), kind, "", m.Model, m.Effort, "", "a `mesh route` preview", false, "research")
@@ -200,7 +197,6 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 				return routePick{}, err
 			}
 		}
-		tier = modeTier(lean, tier)
 		if m.Kind != "" || m.Model != "" {
 			return d.routeNamedJob(r, m, tier, runID, lean, "review", reviewJobOf(size, tier, false, false))
 		}
@@ -228,14 +224,9 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
 	default: // worker, frontend, backend, plan
-		// A builder runs the tier it is given: SpawnAgent never applies modeTier to one (only an ask or a
-		// review caps its tier by mode), so the preview must not either.
 		tier := m.Tier
 		if tier == "" {
 			tier = "mid"
-		}
-		if m.Kind == "" && m.Model == "" && job == "frontend" && d.usableCLI("claude") && !d.kindOffFor(r, "claude", "build") {
-			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}
 		}
 		kindJob := "build"
 		if job == "plan" {
@@ -270,7 +261,7 @@ func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, ru
 		kind = d.defaultKindJob(r, runID, m.Repo, lean, job)
 	}
 	var err error
-	if kind, err = askKind(kind, m.Model); err != nil {
+	if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 		return routePick{}, err
 	}
 	model, effort, err := d.pickInJob(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob)
@@ -280,14 +271,10 @@ func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, ru
 	return routePick{Kind: kind, Model: model, Effort: effort, Basis: "named", Reason: "named by the caller"}, nil
 }
 
-// tierChainOfRole is a role's chain for a kind (`roles.<role>.<kind>.model`).
+// tierChainOfRole is a role's chain for a kind: the pin when set, else the catalog-ranked ids for the role.
 func (d *Daemon) tierChainOfRole(r store.Reader, role, kind string) (chain []string, effort string, err error) {
-	chain, err = d.settingStrings(r, "roles."+role+"."+kind+".model")
-	if err != nil {
-		return nil, "", err
-	}
-	effort, _ = d.settingString(r, "roles."+role+"."+kind+".effort")
-	return chain, effort, nil
+	chain, effort, _, err = d.roleChain(context.Background(), r, role, kind, "")
+	return chain, effort, err
 }
 
 // routePickName names a pick as `<kind>/<model>`, or the model alone when it already says its CLI.
@@ -400,9 +387,6 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		chain = append(chain, &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)})
 	}
 	reason = fmt.Sprintf("catalog pick for %s at %s: %s (%s)", kind, sizeName, pick, standing(top))
-	if today := d.todayPickLabel(ctx, r, m, kind, level, sizeName, runID, repo, lean); today != "" {
-		reason += "; today's pick (unchanged until the engine takes over): " + today
-	}
 	if len(notes) > 0 {
 		reason += "; skipped: " + strings.Join(notes, "; ")
 	}
@@ -426,50 +410,6 @@ func (d *Daemon) catalogFamilyOf(r store.Reader, kind, model string) string {
 		}
 	}
 	return ""
-}
-
-// todayPickLabel names today's (chain-based) pick for a catalog kind, for the preview's beside line.
-func (d *Daemon) todayPickLabel(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, kind routing.Kind, level routing.Level, sizeName, runID, repo, lean string) string {
-	if kind == routing.Lead && m.Kind == "" && m.Model == "" {
-		if p := d.leadChoice(ctx, r, runID, repo, "", "", nil); p.OK {
-			return fmt.Sprintf("%s (%s)", routePickName(p.Kind, p.Model), orDefault(p.Effort, "its tier effort"))
-		}
-		return ""
-	}
-	var job, tier, question, size string
-	switch kind {
-	case routing.Build:
-		job, tier = "worker", sizeName
-	case routing.BuildUI:
-		job, tier = "frontend", sizeName
-	case routing.Plan:
-		job, tier = "plan", sizeName
-	case routing.Review:
-		job, tier = "reviewer", sizeName
-		if sizeName == "light" {
-			size = "small"
-		} else if sizeName == "strong" {
-			size = "large"
-		}
-	case routing.Lookup:
-		job, question = "asker", "lookup"
-	case routing.Understand:
-		job, question = "understand", "understand"
-	case routing.Research:
-		job = "researcher"
-	case routing.Lead:
-		job, tier = "worker", "strong"
-	}
-	mm := &v1.RouteModelRequest{Job: job, Tier: tier, Size: size, Question: question, Kind: m.Kind, Model: m.Model, Effort: m.Effort, Repo: repo}
-	p, err := d.routePick(ctx, r, mm, job, runID, repo, lean)
-	if err != nil || p.Model == "" {
-		return ""
-	}
-	eff := p.Effort
-	if eff == "" {
-		eff = "its tier effort"
-	}
-	return fmt.Sprintf("%s (%s)", routePickName(p.Kind, p.Model), eff)
 }
 
 // recordModelWhy keeps the one-line reason a caller gave for a model pick as a decision the user may revisit.

@@ -12,7 +12,6 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
@@ -120,47 +119,12 @@ func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source strin
 	return d.hostMode(r), "host"
 }
 
-// modeTier caps a default reviewer tier by the mode: budget caps `strong` at `mid`. A builder's tier is
-// the root's own: SpawnAgent never applies modeTier to one, only an ask or a review caps its tier by mode.
-func modeTier(mode, tier string) string {
-	if mode == modeBudget && tier == "strong" {
-		return "mid"
-	}
-	return tier
-}
-
-// modeSlot orders a slot's CLIs by the mode: budget puts the big pool last so the cheap pools are tried
-// first (the PR author's CLI still goes last after it, `authorLast`). Standard keeps the slot's order.
-func modeSlot(mode string, chain []string) []string {
-	if mode != modeBudget {
-		return chain
-	}
-	var claudes, rest []string
-	for _, e := range chain {
-		if k, _ := splitSlot(e); k == "claude" {
-			claudes = append(claudes, e)
-		} else {
-			rest = append(rest, e)
-		}
-	}
-	if len(claudes) == 0 {
-		return chain
-	}
-	return append(rest, claudes...)
-}
-
-// modeGuidance is what each mode means for the root's own tier picks (ORCHESTRATE, "Tiers"), told in its brief.
+// modeGuidance is what each mode means (ORCHESTRATE, "Tiers"), told in the brief.
 var modeGuidance = map[string]string{
-	modeBudget: "hold default picks to the cheap pools (the cheap paid pool first, then the cheaper tiers of the other CLIs); " +
-		"free models never build. On a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) " +
-		"when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on `strong`. " +
-		"The daemon already puts free models first for lookups, then the cheap paid pool, caps reviews at mid and puts the big pool last in the reviewer slots.",
-	modeStandard: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier " +
-		"to fit. The daemon's pick is a default, not a ceiling.",
+	modeBudget:   "default picks come from the model catalog rank (fit first, quota as tie-break); free models never build. On a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on `strong`.",
+	modeStandard: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier to fit. The daemon's pick is a default, not a ceiling.",
 }
 
-// modeLine is the root's brief line on the mode: the run's, where it comes from, what it means, and the repos that
-// have a mode of their own.
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 	mode, source := d.modeFor(r, runID, "")
 	out := []string{fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeGuidance[mode])}
@@ -403,57 +367,3 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error 
 
 // leanOf is the mode of a (mode, source) pair.
 func leanOf(mode, _ string) string { return mode }
-
-// budgetKinds is the role's CLIs in budget mode: a lookup asker tries the free pool's CLI first, then the
-// rest; an understanding asker tries the small plan's CLI first, then the rest; a researcher tries the cheap
-// paid pool first, then the small plan, then the rest. The rest stay in the chain so an
-// ask falls back rather than fails once the cheaper CLIs are out.
-func budgetKinds(role string, kinds []string) []string {
-	switch role {
-	case "researcher":
-		var out []string
-		for _, k := range kinds {
-			if k == opencode.Kind {
-				out = append(out, k)
-			}
-		}
-		for _, k := range kinds {
-			if k == "agy" {
-				out = append(out, k)
-			}
-		}
-		for _, k := range kinds {
-			if k != opencode.Kind && k != "agy" {
-				out = append(out, k)
-			}
-		}
-		return out
-	case "asker":
-		var out []string
-		for _, k := range kinds {
-			if k == opencode.Kind {
-				out = append(out, k)
-			}
-		}
-		for _, k := range kinds {
-			if k != opencode.Kind {
-				out = append(out, k)
-			}
-		}
-		return out
-	case "understand":
-		var out []string
-		for _, k := range kinds {
-			if k == "agy" {
-				out = append(out, k)
-			}
-		}
-		for _, k := range kinds {
-			if k != "agy" {
-				out = append(out, k)
-			}
-		}
-		return out
-	}
-	return kinds
-}

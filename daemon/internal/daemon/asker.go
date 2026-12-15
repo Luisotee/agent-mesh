@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -30,86 +31,101 @@ func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runI
 }
 
 func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note, account string, err error) {
-	kinds := []string{only}
-	lean := modeOverride
-	if lean == "" {
-		lean = leanOf(d.modeFor(r, runID, repo))
-	}
-	// The job this default pick is for, for `agents.kind_jobs`/plan-variant jobs: a lookup asks, a question
-	// that needs the code understood researches.
-	askJob := "ask"
-	if role == "understand" || role == "researcher" {
-		askJob = "research"
-	}
-	if only == "" {
-		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
-			return "", "", "", "", "", err
-		}
-		// The mode (mode.go) shapes the role's default pick only: a named --kind is its own.
-		if lean == modeBudget {
-			kinds = budgetKinds(role, kinds)
-		}
-		// Everyone-safe base: when none of the role's listed kinds is installed and not known logged out (the
-		// maintainers' chains may name only OpenCode), fall back to the other usable kinds in setupKinds order
-		// rather than fail every default ask. A listed kind that is installed but at quota keeps today's
-		// behaviour. The reason is kept for the failure text below.
-		noneUsable := true
-		for _, k := range kinds {
-			if d.usableCLI(k) {
-				noneUsable = false
-				break
-			}
-		}
-		if noneUsable {
-			have := map[string]bool{}
-			for _, k := range kinds {
-				have[k] = true
-			}
-			for _, k := range setupKinds {
-				if !have[k] {
-					kinds = append(kinds, k)
-				}
-			}
-		}
-		// `agents.kinds_off` and plan jobs (`agents.kind_jobs`/variant) turn CLIs off for a default pick;
-		// naming one with --kind still runs it, and turning every CLI off falls back to the role's list
-		// rather than locking the host out. The fallback also holds when the kept list names only CLIs
-		// this host lacks and the turned-off one is the only installed CLI: the loop below then skips the
-		// missing ones and runs it.
-		var kept []string
-		for _, k := range kinds {
-			if !d.kindOffFor(r, k, askJob) {
-				kept = append(kept, k)
-			}
-		}
-		if len(kept) > 0 {
-			anyUsable := false
-			for _, k := range kept {
-				if d.usableCLI(k) {
-					anyUsable = true
-					break
-				}
-			}
-			if anyUsable {
-				kinds = kept
-			}
-		}
-	}
+	_ = modeOverride // budget shaping is gone: the catalog rank decides every mode's default pick
 	if effort != "" && !validEffort(effort) {
 		return "", "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
+	job := routing.Job{Kind: routing.Lookup, Level: routing.Light}
+	askJob := "ask"
+	if role == "understand" {
+		job = routing.Job{Kind: routing.Understand, Level: routing.Mid}
+		askJob = "research"
+	} else if role == "researcher" {
+		job = routing.Job{Kind: routing.Research, Level: routing.Mid}
+		askJob = "research"
+	}
+	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
+	var pinKinds []string
+	if only == "" {
+		pinKinds, _ = d.settingStrings(r, "roles."+role+".kinds")
+	}
+	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
+	// acceptance rules, the Go allowlist, the repo's free rule, quota has room right now).
+	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
 	var why []string
+	why = append(why, notes...)
+	try := func(k, m, cellEffort string) (string, string, string, bool) {
+		if reason := skip[k]; reason != "" {
+			why = append(why, k+": "+reason)
+			return "", "", "", false
+		}
+		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), "research"); !ok {
+			if note == "" {
+				note = "not available"
+			}
+			why = append(why, k+": "+note)
+			return "", "", "", false
+		}
+		e := effort
+		if e == "" {
+			e = cellEffort
+		}
+		if e == "" {
+			if e, _ = d.settingString(r, "roles."+role+"."+k+".effort"); e == "" {
+				e = "medium"
+			}
+		}
+		if d.skipForJob(r, k, m, "research") {
+			why = append(why, k+": `models.efforts` passes "+m+" over for research")
+			return "", "", "", false
+		}
+		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, "research", effort, e, cellEffort)
+			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				return on.Model, eff2, on.Account, true
+			} else {
+				why = append(why, k+": "+lineOf(rerr.Error()))
+			}
+			_ = note2
+		}
+		return "", "", "", false
+	}
+	if only != "" || len(pinKinds) == 0 {
+		for _, c := range ranked {
+			if len(pinKinds) > 0 && !listContains(pinKinds, c.CLI) {
+				continue
+			}
+			if d.kindOffFor(r, c.CLI, askJob) && only == "" && len(pinKinds) == 0 {
+				// A CLI turned off for this job is skipped for a default pick (never lock out:
+				// if every candidate is off, the walk below still runs it).
+				continue
+			}
+			if m, e2, acct, ok := try(c.CLI, c.ID, c.Effort); ok {
+				return c.CLI, m, e2, "", acct, nil
+			}
+		}
+	}
+	// Pinned kinds (or every candidate turned off): walk the pinned CLIs' own chains in order.
+	kinds := pinKinds
+	if only != "" {
+		kinds = []string{only}
+	}
+	if len(kinds) == 0 {
+		kinds = setupKinds
+	}
+	var lastWhy []string
+	lastWhy = append(lastWhy, why...)
 	for _, k := range kinds {
 		if _, aerr := d.rt.adapters.Get(k); aerr != nil || !d.installed(k) {
-			why = append(why, k+": not installed")
+			lastWhy = append(lastWhy, k+": not installed")
 			continue
 		}
 		if d.cliLoggedOut(k) {
-			why = append(why, k+": installed but logged out")
+			lastWhy = append(lastWhy, k+": installed but logged out")
 			continue
 		}
 		if reason := skip[k]; reason != "" {
-			why = append(why, k+": "+reason)
+			lastWhy = append(lastWhy, k+": "+reason)
 			continue
 		}
 		d.warmOpenCodeModels(ctx, k)
@@ -118,39 +134,32 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			if note == "" {
 				note = "not available"
 			}
-			why = append(why, k+": "+note)
+			lastWhy = append(lastWhy, k+": "+note)
 			continue
 		}
-		models, serr := d.settingStrings(r, "roles."+role+"."+k+".model")
+		models, roleEffort, efforts, serr := d.roleChain(ctx, r, role, k, repo)
 		if serr != nil {
-			why = append(why, k+": "+serr.Error())
+			lastWhy = append(lastWhy, k+": "+serr.Error())
 			continue
 		}
 		models = d.expandChain(k, models)
 		models, skipped := d.filterChain(r, k, models)
-		for _, s := range skipped {
-			why = append(why, k+": "+s)
+		for _, sk := range skipped {
+			lastWhy = append(lastWhy, k+": "+sk)
 		}
 		if freeOff != "" && k == opencode.Kind {
 			if models, serr = d.dropFree(repo, freeOff, models); serr != nil {
-				why = append(why, k+": "+lineOf(serr.Error()))
+				lastWhy = append(lastWhy, k+": "+lineOf(serr.Error()))
 				continue
 			}
 		}
 		if len(models) == 0 {
-			if len(skipped) == 0 {
-				why = append(why, k+": no model of its "+role+" list is left")
-			}
 			continue
 		}
 		e := effort
 		if e == "" {
-			if e, serr = d.settingString(r, "roles."+role+"."+k+".effort"); serr != nil {
-				why = append(why, k+": "+serr.Error())
-				continue
-			}
+			e = roleEffort
 		}
-		// A model the effort map passes over for research is skipped while another of the list is not.
 		var kept []string
 		for _, m := range models {
 			if !d.skipForJob(r, k, m, "research") {
@@ -162,27 +171,24 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		cands := d.modelsWithQuota(r, k, e, models)
 		if len(cands) == 0 {
-			why = append(why, k+": every model of its "+role+" list is at its limit")
+			lastWhy = append(lastWhy, k+": every model of its "+role+" list is at its limit")
 			continue
 		}
 		var rerr error
 		for _, on := range cands {
-			// The effort is the picked model's for research (a named effort wins, else the map's, else the role's).
-			eff, note := d.jobEffort(ctx, r, k, on.Model, "research", effort, e)
-			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff, what, false); rerr == nil {
-				return k, on.Model, eff, note, on.Account, nil
+			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, "research", effort, e, efforts[on.Model])
+			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				return k, on.Model, eff2, note2, on.Account, nil
 			}
 		}
-		why = append(why, k+": "+lineOf(rerr.Error()))
+		if rerr != nil {
+			lastWhy = append(lastWhy, k+": "+lineOf(rerr.Error()))
+		}
 	}
 	if only != "" {
-		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(why, "; "), role, only)
+		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(lastWhy, "; "), role, only)
 	}
-	budget := ""
-	if lean == modeBudget {
-		budget = " in budget mode (`mesh mode`)"
-	}
-	return "", "", "", "", "", invalid("no CLI of `roles.%s.kinds` can take %s now%s (%s): name --tier or --model (or --kind) to choose another", role, roleNoun(role), budget, strings.Join(why, "; "))
+	return "", "", "", "", "", invalid("no CLI can take %s now (%s): name --tier or --model (or --kind) to choose another", roleNoun(role), strings.Join(lastWhy, "; "))
 }
 
 // roleNoun is the role's name in an error: a researcher, else an asker.
@@ -227,39 +233,43 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job (`plan`,
-// `build`, `review`, `ask`, `research`): the cheap paid pool in budget mode, else the big pool when
-// usable, with the mode already resolved for a `mesh route --mode` preview ("" uses the run's or repo's).
-// A CLI that is not installed, or is known logged out, falls to the first CLI that is (a missing CLI never
-// starts; a logged-out one is only the last resort, where the spawn's refusal names its login). It never
-// refuses: a host with no CLI fails later, in the adapter, saying what is missing. A CLI whose plan variant (or
-// `agents.kind_jobs`) does not allow the job is skipped, with the same never-lock-out fallback. A
-// plan-phase spawn asks for `plan`, so a plan-only CLI (agy with OpenCode Go) can be picked to lead even
-// though it may not build.
+// routingJobFor maps a daemon job name (`plan`, `build`, `ask`, `research`, `review`) to a catalog job.
+func routingJobFor(job string) routing.Job {
+	switch job {
+	case "plan":
+		return routing.Job{Kind: routing.Plan, Level: routing.Strong, Strength: true}
+	case "research":
+		return routing.Job{Kind: routing.Research, Level: routing.Mid}
+	case "review":
+		return routing.Job{Kind: routing.Review, Level: routing.Mid}
+	case "ask":
+		return routing.Job{Kind: routing.Lookup, Level: routing.Light}
+	}
+	return routing.Job{Kind: routing.Build, Level: routing.Mid}
+}
+
+// defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job: the first
+// catalog-ranked candidate the host can run now (routeFor). Mode shapes no default kind any more. When no
+// candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
+// one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
 func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
-	lean := leanOf(mode, "")
-	if mode == "" {
-		runMode, _ := d.modeFor(r, runID, repo)
-		lean = leanOf(runMode, "")
+	cand, ok := d.routeFor(context.Background(), r, routingJobFor(job), "", repo)
+	if ok && !d.kindOffFor(r, cand.CLI, job) {
+		return cand.CLI
 	}
-	pref := []string{"claude"}
-	if lean == modeBudget {
-		pref = []string{opencode.Kind, "claude"}
-	}
-	// `agents.kinds_off` and plan jobs for this job are skipped here; when every usable CLI is turned
-	// off the fallback below still returns one, rather than locking the host out.
-	for _, k := range pref {
-		if d.usableCLI(k) && !d.kindOffFor(r, k, job) {
-			return k
+	// Walk the ranked CLIs for one not turned off for the job.
+	if ranked, _ := d.rankedCandidates(context.Background(), r, routingJobFor(job), "", repo); len(ranked) > 0 {
+		for _, c := range ranked {
+			if !d.kindOffFor(r, c.CLI, job) {
+				return c.CLI
+			}
+		}
+		if ok {
+			return cand.CLI // every ranked CLI is turned off: never lock the host out
 		}
 	}
 	for _, k := range settings.AgentKinds {
 		if d.usableCLI(k) && !d.kindOffFor(r, k, job) {
-			return k
-		}
-	}
-	for _, k := range pref {
-		if d.installed(k) {
 			return k
 		}
 	}
@@ -272,16 +282,18 @@ func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) s
 }
 
 // defaultKindForJob is defaultKindJob for a spawn that may name a model or a tier, for one job: a bare
-// model id (or a tier the default kind does not have, Claude's `top`) keeps the CLI it names instead of
-// failing on the mode's default, and the tier fallback walk skips a CLI not allowed for the job.
+// model id resolves to the CLI whose catalog route or live list names it (never Claude by assumption);
+// a tier the catalog default CLI cannot serve moves to a CLI that can.
 func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) string {
-	kind := d.defaultKindJob(r, runID, repo, "", job)
-	if model != "" && !strings.HasPrefix(model, opencodeGoPrefix) {
-		if strings.HasPrefix(model, "opencode/") {
+	if model != "" {
+		if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, opencodeGoPrefix) {
 			return opencode.Kind
 		}
-		return "claude"
+		if k, err := d.kindForModel(context.Background(), r, model); err == nil {
+			return k
+		}
 	}
+	kind := d.defaultKindJob(r, runID, repo, "", job)
 	hasTiers := func(k string) bool {
 		for _, tier := range tiers {
 			if tier == "" {
@@ -304,8 +316,6 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			return k
 		}
 	}
-	// Every usable CLI with the tier is turned off (or logged out): run one rather than the default kind,
-	// which lacks the tier (never lock the host out; the rules still filter its models at the pick).
 	for _, k := range settings.AgentKinds {
 		if k == kind || !d.installed(k) {
 			continue
@@ -346,7 +356,7 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, "")
 		return k, m, e, account, err
 	}
-	if k, err = askKind(kind, model); err != nil {
+	if k, err = d.askKindFor(ctx, r, kind, model); err != nil {
 		return "", "", "", "", err
 	}
 	if k == "" {

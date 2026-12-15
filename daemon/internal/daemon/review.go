@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -582,12 +583,23 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			return err
 		}
 		slots, _ := v.([]any)
+		if len(slots) == 0 {
+			lvl := levelOfTier(tier)
+			chain := d.catalogReviewChain(r, lvl, lvl == routing.Strong, "")
+			if len(chain) > 0 {
+				var anys []any
+				for _, e := range chain {
+					anys = append(anys, e)
+				}
+				slots = []any{anys}
+			}
+		}
 		for i, sl := range slots {
 			var chain []string
 			for _, x := range sl.([]any) {
 				chain = append(chain, x.(string))
 			}
-			chain = authorLast(modeSlot(lean, chain), author)
+			chain = authorLast(chain, author)
 			picked := false
 			var missing, held, offEntries []string
 			var deferredPicks []reviewerPick

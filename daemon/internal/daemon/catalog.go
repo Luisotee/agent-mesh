@@ -406,7 +406,11 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			}
 			effort := ""
 			if hasCell {
-				effort = cell.Effort.EffortFor(size)
+				sz := size
+				if sz == "" {
+					sz = job.Level.String()
+				}
+				effort = cell.Effort.EffortFor(sz)
 			}
 			if effort == "" {
 				effort = "medium"
@@ -424,6 +428,144 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 		}
 	}
 	return cands, notes
+}
+
+// freeFirstFor reports whether routing.free_first lists kind (the free-before-paid sort applies).
+func (d *Daemon) freeFirstFor(r store.Reader, kind routing.Kind) bool {
+	l, err := d.settingStrings(r, "routing.free_first")
+	if err != nil {
+		return false
+	}
+	for _, k := range l {
+		if routing.Kind(k) == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// rankedCandidates builds the catalog candidates for job and ranks them (the engine's order).
+func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) ([]routing.Candidate, []string) {
+	if !job.FreeFirst {
+		job.FreeFirst = d.freeFirstFor(r, job.Kind)
+	}
+	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
+	ranked, rnotes := routing.Rank(job, cands)
+	return ranked, append(notes, rnotes...)
+}
+
+// catalogEffortForModel is the catalog cell's effort for model on kind for an effort job
+// (`models.efforts` job names), by the job's preferred size first. "" when the catalog names none.
+func (d *Daemon) catalogEffortForModel(r store.Reader, kind, model, effortJob string) string {
+	catKind, sizes := effortJobCatalog(effortJob)
+	cat := d.catalog(r)
+	for _, m := range cat {
+		rt, ok := m.Routes[kind]
+		if !ok || rt.ID != model {
+			continue
+		}
+		cell, ok := m.Fit[catKind]
+		if !ok {
+			return ""
+		}
+		for _, sz := range sizes {
+			if e := cell.Effort.EffortFor(sz); e != "" {
+				return e
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
+// effortJobCatalog maps an effort job to its catalog kind and preferred sizes, strongest signal first.
+func effortJobCatalog(job string) (string, []string) {
+	switch job {
+	case "plan":
+		return "plan", []string{"strong", "mid", "light"}
+	case "build_ui":
+		return "build_ui", []string{"mid", "strong", "light"}
+	case "trivial":
+		return "build", []string{"light", "mid", "strong"}
+	case "review_risky":
+		return "review", []string{"strong", "mid", "light"}
+	case "review_large":
+		return "review", []string{"mid", "strong", "light"}
+	case "review_small", "review":
+		return "review", []string{"light", "mid", "strong"}
+	case "research":
+		return "research", []string{"mid", "strong", "light"}
+	case "build":
+		return "build", []string{"mid", "strong", "light"}
+	}
+	return "build", []string{"mid", "strong", "light"}
+}
+
+// levelOfTier maps a tier name to its catalog level: light/mid/strong as themselves, top as strong.
+func levelOfTier(tier string) routing.Level {
+	switch tier {
+	case "light":
+		return routing.Light
+	case "mid":
+		return routing.Mid
+	default:
+		return routing.Strong
+	}
+}
+
+// routeFor is the catalog pick for a job: the first ranked candidate (CLI, model, effort, pool),
+// narrowed to kindNarrow when set. False when no candidate is runnable on this host.
+func (d *Daemon) routeFor(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) (routing.Candidate, bool) {
+	ranked, _ := d.rankedCandidates(ctx, r, job, kindNarrow, repo)
+	if len(ranked) == 0 {
+		return routing.Candidate{}, false
+	}
+	return ranked[0], true
+}
+
+// catalogReviewChain is the computed reviewer entries (`kind:model`) for a review level: the ranked
+// catalog candidates for review at that level, other family than the author first when one is named.
+func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily string) []string {
+	job := routing.Job{Kind: routing.Review, Level: level, Strength: strength, AuthorFamily: authorFamily}
+	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", "")
+	var out []string
+	for _, c := range ranked {
+		out = append(out, routePickName(c.CLI, c.ID))
+	}
+	return out
+}
+
+// kindForModel resolves a bare model id to the CLI whose catalog route (or live list) names it.
+// More than one CLI listing it, or none, is an error naming the CLIs (the caller adds --kind).
+func (d *Daemon) kindForModel(ctx context.Context, r store.Reader, model string) (string, error) {
+	seen := map[string]bool{}
+	var clis []string
+	add := func(k string) {
+		if !seen[k] {
+			seen[k] = true
+			clis = append(clis, k)
+		}
+	}
+	for _, m := range d.catalog(r) {
+		for cli, rt := range m.Routes {
+			if rt.ID == model {
+				add(cli)
+			}
+		}
+	}
+	if costs, known := d.openCodeCosts(); known {
+		if _, ok := costs[model]; ok {
+			add(opencode.Kind)
+		}
+	}
+	if len(clis) == 1 {
+		return clis[0], nil
+	}
+	sort.Strings(clis)
+	if len(clis) > 1 {
+		return "", invalid("--model %q is listed by %s: add --kind <cli> to say which may run it", model, strings.Join(clis, ", "))
+	}
+	return "", invalid("--model %q names no CLI: no installed CLI's catalog route or live model list names it; add --kind <cli> if one runs it under another id", model)
 }
 
 func (d *Daemon) settingStringsOrNil(r store.Reader, key string) []string {
