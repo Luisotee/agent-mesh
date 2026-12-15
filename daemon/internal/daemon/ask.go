@@ -522,7 +522,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			return nil, err
 		}
 		ensureOriginHead(ctx, top, pr)
-	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, true); err != nil {
+	} else if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, true); err != nil {
 		return nil, err
 	}
 	kind, err := d.askKindFor(ctx, r, m.Kind, m.Model)
@@ -656,7 +656,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if err := d.securityCeiling(tx.Reader, actor, pr); err != nil {
 				return err
 			}
-		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size, false, true); err != nil {
+		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, top, m.Size, false, true); err != nil {
 			return err
 		}
 		return tx.PutAsk(ask)
@@ -712,7 +712,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
+	if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
 	// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it (a relay's
@@ -756,10 +756,12 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	d.warmUsage(ctx, r, "agy", "") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
 	var picks []reviewerPick
 	var notes []string
+	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
+	lean := leanOf(d.modeFor(r, actor.RunId, top))
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
 		notes = relay.notes
-	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top, leanOf(d.modeFor(r, actor.RunId, top))); err != nil {
+	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, author, earlier, top, lean); err != nil {
 		return nil, err
 	}
 	tags := pickTags(picks)
@@ -828,7 +830,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	if queue {
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, false)
+			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, false)
 		})
 	}
 	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"classification: " + class.String()}, notes...)}
@@ -837,6 +839,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		out.Notes = append(out.Notes, waitNote)
 	}
 	narrow := narrowSince(ctx, top, since, pr.Head)
+	// fallTaken is shared by every slot's cap fall-through: a replacement family is never another
+	// slot's pick or replacement, and the per-slot tag below keeps each replacement's spawn its own.
+	fallTaken := append([]reviewerPick{}, picks...)
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
 			effort, tier := m.Effort, m.Tier
@@ -847,7 +852,31 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
-		if agent != nil || relay == nil || len(relay.alts) == 0 {
+		if agent != nil {
+			return member, agent, note
+		}
+		if relay == nil && (m.Reviewers == "" || m.Reviewers == "auto") {
+			// Cap fall-through: a picked reviewer that cannot start (at its limit or reserve, its
+			// spawn refused) gives this slot to the next ranked candidate of another family, in the
+			// same round — never a "No answer" member for a reviewer that was never asked.
+			reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
+			for attempt := 0; attempt < 4; attempt++ {
+				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, fallTaken...)
+				if aerr != nil || len(alts) == 0 {
+					break
+				}
+				alt := alts[0]
+				fallTaken = append(fallTaken, alt)
+				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d-%d", alt.Kind, i, attempt+1)))
+				if aa != nil {
+					return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the next ranked candidate took the slot)")
+				}
+				reasons = append(reasons, fmt.Sprintf("%s: %s", am.Name, am.Line))
+			}
+			member.Line += "; the next ranked candidates could not start either: " + strings.Join(reasons[1:], "; ")
+			return member, nil, note
+		}
+		if relay == nil || len(relay.alts) == 0 {
 			return member, agent, note
 		}
 		// A relay step whose chosen entry could not be started (its spawn or reserve refused it) goes on to the slot's next
@@ -870,7 +899,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 					return err
 				}
 			}
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false)
+			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false)
 		})
 }
 

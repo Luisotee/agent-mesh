@@ -775,6 +775,12 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 			if o != nil { // the watch's cursors are not GitHub's to say (prfeedback.go)
 				p.FeedbackCursor, p.FailingHead, p.FeedbackResumes = o.FeedbackCursor, o.FailingHead, o.FeedbackResumes
 			}
+			if o != nil && o.ReviewClassHead != "" && o.ReviewClassHead == p.Head {
+				// The class cached on the old row is still at this head: carry it over, or every
+				// refresh would wipe it and the brief would re-resolve the PR on GitHub.
+				p.ReviewClasses, p.ReviewClass, p.ReviewClassWhy = o.ReviewClasses, o.ReviewClass, o.ReviewClassWhy
+				p.ReviewClassHead, p.ReviewClassFailed, p.ReviewClassLockfile = o.ReviewClassHead, o.ReviewClassFailed, o.ReviewClassLockfile
+			}
 			if err := tx.PutAgentPR(p); err != nil { // also moves its read time on; the user's hold is set on it there
 				return err
 			}

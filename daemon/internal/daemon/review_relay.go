@@ -32,8 +32,21 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// relaySteps is at most this many.
-const relaySteps = 3
+// relayStepsMax is at most this many: a mode's `risky_steps` leaf (1..3) decides how many a relay
+// runs (economy 1: the single strong pass after the standard round; balanced 2: mid, then strong;
+// quality 3: mid, strong, then mid on the fixes).
+const relayStepsMax = 3
+
+// relayStepTier is the default tier of a relay step: economy's only step is the strong pass; with
+// more steps, step 1 is mid, step 2 strong and step 3 (on the fixes) mid again.
+func relayStepTier(step, steps int) string {
+	switch {
+	case steps <= 1, step == 2:
+		return "strong"
+	default:
+		return "mid"
+	}
+}
 
 // relayJob is what a relay step tells reviewRoundOf: its number, the first step's ask, the commit to review from
 // ("" for the whole PR) and the earlier ask whose reviewer is resumed.
@@ -174,10 +187,16 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			}
 		}
 	}
-	if n >= relaySteps {
+	stepCount := d.modeRiskySteps(r, actor.RunId, top)
+	for _, a := range steps { // a relay started under a wider mode keeps its count (as relayHint reads it)
+		if int(a.RelayStep) > stepCount {
+			stepCount = int(a.RelayStep)
+		}
+	}
+	if n >= stepCount {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"the relay is complete (%d steps): check the author's fix commits yourself (`git diff %s..<new head>`); no further review unless the user asks",
-			relaySteps, short(done[n-1].Head)))
+			stepCount, short(done[n-1].Head)))
 	}
 	if n > 0 && done[n-1].Head == pr.Head {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
@@ -189,7 +208,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		job.of = done[0].Id
 	}
 	if cm.Tier == "" {
-		cm.Tier = "strong" // only for a slot entry that names a kind and no model: a named model needs no tier
+		cm.Tier = relayStepTier(job.step, stepCount) // only for a slot entry that names a kind and no model: a named model needs no tier
 	}
 	// What this step is told and what it reviews from (step 3 reads the fix commits): set before a hold queues it, so
 	// the step starts the same way whenever it does.
@@ -304,7 +323,7 @@ func (d *Daemon) queueRelayStep(ctx context.Context, actor *v1.Actor, m *v1.AskR
 		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now), Deadline: timestamppb.New(until),
 		RelayStep: int32(job.step), RelayOf: job.of}
 	return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
-		return d.workerCeiling(r, actor, m.Meta, pr, cm.Size, true, false)
+		return d.workerCeiling(r, actor, m.Meta, pr, top, cm.Size, true, false)
 	})
 }
 
@@ -444,16 +463,21 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 	return reviewerPick{}, nil, why
 }
 
-// relayHint is the line under a relay step's result: what the root does next.
-func relayHint(a *v1.Ask, finished bool) string {
+// relayHint is the line under a relay step's result: what the root does next. The step count is the
+// mode's `risky_steps` for the run and repo.
+func (d *Daemon) relayHint(r store.Reader, a *v1.Ask, finished bool) string {
+	steps := d.modeRiskySteps(r, a.RunId, a.Repo)
+	if int(a.RelayStep) > steps {
+		steps = int(a.RelayStep) // a relay started under a wider mode: its own count stands
+	}
 	next := fmt.Sprintf("`mesh ask --repo %s --review %d --relay`", a.Repo, a.PrNumber)
 	switch {
 	case finished && answered(a) == 0:
 		return fmt.Sprintf("(relay step %d didn't count: no reviewer answered; run %s again)", a.RelayStep, next)
-	case a.RelayStep >= relaySteps:
+	case int(a.RelayStep) >= steps:
 		return fmt.Sprintf("(relay step %d of %d, its last: check the author's fix commits yourself, `git diff %s..<new head>`; no further review unless the user asks)",
-			a.RelayStep, relaySteps, short(a.Head))
+			a.RelayStep, steps, short(a.Head))
 	}
 	return fmt.Sprintf("(relay step %d of %d: the author fixes what you agree with and pushes; then run %s for step %d. Nothing worth fixing: the relay is over)",
-		a.RelayStep, relaySteps, next, a.RelayStep+1)
+		a.RelayStep, steps, next, a.RelayStep+1)
 }
