@@ -492,48 +492,48 @@ func checkKindJobs(v any) error {
 // by the caller before validation if it prefers; here an unknown key is an error only when strict is set, so the
 // daemon can validate an older daemon's view. Returns the checked values by key.
 func ValidateFeed(d FeedDoc, s *Schema, strict bool) (map[string]any, error) {
-	vals, _, err := ValidateFeedFull(d, s, strict)
+	vals, _, _, err := ValidateFeedFull(d, s, strict)
 	return vals, err
 }
 
-// ValidateFeedFull is ValidateFeed plus the checked plan catalog.
-func ValidateFeedFull(d FeedDoc, s *Schema, strict bool) (map[string]any, map[string]map[string]PlanVariant, error) {
+// ValidateFeedFull is ValidateFeed plus the checked plan and model catalogs.
+func ValidateFeedFull(d FeedDoc, s *Schema, strict bool) (map[string]any, map[string]map[string]PlanVariant, map[string]CatalogModel, error) {
 	out := map[string]any{}
 	for k, v := range d.Settings {
 		l, ok := s.Lookup(k)
 		if !ok {
 			if strict {
-				return nil, nil, fmt.Errorf("chains: unknown setting %q", k)
+				return nil, nil, nil, fmt.Errorf("chains: unknown setting %q", k)
 			}
 			continue
 		}
 		if !l.Feed {
-			return nil, nil, fmt.Errorf("chains: %q is not a maintainers' setting", k)
+			return nil, nil, nil, fmt.Errorf("chains: %q is not a maintainers' setting", k)
 		}
 		cv, err := Check(l, v)
 		if err != nil {
-			return nil, nil, fmt.Errorf("chains: %w", err)
+			return nil, nil, nil, fmt.Errorf("chains: %w", err)
 		}
 		if isNonEmptyList(FeedDefault(k, nil)) && isEmptyList(cv) {
-			return nil, nil, fmt.Errorf("chains: %s must not be emptied", k)
+			return nil, nil, nil, fmt.Errorf("chains: %s must not be emptied", k)
 		}
 		out[k] = cv
 	}
 	facts, err := checkModelFacts(d.Facts)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if l, ok := s.Lookup("models.facts"); ok && l.Feed {
 		out["models.facts"] = facts
 	}
 	plans, err := checkPlanCatalog(d.Plans, s)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := checkCatalog(d.Models); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return out, plans, nil
+	return out, plans, d.Models, nil
 }
 
 // EffortJobs are the jobs `models.efforts` may name. They are the daemon's effort jobs, kept apart from
