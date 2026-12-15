@@ -92,12 +92,14 @@ func checkClassForces(v any) error {
 	return nil
 }
 
-// defaultClassTrivial is the feed's trivial globs: prose, images, generated/golden/lock files.
+// defaultClassTrivial is the feed's trivial globs: prose, images, golden/lock files. Compiled
+// generated code (the gen folders, *.gen.go) is deliberately absent: it is ordinary code that
+// ships, so a hand-written file there must never settle unreviewed.
 func defaultClassTrivial() []any {
 	return []any{
 		"**/*.md",
 		"**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.svg", "**/*.ico",
-		"daemon/gen/**", "desktop/src/gen/**", "android/app/src/gen/**", "**/*.gen.go", "**/*.golden",
+		"**/*.golden",
 		"pnpm-lock.yaml", "**/pnpm-lock.yaml", "package-lock.json", "**/package-lock.json",
 		"yarn.lock", "**/yarn.lock", "go.sum", "**/go.sum", "Cargo.lock", "**/Cargo.lock",
 		"Gemfile.lock", "**/Gemfile.lock", "composer.lock", "**/composer.lock",
@@ -173,10 +175,12 @@ func defaultClassRisky() []any {
 	)
 }
 
-// defaultClassForces is the feed's class pins: agent-read protocol text (daemon/share and, in
-// every repo, CLAUDE.md/AGENTS.md/GEMINI.md and .claude/) is never trivial.
+// defaultClassForces is the feed's class pins: SECURITY.md is security (its accepted-risks text
+// must never settle self-reviewed), and agent-read protocol text (daemon/share and, in every
+// repo, CLAUDE.md/AGENTS.md/GEMINI.md and .claude/) is never trivial.
 func defaultClassForces() []any {
 	return []any{
+		map[string]any{"glob": "**/SECURITY.md", "class": "security"},
 		map[string]any{"glob": "daemon/share/**", "class": "standard"},
 		map[string]any{"glob": "**/CLAUDE.md", "class": "standard"},
 		map[string]any{"glob": "**/AGENTS.md", "class": "standard"},

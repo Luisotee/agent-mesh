@@ -7,20 +7,26 @@ import (
 	"unicode/utf8"
 )
 
-// reviewExcludes is what a reviewer need not read: generated code, lockfiles and golden files, which the gates
-// regenerate or check. A diff of them is large and tells a reviewer nothing it can act on.
-var reviewExcludes = []string{
+// generatedCodeGlobs is compiled generated code: what the generators write into the tree. A reviewer
+// need not read a regeneration, but the paths are never trivial (see classifyPR): a hand-written file
+// added under one is ordinary shipped code and is scanned and reviewed like any other.
+var generatedCodeGlobs = []string{
 	"daemon/gen/**",
 	"desktop/src/gen/**",
 	"android/app/src/gen/**",
 	"**/*.gen.go",
+}
+
+// reviewExcludes is what a reviewer need not read: generated code, lockfiles and golden files, which the gates
+// regenerate or check. A diff of them is large and tells a reviewer nothing it can act on.
+var reviewExcludes = append(append([]string{}, generatedCodeGlobs...),
 	"**/*.golden",
 	"pnpm-lock.yaml",
 	"**/pnpm-lock.yaml",
 	"go.sum",
 	"**/go.sum",
 	"android/gradle/verification-metadata.xml",
-}
+)
 
 const (
 	materialBodyMax  = 4000

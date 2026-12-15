@@ -1004,7 +1004,7 @@ func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID 
 			row.Evidence = workEvidence(ctx, a) // a mirror's worktree is on its host: nothing to measure here
 		}
 		if done { // before it, an open PR with no round yet is no news (reviewWord)
-			row.Reviews = d.reviewWord(r, a)
+			row.Reviews = d.reviewWord(ctx, r, a)
 		}
 		out = append(out, row)
 	}

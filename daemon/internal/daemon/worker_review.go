@@ -619,7 +619,7 @@ type gitFacts struct {
 	after       map[string]int
 	over        map[string]bool               // by PR key, the PRs of its rounds that are merged or closed
 	secNoUsable bool                          // no usable security reviewer on this host, computed outside the write
-	classByKey  map[string]reviewclass.Result // each PR the `done` names: its classification by PR key (a Failed result when the diff could not be read)
+	classByKey  map[string]reviewclass.Result // each PR an outcome line speaks of: its classification by PR key (a Failed result when the diff could not be read)
 }
 
 // secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
@@ -704,6 +704,7 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 type outcome struct {
 	line, state string
 	othersAsked bool
+	noClass     bool // no classification was read for this PR (a read path that did not classify)
 }
 
 // reviewOutcomes is the outcome of each PR a worker's `done` (body) concerns, in order; none for a worker whose
@@ -802,7 +803,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		done[k] = true
 		cl, hasCl := facts.classByKey[k]
 		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable, cl, hasCl)
-		outs = append(outs, outcome{l, st, others})
+		outs = append(outs, outcome{line: l, state: st, othersAsked: others, noClass: !hasCl})
 	}
 	for _, u := range urls {
 		if own[prKey(u)] {
@@ -835,17 +836,32 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 // NEEDS YOU for a reason of its own, "running" when only a round is still collecting, else "settled"; "" for a worker
 // with no PR or round to speak of. The caller asks only after the worker's `done`: before it, an open PR with no
 // round yet is no news.
-func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
+func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) string {
 	outs := d.reviewOutcomes(r, a, "", gitFacts{})
 	if len(outs) == 0 {
 		return ""
+	}
+	// Never "settled" without a class: an outcome computed with no classification read (or one
+	// settled on a round alone) could be a security-classed PR whose requirement went unchecked,
+	// so class the PRs first (the same bounded pass a `done` runs) and judge again.
+	needClass := false
+	for _, o := range outs {
+		if o.noClass {
+			needClass = true
+			break
+		}
+	}
+	if needClass {
+		outs = d.reviewOutcomes(r, a, "", gitFacts{classByKey: d.classifyWorkerPRs(ctx, r, a, "")})
 	}
 	word := "settled"
 	for _, o := range outs {
 		switch {
 		case o.state == "needs you":
 			return "needs you"
-		case o.state == "running":
+		case o.state == "settled" && o.noClass:
+			word = "needs you" // settled on a PR no class was read for (merged/closed only): not "settled" unqualified
+		case o.state == "running" && word == "settled":
 			word = "running"
 		}
 	}
@@ -859,6 +875,13 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
 		checks = "checks " + p.Checks
+	}
+	if !hasClass && (p == nil || p.State == "open" || p.State == "unknown" || p.State == "") {
+		// No classification was read for an open PR (a read path that did not classify, or the
+		// `done` pass ran out of budget before it): fail closed exactly like an unreadable diff.
+		// A missing class must never settle a PR whose security requirement was never checked.
+		class = reviewclass.Result{Failed: true, Why: "could not classify: no classification was read for this PR"}
+		hasClass = true
 	}
 	if hasClass {
 		checks += "; classification: " + class.String()

@@ -241,7 +241,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 				line += "; " + t
 			}
 			if rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE {
-				if w := d.reviewWord(r, a); w != "" {
+				if w := d.reviewWord(ctx, r, a); w != "" {
 					line += "; reviews: " + w
 				}
 			}

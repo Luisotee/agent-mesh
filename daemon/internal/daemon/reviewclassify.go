@@ -11,29 +11,49 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// classifyWorkerPRs classes the PRs a worker's `done` names (body), by PR key: the `done` pre-read
+// classifyWorkerPRs classes every PR a `done`'s outcome lines will speak of, by PR key: the ones it
+// names (body), the ones the worker asked rounds on (reviewOutcomes' prOrder), and its recorded open
+// PRs — a security-classed PR must not slip its requirement by going unnamed. The `done` pre-read
 // (mesh.go) computes it outside the store write, like commitsAfterReview, and the outcome lines print
 // it. It is bounded like commitsAfterReview: one briefGitHubWait budget for the whole pass, merged and
-// closed recorded PRs are skipped, and a PR GitHub cannot resolve gets a Failed result (the outcome
-// stays NEEDS YOU "could not classify" rather than settling unreviewed), never an absent class.
+// closed recorded PRs are skipped, and a PR GitHub cannot resolve (or the budget runs out on) gets a
+// Failed result (the outcome stays NEEDS YOU "could not classify" rather than settling unreviewed),
+// never an absent class. A PR just opened may not be recorded yet: the named ones are classed anyway.
 func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1.Agent, body string) map[string]reviewclass.Result {
-	// A PR just opened may not be recorded yet: the named PRs are classed anyway (it is they, not the
-	// recorded list, that bound the pass), so an empty recorded list is no reason to skip.
 	prs, _ := r.AgentPRs(self.Id)
 	recorded := map[string]*v1.PullRequest{}
 	for _, p := range prs {
 		recorded[prKey(p.Url)] = p
 	}
+	var urls []string
+	seen := map[string]bool{}
+	add := func(u string) {
+		if u == "" || seen[prKey(u)] {
+			return
+		}
+		seen[prKey(u)] = true
+		urls = append(urls, u)
+	}
+	for _, u := range prURLs(body) { // named first: they are what the `done` is about
+		add(u)
+	}
+	if asks, err := r.RunAsks(self.RunId); err == nil {
+		for _, a := range asks {
+			if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.CallerId == self.Id && a.Pr != "" {
+				add(a.Pr)
+			}
+		}
+	}
+	for _, p := range prs {
+		if p.State != "merged" && p.State != "closed" {
+			add(p.Url)
+		}
+	}
 	gctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
 	defer cancel()
 	out := map[string]reviewclass.Result{}
-	seen := map[string]bool{}
-	for _, u := range prURLs(body) {
+	for _, u := range urls {
 		k := prKey(u)
-		if seen[k] {
-			continue
-		}
-		seen[k] = true
 		if p := recorded[k]; p != nil && (p.State == "merged" || p.State == "closed") {
 			continue // over: its class is no news, and resolving it would only slow the `done`
 		}
@@ -46,10 +66,9 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			out[k] = reviewclass.Result{Failed: true, Why: why}
 			continue
 		}
-		out[prKey(pr.URL)] = d.classifyPR(gctx, r, self.Repo, pr)
-		if out[prKey(pr.URL)].Failed {
-			out[k] = out[prKey(pr.URL)]
-		}
+		res := d.classifyPR(gctx, r, self.Repo, pr)
+		out[prKey(pr.URL)] = res
+		out[k] = res
 	}
 	if len(out) == 0 {
 		return nil
@@ -60,10 +79,12 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 // classifyPR decides a PR head's review class from its diff (reviewclass): the changed paths at the
 // merge base (both sides of a rename, via --name-status -z, which also leaves non-ASCII paths
 // unquoted), and the added/removed lines of the hand-written diff (the same range reviewMaterial
-// hands a reviewer, generated/lock/golden excluded). The path list is deliberately unfiltered — a
-// path trigger firing on a generated file classes the PR safe-side (an extra review, never a missed
-// one). A diff that cannot be read (no merge base, git failing) is Failed, never a guessed
-// standard: callers fail closed on it (an outcome stays NEEDS YOU; a relay's step 1 is refused).
+// hands a reviewer, generated/lock/golden excluded) plus the content of any file added under a
+// generated-code path (hand-written shipped code under a generated name: never trivial, scanned).
+// The path list is deliberately unfiltered — a path trigger firing on a generated file classes the
+// PR safe-side (an extra review, never a missed one). A diff that cannot be read (no merge base,
+// git failing) is Failed, never a guessed standard: callers fail closed on it (an outcome stays
+// NEEDS YOU; a relay's step 1 is refused).
 func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr *prInfo) reviewclass.Result {
 	failed := func(why string) reviewclass.Result {
 		return reviewclass.Result{Failed: true, Why: "could not classify: " + why}
@@ -79,6 +100,7 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 	if err != nil {
 		return failed(firstLine(err.Error()))
 	}
+	paths, addedGen := nameStatusPaths(namesOut)
 	diffOut, err := git(ctx, repo, reviewDiffArgs(rng, "-U0")...)
 	if err != nil {
 		return failed(firstLine(err.Error()))
@@ -87,38 +109,63 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 	// a content line beginning `++` or `--` must not be mistaken for one. Past the per-side cap the
 	// rest is not scanned and the input says so (Classify adds risky): a content trigger may hide there.
 	var added, removed []string
-	inHunk := false
 	truncated := false
-	for _, l := range strings.Split(diffOut, "\n") {
-		switch {
-		case strings.HasPrefix(l, "@@"):
-			inHunk = true
-		case strings.HasPrefix(l, "diff --git"):
-			inHunk = false
-		case !inHunk:
-		case strings.HasPrefix(l, "+"):
-			if len(added) < 20000 {
-				added = append(added, l[1:])
-			} else {
-				truncated = true
-			}
-		case strings.HasPrefix(l, "-"):
-			if len(removed) < 20000 {
-				removed = append(removed, l[1:])
-			} else {
-				truncated = true
+	scanDiff := func(out string) {
+		inHunk := false
+		for _, l := range strings.Split(out, "\n") {
+			switch {
+			case strings.HasPrefix(l, "@@"):
+				inHunk = true
+			case strings.HasPrefix(l, "diff --git"):
+				inHunk = false
+			case !inHunk:
+			case strings.HasPrefix(l, "+"):
+				if len(added) < 20000 {
+					added = append(added, l[1:])
+				} else {
+					truncated = true
+				}
+			case strings.HasPrefix(l, "-"):
+				if len(removed) < 20000 {
+					removed = append(removed, l[1:])
+				} else {
+					truncated = true
+				}
 			}
 		}
 	}
-	return d.classifyDiff(r, repo, reviewclass.Input{Paths: nameStatusPaths(namesOut), Added: added, Removed: removed, Truncated: truncated})
+	scanDiff(diffOut)
+	if len(addedGen) > 0 {
+		// A file added under a generated-code path is hand-written shipped code the hand-written
+		// diff above excludes: scan its content too, or a trigger there would never fire.
+		args := []string{"diff", "-U0", rng, "--"}
+		for _, p := range addedGen {
+			args = append(args, ":(literal)"+p)
+		}
+		genOut, err := git(ctx, repo, args...)
+		if err != nil {
+			return failed(firstLine(err.Error()))
+		}
+		scanDiff(genOut)
+	}
+	return d.classifyDiff(r, repo, reviewclass.Input{Paths: paths, Added: added, Removed: removed, Truncated: truncated, AddedGenerated: len(addedGen) > 0})
 }
 
 // nameStatusPaths reads `git diff --name-status -z` output: NUL-separated fields, a status field
 // (a letter, plus a score for a rename/copy) then one path — two for a rename or copy, old and new,
-// both kept so a rename into or out of a trigger path cannot dodge it.
-func nameStatusPaths(out string) []string {
+// both kept so a rename into or out of a trigger path cannot dodge it. It also returns the paths of
+// files added (status A, or a copy's destination) under a generated-code path: those are new
+// hand-written code under a generated name, never trivial, and classifyPR scans their content.
+func nameStatusPaths(out string) (paths, addedGen []string) {
 	fields := strings.Split(out, "\x00")
-	var paths []string
+	added := func(st, p string) {
+		if p == "" {
+			return
+		}
+		if (strings.HasPrefix(st, "A") || strings.HasPrefix(st, "C")) && matchAnyGlob(generatedCodeGlobs, p) {
+			addedGen = append(addedGen, p)
+		}
+	}
 	for i := 0; i < len(fields); i++ {
 		st := strings.TrimSpace(fields[i])
 		if st == "" {
@@ -130,15 +177,29 @@ func nameStatusPaths(out string) []string {
 					paths = append(paths, fields[j])
 				}
 			}
+			if strings.HasPrefix(st, "C") && i+2 < len(fields) {
+				added(st, fields[i+2])
+			}
 			i += 2
 			continue
 		}
 		if i+1 < len(fields) && fields[i+1] != "" {
 			paths = append(paths, fields[i+1])
+			added(st, fields[i+1])
 		}
 		i++
 	}
-	return paths
+	return paths, addedGen
+}
+
+// matchAnyGlob reports whether p matches any of globs (reviewclass.Match).
+func matchAnyGlob(globs []string, p string) bool {
+	for _, g := range globs {
+		if reviewclass.Match(g, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // classifyDiff applies the repo's class settings to one diff. A rule scoped by `repo` (a repo's top

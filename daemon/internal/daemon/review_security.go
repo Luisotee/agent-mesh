@@ -74,8 +74,9 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 // forced one at spawn/approve (`--security`, stored on the worker — a worker's own marking is never stored),
 // or a security review of it exists (someone judged it to need one). The force stacks on top of the diff
 // class; a Failed classification never counts as security, and its outcome stays NEEDS YOU on its own word.
-// hasClass is false on a read path that did not classify (the brief's word), where the stored force and an
-// existing security review still make one required.
+// hasClass is false only where no classification was read (a merged/closed PR, or a read path that
+// skipped it): the stored force and an existing security review still make one required there, and
+// reviewOutcome fails an open PR with no class closed instead of trusting that fallback.
 func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
 	if len(sec) > 0 {
 		return true

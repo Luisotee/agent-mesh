@@ -43,8 +43,12 @@ type Input struct {
 	Added   []string
 	Removed []string
 	// Truncated says the line lists were capped and content beyond the cap was not scanned: such a
-	// diff is risky, because a content trigger past the cap could have been missed.
+	// diff is risky, because a content trigger may have been missed past the cap.
 	Truncated bool
+	// AddedGenerated says a file was added under a generated-code path (a gen folder or a
+	// *.gen.go name): compiled code written by hand could hide there, so the PR is never
+	// trivial whatever the trivial globs say, and the daemon scans the added file's content.
+	AddedGenerated bool
 }
 
 // Result is the classification of one head: the primary class (security over risky over
@@ -99,9 +103,10 @@ var lockfiles = map[string]bool{
 }
 
 // Classify decides the class of one diff. trivialGlobs name the files a self-review covers
-// (prose, images, generated/golden); every changed file must match one, no force may pin a file
-// out of it, and a lockfile change is never trivial. sec and risky rules are the feed's triggers
-// plus the repo's own additions; forces come from review.class.paths.
+// (prose, images, golden/lock files); every changed file must match one, no force may pin a
+// file out of it, a lockfile change is never trivial, and a file added under a generated-code
+// path is never trivial. sec and risky rules are the feed's triggers plus the repo's own
+// additions, matched case-insensitively on paths; forces come from review.class.paths.
 func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force) Result {
 	var res Result
 	for _, p := range in.Paths {
@@ -120,7 +125,9 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 			}
 		}
 	}
-	match := func(rules []Rule) (string, bool) {
+	// Security and risky globs match case-insensitively: `AuthGate.tsx` or `SECURITY.md` must not
+	// dodge a lowercase trigger (`**/*auth*`, `**/*security*`) by capitalization alone.
+	match := func(rules []Rule, fold bool) (string, bool) {
 		for _, ru := range rules {
 			if ru.Glob == "" && ru.Regex == "" {
 				continue
@@ -146,7 +153,7 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 				continue
 			}
 			for _, p := range in.Paths {
-				if ru.Glob != "" && !Match(ru.Glob, p) {
+				if ru.Glob != "" && !matchGlob(ru.Glob, p, fold) {
 					continue
 				}
 				if rx != nil {
@@ -167,11 +174,11 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 		return "", false
 	}
 	var whys []string
-	if why, ok := match(sec); ok {
+	if why, ok := match(sec, true); ok {
 		res.Classes = append(res.Classes, Security)
 		whys = append(whys, "security: "+why)
 	}
-	if why, ok := match(risky); ok {
+	if why, ok := match(risky, true); ok {
 		res.Classes = append(res.Classes, Risky)
 		whys = append(whys, "risky: "+why)
 	}
@@ -203,7 +210,7 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 	}
 	// A lockfile change is never trivial: it is the very change the dependency scanners read, so a
 	// lockfile-only PR still gets an outside review (and its scanners), whatever the trivial globs say.
-	trivial := len(in.Paths) > 0 && !res.Lockfile
+	trivial := len(in.Paths) > 0 && !res.Lockfile && !in.AddedGenerated
 	for _, p := range in.Paths {
 		if f, ok := forced[p]; ok {
 			if f != Trivial {
@@ -223,6 +230,9 @@ func Classify(in Input, trivialGlobs []string, sec, risky []Rule, forces []Force
 	}
 	if len(res.Classes) == 0 {
 		res.Classes = append(res.Classes, Standard)
+		if in.AddedGenerated {
+			whys = append(whys, "a file was added under a generated-code path, so the PR is not trivial")
+		}
 		// A forced path is worth naming: it is why a prose-only diff is not trivial here.
 		if len(forcedPaths) > 0 {
 			p := forcedPaths[0]
@@ -272,6 +282,14 @@ func matchAny(globs []string, p string) bool {
 		}
 	}
 	return false
+}
+
+// matchGlob is Match, folding case when fold says so (the security and risky triggers).
+func matchGlob(glob, name string, fold bool) bool {
+	if fold {
+		glob, name = strings.ToLower(glob), strings.ToLower(name)
+	}
+	return Match(glob, name)
 }
 
 // Match reports whether name matches a slash glob: `*` within a segment, `**` across segments
