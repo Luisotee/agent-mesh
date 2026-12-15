@@ -537,6 +537,12 @@ func authorLast(chain []string, author reviewerAuthor) []string {
 // returns what was left out, one line each. inRound are the reviewers a running round already has: a pick is of another family than theirs.
 func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string, inRound ...reviewerPick) (picks []reviewerPick, notes []string, err error) {
 	key := sizeKey(size)
+	// The caller's mode (`lean`) presets the band on computed chains only (tierChainForBand takes no band
+	// at a strong tier, and a named entry stays as named); "" leaves rankedCandidates to the host mode.
+	band := ""
+	if lean != "" {
+		band = d.modeBand(r, lean)
+	}
 	// A repo set against free models (freemodels.go) gets OpenCode only through a paid model of its tier.
 	off := d.freeModelsOff(r, top)
 	has := func(l []string, k string) bool {
@@ -576,7 +582,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			p, why := d.pinnedPick(r, k, model, top, off)
 			return p, why == "", why
 		}
-		p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author)
+		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band)
 		return p, ok, ""
 	}
 	fill := func(left []string) error {
@@ -587,7 +593,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		slots, _ := v.([]any)
 		if len(slots) == 0 {
 			lvl := levelOfTier(tier)
-			chain := d.catalogReviewChain(r, lvl, lvl == routing.Strong, "", top)
+			chain := d.catalogReviewChainBand(r, lvl, lvl == routing.Strong, "", top, band)
 			if len(chain) > 0 {
 				var anys []any
 				for _, e := range chain {
@@ -741,7 +747,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				continue
 			}
-			if p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author); ok {
+			if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band); ok {
 				add(p)
 			}
 		}
@@ -756,7 +762,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 					continue
 				}
-				if p, ok := d.resolvePick(r, k, tier, top, off, revJob, taken, author); ok && add(p) {
+				if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band); ok && add(p) {
 					asked = true
 					notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other installed CLI can review: asked anyway", k))
 				}

@@ -381,14 +381,9 @@ func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, ch
 	return ""
 }
 
-// pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
+// pickChainEfforts is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
 // OpenCode in the review order (reviewChain), without the free ones a repo keeps its code from. A reviewer's pick
 // (reviewerModel) and the spawn's own share it.
-func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, error) {
-	chain, e, _, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, "")
-	return chain, e, err
-}
-
 // pickChainEfforts is pickChain plus the catalog cell effort per model when the chain was computed
 // (nil for a pin), so the pick runs at its cell's effort for the tier's level.
 func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, band string) ([]string, string, map[string]string, error) {

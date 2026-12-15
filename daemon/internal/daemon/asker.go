@@ -31,7 +31,6 @@ func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runI
 }
 
 func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note, account string, err error) {
-	_ = modeOverride // budget shaping is gone: the catalog rank decides every mode's default pick
 	if effort != "" && !validEffort(effort) {
 		return "", "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
@@ -48,6 +47,9 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	// pre-catalog semantics, kept): a lookup's kind-off job above is askJob, its effort-map job is this.
 	effortJob := "research"
 	mode, _ := d.modeFor(r, runID, repo)
+	if modeOverride != "" {
+		mode = d.resolveMode(r, modeOverride)
+	}
 	if !job.Strength {
 		job.Band = d.modeBand(r, mode)
 	}
@@ -253,13 +255,18 @@ func routingJobFor(job string) routing.Job {
 }
 
 // defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job: the first
-// catalog-ranked candidate the host can run now (routeFor). Mode shapes no default kind any more. When no
+// catalog-ranked candidate the host can run now (routeFor), its band the named mode's when one is given
+// (a `mesh route` preview), else the run's. When no
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
 func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
 	rjob := routingJobFor(job)
 	if !rjob.Strength {
-		rjob.Band = d.bandFor(r, runID, repo)
+		if mode != "" {
+			rjob.Band = d.modeBand(r, mode)
+		} else {
+			rjob.Band = d.bandFor(r, runID, repo)
+		}
 	}
 	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo)
 	for _, c := range ranked {
