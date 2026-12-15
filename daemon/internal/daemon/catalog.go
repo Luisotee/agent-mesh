@@ -239,14 +239,6 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			}
 		}
 	}
-	freeFirst := false
-	for _, k := range d.settingStringsOrNil(r, "routing.free_first") {
-		if k == string(job.Kind) {
-			freeFirst = true
-		}
-	}
-	job.FreeFirst = freeFirst
-
 	orderIndex := map[string]int{}
 	var orderList []string
 	if v, err := d.Setting(r, "routing.order"); err == nil {
