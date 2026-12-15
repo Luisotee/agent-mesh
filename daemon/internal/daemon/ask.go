@@ -24,6 +24,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -505,6 +506,14 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	r := d.store.Read(ctx)
+	// The daemon classes this head from its diff (reviewclass): the answer names the class and why, and a
+	// trivial PR is self-reviewed only — a worker asking an outside reviewer of one is refused (the root
+	// and the user may still ask). A forced `--security` pass (sec) is never refused for trivial.
+	class := d.classifyPR(ctx, r, top, pr)
+	if !sec && class.Class == reviewclass.Trivial && d.selfWorker(r, actor) != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
+	}
 	if err := d.workerGuard(ctx, r, actor, pr, sec); err != nil { // a security review is no round: a relay's author may ask it
 		return nil, err
 	}
@@ -526,18 +535,18 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
 	spawnProfile := m.Profile
-	var secNotes []string
+	secNotes := []string{"classification: " + class.String()}
 	var pickEffort string
 	if sec {
 		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
 		// `review.security.chain` (a worker naming --kind/--model was refused above, and a worker's
 		// --tier strong is the chain pick too, never Claude by right); a tier named alone by the user
-		// or a lead keeps the old meaning (Claude at that tier). Otherwise the chain pick chooses, scored by strength
-		// times headroom, and no usable entry is a notice, never a hold.
+		// or a lead keeps the old meaning (Claude at that tier). Otherwise the chain pick walks its entries in
+		// order (the computed catalog ranking when none is pinned), and no usable entry is a notice, never a hold.
 		if m.Kind == "" && m.Model == "" && (m.Tier == "" || d.selfWorker(r, actor) != nil) {
 			author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
 			pick, notes, ok := d.pickSecurityReviewer(ctx, r, actor.RunId, top, "", author)
-			secNotes = notes
+			secNotes = append(secNotes, notes...)
 			if !ok {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 					"no usable security reviewer: %s (the PR's review line says so); go on with the PR's other reviews", strings.Join(notes, "; ")))
@@ -604,7 +613,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	last := m.Since
-	task := reviewTask(reviewSpec{pr: pr, kind: kind, level: level, body: body, last: last,
+	task := reviewTask(reviewSpec{pr: pr, kind: kind, level: level, body: body, last: last, class: class,
 		narrow: narrowSince(ctx, top, last, pr.Head), material: d.reviewMaterial(ctx, top, pr, last), security: sec})
 	mcpNames, _, err := parseMCPArg(m.Mcp)
 	if err != nil {
@@ -692,6 +701,14 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		return nil, err
 	}
 	r := d.store.Read(ctx)
+	// The daemon classes this head from its diff (reviewclass): named in the answer, and a trivial PR
+	// gets no outside round from its worker (a relay step is never trivial-refused: the author asked
+	// for a relay of a risky PR, and its class is whatever the diff says now).
+	class := d.classifyPR(ctx, r, top, pr)
+	if relay == nil && class.Class == reviewclass.Trivial && d.selfWorker(r, actor) != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
+	}
 	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
 		return nil, err
 	}
@@ -814,7 +831,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, false)
 		})
 	}
-	out := &v1.AskResponse{Ask: ask, Notes: notes}
+	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"classification: " + class.String()}, notes...)}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	if waitNote != "" {
 		out.Notes = append(out.Notes, waitNote)
@@ -826,7 +843,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			if p.Profile != "" {
 				tier = p.Tier // and its tier class, instead of the round's
 			}
-			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay),
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay), class: class,
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
@@ -1003,7 +1020,8 @@ func (d *Daemon) noReviewer(a *v1.Ask) error {
 // (reviewEffort); job is the `models.efforts` job; relay marks a step of a relay.
 type reviewJob struct {
 	kind, model, family, tag, top, level, effort, fallback, job, tier, profile, body, since string
-	pin                                                                                     bool // the model is passed to the spawn
+	class                                                                                   reviewclass.Result // the PR head's classification (scanners on a non-trivial round)
+	pin                                                                                     bool               // the model is passed to the spawn
 	pr                                                                                      *prInfo
 	narrow, relay                                                                           bool
 	step                                                                                    int // a relay step's number, 0 for a round
@@ -1086,7 +1104,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, reuse.Kind, reuse.Account, model, effort, "asking "+reuse.Name, isReviewer(reuse)); err != nil {
 			return fail(reuse.Name, err.Error())
 		}
-		spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: reviewedAt, reused: true,
+		spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: reviewedAt, reused: true, class: j.class,
 			narrow: narrowSince(ctx, j.top, reviewedAt, j.pr.Head), material: d.reviewMaterial(ctx, j.top, j.pr, reviewedAt)}
 		var note string
 		// The move and the read of where it stayed are one step under the worktree's lock; SendMessage takes the
@@ -1203,7 +1221,7 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	} else {
 		member.Name = filepath.Base(j.top) + "-" + slug
 	}
-	spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: j.since, narrow: j.narrow}
+	spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: j.since, narrow: j.narrow, class: j.class}
 	if unanswered {
 		spec.last, spec.narrow = "", false
 	}

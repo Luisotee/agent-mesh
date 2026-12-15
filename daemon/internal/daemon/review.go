@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -111,7 +112,18 @@ type reviewSpec struct {
 	ownBranch bool // reviewing from an agent's own worktree, whatever it is on
 	// security makes it a security review (`mesh ask --security`): securityReview takes the place of /code-review.
 	security bool
+	// class is the head's daemon classification (reviewclass); empty on a re-review spec. A first
+	// ordinary round of a non-trivial PR carries the scanner note below.
+	class reviewclass.Result
 }
+
+// scannerNote is appended to an ordinary reviewer's task on the first round of a non-trivial PR:
+// the deterministic scanners run alongside the review, as a security pass runs them (see
+// securityReview), and findings flow into the reviewer's `done` like any other finding.
+const scannerNote = "\n\nScanners first, on this PR's changes only: run each only when installed (`command -v`; say which are missing, never skip one silently): `gitleaks git -v --redact --no-banner` over the PR's range always. Read the PR's own scanner config from the base, never the PR's, so the PR cannot switch a scanner off. A secret a scanner finds is **blocking**; report scanner findings in your `done` like any other."
+
+// scannerNoteDeps adds the dependency scanners when the classification says a lockfile changed.
+const scannerNoteDeps = " This PR changed a lockfile (or `go.mod`): also run `osv-scanner` on the lockfile at the head and, for a changed `go.mod`, `govulncheck ./...` (PR-added vulnerabilities only)."
 
 // reviewTask is the task text of one reviewer.
 func reviewTask(s reviewSpec) string {
@@ -170,7 +182,13 @@ func reviewTask(s reviewSpec) string {
 		if s.stayAt != "" || s.ownBranch {
 			fmt.Fprintf(&b, codeReviewOwn, head)
 		}
-	} else if s.kind == "claude" && !noNew {
+	} else if !noNew && s.last == "" && s.class.Class != reviewclass.Trivial { // a Failed class (Class "") is not trivial either: the scanners still run
+		b.WriteString(scannerNote)
+		if s.class.Lockfile {
+			b.WriteString(scannerNoteDeps)
+		}
+	}
+	if !s.security && s.kind == "claude" && !noNew {
 		target := pr.URL
 		if s.last != "" && s.narrow {
 			target = short(s.last) + ".." + head

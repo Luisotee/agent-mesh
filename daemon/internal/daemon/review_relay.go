@@ -28,7 +28,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -142,21 +142,34 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	n := len(done)
+	// The daemon classes this head from its diff (reviewclass): a security-classed PR gets its security
+	// review before relay step 1, below, and takes the security relay slot.
+	class := d.classifyPR(ctx, r, top, pr)
+	if n == 0 && class.Failed {
+		// Fail closed: without a class the security gate before step 1 cannot be decided, so the
+		// relay does not start on a guessed standard.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"PR #%d could not be classified (%s): the daemon reads the diff at each head before step 1, so fix the repo access (git/GitHub) and start the relay again", pr.Number, class.String()))
+	}
 	if n == 0 {
-		// A security-sensitive PR gets its security review before relay step 1: the ordinary reviewers then read the
+		// A security-classed PR gets its security review before relay step 1: the ordinary reviewers then read the
 		// code its findings already fixed.
-		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
+		self := d.selfWorker(r, actor)
+		if self == nil {
+			self = prAuthorAgent(ctx, r, top, pr.HeadRef) // a root starting the relay: the author's force and diff class still gate it
+		}
+		if self != nil && d.securityRequired(r, self, nil, class, true) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
 			if all, err := r.PRAsks(pr.URL); err == nil {
 				_, sec := securitySplit(all)
 				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
 					if slices.ContainsFunc(sec, func(a *v1.Ask) bool { return !gaveNoReview(r, a) }) {
 						return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-							"PR #%d is security-sensitive: its security review has not reported yet; fix what you agree with when it does, then start the relay",
-							pr.Number))
+							"PR #%d is security-classed (%s): its security review has not reported yet; fix what you agree with when it does, then start the relay",
+							pr.Number, class.String()))
 					}
 					return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-						"PR #%d is security-sensitive: run its security review first (`mesh ask --repo %s --review %s --security`), fix what you agree with, then start the relay",
-						pr.Number, top, m.Review))
+						"PR #%d is security-classed (%s): run its security review first (`mesh ask --repo %s --review %s --security`), fix what you agree with, then start the relay",
+						pr.Number, class.String(), top, m.Review))
 				}
 			}
 		}
@@ -202,7 +215,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			}
 		}
 	}
-	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef)
+	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef, class)
 	slot, err := d.relaySlot(r, relayKey, job.step, top)
 	if err != nil {
 		return nil, err
@@ -305,15 +318,17 @@ func answeringPick(a *v1.Ask) reviewerPick {
 	return reviewerPick{}
 }
 
-// relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when its author's worker was
-// started with `--security` and its repo is not in `review.security.skip`, else `review.relay`. The author is found as
-// reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
-func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
+// relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when the daemon
+// classed the head's diff security (reviewclass) or a root/user forced a security review on its author
+// (`--security` at spawn/approve, stored on the worker), and its author's repo is not in
+// `review.security.skip`, else `review.relay`. The author is found as reviewAuthor finds it: the worker
+// whose branch the PR is from, else the caller when it is a worker.
+func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string, class reviewclass.Result) string {
 	a := prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && a.Security && d.securityEnabled(r, a.Repo) {
+	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, a.Repo) {
 		return "review.relay.security"
 	}
 	return "review.relay"
@@ -328,7 +343,9 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int, repo string) ([
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		out := d.catalogReviewChain(r, routing.Strong, true, "", repo)
+		// The one shared computed ordering: the security slot's computed chain is the same catalog
+		// (review, strong, strength) ranking the security pass walks (computedSecurityChain).
+		out := d.computedSecurityChain(r, repo)
 		if len(out) == 0 {
 			return nil, invalid("%s has no slot and no catalog reviewer can run now", key)
 		}

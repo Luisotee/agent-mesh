@@ -24,6 +24,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/events"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/update"
@@ -688,7 +689,18 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			// Whether any `review.security.chain` entry could run now: the pick warms usage readings (store
 			// writes), so it runs here, outside the write, never inside reviewFooter (which holds the lock).
 			rd := d.store.Read(ctx)
-			facts.secNoUsable = d.securityRequired(rd, self, nil) && !d.hasUsableSecurityReviewer(ctx, rd, self.RunId, self.Repo)
+			// Each PR's classification from its diff (reviewclass), read here outside the write:
+			// the outcome lines print it, and a security-classed PR's missing security review is
+			// what secNoUsable then reports on.
+			facts.classByKey = d.classifyWorkerPRs(ctx, rd, self, req.Msg.Body, false)
+			secClassed := false
+			for _, cl := range facts.classByKey {
+				if cl.Has(reviewclass.Security) {
+					secClassed = true
+					break
+				}
+			}
+			facts.secNoUsable = secClassed && d.securityEnabled(rd, self.Repo) && !d.hasUsableSecurityReviewer(ctx, rd, self.RunId, self.Repo)
 		}
 	}
 	d.learnSession(ctx, actor, req.Msg.To, func(to *v1.Agent) bool {

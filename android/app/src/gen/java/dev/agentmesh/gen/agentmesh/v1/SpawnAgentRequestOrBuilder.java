@@ -480,9 +480,9 @@ public interface SpawnAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-   * until that is judged. A worker only.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    * </pre>
    *
    * <code>bool security = 23 [json_name = "security"];</code>

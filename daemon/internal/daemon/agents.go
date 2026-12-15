@@ -1283,9 +1283,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := checkReviewRisk(m.Reviews, m.Risk); err != nil {
 		return nil, err
 	}
-	if m.Security && role != v1.AgentRole_AGENT_ROLE_WORKER {
-		return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", role)
-	}
+	// `--security` at spawn is a root's or the user's extra force on top of the diff class (the
+	// daemon classes each PR head from its diff first): stored on the worker only when
+	// securityForcedBy(actor). A worker's own marking is ignored with a notice (below), never
+	// stored, and never refused. (Any root/user may also force a pass of a PR already open with
+	// `mesh ask --review <PR> --security`.)
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		if m.Plan {
 			return nil, invalid("a researcher is read-only: it has no plan phase")
@@ -1740,7 +1742,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain, LeadEntry: leadStamp}
 	if m.Plan {
@@ -1834,6 +1836,14 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		out.Agent = agent
 		out.Note = effortNote
+		if m.Security && !securityForcedBy(actor) {
+			note := "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at spawn"
+			if out.Note != "" {
+				out.Note += "; " + note
+			} else {
+				out.Note = note
+			}
+		}
 		return nil
 	})
 	if err != nil {

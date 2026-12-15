@@ -57,10 +57,22 @@ type PullRequest struct {
 	Head string `protobuf:"bytes,15,opt,name=head,proto3" json:"head,omitempty"`
 	// The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
 	// lines added plus removed, as of `head`. Both 0 while it has not been measured.
-	HandFiles     int32 `protobuf:"varint,16,opt,name=hand_files,json=handFiles,proto3" json:"hand_files,omitempty"`
-	HandLines     int32 `protobuf:"varint,17,opt,name=hand_lines,json=handLines,proto3" json:"hand_lines,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	HandFiles int32 `protobuf:"varint,16,opt,name=hand_files,json=handFiles,proto3" json:"hand_files,omitempty"`
+	HandLines int32 `protobuf:"varint,17,opt,name=hand_lines,json=handLines,proto3" json:"hand_lines,omitempty"`
+	// The review classification (`internal/reviewclass`) the daemon computed from this PR's diff at
+	// `review_class_head`, cached here when the daemon classes the PR (the worker's `done` pre-read,
+	// or a read that had to class it) so later reads — the brief, `prs` — do not re-resolve the PR on
+	// GitHub for every worker. Empty until classed.
+	ReviewClasses  []string `protobuf:"bytes,18,rep,name=review_classes,json=reviewClasses,proto3" json:"review_classes,omitempty"`
+	ReviewClass    string   `protobuf:"bytes,19,opt,name=review_class,json=reviewClass,proto3" json:"review_class,omitempty"`
+	ReviewClassWhy string   `protobuf:"bytes,20,opt,name=review_class_why,json=reviewClassWhy,proto3" json:"review_class_why,omitempty"`
+	// The head commit the cached classification was computed at; a read trusts it only while it is
+	// still the row's `head`.
+	ReviewClassHead     string `protobuf:"bytes,21,opt,name=review_class_head,json=reviewClassHead,proto3" json:"review_class_head,omitempty"`
+	ReviewClassFailed   bool   `protobuf:"varint,22,opt,name=review_class_failed,json=reviewClassFailed,proto3" json:"review_class_failed,omitempty"`
+	ReviewClassLockfile bool   `protobuf:"varint,23,opt,name=review_class_lockfile,json=reviewClassLockfile,proto3" json:"review_class_lockfile,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *PullRequest) Reset() {
@@ -210,6 +222,48 @@ func (x *PullRequest) GetHandLines() int32 {
 		return x.HandLines
 	}
 	return 0
+}
+
+func (x *PullRequest) GetReviewClasses() []string {
+	if x != nil {
+		return x.ReviewClasses
+	}
+	return nil
+}
+
+func (x *PullRequest) GetReviewClass() string {
+	if x != nil {
+		return x.ReviewClass
+	}
+	return ""
+}
+
+func (x *PullRequest) GetReviewClassWhy() string {
+	if x != nil {
+		return x.ReviewClassWhy
+	}
+	return ""
+}
+
+func (x *PullRequest) GetReviewClassHead() string {
+	if x != nil {
+		return x.ReviewClassHead
+	}
+	return ""
+}
+
+func (x *PullRequest) GetReviewClassFailed() bool {
+	if x != nil {
+		return x.ReviewClassFailed
+	}
+	return false
+}
+
+func (x *PullRequest) GetReviewClassLockfile() bool {
+	if x != nil {
+		return x.ReviewClassLockfile
+	}
+	return false
 }
 
 // WorkEvidence is what a worker's branch and worktree show of its work, for a worker with no PR.
@@ -581,7 +635,7 @@ var File_agentmesh_v1_pr_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_pr_proto_rawDesc = "" +
 	"\n" +
-	"\x15agentmesh/v1/pr.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x93\x04\n" +
+	"\x15agentmesh/v1/pr.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x06\n" +
 	"\vPullRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x16\n" +
@@ -603,7 +657,13 @@ const file_agentmesh_v1_pr_proto_rawDesc = "" +
 	"\n" +
 	"hand_files\x18\x10 \x01(\x05R\thandFiles\x12\x1d\n" +
 	"\n" +
-	"hand_lines\x18\x11 \x01(\x05R\thandLines\"\xb3\x01\n" +
+	"hand_lines\x18\x11 \x01(\x05R\thandLines\x12%\n" +
+	"\x0ereview_classes\x18\x12 \x03(\tR\rreviewClasses\x12!\n" +
+	"\freview_class\x18\x13 \x01(\tR\vreviewClass\x12(\n" +
+	"\x10review_class_why\x18\x14 \x01(\tR\x0ereviewClassWhy\x12*\n" +
+	"\x11review_class_head\x18\x15 \x01(\tR\x0freviewClassHead\x12.\n" +
+	"\x13review_class_failed\x18\x16 \x01(\bR\x11reviewClassFailed\x122\n" +
+	"\x15review_class_lockfile\x18\x17 \x01(\bR\x13reviewClassLockfile\"\xb3\x01\n" +
 	"\fWorkEvidence\x12\x18\n" +
 	"\acommits\x18\x01 \x01(\x05R\acommits\x12\x1f\n" +
 	"\vhas_commits\x18\x02 \x01(\bR\n" +

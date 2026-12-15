@@ -606,6 +606,14 @@ var plainTrustedSettings = map[string]bool{
 // the lead acts for the user in the run, and a worker must not be able to lift a requirement on its own PR.
 var rootOnlySettings = map[string]bool{
 	"review.security.skip": true, // repos opted out of the security review: a worker that could add its own repo would end the review of its own PR (review_security.go)
+	// The classification triggers and pins can lift a review just as the skip can (a trivial
+	// glob over its own PR, a pin downgrading a path): never a worker's to set on its own PRs.
+	"review.class.trivial":  true,
+	"review.class.security": true,
+	"review.class.risky":    true,
+	"review.class.paths":    true,
+	"review.security.paths": true,
+	"review.risky.paths":    true,
 }
 
 // setupExceptionSettings keep the setup agent's old right (it records the user's yes in the chat): the setup root

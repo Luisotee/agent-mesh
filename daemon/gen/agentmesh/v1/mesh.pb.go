@@ -2535,9 +2535,9 @@ type SpawnAgentRequest struct {
 	// Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
 	// its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
 	Group string `protobuf:"bytes,22,opt,name=group,proto3" json:"group,omitempty"`
-	// The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-	// `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-	// until that is judged. A worker only.
+	// A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+	// classes each PR head from its diff, `review.class.security`) and requires a security review of its
+	// PRs. A worker's own `--security` here is ignored with a notice, never refused.
 	Security bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
 	// A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
 	// characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
@@ -9023,7 +9023,8 @@ type ApproveAgentRequest struct {
 	// The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
 	// and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
 	Profile string `protobuf:"bytes,11,opt,name=profile,proto3" json:"profile,omitempty"`
-	// Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+	// See SpawnAgentRequest.security: a root's or the user's `--security` at approve is stored on the
+	// worker as an extra force on top of the diff class; a worker's own is ignored (recorded as a decision).
 	Security bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
 	// The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
 	// relay`; with no `reviews`, updates the stored risk of a worker already on relay.

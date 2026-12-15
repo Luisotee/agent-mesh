@@ -1388,9 +1388,9 @@ export type SpawnAgentRequest = Message<"agentmesh.v1.SpawnAgentRequest"> & {
   group: string;
 
   /**
-   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo not in
-   * `review.security.skip` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
-   * until that is judged. A worker only.
+   * A root's or the user's force: stored on the worker, it stacks on top of the diff class (the daemon
+   * classes each PR head from its diff, `review.class.security`) and requires a security review of its
+   * PRs. A worker's own `--security` here is ignored with a notice, never refused.
    *
    * @generated from field: bool security = 23;
    */
@@ -4577,7 +4577,8 @@ export type ApproveAgentRequest = Message<"agentmesh.v1.ApproveAgentRequest"> & 
   profile: string;
 
   /**
-   * Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+   * See SpawnAgentRequest.security: a root's or the user's `--security` at approve is stored on the
+   * worker as an extra force on top of the diff class; a worker's own is ignored (recorded as a decision).
    *
    * @generated from field: bool security = 12;
    */

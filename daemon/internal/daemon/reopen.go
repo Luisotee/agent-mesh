@@ -808,11 +808,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
-	if m.Security {
-		if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
-			return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", a.Role)
-		}
-	}
+	// `--security` at approve is a root's or the user's extra force on top of the diff class,
+	// stored on the worker when securityForcedBy(actor); a worker's own marking is ignored below
+	// (recorded as a decision, since this answer has no note field); neither is refused.
 	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
@@ -824,6 +822,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if err := checkReviewRisk(m.Reviews, orDefault(m.Risk, a.ReviewRisk)); err != nil {
 			return nil, err
+		}
+		if !securityForcedBy(actor) {
+			m.Security = false // a worker's marking never reaches the worker's host as a force
 		}
 		return d.approveRemote(ctx, a, m)
 	}
@@ -1007,8 +1008,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if strings.TrimSpace(m.Risk) != "" {
 			a.ReviewRisk = strings.TrimSpace(m.Risk)
 		}
-		if m.Security {
+		if m.Security && securityForcedBy(actor) {
 			a.Security = true
+		} else if m.Security {
+			// No note field on this answer: the ignore is recorded as a decision on the run.
+			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{Decision: &v1.RunDecision{By: tx.Actor, Text: "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at approve"}}}}); err != nil {
+				return err
+			}
 		}
 		out.Agent = a
 		return tx.PutAgent(a)
