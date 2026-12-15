@@ -1,0 +1,234 @@
+// Package routing is the pure ranking engine: given a job (a kind of work at a level) and the candidates a
+// host can actually run, it orders them by fit first and quota only as a tie-break. It reads no settings and
+// touches no store; the daemon builds the candidates and applies every acceptance filter before calling Rank.
+package routing
+
+import (
+	"fmt"
+	"sort"
+)
+
+// Level is a fit rating, lowest first.
+type Level int
+
+const (
+	Unsuitable Level = iota
+	Light
+	Mid
+	Strong
+)
+
+// String names the level as the catalog spells it.
+func (l Level) String() string {
+	switch l {
+	case Unsuitable:
+		return "unsuitable"
+	case Light:
+		return "light"
+	case Mid:
+		return "mid"
+	case Strong:
+		return "strong"
+	}
+	return "unsuitable"
+}
+
+// LevelOf parses a catalog rating; an unknown rating reads as Light (a kind a model is not rated for
+// counts as light), so the engine never refuses on a spelling.
+func LevelOf(rating string) Level {
+	switch rating {
+	case "unsuitable":
+		return Unsuitable
+	case "mid":
+		return Mid
+	case "strong":
+		return Strong
+	default:
+		return Light
+	}
+}
+
+// Kind is a kind of work.
+type Kind string
+
+const (
+	Lead       Kind = "lead"
+	Plan       Kind = "plan"
+	Build      Kind = "build"
+	BuildUI    Kind = "build_ui"
+	Review     Kind = "review"
+	Lookup     Kind = "lookup"
+	Understand Kind = "understand"
+	Research   Kind = "research"
+)
+
+// PoolState is how much room a candidate's pool has right now.
+type PoolState int
+
+const (
+	// Surplus is a pool near its reset with quota to spare: use it before it expires.
+	Surplus PoolState = iota
+	// Normal is everything else, including pools with no readings (free pools, Cursor).
+	Normal
+	// Tight is a pool within its reserve line, ahead of its pace, or in a peak window: shed bulk work.
+	Tight
+)
+
+// Job is one pick: a kind at a level, whether the job rewards strength (take the strongest fitting model)
+// or takes a good-enough one (take the right-size band), the mode's band preference, and for reviews the
+// author's family (another family first, as a sort key here; PR 4 turns it into a filter).
+type Job struct {
+	Kind         Kind
+	Level        Level
+	Strength     bool
+	Band         string // "low" (economy), "fit" (balanced) or "high" (quality); "" reads as "fit"
+	AuthorFamily string
+	NamedOnly    bool // --tier top: named-only routes allowed
+	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one
+}
+
+// Candidate is one runnable route: a model on a CLI, with its fit for the job's kind already resolved
+// (catalog rating plus any route delta), its cell effort and raise, and the tie-break facts.
+type Candidate struct {
+	CLI, Model, ID, Family string
+	Rating                 Level
+	Effort, Raise          string
+	Free                   bool
+	Pool                   PoolState
+	Prefer                 bool // family in models.prefer[kind]
+	Order                  int  // index in routing.order (most specific list), unlisted after listed
+	NamedOnly              bool // route is named-only (catalog `named_only`)
+}
+
+// Rank orders cands for job: fit first (at least the level, else the best available with a note, never a
+// refusal), then strength or the good-enough band, then a stable sort by other-family, prefer, pool
+// (surplus, free-first free, normal, tight), the band preference, and catalog order.
+func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
+	if len(cands) == 0 {
+		return nil, []string{fmt.Sprintf("no catalog candidate for %s", job.Kind)}
+	}
+	pool := cands
+	if !job.NamedOnly {
+		var kept []Candidate
+		for _, c := range pool {
+			if !c.NamedOnly {
+				kept = append(kept, c)
+			}
+		}
+		if len(kept) > 0 {
+			if len(kept) < len(pool) {
+				notes = append(notes, "named-only routes left out (only a caller who names the model, or --tier top, may use them)")
+			}
+			pool = kept
+		}
+	}
+	level := job.Level
+	var fit []Candidate
+	best := Unsuitable
+	for _, c := range pool {
+		if c.Rating >= level {
+			fit = append(fit, c)
+		}
+		if c.Rating > best {
+			best = c.Rating
+		}
+	}
+	if len(fit) == 0 {
+		for _, c := range pool {
+			if c.Rating == best {
+				fit = append(fit, c)
+			}
+		}
+		notes = append(notes, fmt.Sprintf("no model on this host is rated %s for %s; using the best available (%s)", level, job.Kind, best))
+		level = best
+	}
+	pool = fit
+	if job.Strength {
+		top := Unsuitable
+		for _, c := range pool {
+			if c.Rating > top {
+				top = c.Rating
+			}
+		}
+		var kept []Candidate
+		for _, c := range pool {
+			if c.Rating == top {
+				kept = append(kept, c)
+			}
+		}
+		pool = kept
+	} else {
+		var band []Candidate
+		for _, c := range pool {
+			if c.Rating == level || c.Rating == level+1 {
+				band = append(band, c)
+			} else if c.Rating > level+1 && c.Pool == Surplus {
+				band = append(band, c)
+			}
+		}
+		if len(band) == 0 {
+			// Keep the next rating up: the lowest rating above the level present.
+			next := Strong + 1
+			for _, c := range pool {
+				if c.Rating > level && c.Rating < next {
+					next = c.Rating
+				}
+			}
+			for _, c := range pool {
+				if c.Rating == next {
+					band = append(band, c)
+				}
+			}
+		}
+		if len(band) > 0 {
+			pool = band
+		}
+	}
+	bandPref := job.Band
+	if bandPref == "" {
+		bandPref = "fit"
+	}
+	sort.SliceStable(pool, func(i, j int) bool {
+		a, b := pool[i], pool[j]
+		if ao, bo := otherFamily(job, a), otherFamily(job, b); ao != bo {
+			return ao
+		}
+		if a.Prefer != b.Prefer {
+			return a.Prefer
+		}
+		if pa, pb := poolRank(job, a), poolRank(job, b); pa != pb {
+			return pa < pb
+		}
+		switch bandPref {
+		case "low":
+			if ae, be := a.Rating == level, b.Rating == level; ae != be {
+				return ae
+			}
+		case "high":
+			if a.Rating != b.Rating {
+				return a.Rating > b.Rating
+			}
+		}
+		return a.Order < b.Order
+	})
+	return pool, notes
+}
+
+// otherFamily reports whether c is of a different family than the job's author. A model with no family
+// counts as the author's family for every author, so it never passes as a cross-family reviewer.
+func otherFamily(job Job, c Candidate) bool {
+	return job.AuthorFamily != "" && c.Family != "" && c.Family != job.AuthorFamily
+}
+
+func poolRank(job Job, c Candidate) int {
+	switch c.Pool {
+	case Surplus:
+		return 0
+	case Tight:
+		return 3
+	}
+	if job.FreeFirst && c.Free {
+		return 1
+	}
+	return 2
+}

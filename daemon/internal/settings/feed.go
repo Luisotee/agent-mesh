@@ -23,6 +23,87 @@ type FeedDoc struct {
 	// Plans is the per-plan variant catalog: kind -> plan id -> variant. A format-1 daemon that does not
 	// know it ignores the field (plain json.Unmarshal), so `format` stays 1.
 	Plans map[string]map[string]PlanVariant `json:"plans,omitempty"`
+	// Models is the signed model catalog: a stable model key to its description (family, fit ratings) and
+	// its routes (one invoke id per CLI). A format-1 daemon that does not know it ignores the field, so
+	// `format` stays 1.
+	Models map[string]CatalogModel `json:"models,omitempty"`
+}
+
+// CatalogKinds are the kinds of work a catalog cell rates a model for.
+var CatalogKinds = []string{"lead", "plan", "build", "build_ui", "review", "lookup", "understand", "research"}
+
+// CatalogRatings are the ratings a cell may carry, lowest first, with Unsuitable below Light.
+var CatalogRatings = []string{"unsuitable", "light", "mid", "strong"}
+
+// CatalogEvidence are the evidence tags a cell may carry.
+var CatalogEvidence = []string{"measured", "practitioner", "vendor", "inference"}
+
+// CellEffort is a cell's effort: one effort for every size, or one per size (`light`, `mid`, `strong`).
+type CellEffort struct {
+	Single string
+	BySize map[string]string
+}
+
+// Has reports whether the cell names an effort at all.
+func (e CellEffort) Has() bool { return e.Single != "" || len(e.BySize) > 0 }
+
+// EffortFor returns the effort for a size (`light`, `mid` or `strong`), or the single effort.
+func (e CellEffort) EffortFor(size string) string {
+	if len(e.BySize) > 0 {
+		return e.BySize[size]
+	}
+	return e.Single
+}
+
+// UnmarshalJSON reads a string effort or a per-size object.
+func (e *CellEffort) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		e.Single = s
+		return nil
+	}
+	var m map[string]string
+	if err := json.Unmarshal(b, &m); err != nil {
+		return fmt.Errorf("effort must be a string or an object keyed by light, mid and strong")
+	}
+	e.BySize = m
+	return nil
+}
+
+// MarshalJSON writes the single form, or the per-size object when set.
+func (e CellEffort) MarshalJSON() ([]byte, error) {
+	if len(e.BySize) > 0 {
+		return json.Marshal(e.BySize)
+	}
+	return json.Marshal(e.Single)
+}
+
+// CatalogCell is one model's rating for one kind of work, with the effort it runs at, the effort a stuck
+// worker steps up to (`raise`), and where the rating comes from (`evidence`).
+type CatalogCell struct {
+	Rating   string     `json:"rating"`
+	Effort   CellEffort `json:"effort,omitempty"`
+	Raise    string     `json:"raise,omitempty"`
+	Evidence string     `json:"evidence,omitempty"`
+}
+
+// CatalogRoute is how one CLI reaches a model: its invoke id there, a per-kind fit change in levels for a
+// weaker harness (`fit_delta`), and whether only a caller who names it may use it (`named_only`).
+type CatalogRoute struct {
+	ID        string         `json:"id"`
+	FitDelta  map[string]int `json:"fit_delta,omitempty"`
+	NamedOnly bool           `json:"named_only,omitempty"`
+	Note      string         `json:"note,omitempty"`
+}
+
+// CatalogModel is one catalog entry: a stable key (not any CLI's id), its vendor family, its fit per kind
+// and its routes per CLI. A kind missing from Fit counts as `light`.
+type CatalogModel struct {
+	Family string                  `json:"family,omitempty"`
+	AsOf   string                  `json:"as_of,omitempty"`
+	Fit    map[string]CatalogCell  `json:"fit,omitempty"`
+	Note   string                  `json:"note,omitempty"`
+	Routes map[string]CatalogRoute `json:"routes,omitempty"`
 }
 
 // PlanVariant is one subscription plan's difference from the maintainers' base: only keys of its own kind,
@@ -66,6 +147,9 @@ func ParseFeed(b []byte) (FeedDoc, error) {
 	if d.Plans == nil {
 		d.Plans = map[string]map[string]PlanVariant{}
 	}
+	if d.Models == nil {
+		d.Models = map[string]CatalogModel{}
+	}
 	return d, nil
 }
 
@@ -93,6 +177,171 @@ func FeedFacts() map[string]any { return embedded.Facts }
 
 // EmbeddedPlans returns the built-in plan catalog (kind -> plan id -> variant).
 func EmbeddedPlans() map[string]map[string]PlanVariant { return embedded.Plans }
+
+// EmbeddedModels returns the built-in model catalog (model key -> entry).
+func EmbeddedModels() map[string]CatalogModel { return embedded.Models }
+
+// checkCatalogCell validates one fit cell. Strict (a feed cell) requires a rating and an evidence tag and,
+// unless the rating is unsuitable, an effort; a user pin cell may name only some fields, but every field it
+// names must be known.
+func checkCatalogCell(model, kind string, c CatalogCell, strict bool) error {
+	where := fmt.Sprintf("chains: models[%q].fit[%q]", model, kind)
+	if c.Rating != "" && !slices.Contains(CatalogRatings, c.Rating) {
+		return fmt.Errorf("%s names rating %q: one of %s", where, c.Rating, strings.Join(CatalogRatings, ", "))
+	}
+	if strict && c.Rating == "" {
+		return fmt.Errorf("%s has no rating", where)
+	}
+	if c.Effort.Has() {
+		if len(c.Effort.BySize) > 0 {
+			for _, size := range []string{"light", "mid", "strong"} {
+				e, ok := c.Effort.BySize[size]
+				if !ok {
+					return fmt.Errorf("%s effort by size must name light, mid and strong (missing %s)", where, size)
+				}
+				if !slices.Contains(Efforts, e) {
+					return fmt.Errorf("%s effort[%s] names %q: one of %s", where, size, e, strings.Join(Efforts, ", "))
+				}
+			}
+			for size := range c.Effort.BySize {
+				if size != "light" && size != "mid" && size != "strong" {
+					return fmt.Errorf("%s effort names size %q: light, mid or strong", where, size)
+				}
+			}
+		} else if !slices.Contains(Efforts, c.Effort.Single) {
+			return fmt.Errorf("%s effort names %q: one of %s", where, c.Effort.Single, strings.Join(Efforts, ", "))
+		}
+	} else if strict && c.Rating != "unsuitable" {
+		return fmt.Errorf("%s has no effort", where)
+	}
+	if c.Raise != "" && !slices.Contains(Efforts, c.Raise) {
+		return fmt.Errorf("%s raise names %q: one of %s", where, c.Raise, strings.Join(Efforts, ", "))
+	}
+	if c.Evidence != "" && !slices.Contains(CatalogEvidence, c.Evidence) {
+		return fmt.Errorf("%s evidence names %q: one of %s", where, c.Evidence, strings.Join(CatalogEvidence, ", "))
+	}
+	if strict && c.Evidence == "" {
+		return fmt.Errorf("%s has no evidence tag", where)
+	}
+	return nil
+}
+
+// checkCatalog validates a model catalog whole: known kinds and CLIs, known ratings, efforts and evidence
+// tags, and sane fit deltas. It is the one check both the feed and a `models.pins` value pass (pins leniently).
+func checkCatalog(models map[string]CatalogModel) error {
+	return validateCatalog(models, true)
+}
+
+func validateCatalog(models map[string]CatalogModel, strict bool) error {
+	for key, m := range models {
+		if strings.TrimSpace(key) == "" {
+			return fmt.Errorf("chains: models has an empty model key")
+		}
+		for kind, c := range m.Fit {
+			if !slices.Contains(CatalogKinds, kind) {
+				return fmt.Errorf("chains: models[%q].fit names kind %q: one of %s", key, kind, strings.Join(CatalogKinds, ", "))
+			}
+			if err := checkCatalogCell(key, kind, c, strict); err != nil {
+				return err
+			}
+		}
+		if strict && len(m.Routes) == 0 {
+			return fmt.Errorf("chains: models[%q] has no routes", key)
+		}
+		for cli, rt := range m.Routes {
+			if !slices.Contains(AgentKinds, cli) {
+				return fmt.Errorf("chains: models[%q].routes names CLI %q: one of %s", key, cli, strings.Join(AgentKinds, ", "))
+			}
+			if strings.TrimSpace(rt.ID) == "" {
+				return fmt.Errorf("chains: models[%q].routes[%q] has no id", key, cli)
+			}
+			for kind, delta := range rt.FitDelta {
+				if !slices.Contains(CatalogKinds, kind) {
+					return fmt.Errorf("chains: models[%q].routes[%q].fit_delta names kind %q: one of %s", key, cli, kind, strings.Join(CatalogKinds, ", "))
+				}
+				if delta < -3 || delta > 3 {
+					return fmt.Errorf("chains: models[%q].routes[%q].fit_delta[%q] = %d: between -3 and 3", key, cli, kind, delta)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// checkCatalogPins validates a `models.pins` value: a catalog-shaped object merged over the feed catalog.
+func checkCatalogPins(v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("models.pins must be a JSON object from a model to its fit and routes pins")
+	}
+	var m map[string]CatalogModel
+	if err := json.Unmarshal(b, &m); err != nil {
+		return fmt.Errorf("models.pins must be a JSON object from a model to its fit and routes pins")
+	}
+	if err := validateCatalog(m, false); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkPrefer validates `models.prefer`: an object from a kind to a list of families.
+func checkPrefer(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("models.prefer must be a JSON object from a kind to a list of families")
+	}
+	for kind, x := range m {
+		if !slices.Contains(CatalogKinds, kind) {
+			return fmt.Errorf("models.prefer names kind %q: one of %s", kind, strings.Join(CatalogKinds, ", "))
+		}
+		l, ok := x.([]any)
+		if !ok {
+			return fmt.Errorf("models.prefer[%q] must be a list of families", kind)
+		}
+		for _, c := range l {
+			if s, ok := c.(string); !ok || strings.TrimSpace(s) == "" {
+				return fmt.Errorf("models.prefer[%q] must name families", kind)
+			}
+		}
+	}
+	return nil
+}
+
+// checkRoutingOrder validates `routing.order`: an object from a kind or kind.size to a list of model keys.
+func checkRoutingOrder(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("routing.order must be a JSON object from a kind to a list of model keys")
+	}
+	for key, x := range m {
+		kind, size, hasSize := strings.Cut(key, ".")
+		if !slices.Contains(CatalogKinds, kind) || (hasSize && size != "light" && size != "mid" && size != "strong") {
+			return fmt.Errorf("routing.order names %q: a kind (%s) or kind.size (light, mid, strong)", key, strings.Join(CatalogKinds, ", "))
+		}
+		l, ok := x.([]any)
+		if !ok {
+			return fmt.Errorf("routing.order[%q] must be a list of model keys", key)
+		}
+		for _, c := range l {
+			if s, ok := c.(string); !ok || strings.TrimSpace(s) == "" {
+				return fmt.Errorf("routing.order[%q] must name model keys", key)
+			}
+		}
+	}
+	return nil
+}
+
+// checkFreeFirst validates `routing.free_first`: a list of kinds.
+func checkFreeFirst(v any) error {
+	l, _ := v.([]any)
+	for _, x := range l {
+		s, _ := x.(string)
+		if !slices.Contains(CatalogKinds, s) {
+			return fmt.Errorf("routing.free_first names %q: one of %s", s, strings.Join(CatalogKinds, ", "))
+		}
+	}
+	return nil
+}
 
 // PlanJobs are the jobs a plan variant (or `agents.kind_jobs`) may allow a CLI for on a default pick.
 var PlanJobs = []string{"plan", "build", "review", "ask", "research"}
@@ -281,12 +530,15 @@ func ValidateFeedFull(d FeedDoc, s *Schema, strict bool) (map[string]any, map[st
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := checkCatalog(d.Models); err != nil {
+		return nil, nil, err
+	}
 	return out, plans, nil
 }
 
 // EffortJobs are the jobs `models.efforts` may name. They are the daemon's effort jobs, kept apart from
 // PlanJobs (the jobs a plan variant lets a CLI be picked for).
-var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review_small", "review_large", "review_risky", "research"}
+var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review", "review_small", "review_large", "review_risky", "research"}
 
 // ValidEffortJob reports whether job is one `models.efforts` may name.
 func ValidEffortJob(job string) bool {
