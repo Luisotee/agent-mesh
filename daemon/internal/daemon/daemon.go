@@ -195,6 +195,7 @@ type Daemon struct {
 	feedMu        sync.RWMutex // guards the fields below (defaults_feed.go)
 	feedValues    map[string]any
 	feedPlans     map[string]map[string]settings.PlanVariant
+	feedModels    map[string]settings.CatalogModel
 	feedSerial    int64
 	feedNote      string
 	feedFetchedAt time.Time

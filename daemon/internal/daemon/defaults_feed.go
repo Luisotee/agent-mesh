@@ -62,6 +62,17 @@ func (d *Daemon) appliedPlans() map[string]map[string]settings.PlanVariant {
 	return settings.EmbeddedPlans()
 }
 
+// appliedModels is the model catalog in force: the applied live feed's when following a newer
+// serial, else the built-in one.
+func (d *Daemon) appliedModels() map[string]settings.CatalogModel {
+	d.feedMu.RLock()
+	defer d.feedMu.RUnlock()
+	if d.feedFollow && d.feedSerial > settings.EmbeddedSerial() && d.feedModels != nil {
+		return d.feedModels
+	}
+	return settings.EmbeddedModels()
+}
+
 // appliedSerial is the feed serial in force (the snapshot's, without the note).
 func (d *Daemon) appliedSerial() int64 {
 	serial, _, _, _, _ := d.feedSnapshot()
@@ -200,13 +211,13 @@ func (d *Daemon) loadPersistedFeed() {
 	if doc.Serial <= settings.EmbeddedSerial() || !feedVersionOK(doc.MinVersion) {
 		return
 	}
-	vals, plans, err := settings.ValidateFeedFull(doc, d.schema, false)
+	vals, plans, models, err := settings.ValidateFeedFull(doc, d.schema, false)
 	if err != nil {
 		d.log.Warn("persisted defaults feed is invalid; ignoring it", "err", err)
 		return
 	}
 	d.feedMu.Lock()
-	d.feedValues, d.feedPlans, d.feedSerial, d.feedNote = vals, plans, doc.Serial, doc.Note
+	d.feedValues, d.feedPlans, d.feedModels, d.feedSerial, d.feedNote = vals, plans, models, doc.Serial, doc.Note
 	d.feedMu.Unlock()
 }
 
@@ -382,7 +393,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 		setErr(fmt.Errorf("chains serial %d needs daemon %s or newer (this is %s)", doc.Serial, doc.MinVersion, Version))
 		return
 	}
-	vals, plans, err := settings.ValidateFeedFull(doc, d.schema, false)
+	vals, plans, models, err := settings.ValidateFeedFull(doc, d.schema, false)
 	if err != nil {
 		setErr(err)
 		return
@@ -527,7 +538,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 	sort.Strings(pinnedChanged)
 	sort.Strings(dropped)
 	d.feedMu.Lock()
-	d.feedValues, d.feedPlans, d.feedSerial, d.feedNote = vals, plans, doc.Serial, doc.Note
+	d.feedValues, d.feedPlans, d.feedModels, d.feedSerial, d.feedNote = vals, plans, models, doc.Serial, doc.Note
 	d.feedFetchedAt = d.nowTime()
 	d.feedLastErr = ""
 	d.feedMu.Unlock()
@@ -978,7 +989,7 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 		}
 		doc.Settings[key] = v
 	}
-	if _, _, verr := settings.ValidateFeedFull(doc, d.schema, false); verr != nil {
+	if _, _, _, verr := settings.ValidateFeedFull(doc, d.schema, false); verr != nil {
 		return nil, invalid("the proposal does not validate as the fetcher would: %v", verr)
 	}
 	path, perr := d.proposalPath(req.Msg.Path)

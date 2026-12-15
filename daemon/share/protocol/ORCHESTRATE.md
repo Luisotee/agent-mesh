@@ -16,7 +16,7 @@ New agent CLI: `--kind claude|agy|opencode|copilot|codex|cursor`; unnamed, daemo
 
 ### Tiers
 
-Pick every agent's model/effort as a **tier**, from the task: no daemon default; spawn without `--tier` (or named `--model`) is refused. Exception — an asker naming no tier/model (`mesh ask --repo`, `--peers`; `--kind` narrows CLI) runs the **asker role** (`roles.asker.*`: free pool, then cheap paid, then other CLIs; `--question understand` tries the small plan first). A tier is a model chain (first with quota) + effort per CLI, noted (`tiers.<kind>.<tier>.*`). Actual effort follows model+job (`models.efforts`): named `--effort`, then model's job entry, then tier's; `--ui` (spawn/approve) for frontend/UI takes the `build_ui` job. `mesh route` shows the effort used.
+Pick every agent's model/effort as a **tier**, from the task: no daemon default; spawn without `--tier` (or named `--model`) is refused. Exception — an asker naming no tier/model (`mesh ask --repo`, `--peers`; `--kind` narrows CLI) runs the **asker role** (`roles.asker.*`: free pool, then cheap paid, then other CLIs; `--question understand` tries the small plan first). A tier is a model chain (first with quota) + effort per CLI, noted (`tiers.<kind>.<tier>.*`). Actual effort follows model+job (`models.efforts`): named `--effort`, then model's job entry, then tier's; `--ui` (spawn/approve) for frontend/UI takes the `build_ui` job. `mesh route` shows the effort used. `mesh route --job <kind>` (`lead`, `plan`, `build`, `build_ui`, `review`, `lookup`, `understand`, `research`) also previews the model catalog's pick beside today's (basis `catalog`); default picks still come from tiers/roles for now.
 
 | Tier | For |
 |---|---|

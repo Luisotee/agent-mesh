@@ -108,16 +108,37 @@ func (d *Daemon) effortsMap(r store.Reader) map[string]map[string]string {
 	return out
 }
 
-// mappedEffort is the `models.efforts` entry for a model and job: the effort, or "skip".
+// effortJobAliases are the `models.efforts` job names that read as job, after job itself: the old
+// size names for a review, and `trivial` for a build.
+func effortJobAliases(job string) []string {
+	switch job {
+	case "review":
+		return []string{"review_small", "review_large", "review_risky"}
+	case "build":
+		return []string{"trivial"}
+	case "review_small", "review_large", "review_risky":
+		return []string{"review"}
+	case "trivial":
+		return []string{"build"}
+	}
+	return nil
+}
+
+// mappedEffort is the `models.efforts` entry for a model and job: the effort, or "skip". The old job
+// names read as the new ones (`review_small`, `review_large` and `review_risky` as `review`, and
+// `trivial` as `build`), so a pin written before the catalog still applies.
 func (d *Daemon) mappedEffort(r store.Reader, kind, model, job string) (string, bool) {
 	if job == "" || model == "" {
 		return "", false
 	}
 	m := d.effortsMap(r)
+	jobs := append([]string{job}, effortJobAliases(job)...)
 	for _, key := range effortKeyCandidates(kind, model) {
-		if jobs, ok := m[key]; ok {
-			if e, ok := jobs[job]; ok {
-				return e, true
+		if jm, ok := m[key]; ok {
+			for _, j := range jobs {
+				if e, ok := jm[j]; ok {
+					return e, true
+				}
 			}
 		}
 	}
