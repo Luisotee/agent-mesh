@@ -252,7 +252,9 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 			if !slices.Contains(AgentKinds, cli) {
 				return fmt.Errorf("chains: models[%q].routes names CLI %q: one of %s", key, cli, strings.Join(AgentKinds, ", "))
 			}
-			if strings.TrimSpace(rt.ID) == "" {
+			// A pin may patch one route field (say fit_delta) without re-naming the id the feed
+			// route already has, so only a strict catalog (the feed) must name every route's id.
+			if strict && strings.TrimSpace(rt.ID) == "" {
 				return fmt.Errorf("chains: models[%q].routes[%q] has no id", key, cli)
 			}
 			for kind, delta := range rt.FitDelta {
