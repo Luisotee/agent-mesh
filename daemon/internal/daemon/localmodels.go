@@ -44,7 +44,6 @@ type localRuntime struct {
 	mu    sync.Mutex
 	specs map[string]settings.CatalogLocal // OpenCode route id → its server
 	down  map[string]localDown             // route id → since when, and why, its server does not answer
-	known map[string]bool                  // route ids probed since the daemon started
 }
 
 type localDown struct {
@@ -218,17 +217,13 @@ func probeLocal(ctx context.Context, spec settings.CatalogLocal) string {
 }
 
 // noteLocalProbe acts on one probe: a server that stopped answering holds its model and the agents on it and tells
-// the user once; one that answers again (or answers at the first probe since start, when a hold may be left from
-// before) lifts the hold and, after an outage, says it is back.
+// the user once; one that answers lifts any hold on its model and, after an outage, says it is back.
 func (d *Daemon) noteLocalProbe(ctx context.Context, model string, spec settings.CatalogLocal, why string) {
 	d.rt.local.mu.Lock()
 	if d.rt.local.down == nil {
 		d.rt.local.down = map[string]localDown{}
-		d.rt.local.known = map[string]bool{}
 	}
 	prev, wasDown := d.rt.local.down[model]
-	first := !d.rt.local.known[model]
-	d.rt.local.known[model] = true
 	if why != "" {
 		since := d.now()
 		if wasDown {
@@ -240,9 +235,9 @@ func (d *Daemon) noteLocalProbe(ctx context.Context, model string, spec settings
 	}
 	d.rt.local.mu.Unlock()
 	if why == "" {
-		if wasDown || first {
-			d.clearLocalHolds(ctx, model)
-		}
+		// Any hold left lifts: from the outage, from before a restart, or from a turn that failed on a connection
+		// error while the probe still saw the server up (localFailHold), which would otherwise wait out its day.
+		d.clearLocalHolds(ctx, model)
 		if wasDown {
 			d.announceLocal(ctx, model, notice.Notify, "The local model "+model+" is back",
 				"Its server answers again at "+spec.Health()+": new work may pick it, and agents that waited for it go back to it.")
