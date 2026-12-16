@@ -964,8 +964,8 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	why = append(why, secWhy...)
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
-			if until, ok := d.peakUntil.Load(a.Id); ok {
-				why = append(why, "a round is queued until "+holdWhen(until.(time.Time), d.nowTime())+", when a peak window ends")
+			if until, ok := d.peakWait(a.Id); ok {
+				why = append(why, "a round is queued until "+holdWhen(until, d.nowTime())+", when a peak window ends")
 			} else {
 				why = append(why, "a round is queued, waiting for room")
 			}

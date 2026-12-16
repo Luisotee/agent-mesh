@@ -222,6 +222,10 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			skip(err.Error())
 			continue
 		}
+		if pk := d.peakOf(r, c.CLI, model); pk.ok() {
+			skip(model + " is in a peak window")
+			continue
+		}
 		// The pick takes a held or spent model when its whole chain is one: that falls to the next CLI here, on the
 		// account it was picked on.
 		d.warmUsage(ctx, r, c.CLI, account, agyResolveKey{model: model, effort: effort})

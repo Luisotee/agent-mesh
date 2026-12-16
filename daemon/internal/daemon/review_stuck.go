@@ -284,7 +284,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 			giveUp()
 			return
 		}
-		pick, _, _ = d.relaySlotPick(r, a.RunId, slot, inRound, a.Tier, a.Repo, d.freeModelsOff(r, a.Repo))
+		cands, _, _ := d.relayCandidates(r, a.RunId, slot, inRound, a.Tier, a.Repo, d.freeModelsOff(r, a.Repo))
+		if len(cands) > 0 && !d.peakOf(r, cands[0].Kind, cands[0].Model).ok() {
+			pick = cands[0]
+		}
 	} else if picks, _, err := d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, leanOf(d.modeFor(r, a.RunId, a.Repo)), inRound...); err == nil && len(picks) > 0 && !d.peakOf(r, picks[0].Kind, picks[0].Model).ok() {
 		pick = picks[0]
 	}

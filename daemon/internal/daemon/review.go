@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -879,7 +880,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		if err != nil {
 			return nil, nil, err
 		}
+		// Every earlier reviewer on a model in its peak window: the slots fill again, off peak where they can.
+		allPeak := !slices.ContainsFunc(earlier, func(ep reviewerPick) bool { return !d.peakOf(r, ep.Kind, ep.Model).ok() })
 		for _, ep := range earlier {
+			if allPeak {
+				break
+			}
 			k := ep.Kind
 			// A model a rule now refuses is not sent the new head (checkKept says the same for a reused
 			// reviewer in ask.go): the slots fill again without it below.

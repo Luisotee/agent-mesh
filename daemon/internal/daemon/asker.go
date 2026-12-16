@@ -90,12 +90,12 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			return "", "", "", false
 		}
 		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
-			if pk := d.peakOf(r, k, on.Model); pk.ok() {
-				peak = peak.sooner(pk)
-				continue
-			}
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				if pk := d.peakOf(r, k, on.Model); pk.ok() {
+					peak = peak.sooner(pk)
+					continue
+				}
 				return on.Model, eff2, on.Account, true
 			} else {
 				why = append(why, k+": "+lineOf(rerr.Error()))
@@ -129,6 +129,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	for _, k := range kinds {
 		if _, aerr := d.rt.adapters.Get(k); aerr != nil || !d.installed(k) {
 			lastWhy = append(lastWhy, k+": not installed")
+			continue
+		}
+		// Waiting out a peak window beats a CLI the user turned off for this job.
+		if peak.ok() && only == "" && len(pinKinds) == 0 && d.kindOffFor(r, k, askJob) {
 			continue
 		}
 		if d.cliLoggedOut(k) {
@@ -187,12 +191,12 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		var rerr error
 		for _, on := range cands {
-			if pk := d.peakOf(r, k, on.Model); pk.ok() {
-				peak = peak.sooner(pk)
-				continue
-			}
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model], mode)
 			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				if pk := d.peakOf(r, k, on.Model); pk.ok() {
+					peak = peak.sooner(pk)
+					continue
+				}
 				return k, on.Model, eff2, note2, on.Account, nil
 			}
 		}

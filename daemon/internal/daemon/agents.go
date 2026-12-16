@@ -1390,7 +1390,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			if m.Kind == "" {
 				leadStamp = chainPick.Stamp
 			}
-		} else if chainPick.Peak.ok() {
+		} else if chainPick.Peak.ok() && !d.spawnReplays(ctx, actor, m.Meta) {
 			return nil, d.peakError(chainPick.Peak)
 		} else if chainPick.Note != "" {
 			leadNote = chainPick.Note + "; no leads.chain entry was usable, so today's default pick runs"

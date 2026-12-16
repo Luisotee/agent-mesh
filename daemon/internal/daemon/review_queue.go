@@ -55,11 +55,21 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 	return out
 }
 
+// peakWait is when the peak window a queued ask waits for ends, false when it waits for none now.
+func (d *Daemon) peakWait(askID string) (time.Time, bool) {
+	v, ok := d.peakUntil.Load(askID)
+	if !ok {
+		return time.Time{}, false
+	}
+	until := v.(time.Time)
+	return until, d.nowTime().Before(until)
+}
+
 // queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
 func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
-	if until, ok := d.peakUntil.Load(a.Id); ok {
+	if until, ok := d.peakWait(a.Id); ok {
 		return fmt.Sprintf("queued: a reviewer's model is in a peak window until %s; the %s starts then, and its answers come as usual. Do not ask it again",
-			holdWhen(until.(time.Time), d.nowTime()), queuedWhat(a))
+			holdWhen(until, d.nowTime()), queuedWhat(a))
 	}
 	if a.RelayStep > 0 {
 		return fmt.Sprintf("queued: relay step %d of PR #%d waits for a reviewer that is held or at its limit; it starts when one frees, or you are told it did not, and its answers come as usual. Do not ask it again", a.RelayStep, a.PrNumber)
@@ -187,7 +197,19 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 			return
 		}
 		r := d.store.Read(ctx)
-		expired := d.now().Sub(a.CreatedAt.AsTime()) >= maxWait
+		// The wait for room counts from when the round could start: not the time a peak window held it, and not the
+		// time before a restart, which forgets the window and stops the caller until it is resumed.
+		since := a.CreatedAt.AsTime()
+		var peakEnd time.Time
+		if v, ok := d.peakUntil.Load(a.Id); ok {
+			peakEnd = v.(time.Time)
+		}
+		for _, t := range []time.Time{peakEnd, d.startedAt} {
+			if t.After(since) {
+				since = t
+			}
+		}
+		expired := d.now().Sub(since) >= maxWait
 		caller, err := r.GetAgent(a.CallerId)
 		if err != nil {
 			d.dropQueued(ctx, a, nil, "")
@@ -209,11 +231,8 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 				d.dropQueued(ctx, a, caller, "the PR is "+state)
 				continue
 			}
-			if until, ok := d.peakUntil.Load(a.Id); ok {
-				if d.nowTime().Before(until.(time.Time)) {
-					continue // it holds no round behind it
-				}
-				d.peakUntil.Delete(a.Id)
+			if d.nowTime().Before(peakEnd) {
+				continue // it holds no round behind it
 			}
 			if !expired && !d.roomFor(r, "a review round", nil) {
 				return

@@ -892,7 +892,8 @@ func (d *Daemon) limitPass(ctx context.Context) {
 }
 
 // peakPass moves an idle agent or chain lead off a model whose peak window opened while it ran on it, under
-// `limits.auto` `switch`: to the next usable entry of its chain, in the same conversation. Nothing moves back when
+// `limits.auto` `switch`: to the next usable entry of its chain, an agent in the same conversation, a chain lead as at
+// a usage limit (`switchLead`). Nothing moves back when
 // the window ends. An agent that took the model inside the window (named there) stays, as does one with no other
 // entry (retried on the next pass) or with a background command a reopen would kill.
 func (d *Daemon) peakPass(ctx context.Context, auto string) {
@@ -906,15 +907,15 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 	}
 	for _, a := range agents {
 		root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
-		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || a.SessionId == "" ||
-			root && (a.Plain || leadEntryOf(a) == "") {
+		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil ||
+			root && (a.Plain || leadEntryOf(a) == "") || !root && a.SessionId == "" {
 			continue
 		}
 		active, start, end := d.peakState(r, a.Kind, a.Model, d.nowTime())
 		if !active {
 			continue
 		}
-		if kept, ok := d.peakKept.Load(a.Id); ok && kept == start {
+		if until, ok := d.peakSkip.Load(a.Id); ok && d.nowTime().Before(until.(time.Time)) {
 			continue
 		}
 		hist, err := modelHistory(ctx, r, a)
@@ -922,9 +923,10 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 			continue
 		}
 		if n := len(hist); n > 0 && !hist[n-1].Time.AsTime().Before(start) {
-			d.peakKept.Store(a.Id, start)
+			d.peakSkip.Store(a.Id, end)
 			continue
 		}
+		d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute)) // one that can't move now is tried again, not on every pass
 		if d.backgroundWork(ctx, a) {
 			continue
 		}
@@ -1297,6 +1299,9 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
 			return pickOn{}, nil, nil
 		}
+		if d.peakOf(r, a.Kind, model).ok() {
+			i = -1 // a computed chain ranks a model in its peak window last: every other entry is a candidate
+		}
 		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
@@ -1336,6 +1341,9 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
 		}
 		return pickOn{}, nil, nil
+	}
+	if d.peakOf(r, a.Kind, model).ok() {
+		i = -1 // as above
 	}
 	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
 }

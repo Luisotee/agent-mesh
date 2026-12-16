@@ -832,7 +832,7 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 	// from now, as for a slot missed while the daemon was busy. A restart forgets the memory and logs once again.
 	if event == nil {
 		t := s.GetTarget()
-		if t.GetCli() == "" && t.GetModel() == "" {
+		if t.GetModel() == "" {
 			r := d.store.Read(ctx)
 			key := s.Id + "|" + fireKey
 			if v, ok := d.schedDeferred.Load(key); ok {
@@ -843,14 +843,15 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 				d.log.Info("schedule peak deferral ended: firing the waited slot late", "schedule", s.Id, "trigger", trigger)
 			} else {
 				var peak peakChoice
-				if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
-					peak = d.leadChoice(ctx, r, "", t.Repo, "", "", nil).Peak
+				// The pick the spawn will make: the lead chain for a run that names no tier, else the catalog's.
+				if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN && t.Tier == "" {
+					peak = d.leadChoice(ctx, r, "", t.Repo, t.GetCli(), "", nil).Peak
 				} else {
 					job := routing.Job{Kind: routing.Build, Level: routing.Mid}
 					if t.Tier != "" {
 						job.Level = levelOfTier(t.Tier)
 					}
-					if cand, ok := d.routeFor(ctx, r, job, "", t.Repo); ok {
+					if cand, ok := d.routeFor(ctx, r, job, t.GetCli(), t.Repo); ok {
 						peak = d.peakOf(r, cand.CLI, cand.ID)
 					}
 				}
