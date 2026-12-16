@@ -35,8 +35,7 @@ func localArgs(env map[string]string, model string) ([]string, string) {
 	} else {
 		model = strings.TrimPrefix(model, "local/")
 	}
-	// TOML inline table: a JSON string is a valid TOML basic string, so the URL is quoted safely.
-	args := []string{"-c", "model_providers.local={ name = \"Local\", base_url = " + jsonString(l.BaseURL) +
+	args := []string{"-c", "model_providers.local={ name = \"Local\", base_url = " + tomlString(l.BaseURL) +
 		", wire_api = \"responses\", requires_openai_auth = false }", "-c", "model_provider=\"local\""}
 	if l.Context > 0 {
 		args = append(args, "-c", "model_context_window="+strconv.Itoa(l.Context))
