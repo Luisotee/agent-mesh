@@ -170,6 +170,11 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if err := d.accountEnv(ctx, a, launchEnv); err != nil {
 		return nil, err
 	}
+	// An added OpenCode account loads a plugin of the share even here (`addAccountProvider`); the path is taken off the
+	// answer below, so it doesn't reach the user's shell.
+	if a.Kind == opencode.Kind && a.Account != "" {
+		launchEnv["AGENT_MESH_SHARE"] = d.rt.cfg.Share
+	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId:         a.Id,
 		AgentName:       a.Name,
@@ -188,6 +193,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if err != nil {
 		return nil, failedPrecondition("planning open for %s: %v", a.Name, err)
 	}
+	delete(plan.Msg.Env, "AGENT_MESH_SHARE")
 	// The TUI's own child reads the agent's database too: the mesh's when its conversation is there, nothing when it is
 	// in the user's (OpenCode's default, so the key is left out). A conversation's own row decides, as at a launch, so
 	// this holds even for an agent whose folder was trimmed (no marker, no record left). The base env carries no key,
