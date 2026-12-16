@@ -133,8 +133,9 @@ service MeshService {
     };
   }
   // Approve an agent's plan: store the answer and move it to its execution tier (or model) by reopening its own
-  // conversation without the planning deny list. Only its parent or a device, and only when its newest report
-  // since its last task or answer is a plan.
+  // conversation without the planning deny list. Naming no kind or model, the build ranking picks the CLI, and
+  // another CLI than the planner's takes the plan as `kind` does. Only its parent or a device, and only when its
+  // newest report since its last task or answer is a plan.
   rpc ApproveAgent(ApproveAgentRequest) returns (ApproveAgentResponse) {
     option (action) = {
       actors: [
@@ -3853,7 +3854,8 @@ message ApproveAgentRequest {
   string reviews = 9;
   // Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
   // kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
-  // answers the executor's questions. Empty: approve the planner itself.
+  // answers the executor's questions. Its own kind: approve the planner itself. Empty, with no model, profile or
+  // `keep_model` either: the build ranking picks the CLI, and another than the planner's is handed to in the same way.
   string kind = 10;
   // The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
   // and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
@@ -3874,8 +3876,12 @@ message ApproveAgentResponse {
   Message message = 2;
   // The reopen this asked for; unset when nothing changed (the same model and effort, no deny list).
   Reopen reopen = 3;
-  // The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+  // The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+  // an approval of the planner itself.
   Agent executor = 4;
+  // When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+  // (or why the planner's CLI was kept). Empty when the caller named them.
+  string note = 5;
 }
 
 message SwitchAgentRequest {

@@ -1499,6 +1499,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			freeRepo, freeOff = t, d.freeModelsOff(r, t)
 		}
 	}
+	if kind == opencode.Kind && freeOff == "" && ctx.Value(paidOnlyCtxKey{}) != nil {
+		freeOff = privateHolderListed
+	}
 	// The account it is bound to: one of the CLI's added accounts, named and pinned there (never walked off at a
 	// limit), else the one the pick lands on. Naming `default` (the user's own login) is no pin: the pick may still
 	// move it past at a limit.

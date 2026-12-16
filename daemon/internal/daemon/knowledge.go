@@ -355,11 +355,20 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	// and secrets) still keeps off free models, as does one told of private guidance while training is
 	// unanswered or avoided. `accept_all` lifts the store hold too: the user accepted that a free model may be
 	// told of the store, so it may also move onto one.
-	if a.Kind == opencode.Kind && !d.trainingAcceptAll(r) && (d.readStore(r, a) || (d.wasToldInConversation(r, a) && !d.trainingAccept(r))) {
+	if a.Kind == opencode.Kind && d.holdsPrivate(r, a) {
 		return privateHolderListed
 	}
 	return ""
 }
+
+// holdsPrivate reports whether what an agent's conversation holds keeps it, and a plan it wrote, off free models.
+func (d *Daemon) holdsPrivate(r store.Reader, a *v1.Agent) bool {
+	return !d.trainingAcceptAll(r) && (d.readStore(r, a) || (d.wasToldInConversation(r, a) && !d.trainingAccept(r)))
+}
+
+// paidOnlyCtxKey marks the spawn of an executor the daemon picked for a planner that holdsPrivate: it takes no free
+// model, as nobody chose to send that plan to one.
+type paidOnlyCtxKey struct{}
 
 // freeCause words why an agent may not run on a free model, for the refusals of freemodels.go: the repo listing, or
 // the knowledge it read.

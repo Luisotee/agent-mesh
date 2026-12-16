@@ -151,7 +151,8 @@ public interface ApproveAgentRequestOrBuilder extends
    * <pre>
    * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
    * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
-   * answers the executor's questions. Empty: approve the planner itself.
+   * answers the executor's questions. Its own kind: approve the planner itself. Empty, with no model, profile or
+   * `keep_model` either: the build ranking picks the CLI, and another than the planner's is handed to in the same way.
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>
@@ -162,7 +163,8 @@ public interface ApproveAgentRequestOrBuilder extends
    * <pre>
    * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
    * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
-   * answers the executor's questions. Empty: approve the planner itself.
+   * answers the executor's questions. Its own kind: approve the planner itself. Empty, with no model, profile or
+   * `keep_model` either: the build ranking picks the CLI, and another than the planner's is handed to in the same way.
    * </pre>
    *
    * <code>string kind = 10 [json_name = "kind"];</code>

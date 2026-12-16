@@ -809,7 +809,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	actor := auth.ActorFrom(ctx)
 	// `--security` at approve is a root's or the user's extra force on top of the diff class,
 	// stored on the worker when securityForcedBy(actor); a worker's own marking is ignored below
-	// (recorded as a decision, since this answer has no note field); neither is refused.
+	// (recorded as a decision on the run); neither is refused.
 	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
@@ -838,6 +838,35 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if a.Kind != m.Kind {
 			return d.handOver(ctx, actor, a, m)
+		}
+	}
+	// Nothing named: the build ranking says where the plan is executed, which may be another CLI.
+	picked := ""
+	if m.Kind == "" && m.Model == "" && m.Profile == "" && !m.KeepModel {
+		r := d.store.Read(ctx)
+		if a, err := d.FindAgent(r, actor, m.Agent); err == nil && mayMove(actor, a, "approve") == nil {
+			// A plan already handed over is not built twice by an approval that names nothing.
+			if a.ExecutorId != "" && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+				if ex, err := r.GetAgent(a.ExecutorId); err == nil && !stopped(ex) {
+					return nil, failedPrecondition("%s already handed its plan to %s, which is still running: let it finish or retire it, or approve %s itself with --keep-model",
+						a.Name, ex.Name, a.Name)
+				}
+			}
+			kind, tier, why := d.execPick(ctx, a, m)
+			picked = why
+			if kind != "" && kind != a.Kind {
+				m.Kind, m.Tier = kind, tier
+				if d.holdsPrivate(d.store.Read(ctx), a) {
+					ctx = context.WithValue(ctx, paidOnlyCtxKey{}, true)
+				}
+				res, err := d.handOver(ctx, actor, a, m)
+				if err != nil {
+					return nil, err
+				}
+				e := res.Msg.Executor
+				res.Msg.Note = executesNote(e.Kind, e.Model, e.Effort, why)
+				return res, nil
+			}
 		}
 	}
 	{
@@ -1010,12 +1039,15 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if m.Security && securityForcedBy(actor) {
 			a.Security = true
 		} else if m.Security {
-			// No note field on this answer: the ignore is recorded as a decision on the run.
+			// The ignore is recorded as a decision on the run.
 			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{Decision: &v1.RunDecision{By: tx.Actor, Text: "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at approve"}}}}); err != nil {
 				return err
 			}
 		}
 		out.Agent = a
+		if picked != "" && executes {
+			out.Note = executesNote(a.Kind, model, effort, picked)
+		}
 		return tx.PutAgent(a)
 	})
 	if err != nil {
