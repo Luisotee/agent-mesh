@@ -141,37 +141,39 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedMeshServiceHandler
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
-	crossRun    rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
-	kwrites     rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
-	leaseHolds  leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
-	progress    claude.ProgressCache // the todo bars' session files (progress.go)
-	agyCreds    agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)
-	acctMu      sync.Mutex           // accountAuth: the cached login readings
-	acctAuth    map[string]accountAuthEntry
-	cfg         Config
-	paths       Paths
-	log         *slog.Logger
-	now         func() time.Time
-	lock        *fsutil.Lock
-	store       *store.Store
-	bus         *events.Bus
-	push        *pusher
-	reg         *registry.Registry
-	schema      *settings.Schema
-	daemonID    string
-	hostName    string
-	instanceID  string
-	startedAt   time.Time
-	tlsCfg      *tls.Config
-	certFP      string
-	relay       *relay.Connector
-	learnMu     sync.Mutex       // learnHostRelay: one rewrite of a host link's relay at a time
-	relayOld    *relay.Connector // the relay being moved away from (Config.Relay.OldURL), or nil
-	mux         *http.ServeMux
-	stopping    chan struct{}
-	stopOnce    sync.Once
-	handlerOnce sync.Once
-	info        Info
+	crossRun        rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
+	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
+	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
+	progress        claude.ProgressCache // the todo bars' session files (progress.go)
+	agyCreds        agyCredStore         // adopted agy sessions' live credentials, in memory only (adopt_agy.go)
+	acctMu          sync.Mutex           // accountAuth: the cached login readings
+	acctAuth        map[string]accountAuthEntry
+	transcribeMu    sync.Mutex // transcribeBench: the recording/speech targets at a limit
+	transcribeBench map[string]time.Time
+	cfg             Config
+	paths           Paths
+	log             *slog.Logger
+	now             func() time.Time
+	lock            *fsutil.Lock
+	store           *store.Store
+	bus             *events.Bus
+	push            *pusher
+	reg             *registry.Registry
+	schema          *settings.Schema
+	daemonID        string
+	hostName        string
+	instanceID      string
+	startedAt       time.Time
+	tlsCfg          *tls.Config
+	certFP          string
+	relay           *relay.Connector
+	learnMu         sync.Mutex       // learnHostRelay: one rewrite of a host link's relay at a time
+	relayOld        *relay.Connector // the relay being moved away from (Config.Relay.OldURL), or nil
+	mux             *http.ServeMux
+	stopping        chan struct{}
+	stopOnce        sync.Once
+	handlerOnce     sync.Once
+	info            Info
 	// web is the web client's files (nil: none); webPort the port its listener has, 0 until it listens.
 	web     fs.FS
 	webPort atomic.Int32

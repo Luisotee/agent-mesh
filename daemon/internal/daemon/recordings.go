@@ -565,7 +565,7 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 	path := filepath.Join(d.recordingDir(id), seg.Audio)
 	data, err := os.ReadFile(path)
 	var res *spoken
-	opts := transcribeOpts{}
+	opts := transcribeOpts{waitMax: transcribeRecordWait}
 	if seg.Track != int32(v1.RecordingTrack_RECORDING_TRACK_MIC) {
 		// The other side of a call (or a mixed track) may be several people: ask for them apart, with a clip of each
 		// speaker heard so far so a label stays the same from one segment to the next.
@@ -581,6 +581,11 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 		for try := 1; try <= recordingRetries; try++ {
 			res, err = d.transcribe(ctx, seg.Name, data, opts)
 			if err == nil || ctx.Err() != nil {
+				break
+			}
+			var limited *limitedByService
+			if errors.As(err, &limited) {
+				// Every service was at a limit and the wait budget was spent: retrying now would only hit it again.
 				break
 			}
 			var ce *connect.Error
