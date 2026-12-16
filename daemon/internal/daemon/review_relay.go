@@ -62,6 +62,9 @@ type relayJob struct {
 	alts  []reviewerPick
 	skips []string // why the entries that could not even be picked were passed by, named in a failure
 	notes []string // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
+	// req and body are the step as the caller asked it, for a step that is queued to run again (a peak window).
+	req  *v1.AskRequest
+	body string
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -155,9 +158,15 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	n := len(done)
-	// The daemon classes this head from its diff (reviewclass): a security-classed PR gets its security
-	// review before relay step 1, below, and takes the security relay slot.
+	// The class in force at this head (an agent's record over the diff's hints): a security-classed PR gets its
+	// security review before relay step 1, below, and takes the security relay slot.
 	class := d.classifyPR(ctx, r, top, pr)
+	if err := d.proposalFirst(r, actor, pr, class); err != nil {
+		return nil, err
+	}
+	if err := d.checkRelayRisk(r, actor, m.Risk, class); err != nil {
+		return nil, err
+	}
 	if n == 0 && class.Failed {
 		// Fail closed: without a class the security gate before step 1 cannot be decided, so the
 		// relay does not start on a guessed standard.
@@ -169,9 +178,12 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		// code its findings already fixed.
 		self := d.selfWorker(r, actor)
 		if self == nil {
-			self = prAuthorAgent(ctx, r, top, pr.HeadRef) // a root starting the relay: the author's force and diff class still gate it
+			self = d.prAuthor(ctx, r, top, pr.URL, pr.HeadRef) // a root starting the relay: the author's force and class still gate it
 		}
-		if self != nil && d.securityRequired(r, self, nil, class, true) && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
+		// With no worker author, the class in force alone gates it in a repo the security review is on for.
+		need := self != nil && d.securityRequired(r, self, nil, class, true) ||
+			self == nil && !class.Failed && class.Has(reviewclass.Security) && d.securityEnabled(r, top)
+		if need && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
 			if all, err := r.PRAsks(pr.URL); err == nil {
 				_, sec := securitySplit(all)
 				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
@@ -203,7 +215,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			"no commits since relay step %d reviewed %s: the author pushes the fixes for its findings first (when nothing is worth fixing, the relay is over)",
 			n, short(pr.Head)))
 	}
-	job := &relayJob{step: n + 1}
+	job := &relayJob{step: n + 1, req: m, body: body}
 	if n > 0 {
 		job.of = done[0].Id
 	}
@@ -234,7 +246,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			}
 		}
 	}
-	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef, class)
+	relayKey := d.relaySetting(ctx, r, actor, top, pr, class)
 	slot, err := d.relaySlot(r, relayKey, job.step, top)
 	if err != nil {
 		return nil, err
@@ -340,14 +352,16 @@ func answeringPick(a *v1.Ask) reviewerPick {
 // relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when the daemon
 // classed the head's diff security (reviewclass) or a root/user forced a security review on its author
 // (`--security` at spawn/approve, stored on the worker), and its author's repo is not in
-// `review.security.skip`, else `review.relay`. The author is found as reviewAuthor finds it: the worker
-// whose branch the PR is from, else the caller when it is a worker.
-func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string, class reviewclass.Result) string {
-	a := prAuthorAgent(ctx, r, top, headRef)
+// `review.security.skip`, else `review.relay`. The author is the worker whose branch the PR is from or
+// that records it (prAuthor), else the caller when it is a worker; with none, a security class in force in a
+// repo the security review is on for still takes the security setting.
+func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top string, pr *prInfo, class reviewclass.Result) string {
+	a := d.prAuthor(ctx, r, top, pr.URL, pr.HeadRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, a.Repo) {
+	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, a.Repo) ||
+		a == nil && !class.Failed && class.Has(reviewclass.Security) && d.securityEnabled(r, top) {
 		return "review.relay.security"
 	}
 	return "review.relay"
@@ -400,6 +414,8 @@ func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, fa
 		}
 		picks = append(picks, p)
 	}
+	// An entry in a peak window goes behind the others: the step waits only when nothing else can take it.
+	picks = offPeakFirst(d, r, picks, func(p reviewerPick) (string, string) { return p.Kind, p.Model })
 	return picks, notes, why
 }
 

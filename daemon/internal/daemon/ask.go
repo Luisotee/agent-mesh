@@ -125,11 +125,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
 	}
-	if m.Relay {
-		if err := d.checkRelayRisk(d.store.Read(ctx), actor, m.Risk); err != nil {
-			return nil, err
-		}
-	} else if err := checkReviewRiskValue(m.Risk); err != nil {
+	if err := checkReviewRiskValue(m.Risk); err != nil { // a relay's missing risk is checked once its PR's class is known (relayStep)
 		return nil, err
 	}
 	switch {
@@ -509,10 +505,15 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	r := d.store.Read(ctx)
-	// The daemon classes this head from its diff (reviewclass): the answer names the class and why, and a
-	// trivial PR is self-reviewed only — a worker asking an outside reviewer of one is refused (the root
-	// and the user may still ask). A forced `--security` pass (sec) is never refused for trivial.
+	// The class in force at this head (the worker's proposal or the lead's decision, the diff's hints beside it;
+	// the diff's class where the author has no lead): the answer names it and why, a worker with a lead
+	// proposes one before any review (proposalFirst), and a trivial PR is self-reviewed only — a worker
+	// asking an outside reviewer of one is refused (the root and the user may still ask). A forced
+	// `--security` pass (sec) is never refused for trivial.
 	class := d.classifyPR(ctx, r, top, pr)
+	if err := d.proposalFirst(r, actor, pr, class); err != nil {
+		return nil, err
+	}
 	if !sec && class.Class == reviewclass.Trivial && d.selfWorker(r, actor) != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
@@ -538,7 +539,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
 	spawnProfile := m.Profile
-	secNotes := []string{"classification: " + class.String()}
+	secNotes := []string{"class: " + class.String()}
 	var pickEffort string
 	if sec {
 		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
@@ -548,11 +549,14 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		// order (the computed catalog ranking when none is pinned), and no usable entry is a notice, never a hold.
 		if m.Kind == "" && m.Model == "" && (m.Tier == "" || d.selfWorker(r, actor) != nil) {
 			author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
-			pick, notes, ok := d.pickSecurityReviewer(ctx, r, actor.RunId, top, "", author)
+			pick, notes, ok := d.pickSecurityReviewer(ctx, r, actor.RunId, top, "", author, roundFamilies(r, pr.URL))
 			secNotes = append(secNotes, notes...)
 			if !ok {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 					"no usable security reviewer: %s (the PR's review line says so); go on with the PR's other reviews", strings.Join(notes, "; ")))
+			}
+			if pk := d.peakOf(r, pick.Kind, pick.Model); pk.ok() && !d.spawnReplays(ctx, actor, subMeta(m.Meta, "spawn")) {
+				return nil, d.peakError(pk)
 			}
 			kind = pick.Kind
 			if pick.pinned {
@@ -704,10 +708,13 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		return nil, err
 	}
 	r := d.store.Read(ctx)
-	// The daemon classes this head from its diff (reviewclass): named in the answer, and a trivial PR
-	// gets no outside round from its worker (a relay step is never trivial-refused: the author asked
-	// for a relay of a risky PR, and its class is whatever the diff says now).
+	// The class in force at this head (classifyPR): named in the answer, proposed first (proposalFirst),
+	// and a trivial PR gets no outside round from its worker (a relay step is never trivial-refused: the
+	// author asked for a relay of a risky PR).
 	class := d.classifyPR(ctx, r, top, pr)
+	if err := d.proposalFirst(r, actor, pr, class); err != nil {
+		return nil, err
+	}
 	if relay == nil && class.Class == reviewclass.Trivial && d.selfWorker(r, actor) != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
@@ -804,8 +811,20 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// A round (not a relay's step, whose caller expects a started one) is queued instead.
 	var waitNote string
 	queue := false
-	if _, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta)); errors.Is(err, store.ErrNotFound) {
-		if relay == nil {
+	// A round with a reviewer whose only model is in a peak window waits, whole, in the queue for the window to end.
+	peak := d.roundPeak(d.store.Read(ctx), m.Reviewers, picks, running, relay != nil)
+	stored, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta))
+	if peak.ok() && queuedRun(ctx) && err == nil && stored.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+		d.peakUntil.Store(stored.Id, peak.releaseAt)
+		return nil, errPeakWait
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		if peak.ok() {
+			if _, err := d.store.Read(ctx).GetAgent(actor.Id); !IsAgent(actor.Class) || err != nil {
+				return nil, d.peakError(peak)
+			}
+			queue = true
+		} else if relay == nil {
 			if queue, err = d.queueable(ctx, actor, running); err != nil {
 				return nil, err
 			}
@@ -832,11 +851,22 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	if queue {
+		if peak.ok() {
+			if relay != nil {
+				m, ask.Body = relay.req, relay.body // the step runs again as it was asked
+				ask.Deadline = timestamppb.New(peak.releaseAt)
+			}
+			if m.Meta.GetMutationId() == "" { // the queued note below is keyed by the ask's id
+				m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)}
+				ask.Id = askIDFor(actor, m.Meta)
+			}
+			d.peakUntil.Store(ask.Id, peak.releaseAt)
+		}
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
-			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, false)
+			return d.workerCeiling(r, actor, m.Meta, pr, top, ask.Size, relay != nil, false)
 		})
 	}
-	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"classification: " + class.String()}, notes...)}
+	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"class: " + class.String()}, notes...)}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	if waitNote != "" {
 		out.Notes = append(out.Notes, waitNote)
@@ -870,6 +900,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				}
 				alt := alts[0]
 				fallTaken = append(fallTaken, alt)
+				if d.peakOf(d.store.Read(ctx), alt.Kind, alt.Model).ok() {
+					continue
+				}
 				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d-%d", alt.Kind, i, attempt+1)))
 				if aa != nil {
 					return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the next ranked candidate took the slot)")
@@ -886,6 +919,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		// entry that can, and fails only when the whole slot is used up, naming each entry's reason.
 		reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
 		for n, alt := range relay.alts {
+			if d.peakOf(d.store.Read(ctx), alt.Kind, alt.Model).ok() {
+				continue
+			}
 			am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d", alt.Kind, n+1)))
 			if aa != nil {
 				return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the slot's next entry took the step)")

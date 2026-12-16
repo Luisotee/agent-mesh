@@ -283,7 +283,11 @@ func (d *Daemon) pickForJob(r store.Reader, a *v1.Agent, tier, model, named, fal
 func (d *Daemon) pickForJobOn(r store.Reader, a *v1.Agent, tier, model, named, fallback, what, job, pin string) (string, string, string, error) {
 	off := d.freeOffAgent(r, a)
 	mode, _ := d.modeFor(r, a.RunId, a.Repo)
-	return d.pickInJobOn(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job, pin, mode)
+	m, e, account, err := d.pickInJobOn(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job, pin, mode)
+	if pk := d.peakOf(r, a.Kind, m); err == nil && model == "" && pk.ok() {
+		return "", "", "", d.peakError(pk)
+	}
+	return m, e, account, err
 }
 
 // freeModelsNote words why OpenCode is out of a reviewer round for a repo.

@@ -218,6 +218,7 @@ type runtime struct {
 	nativeOff     map[string]time.Time     // terminal id → a frame written to its inbox socket wasn't taken: type until then
 	boxless       map[string]boxlessScreen // terminal id → what its input box read last, for the dialog wait (dialog.go)
 	deliverQueued map[string]bool          // agent id → a delivery is queued for it (deliverSoon)
+	stuckNoticed  map[string]time.Time     // agent id → the progress time its loop notice was sent for (stuckPass)
 	promptHeld    map[string]string        // agent id → why its next queued prompt wasn't typed at the last try (prompts.go)
 	promptTyped   map[string]time.Time     // agent id → when a queued prompt was typed and no activity has followed yet (prompts.go)
 	lastEsc       map[string]time.Time     // agent id → when InterruptAgent last sent it Esc (prompts.go)
@@ -259,7 +260,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
 		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
-		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
+		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
 }
 
 // view is an agent as shown: a working agent long silent reads as unknown.
@@ -604,7 +605,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
-		var pruned, retired, readersArchived, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
+		var pruned, retired, readersArchived, limited, stuckChecked, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
 		pruned = d.housekeepingStart(ctx)
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
@@ -614,7 +615,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, archivingReaders, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling atomic.Bool
+		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -683,6 +684,14 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.limitPass(ctx)
 					d.retireLimitedPass(ctx) // after it: an agent it can move is moved first
 					d.wakeLimitedPass(ctx)
+				})
+			}
+			if now := d.now(); now.Sub(stuckChecked) >= stuckEvery && stalling.CompareAndSwap(false, true) {
+				stuckChecked = now
+				// Off this loop: it reads transcripts and runs git, and a move takes the agent's lock.
+				d.goBG(func() {
+					defer stalling.Store(false)
+					d.stuckPass(ctx)
 				})
 			}
 			if now := d.now(); now.Sub(reserved) >= reserveEvery && alertRunning.CompareAndSwap(false, true) {
@@ -1391,6 +1400,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			if m.Kind == "" {
 				leadStamp = chainPick.Stamp
 			}
+		} else if chainPick.Peak.ok() && !d.spawnReplays(ctx, actor, m.Meta) {
+			return nil, d.peakError(chainPick.Peak)
 		} else if chainPick.Note != "" {
 			leadNote = chainPick.Note + "; no leads.chain entry was usable, so today's default pick runs"
 		}
@@ -1571,6 +1582,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			if !accountPinned {
 				account = pickedAcct
 			}
+		}
+	}
+	// A default pick lands on a peak model only when nothing else can run: it waits for the window to end.
+	if m.Model == "" {
+		if pk := d.peakOf(r, kind, model); pk.ok() {
+			return nil, d.peakError(pk)
 		}
 	}
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).

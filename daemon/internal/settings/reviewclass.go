@@ -6,8 +6,9 @@ import (
 )
 
 // The review-classification leaves (plan PR 4, design §6): the daemon classifies every PR head
-// from its diff — trivial, standard, risky, security (stacking) — and the leaves here are the
-// triggers. The feed carries the defaults (`review.class.*`); a repo adds its own triggers in
+// from its diff — trivial, routine, risky, security (stacking) — and the leaves here are the
+// triggers. The diff's class is a hint to the lead, who decides (`mesh pr-class`), and the class
+// itself only where the PR's author has no lead. The feed carries the defaults (`review.class.*`); a repo adds its own triggers in
 // `review.security.paths` / `review.risky.paths` and pins classes in `review.class.paths`.
 
 func classRule(glob, rx string) map[string]any {
@@ -74,7 +75,7 @@ func checkClassForces(v any) error {
 	if !ok {
 		return fmt.Errorf("review.class.paths must be a JSON list of {\"glob\": ..., \"class\": ...} objects")
 	}
-	classes := map[string]bool{"security": true, "risky": true, "standard": true, "trivial": true}
+	classes := map[string]bool{"security": true, "risky": true, "routine": true, "standard": true, "trivial": true}
 	for i, x := range list {
 		m, ok := x.(map[string]any)
 		if !ok {
@@ -86,7 +87,7 @@ func checkClassForces(v any) error {
 			return fmt.Errorf("review.class.paths[%d] names no glob", i)
 		}
 		if !classes[class] {
-			return fmt.Errorf("review.class.paths[%d] class %q: one of security, risky, standard, trivial", i, class)
+			return fmt.Errorf("review.class.paths[%d] class %q: one of security, risky, routine (or standard), trivial", i, class)
 		}
 	}
 	return nil
