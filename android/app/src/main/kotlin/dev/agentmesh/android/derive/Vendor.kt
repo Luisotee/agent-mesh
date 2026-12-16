@@ -7,13 +7,14 @@ package dev.agentmesh.android.derive
 enum class Vendor(val label: String) {
     Claude("Anthropic Claude"), Gemini("Google Gemini"), OpenAI("OpenAI"), OpenCode("OpenCode"), Copilot("GitHub Copilot"), Cursor("Cursor"),
     DeepSeek("DeepSeek"), Moonshot("Moonshot AI"), Zai("Z.ai"), Qwen("Alibaba Qwen"), MiniMax("MiniMax"), Xiaomi("Xiaomi"),
-    Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Other("Unknown vendor"),
+    Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Local("Local engine"), Other("Unknown vendor"),
 }
 
 private val KIND = mapOf("claude" to Vendor.Claude, "agy" to Vendor.Gemini, "opencode" to Vendor.OpenCode, "copilot" to Vendor.Copilot, "codex" to Vendor.OpenAI, "cursor" to Vendor.Cursor)
 
 fun vendorOfKind(kind: String): Vendor = KIND[kind.trim().lowercase()] ?: Vendor.Other
 
+private val LOCAL = Regex("^local/")
 private val DEEPSEEK = Regex("deepseek")
 private val CLAUDE = Regex("(^|[^a-z])(claude|opus|sonnet|haiku|fable)([^a-z]|$)")
 private val OPENAI = Regex("^(gpt|o\\d|codex|chatgpt)|[-/](gpt|codex)")
@@ -38,6 +39,8 @@ fun vendorOfModel(model: String): Vendor {
     val m = model.trim().lowercase()
     return when {
         m.isEmpty() -> Vendor.Other
+        // A local engine's model (`local/qwen4-35b-a3b`) first: it runs on the host, whoever made it.
+        LOCAL.containsMatchIn(m) -> Vendor.Local
         // DeepSeek first: its models are named `deepseek-v4-flash` and `-pro`, which other families also use.
         DEEPSEEK.containsMatchIn(m) -> Vendor.DeepSeek
         CLAUDE.containsMatchIn(m) -> Vendor.Claude
@@ -62,11 +65,13 @@ fun vendorOfModel(model: String): Vendor {
  * The vendor an agent's icon shows: the plan its usage is billed to, which today is its CLI's (`claude` and `agy` bill
  * Anthropic and Google, OpenCode and Copilot their plans). One exception: a Claude agent whose model is another
  * provider's is routed through OpenCode Go (ANTHROPIC_BASE_URL to opencode.ai), so it bills OpenCode; until the daemon
- * reports the pool, a known non-Claude model id is the only sign of it. A model the app does not know keeps the CLI's.
+ * reports the pool, a known non-Claude model id is the only sign of it. A local engine's model (`local/…`) bills nobody:
+ * it shows the local mark on any CLI. A model the app does not know keeps the CLI's.
  */
 fun vendorOf(kind: String, model: String = ""): Vendor {
     val byKind = vendorOfKind(kind)
     val byModel = vendorOfModel(model)
+    if (byModel == Vendor.Local) return Vendor.Local
     if (byKind == Vendor.Claude && byModel != Vendor.Claude && byModel != Vendor.Other) return Vendor.OpenCode
     return byKind
 }

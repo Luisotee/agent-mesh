@@ -47,6 +47,7 @@ import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.android.ui.settings.KnowledgeScreen
 import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.ui.settings.LoginScreen
+import dev.agentmesh.android.ui.settings.LocalEnginesScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.android.ui.settings.asBool
 
@@ -65,6 +66,7 @@ object Routes {
      * (its `--target`) the section to scroll to when no key is named. */
     const val HOST_SETTINGS = "host/{id}/settings?key={key}&group={group}"
     const val PLUGINS = "host/{id}/plugins"
+    const val LOCAL_ENGINES = "host/{id}/local"
     const val KNOWLEDGE = "host/{id}/knowledge"
     /** The host's accounts: each CLI's, in pick order (`AccountsScreen`). */
     const val ACCOUNTS = "host/{id}/accounts"
@@ -84,6 +86,7 @@ object Routes {
     fun hostSettings(id: String, key: String = "", group: String = "") =
         "host/$id/settings?key=${android.net.Uri.encode(key)}&group=${android.net.Uri.encode(group)}"
     fun plugins(id: String) = "host/$id/plugins"
+    fun localEngines(id: String) = "host/$id/local"
     fun knowledge(id: String) = "host/$id/knowledge"
     fun accounts(id: String) = "host/$id/accounts"
     fun login(id: String, login: String, url: String = "") = "host/$id/login/$login?url=${android.net.Uri.encode(url)}"
@@ -350,8 +353,9 @@ private fun Routed(
         composable(Routes.SETTINGS) { DeviceSettingsScreen(onBack = { nav.popBackStack() }, onHosts = { nav.navigate(Routes.HOSTS) }) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
-        composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onLocal = { nav.navigate(Routes.localEngines(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.LOCAL_ENGINES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LocalEnginesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.ACCOUNTS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> AccountsScreen(rt, onBack = { nav.popBackStack() }, onLogin = { id, url -> nav.navigate(Routes.login(rt.hostId, id, url)) }) } ?: Gone { nav.popBackStack() } }
         composable(Routes.LOGIN, arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })) { e ->

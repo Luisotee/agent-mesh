@@ -15,6 +15,8 @@ import { AppUpdate } from './app-update'
 import { BrowserNotify } from './browser-notify'
 import { AccountsPanel } from './accounts-panel'
 import { PluginsPanel } from './plugins-panel'
+import { LocalEnginesPanel } from './local-engines-panel'
+import { hostLocalEngines } from '@/local-engines'
 import { ShortcutField } from './shortcut-field'
 import { cleanPath, knownRepos, repoName, sameRepo } from '@/derive'
 import { cliChoices, cliUnavailable } from '@/cli'
@@ -29,6 +31,8 @@ const PLUGINS = 'Plugins'
 const KNOWLEDGE = 'Knowledge'
 /** The nav entry for the CLIs' accounts: also a screen of its own. */
 const ACCOUNTS = 'Accounts'
+/** The nav entry for the local model engines: also a screen of its own, on a host that reports them. */
+const LOCAL = 'Local engines'
 const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /**
@@ -64,7 +68,9 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
   const onPlugins = picked === PLUGINS && !listing
   const onKnowledge = picked === KNOWLEDGE && !listing
   const onAccounts = picked === ACCOUNTS && !listing
-  const onScreen = onPlugins || onKnowledge || onAccounts
+  const onLocal = picked === LOCAL && !listing
+  const onScreen = onPlugins || onKnowledge || onAccounts || onLocal
+  const screens = hostLocalEngines(daemon) ? [ACCOUNTS, LOCAL, PLUGINS, KNOWLEDGE] : [ACCOUNTS, PLUGINS, KNOWLEDGE]
   const shown = listing ? sections : current ? [current] : []
   const go = (group: string) => {
     setPicked(group)
@@ -103,7 +109,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
                 <span className="text-xs tabular-nums text-muted-foreground">{x.count}</span>
               </button>
             ))}
-            {[ACCOUNTS, PLUGINS, KNOWLEDGE].map((name) => (
+            {screens.map((name) => (
               <button
                 key={name}
                 type="button"
@@ -121,6 +127,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
           </nav>
           <div className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 pb-6">
             {onAccounts && <AccountsPanel key={host.info.id} host={host} />}
+            {onLocal && <LocalEnginesPanel key={host.info.id} host={host} />}
             {onPlugins && <PluginsPanel key={host.info.id} host={host} />}
             {onKnowledge && <KnowledgePanel key={host.info.id} host={host} />}
             {!onScreen && shown.map((x) => (

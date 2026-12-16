@@ -21,6 +21,7 @@ const COLOR: Record<Vendor, string> = {
   meituan: 'text-vendor-meituan',
   nvidia: 'text-vendor-nvidia',
   stepfun: 'text-vendor-stepfun',
+  local: 'text-vendor-local',
   other: 'text-muted-foreground',
 }
 

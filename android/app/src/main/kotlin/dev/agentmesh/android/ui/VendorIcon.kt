@@ -47,6 +47,7 @@ fun vendorColor(v: Vendor, c: VendorColors, quiet: Color): Color = when (v) {
     Vendor.Meituan -> c.meituan
     Vendor.Nvidia -> c.nvidia
     Vendor.Stepfun -> c.stepfun
+    Vendor.Local -> c.local
     Vendor.Other -> quiet
 }
 
@@ -55,6 +56,7 @@ private val MARK_KEY = mapOf(
     Vendor.DeepSeek to "deepseek", Vendor.Moonshot to "moonshot", Vendor.Zai to "zai", Vendor.Qwen to "qwen",
     Vendor.MiniMax to "minimax", Vendor.Xiaomi to "xiaomi", Vendor.Xai to "xai", Vendor.Tencent to "tencent",
     Vendor.Meituan to "meituan", Vendor.Nvidia to "nvidia", Vendor.Stepfun to "stepfun",
+    Vendor.Local to "local",
 )
 
 /** The flask of the desktop's lucide `flask-conical` (24x24, stroked), parsed once: material-icons-core has no science/flask icon. */

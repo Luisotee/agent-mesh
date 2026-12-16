@@ -57,6 +57,7 @@
   --color-vendor-meituan: var(--vendor-meituan);
   --color-vendor-nvidia: var(--vendor-nvidia);
   --color-vendor-stepfun: var(--vendor-stepfun);
+  --color-vendor-local: var(--vendor-local);
   --color-glow: var(--glow);
   /* A project's identity hue (src/hue.ts sets --hue on the element that carries it). */
   --color-identity: var(--hue, var(--primary));
