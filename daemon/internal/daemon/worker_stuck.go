@@ -197,7 +197,7 @@ pages:
 		es := res.Msg.Entries
 		if page == 0 && len(es) > 0 {
 			e := es[len(es)-1]
-			if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && (e.Time == nil || now.Sub(e.Time.AsTime()) < toolRunningMax) {
+			if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && e.Time != nil && now.Sub(e.Time.AsTime()) < toolRunningMax {
 				return loopRead{}, false
 			}
 		}
@@ -518,7 +518,6 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 		if err != nil || !d.stuckCandidate(cur) || cur.Model != a.Model {
 			return err
 		}
-		retired = true
 		// Its reviewers and askers go with it, but not a planner waiting on questions (retireWithHelpersTx): the
 		// successor has them too.
 		hs, err := helpersOf(tx.Reader, cur)
@@ -530,9 +529,11 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 				return err
 			}
 		}
+		retired = true
 		return nil
 	})
-	if err == nil && retired {
+	retired = retired && err == nil // a rolled-back write retired nothing
+	if retired {
 		if err = d.finishRetire(ctx, a.Id); err == nil {
 			head, err = commitWIP(ctx, a, fmt.Sprintf("WIP: %s stopped by meshd (looping on %s/%s)", a.Name, a.Kind, orDefaultModel(a.Model)))
 		}
