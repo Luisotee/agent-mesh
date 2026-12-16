@@ -94,6 +94,7 @@ type Candidate struct {
 	Rating                 Level
 	Effort, Raise          string
 	Free                   bool
+	Local                  bool // served by the host itself (`models.pins` `local`): free, private, no vendor pool
 	Pool                   PoolState
 	Prefer                 bool // family in models.prefer[kind]
 	Order                  int  // index in routing.order (most specific list), unlisted after listed
@@ -103,7 +104,7 @@ type Candidate struct {
 // Rank orders cands for job: the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
 // then the remaining candidates as fallbacks, each group stable-sorted by other-family, pool (surplus,
-// free-first free, normal, tight), the band preference, routing order, and prefer last. An unsuitable
+// local, free-first free, normal, tight), the band preference, routing order, and prefer last. An unsuitable
 // candidate ranks only when nothing better is on the host, and then with a note. Prefer sits last so
 // the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
@@ -166,7 +167,7 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 			// A higher-rated candidate stays in the band only from a surplus pool, or when it is a
 			// free model on a free-first kind (the free DeepSeek is the lookup default at every size).
 			if c.Rating == level || c.Rating == level+1 ||
-				(c.Rating > level+1 && (c.Pool == Surplus || (job.FreeFirst && c.Free))) {
+				(c.Rating > level+1 && (c.Pool == Surplus || c.Local || (job.FreeFirst && c.Free))) {
 				primary = append(primary, c)
 			}
 		}
@@ -237,15 +238,18 @@ func otherFamily(job Job, c Candidate) bool {
 	return job.AuthorFamily != "" && c.Family != "" && c.Family != job.AuthorFamily
 }
 
+// poolRank orders equal fits: a surplus pool first (paid quota lost at its reset), then a local model (free and
+// private, on any kind), then a free model on a free-first kind, then a normal pool, then a tight one.
 func poolRank(job Job, c Candidate) int {
-	switch c.Pool {
-	case Surplus:
+	switch {
+	case c.Pool == Surplus:
 		return 0
-	case Tight:
-		return 3
-	}
-	if job.FreeFirst && c.Free {
+	case c.Local:
 		return 1
+	case c.Pool == Tight:
+		return 4
+	case job.FreeFirst && c.Free:
+		return 2
 	}
-	return 2
+	return 3
 }

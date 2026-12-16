@@ -538,6 +538,13 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
 			continue
 		}
+		if d.isLocal(kind, m) {
+			// No account and no plan: its server answering, with a slot free, is all it needs (localmodels.go).
+			if d.localUnavailable(r, m, "") == "" {
+				return pickOn{m, ""}
+			}
+			continue
+		}
 		if goModel(kind, m) {
 			// A Go entry draws the Go plan, not the agent kind's, and is stopped by the Go lockout and a canary
 			// hold, never by a hold on the Claude plan. A Claude worker also needs the key the daemon injects; an
@@ -754,6 +761,13 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 	}
 	for _, e := range rest {
 		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) {
+			continue
+		}
+		if d.isLocal(kind, e.model) {
+			// Never back onto the model it is leaving (the rest walk starts with that model's other accounts).
+			if (i < 0 || i >= len(chain) || e.model != chain[i]) && d.localUnavailable(r, e.model, "") == "" {
+				return pickOn{e.model, ""}
+			}
 			continue
 		}
 		if goModel(kind, e.model) {

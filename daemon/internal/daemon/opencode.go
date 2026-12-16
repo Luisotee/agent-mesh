@@ -261,7 +261,7 @@ func (d *Daemon) expandChain(kind string, chain []string) []string {
 			cands = free
 		}
 		for _, m := range cands {
-			if m == "" || seen[m] || (len(listed) > 0 && !listed[m]) {
+			if m == "" || seen[m] || (len(listed) > 0 && !listed[m] && !d.isLocal(opencode.Kind, m)) { // a local model's provider is the launch's
 				continue
 			}
 			seen[m] = true

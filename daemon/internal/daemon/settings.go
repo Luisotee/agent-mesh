@@ -292,6 +292,9 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
 		}
+		if l.Key == "models.pins" {
+			d.catalog(d.store.Read(ctx)) // the local models follow the pins at once (localmodels.go)
+		}
 		if changed && l.Feed {
 			d.tellMaintainerOfFeedChange(ctx, l.Key)
 		}
@@ -552,6 +555,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
 		}
+		if l.Key == "models.pins" {
+			d.catalog(d.store.Read(ctx)) // the local models follow the pins at once (localmodels.go)
+		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
 		d.removeKnowledgeCache()
@@ -588,6 +594,7 @@ var sensitiveLeadSettings = map[string]bool{
 	"preferences.file":             true, // the older preferences file, an import source for the guidance's `all` scope now
 	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go)
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
+	"models.pins":                  true, // a pin's `local` block makes a model trusted as private (localmodels.go)
 }
 
 // plainTrustedSettings an agent may change as the run's lead in the trusted tier (the gate below asks

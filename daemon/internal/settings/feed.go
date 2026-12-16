@@ -4,6 +4,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 )
@@ -104,6 +106,94 @@ type CatalogModel struct {
 	Fit    map[string]CatalogCell  `json:"fit,omitempty"`
 	Note   string                  `json:"note,omitempty"`
 	Routes map[string]CatalogRoute `json:"routes,omitempty"`
+	// Local marks a model this host serves itself (a llama.cpp or Basalt server on the machine or the LAN): a pin
+	// only, never the signed feed, so no other host sees it.
+	Local *CatalogLocal `json:"local,omitempty"`
+}
+
+// LocalProviderPrefix starts the OpenCode provider id of every local model's route (`local-<name>/<model>`): a
+// model id alone says it is local where no catalog is at hand (the cost sidebar), and a local route can never
+// borrow a vendor's provider.
+const LocalProviderPrefix = "local-"
+
+// CatalogLocal is how the daemon reaches a local model's OpenAI-compatible server: its base URL, the URL it asks
+// whether the model is loaded, the id the server knows the model by, the model's limits and inputs, the efforts it
+// takes, and how many agents may run on it at once (its server's parallel slots).
+type CatalogLocal struct {
+	BaseURL   string   `json:"base_url"`
+	HealthURL string   `json:"health_url,omitempty"`
+	ServedID  string   `json:"served_id,omitempty"`
+	Context   int      `json:"context,omitempty"`
+	Output    int      `json:"output,omitempty"`
+	Images    bool     `json:"images,omitempty"`
+	Efforts   []string `json:"efforts,omitempty"`
+	MaxAgents int      `json:"max_agents,omitempty"`
+}
+
+// Slots is how many agents may run on the model at once: max_agents, at least one.
+func (l CatalogLocal) Slots() int {
+	if l.MaxAgents < 1 {
+		return 1
+	}
+	return l.MaxAgents
+}
+
+// Health is the URL a probe reads: health_url, else the base URL's `/models`.
+func (l CatalogLocal) Health() string {
+	if l.HealthURL != "" {
+		return l.HealthURL
+	}
+	return strings.TrimRight(l.BaseURL, "/") + "/models"
+}
+
+// checkLocal validates a local model's server: an http(s) URL on a loopback or private address (the machine, its
+// LAN or the user's tailnet), so a model marked local, and trusted as private, never sends a prompt off them.
+func checkLocal(key string, m CatalogModel) error {
+	l := m.Local
+	route, ok := m.Routes["opencode"]
+	if !ok || !strings.HasPrefix(route.ID, LocalProviderPrefix) || !strings.Contains(route.ID, "/") {
+		return fmt.Errorf("models[%q].local needs an opencode route whose id is `%s<name>/<model>`", key, LocalProviderPrefix)
+	}
+	urls := []string{l.BaseURL}
+	if l.HealthURL != "" {
+		urls = append(urls, l.HealthURL)
+	}
+	for _, u := range urls {
+		if err := privateURL(u); err != nil {
+			return fmt.Errorf("models[%q].local: %w", key, err)
+		}
+	}
+	if l.Context < 0 || l.Output < 0 || l.MaxAgents < 0 || l.MaxAgents > 16 {
+		return fmt.Errorf("models[%q].local: context and output are token counts, max_agents 1 to 16", key)
+	}
+	for _, e := range l.Efforts {
+		if !slices.Contains([]string{"none", "low", "medium", "high", "xhigh", "max"}, e) {
+			return fmt.Errorf("models[%q].local.efforts names %q: none, low, medium, high, xhigh or max", key, e)
+		}
+	}
+	return nil
+}
+
+// privateURL refuses a URL that is not http(s) to a loopback, private (RFC 1918, ULA), link-local or CGNAT
+// (tailnet) address, or `localhost`. A host name other than localhost is refused: it could resolve anywhere.
+func privateURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%q is no http(s) URL", raw)
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return fmt.Errorf("%q names a host, not an address: give the server's IP (loopback, private or tailnet) so nothing leaves the machine or the LAN", raw)
+	}
+	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip) {
+		return nil
+	}
+	return fmt.Errorf("%q is a public address: a local model's server must be on the machine, the LAN or the tailnet", raw)
 }
 
 // PlanVariant is one subscription plan's difference from the maintainers' base: only keys of its own kind,
@@ -242,6 +332,15 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 				return fmt.Errorf("chains: models[%q].fit names kind %q: one of %s", key, kind, strings.Join(CatalogKinds, ", "))
 			}
 			if err := checkCatalogCell(key, kind, c, strict); err != nil {
+				return err
+			}
+		}
+		if m.Local != nil {
+			// A local model is this host's own: the signed feed, which every host follows, never names one.
+			if strict {
+				return fmt.Errorf("chains: models[%q] is marked local: only a host's `models.pins` may", key)
+			}
+			if err := checkLocal(key, m); err != nil {
 				return err
 			}
 		}

@@ -35,6 +35,12 @@ var catalogKindJobs = map[routing.Kind]string{
 // host's `models.pins`, cell by cell and route by route, so a feed update never wipes a pin and a pin
 // may add a model the catalog lacks.
 func (d *Daemon) catalog(r store.Reader) map[string]settings.CatalogModel {
+	out := d.mergedCatalog(r)
+	d.setLocalSpecs(localSpecsOf(out)) // the local models follow every read of the pins (localmodels.go)
+	return out
+}
+
+func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel {
 	base := d.appliedModels()
 	out := make(map[string]settings.CatalogModel, len(base))
 	for k, m := range base {
@@ -91,6 +97,11 @@ func (d *Daemon) catalog(r store.Reader) map[string]settings.CatalogModel {
 		}
 		if pin.Note != "" {
 			m.Note = pin.Note
+		}
+		if pin.Local != nil {
+			local := *pin.Local
+			local.Efforts = append([]string(nil), pin.Local.Efforts...)
+			m.Local = &local
 		}
 		if m.Fit == nil && len(pin.Fit) > 0 {
 			m.Fit = map[string]settings.CatalogCell{}
@@ -369,7 +380,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
 				continue
 			}
-			if d.freeOffFor(r, cli, repo) != "" {
+			if d.freeOffFor(r, cli, repo) != "" && !d.isLocal(cli, id) { // a local model keeps the code on the host
 				switch {
 				case d.planFree(cli, id):
 					note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
@@ -381,7 +392,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 					continue
 				}
 			}
-			if cli == "opencode" && ocKnown {
+			local := d.isLocal(cli, id)
+			if local {
+				// Not in OpenCode's listing (the launch adds its provider); its own limits are its server and slots.
+				if why := d.localUnavailable(r, id, ""); why != "" {
+					note(fmt.Sprintf("%s skipped: %s", name, why))
+					continue
+				}
+			} else if cli == "opencode" && ocKnown {
 				if _, in := ocCosts[id]; !in {
 					note(fmt.Sprintf("%s skipped: not in OpenCode's live model list", name))
 					continue
@@ -422,10 +440,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
 				continue
 			}
+			pool := routing.Normal
+			if !local {
+				pool = d.poolState(ctx, r, cli, id)
+			}
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family,
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: d.planFree(cli, id), Pool: d.poolState(ctx, r, cli, id),
+				Free: d.planFree(cli, id), Local: local, Pool: pool,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 			})
 		}

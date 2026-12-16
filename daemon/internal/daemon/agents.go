@@ -223,6 +223,7 @@ type runtime struct {
 	cpus          cpuTracker
 	usage         usageState       // usage cache / rate_limits (usage.go)
 	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
+	local         localRuntime     // the host's own model servers and which do not answer (localmodels.go)
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
@@ -593,6 +594,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
 	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
 	d.goBG(func() { d.defaultsFeedLoop(ctx) }) // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
+	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localmodels.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -877,6 +879,12 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 			}
 		}
 		prevID := s.SessionID
+		if tf := ev.GetTurnFailed(); tf != nil {
+			// A local model's server that did not answer is its limit: the agent moves like one at a usage limit.
+			if rl := d.localFailHold(a, tf.Error); rl != nil {
+				ev = &adapterv1.AgentEvent{Time: ev.Time, Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: rl}}
+			}
+		}
 		if bad := ev.GetDecodeError(); bad != nil {
 			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_HookDecodeFailed{
 				HookDecodeFailed: &v1.HookDecodeFailed{Error: bad.Error}}}); err != nil {
@@ -1988,6 +1996,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, a.Mcp, env)
 	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
 		return nil, false, fmt.Errorf("%s's hooks: %w", a.Name, err)
+	}
+	for k, v := range d.localLaunchEnv(a.Kind, a.Model) { // a local model's server, for the adapter alone
+		env[k] = v
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: extraArgs, AddedMcpServers: addedMCP, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
