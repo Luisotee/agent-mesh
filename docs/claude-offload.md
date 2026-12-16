@@ -1,6 +1,6 @@
 # Offloading work from Claude: findings and what to build
 
-Written 2026-11-29 from a planning session with the user, for a lead agent to implement. It builds on `docs/model-routing-research.md` (2026-11-28) and replaces its section 8 ("OpenCode Go, decided against"): the user has since subscribed to **OpenCode Go ($10/month, not Go Plus)**. Where the two disagree, this file wins.
+Written 2026-11-29 from a planning session with the user, for a lead agent to implement. It builds on the routing research of 2026-11-28 (now folded into [`model-routing.md`](model-routing.md)) and replaced that note's "OpenCode Go, decided against" section: the user has since subscribed to **OpenCode Go ($10/month, not Go Plus)**. Where the two disagree, this file wins.
 
 Section 9 lists what to build. Sections 1–8 are the evidence and the user's decisions behind it. Numbers marked **(V)** are vendor-reported; **(G)** came from two research reports by Gemini Neon (gemini.google, 2026-11-29) and were not re-checked one by one; everything else was measured on this host or checked in this session.
 
@@ -196,7 +196,7 @@ The trigger is the **pace** (will this pool run out before its reset?), never ra
 
 ## 8. Effort
 
-Section 4 of `docs/model-routing-research.md` still holds. Claude Code 2.1.332 sends `--effort` as `output_config.effort` (default `high`), and Go accepts low, medium, high, xhigh and max; the visible effect is only low versus medium and above. Run Go models at `high`, never `xhigh` (#68551).
+Claude Code 2.1.332 sends `--effort` as `output_config.effort` (default `high`), and Go accepts low, medium, high, xhigh and max; the visible effect is only low versus medium and above. Run Go models at `high`, never `xhigh` (#68551).
 
 ## 9. What to build
 
@@ -249,7 +249,7 @@ The experiment found the window behaviour changed between 2.1.177 and 2.1.332: t
 
 ### 9.8 Docs
 
-Update `docs/model-routing-research.md` (section 8, the routing table, the review defaults), `ORCHESTRATE.md` "Routing", the README and `docs/apps.md` to match, as the repo's rules require for defaults.
+Update [`model-routing.md`](model-routing.md) (the routing table and review defaults), `ORCHESTRATE.md` "Routing", the README and `docs/apps.md` to match, as the repo's rules require for defaults.
 
 ## 10. The experiment to run before 9.2's design is fixed
 
@@ -269,10 +269,6 @@ Arms 1 and 2 measure the harness; arms 2 and 3 measure the hand-over.
 
 ## 11. State on this host at the time of writing
 
-- **Uncommitted on `main`:**
-  - the cold hand-off rule deleted from `CLAUDE.md`;
-  - `daemon/CLAUDE.md`'s "Same conversation" line reworded;
-  - a "Cross-CLI execution" line added to `TODO.md`.
 - **Host settings set on 2026-11-29** (since superseded: empty slots fall back to the catalog ranking, so unset pins follow again):
   - `review.reviewers.small = [["opencode","agy"]]`;
   - `review.reviewers.large = [["opencode","agy"],["agy","opencode"]]`;
@@ -306,4 +302,4 @@ Arms 1 and 2 measure the harness; arms 2 and 3 measure the hand-over.
 - Kodus review benchmarks: https://kodus.io/open-source-llms-for-code-review/, https://kodus.io/en/best-llms-for-code-review/
 - WebDev Arena: https://arena.ai/leaderboard/code/webdev
 - Aider architect/editor: https://aider.chat/2024/09/26/architect.html, https://aider.chat/2025/01/24/r1-sonnet.html
-- The earlier research and its sources: `docs/model-routing-research.md`
+- The earlier research and its sources: [`model-routing.md`](model-routing.md)
