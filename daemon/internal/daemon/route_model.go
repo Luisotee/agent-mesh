@@ -247,7 +247,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if m.Kind != "" || m.Model != "" {
 			p.Basis, p.Reason = "named", "named by the caller"
 		}
-		p.Chain, _, _ = d.tierChain(r, p.Kind, tier)
+		// The chain the pick walked: ranked for the same job and mode band, so preview and spawn agree.
+		p.Chain, _, _, _ = d.tierChainForBand(r, p.Kind, tier, catKindOfJob(effJob, false), d.modeBand(r, mode))
 		return p, nil
 	}
 }
