@@ -1758,7 +1758,7 @@
           "rating": "strong"
         }
       },
-      "note": "Lead runs at medium (daily-driver effort); xhigh for strong plan/build work.",
+      "note": "Lead runs at medium (daily-driver effort); high for plan/build work, xhigh only as a retry after high fails.",
       "routes": {
         "agy": {
           "fit_delta": {
