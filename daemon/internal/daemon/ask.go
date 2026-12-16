@@ -480,7 +480,7 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 // reviewOne starts one fresh reviewer, at the PR's head. Its own `done` is the answer: no collecting, but the
 // ask is kept, so a later round knows which head was reviewed.
 func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, sec bool) (*connect.Response[v1.AskResponse], error) {
-	top, err := d.reviewTop(ctx, actor, m.Repo)
+	top, err := d.reviewTop(ctx, actor, m.Repo, m.Review)
 	if err != nil {
 		return nil, err
 	}
@@ -518,7 +518,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
 	}
-	if err := d.workerGuard(ctx, r, actor, pr, sec); err != nil { // a security review is no round: a relay's author may ask it
+	if err := d.workerGuard(ctx, r, actor, top, pr, sec); err != nil { // a security review is no round: a relay's author may ask it
 		return nil, err
 	}
 	if sec {
@@ -696,7 +696,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if m.Tier == "" {
 		return nil, invalid("give the tier the reviewers run on (--tier), or set `review.tier.<size>`")
 	}
-	top, err := d.reviewTop(ctx, actor, m.Repo)
+	top, err := d.reviewTop(ctx, actor, m.Repo, m.Review)
 	if err != nil {
 		return nil, err
 	}
@@ -719,7 +719,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"PR #%d is trivial (%s): self-review it and ask no outside round", pr.Number, class.String()))
 	}
-	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
+	if err := d.workerGuard(ctx, r, actor, top, pr, relay != nil); err != nil {
 		return nil, err
 	}
 	if err := d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false); err != nil {

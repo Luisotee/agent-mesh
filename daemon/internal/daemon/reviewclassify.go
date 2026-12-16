@@ -57,6 +57,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 	}
 	gctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
 	defer cancel()
+	askRepos := d.workerAskRepos(r, self)
 	out := map[string]reviewclass.Result{}
 	for _, u := range urls {
 		k := prKey(u)
@@ -68,12 +69,14 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				if res, ok := cachedReviewClass(p); ok {
 					// The diff classed at this head by an earlier pass (no GitHub read needed); the records
 					// are read fresh, since a lead may decide without the head moving.
-					out[k] = d.decideClass(r, d.prAuthor(ctx, r, self.Repo, p.Url, p.HeadRef), p.Url, res)
+					repo := d.reviewRepoOf(ctx, r, self, askRepos, p.Url)
+					out[k] = d.decideClass(r, d.prAuthor(ctx, r, repo, p.Url, p.HeadRef), p.Url, res)
 					continue
 				}
 			}
 		}
-		pr, err := d.resolvePR(gctx, self.Repo, u)
+		repo := d.reviewRepoOf(gctx, r, self, askRepos, u)
+		pr, err := d.resolvePR(gctx, repo, u)
 		if err != nil || pr == nil {
 			why := "could not classify"
 			if err != nil {
@@ -82,8 +85,8 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			out[k] = reviewclass.Result{Failed: true, Why: why}
 			continue
 		}
-		diff := d.diffClass(gctx, r, self.Repo, pr)
-		res := d.decideClass(r, d.prAuthor(ctx, r, self.Repo, pr.URL, pr.HeadRef), pr.URL, diff)
+		diff := d.diffClass(gctx, r, repo, pr)
+		res := d.decideClass(r, d.prAuthor(ctx, r, repo, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
 		if recorded[k] != nil {
@@ -153,7 +156,7 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 // own (movedBranchIsItsOwn). A PR a `done` merely named (a "report" row) proves nothing: a mention must not
 // make a worker the author, nor its root the PR's lead. nil when no worker's is.
 func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRef string) *v1.Agent {
-	if a := prAuthorAgent(ctx, r, repo, headRef); a != nil {
+	if a := d.prAuthorAgent(ctx, r, repo, headRef); a != nil {
 		return a
 	}
 	rows, _ := r.PRsByURL(url)
@@ -162,7 +165,7 @@ func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRe
 		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !sameDir(a.Repo, repo) {
 			continue
 		}
-		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, &prInfo{URL: url, HeadRef: headRef}) {
+		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, repo, &prInfo{URL: url, HeadRef: headRef}) {
 			return a
 		}
 	}
@@ -191,17 +194,33 @@ func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff 
 		return diff
 	}
 	lead := leadOf(r, author)
-	return reviewclass.Decide(diff, classRecords(rows, lead), lead != nil)
+	return reviewclass.Decide(diff, classRecords(rows, author, lead), lead != nil)
 }
 
-// classRecords turns a PR's stored class records into Decide's input: a `lead` record counts as one only
-// from the run of the author's lead now, else it is read as `root` (it may raise, not decide).
-func classRecords(rows []*v1.PullRequestClass, lead *v1.Agent) []reviewclass.Record {
+// classRecordRole is the role Decide reads a stored record as: an `author` record counts only from the PR's
+// author now, else it is not counted (""); a `lead` record counts as one only from the run of the author's
+// lead now, else it is read as `root` (it may raise, not decide).
+func classRecordRole(c *v1.PullRequestClass, author, lead *v1.Agent) string {
+	switch c.Role {
+	case "author":
+		if author == nil || c.ById != author.Id {
+			return ""
+		}
+	case "lead":
+		if lead == nil || c.RunId != lead.RunId {
+			return "root" // recorded as lead of an author the PR no longer has
+		}
+	}
+	return c.Role
+}
+
+// classRecords turns a PR's stored class records into Decide's input (see classRecordRole).
+func classRecords(rows []*v1.PullRequestClass, author, lead *v1.Agent) []reviewclass.Record {
 	recs := make([]reviewclass.Record, 0, len(rows))
 	for _, c := range rows {
-		role := c.Role
-		if role == "lead" && (lead == nil || c.RunId != lead.RunId) {
-			role = "root" // recorded as lead of an author the PR no longer has
+		role := classRecordRole(c, author, lead)
+		if role == "" {
+			continue
 		}
 		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: role, By: c.ByName})
 	}

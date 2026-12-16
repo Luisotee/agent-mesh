@@ -80,7 +80,7 @@ func (a reviewerAuthor) family() string {
 // the PR is: a worker is let ask rounds only on its own PR (`workerGuard`), including one from a branch of its run
 // it made a worktree for, which no agent's branch names.
 func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) reviewerAuthor {
-	a := prAuthorAgent(ctx, r, top, headRef)
+	a := d.prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}

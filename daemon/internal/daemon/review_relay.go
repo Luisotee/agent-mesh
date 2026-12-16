@@ -125,8 +125,11 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if _, ok := sizes[cm.Size]; !ok {
 		return nil, invalid("size %q: trivial, small or large", cm.Size)
 	}
-	top, err := d.repoTop(ctx, m.Repo)
+	top, err := d.reviewTop(ctx, actor, m.Repo, m.Review)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.workerRepoGuard(ctx, d.store.Read(ctx), actor, top, m.Review); err != nil {
 		return nil, err
 	}
 	pr, err := d.resolvePR(ctx, top, m.Review)
@@ -134,6 +137,9 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	r := d.store.Read(ctx)
+	if err := d.workerGuard(ctx, r, actor, top, pr, true); err != nil {
+		return nil, err
+	}
 	steps, err := d.relayStepsOf(r, actor.RunId, pr.URL)
 	if err != nil {
 		return nil, err
@@ -181,7 +187,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			self = d.prAuthor(ctx, r, top, pr.URL, pr.HeadRef) // a root starting the relay: the author's force and class still gate it
 		}
 		// With no worker author, the class in force alone gates it in a repo the security review is on for.
-		need := self != nil && d.securityRequired(r, self, nil, class, true) ||
+		need := self != nil && d.securityRequired(r, self, top, nil, class, true) ||
 			self == nil && !class.Failed && class.Has(reviewclass.Security) && d.securityEnabled(r, top)
 		if need && d.hasUsableSecurityReviewer(ctx, r, actor.RunId, top) { // with no usable reviewer on the host the security review is skipped (the outcome says so), never held
 			if all, err := r.PRAsks(pr.URL); err == nil {
@@ -351,7 +357,7 @@ func answeringPick(a *v1.Ask) reviewerPick {
 
 // relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when the daemon
 // classed the head's diff security (reviewclass) or a root/user forced a security review on its author
-// (`--security` at spawn/approve, stored on the worker), and its author's repo is not in
+// (`--security` at spawn/approve, stored on the worker), and the PR's repo is not in
 // `review.security.skip`, else `review.relay`. The author is the worker whose branch the PR is from or
 // that records it (prAuthor), else the caller when it is a worker; with none, a security class in force in a
 // repo the security review is on for still takes the security setting.
@@ -360,7 +366,7 @@ func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Act
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
-	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, a.Repo) ||
+	if a != nil && (a.Security || !class.Failed && class.Has(reviewclass.Security)) && d.securityEnabled(r, top) ||
 		a == nil && !class.Failed && class.Has(reviewclass.Security) && d.securityEnabled(r, top) {
 		return "review.relay.security"
 	}
