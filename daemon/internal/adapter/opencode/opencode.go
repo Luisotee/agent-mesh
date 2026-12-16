@@ -58,6 +58,9 @@ const (
 	DefaultLimitHold = 5 * time.Hour
 	// DefaultRateHold is how long an OpenCode model is held after a 429 rate limit.
 	DefaultRateHold = 10 * time.Minute
+	// DefaultDeniedHold is how long an account OpenCode refuses outright is held (AccountDenied): a refusal does not
+	// end by itself like a usage window, so it is retried once a day.
+	DefaultDeniedHold = 24 * time.Hour
 )
 
 // publishCommands matches the Claude adapter's publish deny list (`git push` and `gh` write subcommands).
@@ -2062,8 +2065,12 @@ func NamedReset(text string) (time.Duration, bool) {
 	return d, true
 }
 
-// ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, or
-// withdrawn model ("Upstream request failed: Model is unavailable").
+// AccountDenied reports whether an error says the provider refuses the login's workspace (403 `permission_error`
+// "Workspace access denied"): no model answers on that login until the user fixes it.
+func AccountDenied(msg string) bool { return strings.Contains(msg, "Workspace access denied") }
+
+// ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, refused
+// workspace (AccountDenied) or withdrawn model ("Upstream request failed: Model is unavailable").
 func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int) (LimitHit, bool) {
 	freeOrGo := strings.Contains(respBody, "FreeUsageLimitError") || strings.Contains(respBody, "GoUsageLimitError") ||
 		strings.Contains(errName, "go-limit") || strings.Contains(errName, "free-limit") // V2's names of the same errors
@@ -2071,7 +2078,8 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 	// A plain rate limit (`rate_limit_error`, "Rate limit exceeded") is a limit too: a model at its cap reports it
 	// with no usage error body and no 429 status, and its model must be held like any other limit's.
 	rate := rateLimitNameRE.MatchString(errName) || rateLimitMsgRE.MatchString(errMsg)
-	if !freeOrGo && !unavailable && !rate && statusCode != 429 {
+	denied := AccountDenied(errMsg)
+	if !freeOrGo && !unavailable && !rate && !denied && statusCode != 429 {
 		return LimitHit{}, false
 	}
 	text := firstLine(errMsg)
@@ -2085,9 +2093,11 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 			text = "limit reached"
 		}
 	}
-	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable
+	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable && !denied
 	hold := DefaultLimitHold
-	if isRate {
+	if denied {
+		hold = DefaultDeniedHold
+	} else if isRate {
 		hold = DefaultRateHold
 		// A rate limit that names its own end takes that end when it is longer ("reset in 3 days"), never a shorter
 		// one: an in-flight retry's delay ("retrying in 5s") is not the end of the limit.

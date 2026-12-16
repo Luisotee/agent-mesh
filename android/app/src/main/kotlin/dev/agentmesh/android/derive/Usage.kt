@@ -389,6 +389,7 @@ fun holdModel(h: HoldRow): String {
     val model = when (h.model) {
         "opencode-go/*" -> "every OpenCode Go model"
         "*" -> "every model"
+        "denied" -> "every model (access denied)"
         else -> h.model
     }
     return "${h.kind} $model"
