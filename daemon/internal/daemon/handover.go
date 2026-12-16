@@ -93,7 +93,9 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if extra := strings.TrimSpace(m.Body); extra != "" {
 		task += "\n\n" + extra
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, risk, m.Security || planner.Security, m.Ui)
+	exec, err := d.spawnSuccessor(ctx, planner, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: m.Kind, Tier: m.Tier,
+		Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task, Why: m.Why, Reviews: m.Reviews, Risk: risk,
+		Security: m.Security || planner.Security, Ui: m.Ui})
 	if err != nil {
 		return nil, err
 	}
@@ -336,35 +338,99 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 	return parentID
 }
 
-// spawnSuccessor starts the linked successor worker both hand-over paths spawn: a new worker in the predecessor's
-// run and repo, from base, with task as its first task. Which tier, model or effort it runs on is the spawn's own
-// pick when none is named.
-func (d *Daemon) spawnSuccessor(ctx context.Context, meta *v1.RequestMeta, pred *v1.Agent, slug, kind, tier, model, effort, base, task, why, reviews, risk string, security, ui bool) (*v1.Agent, error) {
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
-		Meta: meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_WORKER,
-		Kind: kind, Tier: tier, Model: model, Effort: effort, Base: base, Task: task, Why: why,
-		About: pred.About, Reviews: reviews, Risk: risk, Security: security, Ui: ui,
-	}))
+// spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
+// and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
+// when none is named.
+func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest) (*v1.Agent, error) {
+	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, orDefault(pred.About, req.About)
+	res, err := d.SpawnAgent(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, err
 	}
 	return res.Msg.Agent, nil
 }
 
-// lastTaskBody is the newest task body an agent was given: what a successor taking its work over starts from.
-func lastTaskBody(r store.Reader, a *v1.Agent) string {
-	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
-	if err != nil {
-		return ""
+// takeoverTask is a successor's first task: how it takes over (intro), what the predecessor was for, its plan and
+// its last task.
+func (d *Daemon) takeoverTask(r store.Reader, pred *v1.Agent, intro string) string {
+	task := intro
+	if pred.About != "" {
+		task += "\n\nWhat it was for: " + pred.About
 	}
-	body := ""
-	for _, m := range msgs {
-		if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
-			body = m.Body
+	plan := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pred.Name+".md")
+	if !fileExists(plan) && pred.PlannerId != "" {
+		// An executor's plan was written under its planner's name (handOver), not its own.
+		if pl, perr := r.GetAgent(pred.PlannerId); perr == nil {
+			if alt := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pl.Name+".md"); fileExists(alt) {
+				plan = alt
+			}
 		}
 	}
-	return body
+	if fileExists(plan) {
+		task += fmt.Sprintf("\n\nIts plan is in `%s`.", plan)
+	}
+	if body := lastTaskBody(r, pred); strings.TrimSpace(body) != "" {
+		task += "\n\nIts last task was:\n\n" + body
+	}
+	return task
 }
+
+// linkSuccessorTx links a successor to its predecessor and retires the predecessor. A predecessor that itself
+// executes a planner's plan hands that link on: its planner now points at the successor.
+func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) error {
+	p.ExecutorId = e.Id
+	e.PlannerId = p.Id
+	if e.ParentId == "" {
+		if parentID != "" {
+			e.ParentId = parentID
+		} else {
+			e.ParentId = p.ParentId
+		}
+	}
+	if err := tx.PutAgent(e); err != nil {
+		return err
+	}
+	changed, err := d.retireTx(tx, p, "switched to "+e.Name+" on "+e.Kind)
+	if err != nil {
+		return err
+	}
+	if !changed {
+		if err := tx.PutAgent(p); err != nil { // already stopped: retireTx put nothing, the link still lands
+			return err
+		}
+	}
+	if p.PlannerId != "" {
+		if pl, perr := tx.Reader.GetAgent(p.PlannerId); perr == nil {
+			e.PlannerId = pl.Id
+			pl.ExecutorId = e.Id
+			if err := tx.PutAgent(pl); err != nil {
+				return err
+			}
+			if err := tx.PutAgent(e); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// lastTask is the newest task an agent was given, or nil.
+func lastTask(r store.Reader, a *v1.Agent) *v1.Message {
+	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
+	if err != nil {
+		return nil
+	}
+	var task *v1.Message
+	for _, m := range msgs {
+		if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+			task = m
+		}
+	}
+	return task
+}
+
+// lastTaskBody is the newest task body an agent was given: what a successor taking its work over starts from.
+func lastTaskBody(r store.Reader, a *v1.Agent) string { return lastTask(r, a).GetBody() }
 
 // worktreeState is a worktree's uncommitted files (`git status --porcelain` lines) and its HEAD.
 func worktreeState(ctx context.Context, wt string) ([]string, string, error) {
@@ -435,28 +501,12 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 		return nil, err
 	}
 	parentID := executorParent(r, pred)
-	task := fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched mid-conversation to "+
-		"another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages stay readable in "+
-		"this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head)
-	if pred.About != "" {
-		task += "\n\nWhat it was for: " + pred.About
-	}
-	plan := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pred.Name+".md")
-	if !fileExists(plan) && pred.PlannerId != "" {
-		// An executor's plan was written under its planner's name (handOver), not its own.
-		if pl, perr := r.GetAgent(pred.PlannerId); perr == nil {
-			if alt := filepath.Join(d.paths.RunDir(pred.RunId), "plans", pl.Name+".md"); fileExists(alt) {
-				plan = alt
-			}
-		}
-	}
-	if fileExists(plan) {
-		task += fmt.Sprintf("\n\nIts plan is in `%s`.", plan)
-	}
-	if body := lastTaskBody(r, pred); strings.TrimSpace(body) != "" {
-		task += "\n\nIts last task was:\n\n" + body
-	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, pred, slug, target, m.Tier, m.Model, m.Effort, head, task, m.Why, pred.ReviewBy, pred.ReviewRisk, pred.Security, false)
+	task := d.takeoverTask(r, pred, fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched "+
+		"mid-conversation to another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages "+
+		"stay readable in this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head))
+	exec, err := d.spawnSuccessor(ctx, pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
+		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
+		Security: pred.Security})
 	if err != nil {
 		return nil, err
 	}
@@ -503,38 +553,8 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 				return failedPrecondition("%s committed while its successor was starting: not switched; switch it again so the successor starts from its new head", p.Name)
 			}
 		}
-		p.ExecutorId = e.Id
-		e.PlannerId = p.Id
-		if e.ParentId == "" {
-			if parentID != "" {
-				e.ParentId = parentID
-			} else {
-				e.ParentId = p.ParentId
-			}
-		}
-		if err := tx.PutAgent(e); err != nil {
+		if err := d.linkSuccessorTx(tx, p, e, parentID); err != nil {
 			return err
-		}
-		changed, err := d.retireTx(tx, p, "switched to "+e.Name+" on "+e.Kind)
-		if err != nil {
-			return err
-		}
-		if !changed {
-			if err := tx.PutAgent(p); err != nil { // already stopped: retireTx put nothing, the link still lands
-				return err
-			}
-		}
-		if p.PlannerId != "" {
-			if pl, perr := tx.Reader.GetAgent(p.PlannerId); perr == nil {
-				e.PlannerId = pl.Id
-				pl.ExecutorId = e.Id
-				if err := tx.PutAgent(pl); err != nil {
-					return err
-				}
-				if err := tx.PutAgent(e); err != nil {
-					return err
-				}
-			}
 		}
 		out.Agent = d.view(p)
 		out.Executor = d.view(e)
