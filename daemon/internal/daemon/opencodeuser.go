@@ -68,7 +68,10 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 func (d *Daemon) userOpenCodeProviders() map[string]any {
 	out := map[string]any{}
 	first := true
-	for _, v := range d.localViews() {
+	views := d.localViews()
+	// `provider.local` is a loopback engine when there is one: the user's own sessions on it stay on this machine.
+	sort.SliceStable(views, func(i, j int) bool { return views[i].spec.OnHost() && !views[j].spec.OnHost() })
+	for _, v := range views {
 		if v.off || len(v.models) == 0 {
 			continue
 		}
