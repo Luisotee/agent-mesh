@@ -185,13 +185,17 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 		d.log.Warn("reading the queued review rounds", "err", err)
 		return
 	}
-	if len(queued) == 0 {
-		return
-	}
 	maxWait, err := d.secondsSetting(ctx, "review.wait_room")
 	if err != nil {
 		return
 	}
+	// A window that ended `review.wait_room` ago no longer changes a round's wait below: forget it.
+	d.peakUntil.Range(func(id, until any) bool {
+		if d.nowTime().Sub(until.(time.Time)) >= maxWait {
+			d.peakUntil.Delete(id)
+		}
+		return true
+	})
 	for _, a := range queued {
 		if ctx.Err() != nil {
 			return

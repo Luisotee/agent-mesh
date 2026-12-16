@@ -905,6 +905,12 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 	if err != nil {
 		return
 	}
+	d.peakSkip.Range(func(id, until any) bool {
+		if !d.nowTime().Before(until.(time.Time)) {
+			d.peakSkip.Delete(id)
+		}
+		return true
+	})
 	for _, a := range agents {
 		root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
 		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil ||
@@ -915,7 +921,7 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 		if !active {
 			continue
 		}
-		if until, ok := d.peakSkip.Load(a.Id); ok && d.nowTime().Before(until.(time.Time)) {
+		if _, ok := d.peakSkip.Load(a.Id); ok { // the expired ones were dropped above
 			continue
 		}
 		hist, err := modelHistory(ctx, r, a)
@@ -926,15 +932,21 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 			d.peakSkip.Store(a.Id, end)
 			continue
 		}
-		d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute)) // one that can't move now is tried again, not on every pass
+		// What lasts (a background command, no other entry) is tried again later, not on every pass.
+		later := func() { d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute)) }
 		if d.backgroundWork(ctx, a) {
+			later()
 			continue
 		}
 		reason := a.Model + " is in a peak window until " + holdWhen(end, d.nowTime())
+		stuck := root // switchLead does not say whether it found an entry; a lead it moved is retired
 		if root {
 			err = d.switchLead(ctx, a, reason)
 		} else {
-			err = d.movePeak(ctx, a.Id, reason)
+			stuck, err = d.movePeak(ctx, a.Id, reason)
+		}
+		if stuck || err != nil {
+			later()
 		}
 		if err != nil && ctx.Err() == nil {
 			d.log.Warn("peak move", "agent", a.Name, "err", err)
@@ -943,14 +955,14 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 }
 
 // movePeak reopens one idle agent on the next off-peak entry of its chain, when it has one. No message is stored
-// for the agent: it would start a turn an idle agent does not need.
-func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) error {
+// for the agent: it would start a turn an idle agent does not need. stuck is a chain with nothing to move to.
+func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bool, err error) {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
 	var told *v1.Message
 	moved := false
-	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
 			return err
@@ -961,6 +973,7 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) error {
 		}
 		next, _, err := d.nextOnChain(tx.Reader, a, model, effort)
 		if err != nil || next.Model == "" {
+			stuck = err == nil
 			return err
 		}
 		mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
@@ -977,13 +990,13 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) error {
 		return tx.PutAgent(a)
 	})
 	if err != nil || !moved {
-		return err
+		return stuck, err
 	}
 	if told != nil && d.notify != nil {
 		d.notify(told.ToId)
 	}
 	d.deliverSoon(agentID)
-	return nil
+	return false, nil
 }
 
 // leadReservePass is the between-turns half of lead failover: an idle chain lead at its prompt whose

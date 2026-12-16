@@ -16,9 +16,9 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
-	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -822,6 +822,42 @@ func (d *Daemon) advanceSchedule(t *store.Tx, s *v1.Schedule, next time.Time) er
 	return t.PutSchedule(s)
 }
 
+// scheduledPeak is the peak window a fire's spawn would be refused for, zero when it would not be. It makes the
+// pick SpawnAgent will: the lead chain for a run that names no tier, else the tier's chain on the CLI it would use.
+func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.ScheduleTarget) peakChoice {
+	role := v1.AgentRole_AGENT_ROLE_WORKER
+	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
+		role = v1.AgentRole_AGENT_ROLE_ROOT
+		if t.Tier == "" {
+			return d.leadChoice(ctx, r, "", t.Repo, t.GetCli(), t.Effort, nil).Peak
+		}
+	}
+	if t.Tier == "" {
+		return peakChoice{} // a worker with no tier or model is refused whatever the hour
+	}
+	kind := t.GetCli()
+	if kind == "" {
+		var err error
+		if kind, err = d.defaultKindForJob(r, t.RunId, t.Repo, "", spawnJobOf(roleEnvName(role), t.Plan), t.Tier, t.ExecTier); err != nil {
+			return peakChoice{}
+		}
+	}
+	d.warmOpenCodeModels(ctx, kind)
+	var freeOff, freeRepo string
+	if kind == opencode.Kind {
+		if top, err := d.repoTop(ctx, t.Repo); err == nil {
+			freeRepo, freeOff = top, d.freeModelsOff(r, top)
+		}
+	}
+	mode, _ := d.modeFor(r, t.RunId, freeRepo)
+	model, _, _, _, err := d.pickInJobNote(r, freeRepo, freeOff, kind, t.Tier, "", t.Effort, "", "the scheduled agent", false,
+		effortJobOf(roleEnvName(role), t.Plan, t.Tier, false, ""), "", mode)
+	if err != nil {
+		return peakChoice{}
+	}
+	return d.peakOf(r, kind, model)
+}
+
 // fireSchedule claims a fire and starts what it says, recording the outcome. trigger is the history line; event is
 // set for an event fire.
 func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trigger string, next time.Time, event *v1.Event) {
@@ -842,19 +878,7 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 				d.schedDeferred.Delete(key)
 				d.log.Info("schedule peak deferral ended: firing the waited slot late", "schedule", s.Id, "trigger", trigger)
 			} else {
-				var peak peakChoice
-				// The pick the spawn will make: the lead chain for a run that names no tier, else the catalog's.
-				if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN && t.Tier == "" {
-					peak = d.leadChoice(ctx, r, "", t.Repo, t.GetCli(), "", nil).Peak
-				} else {
-					job := routing.Job{Kind: routing.Build, Level: routing.Mid}
-					if t.Tier != "" {
-						job.Level = levelOfTier(t.Tier)
-					}
-					if cand, ok := d.routeFor(ctx, r, job, t.GetCli(), t.Repo); ok {
-						peak = d.peakOf(r, cand.CLI, cand.ID)
-					}
-				}
+				peak := d.scheduledPeak(ctx, r, t)
 				if peak.ok() {
 					d.schedDeferred.Store(key, peak.kind+"/"+peak.model)
 					d.log.Info("schedule deferred: nothing but a model in a peak window can run it", "schedule", s.Id, "pick", peak.kind+"/"+peak.model)

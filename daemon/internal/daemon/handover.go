@@ -223,7 +223,7 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			continue
 		}
 		if pk := d.peakOf(r, c.CLI, model); pk.ok() {
-			skip(model + " is in a peak window")
+			skip(d.peakWhy(pk))
 			continue
 		}
 		// The pick takes a held or spent model when its whole chain is one: that falls to the next CLI here, on the

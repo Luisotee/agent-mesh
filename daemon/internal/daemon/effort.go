@@ -460,10 +460,14 @@ func offPeakFirst[T any](d *Daemon, r store.Reader, list []T, route func(T) (kin
 	return append(off, on...)
 }
 
+// peakWhy says a model is in a peak window, when it ends and how to run it anyway.
+func (d *Daemon) peakWhy(p peakChoice) string {
+	return fmt.Sprintf("%s is in a peak window until %s (pass --model %s to run it now)", p.model, holdWhen(p.releaseAt, d.nowTime()), p.model)
+}
+
 // peakError is the FailedPrecondition for a default pick whose only usable model is in a peak window.
 func (d *Daemon) peakError(p peakChoice) error {
-	return failedPrecondition("%s is in a peak window until %s and nothing else can run this: ask again then, or pass --model %s to run it now",
-		p.model, holdWhen(p.releaseAt, d.nowTime()), p.model)
+	return failedPrecondition("%s and nothing else can run this: ask again then", d.peakWhy(p))
 }
 
 var peakDayIdx = map[string]int{"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}

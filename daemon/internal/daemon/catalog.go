@@ -543,16 +543,6 @@ func levelOfTier(tier string) routing.Level {
 	}
 }
 
-// routeFor is the catalog pick for a job: the first ranked candidate (CLI, model, effort, pool),
-// narrowed to kindNarrow when set. False when no candidate is runnable on this host.
-func (d *Daemon) routeFor(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) (routing.Candidate, bool) {
-	ranked, _ := d.rankedCandidates(ctx, r, job, kindNarrow, repo)
-	if len(ranked) == 0 {
-		return routing.Candidate{}, false
-	}
-	return ranked[0], true
-}
-
 // catalogReviewChain is the computed reviewer entries (`kind:model`) for a review level: the ranked
 // catalog candidates for review at that level, other family than the author first when one is named.
 // repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code from the
