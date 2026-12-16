@@ -5,7 +5,7 @@ As of: 2026-12-16
 How agent-mesh picks a model and effort for each job, and the quota rules behind it. This replaces the 2026-12-11 routing research note and the 2026-12-11 effort note.
 
 Two kinds of content, marked where it matters:
-- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 21, 2026-12-16) and the daemon code.
+- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 22, 2026-12-16) and the daemon code.
 - **Design direction** — from Neon's 2026-12-15 research (the user's Gemini session). The working-note copies used here are local to this host/run (`~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`, not in the repo). It informs defaults and future work; it is not all implemented as described.
 
 When this page and Neon disagree, the feed and the user's decisions win.
@@ -19,12 +19,13 @@ The daemon ranks models from a catalog; it does not rely on hand-written per-rol
 - **Acceptance.** A pick must pass `models.avoid` / `models.training` (against `models.facts`) and the repo's free-model rule; a named model that fails is refused with the reason, a default pick skips it. A missing CLI is skipped with a notice, never a hard block (the user must never be locked out for lacking a CLI, plan or login).
 - **A lead.** `leads.chain` is empty in the feed, so a new run's lead is the catalog-ranked pick for the `lead` job (strong, at its entry's effort in every mode; budget never shapes a lead). A named chain, when set, is walked in order and a stamped lead auto-moves to the next usable entry at its pool's limit or reserve (under `limits.auto` `switch`), never mid-turn, never back automatically.
 
-## Current per-work defaults (shipped order, serial 21)
+## Current per-work defaults (shipped order, serial 22)
 
-The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Two feed decisions apply on top of the catalog:
+The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Three feed decisions apply on top of the catalog:
 
 - Serial 20 (2026-12-16): Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT). The Go-route facts entry was dropped and the security-chain fallback names the Console free id; the Console free entry (`opencode/muse-ember-1.1-free`) remains in the catalog and in `routing.order`. Seaglass Alpha left the Console's free models, so `routing.order` dropped it.
 - Serial 21 (2026-12-16, user's decision): **Opus runs at `high`, not `xhigh`, for plan, build, build_ui and research.** xhigh costs about 70% more for about 2 points; it is kept only for a retry after high fails. The catalog's Opus cells reflect this for build/build_ui/research/review (`high`) and for plan per size (`light`/`strong` `high`, `mid` `medium`); lead/lookup/understand are `medium`.
+- Serial 22 (2026-12-16, user's rule: token efficiency first, "not 2% better PRs for 50% higher pricing"): **no catalog cell above `high`**, except Fable review at `max`. Every other `xhigh`/`max` cell is now `high` ("Effort rules" below has the per-model table).
 
 | Work | Order (first → fallback) | Effort note |
 |---|---|---|
@@ -35,7 +36,7 @@ The ranked order below is `routing.order` from the feed. Effort comes from the c
 | build (mid) | deepseek-v4.1-flash-free → muse-ember-1.1-free → deepseek-v4.1-flash → hydrogen → iceman | free-first, then paid DeepSeek Flash, then Hydrogen |
 | build (strong) | opus → neon → fable | opus high (serial 21) |
 | build_ui (mid) | deepseek-v4.1-flash-free → hydrogen → sonnet → iceman | free-first; `models.prefer` biases toward anthropic |
-| build_ui (strong) | opus → sonnet → neon | opus high (serial 21); sonnet per-size cell |
+| build_ui (strong) | opus → sonnet → neon | opus high (serial 21); sonnet high (serial 22) |
 | review (light) | deepseek-v4.1-flash-free → muse-ember-1.1-free → hy4-flash-free → hydrogen → iceman | free-first |
 | review (mid) | deepseek-v4.1-flash-free → neon → sonnet → iceman | free-first |
 | review (strong) | neon → opus → carbon | neon/opus high |
@@ -50,8 +51,30 @@ This table is a readable view of `routing.order` plus the catalog effort cells o
 
 - Effort is per (model, job), carried by the catalog `fit` cell (and per size where the cell is a map). A host `models.efforts` pin wins over the catalog; the feed ships it empty.
 - **Opus (serial 21, user's decision):** `high` for build, build_ui and research; for plan `high` on light/strong and `medium` on mid (see the table); `medium` for lead/lookup/understand. `xhigh` is not a default — only for a retry after high fails.
-- **Claude `max`:** never a default in the chains (weekly pool). A named `max` still runs if requested.
-- **OpenCode Go models (guidance):** Claude Code sends `--effort` as `output_config.effort` and Go accepts low/medium/high/xhigh/max, but the visible effect is only low versus medium and above; xhigh has produced 400 errors (#68551). DeepSeek's paper reports effort 60–80 recovers most accuracy at under half the tokens, so `high` is the sweet spot. The catalog cells for some Go models currently select above `high` (for example `deepseek-v4.1-flash` uses `max` on build/build_ui/plan/research/lead and `muse-spark-1.3-contributor` uses `xhigh` on several jobs) — the catalog is the shipped source of truth; treat `high` as the safe ceiling for Go routing until the cells or a clamp change.
+- **Nothing above `high` by default (serial 22, user's rule).** An effort above `high` stays only where the extra quality is large next to the extra tokens and time; `xhigh`/`max` are a named retry after `high` fails, never a default. The one cell kept above `high` is **Fable review at `max`**: Bug Hunt Bench 58/105 at `max` against 49 at `xhigh` (+18%), on the job where a missed bug costs most. Claude `max` is otherwise never a default (weekly pool).
+- **OpenCode Go models:** Claude Code sends `--effort` as `output_config.effort` and Go accepts low/medium/high/xhigh/max, but the visible effect is only low versus medium and above, and xhigh has produced 400 errors (#68551). DeepSeek's paper reports effort 60–80 recovers most accuracy at under half the tokens. So `high` is the ceiling for every Go model; `medium` and `high` cost the same there, which is why `high` cells for lookup/understand on Go models are left as they are.
+
+What serial 22 lowered (old → `high`; evidence in one line):
+
+| Model | Jobs | Old | Evidence |
+|---|---|---|---|
+| DeepSeek V4.1 Flash (Go) | build, build_ui, plan, research, lead | `max` | User's decision; Go shows no gain above medium; DeepSeek's paper: most accuracy at under half the tokens |
+| DeepSeek V4.1 Flash free | build/build_ui (mid, strong), plan, research, lead | `max` | User's decision; the free route only offers low/high (`models.facts`), so `max` already ran as `high` |
+| Fable | build, build_ui | `xhigh` | User's decision; FrontierCode 2.0: Fable high 45.3% ($6.72) vs xhigh 49.1% ($14.19), +8% for 2.1x cost |
+| Sonnet | research, build_ui (light, strong) | `xhigh` | User's decision; medium→high is Sonnet's big step (+10 AA); above high its verbosity explodes (max ~200K output tokens/task) |
+| Neon | build_ui | `xhigh` | high→xhigh +1–2 AA points (60→62) for 2.3x output tokens and 1.7x cost |
+| Grok 4.7 | build, build_ui, plan | `xhigh` | Grok 4.6 in Grok Build: high 89.9% → xhigh 92.8% on VulcanBench (+3%); no Grok 4.7 sweep; default is high |
+| GPT-6.2 Sol | build, build_ui, research, review | `max` | AA: medium 52 ($0.41) → max 57 ($1.01), +10% for 2.5x; Qodo review flat medium→xhigh (48.7→48.4 F1) on GPT-6 Sol |
+| GPT-6.3 Astra | build_ui | `max` | Medium already scores 57 AA; the max WebDev #1 is an AutoEval label; OpenAI advises low/medium first |
+| GPT-6.1 Terra | build_ui | `max` | Terra max (51 AA, $0.96) is beaten by Sol medium (52, $0.41): escalate the model, not the effort |
+| GPT-6 Luna | build, build_ui, plan, research, lead | `max` | Rated light even at max; a larger model at lower effort beats a small one at max |
+| Haiku | build | `xhigh` | No effort sweep; rated mid; same larger-model-at-lower-effort rule |
+| Kimi K3.1 Pro (Go, named only) | every job but lookup | `max` | Go route: no gain above medium, xhigh 400-errors; its strong review rating needs no `max` on Go |
+| GLM-5.3, GLM-5.3 Flash, GLM-5.4, MiniMax M4 (Go) | build, build_ui, plan, research, lead (no lead cell for GLM-5.3 Flash) | `max` | Go route: no gain above medium; no effort sweep published |
+| Qwen4 Max, Muse Spark 1.3 (Go) | build, build_ui, plan, research (+ lead, understand for Spark) | `xhigh` | Go route: no gain above medium, xhigh 400-errors |
+| Muse Ember 1.1 free | build (mid, strong), build_ui, plan, research, review | `max` | No effort sweep; already lowered off max in `models.efforts` (serial 9) for wasting tokens |
+
+Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort.relay` and the mode effort steps are all at or below `high` already. A local model (`models.pins`) carries its own `fit` efforts and is not in the feed.
 - **Budget mode:** shapes worker picks (band and effort), never a lead. A lead runs at its entry's own effort in every mode.
 
 ## Quota mechanics (shipped facts)
@@ -84,7 +107,7 @@ Neon proposed a fuller routing scheme, designed from first principles (the sessi
 
 ## Sources
 
-- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 21, 2026-12-16).
+- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 22, 2026-12-16).
 - Neon's 2026-12-15 research (design direction, trusted per the user's word): `neon-model-ratings.md`, `neon-final-table.md`, `neon-modes-routing.md`, `neon-review-policy.md`, `neon-structure-answer.md` (local working-note copies, not in the repo: `~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`).
 - Quota/cost measurements: [Cost research](cost-research/README.md), [compaction](cost-research/compaction.md), [roles and reviews](cost-research/roles-and-reviews.md), [task size in tokens](cost-research/tokens-2026-12.md).
 - Decision record for the hand-off and routing history: [Offloading work from Claude](claude-offload.md), [design notes](design.md).
