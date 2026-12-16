@@ -702,6 +702,12 @@ func (d *Daemon) oldLocalPinsGate(ctx context.Context, v any) error {
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
+	return d.hostOnlyR(ctx, d.store.Read(ctx), key)
+}
+
+// hostOnlyR is hostOnly on a reader the caller already holds, so a caller inside a snapshot or write transaction
+// never opens a second store connection.
+func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) error {
 	a := auth.ActorFrom(ctx)
 	if a == nil {
 		return denied("%s may be changed only by the user, from an app or the CLI as a device", key)
@@ -725,7 +731,7 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
 	}
 	if keptDeviceOnlySettings[key] {
-		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil // the setup agent records the user's yes (setupExceptionSettings)
 		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
@@ -735,7 +741,6 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		// lead sets `accept_all` when the user tells it to, which is what then admits a free-model lead to the
 		// tier. A bridge root, an agent of a guest run this host does not own, and an agent of a recording run
 		// may not: they are not the user's own agent, and `accept_all` is the switch that widens the tier.
-		r := d.store.Read(ctx)
 		if ag, err := r.GetAgent(a.Id); err == nil && ag != nil {
 			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) {
 				return denied("%s may be changed by an agent only by the lead of the user's own run: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
@@ -744,16 +749,16 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		}
 	}
 	if sensitiveLeadSettings[key] {
-		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil
 		}
-		if d.isTrustedRoot(ctx) {
+		if d.isTrustedRootR(r, ctx) {
 			return nil
 		}
 		return denied("%s may be changed by an agent only from the run's lead (a free-model lead qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
 	if plainTrustedSettings[key] {
-		if d.isTrustedAgent(ctx) {
+		if d.isTrustedAgentR(r, ctx) {
 			return nil
 		}
 		return denied("%s may be changed by an agent only by the run's lead in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)

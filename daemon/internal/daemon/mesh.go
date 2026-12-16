@@ -91,11 +91,10 @@ func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 // not accepted, a free model keeps the old limits). The free-model widening mirrors knowledgeHolder: no agent of
 // a guest run led by a host this host does not mark owned, and none opened on a recording. Fail-closed: no row
 // loaded is not trusted, and an unreadable `models.training` accepts nothing.
-func (d *Daemon) trustedAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agent, bool) {
+func (d *Daemon) trustedAgentRowR(r store.Reader, actor *v1.Actor) (*v1.Agent, bool) {
 	if actor == nil || (actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && actor.Class != v1.ActorClass_ACTOR_CLASS_WORKER) || d.store == nil {
 		return nil, false
 	}
-	r := d.store.Read(ctx)
 	a, err := r.GetAgent(actor.Id)
 	if err != nil || a == nil {
 		return nil, false
@@ -118,21 +117,29 @@ func (d *Daemon) trustedAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agen
 
 // isTrustedRoot reports whether the caller is the run's lead in the trusted tier (the tier for sensitive lifts).
 func (d *Daemon) isTrustedRoot(ctx context.Context) bool {
+	if d.store == nil {
+		return false
+	}
+	return d.isTrustedRootR(d.store.Read(ctx), ctx)
+}
+
+// isTrustedRootR is isTrustedRoot on a reader the caller already holds.
+func (d *Daemon) isTrustedRootR(r store.Reader, ctx context.Context) bool {
 	a := auth.ActorFrom(ctx)
 	if a == nil || a.Class != v1.ActorClass_ACTOR_CLASS_ROOT {
 		return false
 	}
-	_, ok := d.trustedAgentRow(ctx, a)
+	_, ok := d.trustedAgentRowR(r, a)
 	return ok
 }
 
-// isTrustedAgent reports whether the caller is a root or worker in the trusted tier (the tier for plain lifts).
-func (d *Daemon) isTrustedAgent(ctx context.Context) bool {
+// isTrustedAgentR reports whether the caller is a root or worker in the trusted tier (the tier for plain lifts).
+func (d *Daemon) isTrustedAgentR(r store.Reader, ctx context.Context) bool {
 	a := auth.ActorFrom(ctx)
 	if a == nil || (a.Class != v1.ActorClass_ACTOR_CLASS_ROOT && a.Class != v1.ActorClass_ACTOR_CLASS_WORKER) {
 		return false
 	}
-	_, ok := d.trustedAgentRow(ctx, a)
+	_, ok := d.trustedAgentRowR(r, a)
 	return ok
 }
 
