@@ -404,13 +404,7 @@ func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, fa
 		picks = append(picks, p)
 	}
 	// An entry in a peak window goes behind the others: the step waits only when nothing else can take it.
-	peak := func(p reviewerPick) int {
-		if d.peakOf(r, p.Kind, p.Model).ok() {
-			return 1
-		}
-		return 0
-	}
-	slices.SortStableFunc(picks, func(a, b reviewerPick) int { return peak(a) - peak(b) })
+	picks = offPeakFirst(d, r, picks, func(p reviewerPick) (string, string) { return p.Kind, p.Model })
 	return picks, notes, why
 }
 

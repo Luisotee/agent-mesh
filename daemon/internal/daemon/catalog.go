@@ -480,15 +480,8 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	ranked, rnotes := routing.Rank(job, cands)
-	var off, on []routing.Candidate
-	for _, c := range ranked {
-		if d.peakOf(r, c.CLI, c.ID).ok() {
-			on = append(on, c)
-		} else {
-			off = append(off, c)
-		}
-	}
-	return append(off, on...), append(notes, rnotes...)
+	ranked = offPeakFirst(d, r, ranked, func(c routing.Candidate) (string, string) { return c.CLI, c.ID })
+	return ranked, append(notes, rnotes...)
 }
 
 // catalogEffortForModel is the catalog cell's effort for model on kind for an effort job

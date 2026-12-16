@@ -526,7 +526,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 		}
 	}
 	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
-	chain = d.offPeakFirst(r, kind, chain)
+	chain = offPeakFirst(d, r, chain, func(m string) (string, string) { return kind, m })
 	now := d.nowTime()
 	var best pickOn
 	var bestAt time.Time

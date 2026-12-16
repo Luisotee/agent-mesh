@@ -446,15 +446,15 @@ func (d *Daemon) peakOf(r store.Reader, kind, model string) peakChoice {
 	return peakChoice{kind: kind, model: model, releaseAt: end}
 }
 
-// offPeakFirst is the chain with the models in a peak window moved behind the others, each part in its order, so a
-// default pick takes one only when nothing else can run.
-func (d *Daemon) offPeakFirst(r store.Reader, kind string, chain []string) []string {
-	var off, on []string
-	for _, m := range chain {
-		if d.peakOf(r, kind, m).ok() {
-			on = append(on, m)
+// offPeakFirst is the list with the entries on a model in a peak window moved behind the others, each part in its
+// order, so a default pick takes one only when nothing else can run.
+func offPeakFirst[T any](d *Daemon, r store.Reader, list []T, route func(T) (kind, model string)) []T {
+	var off, on []T
+	for _, x := range list {
+		if kind, model := route(x); d.peakOf(r, kind, model).ok() {
+			on = append(on, x)
 		} else {
-			off = append(off, m)
+			off = append(off, x)
 		}
 	}
 	return append(off, on...)
