@@ -129,8 +129,8 @@ func (d *Daemon) tierChainForBand(r store.Reader, kind, tier string, catKind rou
 		return chain, effort.(string), nil, nil
 	}
 	// Computed from the catalog: ranked ids for this CLI at the tier's level.
-	job := routing.Job{Kind: catKind, Level: levelOfTier(tier), NamedOnly: tier == "top"}
-	if band != "" && job.Level != routing.Strong {
+	job := routing.Job{Kind: catKind, Level: levelOfTier(tier), NamedOnly: tier == "top", Strength: catKind == routing.Plan || catKind == routing.Lead}
+	if band != "" && job.Level != routing.Strong && !job.Strength {
 		job.Band = band // a mode's band shapes good-enough tiers only: never a strong (strength) pick
 	}
 	ranked, notes := d.rankedCandidates(context.Background(), r, job, kind, "")
@@ -313,7 +313,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
-	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, d.modeBand(r, mode))
+	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, job, d.modeBand(r, mode))
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -386,11 +386,10 @@ func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, ch
 // (reviewerModel) and the spawn's own share it.
 // pickChainEfforts is pickChain plus the catalog cell effort per model when the chain was computed
 // (nil for a pin), so the pick runs at its cell's effort for the tier's level.
-func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, band string) ([]string, string, map[string]string, error) {
-	catKind := routing.Build
-	if reviewer {
-		catKind = routing.Review
-	}
+// job (a `models.efforts` job) ranks the chain for that kind of work, as `mesh route` does: a plan
+// keeps its strength pick, which a mode's band never cheapens.
+func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, job, band string) ([]string, string, map[string]string, error) {
+	catKind := catKindOfJob(job, reviewer)
 	chain, e, efforts, err := d.tierChainForBand(r, kind, tier, catKind, band)
 	if err != nil {
 		return nil, "", nil, err
@@ -2628,4 +2627,19 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 		}
 	}
 	return sent, nil
+}
+
+// catKindOfJob is the catalog's kind of work for a `models.efforts` job ("" or an unknown job: build,
+// or review for a reviewer). "research" stays build: askers, understand and researchers all share
+// that job, and their catalog kinds differ (roleChain ranks each by its own).
+func catKindOfJob(job string, reviewer bool) routing.Kind {
+	switch {
+	case job == "plan":
+		return routing.Plan
+	case job == "build_ui":
+		return routing.BuildUI
+	case reviewer || strings.HasPrefix(job, "review"):
+		return routing.Review
+	}
+	return routing.Build
 }
