@@ -539,7 +539,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 			continue
 		}
 		if d.isLocal(kind, m) {
-			// No account and no plan: its server answering, with a slot free, is all it needs (localmodels.go).
+			// No account and no plan: its server answering, with a slot free, is all it needs (localengines.go).
 			if d.localUnavailable(r, m, "") == "" {
 				return pickOn{m, ""}
 			}

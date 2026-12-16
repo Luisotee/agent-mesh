@@ -50,7 +50,27 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	if err != nil {
 		return 0, fmt.Errorf("reading the OpenCode Go key: %w", err)
 	}
-	id := bareGoModel(model)
+	base := claudeGoBaseURL
+	if v, err := d.Setting(r, "claude.go.base_url"); err == nil {
+		if s, _ := v.(string); s != "" {
+			base = s
+		}
+	}
+	// The listing that sizes the model may not have been read yet: no OpenCode agent has had to warm it, and a Claude
+	// agent otherwise never does. Read it here so the first launch gets the listed window, not the fallback.
+	d.warmGoWindow(ctx, r, model)
+	window := d.goContextWindow(r, model)
+	claudeGatewayEnv(env, base, key, bareGoModel(model), window, capAt)
+	return window, nil
+}
+
+// claudeGatewayEnv points a Claude Code launch at another Anthropic-API endpoint (OpenCode Go, a local engine): the
+// user's Anthropic credentials, base URL and other providers are dropped (an inherited `ANTHROPIC_API_KEY` makes
+// Claude Code ask about a custom key and fall back to the subscription), token takes their place as
+// `ANTHROPIC_AUTH_TOKEN`, every tier variable is pinned to id, a window below 1M is declared, and the auto-compact
+// window is the lower of the model's and capAt (the agent's `compact.claude_window`; 0: the model's own). window 0
+// is unknown: Claude Code's own default stands.
+func claudeGatewayEnv(env map[string]string, base, token, id string, window, capAt int64) {
 	delete(env, "ANTHROPIC_API_KEY")
 	delete(env, "ANTHROPIC_AUTH_TOKEN")
 	delete(env, "ANTHROPIC_BASE_URL")
@@ -60,21 +80,11 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	// An inherited pair would size a 1M model wrong: the window is declared here or not at all.
 	delete(env, "CLAUDE_CODE_MAX_CONTEXT_TOKENS")
 	delete(env, "CLAUDE_CODE_AUTO_COMPACT_WINDOW")
-	base := claudeGoBaseURL
-	if v, err := d.Setting(r, "claude.go.base_url"); err == nil {
-		if s, _ := v.(string); s != "" {
-			base = s
-		}
-	}
 	env["ANTHROPIC_BASE_URL"] = base
-	env["ANTHROPIC_AUTH_TOKEN"] = key
+	env["ANTHROPIC_AUTH_TOKEN"] = token
 	for _, k := range claudeGoTierVars {
 		env[k] = id
 	}
-	// The listing that sizes the model may not have been read yet: no OpenCode agent has had to warm it, and a Claude
-	// agent otherwise never does. Read it here so the first launch gets the listed window, not the fallback.
-	d.warmGoWindow(ctx, r, model)
-	window := d.goContextWindow(r, model)
 	// Claude Code already assumes 1M for an unknown model (the cheap Go model's own size in 2026-12): the size is declared only for a
 	// model with a smaller window. The auto-compact window is set for every model, a 1M one too (it would otherwise
 	// compact near 1M): the model's window, or the agent's when that is lower.
@@ -88,7 +98,6 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	if compactAt > 0 && compactAt < 1_000_000 {
 		env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.FormatInt(compactAt, 10)
 	}
-	return window, nil
 }
 
 // warmGoWindow reads the OpenCode listing for a model whose window is not cached, so a Claude launch on a fresh daemon
@@ -119,11 +128,12 @@ func (d *Daemon) goContextWindow(r store.Reader, model string) int64 {
 	return claudeGoWindow
 }
 
-// claudeGoModel is the model a Claude adapter launches for a chain entry: the bare id for a Go model, the entry
-// itself otherwise. An OpenCode agent keeps the prefixed id its adapter lists and prices by.
+// claudeGoModel is the model an adapter launches for a chain entry: the bare id for a Go model on Claude, the served
+// id for a local model on Claude or Codex (their provider is in the launch's environment), the entry itself
+// otherwise. An OpenCode agent keeps the prefixed id its adapter lists and prices by.
 func claudeGoModel(kind, model string) string {
 	if kind == claude.Kind && goModel(kind, model) {
 		return bareGoModel(model)
 	}
-	return model
+	return localBareModel(kind, model)
 }

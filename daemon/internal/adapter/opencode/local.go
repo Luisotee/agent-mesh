@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// LocalModelEnv carries a local model's server (the daemon's `models.pins` `local` block, as JSON) to this adapter
-// for the launch alone: the adapter writes it into the launch's provider config and removes it from the child's
-// environment. The daemon sets it only when the launch's model is one of the host's local ones (`local-<name>/<id>`).
+// LocalModelEnv carries a local model's engine (from the daemon's `local.engines`, as JSON) to this adapter for the
+// launch alone: the adapter writes it into the launch's provider config and removes it from the child's
+// environment. The daemon sets it only when the launch's model is a local one (`local/<id>`).
 const LocalModelEnv = "AGENT_MESH_OPENCODE_LOCAL"
 
 // localModel is the part of the daemon's settings.CatalogLocal a launch needs.
@@ -21,11 +21,11 @@ type localModel struct {
 }
 
 // takeLocalModel reads the launch's local model server and removes it from env; nil when the launch has none (or
-// its model is not a `local-` one).
+// its model is not a `local/` one).
 func takeLocalModel(env map[string]string, model string) *localModel {
 	raw, ok := env[LocalModelEnv]
 	delete(env, LocalModelEnv)
-	if !ok || !strings.HasPrefix(model, "local-") || !strings.Contains(model, "/") {
+	if !ok || !strings.HasPrefix(model, "local/") || len(model) == len("local/") {
 		return nil
 	}
 	var l localModel
@@ -87,7 +87,7 @@ func addLocalProvider(cfg map[string]any, model string, l *localModel, v2 bool) 
 			}
 			mdl["variants"] = vs
 		}
-		entry = map[string]any{"name": "Local " + strings.TrimPrefix(provider, "local-"),
+		entry = map[string]any{"name": "Local",
 			"package":  "@opencode/ai/providers/openai-compatible",
 			"settings": map[string]any{"baseURL": l.BaseURL, "apiKey": "local"},
 			"models":   map[string]any{id: mdl}}
@@ -98,7 +98,7 @@ func addLocalProvider(cfg map[string]any, model string, l *localModel, v2 bool) 
 		if vs := l.variants(); vs != nil {
 			mdl["variants"] = vs
 		}
-		entry = map[string]any{"name": "Local " + strings.TrimPrefix(provider, "local-"),
+		entry = map[string]any{"name": "Local",
 			"npm":     "@ai-sdk/openai-compatible",
 			"options": map[string]any{"baseURL": l.BaseURL, "apiKey": "local"},
 			"models":  map[string]any{id: mdl}}

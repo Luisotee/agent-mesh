@@ -175,8 +175,8 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if a.Kind == opencode.Kind && a.Account != "" {
 		launchEnv["AGENT_MESH_SHARE"] = d.rt.cfg.Share
 	}
-	for k, v := range d.localLaunchEnv(a.Kind, model) { // a local model's server, for the adapter alone
-		launchEnv[k] = v
+	if err := d.localLaunchEnv(a.Kind, model, launchEnv, 0); err != nil { // a local model's engine
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId:         a.Id,

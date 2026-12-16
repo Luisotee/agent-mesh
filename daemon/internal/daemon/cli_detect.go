@@ -237,7 +237,10 @@ func (d *Daemon) cliSkipReason(kind string) string {
 		return "not installed"
 	}
 	if d.cliLoggedOut(kind) {
-		return "installed but not logged in"
+		return cliLoggedOutReason
 	}
 	return ""
 }
+
+// cliLoggedOutReason is cliSkipReason's word for an installed CLI with no login: a local model skips it (no key).
+const cliLoggedOutReason = "installed but not logged in"

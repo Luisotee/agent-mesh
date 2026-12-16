@@ -522,6 +522,7 @@ func DefaultLeaves() []Leaf {
 		Summary:  "the ordered chain a new run's lead is picked from when nothing is named: each entry is a CLI (`kind`), a model family (`model`, \"\" for that CLI's own default) and an effort (`effort`, \"\" for its default), shaped like `[{\"kind\": \"claude\", \"model\": \"opus\", \"effort\": \"high\"}]`. The first entry that is installed, not turned off for planning (`agents.kinds_off`, the CLI's plan), not refused by `models.avoid`/`models.training`, allowed on the run's repo, not held and not at its plan's reserve wins; skipped entries are named in the spawn's note. A lead picked here is moved by the daemon to the next usable entry when its pool runs out (`limits.auto` `switch`), between turns at its reserve, never mid-turn and never back automatically. Budget mode neither reorders this chain nor lowers its effort: a lead runs at its entry's effort in every mode. A kind named for a lead narrows the walk to that CLI's entries; a model, tier or profile named always wins",
 		Validate: checkLeadChain})
 	ls = append(ls, planLeaves()...)
+	ls = append(ls, localLeaves()...)
 	ls = append(ls, roleLeaves()...)
 	reviewLevel := map[string]string{"trivial": "medium", "small": "medium", "large": "high"}
 	selfLevel := map[string]string{"trivial": "low", "small": "low", "large": "medium"}

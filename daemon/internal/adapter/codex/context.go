@@ -142,12 +142,13 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	}
 	// Every compaction turn is pinned to the read-only sandbox, whatever the agent's role: `/compact` needs no
 	// tool, so the turn never runs with the session's ordinary write access (from docs, unverified live).
-	argv := append(append([]string{bin, "exec"}, modelArgs(m.Model, m.Effort)...), "--sandbox", "read-only")
-	argv = append(argv, "resume", m.SessionId, prompt)
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v
 	}
+	local, model := localArgs(env, m.Model)
+	argv := append(append(append([]string{bin, "exec"}, local...), modelArgs(model, m.Effort)...), "--sandbox", "read-only")
+	argv = append(argv, "resume", m.SessionId, prompt)
 	for k := range env {
 		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != client.NoDeviceEnv {
 			delete(env, k) // keep the no-guidance guard: this turn must not take the user's guidance

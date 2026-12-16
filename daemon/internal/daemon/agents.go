@@ -164,13 +164,12 @@ var providerEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTH
 	"AWS_DEFAULT_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
 
 // withholdsProviderEnv says whether a session on this CLI and model gets none of providerEnv: an OpenCode one on an
-// `opencode/*` model (OpenCode's own provider, the free models among them), on a host's local model (its server
-// takes no key, `local-*`) or on an OpenCode Go model, and a Claude one
-// on a Go model (claudeGoEnv gives it the Go key). Their model never needs the user's Anthropic, Google or AWS
+// `opencode/*` model (OpenCode's own provider, the free models among them) or on an OpenCode Go model, a Claude one
+// on a Go model (claudeGoEnv gives it the Go key), and one of any CLI on a local model (`local/*`: its engine takes
+// no key, and the launch points the CLI at it). Their model never needs the user's Anthropic, Google or AWS
 // credentials, and a free model's provider must not see them (a free reviewer of an untrusted PR can print its env).
 func withholdsProviderEnv(kind, model string) bool {
-	return kind == opencode.Kind && (strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, settings.LocalProviderPrefix)) ||
-		goModel(kind, model)
+	return kind == opencode.Kind && strings.HasPrefix(model, "opencode/") || goModel(kind, model) || isLocalModel(model)
 }
 
 // withholdProviderEnv deletes providerEnv from env when withholdsProviderEnv holds, except what the user passed on
@@ -225,7 +224,7 @@ type runtime struct {
 	cpus          cpuTracker
 	usage         usageState       // usage cache / rate_limits (usage.go)
 	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
-	local         localRuntime     // the host's own model servers and which do not answer (localmodels.go)
+	local         localRuntime     // the host's own model servers and which do not answer (localengines.go)
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
@@ -596,7 +595,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
 	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
 	d.goBG(func() { d.defaultsFeedLoop(ctx) }) // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
-	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localmodels.go)
+	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localengines.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -1179,7 +1178,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
-	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") && !strings.HasPrefix(a.Model, settings.LocalProviderPrefix) {
+	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") && !isLocalModel(a.Model) {
 		for _, k := range opencodeInheritedEnv {
 			if v, ok := os.LookupEnv(k); ok {
 				env[k] = v
@@ -1572,6 +1571,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		}
 	}
+	// A local model whose engine sleeps: start it now, so it loads while the spawn goes on (planLaunch waits for it).
+	d.kickLocal(kind, model)
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
 	// The pick paths fit already and carry their note in pickNote; the guard covers the rest.
 	effortNote := pickNote
@@ -2002,8 +2003,14 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
 		return nil, false, fmt.Errorf("%s's hooks: %w", a.Name, err)
 	}
-	for k, v := range d.localLaunchEnv(a.Kind, a.Model) { // a local model's server, for the adapter alone
-		env[k] = v
+	if d.isLocal(a.Kind, a.Model) {
+		// Its engine may be asleep (stopped when idle): start it and wait for its model to load (about a minute).
+		if err := d.wakeLocal(ctx, a.Model); err != nil {
+			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
+		}
+		if err := d.localLaunchEnv(a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
+			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
+		}
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: extraArgs, AddedMcpServers: addedMCP, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],

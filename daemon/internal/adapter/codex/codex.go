@@ -139,7 +139,8 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	for k, v := range m.Env {
 		env[k] = v
 	}
-	flags := modelArgs(m.Model, m.Effort)
+	local, model := localArgs(env, m.Model) // a local model's engine, for this launch's command line only
+	flags := append(local, modelArgs(model, m.Effort)...)
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits || m.PlanMode
 	// A conversation Codex no longer keeps starts fresh instead of failing the reopen: the daemon tells the agent,
 	// and attaches its last task (tellContextLost). The fresh launch reports its new id through the SessionStart hook.
