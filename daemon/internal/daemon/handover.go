@@ -38,6 +38,14 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if err := checkReviewRisk(m.Reviews, risk); err != nil {
 		return nil, err
 	}
+	// One hand-over of a planner at a time: the executor check below is not repeated by the write that links one.
+	mu := d.agentLock("handover:" + planner.Id)
+	mu.Lock()
+	defer mu.Unlock()
+	planner, err := d.store.Read(ctx).GetAgent(planner.Id)
+	if err != nil {
+		return nil, err
+	}
 	// A planner the idle pass retired while its plan waited stays retired: its executor's question wakes it.
 	if stopped(planner) && !d.retiredAwaitingPlan(d.store.Read(ctx), planner) {
 		return nil, failedPrecondition("%s has stopped: resume it, then approve its plan", planner.Name)
@@ -202,25 +210,32 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			skip("not usable on this host")
 			continue
 		}
-		d.warmUsage(ctx, r, c.CLI, "")
-		r = d.store.Read(ctx) // a reading can lift or set a hold
+		d.warmUsage(ctx, r, c.CLI, "") // the pick below reads it: a reading can lift or set a hold
+		r = d.store.Read(ctx)
 		freeOff := d.freeOffFor(r, c.CLI, a.Repo)
 		if freeOff == "" && paidOnly && c.CLI == opencode.Kind {
 			freeOff = privateHolderListed
 		}
-		model, effort, _, err := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
+		model, effort, account, err := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
 			"approving "+a.Name, false, effJob, "", mode)
 		if err != nil {
 			skip(err.Error())
 			continue
 		}
-		// The pick takes a held or spent model when its whole chain is one: that falls to the next CLI here.
-		if len(d.modelsWithQuota(r, c.CLI, effort, []string{model})) == 0 {
-			skip(model + " is held or at its quota reserve")
+		// The pick takes a held or spent model when its whole chain is one: that falls to the next CLI here, on the
+		// account it was picked on.
+		d.warmUsage(ctx, r, c.CLI, account, agyResolveKey{model: model, effort: effort})
+		r = d.store.Read(ctx)
+		hold := d.modelHoldFor
+		if goModel(c.CLI, model) {
+			hold = d.goEntryHold
+		}
+		if until, _, err := hold(r, c.CLI, account, model, d.now()); err == nil && !until.IsZero() {
+			skip(heldPickNote(model, until, d.now()))
 			continue
 		}
 		if !d.planFree(c.CLI, model) {
-			if err := d.reserveCheck(r, a.RunId, c.CLI, "", model, effort, "approving "+a.Name, false); err != nil {
+			if err := d.reserveCheck(r, a.RunId, c.CLI, account, model, effort, "approving "+a.Name, false); err != nil {
 				skip(err.Error())
 				continue
 			}

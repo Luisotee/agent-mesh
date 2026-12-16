@@ -810,7 +810,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	actor := auth.ActorFrom(ctx)
 	// `--security` at approve is a root's or the user's extra force on top of the diff class,
 	// stored on the worker when securityForcedBy(actor); a worker's own marking is ignored below
-	// (recorded as a decision, since this answer has no note field); neither is refused.
+	// (recorded as a decision on the run); neither is refused.
 	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
@@ -1040,7 +1040,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if m.Security && securityForcedBy(actor) {
 			a.Security = true
 		} else if m.Security {
-			// No note field on this answer: the ignore is recorded as a decision on the run.
+			// The ignore is recorded as a decision on the run.
 			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DecisionRecorded{DecisionRecorded: &v1.DecisionRecorded{Decision: &v1.RunDecision{By: tx.Actor, Text: "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at approve"}}}}); err != nil {
 				return err
 			}

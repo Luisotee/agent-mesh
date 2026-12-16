@@ -9018,7 +9018,8 @@ type ApproveAgentRequest struct {
 	Reviews string `protobuf:"bytes,9,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	// Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
 	// kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
-	// answers the executor's questions. Empty: approve the planner itself.
+	// answers the executor's questions. Its own kind: approve the planner itself. Empty, with no model, profile or
+	// `keep_model` either: the build ranking picks the CLI, and another than the planner's is handed to in the same way.
 	Kind string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
 	// and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
