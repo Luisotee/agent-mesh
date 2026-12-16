@@ -17,7 +17,7 @@ const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string') : [])
 
 /** A context window in words ("262k"). */
-const window = (n: bigint): string => (n >= 1000n ? `${n / 1000n}k` : String(n))
+const contextWords = (n: bigint): string => (n >= 1000n ? `${n / 1000n}k` : String(n))
 
 /**
  * The host's local engines (`local.engines`): each one's state, models and slots, an On switch (`local.off`: off stops
@@ -79,7 +79,7 @@ export function LocalEnginesPanel({ host }: { host: HostRuntime }) {
                   {e.models.map((m) => (
                     <Chip key={m.id}>
                       {m.id}
-                      {m.context > 0n && ` · ${window(m.context)}`}
+                      {m.context > 0n && ` · ${contextWords(m.context)}`}
                       {m.images && ' · images'}
                     </Chip>
                   ))}
