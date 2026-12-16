@@ -1888,7 +1888,7 @@
           "rating": "light"
         }
       },
-      "note": "Last-resort free model only (routing.order puts it last).",
+      "note": "Last-resort free model only (unlisted in routing.order, so it ranks after the listed ones); left the Console's free list 2026-12-16.",
       "routes": {
         "opencode": {
           "id": "opencode/seaglass-alpha-free",
