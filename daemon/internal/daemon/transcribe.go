@@ -39,18 +39,19 @@ import (
 // under Groq `whisper-large-v3` to Groq `whisper-large-v3-turbo`). A service at its limit (429, or a quota/rate-limit
 // answer) stays out of rotation until its retry-after passes (in memory, keyed by provider, endpoint, model and key
 // secret); a request moves at once to the next target, waits a bounded delay for a limited target when no other
-// answered (recordings up to `transcribeRecordWait`, device dictation up to `transcribeDictationWait`), and a final
-// error names every service tried and why each refused. The API key is an `env` secret of the knowledge store,
-// opened here and sent only as the Authorization header of this one request; it is never given to an agent, nor
-// written to an error or a log.
+// answered (recordings up to `transcribeRecordWait`, device dictation up to `transcribeDictationWait`, forwarded
+// calls the wait their caller carries), and a final error names every service tried and why each refused. The API
+// key is an `env` secret of the knowledge store, opened here and sent only as the Authorization header of this one
+// request; it is never given to an agent, nor written to an error or a log.
 //
 // Every request carries a vocabulary `prompt` (`transcriptionPrompt`, built from `transcribe.vocabulary`, the
 // agent-mesh built-ins, the models the settings know, project names and live agents' titles, trimmed to fit); a
 // service that refuses it is asked once more without it.
 //
-// A host that is not the knowledge home does not hold the keys: with any `transcribe.key_secret` (main or a fallback)
-// set it forwards the audio to the home over its owned host link (`forwardTranscribe`), and the home transcribes
-// with its own `transcribe.*` settings.
+// A host that is not the knowledge home does not hold the keys: with `transcribe.key_secret` set it forwards the
+// audio to the home over its owned host link (`forwardTranscribe`), and the home transcribes with its own
+// `transcribe.*` settings. A keyless local main target keeps its audio local; a fallback's own `key_secret` is
+// opened only on the home, so on another host that fallback is a config error if it is tried.
 
 const (
 	transcribeTimeout       = 4 * time.Minute // a segment is at most 10 MB: a few minutes of audio at the slowest service
@@ -98,10 +99,17 @@ type transcribeOpts struct {
 	diarize bool
 	clips   []speakerClip
 	// waitMax is the most a single call waits (in total) for a service at a rate or quota limit: recordings get
-	// transcribeRecordWait, device dictation transcribeDictationWait. Zero means transcribeDictationWait.
+	// transcribeRecordWait, device dictation transcribeDictationWait. Zero means transcribeDictationWait. A forwarded
+	// call carries it to the home in a header, so the home waits no longer than the caller would.
 	waitMax time.Duration
-	// onWait, when set, is told each time the call is about to wait for a limit (the recording keeps it in meta.json).
-	onWait func(time.Duration)
+}
+
+// effectiveWaitMax is opts.waitMax, or the device dictation budget when unset.
+func effectiveWaitMax(d time.Duration) time.Duration {
+	if d <= 0 {
+		return transcribeDictationWait
+	}
+	return d
 }
 
 // speakerClip is a short clip of one speaker (label, wav bytes) that keeps a label across segments.
@@ -181,29 +189,12 @@ func fileExt(name string) string {
 	return name[i:]
 }
 
-// transcribeKeySecrets names every secret the transcription settings refer to: the main key_secret and each
-// fallback's own key_secret. A host that is not the knowledge home forwards the audio to the home when any is set.
-func (d *Daemon) transcribeKeySecrets(r store.Reader) []string {
-	var names []string
-	add := func(s string) {
-		if s = strings.TrimSpace(s); s != "" && !slices.Contains(names, s) {
-			names = append(names, s)
-		}
-	}
-	if main, _ := d.settingString(r, "transcribe.key_secret"); main != "" {
-		add(main)
-	}
-	raw, _ := d.Setting(r, "transcribe.fallbacks")
-	if list, ok := raw.([]any); ok {
-		for _, e := range list {
-			if m, ok := e.(map[string]any); ok {
-				if s, ok := m["key_secret"].(string); ok {
-					add(s)
-				}
-			}
-		}
-	}
-	return names
+// cloudflareModelRE is a Workers AI model name that is safe in the request path (`@cf/<author>/<model>`):
+// transcribe.model is agent-settable, so anything else could steer a keyed request to another path.
+var cloudflareModelRE = regexp.MustCompile(`^@cf/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
+
+func cloudflareModelError(setting, model string) error {
+	return failedPrecondition("%s %q is not a Workers AI model name for provider cloudflare: use @cf/<provider>/<model> (for example %s)", setting, model, cloudflareModel)
 }
 
 func transcribeProviderCanDiarize(provider string) bool {
@@ -305,6 +296,9 @@ func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*tra
 	if m, _ := d.settingString(r, "transcribe.model"); strings.TrimSpace(m) != "" {
 		t.model = strings.TrimSpace(m)
 	}
+	if provider == "cloudflare" && !cloudflareModelRE.MatchString(t.model) {
+		return nil, cloudflareModelError("transcribe.model", t.model)
+	}
 	l := opts.language
 	if !opts.langSet {
 		l, _ = d.settingString(r, "transcribe.language")
@@ -335,10 +329,11 @@ func (d *Daemon) transcribeMainConfig(r store.Reader, opts transcribeOpts) (*tra
 }
 
 // transcribeFallback builds one fallback target from an entry of `transcribe.fallbacks`. A bare model name or an
-// entry naming no provider (or the main one) inherits the main target's provider, endpoint and key; an entry naming
-// another provider stands alone (its own url for custom, its own key_secret, provider defaults). diarize_model is
-// never inherited: a fallback separates speakers only when it names one itself. Any fault here becomes the
-// target's configErr, so one broken fallback is named and skipped without breaking the main target.
+// entry naming no provider (or the main one) inherits the main target's provider, endpoint and key, except that a
+// custom fallback naming a different url drops the main key unless the entry names its own key_secret; an entry
+// naming another provider stands alone (its own url for custom, its own key_secret, provider defaults).
+// diarize_model is never inherited: a fallback separates speakers only when it names one itself. Any fault here
+// becomes the target's configErr, so one broken fallback is named and skipped without breaking the main target.
 func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i int, entry any) *transcribeTarget {
 	t := &transcribeTarget{provider: main.provider, endpoint: main.endpoint, model: main.model, key: main.key, keySecret: main.keySecret, language: main.language}
 	var prov, rawURL, model, keyName, diarize string
@@ -357,23 +352,30 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 		if model != "" {
 			t.model = model
 		}
-		if prov == "custom" && rawURL != "" {
+		if t.provider == "custom" && rawURL != "" {
 			ep, ok := parseTranscribeURL(rawURL)
 			if !ok {
 				t.configErr = failedPrecondition("transcribe.fallbacks[%d].url %q: an http:// or https:// URL with a host", i, rawURL)
 				t.endpoint = ""
-			} else {
+				t.key, t.keySecret = nil, ""
+			} else if ep != t.endpoint {
+				// Another custom server never receives the main server's key unless the entry names that secret itself.
 				t.endpoint = ep
+				t.key, t.keySecret = nil, ""
 			}
 		}
-		if keyName != "" && keyName != main.keySecret {
-			key, err := d.openTranscribeKey(r, keyName)
-			if err != nil {
-				if t.configErr == nil {
-					t.configErr = err
-				}
+		if keyName != "" {
+			if keyName == main.keySecret && len(main.key) > 0 {
+				t.keySecret, t.key = main.keySecret, main.key
 			} else {
-				t.keySecret, t.key = keyName, key
+				key, err := d.openTranscribeKey(r, keyName)
+				if err != nil {
+					if t.configErr == nil {
+						t.configErr = err
+					}
+				} else {
+					t.keySecret, t.key = keyName, key
+				}
 			}
 		}
 		if diarize != "" {
@@ -383,57 +385,60 @@ func (d *Daemon) transcribeFallback(r store.Reader, main *transcribeTarget, i in
 				t.diarizeWhy = transcribeNoDiarizeWhy(t.provider, diarize)
 			}
 		}
-		return t
-	}
-	t.provider = prov
-	t.endpoint, t.model, t.key, t.keySecret = "", "", nil, ""
-	switch prov {
-	case "groq":
-		t.endpoint, t.model = groqBase, groqModel
-	case "openai":
-		t.endpoint, t.model = openaiBase, openaiModel
-	case "deepgram":
-		t.endpoint, t.model = deepgramBase, deepgramModel
-	case "cloudflare":
-		ep, err := d.cloudflareEndpoint(r)
-		if err != nil {
-			t.configErr = err
-		} else {
-			t.endpoint = ep
+	} else {
+		t.provider = prov
+		t.endpoint, t.model, t.key, t.keySecret = "", "", nil, ""
+		switch prov {
+		case "groq":
+			t.endpoint, t.model = groqBase, groqModel
+		case "openai":
+			t.endpoint, t.model = openaiBase, openaiModel
+		case "deepgram":
+			t.endpoint, t.model = deepgramBase, deepgramModel
+		case "cloudflare":
+			ep, err := d.cloudflareEndpoint(r)
+			if err != nil {
+				t.configErr = err
+			} else {
+				t.endpoint = ep
+			}
+			t.model = cloudflareModel
+		case "custom":
+			t.model = openaiModel
+			if rawURL == "" {
+				t.configErr = failedPrecondition("transcribe.fallbacks[%d] names provider custom without url: add the server's base URL", i)
+			} else if ep, ok := parseTranscribeURL(rawURL); !ok {
+				t.configErr = failedPrecondition("transcribe.fallbacks[%d].url %q: an http:// or https:// URL with a host", i, rawURL)
+			} else {
+				t.endpoint = ep
+			}
+		default:
+			t.configErr = invalid("transcribe.fallbacks[%d].provider %q: one of %s", i, prov, strings.Join(settings.TranscribeProviders, ", "))
 		}
-		t.model = cloudflareModel
-	case "custom":
-		t.model = openaiModel
-		if rawURL == "" {
-			t.configErr = failedPrecondition("transcribe.fallbacks[%d] names provider custom without url: add the server's base URL", i)
-		} else if ep, ok := parseTranscribeURL(rawURL); !ok {
-			t.configErr = failedPrecondition("transcribe.fallbacks[%d].url %q: an http:// or https:// URL with a host", i, rawURL)
-		} else {
-			t.endpoint = ep
+		if model != "" {
+			t.model = model
 		}
-	default:
-		t.configErr = invalid("transcribe.fallbacks[%d].provider %q: one of %s", i, prov, strings.Join(settings.TranscribeProviders, ", "))
-	}
-	if model != "" {
-		t.model = model
-	}
-	if prov != "custom" && keyName == "" && t.configErr == nil {
-		t.configErr = failedPrecondition("transcribe.fallbacks[%d] names provider %s without key_secret: add the name of an env secret that holds its API key", i, prov)
-	}
-	if keyName != "" && t.configErr == nil {
-		key, err := d.openTranscribeKey(r, keyName)
-		if err != nil {
-			t.configErr = err
-		} else {
-			t.keySecret, t.key = keyName, key
+		if prov != "custom" && keyName == "" && t.configErr == nil {
+			t.configErr = failedPrecondition("transcribe.fallbacks[%d] names provider %s without key_secret: add the name of an env secret that holds its API key", i, prov)
+		}
+		if keyName != "" && t.configErr == nil {
+			key, err := d.openTranscribeKey(r, keyName)
+			if err != nil {
+				t.configErr = err
+			} else {
+				t.keySecret, t.key = keyName, key
+			}
+		}
+		if diarize != "" {
+			if transcribeProviderCanDiarize(prov) {
+				t.diarizeModel = diarize
+			} else {
+				t.diarizeWhy = transcribeNoDiarizeWhy(prov, diarize)
+			}
 		}
 	}
-	if diarize != "" {
-		if transcribeProviderCanDiarize(prov) {
-			t.diarizeModel = diarize
-		} else {
-			t.diarizeWhy = transcribeNoDiarizeWhy(prov, diarize)
-		}
+	if t.configErr == nil && t.provider == "cloudflare" && !cloudflareModelRE.MatchString(t.model) {
+		t.configErr = cloudflareModelError(fmt.Sprintf("transcribe.fallbacks[%d].model", i), t.model)
 	}
 	return t
 }
@@ -695,7 +700,9 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 		return nil, invalid("audio is at most 10 MB: send a shorter piece")
 	}
 	r := d.store.Read(ctx)
-	if len(d.transcribeKeySecrets(r)) > 0 {
+	// Forwarding is decided by the main target's key alone: a keyless local main server keeps the audio local, and
+	// a fallback's own key_secret is opened only on the knowledge home (elsewhere it is a config error if tried).
+	if keyName, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(keyName) != "" {
 		local, h, err := d.knowledgeHome(r)
 		if err != nil {
 			return nil, err
@@ -715,11 +722,7 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 	if err != nil {
 		return nil, err
 	}
-	waitMax := opts.waitMax
-	if waitMax <= 0 {
-		waitMax = transcribeDictationWait
-	}
-	run := &transcribeRun{d: d, ctx: ctx, name: name, data: data, opts: opts, waitLeft: waitMax}
+	run := &transcribeRun{d: d, ctx: ctx, name: name, data: data, opts: opts, waitLeft: effectiveWaitMax(opts.waitMax)}
 	note := ""
 	var out *spoken
 	var used *transcribeTarget
@@ -735,7 +738,15 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 		} else {
 			out, used = run.tryChain(cands, true)
 			if out == nil {
-				// A fallback chain that cannot diarize still transcribes plainly: the part is not separated, and why.
+				df := run.failures(true)
+				for _, f := range df {
+					if !f.diarizeFallthrough() {
+						// A timeout, 5xx or auth failure is not the service lacking diarization: return it so the
+						// segment is retried instead of being saved without speakers and its audio deleted.
+						return nil, run.finalError(df)
+					}
+				}
+				// A service that cannot diarize (or is limited) still transcribes plainly: the part is not separated.
 				note = "diarization failed, so this part is not separated: " + run.diarizeReason()
 			}
 		}
@@ -743,7 +754,7 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 	if out == nil {
 		out, used = run.tryChain(targets, false)
 		if out == nil {
-			return nil, run.finalError()
+			return nil, run.finalError(run.failures(false))
 		}
 		out.Note = note
 	}
@@ -760,10 +771,13 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts 
 // refusedHeader marks, on an error the home answers, that the transcription service itself refused the audio (the
 // `refusedByService` case), so the forwarding host can tell a tiny segment it refused from a setting that is wrong.
 // limitedHeader marks an error whose services were at a limit and whose wait budget was spent (limitedByService), so
-// the forwarding host's recording loop does not retry the segment again at once.
+// the forwarding host's recording loop does not retry the segment again at once. waitMaxHeader carries the forwarding
+// caller's own limit-wait budget in seconds, so the home waits no longer than the caller would (a recording segment
+// five minutes, a forwarded dictation one minute, both under the caller's own timeout).
 const (
 	refusedHeader = "Mesh-Refused-By-Service"
 	limitedHeader = "Mesh-Limited-By-Service"
+	waitMaxHeader = "Mesh-Wait-Max"
 )
 
 // forwardTranscribe sends the audio to the knowledge home and returns what its `TranscribeAudio` answers. The call
@@ -794,13 +808,19 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 		return nil, unreachable(err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	cctx, cancel := context.WithTimeout(ctx, 4*transcribeTimeout+transcribeRecordWait+forwardWaitMargin)
+	waitMax := effectiveWaitMax(opts.waitMax)
+	if waitMax > transcribeRecordWait {
+		waitMax = transcribeRecordWait
+	}
+	cctx, cancel := context.WithTimeout(ctx, 4*transcribeTimeout+waitMax+forwardWaitMargin)
 	defer cancel()
 	req := &v1.TranscribeAudioRequest{Name: name, Data: data, Language: opts.language, Diarize: opts.diarize}
 	for _, c := range opts.clips {
 		req.Speakers = append(req.Speakers, &v1.SpeakerClip{Label: c.label, Name: c.label, Data: c.data})
 	}
-	resp, err := c.Mesh.TranscribeAudio(cctx, connect.NewRequest(req))
+	creq := connect.NewRequest(req)
+	creq.Header().Set(waitMaxHeader, strconv.FormatInt(int64(waitMax/time.Second), 10))
+	resp, err := c.Mesh.TranscribeAudio(cctx, creq)
 	if err != nil {
 		var ce *connect.Error
 		if !errors.As(err, &ce) {
@@ -1272,9 +1292,11 @@ type attemptKey struct {
 type transcribeFailure struct {
 	key       attemptKey
 	label     string
+	status    int
 	limited   bool
 	refused   bool
 	configErr bool
+	benched   bool
 	code      connect.Code
 	reason    string
 	cooldown  time.Duration // how long the target is out of rotation after a limit
@@ -1284,36 +1306,45 @@ func (f *transcribeFailure) retryable() bool {
 	return !f.refused && !f.configErr && (f.limited || f.code == connect.CodeUnavailable)
 }
 
+// diarizeFallthrough says a diarization failure lets the plain pass run with a note: a service that cannot tell
+// speakers apart (400/422/413 refusal, 404 no such model), a limit (the plain model or another target may answer),
+// or a broken fallback entry. A timeout, 5xx or auth failure is returned so the segment is tried again.
+func (f *transcribeFailure) diarizeFallthrough() bool {
+	return f.configErr || f.limited || f.refused || f.status == http.StatusNotFound
+}
+
 // transcribeRun is one transcribe call's chain walk: the shared limit-wait budget and every failed attempt.
 type transcribeRun struct {
-	d           *Daemon
-	ctx         context.Context
-	name        string
-	data        []byte
-	opts        transcribeOpts
-	waitLeft    time.Duration
-	order       []attemptKey
-	latest      map[attemptKey]*transcribeFailure
-	everLimited bool
+	d        *Daemon
+	ctx      context.Context
+	name     string
+	data     []byte
+	opts     transcribeOpts
+	waitLeft time.Duration
+	order    []attemptKey
+	latest   map[attemptKey]*transcribeFailure
 }
 
 func (r *transcribeRun) record(f *transcribeFailure) {
 	if r.latest == nil {
 		r.latest = map[attemptKey]*transcribeFailure{}
 	}
-	if _, ok := r.latest[f.key]; !ok {
+	if old, ok := r.latest[f.key]; ok {
+		if f.benched && old.limited {
+			// A target still benched on a retry pass keeps what the service said when it last answered.
+			old.cooldown = f.cooldown
+			return
+		}
+	} else {
 		r.order = append(r.order, f.key)
 	}
 	r.latest[f.key] = f
-	if f.limited {
-		r.everLimited = true
-	}
 }
 
-func (r *transcribeRun) failures(diarizeOnly bool) []*transcribeFailure {
+func (r *transcribeRun) failures(diarize bool) []*transcribeFailure {
 	var out []*transcribeFailure
 	for _, k := range r.order {
-		if diarizeOnly && !k.diarize {
+		if k.diarize != diarize {
 			continue
 		}
 		if f := r.latest[k]; f != nil {
@@ -1344,7 +1375,7 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 	}
 	key := r.d.transcribeBenchKey(t, model)
 	if left := r.d.transcribeBenched(key); left > 0 {
-		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, limited: true, code: connect.CodeUnavailable,
+		return nil, &transcribeFailure{key: attemptKey{t, diarize}, label: label, limited: true, benched: true, code: connect.CodeUnavailable,
 			reason: "is at its limit, retry in " + formatWait(left) + " (not tried)", cooldown: left}
 	}
 	out, res := transcribeOnce(r.ctx, t, r.name, r.data, format, r.opts.clips, diarize)
@@ -1357,7 +1388,7 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 		r.d.log.Info("transcription answered", "provider", t.provider, "model", model, "fallback", t.index > 0)
 		return out, nil
 	}
-	f := &transcribeFailure{key: attemptKey{t, diarize}, label: label, limited: res.limited, refused: res.refused, code: res.code, reason: res.reason}
+	f := &transcribeFailure{key: attemptKey{t, diarize}, label: label, status: res.status, limited: res.limited, refused: res.refused, code: res.code, reason: res.reason}
 	if res.limited {
 		wait := res.retryAfter
 		if wait <= 0 {
@@ -1369,10 +1400,12 @@ func (r *transcribeRun) attemptTarget(t *transcribeTarget, format string, diariz
 	return nil, f
 }
 
-// tryChain walks targets in order: a failure that is not a refusal moves at once to the next target (a refusal stops
-// the chain: another service will refuse the same audio). After the pass, if a target was at a limit and the wait
-// budget still covers its retry-after, the call waits once and retries the limited and unavailable targets, bounded by
-// the remaining budget. It returns the answer and the target that gave it.
+// tryChain walks targets in order: a failure moves at once to the next target (a refusal is recorded and the chain
+// goes on: another target may take an audio this one refused, or a refusal must not hide a limit that will end). After
+// the pass, if a target was at a limit and the wait budget still covers its retry-after, the call waits once and
+// retries the limited and unavailable targets, bounded by the remaining budget. The diarizing pass never sleeps: a
+// limited diarizing target falls through to the plain pass, which has the whole budget and every target. It returns
+// the answer and the target that gave it.
 func (r *transcribeRun) tryChain(targets []*transcribeTarget, diarize bool) (*spoken, *transcribeTarget) {
 	format := "verbose_json"
 	if diarize {
@@ -1382,7 +1415,6 @@ func (r *transcribeRun) tryChain(targets []*transcribeTarget, diarize bool) (*sp
 	for len(pending) > 0 {
 		var retryable []*transcribeTarget
 		sawLimit := false
-		refused := false
 		var minWait time.Duration
 		for _, t := range pending {
 			if err := r.ctx.Err(); err != nil {
@@ -1394,11 +1426,7 @@ func (r *transcribeRun) tryChain(targets []*transcribeTarget, diarize bool) (*sp
 				return out, t
 			}
 			r.record(f)
-			if f.refused {
-				refused = true
-				break
-			}
-			if f.configErr {
+			if f.configErr || f.refused {
 				continue
 			}
 			if f.limited {
@@ -1411,7 +1439,7 @@ func (r *transcribeRun) tryChain(targets []*transcribeTarget, diarize bool) (*sp
 				retryable = append(retryable, t)
 			}
 		}
-		if refused || !sawLimit || len(retryable) == 0 {
+		if diarize || !sawLimit || len(retryable) == 0 {
 			return nil, nil
 		}
 		if minWait <= 0 {
@@ -1422,9 +1450,6 @@ func (r *transcribeRun) tryChain(targets []*transcribeTarget, diarize bool) (*sp
 		}
 		if minWait > r.waitLeft {
 			return nil, nil
-		}
-		if r.opts.onWait != nil {
-			r.opts.onWait(minWait)
 		}
 		if !r.sleep(minWait) {
 			return nil, nil
@@ -1443,13 +1468,14 @@ func (r *transcribeRun) diarizeReason() string {
 	return strings.Join(parts, "; ")
 }
 
-// finalError is the user-facing failure: every service tried and why each refused, and a last line naming the next
-// step. A refusal is kept as refusedByService (a tiny refused segment becomes a gap); a limit whose wait budget was
-// spent is kept as limitedByService so a recording's outer retry does not hammer the service again.
-func (r *transcribeRun) finalError() error {
-	failures := r.failures(false)
+// finalError is the user-facing failure for one pass's failures: every service tried and why each refused, and a
+// last line naming the next step. A refusal is kept as refusedByService (a tiny refused segment becomes a gap) only
+// when no service was limited or unavailable; a limit whose wait budget was spent is kept as limitedByService so a
+// recording's outer retry does not hammer the service again.
+func (r *transcribeRun) finalError(failures []*transcribeFailure) error {
 	var parts []string
 	anyRefused := false
+	anyLimited := false
 	anyUnavailable := false
 	var retryAfter time.Duration
 	code := connect.CodeUnknown
@@ -1462,12 +1488,12 @@ func (r *transcribeRun) finalError() error {
 			anyRefused = true
 		}
 		if f.limited {
-			anyUnavailable = true
+			anyLimited = true
 			if f.cooldown > 0 && (retryAfter == 0 || f.cooldown < retryAfter) {
 				retryAfter = f.cooldown
 			}
 		}
-		if f.code == connect.CodeUnavailable && !f.configErr {
+		if f.limited || (f.code == connect.CodeUnavailable && !f.configErr) {
 			anyUnavailable = true
 		}
 	}
@@ -1482,14 +1508,14 @@ func (r *transcribeRun) finalError() error {
 	if code == 0 || code == connect.CodeUnknown {
 		code = connect.CodeUnavailable
 	}
-	if r.everLimited || anyUnavailable {
-		code = connect.CodeUnavailable
-	}
-	if anyRefused {
+	if anyRefused && !anyUnavailable {
 		return connect.NewError(connect.CodeInvalidArgument, &refusedByService{errors.New(body)})
 	}
-	if r.everLimited {
+	if anyLimited {
 		return connect.NewError(connect.CodeUnavailable, &limitedByService{err: errors.New(body), retryAfter: retryAfter})
+	}
+	if anyUnavailable {
+		code = connect.CodeUnavailable
 	}
 	return connect.NewError(code, errors.New(body))
 }
@@ -1540,8 +1566,17 @@ func (d *Daemon) TranscribeAudio(ctx context.Context, req *connect.Request[v1.Tr
 	}
 	opts := transcribeOpts{diarize: req.Msg.Diarize, waitMax: transcribeDictationWait}
 	if isHost {
-		// A linked host's recording segment forwards here: it may wait as long as a local one.
-		opts.waitMax = transcribeRecordWait
+		// A forwarded call carries the caller's own wait budget (a recording segment five minutes, dictation one), so
+		// the home never sleeps past the caller's timeout; a call without the header gets the dictation budget, and
+		// any budget is clamped to the recording one.
+		if v := strings.TrimSpace(req.Header().Get(waitMaxHeader)); v != "" {
+			if secs, err := strconv.ParseInt(v, 10, 64); err == nil && secs > 0 {
+				opts.waitMax = time.Duration(secs) * time.Second
+			}
+		}
+		if opts.waitMax > transcribeRecordWait {
+			opts.waitMax = transcribeRecordWait
+		}
 	}
 	for _, c := range req.Msg.Speakers {
 		if len(opts.clips) < 4 && len(c.Data) > 0 && len(c.Data) <= maxVoiceAudio {
