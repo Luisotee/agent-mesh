@@ -1020,12 +1020,15 @@ func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAg
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, KeepModel: m.KeepModel,
-		Kind: m.Kind, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Body: m.Body, Why: m.Why, Meta: m.Meta,
+		// The agent's own kind when none is named: the host must not hand the plan to an executor this run has no
+		// mirror of.
+		Kind: orDefault(m.Kind, a.Kind), Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Body: m.Body,
+		Why: m.Why, Ui: m.Ui, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ApproveAgentResponse{Agent: a, Reopen: res.Msg.Reopen}
+	out := &v1.ApproveAgentResponse{Agent: a, Reopen: res.Msg.Reopen, Note: res.Msg.Note}
 	if res.Msg.Agent != nil {
 		out.Agent = mirrorView(a, res.Msg.Agent)
 	}

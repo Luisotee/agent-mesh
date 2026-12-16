@@ -841,6 +841,32 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			return d.handOver(ctx, actor, a, m)
 		}
 	}
+	// Nothing named: the build ranking says where the plan is executed, which may be another CLI.
+	picked := ""
+	if m.Kind == "" && m.Model == "" && m.Profile == "" && !m.KeepModel {
+		r := d.store.Read(ctx)
+		if a, err := d.FindAgent(r, actor, m.Agent); err == nil && mayMove(actor, a, "approve") == nil {
+			// A plan already handed over is not built twice by an approval that names nothing.
+			if a.ExecutorId != "" && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+				if ex, err := r.GetAgent(a.ExecutorId); err == nil && !stopped(ex) {
+					return nil, failedPrecondition("%s already handed its plan to %s, which is still running: let it finish or retire it, or approve %s itself with --keep-model",
+						a.Name, ex.Name, a.Name)
+				}
+			}
+			kind, tier, why := d.execPick(ctx, a, m)
+			picked = why
+			if kind != "" && kind != a.Kind {
+				m.Kind, m.Tier = kind, tier
+				res, err := d.handOver(ctx, actor, a, m)
+				if err != nil {
+					return nil, err
+				}
+				e := res.Msg.Executor
+				res.Msg.Note = fmt.Sprintf("executes on %s at %s: %s", routePickName(e.Kind, e.Model), e.Effort, why)
+				return res, nil
+			}
+		}
+	}
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
@@ -1017,6 +1043,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			}
 		}
 		out.Agent = a
+		if picked != "" && executes {
+			out.Note = fmt.Sprintf("executes on %s at %s: %s", routePickName(a.Kind, model), effort, picked)
+		}
 		return tx.PutAgent(a)
 	})
 	if err != nil {

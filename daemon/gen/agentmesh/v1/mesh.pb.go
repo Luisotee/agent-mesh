@@ -9170,8 +9170,12 @@ type ApproveAgentResponse struct {
 	Message *Message               `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The reopen this asked for; unset when nothing changed (the same model and effort, no deny list).
 	Reopen *Reopen `protobuf:"bytes,3,opt,name=reopen,proto3" json:"reopen,omitempty"`
-	// The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
-	Executor      *Agent `protobuf:"bytes,4,opt,name=executor,proto3" json:"executor,omitempty"`
+	// The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+	// an approval of the planner itself.
+	Executor *Agent `protobuf:"bytes,4,opt,name=executor,proto3" json:"executor,omitempty"`
+	// When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+	// (or why the planner's CLI was kept). Empty when the caller named them.
+	Note          string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9232,6 +9236,13 @@ func (x *ApproveAgentResponse) GetExecutor() *Agent {
 		return x.Executor
 	}
 	return nil
+}
+
+func (x *ApproveAgentResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 type SwitchAgentRequest struct {
@@ -16921,12 +16932,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aprofile\x18\v \x01(\tR\aprofile\x12\x1a\n" +
 	"\bsecurity\x18\f \x01(\bR\bsecurity\x12\x12\n" +
 	"\x04risk\x18\r \x01(\tR\x04risk\x12\x0e\n" +
-	"\x02ui\x18\x0e \x01(\bR\x02ui\"\xd1\x01\n" +
+	"\x02ui\x18\x0e \x01(\bR\x02ui\"\xe5\x01\n" +
 	"\x14ApproveAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
-	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\"\xe8\x02\n" +
+	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"\xe8\x02\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +

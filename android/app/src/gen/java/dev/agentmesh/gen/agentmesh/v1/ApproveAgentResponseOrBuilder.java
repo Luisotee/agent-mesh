@@ -53,7 +53,8 @@ public interface ApproveAgentResponseOrBuilder extends
 
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -62,11 +63,34 @@ public interface ApproveAgentResponseOrBuilder extends
   boolean hasExecutor();
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
    * @return The executor.
    */
   dev.agentmesh.gen.agentmesh.v1.Agent getExecutor();
+
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

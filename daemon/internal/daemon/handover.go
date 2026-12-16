@@ -12,6 +12,8 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -22,6 +24,12 @@ import (
 func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agent, m *v1.ApproveAgentRequest) (*connect.Response[v1.ApproveAgentResponse], error) {
 	if m.KeepModel {
 		return nil, invalid("--keep-model executes on the planning model: it goes with approving the planner itself, not --kind")
+	}
+	if m.Tier == "" && m.Model == "" {
+		m.Tier = planner.ExecTier
+	}
+	if m.Reviews == "" {
+		m.Reviews = planner.ReviewBy // as the planner's risk does: an executor keeps who reviews its PR
 	}
 	risk := strings.TrimSpace(m.Risk)
 	if risk == "" {
@@ -71,10 +79,13 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	task := fmt.Sprintf("Direct task (no plan): execute the approved plan in `%s`. Follow its steps in order; a step you "+
 		"can't carry out as written: `mesh send planner --type question --body …` (your planner wrote the plan and "+
 		"answers; it can't edit). Report to your parent as usual.", path)
+	if body := lastTaskBody(r, planner); strings.TrimSpace(body) != "" {
+		task += "\n\nThe task the plan was written for (what it says about planning no longer applies):\n\n" + body
+	}
 	if extra := strings.TrimSpace(m.Body); extra != "" {
 		task += "\n\n" + extra
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, risk, m.Security || planner.Security)
+	exec, err := d.spawnSuccessor(ctx, m.Meta, planner, slug, m.Kind, m.Tier, m.Model, m.Effort, planner.BaseCommit, task, m.Why, m.Reviews, risk, m.Security || planner.Security, m.Ui)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +132,97 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+// execPick is the CLI an approval that names no kind or model executes on: the first CLI of the build ranking (the
+// one `mesh route` shows) whose pick for the execution tier can run now. kind is the planner's own when it stays,
+// and "" when the approval has no pick to make; why says which and why, for the approve answer.
+func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRequest) (kind, tier, why string) {
+	tier = orDefault(m.Tier, a.ExecTier)
+	r := d.store.Read(ctx)
+	if a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || tier == "" || switchKindRefusal(a) != nil {
+		return "", "", ""
+	}
+	if rep, err := lastReport(r, a); err != nil || rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
+		return "", "", ""
+	}
+	stay := func(reason string) (string, string, string) { return a.Kind, tier, "kept on " + a.Kind + ": " + reason }
+	// What would not carry to an executor keeps the plan on its planner.
+	switch {
+	case a.ExecProfile != "":
+		return stay("its execution profile is " + a.Kind + "'s")
+	case a.AccountPinned:
+		return stay("it is pinned to an account")
+	case len(a.LaunchArgs) > 0:
+		return stay("its launch arguments are " + a.Kind + " flags")
+	case a.Worktree == "" || a.BaseCommit == "":
+		return stay("it has no worktree of its own to hand over from")
+	}
+	if files, head, err := worktreeState(ctx, a.Worktree); err != nil || len(files) > 0 || head != a.BaseCommit {
+		return stay("its worktree holds work of its own (a re-plan), which an executor would not get")
+	}
+	job := routing.Job{Kind: routing.Build, Level: levelOfTier(tier), NamedOnly: tier == "top"}
+	effJob := effortJobOf("worker", false, tier, m.Ui, "")
+	if m.Ui {
+		job.Kind = routing.BuildUI
+	}
+	if job.Level != routing.Strong {
+		job.Band = d.bandFor(r, a.RunId, a.Repo)
+	}
+	mode, _ := d.modeFor(r, a.RunId, a.Repo)
+	d.warmOpenCodeModels(ctx, opencode.Kind)
+	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo)
+	seen, skipped := map[string]bool{}, []string(nil)
+	for _, c := range ranked {
+		if seen[c.CLI] {
+			continue
+		}
+		seen[c.CLI] = true
+		skip := func(reason string) { skipped = append(skipped, c.CLI+": "+reason) }
+		if off, reason := d.kindFiltered(r, c.CLI, "build"); off {
+			skip(reason)
+			continue
+		}
+		if !d.usableCLI(c.CLI) {
+			skip("not usable on this host")
+			continue
+		}
+		d.warmUsage(ctx, r, c.CLI, "")
+		r = d.store.Read(ctx) // a reading can lift or set a hold
+		model, effort, _, err := d.pickInJobOn(r, a.Repo, d.freeOffFor(r, c.CLI, a.Repo), c.CLI, tier, "", m.Effort, "",
+			"approving "+a.Name, false, effJob, "", mode)
+		if err != nil {
+			skip(err.Error())
+			continue
+		}
+		// The pick takes a held or spent model when its whole chain is one: that falls to the next CLI here.
+		if len(d.modelsWithQuota(r, c.CLI, effort, []string{model})) == 0 {
+			skip(model + " is held or at its quota reserve")
+			continue
+		}
+		if !d.planFree(c.CLI, model) {
+			if err := d.reserveCheck(r, a.RunId, c.CLI, "", model, effort, "approving "+a.Name, false); err != nil {
+				skip(err.Error())
+				continue
+			}
+		}
+		why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, mode)
+		if len(skipped) > 0 {
+			why += "; skipped " + strings.Join(skipped, "; ")
+		}
+		if c.CLI != a.Kind {
+			// An executor is one more agent: with no room for it, the planner still executes.
+			what := "an executor for " + a.Name
+			if err := d.capGuard(r, what, ""); err != nil {
+				return stay(err.Error())
+			}
+			if err := d.checkMemoryGuard(r, what); err != nil {
+				return stay(err.Error())
+			}
+		}
+		return c.CLI, tier, why
+	}
+	return stay("no CLI of the ranking can run tier " + tier + " now (" + strings.Join(skipped, "; ") + ")")
 }
 
 // execSlug is a successor's unique slug: the predecessor's own plus -exec (or -exec-2, … when taken).
@@ -191,11 +293,11 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // spawnSuccessor starts the linked successor worker both hand-over paths spawn: a new worker in the predecessor's
 // run and repo, from base, with task as its first task. Which tier, model or effort it runs on is the spawn's own
 // pick when none is named.
-func (d *Daemon) spawnSuccessor(ctx context.Context, meta *v1.RequestMeta, pred *v1.Agent, slug, kind, tier, model, effort, base, task, why, reviews, risk string, security bool) (*v1.Agent, error) {
+func (d *Daemon) spawnSuccessor(ctx context.Context, meta *v1.RequestMeta, pred *v1.Agent, slug, kind, tier, model, effort, base, task, why, reviews, risk string, security, ui bool) (*v1.Agent, error) {
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: meta, RunId: pred.RunId, Repo: pred.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_WORKER,
 		Kind: kind, Tier: tier, Model: model, Effort: effort, Base: base, Task: task, Why: why,
-		About: pred.About, Reviews: reviews, Risk: risk, Security: security,
+		About: pred.About, Reviews: reviews, Risk: risk, Security: security, Ui: ui,
 	}))
 	if err != nil {
 		return nil, err
@@ -308,7 +410,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	if body := lastTaskBody(r, pred); strings.TrimSpace(body) != "" {
 		task += "\n\nIts last task was:\n\n" + body
 	}
-	exec, err := d.spawnSuccessor(ctx, m.Meta, pred, slug, target, m.Tier, m.Model, m.Effort, head, task, m.Why, pred.ReviewBy, pred.ReviewRisk, pred.Security)
+	exec, err := d.spawnSuccessor(ctx, m.Meta, pred, slug, target, m.Tier, m.Model, m.Effort, head, task, m.Why, pred.ReviewBy, pred.ReviewRisk, pred.Security, false)
 	if err != nil {
 		return nil, err
 	}

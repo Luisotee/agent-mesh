@@ -3874,8 +3874,12 @@ message ApproveAgentResponse {
   Message message = 2;
   // The reopen this asked for; unset when nothing changed (the same model and effort, no deny list).
   Reopen reopen = 3;
-  // The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+  // The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+  // an approval of the planner itself.
   Agent executor = 4;
+  // When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+  // (or why the planner's CLI was kept). Empty when the caller named them.
+  string note = 5;
 }
 
 message SwitchAgentRequest {

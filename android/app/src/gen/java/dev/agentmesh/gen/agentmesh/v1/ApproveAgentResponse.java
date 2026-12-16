@@ -15,6 +15,7 @@ public  final class ApproveAgentResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.ApproveAgentResponse)
     ApproveAgentResponseOrBuilder {
   private ApproveAgentResponse() {
+    note_ = "";
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -182,7 +183,8 @@ public  final class ApproveAgentResponse extends
   private dev.agentmesh.gen.agentmesh.v1.Agent executor_;
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -193,7 +195,8 @@ public  final class ApproveAgentResponse extends
   }
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -204,7 +207,8 @@ public  final class ApproveAgentResponse extends
   }
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -216,7 +220,8 @@ public  final class ApproveAgentResponse extends
   }
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -235,7 +240,8 @@ public  final class ApproveAgentResponse extends
   }
   /**
    * <pre>
-   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+   * an approval of the planner itself.
    * </pre>
    *
    * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -243,6 +249,78 @@ public  final class ApproveAgentResponse extends
   private void clearExecutor() {
     executor_ = null;
     bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 5;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * </pre>
+   *
+   * <code>string note = 5 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ApproveAgentResponse parseFrom(
@@ -509,7 +587,8 @@ public  final class ApproveAgentResponse extends
 
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -520,7 +599,8 @@ public  final class ApproveAgentResponse extends
     }
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -531,7 +611,8 @@ public  final class ApproveAgentResponse extends
     }
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -543,7 +624,8 @@ public  final class ApproveAgentResponse extends
       }
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -556,7 +638,8 @@ public  final class ApproveAgentResponse extends
     }
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
@@ -568,13 +651,88 @@ public  final class ApproveAgentResponse extends
     }
     /**
      * <pre>
-     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * The executor the plan was handed to (ApproveAgent --kind, or the build ranking's pick of another CLI); unset for
+     * an approval of the planner itself.
      * </pre>
      *
      * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
      */
     public Builder clearExecutor() {  copyOnWrite();
       instance.clearExecutor();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+     * (or why the planner's CLI was kept). Empty when the caller named them.
+     * </pre>
+     *
+     * <code>string note = 5 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+     * (or why the planner's CLI was kept). Empty when the caller named them.
+     * </pre>
+     *
+     * <code>string note = 5 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+     * (or why the planner's CLI was kept). Empty when the caller named them.
+     * </pre>
+     *
+     * <code>string note = 5 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+     * (or why the planner's CLI was kept). Empty when the caller named them.
+     * </pre>
+     *
+     * <code>string note = 5 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
+     * (or why the planner's CLI was kept). Empty when the caller named them.
+     * </pre>
+     *
+     * <code>string note = 5 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
       return this;
     }
 
@@ -599,10 +757,11 @@ public  final class ApproveAgentResponse extends
             "message_",
             "reopen_",
             "executor_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u1009\u0002\u0004\u1009\u0003";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u1009\u0002\u0004\u1009\u0003\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
