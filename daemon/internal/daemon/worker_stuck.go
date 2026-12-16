@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -42,10 +43,12 @@ const (
 	stuckRepeatShare = 0.7
 	stuckMovesMax    = 3
 	// stuckUntimed is how many calls are judged where the CLI's record gives no times.
-	stuckUntimed = 60
-	stuckPages   = 8
-	stuckPage    = 1 << 20
-	stuckWords   = 2000
+	stuckUntimed    = 60
+	stuckPages      = 8
+	stuckPage       = 1 << 20
+	stuckWords      = 2000
+	stuckListed     = 20              // untracked files named at most
+	stuckCommitWait = 5 * time.Minute // for the WIP commit and the repo's hooks
 )
 
 // loopRead is what a looping agent's recent tool calls show.
@@ -480,29 +483,57 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 	return nil
 }
 
-// commitWIP commits everything uncommitted in a stopped agent's worktree and returns its HEAD.
-func commitWIP(ctx context.Context, a *v1.Agent, msg string) (string, error) {
+// commitWIP commits the changes to tracked files in a stopped agent's worktree, with the repo's own hooks, and returns
+// its HEAD and the untracked files it left there: meshd can't tell which of those belong in a commit (a secret).
+func commitWIP(ctx context.Context, a *v1.Agent, msg string) (head string, untracked []string, err error) {
 	if a.Worktree == "" {
-		return a.BaseCommit, nil
+		return a.BaseCommit, nil, nil
 	}
 	files, head, err := worktreeState(ctx, a.Worktree)
 	if err != nil || len(files) == 0 {
-		return head, err
+		return head, nil, err
 	}
 	if a.Worktree == a.Repo {
-		return "", errors.New("it works in the main checkout, which meshd does not commit in")
+		return "", nil, errors.New("it works in the main checkout, which meshd does not commit in")
 	}
-	if _, err := git(ctx, a.Worktree, "add", "-A"); err != nil {
-		return "", err
+	others, err := gitRO(ctx, a.Worktree, "ls-files", "--others", "--exclude-standard") // unusual names come quoted
+	if err != nil {
+		return head, nil, err
 	}
-	args := []string{"-c", "commit.gpgsign=false"}
+	if others != "" {
+		untracked = strings.Split(others, "\n")
+	}
+	if _, err := git(ctx, a.Worktree, "add", "-u"); err != nil {
+		return head, untracked, err
+	}
+	if staged, err := gitRO(ctx, a.Worktree, "diff", "--cached", "--name-only"); err != nil || staged == "" {
+		return head, untracked, err
+	}
+	args := []string{"-C", a.Worktree, "-c", "commit.gpgsign=false"}
 	if _, err := git(ctx, a.Worktree, "var", "GIT_COMMITTER_IDENT"); err != nil {
 		args = append(args, "-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost")
 	}
-	if _, err := git(ctx, a.Worktree, append(args, "commit", "--no-verify", "-m", msg)...); err != nil {
-		return "", err
+	cctx, cancel := context.WithTimeout(ctx, stuckCommitWait) // a hung hook would end the loop pass for good
+	defer cancel()
+	cmd := exec.CommandContext(cctx, "git", append(args, "commit", "-m", msg)...) //nolint:gosec // G702: git runs with the daemon own argv, never through a shell
+	// What a hook printed is left out of the error: a secret scanner's output goes into no message.
+	if err := cmd.Run(); err != nil {
+		return head, untracked, fmt.Errorf("its WIP commit was refused, by a hook of the repo or by git: %w", err)
 	}
-	return git(ctx, a.Worktree, "rev-parse", "HEAD")
+	head, err = git(ctx, a.Worktree, "rev-parse", "HEAD")
+	return head, untracked, err
+}
+
+// untrackedNote names the untracked files a hand-over left in its predecessor's worktree, or is "".
+func untrackedNote(worktree string, files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	more := ""
+	if n := len(files) - stuckListed; n > 0 {
+		files, more = files[:stuckListed], fmt.Sprintf(" and %d more", n)
+	}
+	return fmt.Sprintf(" Untracked files were not committed and are still in %s: %s%s.", worktree, strings.Join(files, ", "), more)
 }
 
 // handOverStuck moves a looping agent to another CLI: it is retired first, so nothing edits while its work is
@@ -513,6 +544,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	mu.Lock()
 	retired := false
 	head := ""
+	var untracked []string
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil || !d.stuckCandidate(cur) || cur.Model != a.Model {
@@ -535,7 +567,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	retired = retired && err == nil // a rolled-back write retired nothing
 	if retired {
 		if err = d.finishRetire(ctx, a.Id); err == nil {
-			head, err = commitWIP(ctx, a, fmt.Sprintf("WIP: %s stopped by meshd (looping on %s/%s)", a.Name, a.Kind, orDefaultModel(a.Model)))
+			head, untracked, err = commitWIP(ctx, a, fmt.Sprintf("WIP: %s stopped by meshd (looping on %s/%s)", a.Name, a.Kind, orDefaultModel(a.Model)))
 		}
 	}
 	mu.Unlock()
@@ -545,7 +577,8 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	// Past here the agent is gone: whatever fails, its lead hears where its work is.
 	stopped := func(err error) error {
 		d.alertStuck(ctx, a, d.nowTime(), fmt.Sprintf("%s was looping on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
-			"(%s): `mesh resume %s`.", a.Name, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head), a.Name))
+			"(%s) and in %s: `mesh resume %s`.%s", a.Name, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
+			a.Worktree, a.Name, untrackedNote(a.Worktree, untracked)))
 		return err
 	}
 	if err == nil && head == "" {
@@ -573,6 +606,9 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
 		orDefaultModel(a.Model), head, a.Branch,
 		stuckReport(a, loop, quiet))
+	if note := untrackedNote(a.Worktree, untracked); note != "" {
+		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
+	}
 	for _, e := range tried { // carried on, so the next move leaves these out too
 		intro += "\n" + stuckLeft + e
 	}
@@ -637,8 +673,8 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 				return err
 			}
 		}
-		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was looping on %s/%s (%s): it is retired, and %s (%s/%s) takes its work over from %s.",
-			p.Name, p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head))
+		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was looping on %s/%s (%s): it is retired, and %s (%s/%s) takes its work over from %s.%s",
+			p.Name, p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)))
 		return err
 	})
 	if err != nil {
