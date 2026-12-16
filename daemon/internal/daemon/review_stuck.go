@@ -16,6 +16,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -279,14 +280,19 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	author := d.reviewAuthor(ctx, r, actor, a.Repo, pr.HeadRef)
 	var pick reviewerPick
 	if a.RelayStep > 0 {
-		slot, err := d.relaySlot(r, d.relaySetting(ctx, r, actor, a.Repo, pr.HeadRef, d.classifyPR(ctx, r, a.Repo, pr)), int(a.RelayStep), a.Repo)
+		slot, err := d.relaySlot(r, d.relaySetting(ctx, r, actor, a.Repo, pr, d.classifyPR(ctx, r, a.Repo, pr)), int(a.RelayStep), a.Repo)
 		if err != nil {
 			giveUp()
 			return
 		}
-		pick, _, _ = d.relaySlotPick(r, a.RunId, slot, inRound, a.Tier, a.Repo, d.freeModelsOff(r, a.Repo))
-	} else if picks, _, err := d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, leanOf(d.modeFor(r, a.RunId, a.Repo)), inRound...); err == nil && len(picks) > 0 {
-		pick = picks[0]
+		cands, _, _ := d.relayCandidates(r, a.RunId, slot, inRound, a.Tier, a.Repo, d.freeModelsOff(r, a.Repo))
+		if len(cands) > 0 && !d.peakOf(r, cands[0].Kind, cands[0].Model).ok() {
+			pick = cands[0]
+		}
+	} else if picks, _, err := d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, leanOf(d.modeFor(r, a.RunId, a.Repo)), inRound...); err == nil {
+		if i := slices.IndexFunc(picks, func(p reviewerPick) bool { return !d.peakOf(r, p.Kind, p.Model).ok() }); i >= 0 {
+			pick = picks[i]
+		}
 	}
 	if pick.Kind == "" {
 		giveUp() // nothing else to ask: a stuck member waits for the timeout as before

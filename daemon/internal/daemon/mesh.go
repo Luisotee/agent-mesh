@@ -686,22 +686,44 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if self, err := d.store.Read(ctx).GetAgent(actor.Id); err == nil {
 			facts.hasWork = hasBranchWork(ctx, self)
 			facts.after, facts.over = d.commitsAfterReview(ctx, self)
-			facts.userBranch, facts.userKnown = userCheckoutBranch(ctx, self.Repo)
 			// Whether any `review.security.chain` entry could run now: the pick warms usage readings (store
 			// writes), so it runs here, outside the write, never inside reviewFooter (which holds the lock).
 			rd := d.store.Read(ctx)
+			// The repo each PR is in (a super-project worker's member repo, not the group's scratch folder),
+			// and the main checkout's branch in each of those repos.
+			facts.repoByKey = d.workerPRRepos(ctx, rd, self, req.Msg.Body)
+			facts.userBranch, facts.userKnown = map[string]string{}, map[string]bool{}
+			repos := map[string]bool{self.Repo: true}
+			for _, repo := range facts.repoByKey {
+				if repo != "" {
+					repos[repo] = true
+				}
+			}
+			for repo := range repos {
+				facts.userBranch[repo], facts.userKnown[repo] = userCheckoutBranch(ctx, repo)
+			}
 			// Each PR's classification from its diff (reviewclass), read here outside the write:
 			// the outcome lines print it, and a security-classed PR's missing security review is
 			// what secNoUsable then reports on.
 			facts.classByKey = d.classifyWorkerPRs(ctx, rd, self, req.Msg.Body, false)
-			secClassed := false
-			for _, cl := range facts.classByKey {
-				if cl.Has(reviewclass.Security) {
-					secClassed = true
-					break
+			facts.secNoUsable = map[string]bool{}
+			usable := map[string]bool{}
+			for k, cl := range facts.classByKey {
+				if !cl.Has(reviewclass.Security) {
+					continue
 				}
+				repo := facts.repoByKey[k]
+				if repo == "" {
+					repo = self.Repo
+				}
+				if !d.securityEnabled(rd, repo) {
+					continue
+				}
+				if _, ok := usable[repo]; !ok {
+					usable[repo] = d.hasUsableSecurityReviewer(ctx, rd, self.RunId, repo)
+				}
+				facts.secNoUsable[k] = !usable[repo]
 			}
-			facts.secNoUsable = secClassed && d.securityEnabled(rd, self.Repo) && !d.hasUsableSecurityReviewer(ctx, rd, self.RunId, self.Repo)
 		}
 	}
 	d.learnSession(ctx, actor, req.Msg.To, func(to *v1.Agent) bool {

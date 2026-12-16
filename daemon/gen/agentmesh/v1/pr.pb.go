@@ -568,6 +568,158 @@ func (x *ListPullRequestsResponse) GetGithubProblem() string {
 	return ""
 }
 
+// PullRequestClass is one review-class record of a pull request (SetPullRequestClass): what was proposed or
+// decided, why, by whom and at which head.
+type PullRequestClass struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Url    string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Number int32                  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	// The repo top the PR is of.
+	Repo string `protobuf:"bytes,3,opt,name=repo,proto3" json:"repo,omitempty"`
+	// The run of the agent that recorded it (empty for the user).
+	RunId string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The PR's head commit when it was recorded.
+	Head string `protobuf:"bytes,5,opt,name=head,proto3" json:"head,omitempty"`
+	// "trivial" or "routine" alone, or "security" and/or "risky".
+	Classes []string `protobuf:"bytes,6,rep,name=classes,proto3" json:"classes,omitempty"`
+	// With "risky": money, data-loss, exposure, deploy or security.
+	Risk string `protobuf:"bytes,7,opt,name=risk,proto3" json:"risk,omitempty"`
+	// The one-line reason.
+	Why string `protobuf:"bytes,8,opt,name=why,proto3" json:"why,omitempty"`
+	// Who recorded it: an agent's id and name, or empty for the user.
+	ById   string `protobuf:"bytes,9,opt,name=by_id,json=byId,proto3" json:"by_id,omitempty"`
+	ByName string `protobuf:"bytes,10,opt,name=by_name,json=byName,proto3" json:"by_name,omitempty"`
+	// The part they acted in: "author" (the PR's worker: a proposal), "lead" (the run's root of the PR's worker),
+	// "user" (a device), or "root" (a root that is not the PR's lead: it may raise the class, not lower it).
+	Role      string                 `protobuf:"bytes,11,opt,name=role,proto3" json:"role,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The daemon's diff classification at that head (hints), as one line; empty when it could not be read.
+	Hints         string `protobuf:"bytes,13,opt,name=hints,proto3" json:"hints,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PullRequestClass) Reset() {
+	*x = PullRequestClass{}
+	mi := &file_agentmesh_v1_pr_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PullRequestClass) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PullRequestClass) ProtoMessage() {}
+
+func (x *PullRequestClass) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_pr_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PullRequestClass.ProtoReflect.Descriptor instead.
+func (*PullRequestClass) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_pr_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PullRequestClass) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *PullRequestClass) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetClasses() []string {
+	if x != nil {
+		return x.Classes
+	}
+	return nil
+}
+
+func (x *PullRequestClass) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetById() string {
+	if x != nil {
+		return x.ById
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetByName() string {
+	if x != nil {
+		return x.ByName
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *PullRequestClass) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *PullRequestClass) GetHints() string {
+	if x != nil {
+		return x.Hints
+	}
+	return ""
+}
+
 // PullRequestChanged is a PR whose state or checks changed since the daemon last read it (a merge, a check
 // that went red). It is an event of the run's log, not a message: nobody is woken by it.
 type PullRequestChanged struct {
@@ -582,7 +734,7 @@ type PullRequestChanged struct {
 
 func (x *PullRequestChanged) Reset() {
 	*x = PullRequestChanged{}
-	mi := &file_agentmesh_v1_pr_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_pr_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +746,7 @@ func (x *PullRequestChanged) String() string {
 func (*PullRequestChanged) ProtoMessage() {}
 
 func (x *PullRequestChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_pr_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_pr_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +759,7 @@ func (x *PullRequestChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestChanged.ProtoReflect.Descriptor instead.
 func (*PullRequestChanged) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_pr_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_pr_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PullRequestChanged) GetPullRequest() *PullRequest {
@@ -689,7 +841,23 @@ const file_agentmesh_v1_pr_proto_rawDesc = "" +
 	"\arefresh\x18\x03 \x01(\bR\arefresh\"z\n" +
 	"\x18ListPullRequestsResponse\x127\n" +
 	"\x06agents\x18\x01 \x03(\v2\x1f.agentmesh.v1.AgentPullRequestsR\x06agents\x12%\n" +
-	"\x0egithub_problem\x18\x02 \x01(\tR\rgithubProblem\"\x92\x01\n" +
+	"\x0egithub_problem\x18\x02 \x01(\tR\rgithubProblem\"\xce\x02\n" +
+	"\x10PullRequestClass\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x12\n" +
+	"\x04repo\x18\x03 \x01(\tR\x04repo\x12\x15\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04head\x18\x05 \x01(\tR\x04head\x12\x18\n" +
+	"\aclasses\x18\x06 \x03(\tR\aclasses\x12\x12\n" +
+	"\x04risk\x18\a \x01(\tR\x04risk\x12\x10\n" +
+	"\x03why\x18\b \x01(\tR\x03why\x12\x13\n" +
+	"\x05by_id\x18\t \x01(\tR\x04byId\x12\x17\n" +
+	"\aby_name\x18\n" +
+	" \x01(\tR\x06byName\x12\x12\n" +
+	"\x04role\x18\v \x01(\tR\x04role\x129\n" +
+	"\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x14\n" +
+	"\x05hints\x18\r \x01(\tR\x05hints\"\x92\x01\n" +
 	"\x12PullRequestChanged\x12<\n" +
 	"\fpull_request\x18\x01 \x01(\v2\x19.agentmesh.v1.PullRequestR\vpullRequest\x12\x1d\n" +
 	"\n" +
@@ -710,28 +878,30 @@ func file_agentmesh_v1_pr_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_pr_proto_rawDescData
 }
 
-var file_agentmesh_v1_pr_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_agentmesh_v1_pr_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_agentmesh_v1_pr_proto_goTypes = []any{
 	(*PullRequest)(nil),              // 0: agentmesh.v1.PullRequest
 	(*WorkEvidence)(nil),             // 1: agentmesh.v1.WorkEvidence
 	(*AgentPullRequests)(nil),        // 2: agentmesh.v1.AgentPullRequests
 	(*ListPullRequestsRequest)(nil),  // 3: agentmesh.v1.ListPullRequestsRequest
 	(*ListPullRequestsResponse)(nil), // 4: agentmesh.v1.ListPullRequestsResponse
-	(*PullRequestChanged)(nil),       // 5: agentmesh.v1.PullRequestChanged
-	(*timestamppb.Timestamp)(nil),    // 6: google.protobuf.Timestamp
+	(*PullRequestClass)(nil),         // 5: agentmesh.v1.PullRequestClass
+	(*PullRequestChanged)(nil),       // 6: agentmesh.v1.PullRequestChanged
+	(*timestamppb.Timestamp)(nil),    // 7: google.protobuf.Timestamp
 }
 var file_agentmesh_v1_pr_proto_depIdxs = []int32{
-	6, // 0: agentmesh.v1.PullRequest.checked_at:type_name -> google.protobuf.Timestamp
-	6, // 1: agentmesh.v1.PullRequest.feedback_cursor:type_name -> google.protobuf.Timestamp
+	7, // 0: agentmesh.v1.PullRequest.checked_at:type_name -> google.protobuf.Timestamp
+	7, // 1: agentmesh.v1.PullRequest.feedback_cursor:type_name -> google.protobuf.Timestamp
 	0, // 2: agentmesh.v1.AgentPullRequests.pull_requests:type_name -> agentmesh.v1.PullRequest
 	1, // 3: agentmesh.v1.AgentPullRequests.evidence:type_name -> agentmesh.v1.WorkEvidence
 	2, // 4: agentmesh.v1.ListPullRequestsResponse.agents:type_name -> agentmesh.v1.AgentPullRequests
-	0, // 5: agentmesh.v1.PullRequestChanged.pull_request:type_name -> agentmesh.v1.PullRequest
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	7, // 5: agentmesh.v1.PullRequestClass.created_at:type_name -> google.protobuf.Timestamp
+	0, // 6: agentmesh.v1.PullRequestChanged.pull_request:type_name -> agentmesh.v1.PullRequest
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_pr_proto_init() }
@@ -745,7 +915,7 @@ func file_agentmesh_v1_pr_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_pr_proto_rawDesc), len(file_agentmesh_v1_pr_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

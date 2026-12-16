@@ -101,6 +101,34 @@ message ListPullRequestsResponse {
   string github_problem = 2;
 }
 
+// PullRequestClass is one review-class record of a pull request (SetPullRequestClass): what was proposed or
+// decided, why, by whom and at which head.
+message PullRequestClass {
+  string url = 1;
+  int32 number = 2;
+  // The repo top the PR is of.
+  string repo = 3;
+  // The run of the agent that recorded it (empty for the user).
+  string run_id = 4;
+  // The PR's head commit when it was recorded.
+  string head = 5;
+  // "trivial" or "routine" alone, or "security" and/or "risky".
+  repeated string classes = 6;
+  // With "risky": money, data-loss, exposure, deploy or security.
+  string risk = 7;
+  // The one-line reason.
+  string why = 8;
+  // Who recorded it: an agent's id and name, or empty for the user.
+  string by_id = 9;
+  string by_name = 10;
+  // The part they acted in: "author" (the PR's worker: a proposal), "lead" (the run's root of the PR's worker),
+  // "user" (a device), or "root" (a root that is not the PR's lead: it may raise the class, not lower it).
+  string role = 11;
+  google.protobuf.Timestamp created_at = 12;
+  // The daemon's diff classification at that head (hints), as one line; empty when it could not be read.
+  string hints = 13;
+}
+
 // PullRequestChanged is a PR whose state or checks changed since the daemon last read it (a merge, a check
 // that went red). It is an event of the run's log, not a message: nobody is woken by it.
 message PullRequestChanged {

@@ -458,15 +458,61 @@ func (d *Daemon) givenUpOf(a *v1.Agent) (givenUpInfo, bool) {
 
 // giveUp ends the tries: one DoorbellFailed event, and nothing more typed until the agent's activity moves or
 // givenUpAgain rings it once more. The ring is marked given up only once the event is written, so a failed write is
-// tried again on the next pass.
+// tried again on the next pass. When an agent that has not yet run a turn and is not a root or chat never took its
+// first doorbell, the parent is alerted and the agent is relaunched once (a fresh conversation when it had none): a
+// process whose CLI never came up is replaced once; a second miss on the relaunched process tells the parent once
+// and leaves it alone.
 func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
-	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DoorbellFailed{
+	var alert *v1.Message
+	relaunch := false
+	nextMisses := 0
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.AppendEvent(&v1.Event{RunId: cur.RunId, AgentId: cur.Id, Payload: &v1.Event_DoorbellFailed{
 			DoorbellFailed: &v1.DoorbellFailed{MessageIds: rg.msgIDs, Tries: int32(rg.attempts),
-				Reason: "the agent never took the doorbell"}}})
-		return err
+				Reason: "the agent never took the doorbell"}}}); err != nil {
+			return err
+		}
+		if !rg.first || cur.HadTurn || cur.Plain || cur.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
+			cur.TerminalId != rg.terminalID || cur.PendingReopen != nil || stopped(cur) {
+			return nil
+		}
+		d.rt.mu.Lock()
+		misses := d.rt.relaunched[cur.Id]
+		d.rt.mu.Unlock()
+		if misses >= 2 {
+			return nil
+		}
+		relaunch = misses == 0
+		text := fmt.Sprintf("%s never took its first doorbell after %d tries (its CLI never came up); the daemon is relaunching it",
+			cur.Name, rg.attempts)
+		nextMisses = 1
+		if !relaunch {
+			text = fmt.Sprintf("%s never took its first doorbell after %d tries even after a relaunch (its CLI never came up); relaunched once already: retire it and spawn again, or `mesh switch` it",
+				cur.Name, rg.attempts)
+			nextMisses = 2
+		}
+		if alert, err = d.alertParentTx(tx, cur, "doorbell", text, rg.at); err != nil {
+			return err
+		}
+		if !relaunch {
+			return nil
+		}
+		if _, err := requestReopenWith(tx, cur, cur.Model, cur.Effort, cur.DenyEdits, "relaunch",
+			"its CLI never came up to take its first doorbell", cur.SessionId == ""); err != nil {
+			return err
+		}
+		return tx.PutAgent(cur)
 	}); err != nil {
 		return err
+	}
+	if nextMisses > 0 {
+		d.rt.mu.Lock()
+		d.rt.relaunched[a.Id] = nextMisses
+		d.rt.mu.Unlock()
 	}
 	rg.failed, rg.failedActivity, rg.failedAt = true, instant(a.LastActivity), d.now()
 	rg.givenUp++
@@ -477,6 +523,12 @@ func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 	d.rt.mu.Lock()
 	d.rt.givenUp[a.Id] = info
 	d.rt.mu.Unlock()
+	if alert != nil && d.notify != nil {
+		d.notify(alert.ToId)
+	}
+	if relaunch {
+		d.deliverSoon(a.Id)
+	}
 	return nil
 }
 
@@ -506,11 +558,12 @@ func (d *Daemon) confirm(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.
 func (d *Daemon) endRing(agentID string, rg *ring, introduced bool) {
 	d.setRing(agentID, nil)
 	d.clearHold(agentID)
+	d.rt.mu.Lock()
+	delete(d.rt.relaunched, agentID) // it took or read a doorbell: it recovered
 	if introduced && rg.first {
-		d.rt.mu.Lock()
 		d.rt.introduced[rg.terminalID] = true
-		d.rt.mu.Unlock()
 	}
+	d.rt.mu.Unlock()
 }
 
 func (d *Daemon) markDelivered(ctx context.Context, msgs []*v1.Message, via string, tries int) error {

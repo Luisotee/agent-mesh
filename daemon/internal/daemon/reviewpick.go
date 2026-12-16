@@ -80,7 +80,7 @@ func (a reviewerAuthor) family() string {
 // the PR is: a worker is let ask rounds only on its own PR (`workerGuard`), including one from a branch of its run
 // it made a worktree for, which no agent's branch names.
 func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) reviewerAuthor {
-	a := prAuthorAgent(ctx, r, top, headRef)
+	a := d.prAuthorAgent(ctx, r, top, headRef)
 	if a == nil {
 		a = d.selfWorker(r, actor)
 	}
@@ -147,10 +147,15 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 		return newPick(kind, m0, false), true
 	}
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
-	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return other(m) }, band); m1 != "" {
+	offPeak := func(m string) bool { return other(m) || d.peakOf(r, kind, m).ok() }
+	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, offPeak, band); m1 != "" {
 		return newPick(kind, m1, true), true
 	}
 	if taken[f0] {
+		// A second family only in its peak window is still a pick: the slot ranks it last, and the round waits.
+		if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, other, band); m1 != "" {
+			return newPick(kind, m1, true), true
+		}
 		// The round has the chain's first family; the author's own family may still be left in it, on a model of
 		// the author's own other than the author's.
 		if af != "" && !taken[af] {

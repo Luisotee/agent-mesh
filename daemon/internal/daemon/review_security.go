@@ -69,19 +69,26 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 	return rounds, sec
 }
 
-// securityRequired reports whether the PR of a worker must have a security review before it is settled: the
-// daemon classed its diff security (reviewclass) in a repo the security review is on for, a root or the user
+// securityRequired reports whether the PR of a worker must have a security review before it is settled: its
+// class in force is security (classifyPR: an agent's record, or the diff where the author has no lead) in a repo
+// the security review is on for, a root or the user
 // forced one at spawn/approve (`--security`, stored on the worker — a worker's own marking is never stored),
-// or a security review of it exists (someone judged it to need one). The force stacks on top of the diff
+// or a security review of it exists (someone judged it to need one). The force stacks on top of the
 // class; a Failed classification never counts as security, and its outcome stays NEEDS YOU on its own word.
 // hasClass is false only where no classification was read (a merged/closed PR, or a read path that
 // skipped it): the stored force and an existing security review still make one required there, and
 // reviewOutcome fails an open PR with no class closed instead of trusting that fallback.
-func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
+func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, repo string, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
 	if len(sec) > 0 {
 		return true
 	}
-	if self == nil || !d.securityEnabled(r, self.Repo) {
+	if self == nil {
+		return false
+	}
+	if repo == "" {
+		repo = self.Repo
+	}
+	if !d.securityEnabled(r, repo) {
 		return false
 	}
 	return self.Security || hasClass && !class.Failed && class.Has(reviewclass.Security)
@@ -104,12 +111,12 @@ func securityForcedBy(actor *v1.Actor) bool {
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
 // not judged yet, a blocking finding declined) and the fragment SETTLED shows. required says the PR needs one.
-func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noUsableReviewer bool) (why []string, settled string) {
+func securityOutcome(repo, pr string, sec []*v1.Ask, required, noUsableReviewer bool) (why []string, settled string) {
 	if len(sec) == 0 {
 		if required && noUsableReviewer {
 			why = append(why, "security review not run: no usable reviewer on this host (the PR's own review went on without it)")
 		} else if required {
-			why = append(why, fmt.Sprintf("it needs a security review (the daemon classes it security, or a root/user forced one with `--security`) and has none: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
+			why = append(why, fmt.Sprintf("it needs a security review (its class is security, or a root/user forced one with `--security`) and has none: `mesh ask --repo %s --review %s --security`", repo, pr))
 		}
 		return why, ""
 	}
@@ -197,12 +204,51 @@ func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 	return out
 }
 
+// roundFamilies are the model families of a PR's ordinary reviewers so far (every non-security review ask's
+// members that were asked): the security reviewer is picked from another family when one is usable.
+func roundFamilies(r store.Reader, pr string) map[string]bool {
+	out := map[string]bool{}
+	asks, err := r.PRAsks(pr)
+	if err != nil {
+		return out
+	}
+	rounds, _ := securitySplit(asks)
+	for _, a := range rounds {
+		for _, m := range a.Members {
+			if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
+				out[modelFamily(m.Kind, m.Model)] = true
+			}
+		}
+	}
+	delete(out, "")
+	return out
+}
+
 // pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: `authorLast`
 // first, then the first entry that can run now — the chain (or the computed catalog ordering) is the rank;
-// there is no strength-times-headroom scoring any more. Entries that cannot run now are passed by with
-// their reason in notes, never held; a CLI off for reviews by default is used only when nothing else is
-// usable (never lock the host out). ok is false with every entry's reason in notes when none is usable.
-func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor) (reviewerPick, []string, bool) {
+// there is no strength-times-headroom scoring any more. An entry of a family the PR's ordinary reviewers
+// already had (taken) is passed over while another entry can run, and taken only when none can (a second
+// pass), so the security review reads the PR with other eyes. Entries that cannot run now are passed by
+// with their reason in notes, never held; a CLI off for reviews by default is used only when nothing else
+// is usable (never lock the host out). ok is false with every entry's reason in notes when none is usable.
+func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor, taken map[string]bool) (reviewerPick, []string, bool) {
+	if len(taken) > 0 {
+		// A CLI off for reviews is the last resort, after a family the round had.
+		if p, notes, ok := d.pickSecurityReviewerOf(ctx, r, runID, top, explicitTier, author, taken); ok {
+			if off, _ := d.kindFiltered(r, p.Kind, "review"); !off {
+				return p, notes, ok
+			}
+		}
+	}
+	p, notes, ok := d.pickSecurityReviewerOf(ctx, r, runID, top, explicitTier, author, nil)
+	if ok && taken[p.Family] {
+		notes = append(notes, "no entry of another family than the PR's reviewers could run: "+p.Family+" reviews it again, as a fresh session")
+	}
+	return p, notes, ok
+}
+
+// pickSecurityReviewerOf is one pass of pickSecurityReviewer, passing over the families in taken.
+func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor, taken map[string]bool) (reviewerPick, []string, bool) {
 	chain := d.securityChain(r, top)
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
@@ -238,7 +284,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			}
 			return reviewerPick{}, e + " has no model to start on now"
 		}
-		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", map[string]bool{}, author)
+		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", taken, author)
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}
@@ -247,6 +293,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	}
 	var notes []string
 	var fallback reviewerPick // the first usable entry a CLI turned off for reviews: asked only if nothing else is
+	var peak reviewerPick     // the first usable entry in a peak window: the caller waits for it
 	for _, e := range chain {
 		p, why := resolveEntry(e)
 		if p.Kind == "" {
@@ -254,6 +301,9 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 				notes = append(notes, why)
 			}
 			continue
+		}
+		if taken[p.Family] {
+			continue // the PR's ordinary reviewers had this family: another entry first
 		}
 		model := p.Model
 		if model == "" {
@@ -269,7 +319,17 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			}
 			continue
 		}
+		if d.peakOf(r, p.Kind, model).ok() {
+			if peak.Kind == "" {
+				peak = p
+				peak.Model = model
+			}
+			continue
+		}
 		return p, notes, true
+	}
+	if peak.Kind != "" {
+		return peak, notes, true
 	}
 	if fallback.Kind != "" {
 		notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other entry of `review.security.chain` is usable: it is asked anyway", fallback.Kind))
@@ -284,6 +344,6 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 // hasUsableSecurityReviewer reports whether the chain pick would find a reviewer now (used to skip, never
 // hold, a step that needs one on a host with none).
 func (d *Daemon) hasUsableSecurityReviewer(ctx context.Context, r store.Reader, runID, top string) bool {
-	_, _, ok := d.pickSecurityReviewer(ctx, r, runID, top, "", reviewerAuthor{})
+	_, _, ok := d.pickSecurityReviewer(ctx, r, runID, top, "", reviewerAuthor{}, nil)
 	return ok
 }

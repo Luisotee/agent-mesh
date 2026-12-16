@@ -63,6 +63,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
 	var why []string
 	why = append(why, notes...)
+	var peak peakChoice
 	try := func(k, m, cellEffort string) (string, string, string, bool) {
 		if reason := skip[k]; reason != "" {
 			why = append(why, k+": "+reason)
@@ -91,6 +92,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				if pk := d.peakOf(r, k, on.Model); pk.ok() {
+					peak = peak.sooner(pk)
+					continue
+				}
 				return on.Model, eff2, on.Account, true
 			} else {
 				why = append(why, k+": "+lineOf(rerr.Error()))
@@ -124,6 +129,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	for _, k := range kinds {
 		if _, aerr := d.rt.adapters.Get(k); aerr != nil || !d.installed(k) {
 			lastWhy = append(lastWhy, k+": not installed")
+			continue
+		}
+		// Waiting out a peak window beats a CLI the user turned off for this job.
+		if peak.ok() && only == "" && len(pinKinds) == 0 && d.kindOffFor(r, k, askJob) {
 			continue
 		}
 		if d.cliLoggedOut(k) {
@@ -184,12 +193,19 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		for _, on := range cands {
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model], mode)
 			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
+				if pk := d.peakOf(r, k, on.Model); pk.ok() {
+					peak = peak.sooner(pk)
+					continue
+				}
 				return k, on.Model, eff2, note2, on.Account, nil
 			}
 		}
 		if rerr != nil {
 			lastWhy = append(lastWhy, k+": "+lineOf(rerr.Error()))
 		}
+	}
+	if peak.ok() {
+		return "", "", "", "", "", d.peakError(peak)
 	}
 	if only != "" {
 		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(lastWhy, "; "), role, only)
@@ -255,7 +271,7 @@ func routingJobFor(job string) routing.Job {
 }
 
 // defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job: the first
-// catalog-ranked candidate the host can run now (routeFor), its band the named mode's when one is given
+// catalog-ranked candidate the host can run now (rankedCandidates), its band the named mode's when one is given
 // (a `mesh route` preview), else the run's. When no
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
@@ -381,5 +397,8 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 	d.warmOpenCodeModels(ctx, k)
 	mode, _ := d.modeFor(r, runID, repo)
 	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "", mode)
+	if pk := d.peakOf(r, k, m); err == nil && model == "" && pk.ok() {
+		err = d.peakError(pk)
+	}
 	return k, m, e, account, err
 }

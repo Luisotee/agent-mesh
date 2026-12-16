@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
@@ -72,19 +73,17 @@ func checkReviewRisk(reviews, risk string) error {
 	return nil
 }
 
-// checkRelayRisk validates a direct relay ask (`mesh ask --relay`): the caller names the risk, unless it is
-// a worker whose own PR's reviews are a relay, whose relay steps pass on that stored choice.
-func (d *Daemon) checkRelayRisk(r store.Reader, actor *v1.Actor, risk string) error {
-	if err := checkReviewRiskValue(risk); err != nil {
-		return err
-	}
-	if strings.TrimSpace(risk) != "" {
+// checkRelayRisk validates a direct relay ask (`mesh ask --relay`) once the PR's class is known: the caller
+// names the risk, unless the PR's class in force is risky with a recorded risk (SetPullRequestClass), or the
+// caller is a worker whose own PR's reviews are a relay, whose relay steps pass on that stored choice.
+func (d *Daemon) checkRelayRisk(r store.Reader, actor *v1.Actor, risk string, class reviewclass.Result) error {
+	if strings.TrimSpace(risk) != "" || class.Risk != "" {
 		return nil
 	}
 	if self := d.selfWorker(r, actor); self != nil && d.reviewByOf(r, self) == reviewByRelay {
 		return nil
 	}
-	return invalid("--relay needs --risk <type>: name the one risk this relay reviews for (%s)", reviewRiskList)
+	return invalid("--relay needs --risk <type>: name the one risk this relay reviews for (%s), or record the PR's class as risky with it (`mesh pr-class`)", reviewRiskList)
 }
 
 // reviewByOf is who runs a worker's PR's rounds: the worker's own choice, else the `review.by` setting.
@@ -112,10 +111,15 @@ func (d *Daemon) selfWorker(r store.Reader, actor *v1.Actor) *v1.Agent {
 
 // reviewTop is the repo a review is of: a worker naming its own worktree, or nothing, means the
 // repo that worktree was made from, so the reviewers are named after it and their worktrees come from it.
-func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo string) (string, error) {
-	self := d.selfWorker(d.store.Read(ctx), actor)
+// A super-project worker naming the group's scratch repo (or nothing) gets the member repo the PR URL names.
+func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review string) (string, error) {
+	r := d.store.Read(ctx)
+	self := d.selfWorker(r, actor)
 	if strings.TrimSpace(repo) == "" {
 		if self != nil && self.Repo != "" {
+			if d.isGroupFolder(self.Repo) {
+				return d.groupReviewTop(ctx, r, self.Repo, review)
+			}
 			return self.Repo, nil
 		}
 		return "", invalid("name the repo (--repo) the pull request is in")
@@ -124,10 +128,122 @@ func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo string) (s
 	if err != nil {
 		return "", err
 	}
-	if self != nil && self.Repo != "" && self.Worktree != "" && sameDir(top, self.Worktree) {
-		return self.Repo, nil
+	if self != nil && self.Repo != "" {
+		group := d.isGroupFolder(self.Repo)
+		if self.Worktree != "" && sameDir(top, self.Worktree) {
+			if group {
+				return d.groupReviewTop(ctx, r, self.Repo, review)
+			}
+			return self.Repo, nil
+		}
+		// A linked worktree of a repo is the repo itself for a review: canonicalize it to its main checkout so
+		// a group worker naming a member worktree (or any worker naming another worktree of its own repo) is
+		// checked and fetched in that repo, not in the worktree path.
+		if main := repoOfWorktree(ctx, top); main != "" {
+			top = main
+		}
+		if group && sameDir(top, self.Repo) {
+			return d.groupReviewTop(ctx, r, self.Repo, review)
+		}
 	}
 	return top, nil
+}
+
+// groupMemberForURL returns the member of the super project groupRepo whose GitHub remote matches the URL's
+// owner/repo, else "".
+func (d *Daemon) groupMemberForURL(ctx context.Context, r store.Reader, groupRepo, url string) string {
+	want := githubRepoOf(url)
+	if want == "" {
+		return ""
+	}
+	members, err := d.groupMembers(r, filepath.Base(groupRepo))
+	if err != nil {
+		return ""
+	}
+	for _, m := range members {
+		for _, slug := range githubRepos(ctx, m) {
+			if strings.EqualFold(slug, want) {
+				return m
+			}
+		}
+	}
+	return ""
+}
+
+// groupReviewTop resolves a super-project worker's review in one of the group's member repos when it named the
+// group's scratch repo or nothing: the PR URL's owner/repo must be a remote of one member. Otherwise it asks for
+// the member repo by path instead of fetching from a scratch repo that has no origin.
+func (d *Daemon) groupReviewTop(ctx context.Context, r store.Reader, groupRepo, review string) (string, error) {
+	if m := d.groupMemberForURL(ctx, r, groupRepo, review); m != "" {
+		return m, nil
+	}
+	return "", invalid("name the member repo (--repo <member path>) of super project %q: its folder holds several repos and the PR URL named none of them", filepath.Base(groupRepo))
+}
+
+// workerAskRepos maps PR key to the repo recorded on the worker's review asks of it, when that repo is a
+// project's (not the super project's scratch folder).
+func (d *Daemon) workerAskRepos(r store.Reader, self *v1.Agent) map[string]string {
+	out := map[string]string{}
+	if asks, err := r.RunAsks(self.RunId); err == nil {
+		for _, a := range asks {
+			if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.CallerId != self.Id || a.Pr == "" || a.Repo == "" || d.isGroupFolder(a.Repo) {
+				continue
+			}
+			out[prKey(a.Pr)] = a.Repo
+		}
+	}
+	return out
+}
+
+// reviewRepoOf is the repo a PR of the worker's review is in: the repo on its review ask of the PR (a
+// super-project worker's ask names the member, not the group's scratch folder), else for a super-project worker
+// the member whose GitHub remote matches the PR URL, else self.Repo.
+func (d *Daemon) reviewRepoOf(ctx context.Context, r store.Reader, self *v1.Agent, askRepos map[string]string, url string) string {
+	if repo := askRepos[prKey(url)]; repo != "" {
+		return repo
+	}
+	if self == nil {
+		return ""
+	}
+	if d.isGroupFolder(self.Repo) {
+		if m := d.groupMemberForURL(ctx, r, self.Repo, url); m != "" {
+			return m
+		}
+	}
+	return self.Repo
+}
+
+// workerPRRepos maps by PR key every PR a worker's review outcome lines can speak of to the repo it is in
+// (reviewRepoOf): the URLs in the done body, the worker's review asks' PRs and its recorded PRs.
+func (d *Daemon) workerPRRepos(ctx context.Context, r store.Reader, self *v1.Agent, body string) map[string]string {
+	askRepos := d.workerAskRepos(r, self)
+	out := map[string]string{}
+	add := func(u string) {
+		if u == "" {
+			return
+		}
+		k := prKey(u)
+		if _, ok := out[k]; ok {
+			return
+		}
+		out[k] = d.reviewRepoOf(ctx, r, self, askRepos, u)
+	}
+	for _, u := range prURLs(body) {
+		add(u)
+	}
+	if asks, err := r.RunAsks(self.RunId); err == nil {
+		for _, a := range asks {
+			if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Pr != "" && (a.CallerId == self.Id || a.Security || a.RelayStep > 0) {
+				add(a.Pr)
+			}
+		}
+	}
+	if prs, err := r.AgentPRs(self.Id); err == nil {
+		for _, p := range prs {
+			add(p.Url)
+		}
+	}
+	return out
 }
 
 // workerRepoGuard refuses a worker a review in a repo that is not its own, before anything is fetched from it:
@@ -139,7 +255,20 @@ func (d *Daemon) workerRepoGuard(ctx context.Context, r store.Reader, actor *v1.
 		return nil
 	}
 	if self.Repo != "" && !sameDir(top, self.Repo) {
-		return denied("a worker reviews only its own PR, in its own repo (%s); %s is another: the root reviews the rest", self.Repo, top)
+		// A top is the worker's own repo, or a member of its super project, only when its git common dir is
+		// that repo's: any git repo nested in a worktree or elsewhere is another repo the worker controls.
+		main := repoOfWorktree(ctx, top)
+		mine := sameDir(top, self.Repo) || (main != "" && sameDir(main, self.Repo))
+		if !mine && d.isGroupFolder(self.Repo) {
+			if members, err := d.groupMembers(r, filepath.Base(self.Repo)); err == nil {
+				mine = slices.ContainsFunc(members, func(m string) bool {
+					return sameDir(top, m) || (main != "" && sameDir(main, m))
+				})
+			}
+		}
+		if !mine {
+			return denied("a worker reviews only its own PR, in its own repo (%s); %s is another: the root reviews the rest", self.Repo, top)
+		}
 	}
 	// A PR given by its URL names its repo, which `gh` reads whatever folder it runs in: it must be one of the
 	// repo's remotes (a fork's origin, with the PR on its upstream).
@@ -178,7 +307,7 @@ func githubRepoOf(u string) string {
 // the worker's branch, nor the branch checked out in its own worktree: a worker may open its PR from another
 // branch than the one it was registered on), one whose rounds its parent runs (`review.by`, `--reviews root`), and,
 // for a worker on `--reviews relay` (a risky PR), any ask but a relay step. Anyone else passes.
-func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Actor, pr *prInfo, relay bool) error {
+func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Actor, top string, pr *prInfo, relay bool) error {
 	self := d.selfWorker(r, actor)
 	if self == nil {
 		return nil
@@ -196,10 +325,30 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"your PR's reviews are a relay (it is risky): no round and no single reviewer, only `mesh ask --repo <repo> --review <PR> --relay` (one step, then fix, then the next)"))
 	}
-	if pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, pr)) {
+	if pr.HeadRef == "" {
+		return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
+	}
+	if !d.branchIsItsOwn(ctx, r, self, top, pr) {
+		if pr.HeadRef == self.Branch {
+			return denied("a worker reviews only its own PR (head branch %s); PR #%d is owned by another worker of %s: the root reviews the rest", self.Branch, pr.Number, top)
+		}
 		return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
 	}
 	return nil
+}
+
+// branchIsItsOwn reports whether the PR's head is the worker's own branch: its registered branch in its own
+// repo, its registered branch outside it only when no other agent owns it (an exact name match is not enough
+// outside its own repo: a super-project worker shares a run's slugs with each member's own workers), or
+// another branch it owns (movedBranchIsItsOwn).
+func (d *Daemon) branchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
+	if pr.HeadRef == "" {
+		return false
+	}
+	if pr.HeadRef != self.Branch {
+		return d.movedBranchIsItsOwn(ctx, r, self, top, pr)
+	}
+	return sameDir(top, self.Repo) || !d.branchOwnedByOthers(ctx, r, self, top, pr)
 }
 
 // movedBranchIsItsOwn reports whether the PR is the worker's own though its head is not the branch it was
@@ -210,52 +359,59 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 // says it is anyone else's: it is not the repo's default branch, no other agent of the repo is registered on it or
 // has it checked out, and no other worker owns or asked a round on the PR. `git switch` onto another worker's
 // branch (or `main`) does not make that PR the worker's own.
-func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, pr *prInfo) bool {
+func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	head := pr.HeadRef
-	if head == "" || head == "main" || head == "master" || head == strings.TrimPrefix(defaultBaseRO(ctx, self.Repo), "origin/") {
+	if head == "" || head == "main" || head == "master" || head == strings.TrimPrefix(defaultBaseRO(ctx, top), "origin/") {
 		return false
 	}
 	if !(worktreeBranch(ctx, self) == head && hasBranchWork(ctx, self)) && !inSeriesOf(self.Branch, head) &&
-		!d.runBranchIsItsOwn(ctx, r, self, pr) {
+		!d.runBranchIsItsOwn(ctx, r, self, top, pr) {
 		return false
 	}
+	return !d.branchOwnedByOthers(ctx, r, self, top, pr)
+}
+
+// branchOwnedByOthers reports whether another agent of the worker's repo or of the PR's repo is registered
+// on the PR's head branch or has it checked out, holds the PR in its record, or asked a round on it. Errors
+// count as owned (fail closed).
+func (d *Daemon) branchOwnedByOthers(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	agents, err := r.ListAgents("")
 	if err != nil {
-		return false
+		return true
 	}
 	for _, o := range agents {
-		if o.Id == self.Id || o.Repo == "" || !sameDir(o.Repo, self.Repo) {
+		if o.Id == self.Id || o.Repo == "" || !(sameDir(o.Repo, self.Repo) || sameDir(o.Repo, top)) {
 			continue
 		}
-		if o.Branch == head || worktreeBranch(ctx, o) == head {
-			return false
+		if o.Branch == pr.HeadRef || worktreeBranch(ctx, o) == pr.HeadRef {
+			return true
 		}
 		if o.Role != v1.AgentRole_AGENT_ROLE_WORKER {
 			continue
 		}
 		if prs, err := r.AgentPRs(o.Id); err != nil {
-			return false
+			return true
 		} else {
 			for _, p := range prs {
 				if prKey(p.Url) == prKey(pr.URL) {
-					return false
+					return true
 				}
 			}
 		}
 	}
 	asks, err := r.PRAsks(pr.URL)
 	if err != nil {
-		return false
+		return true
 	}
 	for _, a := range asks {
 		if a.CallerId == self.Id {
 			continue
 		}
 		if c, err := r.GetAgent(a.CallerId); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
-			return false // another worker asked a round on it: it is theirs
+			return true // another worker asked a round on it: it is theirs
 		}
 	}
-	return true
+	return false
 }
 
 // runBranchIsItsOwn reports whether a PR on another branch of the worker's own run is the worker's: a worker may
@@ -264,7 +420,7 @@ func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *
 // out in the repo's main checkout is the user's, and a worker's own worktree on a branch with no commit of its own is
 // nobody's. The callers' checks that no other agent owns the PR (registered on the branch, has it checked out, holds
 // the PR in its record or asked a round on it) still apply.
-func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, pr *prInfo) bool {
+func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	if !strings.HasPrefix(pr.HeadRef, "mesh/"+self.RunId+"/") {
 		return false
 	}
@@ -278,7 +434,7 @@ func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1
 	if worktreeBranch(ctx, self) == pr.HeadRef && !hasBranchWork(ctx, self) {
 		return false // its own worktree on a branch with no commit of its own: nobody's PR
 	}
-	user, ok := userCheckoutBranch(ctx, self.Repo)
+	user, ok := userCheckoutBranch(ctx, top)
 	return ok && user != pr.HeadRef
 }
 
@@ -299,9 +455,10 @@ func userCheckoutBranch(ctx context.Context, repo string) (branch string, ok boo
 }
 
 // ownRunBranch is a recorded PR's head branch being another branch of the worker's run that is not the user's
-// (`runBranchIsItsOwn`, for a PR the worker has recorded: facts.userBranch was read before the write).
-func ownRunBranch(self *v1.Agent, head string, facts gitFacts) bool {
-	return strings.HasPrefix(head, "mesh/"+self.RunId+"/") && facts.userKnown && facts.userBranch != head
+// (`runBranchIsItsOwn`, for a PR the worker has recorded: facts.userBranch was read before the write, keyed by
+// the PR's repo).
+func ownRunBranch(self *v1.Agent, head string, facts gitFacts, repo string) bool {
+	return strings.HasPrefix(head, "mesh/"+self.RunId+"/") && facts.userKnown[repo] && facts.userBranch[repo] != head
 }
 
 // seriesRE is a branch name `mesh/<run>/<slug>` whose slug may end in `-N`.
@@ -628,11 +785,12 @@ const noRoundWord = "asked no review round"
 // the same NEEDS YOU either way.
 type gitFacts struct {
 	hasWork     bool
-	userBranch  string // the branch checked out in the repo's main checkout (userCheckoutBranch)
-	userKnown   bool   // git could say
+	repoByKey   map[string]string // by PR key, the repo top the PR is in (reviewRepoOf); "" means self.Repo
+	userBranch  map[string]string // by repo top, the branch checked out in its main checkout (userCheckoutBranch)
+	userKnown   map[string]bool   // by repo top, git could say
 	after       map[string]int
 	over        map[string]bool               // by PR key, the PRs of its rounds that are merged or closed
-	secNoUsable bool                          // no usable security reviewer on this host, computed outside the write
+	secNoUsable map[string]bool               // by PR key: no usable security reviewer on this host for the PR's repo, computed outside the write
 	classByKey  map[string]reviewclass.Result // each PR an outcome line speaks of: its classification by PR key (a Failed result when the diff could not be read)
 }
 
@@ -675,15 +833,23 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	}
 	gctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
 	defer cancel()
+	askRepos := d.workerAskRepos(r, self)
 	after, over = map[string]int{}, map[string]bool{}
 	for k, a := range reviewed {
+		repo := d.reviewRepoOf(ctx, r, self, askRepos, a.Pr)
+		who := self
+		if repo != "" && !sameDir(repo, self.Repo) {
+			cp := proto.Clone(self).(*v1.Agent) // a super-project worker's PR is in its member repo, not the group's scratch folder
+			cp.Repo, cp.Worktree = repo, ""
+			who = cp
+		}
 		p := recorded[prKey(a.Pr)] // none for a PR no reader recorded, or one a clean read forgot
 		state, head := "", ""
 		if p != nil {
 			state, head = p.State, p.Head
 		}
 		if state != "merged" && state != "closed" { // GitHub's word, fresher than the row's
-			if v, err := d.viewPR(gctx, self, a.Pr); err == nil {
+			if v, err := d.viewPR(gctx, who, a.Pr); err == nil {
 				state = strings.ToLower(v.State)
 				if v.HeadRefOid != "" {
 					head = v.HeadRefOid
@@ -701,8 +867,8 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 		}
 		// Only a head past the reviewed one is counted: `A..X` also counts a rewritten branch's commits (a rebase).
 		n := -1
-		if _, err := git(ctx, ghDir(self), "merge-base", "--is-ancestor", a.Head, head); err == nil {
-			if c, err := git(ctx, ghDir(self), "rev-list", "--count", a.Head+".."+head); err == nil {
+		if _, err := git(ctx, ghDir(who), "merge-base", "--is-ancestor", a.Head, head); err == nil {
+			if c, err := git(ctx, ghDir(who), "rev-list", "--count", a.Head+".."+head); err == nil {
 				if v, err := strconv.Atoi(c); err == nil && v > 0 {
 					n = v
 				}
@@ -780,6 +946,12 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			recorded[prKey(p.Url)] = p
 		}
 	}
+	repoOf := func(k string) string {
+		if repo := facts.repoByKey[k]; repo != "" {
+			return repo
+		}
+		return self.Repo
+	}
 	// The PRs the done names that are the worker's own. A recorded PR whose head branch GitHub gave is decided by it
 	// (the worker's branch or one of its series; a PR the worker asked a round on is listed below whatever its head); one the branch lookup found is the worker's; a link a
 	// `done` once named, recorded with no head branch, proves nothing; and when none is its own and the branch has
@@ -793,7 +965,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		case p == nil:
 		case p.HeadRef != "":
 			decided[k] = true
-			own[k] = p.HeadRef == self.Branch || inSeriesOf(self.Branch, p.HeadRef) || ownRunBranch(self, p.HeadRef, facts)
+			own[k] = p.HeadRef == self.Branch || inSeriesOf(self.Branch, p.HeadRef) || ownRunBranch(self, p.HeadRef, facts, repoOf(k))
 		case p.Source == "branch":
 			own[k] = true // found by `gh pr list --head <its branch>`
 		}
@@ -816,7 +988,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		}
 		done[k] = true
 		cl, hasCl := facts.classByKey[k]
-		l, st, others := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable, cl, hasCl)
+		l, st, others := d.reviewOutcome(r, self, repoOf(k), prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)], facts.secNoUsable[k], cl, hasCl)
 		outs = append(outs, outcome{line: l, state: st, othersAsked: others, noClass: !hasCl})
 	}
 	for _, u := range urls {
@@ -839,7 +1011,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 	sort.Strings(open)
 	for _, k := range open {
 		p := recorded[k]
-		if p.State == "open" && len(byPR[k]) == 0 && (p.Source == "branch" || p.HeadRef == self.Branch || p.HeadRef != "" && (inSeriesOf(self.Branch, p.HeadRef) || ownRunBranch(self, p.HeadRef, facts))) {
+		if p.State == "open" && len(byPR[k]) == 0 && (p.Source == "branch" || p.HeadRef == self.Branch || p.HeadRef != "" && (inSeriesOf(self.Branch, p.HeadRef) || ownRunBranch(self, p.HeadRef, facts, repoOf(k)))) {
 			line(k, p.Url)
 		}
 	}
@@ -851,7 +1023,10 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 // with no PR or round to speak of. The caller asks only after the worker's `done`: before it, an open PR with no
 // round yet is no news.
 func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) string {
-	outs := d.reviewOutcomes(r, a, "", gitFacts{})
+	wctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
+	defer cancel()
+	facts := gitFacts{repoByKey: d.workerPRRepos(wctx, r, a, "")}
+	outs := d.reviewOutcomes(r, a, "", facts)
 	if len(outs) == 0 {
 		return ""
 	}
@@ -867,7 +1042,8 @@ func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) st
 		}
 	}
 	if needClass {
-		outs = d.reviewOutcomes(r, a, "", gitFacts{classByKey: d.classifyWorkerPRs(ctx, r, a, "", true)})
+		facts.classByKey = d.classifyWorkerPRs(wctx, r, a, "", true)
+		outs = d.reviewOutcomes(r, a, "", facts)
 	}
 	word := "settled"
 	for _, o := range outs {
@@ -885,7 +1061,7 @@ func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) st
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int, secNoUsable bool, class reviewclass.Result, hasClass bool) (line, state string, othersAsked bool) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, repo, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int, secNoUsable bool, class reviewclass.Result, hasClass bool) (line, state string, othersAsked bool) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
@@ -899,21 +1075,30 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		hasClass = true
 	}
 	if hasClass {
-		checks += "; classification: " + class.String()
+		checks += "; class " + class.String()
+	}
+	// A PR whose author has a lead is settled only once the lead (or the user) decided its class: until then
+	// the class in force is the worker's proposal, and the line asks the lead for the decision.
+	undecided := ""
+	switch {
+	case hasClass && class.Unproposed:
+		undecided = "no class proposed or decided: decide it with " + fmt.Sprintf(prClassCmd, url)
+	case hasClass && class.Undecided:
+		undecided = "class proposed, not decided: confirm or change it with " + fmt.Sprintf(prClassCmd, url)
 	}
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
-	required := d.securityRequired(r, self, sec, class, hasClass)
+	required := d.securityRequired(r, self, repo, sec, class, hasClass)
 	// A reviewer may escalate: `escalate: security` adds the security pass (required, unless the repo
 	// opted out in `review.security.skip`), `escalate: risky` adds the relay below. Nothing downgrades.
 	escSec, escRisky := escalationsOf(append(append([]*v1.Ask{}, rounds...), sec...))
-	if escSec && d.securityEnabled(r, self.Repo) {
+	if escSec && d.securityEnabled(r, repo) {
 		required = true
 	}
 	// secNoUsable is computed by the caller outside any store write (the pick warms usage readings, which write):
 	// the `done` path pre-reads it into gitFacts; computing it here deadlocked on the write lock the `done` holds.
-	secWhy, secSettled := securityOutcome(self, url, sec, required, secNoUsable)
-	if escSec && len(sec) == 0 && d.securityEnabled(r, self.Repo) {
+	secWhy, secSettled := securityOutcome(repo, url, sec, required, secNoUsable)
+	if escSec && len(sec) == 0 && d.securityEnabled(r, repo) {
 		secWhy = append(secWhy, "a reviewer escalated it to security (`escalate: security`)")
 	}
 	secNote := ""
@@ -930,10 +1115,13 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			// A trivial PR is self-reviewed only: an outside round is refused, so "no round" here
 			// is settled, not missing (without this case the worker loops: bounced to ask a round
 			// it is forbidden to ask). A security review that is required but missing still holds
-			// it, through secWhy/secNote below.
+			// it, through secWhy/secNote below; an undecided class holds it for the lead.
 			settled := "trivial: self-reviewed"
 			if secSettled != "" {
 				settled += "; " + secSettled
+			}
+			if undecided != "" {
+				return head + "NEEDS YOU: " + settled + "; " + undecided + " (" + checks + ")", "needs you", false
 			}
 			return head + "SETTLED: " + settled + " (" + checks + ")", "settled", false
 		}
@@ -962,9 +1150,16 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		why = append(why, "could not classify ("+class.String()+"): the diff could not be read, so no class is settled")
 	}
 	why = append(why, secWhy...)
+	if undecided != "" {
+		why = append(why, undecided)
+	}
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
-			why = append(why, "a round is queued, waiting for room")
+			if until, ok := d.peakWait(a.Id); ok {
+				why = append(why, "a round is queued until "+holdWhen(until, d.nowTime())+", when a peak window ends")
+			} else {
+				why = append(why, "a round is queued, waiting for room")
+			}
 			queued++
 		}
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN && !collecting {
@@ -1020,14 +1215,19 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	if asked == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no reviewer could be asked")
 	}
-	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 || escRisky {
+	// A risky class an agent recorded (with its risk) owes the relay, as a reviewer's escalation does; the diff's
+	// own risky hint does not.
+	riskyClass := hasClass && class.Risk != "" && class.Has(reviewclass.Risky)
+	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 || escRisky || riskyClass {
 		switch {
+		case steps == 0 && riskyClass && d.reviewByOf(r, self) != reviewByRelay:
+			why = append(why, fmt.Sprintf("its class is risky (%s): run the relay `mesh ask --repo %s --review %s --relay`", class.Risk, self.Repo, url))
 		case steps == 0 && escRisky && d.reviewByOf(r, self) != reviewByRelay:
-			why = append(why, fmt.Sprintf("a reviewer escalated it to risky (`escalate: risky`): run the relay `mesh ask --repo %s --review %s --relay`", self.Repo, url))
+			why = append(why, fmt.Sprintf("a reviewer escalated it to risky (`escalate: risky`): run the relay `mesh ask --repo %s --review %s --relay`", repo, url))
 		case steps == 0:
 			why = append(why, "its relay has not started")
-		case steps < d.modeRiskySteps(r, self.RunId, self.Repo) && relayHasFindings(last):
-			why = append(why, fmt.Sprintf("its relay is unfinished (step %d of %d, with findings to fix)", steps, d.modeRiskySteps(r, self.RunId, self.Repo)))
+		case steps < d.modeRiskySteps(r, self.RunId, repo) && relayHasFindings(last):
+			why = append(why, fmt.Sprintf("its relay is unfinished (step %d of %d, with findings to fix)", steps, d.modeRiskySteps(r, self.RunId, repo)))
 		}
 	}
 	if p != nil && (p.Checks == "failing" || p.Checks == "pending") {

@@ -714,6 +714,40 @@ service MeshService {
     };
   }
 
+  // Propose or decide a pull request's review class (ORCHESTRATE.md, "Classes"): trivial, routine, security or
+  // risky (with its risk), with a one-line reason. The PR's worker proposes (its own PR only); the run's lead (a
+  // root) or the user decides, and that decision is the one that counts: a later proposal may raise it, never lower
+  // it. Every record is kept with its reason (ListPullRequestClasses). The daemon's diff patterns are hints beside
+  // it, and the class itself only where the PR's author has no lead.
+  rpc SetPullRequestClass(SetPullRequestClassRequest) returns (SetPullRequestClassResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "pr-class"
+      summary: "Propose (worker) or decide (lead, user) a pull request's review class, with a one-line reason"
+    };
+  }
+
+  // The review-class records of pull requests (SetPullRequestClass), oldest first, with one line per PR (proposed,
+  // decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
+  // reads its own run's; a root or a device any run's.
+  rpc ListPullRequestClasses(ListPullRequestClassesRequest) returns (ListPullRequestClassesResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "pr-classes"
+      summary: "List the review classes proposed and decided for pull requests, with their reasons and totals"
+    };
+  }
+
   // The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
   // an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
   // pull requests (read from GitHub) too.
@@ -4826,6 +4860,44 @@ message HoldPullRequestRequest {
 message HoldPullRequestResponse {
   // The PR as recorded now, once for each agent that owns it.
   repeated PullRequest pull_requests = 1;
+}
+
+message SetPullRequestClassRequest {
+  RequestMeta meta = 1;
+  // The PR: its url, or its number in `repo`.
+  string pr = 2;
+  // The repo the PR is in; a worker's own by default, else the repo of the agent that owns the PR.
+  string repo = 3 [(path) = true, (repo_name) = true];
+  // The class (repeatable): trivial, routine, security, risky; security and risky may be given together.
+  repeated string class = 4;
+  // With risky, the one risk: money, data-loss, exposure, deploy or security.
+  string risk = 5;
+  // The one-line reason, judged on what the change does (ORCHESTRATE.md, "Classes").
+  string why = 6;
+}
+
+message SetPullRequestClassResponse {
+  PullRequestClass record = 1;
+  // The class in force now, with who decided it and the hints.
+  string class = 2;
+  // The PR's review outcome line after this record (for a lead deciding: SETTLED, or what is still owed).
+  string outcome = 3;
+  repeated string notes = 4;
+}
+
+message ListPullRequestClassesRequest {
+  // Only this run's (an agent's default is its own run; a worker reads only its own).
+  string run_id = 1;
+  // Only this repo's.
+  string repo = 2 [(path) = true, (repo_name) = true];
+  // Every run's (a root or a device).
+  bool all = 3;
+}
+
+message ListPullRequestClassesResponse {
+  repeated PullRequestClass records = 1;
+  // One line per PR, then the totals.
+  repeated string lines = 2;
 }
 
 message ListProjectsRequest {

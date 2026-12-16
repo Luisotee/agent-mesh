@@ -266,7 +266,7 @@ func TestEveryLeafHasALabelAndAGroupAndTheScreenHasEachGroup(t *testing.T) {
 	}
 }
 
-// The shipped routing (docs/model-routing-research.md, section 5): the pins a change of the table has to touch on purpose.
+// The shipped routing (docs/model-routing.md): the pins a change of the table has to touch on purpose.
 func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 	s := Default()
 	def := func(key string) any {
