@@ -491,8 +491,11 @@ func (d *Daemon) pushDelete(ctx context.Context, repo, remote string, list []bra
 // readBranchPRs reads a remote repo's PRs (`gh pr list --state all`), the ones whose head is a mesh branch in one of the repo's
 // remotes. read says the list came back; complete that it was not cut by branchPRLimit.
 func (d *Daemon) readBranchPRs(ctx context.Context, repo, slug string, remotes map[string]string) ([]ghBranchPR, bool, bool) {
-	out, err := d.runGHWithin(ctx, 90*time.Second, repo, "pr", "list", "--repo", slug, "--state", "all", "--limit", fmt.Sprint(branchPRLimit),
-		"--json", "number,url,state,headRefName,headRefOid,closedAt,headRepository,headRepositoryOwner")
+	args := []string{"pr", "list", "--repo", slug, "--state", "all", "--limit", fmt.Sprint(branchPRLimit),
+		"--json", "number,url,state,headRefName,headRefOid,closedAt,headRepository,headRepositoryOwner"}
+	out, err := d.ghPRJSONWithin(ctx, 90*time.Second, repo, args, func(ctx context.Context) ([]byte, error) {
+		return d.restPRListJSON(ctx, repo, slug, "all", "", branchPRLimit, ghFields(args))
+	})
 	if err != nil || len(out) == 0 {
 		return nil, false, false
 	}

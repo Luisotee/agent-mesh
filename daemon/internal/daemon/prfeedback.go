@@ -404,8 +404,15 @@ func (d *Daemon) watchAgentPRs(ctx context.Context, a *v1.Agent, mode string) {
 // watchPR reads one open PR and tells what is new on it.
 func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mode string) {
 	m := prRepoRE.FindStringSubmatch(p.Url)
-	out, err := d.runGH(ctx, ghDir(a), "pr", "view", p.Url, "--json",
-		"createdAt,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup,reviews,comments")
+	if m == nil {
+		return
+	}
+	args := []string{"pr", "view", p.Url, "--json",
+		"createdAt,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup,reviews,comments"}
+	dir := ghDir(a)
+	out, err := d.ghPRJSON(ctx, dir, args, func(ctx context.Context) ([]byte, error) {
+		return d.restPRJSON(ctx, dir, m[1], m[2], ghFields(args))
+	})
 	if err != nil {
 		return // tried again at the next pass; the cursor stays
 	}

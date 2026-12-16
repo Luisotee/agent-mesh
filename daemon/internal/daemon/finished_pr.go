@@ -32,13 +32,10 @@ func (d *Daemon) runGHWithin(ctx context.Context, limit time.Duration, cwd strin
 	if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.RunGH != nil {
 		return d.rt.cfg.Usage.RunGH(ctx, cwd, args...)
 	}
-	if testing.Testing() {
+	if testing.Testing() && d.rt.cfg.Binaries["gh"] == "" {
 		return nil, errors.New("gh disabled in tests without Usage.RunGH")
 	}
-	bin, err := exec.LookPath("gh")
-	if err != nil {
-		return nil, err
-	}
+	bin := d.ghBinary()
 	runCtx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
@@ -448,7 +445,9 @@ func (d *Daemon) finishedPR(ctx context.Context, worktree, branch, baseCommit, r
 		args = append(args, "--repo", repoSlug)
 	}
 	args = append(args, "--head", branch, "--state", "all", "--json", "number,url,state,headRefOid,headRepository,headRepositoryOwner", "--limit", "20")
-	out, err := d.runGH(ctx, worktree, args...)
+	out, err := d.ghPRJSON(ctx, worktree, args, func(ctx context.Context) ([]byte, error) {
+		return d.restPRListJSON(ctx, worktree, repoSlug, "all", branch, 20, ghFields(args))
+	})
 	if err != nil || len(out) == 0 {
 		return "", 0, "", ""
 	}
