@@ -151,7 +151,10 @@ func (l CatalogLocal) Health() string {
 func checkLocal(key string, m CatalogModel) error {
 	l := m.Local
 	route, ok := m.Routes["opencode"]
-	if !ok || !strings.HasPrefix(route.ID, LocalProviderPrefix) || !strings.Contains(route.ID, "/") {
+	provider, model, slash := strings.Cut(route.ID, "/")
+	name := strings.TrimPrefix(provider, LocalProviderPrefix)
+	if !ok || !slash || !strings.HasPrefix(provider, LocalProviderPrefix) || name == "" || model == "" ||
+		strings.ContainsAny(route.ID, " \t\n") {
 		return fmt.Errorf("models[%q].local needs an opencode route whose id is `%s<name>/<model>`", key, LocalProviderPrefix)
 	}
 	urls := []string{l.BaseURL}
@@ -174,8 +177,8 @@ func checkLocal(key string, m CatalogModel) error {
 	return nil
 }
 
-// privateURL refuses a URL that is not http(s) to a loopback, private (RFC 1918, ULA), link-local or CGNAT
-// (tailnet) address, or `localhost`. A host name other than localhost is refused: it could resolve anywhere.
+// privateURL refuses a URL that is not http(s) to a loopback, private (RFC 1918, ULA) or CGNAT (tailnet) address,
+// or `localhost`. Link-local is refused: on a cloud VM it is the metadata service. A host name other than localhost is refused: it could resolve anywhere.
 func privateURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -190,7 +193,7 @@ func privateURL(raw string) error {
 		return fmt.Errorf("%q names a host, not an address: give the server's IP (loopback, private or tailnet) so nothing leaves the machine or the LAN", raw)
 	}
 	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip) {
+	if ip.IsLoopback() || ip.IsPrivate() || cgnat.Contains(ip) {
 		return nil
 	}
 	return fmt.Errorf("%q is a public address: a local model's server must be on the machine, the LAN or the tailnet", raw)

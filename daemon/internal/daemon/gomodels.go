@@ -132,7 +132,7 @@ func (d *Daemon) reviewChain(kind string, chain []string) []string {
 	var out []string
 	seen := map[string]bool{}
 	add := func(m string) {
-		if m == "" || seen[m] || (len(listed) > 0 && !listed[m]) {
+		if m == "" || seen[m] || (len(listed) > 0 && !listed[m] && !d.isLocal(opencode.Kind, m)) { // a local model's provider is the launch's
 			return
 		}
 		seen[m] = true

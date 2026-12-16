@@ -394,6 +394,8 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d.importPolicyAtStart(context.Background())
+	// The local models' servers, before any call or resume reads them (localmodels.go).
+	d.catalog(d.store.Read(context.Background()))
 	d.syncRulesBlocks(context.Background()) // removes an older install's private-files block from the user's rules files
 	ok = true
 	return d, nil

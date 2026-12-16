@@ -1192,6 +1192,11 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		i := index(chain, model)
 		if i < 0 {
+			if d.isLocal(a.Kind, model) {
+				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
+				// it): the agent moves to the chain's first usable entry.
+				return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+			}
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
 			return pickOn{}, nil, nil

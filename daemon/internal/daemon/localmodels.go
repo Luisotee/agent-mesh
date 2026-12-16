@@ -49,6 +49,7 @@ type localRuntime struct {
 type localDown struct {
 	since time.Time
 	why   string
+	told  bool // the probe saw it down and told the user (not only a failed turn), so its return is told too
 }
 
 // localSpecsOf lists the catalog's local models by their OpenCode route id, each with the id its server knows it
@@ -110,6 +111,11 @@ func (d *Daemon) localUnavailable(r store.Reader, model, except string) string {
 	if why := d.localDownReason(model); why != "" {
 		return why
 	}
+	// A hold the store keeps (a turn that failed on a connection error, or one left from before a restart until the
+	// first probe answers) holds new picks too.
+	if until, _, err := r.ModelHoldExact(opencode.Kind, "", model, d.now()); err == nil && !until.IsZero() {
+		return "its server did not answer an agent's last call; the next probe that reaches it lifts the hold"
+	}
 	n := 0
 	if agents, err := r.ListAgents(""); err == nil {
 		for _, a := range agents {
@@ -141,7 +147,16 @@ func (d *Daemon) localFailHold(a *v1.Agent, errText string) *adapterv1.RateLimit
 	if !isDown && !localUnreachableRE.MatchString(errText) {
 		return nil
 	}
-	return localHold(a.Model, firstLineOf(errText, 200))
+	why := firstLineOf(errText, 200)
+	if !isDown { // down until a probe reaches it again: picks skip it meanwhile
+		d.rt.local.mu.Lock()
+		if d.rt.local.down == nil {
+			d.rt.local.down = map[string]localDown{}
+		}
+		d.rt.local.down[a.Model] = localDown{since: d.now(), why: why}
+		d.rt.local.mu.Unlock()
+	}
+	return localHold(a.Model, why)
 }
 
 func localHold(model, why string) *adapterv1.RateLimited {
@@ -189,6 +204,9 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 	}
 }
 
+// localProbeClient follows no redirect: a probe stays on the address the pin names (settings.checkLocal).
+var localProbeClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 // probeLocal reads a server's health: "" when it answers 200 and, if its JSON says whether the model is loaded
 // (Basalt's `"loaded"`), that it is; else why not.
 func probeLocal(ctx context.Context, spec settings.CatalogLocal) string {
@@ -198,7 +216,7 @@ func probeLocal(ctx context.Context, spec settings.CatalogLocal) string {
 	if err != nil {
 		return err.Error()
 	}
-	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G107: the URL is the user's pin, validated loopback/private (settings.checkLocal)
+	resp, err := localProbeClient.Do(req) //nolint:gosec // G107: the URL is the user's pin, validated loopback/private (settings.checkLocal)
 	if err != nil {
 		return firstLineOf(err.Error(), 200)
 	}
@@ -229,7 +247,7 @@ func (d *Daemon) noteLocalProbe(ctx context.Context, model string, spec settings
 		if wasDown {
 			since = prev.since
 		}
-		d.rt.local.down[model] = localDown{since: since, why: why}
+		d.rt.local.down[model] = localDown{since: since, why: why, told: true}
 	} else {
 		delete(d.rt.local.down, model)
 	}
@@ -238,22 +256,24 @@ func (d *Daemon) noteLocalProbe(ctx context.Context, model string, spec settings
 		// Any hold left lifts: from the outage, from before a restart, or from a turn that failed on a connection
 		// error while the probe still saw the server up (localFailHold), which would otherwise wait out its day.
 		d.clearLocalHolds(ctx, model)
-		if wasDown {
+		if wasDown && prev.told {
 			d.announceLocal(ctx, model, notice.Notify, "The local model "+model+" is back",
 				"Its server answers again at "+spec.Health()+": new work may pick it, and agents that waited for it go back to it.")
 		}
 		return
 	}
 	d.holdLocalAgents(ctx, model, why)
-	if !wasDown {
+	if !wasDown || !prev.told {
 		d.announceLocal(ctx, model, notice.Error, "The local model "+model+" is not answering",
 			"Its server at "+spec.Health()+" gives: "+why+". Picks skip it and agents on it move to the next model of their "+
 				"chain (`limits.auto`) until it answers again; check the server on the machine that runs it.")
 	}
 }
 
-// holdLocalAgents holds a local model whose server does not answer and marks each live agent on it (other than a
-// root, whose model is the user's) as at a limit, so the limit pass moves it on. The hold is renewed each probe.
+// holdLocalAgents holds a local model whose server does not answer and marks each agent on it with a turn in flight
+// (working or starting; not a root, whose model is the user's) as at a limit, so the limit pass moves it on. An idle
+// agent is left alone: its next turn fails on the connection and localFailHold moves it then, so a server stopped
+// for the night wakes no finished agent onto another model. The hold is renewed each probe.
 func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 	r := d.store.Read(ctx)
 	agents, err := r.ListAgents("")
@@ -269,16 +289,15 @@ func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 		d.log.Warn("holding a local model", "model", model, "err", err)
 	}
 	for _, a := range agents {
-		if a.Kind != opencode.Kind || a.Model != model || stopped(a) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
-			a.State == v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
+		if a.Kind != opencode.Kind || a.Model != model || !localTurnInFlight(a) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
+			a.PendingReopen != nil {
 			continue
 		}
 		mu := d.agentLock(a.Id)
 		mu.Lock()
 		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAgent(a.Id)
-			if err != nil || cur.Model != model || stopped(cur) || cur.State == v1.AgentState_AGENT_STATE_LIMITED ||
-				cur.PendingReopen != nil {
+			if err != nil || cur.Model != model || !localTurnInFlight(cur) || cur.PendingReopen != nil {
 				return nil
 			}
 			ev := &adapterv1.AgentEvent{Time: timestamppb.New(tx.Now()),
@@ -292,16 +311,23 @@ func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 	}
 }
 
-// clearLocalHolds lifts every hold on a local model (any account): its server answers, so the limit pass takes the
-// agents that waited for it back to it.
+// localTurnInFlight reports whether an agent is in a turn that needs its model's server now.
+func localTurnInFlight(a *v1.Agent) bool {
+	return a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_STARTING
+}
+
+// clearLocalHolds lifts every active hold on a local model (any account): its server answers, so the limit pass
+// takes the agents that waited for it back to it. A hold is ended in place, not deleted: a missing row reads as a
+// limit nothing recorded and is held again (store.ReviseModelLimit).
 func (d *Daemon) clearLocalHolds(ctx context.Context, model string) {
 	limits, err := d.store.Read(ctx).ModelLimits(opencode.Kind)
 	if err != nil {
 		return
 	}
+	now := d.now()
 	var held []store.ModelLimit
 	for _, l := range limits {
-		if l.Model == model {
+		if l.Model == model && l.Until.After(now) {
 			held = append(held, l)
 		}
 	}
@@ -310,7 +336,7 @@ func (d *Daemon) clearLocalHolds(ctx context.Context, model string) {
 	}
 	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		for _, l := range held {
-			if err := tx.DeleteModelLimit(l.Kind, l.Account, l.Model); err != nil {
+			if _, err := tx.ReviseModelLimit(l.Kind, l.Account, l.Model, now, tx.Now()); err != nil {
 				return err
 			}
 		}
