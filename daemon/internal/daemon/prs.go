@@ -548,7 +548,9 @@ func (d *Daemon) branchPRs(ctx context.Context, a *v1.Agent) ([]ghPRState, error
 			slug := remotes[remote]
 			args := []string{"pr", "list", "--repo", slug, "--head", branch, "--state", "all", "--json", prJSON, "--limit", prListLimit}
 			limit, _ := strconv.Atoi(prListLimit)
-			out, err := d.ghPRJSON(ctx, dir, args, func(ctx context.Context) ([]byte, error) {
+			// A REST fallback lists the head's PRs per owner and enriches each with its checks, so it gets
+			// more than the default 15 s (the caller's context still bounds it).
+			out, err := d.ghPRJSONWithin(ctx, 90*time.Second, dir, args, func(ctx context.Context) ([]byte, error) {
 				return d.restPRListJSON(ctx, dir, slug, "all", branch, limit, ghFields(args))
 			})
 			if err == nil {

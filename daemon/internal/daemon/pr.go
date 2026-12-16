@@ -47,6 +47,8 @@ func (d *Daemon) ghBinary() string {
 	return "gh"
 }
 
+// prStateCache holds a PR-state read (title, body, refs) for prTTL; a title, body or base-branch edit made
+// meanwhile shows on the next read after the TTL. The head is in the key, so a new push reads at once.
 type prStateCache struct {
 	out []byte
 	at  time.Time
@@ -150,27 +152,36 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	}
 	const fields = "number,url,headRefOid,headRefName,baseRefName,title,body"
 
+	// lsPRHead reads the PR's head from git's refs/pull/<n>/head on remote: no API budget and no shared
+	// FETCH_HEAD race between concurrent asks. Only a remote known to host the PR's repo is used; for a PR of
+	// another repo (a URL whose slug matches no remote) `<remote>`'s ref is a different PR's head.
+	lsPRHead := func(remote string, n int32) string {
+		if remote == "" {
+			return ""
+		}
+		o, err := git(ctx, repo, "ls-remote", remote, fmt.Sprintf("refs/pull/%d/head", n))
+		if err != nil {
+			return ""
+		}
+		if f := strings.Fields(o); len(f) > 0 {
+			return f[0]
+		}
+		return ""
+	}
+
 	var st state
 	var out []byte
-	var lsHead string
+	var head string
 	if known {
-		if fetchRemote == "" {
-			fetchRemote = "origin"
-		}
-		// Title/body/refs are PR state (gh, else REST). The head is git's PR ref: no API budget and no shared
-		// FETCH_HEAD race between concurrent asks.
-		if o, err := git(ctx, repo, "ls-remote", fetchRemote, fmt.Sprintf("refs/pull/%d/head", number)); err == nil {
-			if f := strings.Fields(o); len(f) > 0 {
-				lsHead = f[0]
-			}
-		}
-		key := ""
+		// Title/body/refs are PR state (gh, else REST); the head is git's when a remote has the PR's repo, else
+		// gh's answer (as before).
+		lsHead := lsPRHead(fetchRemote, number)
 		if lsHead != "" {
-			key = prStateKey(slug, repo, number, lsHead)
-			if cached, ok := d.cachedPRState(key, d.nowTime()); ok {
+			if cached, ok := d.cachedPRState(prStateKey(slug, repo, number, lsHead), d.nowTime()); ok {
 				out = cached
 			}
 		}
+		fresh := false
 		if out == nil {
 			ghRef := trim
 			if bare {
@@ -187,12 +198,17 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 			if err != nil {
 				return nil, prStateErr(err, ref, repo)
 			}
-			if key != "" {
-				d.cachePRState(key, d.nowTime(), out)
-			}
+			fresh = true
 		}
 		if err := json.Unmarshal(out, &st); err != nil || st.Number == 0 {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
+		}
+		head = lsHead
+		if head == "" {
+			head = st.HeadRefOid
+		}
+		if fresh && head != "" {
+			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
 		}
 	} else {
 		args := []string{"pr", "view", trim, "--json", fields}
@@ -214,27 +230,15 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 				break
 			}
 		}
-		if fetchRemote == "" {
-			fetchRemote = "origin"
+		head = lsPRHead(fetchRemote, number)
+		if head == "" {
+			head = st.HeadRefOid
 		}
-		if o, err := git(ctx, repo, "ls-remote", fetchRemote, fmt.Sprintf("refs/pull/%d/head", number)); err == nil {
-			if f := strings.Fields(o); len(f) > 0 {
-				lsHead = f[0]
-			}
-		}
-		if lsHead != "" || st.HeadRefOid != "" {
-			head := lsHead
-			if head == "" {
-				head = st.HeadRefOid
-			}
+		if head != "" {
 			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
 		}
 	}
 
-	head := lsHead
-	if head == "" {
-		head = st.HeadRefOid
-	}
 	if head == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s in %s: unexpected answer %q", ref, repo, strings.TrimSpace(string(out))))
 	}

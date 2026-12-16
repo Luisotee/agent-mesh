@@ -361,7 +361,9 @@ func ghRemoteOwners(ctx context.Context, dir string) []string {
 }
 
 // restHeadOwners is ghRemoteOwners, plus the owner of an explicit repo slug when the directory has no such
-// remote (`gh pr list --repo <slug> --head <branch>` finds a branch of that repo too).
+// remote (`gh pr list --repo <slug> --head <branch>` finds a branch of that repo too). REST's `head` filter
+// takes `owner:branch` and cannot match a branch name alone like GraphQL's `--head`: a PR from a fork owner not
+// among these is not listed (the list callers also require the head repo to be one of the remotes).
 func restHeadOwners(ctx context.Context, dir, slug string) []string {
 	seen := map[string]bool{}
 	var out []string
