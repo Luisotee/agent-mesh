@@ -148,13 +148,13 @@ func (d *Daemon) freeUnknown(repo, listed, model string) error {
 }
 
 // checkNotFree refuses `model` (named, or `free` for the family) for a repo set against free models: only a model
-// OpenCode lists with a non-zero price passes, and a local one (it keeps the code on the host, which is what the
-// setting is for).
+// OpenCode lists with a non-zero price passes, and a local one served on this machine (it keeps the code on the
+// host, which is what the setting is for).
 func (d *Daemon) checkNotFree(repo, listed, model string) error {
 	if model == opencode.FreeFamily {
 		return freeRefusal(repo, listed)
 	}
-	if d.isLocal(opencode.Kind, model) {
+	if d.localPrivate(opencode.Kind, model) {
 		return nil
 	}
 	costs, known := d.openCodeCosts()
@@ -170,7 +170,7 @@ func (d *Daemon) checkNotFree(repo, listed, model string) error {
 	return d.freeUnknown(repo, listed, model)
 }
 
-// dropFree removes the models that are not listed as paid (nor local) from an expanded OpenCode chain for a repo set
+// dropFree removes the models that are not listed as paid (nor local on this machine) from an expanded OpenCode chain for a repo set
 // against free models. It errors when nothing is left, or no listing was read (so a chain of named models can't be
 // sorted).
 func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error) {
@@ -178,7 +178,7 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 	if !known {
 		var local []string
 		for _, m := range chain {
-			if d.isLocal(opencode.Kind, m) {
+			if d.localPrivate(opencode.Kind, m) {
 				local = append(local, m)
 			}
 		}
@@ -194,7 +194,7 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 	unknown := ""
 	for _, m := range chain {
 		switch {
-		case costs[m] == opencode.CostPaid || d.isLocal(opencode.Kind, m):
+		case costs[m] == opencode.CostPaid || d.localPrivate(opencode.Kind, m):
 			kept = append(kept, m)
 		case costs[m] == "" && m != opencode.FreeFamily && unknown == "":
 			unknown = m

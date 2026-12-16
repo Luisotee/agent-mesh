@@ -248,6 +248,11 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if l.Key == "models.pins" {
+		if err := d.localPinsGate(ctx, v); err != nil {
+			return nil, err
+		}
+	}
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
 	}
@@ -665,6 +670,37 @@ func (d *Daemon) tellSettingChange(ctx context.Context, key string, reset bool) 
 		Body:    key + " was " + what + " by " + a.Name + " at your agent's request on this host; open Settings to review it",
 		Tab:     notice.TabOverview,
 		ForUser: true, Tag: "setting:" + key})
+}
+
+// localPinsGate refuses a paired device (not the host itself) a `models.pins` value that adds or changes a pin's
+// `local` server: the daemon probes that address and may trust the model, so, like push.allow_private_endpoints, it is
+// set only from the host. Removing one, or any other pin change, stays open to every device.
+func (d *Daemon) localPinsGate(ctx context.Context, v any) error {
+	a := auth.ActorFrom(ctx)
+	if a == nil || IsAgent(a.Class) || a.Id == localDeviceID {
+		return nil // an agent passes the sensitive-settings gate (a trusted lead), the host's device is the host
+	}
+	decode := func(x any) map[string]settings.CatalogModel {
+		out := map[string]settings.CatalogModel{}
+		if b, err := json.Marshal(x); err == nil {
+			_ = json.Unmarshal(b, &out)
+		}
+		return out
+	}
+	cur, _ := d.Setting(d.store.Read(ctx), "models.pins")
+	before := decode(cur)
+	for key, m := range decode(v) {
+		if m.Local == nil {
+			continue
+		}
+		old := before[key].Local
+		nb, _ := json.Marshal(m.Local)
+		ob, _ := json.Marshal(old)
+		if old == nil || string(nb) != string(ob) {
+			return denied("models.pins[%q].local may be set only from the host itself (a paired device may not point the daemon at a server)", key)
+		}
+	}
+	return nil
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {

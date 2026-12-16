@@ -138,6 +138,22 @@ func (l CatalogLocal) Slots() int {
 	return l.MaxAgents
 }
 
+// OnHost reports whether the server is on this machine itself (a loopback address or `localhost`): only then is
+// the model trusted as private. A LAN server is reached in plain HTTP with no key, so anyone on that network could
+// read its prompts or answer for it: it is routed and free, but trusted no more than a free model.
+func (l CatalogLocal) OnHost() bool {
+	u, err := url.Parse(l.BaseURL)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 // Health is the URL a probe reads: health_url, else the base URL's `/models`.
 func (l CatalogLocal) Health() string {
 	if l.HealthURL != "" {

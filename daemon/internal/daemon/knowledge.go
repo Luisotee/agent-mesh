@@ -184,13 +184,13 @@ func (d *Daemon) recordingRun(r store.Reader, runID string) bool {
 }
 
 // modelIsPaid reports whether `opencode models` lists a price for the model (an unknown or default model is not), or
-// the model is one of the host's local ones: it is trusted as a paid one is, since nothing it is told leaves the
-// machine or the LAN.
+// the model is one of the host's local ones served on this machine itself: it is trusted as a paid one is, since
+// nothing it is told leaves the machine (a LAN server's is not: localPrivate).
 func (d *Daemon) modelIsPaid(model string) bool {
 	if model == "" {
 		return false
 	}
-	if d.isLocal(opencode.Kind, model) {
+	if d.localPrivate(opencode.Kind, model) {
 		return true
 	}
 	costs, known := d.openCodeCosts()

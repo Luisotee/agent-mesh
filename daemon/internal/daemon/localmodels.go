@@ -91,6 +91,17 @@ func (d *Daemon) localSpec(model string) (settings.CatalogLocal, bool) {
 	return spec, ok
 }
 
+// localPrivate reports whether `model` of `kind` runs on a server on this machine itself (loopback): nothing it is
+// told leaves the machine, so it is trusted as a paid model is and may read a repo kept from free models. A local
+// model on a LAN server is free but not trusted (settings.CatalogLocal.OnHost).
+func (d *Daemon) localPrivate(kind, model string) bool {
+	if kind != opencode.Kind {
+		return false
+	}
+	spec, ok := d.localSpec(model)
+	return ok && spec.OnHost()
+}
+
 // isLocal reports whether `model` of `kind` runs on a server of this host's own.
 func (d *Daemon) isLocal(kind, model string) bool {
 	if kind != opencode.Kind {

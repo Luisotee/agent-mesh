@@ -164,11 +164,13 @@ var providerEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTH
 	"AWS_DEFAULT_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
 
 // withholdsProviderEnv says whether a session on this CLI and model gets none of providerEnv: an OpenCode one on an
-// `opencode/*` model (OpenCode's own provider, the free models among them) or on an OpenCode Go model, and a Claude one
+// `opencode/*` model (OpenCode's own provider, the free models among them), on a host's local model (its server
+// takes no key, `local-*`) or on an OpenCode Go model, and a Claude one
 // on a Go model (claudeGoEnv gives it the Go key). Their model never needs the user's Anthropic, Google or AWS
 // credentials, and a free model's provider must not see them (a free reviewer of an untrusted PR can print its env).
 func withholdsProviderEnv(kind, model string) bool {
-	return kind == opencode.Kind && strings.HasPrefix(model, "opencode/") || goModel(kind, model)
+	return kind == opencode.Kind && (strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, settings.LocalProviderPrefix)) ||
+		goModel(kind, model)
 }
 
 // withholdProviderEnv deletes providerEnv from env when withholdsProviderEnv holds, except what the user passed on
@@ -1177,7 +1179,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
-	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") {
+	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") && !strings.HasPrefix(a.Model, settings.LocalProviderPrefix) {
 		for _, k := range opencodeInheritedEnv {
 			if v, ok := os.LookupEnv(k); ok {
 				env[k] = v
