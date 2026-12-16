@@ -344,33 +344,21 @@ func (d *Daemon) localUnavailable(r store.Reader, model, except string) string {
 	if !isLocalModel(model) {
 		return ""
 	}
-	engines := d.localEnginesOf(model)
-	if len(engines) == 0 {
-		return "no local engine on this host serves " + localServedID(model) + " (`local.engines`)"
+	why := d.localReason(model, func(v localView) string {
+		if n, slots := d.localBusy(r, v, except), engineSlots(v); n >= slots {
+			return fmt.Sprintf("engine %s is busy: %d of its %d agents run on it (`max_agents`)", v.name, n, slots)
+		}
+		return ""
+	})
+	if why != "" {
+		return why
 	}
 	// A hold the store keeps (a turn that failed on a connection error, or one left from before a restart until the
 	// first probe answers) holds new picks too.
 	if until, _, err := r.ModelHoldExact(opencode.Kind, "", model, d.now()); err == nil && !until.IsZero() {
 		return "its engine did not answer an agent's last call; the next probe that reaches it lifts the hold"
 	}
-	now := d.now()
-	var reasons []string
-	for _, v := range engines {
-		switch {
-		case v.off:
-			reasons = append(reasons, "engine "+v.name+" is turned off on this host (`local.off`)")
-			continue
-		case !v.canWake(now):
-			reasons = append(reasons, "engine "+v.name+" does not answer at "+v.spec.HealthURL()+" ("+v.why+")")
-			continue
-		}
-		if n, slots := d.localBusy(r, v, except), engineSlots(v); n >= slots {
-			reasons = append(reasons, fmt.Sprintf("engine %s is busy: %d of its %d agents run on it (`max_agents`)", v.name, n, slots))
-			continue
-		}
-		return ""
-	}
-	return strings.Join(reasons, "; ")
+	return ""
 }
 
 // localBusy counts the agents running on any model of an engine (any CLI; not stopped, not held at a limit).
@@ -1293,6 +1281,12 @@ func (d *Daemon) localDownReason(model string) string {
 	if !isLocalModel(model) {
 		return ""
 	}
+	return d.localReason(model, nil)
+}
+
+// localReason is why no engine serving a local model can take it, one reason per engine; "" when one can. busy, when
+// given, says why an engine that answers (or can be started) still can't ("" when it can).
+func (d *Daemon) localReason(model string, busy func(localView) string) string {
 	engines := d.localEnginesOf(model)
 	if len(engines) == 0 {
 		return "no local engine on this host serves " + localServedID(model) + " (`local.engines`)"
@@ -1304,9 +1298,16 @@ func (d *Daemon) localDownReason(model string) string {
 		case v.off:
 			reasons = append(reasons, "engine "+v.name+" is turned off on this host (`local.off`)")
 		case !v.canWake(now):
-			reasons = append(reasons, "engine "+v.name+" does not answer ("+v.why+")")
+			reasons = append(reasons, "engine "+v.name+" does not answer at "+v.spec.HealthURL()+" ("+v.why+")")
 		default:
-			return ""
+			if busy == nil {
+				return ""
+			}
+			why := busy(v)
+			if why == "" {
+				return ""
+			}
+			reasons = append(reasons, why)
 		}
 	}
 	return strings.Join(reasons, "; ")
