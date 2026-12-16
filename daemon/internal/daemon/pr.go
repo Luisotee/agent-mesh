@@ -118,8 +118,9 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 		number = int32(n)
 	} else if m := prRepoRE.FindStringSubmatch(trim); m != nil {
 		slug = m[1]
-		n, _ := strconv.ParseInt(m[2], 10, 32) // out of int32 range: 0, an unknown number
-		number = int32(n)
+		if n, err := strconv.ParseInt(m[2], 10, 32); err == nil { // out of int32 range: stays 0, an unknown number
+			number = int32(n)
+		}
 	}
 	known := bare || number > 0
 
