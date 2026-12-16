@@ -122,7 +122,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if _, ok := sizes[cm.Size]; !ok {
 		return nil, invalid("size %q: trivial, small or large", cm.Size)
 	}
-	top, err := d.repoTop(ctx, m.Repo)
+	top, err := d.reviewTop(ctx, actor, m.Repo, m.Review)
 	if err != nil {
 		return nil, err
 	}

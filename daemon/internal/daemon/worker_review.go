@@ -112,10 +112,15 @@ func (d *Daemon) selfWorker(r store.Reader, actor *v1.Actor) *v1.Agent {
 
 // reviewTop is the repo a review is of: a worker naming its own worktree, or nothing, means the
 // repo that worktree was made from, so the reviewers are named after it and their worktrees come from it.
-func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo string) (string, error) {
-	self := d.selfWorker(d.store.Read(ctx), actor)
+// A super-project worker naming the group's scratch repo (or nothing) gets the member repo the PR URL names.
+func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review string) (string, error) {
+	r := d.store.Read(ctx)
+	self := d.selfWorker(r, actor)
 	if strings.TrimSpace(repo) == "" {
 		if self != nil && self.Repo != "" {
+			if d.isGroupFolder(self.Repo) {
+				return d.groupReviewTop(ctx, r, self.Repo, review)
+			}
 			return self.Repo, nil
 		}
 		return "", invalid("name the repo (--repo) the pull request is in")
@@ -127,7 +132,31 @@ func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo string) (s
 	if self != nil && self.Repo != "" && self.Worktree != "" && sameDir(top, self.Worktree) {
 		return self.Repo, nil
 	}
+	if self != nil && d.isGroupFolder(self.Repo) && sameDir(top, self.Repo) {
+		return d.groupReviewTop(ctx, r, self.Repo, review)
+	}
 	return top, nil
+}
+
+// groupReviewTop resolves a super-project worker's review in one of the group's member repos when it named the
+// group's scratch repo or nothing: the PR URL's owner/repo must be a remote of one member. Otherwise it asks for
+// the member repo by path instead of fetching from a scratch repo that has no origin.
+func (d *Daemon) groupReviewTop(ctx context.Context, r store.Reader, groupRepo, review string) (string, error) {
+	name := filepath.Base(groupRepo)
+	members, err := d.groupMembers(r, name)
+	if err != nil {
+		return "", err
+	}
+	if want := githubRepoOf(review); want != "" {
+		for _, m := range members {
+			for _, slug := range githubRepos(ctx, m) {
+				if strings.EqualFold(slug, want) {
+					return m, nil
+				}
+			}
+		}
+	}
+	return "", invalid("name the member repo (--repo <member path>) of super project %q: its folder holds several repos and the PR URL named none of them", name)
 }
 
 // workerRepoGuard refuses a worker a review in a repo that is not its own, before anything is fetched from it:
@@ -139,7 +168,15 @@ func (d *Daemon) workerRepoGuard(ctx context.Context, r store.Reader, actor *v1.
 		return nil
 	}
 	if self.Repo != "" && !sameDir(top, self.Repo) {
-		return denied("a worker reviews only its own PR, in its own repo (%s); %s is another: the root reviews the rest", self.Repo, top)
+		mine := self.Worktree != "" && within(top, self.Worktree)
+		if !mine && d.isGroupFolder(self.Repo) {
+			if members, err := d.groupMembers(r, filepath.Base(self.Repo)); err == nil {
+				mine = slices.ContainsFunc(members, func(m string) bool { return sameDir(top, m) })
+			}
+		}
+		if !mine {
+			return denied("a worker reviews only its own PR, in its own repo (%s); %s is another: the root reviews the rest", self.Repo, top)
+		}
 	}
 	// A PR given by its URL names its repo, which `gh` reads whatever folder it runs in: it must be one of the
 	// repo's remotes (a fork's origin, with the PR on its upstream).
@@ -178,7 +215,7 @@ func githubRepoOf(u string) string {
 // the worker's branch, nor the branch checked out in its own worktree: a worker may open its PR from another
 // branch than the one it was registered on), one whose rounds its parent runs (`review.by`, `--reviews root`), and,
 // for a worker on `--reviews relay` (a risky PR), any ask but a relay step. Anyone else passes.
-func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Actor, pr *prInfo, relay bool) error {
+func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Actor, top string, pr *prInfo, relay bool) error {
 	self := d.selfWorker(r, actor)
 	if self == nil {
 		return nil
@@ -196,7 +233,7 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"your PR's reviews are a relay (it is risky): no round and no single reviewer, only `mesh ask --repo <repo> --review <PR> --relay` (one step, then fix, then the next)"))
 	}
-	if pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, pr)) {
+	if pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, top, pr)) {
 		return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
 	}
 	return nil
@@ -210,13 +247,13 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 // says it is anyone else's: it is not the repo's default branch, no other agent of the repo is registered on it or
 // has it checked out, and no other worker owns or asked a round on the PR. `git switch` onto another worker's
 // branch (or `main`) does not make that PR the worker's own.
-func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, pr *prInfo) bool {
+func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	head := pr.HeadRef
-	if head == "" || head == "main" || head == "master" || head == strings.TrimPrefix(defaultBaseRO(ctx, self.Repo), "origin/") {
+	if head == "" || head == "main" || head == "master" || head == strings.TrimPrefix(defaultBaseRO(ctx, top), "origin/") {
 		return false
 	}
 	if !(worktreeBranch(ctx, self) == head && hasBranchWork(ctx, self)) && !inSeriesOf(self.Branch, head) &&
-		!d.runBranchIsItsOwn(ctx, r, self, pr) {
+		!d.runBranchIsItsOwn(ctx, r, self, top, pr) {
 		return false
 	}
 	agents, err := r.ListAgents("")
@@ -224,7 +261,7 @@ func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *
 		return false
 	}
 	for _, o := range agents {
-		if o.Id == self.Id || o.Repo == "" || !sameDir(o.Repo, self.Repo) {
+		if o.Id == self.Id || o.Repo == "" || !(sameDir(o.Repo, self.Repo) || sameDir(o.Repo, top)) {
 			continue
 		}
 		if o.Branch == head || worktreeBranch(ctx, o) == head {
@@ -264,7 +301,7 @@ func (d *Daemon) movedBranchIsItsOwn(ctx context.Context, r store.Reader, self *
 // out in the repo's main checkout is the user's, and a worker's own worktree on a branch with no commit of its own is
 // nobody's. The callers' checks that no other agent owns the PR (registered on the branch, has it checked out, holds
 // the PR in its record or asked a round on it) still apply.
-func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, pr *prInfo) bool {
+func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
 	if !strings.HasPrefix(pr.HeadRef, "mesh/"+self.RunId+"/") {
 		return false
 	}
@@ -278,7 +315,7 @@ func (d *Daemon) runBranchIsItsOwn(ctx context.Context, r store.Reader, self *v1
 	if worktreeBranch(ctx, self) == pr.HeadRef && !hasBranchWork(ctx, self) {
 		return false // its own worktree on a branch with no commit of its own: nobody's PR
 	}
-	user, ok := userCheckoutBranch(ctx, self.Repo)
+	user, ok := userCheckoutBranch(ctx, top)
 	return ok && user != pr.HeadRef
 }
 
