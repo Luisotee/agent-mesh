@@ -283,7 +283,7 @@ func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (
 		if write && !paid && !d.trainingAcceptAll(r) {
 			return gcaller{}, denied("an agent on a free model may not change guidance unless `models.training` is `accept_all`: bring the user to the setting (`mesh open-view --view settings --key models.training`) instead")
 		}
-		if write && d.recordingRun(store.Reader{}, me.RunId) {
+		if write && d.recordingRun(r, me.RunId) {
 			return gcaller{}, denied("an agent opened on a recording may not change guidance (its transcript is anyone's speech): " +
 				"bring the user to the app to change it instead")
 		}

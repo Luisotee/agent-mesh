@@ -128,7 +128,7 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 		// empty model is skipped there rather than risked (the caller's fallback keeps the refusal).
 		freeOff, freeRepo := "", ""
 		if e.Kind == opencode.Kind && strings.TrimSpace(repo) != "" {
-			if top, terr := d.repoTop(ctx, repo); terr == nil {
+			if top, terr := d.repoTopR(ctx, r, repo); terr == nil {
 				freeRepo, freeOff = top, d.freeModelsOff(r, top)
 			}
 		}

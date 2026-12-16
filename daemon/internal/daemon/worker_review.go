@@ -124,7 +124,7 @@ func (d *Daemon) reviewTop(ctx context.Context, actor *v1.Actor, repo, review st
 		}
 		return "", invalid("name the repo (--repo) the pull request is in")
 	}
-	top, err := d.repoTop(ctx, repo)
+	top, err := d.repoTopR(ctx, r, repo)
 	if err != nil {
 		return "", err
 	}

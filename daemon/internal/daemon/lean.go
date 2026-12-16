@@ -40,8 +40,8 @@ func (d *Daemon) leanMCPFile(agentID string) string {
 }
 
 // leanOn reports `claude.lean`.
-func (d *Daemon) leanOn(ctx context.Context) bool {
-	v, err := d.Setting(d.store.Read(ctx), "claude.lean")
+func (d *Daemon) leanOn(r store.Reader) bool {
+	v, err := d.Setting(r, "claude.lean")
 	on, ok := v.(bool)
 	return err != nil || !ok || on // an unreadable setting keeps the default: lean
 }
@@ -452,8 +452,8 @@ func isConnectorName(known map[string]claude.MCPServer, connectors []string, nam
 // splitMCP separates the servers of an `mcp` list from the connector names in it. `claude.ai` means every
 // connector (`all`); one connector's name goes to connectors and loads only that one (every other known connector
 // is denied, and the user's whole MCP config loads beside it, as Claude Code has no per-connector switch).
-func (d *Daemon) splitMCP(repo string, names []string) (servers, connectors []string, all bool) {
-	env := d.agentEnv(&v1.Agent{}, "")
+func (d *Daemon) splitMCP(r store.Reader, repo string, names []string) (servers, connectors []string, all bool) {
+	env := d.agentEnvR(r, &v1.Agent{}, "")
 	known := claude.KnownMCPServers(env, repo)
 	connectorsKnown := claude.ConnectorNames(env)
 	for _, n := range names {
@@ -505,7 +505,7 @@ func (d *Daemon) leaseNames(r store.Reader, servers []string, all bool) ([]strin
 // lean (every server loads already), or a name the user's config doesn't define for the repo. `claude.ai` and a
 // connector's name are for a Claude agent. The synthetic `browse` needs no user entry and works in every MCP mode,
 // but a fenced role gets no browser.
-func (d *Daemon) checkMCP(ctx context.Context, kind string, role v1.AgentRole, repo string, names []string) error {
+func (d *Daemon) checkMCP(ctx context.Context, r store.Reader, kind string, role v1.AgentRole, repo string, names []string) error {
 	if len(names) == 0 {
 		return nil
 	}
@@ -526,11 +526,11 @@ func (d *Daemon) checkMCP(ctx context.Context, kind string, role v1.AgentRole, r
 		return nil
 	}
 	names = rest
-	mode, err := d.settingString(d.store.Read(ctx), "claude.mcp")
+	mode, err := d.settingString(r, "claude.mcp")
 	if err != nil {
 		return err
 	}
-	lean := d.leanOn(ctx)
+	lean := d.leanOn(r)
 	if mode == claude.MCPInherit || (kind == claude.Kind && !lean) {
 		why := "claude.mcp is `inherit`"
 		if kind == claude.Kind && !lean {
@@ -538,7 +538,7 @@ func (d *Daemon) checkMCP(ctx context.Context, kind string, role v1.AgentRole, r
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("mcp has nothing to add: %s, so every agent loads all of the user's servers already", why))
 	}
-	env := d.agentEnv(&v1.Agent{}, "")
+	env := d.agentEnvR(r, &v1.Agent{}, "")
 	known := claude.KnownMCPServers(env, repo)
 	connectors := claude.ConnectorNames(env)
 	var missing []string
@@ -751,7 +751,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		// server unnamed, though it does load them (actualLoadedNames): it would lock every worker out of
 		// Playwright's browser, and a root rarely drives it. A root that names one (`mcp`, `mcp_all`) still holds
 		// it, above.
-		env := d.agentEnv(other, "")
+		env := d.agentEnvR(r, other, "")
 		loaded, err := d.actualLoadedNames(r, other, env, cache)
 		if err != nil {
 			return nil, err
@@ -806,7 +806,7 @@ func bringBackNote(a *v1.Agent, server string) string {
 // noteHeldUnnamed tells a launched agent which servers of its repo another agent holds, so stayed out of its MCP
 // file (leanLaunch); false when none did.
 func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
-	held, err := d.heldUnnamed(tx.Reader, a, d.agentEnv(a, ""))
+	held, err := d.heldUnnamed(tx.Reader, a, d.agentEnvR(tx.Reader, a, ""))
 	if err != nil || len(held) == 0 {
 		return false, err
 	}
@@ -934,7 +934,7 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 		return "", false, err
 	}
 	// A server it loads unnamed (its repo's own) leaves its MCP file at launch (leanLaunch): say so.
-	unnamed, err := d.heldUnnamed(r, a, d.agentEnv(a, ""))
+	unnamed, err := d.heldUnnamed(r, a, d.agentEnvR(r, a, ""))
 	if err != nil {
 		return "", false, err
 	}

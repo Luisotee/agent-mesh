@@ -34,8 +34,8 @@ const defaultsPinsMeta = "defaults_equal_pins_dropped"
 // key's kind (`maintainers:<serial>:<kind>:<id>`), then the applied feed base, then the built-in leaf
 // default. The `plans.<kind>` note is not feed-eligible, but a variant's note supplies its default the
 // same way, so `mesh brief` describes the user's own plan until they write their own text.
-func (d *Daemon) effectiveDefault(l settings.Leaf) (any, string) {
-	if v, src, ok := d.variantDefault(l); ok {
+func (d *Daemon) effectiveDefault(r store.Reader, l settings.Leaf) (any, string) {
+	if v, src, ok := d.variantDefault(r, l); ok {
 		return v, src
 	}
 	if !l.Feed {
@@ -85,12 +85,14 @@ func (d *Daemon) planIDOf(kind string) string {
 	if d.store == nil {
 		return ""
 	}
-	r := d.store.Read(context.Background())
-	return d.planIDFrom(r, kind)
+	return d.planIDFrom(d.store.Read(context.Background()), kind)
 }
 
 // planIDFrom is planIDOf against a reader already held.
 func (d *Daemon) planIDFrom(r store.Reader, kind string) string {
+	if r.Zero() {
+		return ""
+	}
 	rec, err := r.Setting("plans." + kind + ".id")
 	if err != nil {
 		return ""
@@ -104,8 +106,11 @@ func (d *Daemon) planIDFrom(r store.Reader, kind string) string {
 
 // hostVariant is the variant of the host's named plan for kind, or nil when the host named none (or
 // the catalog names none under that id: a feed update dropped it, and the base applies again).
-func (d *Daemon) hostVariant(kind string) (settings.PlanVariant, string, bool) {
-	id := d.planIDOf(kind)
+func (d *Daemon) hostVariant(r store.Reader, kind string) (settings.PlanVariant, string, bool) {
+	id := d.planIDFrom(r, kind)
+	if id == "" && r.Zero() {
+		id = d.planIDOf(kind)
+	}
 	if id == "" {
 		return settings.PlanVariant{}, "", false
 	}
@@ -114,12 +119,12 @@ func (d *Daemon) hostVariant(kind string) (settings.PlanVariant, string, bool) {
 }
 
 // variantDefault is the variant layer of effectiveDefault for one leaf.
-func (d *Daemon) variantDefault(l settings.Leaf) (any, string, bool) {
+func (d *Daemon) variantDefault(r store.Reader, l settings.Leaf) (any, string, bool) {
 	kind := settings.KeyKind(l.Key)
 	if kind == "" {
 		return nil, "", false
 	}
-	v, id, ok := d.hostVariant(kind)
+	v, id, ok := d.hostVariant(r, kind)
 	if !ok {
 		return nil, "", false
 	}
@@ -755,7 +760,7 @@ func (d *Daemon) dropNowEqualPins(ctx context.Context) {
 		if cerr != nil {
 			continue
 		}
-		if eff, _ := d.effectiveDefault(l); jsonEqual(cv, eff) {
+		if eff, _ := d.effectiveDefault(r, l); jsonEqual(cv, eff) {
 			drops = append(drops, rec.Key)
 		}
 	}

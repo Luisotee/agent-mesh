@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // A repo named bare (`mesh ask --repo agent-mesh`) is a folder of the `repos.dir` setting that is a repo's own
@@ -18,10 +19,15 @@ import (
 // repoTop is the top folder of the git repository `arg` names: a path as topOf takes it, a bare name looked up
 // in `repos.dir`, or an `owner/repo` shape matched against the remotes of the repos.dir folders.
 func (d *Daemon) repoTop(ctx context.Context, arg string) (string, error) {
+	return d.repoTopR(ctx, d.store.Read(ctx), arg)
+}
+
+// repoTopR is repoTop on a reader the caller already holds, for callers inside a store transaction.
+func (d *Daemon) repoTopR(ctx context.Context, r store.Reader, arg string) (string, error) {
 	if !repoarg.IsBareName(arg) && !repoarg.IsOwnerName(arg) {
 		return topOf(ctx, arg)
 	}
-	dirs, err := d.Setting(d.store.Read(ctx), "repos.dir")
+	dirs, err := d.Setting(r, "repos.dir")
 	if err != nil {
 		return "", err
 	}

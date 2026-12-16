@@ -33,7 +33,7 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 	rec, err := r.Setting(key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		v, _ := d.effectiveDefault(l)
+		v, _ := d.effectiveDefault(r, l)
 		return v, nil
 	case err != nil:
 		return nil, err
@@ -45,7 +45,7 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 		}
 	}
 	d.log.Warn("stored setting is invalid; using its default", "key", key, "value", rec.Value)
-	vv, _ := d.effectiveDefault(l)
+	vv, _ := d.effectiveDefault(r, l)
 	return vv, nil
 }
 
@@ -57,8 +57,8 @@ func (d *Daemon) effectiveSettingValue(r store.Reader, l settings.Leaf) (any, er
 func structpbValue(v any) (*structpb.Value, error) { return structpb.NewValue(v) }
 
 // settingOf is the API's view of a leaf, with its override (rec, when the setting was set).
-func (d *Daemon) settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
-	effDef, src := d.effectiveDefault(l)
+func (d *Daemon) settingOf(r store.Reader, l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
+	effDef, src := d.effectiveDefault(r, l)
 	def, err := structpb.NewValue(effDef)
 	if err != nil {
 		return nil, err
@@ -92,11 +92,11 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 	rec, err := r.Setting(l.Key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return d.settingOf(l, nil)
+		return d.settingOf(r, l, nil)
 	case err != nil:
 		return nil, err
 	}
-	return d.settingOf(l, &rec)
+	return d.settingOf(r, l, &rec)
 }
 
 // planIDKey reports whether key is a `plans.<kind>.id` leaf, and its kind.
@@ -171,7 +171,7 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		for _, key := range d.schema.Keys(req.Msg.Prefix) {
 			l, _ := d.schema.Lookup(key)
 			rec := set[key]
-			s, err := d.settingOf(l, rec)
+			s, err := d.settingOf(r, l, rec)
 			if err != nil {
 				return err
 			}

@@ -120,14 +120,9 @@ const (
 // already queued for the agent covers a trigger that arrives meanwhile: a host that is slow to answer can't pile
 // up a goroutine per tick.
 func (d *Daemon) deliverSoon(agentID string) {
-	if d.rt.term == nil {
-		// Adopted sessions deliver without a terminal host; every other agent needs d.rt.term.
-		if d.store == nil {
-			return
-		}
-		if a, err := d.store.Read(context.Background()).GetAgent(agentID); err != nil || !isAdopted(a) {
-			return
-		}
+	noTerm := d.rt.term == nil
+	if noTerm && d.store == nil {
+		return
 	}
 	d.rt.mu.Lock()
 	if d.rt.deliverQueued[agentID] {
@@ -140,6 +135,16 @@ func (d *Daemon) deliverSoon(agentID string) {
 	started := d.goBG(func() {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
+		if noTerm {
+			// Adopted sessions deliver without a terminal host; every other agent needs d.rt.term.
+			// The read waits for a store slot after any transaction this was called from returns.
+			if a, err := d.store.Read(ctx).GetAgent(agentID); err != nil || !isAdopted(a) {
+				d.rt.mu.Lock()
+				delete(d.rt.deliverQueued, agentID)
+				d.rt.mu.Unlock()
+				return
+			}
+		}
 		if err := d.deliver(ctx, agentID); err != nil && ctx.Err() == nil {
 			d.log.Warn("doorbell", "agent", agentID, "err", err)
 		}

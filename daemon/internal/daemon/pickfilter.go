@@ -29,7 +29,7 @@ func (d *Daemon) rawSetting(r store.Reader, key string) (any, bool) {
 		return v, true
 	}
 	if l, ok := d.schema.Lookup(key); ok {
-		v, _ := d.effectiveDefault(l)
+		v, _ := d.effectiveDefault(r, l)
 		return v, true
 	}
 	return nil, true
@@ -318,9 +318,9 @@ func (d *Daemon) kindFiltered(r store.Reader, kind, job string) (bool, string) {
 		}
 		src := "agents.kind_jobs"
 		how := "this host allows"
-		if v, id, ok := d.hostVariant(kind); ok {
+		if v, id, ok := d.hostVariant(r, kind); ok {
 			src = "plans." + kind + ".id=" + id
-			if _, cond, matched := d.conditionalJobs(v); matched {
+			if _, cond, matched := d.conditionalJobs(r, v); matched {
 				src += ", with " + cond
 			}
 			how = kind + " on " + id + " is not used for " + job + " by default"
@@ -369,11 +369,11 @@ func (d *Daemon) effectiveJobs(r store.Reader, kind string) ([]string, bool) {
 	if jobs, named := d.kindJobsOverride(r, kind); named {
 		return jobs, true
 	}
-	v, _, ok := d.hostVariant(kind)
+	v, _, ok := d.hostVariant(r, kind)
 	if !ok {
 		return nil, false
 	}
-	if jobs, _, matched := d.conditionalJobs(v); matched {
+	if jobs, _, matched := d.conditionalJobs(r, v); matched {
 		return jobs, true
 	}
 	if v.Jobs == nil {
@@ -385,7 +385,7 @@ func (d *Daemon) effectiveJobs(r store.Reader, kind string) ([]string, bool) {
 // conditionalJobs is a variant's `jobs_when` narrowing against the plans this host named: the jobs that
 // apply, a description of the matching combination for pick notes ("plans.opencode.id=go"), and whether
 // any condition matched. Several matched conditions intersect, most restrictive first in PlanJobs order.
-func (d *Daemon) conditionalJobs(v settings.PlanVariant) ([]string, string, bool) {
+func (d *Daemon) conditionalJobs(r store.Reader, v settings.PlanVariant) ([]string, string, bool) {
 	if len(v.JobsWhen) == 0 {
 		return nil, "", false
 	}
@@ -397,7 +397,10 @@ func (d *Daemon) conditionalJobs(v settings.PlanVariant) ([]string, string, bool
 	var matched [][]string
 	var conds []string
 	for _, otherKind := range kinds {
-		id := d.planIDOf(otherKind)
+		id := d.planIDFrom(r, otherKind)
+		if id == "" && r.Zero() {
+			id = d.planIDOf(otherKind)
+		}
 		if id == "" {
 			continue
 		}

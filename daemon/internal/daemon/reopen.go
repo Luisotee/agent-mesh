@@ -1658,10 +1658,10 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if hasMCPFlag {
 		if !clearMCP {
-			if err := d.checkMCP(ctx, a0.Kind, a0.Role, a0.Repo, reqMCP); err != nil {
+			if err := d.checkMCP(ctx, r0, a0.Kind, a0.Role, a0.Repo, reqMCP); err != nil {
 				return nil, err
 			}
-			servers, connectors, all := d.splitMCP(a0.Repo, reqMCP)
+			servers, connectors, all := d.splitMCP(r0, a0.Repo, reqMCP)
 			leaseServers, err := d.leaseNames(r0, servers, everyServer(all, connectors))
 			if err != nil {
 				return nil, err
@@ -1808,7 +1808,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					if clearMCP {
 						a.Mcp, a.McpAll, a.McpConnectors = nil, false, nil
 					} else {
-						servers, connectors, all := d.splitMCP(a.Repo, reqMCP)
+						servers, connectors, all := d.splitMCP(tx.Reader, a.Repo, reqMCP)
 						leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))
 						if err != nil {
 							return err
@@ -1917,7 +1917,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				if clearMCP {
 					created.Mcp, created.McpAll, created.McpConnectors = nil, false, nil
 				} else {
-					servers, connectors, all := d.splitMCP(created.Repo, reqMCP)
+					servers, connectors, all := d.splitMCP(tx.Reader, created.Repo, reqMCP)
 					leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))
 					if err != nil {
 						return err
