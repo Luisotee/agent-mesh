@@ -214,6 +214,7 @@ type runtime struct {
 	rings         map[string]*ring         // agent id → its doorbell in flight (delivery.go)
 	held          map[string]*held         // agent id → its doorbell kept back by a human's draft
 	givenUp       map[string]givenUpInfo   // agent id → its doorbell given up on, for the overview (a copy: the ring itself is the agent lock's)
+	relaunched    map[string]int           // agent id → its never-came-up first doorbell was relaunched (1) and a second miss alerted (2) (giveUp)
 	nativeOff     map[string]time.Time     // terminal id → a frame written to its inbox socket wasn't taken: type until then
 	boxless       map[string]boxlessScreen // terminal id → what its input box read last, for the dialog wait (dialog.go)
 	deliverQueued map[string]bool          // agent id → a delivery is queued for it (deliverSoon)
@@ -259,7 +260,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
 		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
-		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
+		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
 }
 
 // view is an agent as shown: a working agent long silent reads as unknown.
