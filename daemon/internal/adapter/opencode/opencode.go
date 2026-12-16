@@ -1267,7 +1267,12 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 		// The alias inherits the canonical provider's console login, whose workspace header would send this key to
 		// that login's workspace (403 "Workspace access denied"). Emptied here: the key names its own workspace.
 		// Seen on 2.5.1: with `canonical` the header can be blanked, not removed.
-		entry["headers"] = map[string]any{"x-opencode-org-id": ""}
+		headers, _ := entry["headers"].(map[string]any)
+		if headers == nil {
+			headers = map[string]any{}
+			entry["headers"] = headers
+		}
+		headers["x-opencode-org-id"] = ""
 		if canonical == "opencode-go" {
 			// Go's alias carries its endpoint and package beside the canonical name, as it always has.
 			entry["npm"] = "@ai-sdk/openai-compatible"
@@ -2096,6 +2101,10 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 		} else {
 			text = "limit reached"
 		}
+	}
+	if denied {
+		// The daemon reads the refusal off Message (noteLimit), so a later line of a long error must reach it.
+		text = "Workspace access denied"
 	}
 	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable && !denied
 	hold := DefaultLimitHold
