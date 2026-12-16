@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/pr.proto.
  */
 export const file_agentmesh_v1_pr: GenFile = /*@__PURE__*/
-  fileDesc("ChVhZ2VudG1lc2gvdjEvcHIucHJvdG8SDGFnZW50bWVzaC52MSKTBAoLUHVsbFJlcXVlc3QSEAoIYWdlbnRfaWQYASABKAkSCwoDdXJsGAIgASgJEg4KBm51bWJlchgDIAEoBRINCgVzdGF0ZRgEIAEoCRINCgVkcmFmdBgFIAEoCBIOCgZjaGVja3MYBiABKAkSDgoGc291cmNlGAcgASgJEi4KCmNoZWNrZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0YWxlGAkgASgIEgwKBGhlbGQYCiABKAgSEAoIaGVhZF9yZWYYCyABKAkSMwoPZmVlZGJhY2tfY3Vyc29yGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmYWlsaW5nX2hlYWQYDSABKAkSGAoQZmVlZGJhY2tfcmVzdW1lcxgOIAEoBRIMCgRoZWFkGA8gASgJEhIKCmhhbmRfZmlsZXMYECABKAUSEgoKaGFuZF9saW5lcxgRIAEoBRIWCg5yZXZpZXdfY2xhc3NlcxgSIAMoCRIUCgxyZXZpZXdfY2xhc3MYEyABKAkSGAoQcmV2aWV3X2NsYXNzX3doeRgUIAEoCRIZChFyZXZpZXdfY2xhc3NfaGVhZBgVIAEoCRIbChNyZXZpZXdfY2xhc3NfZmFpbGVkGBYgASgIEh0KFXJldmlld19jbGFzc19sb2NrZmlsZRgXIAEoCCJ6CgxXb3JrRXZpZGVuY2USDwoHY29tbWl0cxgBIAEoBRITCgtoYXNfY29tbWl0cxgCIAEoCBIOCgZwdXNoZWQYAyABKAgSEgoKaGFzX3B1c2hlZBgEIAEoCBINCgVkaXJ0eRgFIAEoCBIRCgloYXNfZGlydHkYBiABKAgi0gEKEUFnZW50UHVsbFJlcXVlc3RzEhAKCGFnZW50X2lkGAEgASgJEhIKCmFnZW50X25hbWUYAiABKAkSMAoNcHVsbF9yZXF1ZXN0cxgDIAMoCzIZLmFnZW50bWVzaC52MS5QdWxsUmVxdWVzdBIsCghldmlkZW5jZRgEIAEoCzIaLmFnZW50bWVzaC52MS5Xb3JrRXZpZGVuY2USEQoJcmV2aWV3aW5nGAUgAygJEhMKC3JlYWRfZmFpbGVkGAYgASgIEg8KB3Jldmlld3MYByABKAkiSQoXTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg0KBWFnZW50GAIgASgJEg8KB3JlZnJlc2gYAyABKAgiYwoYTGlzdFB1bGxSZXF1ZXN0c1Jlc3BvbnNlEi8KBmFnZW50cxgBIAMoCzIfLmFnZW50bWVzaC52MS5BZ2VudFB1bGxSZXF1ZXN0cxIWCg5naXRodWJfcHJvYmxlbRgCIAEoCSJuChJQdWxsUmVxdWVzdENoYW5nZWQSLwoMcHVsbF9yZXF1ZXN0GAEgASgLMhkuYWdlbnRtZXNoLnYxLlB1bGxSZXF1ZXN0EhIKCmZyb21fc3RhdGUYAiABKAkSEwoLZnJvbV9jaGVja3MYAyABKAliBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChVhZ2VudG1lc2gvdjEvcHIucHJvdG8SDGFnZW50bWVzaC52MSKTBAoLUHVsbFJlcXVlc3QSEAoIYWdlbnRfaWQYASABKAkSCwoDdXJsGAIgASgJEg4KBm51bWJlchgDIAEoBRINCgVzdGF0ZRgEIAEoCRINCgVkcmFmdBgFIAEoCBIOCgZjaGVja3MYBiABKAkSDgoGc291cmNlGAcgASgJEi4KCmNoZWNrZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0YWxlGAkgASgIEgwKBGhlbGQYCiABKAgSEAoIaGVhZF9yZWYYCyABKAkSMwoPZmVlZGJhY2tfY3Vyc29yGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmYWlsaW5nX2hlYWQYDSABKAkSGAoQZmVlZGJhY2tfcmVzdW1lcxgOIAEoBRIMCgRoZWFkGA8gASgJEhIKCmhhbmRfZmlsZXMYECABKAUSEgoKaGFuZF9saW5lcxgRIAEoBRIWCg5yZXZpZXdfY2xhc3NlcxgSIAMoCRIUCgxyZXZpZXdfY2xhc3MYEyABKAkSGAoQcmV2aWV3X2NsYXNzX3doeRgUIAEoCRIZChFyZXZpZXdfY2xhc3NfaGVhZBgVIAEoCRIbChNyZXZpZXdfY2xhc3NfZmFpbGVkGBYgASgIEh0KFXJldmlld19jbGFzc19sb2NrZmlsZRgXIAEoCCJ6CgxXb3JrRXZpZGVuY2USDwoHY29tbWl0cxgBIAEoBRITCgtoYXNfY29tbWl0cxgCIAEoCBIOCgZwdXNoZWQYAyABKAgSEgoKaGFzX3B1c2hlZBgEIAEoCBINCgVkaXJ0eRgFIAEoCBIRCgloYXNfZGlydHkYBiABKAgi0gEKEUFnZW50UHVsbFJlcXVlc3RzEhAKCGFnZW50X2lkGAEgASgJEhIKCmFnZW50X25hbWUYAiABKAkSMAoNcHVsbF9yZXF1ZXN0cxgDIAMoCzIZLmFnZW50bWVzaC52MS5QdWxsUmVxdWVzdBIsCghldmlkZW5jZRgEIAEoCzIaLmFnZW50bWVzaC52MS5Xb3JrRXZpZGVuY2USEQoJcmV2aWV3aW5nGAUgAygJEhMKC3JlYWRfZmFpbGVkGAYgASgIEg8KB3Jldmlld3MYByABKAkiSQoXTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg0KBWFnZW50GAIgASgJEg8KB3JlZnJlc2gYAyABKAgiYwoYTGlzdFB1bGxSZXF1ZXN0c1Jlc3BvbnNlEi8KBmFnZW50cxgBIAMoCzIfLmFnZW50bWVzaC52MS5BZ2VudFB1bGxSZXF1ZXN0cxIWCg5naXRodWJfcHJvYmxlbRgCIAEoCSL0AQoQUHVsbFJlcXVlc3RDbGFzcxILCgN1cmwYASABKAkSDgoGbnVtYmVyGAIgASgFEgwKBHJlcG8YAyABKAkSDgoGcnVuX2lkGAQgASgJEgwKBGhlYWQYBSABKAkSDwoHY2xhc3NlcxgGIAMoCRIMCgRyaXNrGAcgASgJEgsKA3doeRgIIAEoCRINCgVieV9pZBgJIAEoCRIPCgdieV9uYW1lGAogASgJEgwKBHJvbGUYCyABKAkSLgoKY3JlYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFaGludHMYDSABKAkibgoSUHVsbFJlcXVlc3RDaGFuZ2VkEi8KDHB1bGxfcmVxdWVzdBgBIAEoCzIZLmFnZW50bWVzaC52MS5QdWxsUmVxdWVzdBISCgpmcm9tX3N0YXRlGAIgASgJEhMKC2Zyb21fY2hlY2tzGAMgASgJYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * PullRequest is a pull request an agent owns, as GitHub last said it.
@@ -346,6 +346,105 @@ export const ListPullRequestsResponseSchema: GenMessage<ListPullRequestsResponse
   messageDesc(file_agentmesh_v1_pr, 4);
 
 /**
+ * PullRequestClass is one review-class record of a pull request (SetPullRequestClass): what was proposed or
+ * decided, why, by whom and at which head.
+ *
+ * @generated from message agentmesh.v1.PullRequestClass
+ */
+export type PullRequestClass = Message<"agentmesh.v1.PullRequestClass"> & {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: int32 number = 2;
+   */
+  number: number;
+
+  /**
+   * The repo top the PR is of.
+   *
+   * @generated from field: string repo = 3;
+   */
+  repo: string;
+
+  /**
+   * The run of the agent that recorded it (empty for the user).
+   *
+   * @generated from field: string run_id = 4;
+   */
+  runId: string;
+
+  /**
+   * The PR's head commit when it was recorded.
+   *
+   * @generated from field: string head = 5;
+   */
+  head: string;
+
+  /**
+   * "trivial" or "routine" alone, or "security" and/or "risky".
+   *
+   * @generated from field: repeated string classes = 6;
+   */
+  classes: string[];
+
+  /**
+   * With "risky": money, data-loss, exposure, deploy or security.
+   *
+   * @generated from field: string risk = 7;
+   */
+  risk: string;
+
+  /**
+   * The one-line reason.
+   *
+   * @generated from field: string why = 8;
+   */
+  why: string;
+
+  /**
+   * Who recorded it: an agent's id and name, or empty for the user.
+   *
+   * @generated from field: string by_id = 9;
+   */
+  byId: string;
+
+  /**
+   * @generated from field: string by_name = 10;
+   */
+  byName: string;
+
+  /**
+   * The part they acted in: "author" (the PR's worker: a proposal), "lead" (the run's root of the PR's worker),
+   * "user" (a device), or "root" (a root that is not the PR's lead: it may raise the class, not lower it).
+   *
+   * @generated from field: string role = 11;
+   */
+  role: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * The daemon's diff classification at that head (hints), as one line; empty when it could not be read.
+   *
+   * @generated from field: string hints = 13;
+   */
+  hints: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.PullRequestClass.
+ * Use `create(PullRequestClassSchema)` to create a new message.
+ */
+export const PullRequestClassSchema: GenMessage<PullRequestClass> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_pr, 5);
+
+/**
  * PullRequestChanged is a PR whose state or checks changed since the daemon last read it (a merge, a check
  * that went red). It is an event of the run's log, not a message: nobody is woken by it.
  *
@@ -375,5 +474,5 @@ export type PullRequestChanged = Message<"agentmesh.v1.PullRequestChanged"> & {
  * Use `create(PullRequestChangedSchema)` to create a new message.
  */
 export const PullRequestChangedSchema: GenMessage<PullRequestChanged> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_pr, 5);
+  messageDesc(file_agentmesh_v1_pr, 6);
 

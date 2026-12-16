@@ -1,7 +1,8 @@
-// Package reviewclass is the pure classification of a pull request's diff: changed paths and
-// added/removed lines in, a class out. The daemon reads the diff (reviewclassify.go) and applies
-// the repo's settings; this package only matches, so a class is a fact about the change, never
-// about who asked. Classes stack: a change can be security and risky at once.
+// Package reviewclass is the pure classification of a pull request: the diff's hints (changed paths
+// and added/removed lines in, a class out: Classify) and the class in force (Decide: the worker's
+// proposal and the lead's or user's decision over those hints). The daemon reads the diff and the
+// records (reviewclassify.go); this package only matches and merges. Classes stack: a change can be
+// security and risky at once.
 package reviewclass
 
 import (
@@ -15,7 +16,7 @@ import (
 const (
 	Security = "security"
 	Risky    = "risky"
-	Standard = "standard"
+	Standard = "routine" // "standard" before agents decided the class; a `review.class.paths` pin may still say it
 	Trivial  = "trivial"
 )
 
@@ -64,7 +65,18 @@ type Result struct {
 	Lockfile bool
 	// Failed says the diff could not be read (git or GitHub failed): Class is empty and no class is
 	// guessed. Callers fail closed on it — an outcome stays NEEDS YOU, a relay step is refused.
+	// Decide clears it once a record decides the class.
 	Failed bool
+
+	// Set by Decide. Risk is the risk a recorded risky class names (the relay's); By says who set the
+	// class in force ("" the diff patterns); Hints is the diff's classification when records decide;
+	// Undecided says the PR's author has a lead that has not decided yet (the class in force is then the
+	// author's latest proposal), Unproposed that the author has proposed nothing either.
+	Risk       string
+	By         string
+	Hints      string
+	Undecided  bool
+	Unproposed bool
 }
 
 // Has reports whether class applies.
@@ -90,8 +102,14 @@ func (r Result) String() string {
 		return r.Class
 	}
 	s := strings.Join(r.Classes, "+")
+	if r.Risk != "" {
+		s += " (" + r.Risk + ")"
+	}
 	if r.Why != "" {
 		s += ": " + r.Why
+	}
+	if r.Hints != "" {
+		s += "; hints: " + r.Hints
 	}
 	return s
 }

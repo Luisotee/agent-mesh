@@ -155,9 +155,15 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	n := len(done)
-	// The daemon classes this head from its diff (reviewclass): a security-classed PR gets its security
-	// review before relay step 1, below, and takes the security relay slot.
+	// The class in force at this head (an agent's record over the diff's hints): a security-classed PR gets its
+	// security review before relay step 1, below, and takes the security relay slot.
 	class := d.classifyPR(ctx, r, top, pr)
+	if err := d.proposalFirst(r, actor, pr, class); err != nil {
+		return nil, err
+	}
+	if err := d.checkRelayRisk(r, actor, m.Risk, class); err != nil {
+		return nil, err
+	}
 	if n == 0 && class.Failed {
 		// Fail closed: without a class the security gate before step 1 cannot be decided, so the
 		// relay does not start on a guessed standard.

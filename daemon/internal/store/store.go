@@ -1738,6 +1738,30 @@ func (r Reader) PRHeld(url string) (bool, error) {
 	return n > 0, err
 }
 
+// AddPRClass appends a review-class record of a pull request (SetPullRequestClass).
+func (t *Tx) AddPRClass(c *v1.PullRequestClass) error {
+	b, err := proto.Marshal(c)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pr_classes (key, run_id, repo, data) VALUES (?, ?, ?, ?)`,
+		PRKey(c.Url), c.RunId, c.Repo, b)
+	return err
+}
+
+// PRClasses lists a pull request's review-class records (the URL as PRKey reads it), oldest first.
+func (r Reader) PRClasses(url string) ([]*v1.PullRequestClass, error) {
+	return scanAll(r, `SELECT data FROM pr_classes WHERE key = ? ORDER BY id`, []any{PRKey(url)},
+		func() *v1.PullRequestClass { return &v1.PullRequestClass{} })
+}
+
+// ListPRClasses lists the review-class records of a run's pull requests ("" every run's), of one repo ("" every
+// repo's), oldest first.
+func (r Reader) ListPRClasses(runID, repo string) ([]*v1.PullRequestClass, error) {
+	return scanAll(r, `SELECT data FROM pr_classes WHERE (? = '' OR run_id = ?) AND (? = '' OR repo = ?) ORDER BY id`,
+		[]any{runID, runID, repo, repo}, func() *v1.PullRequestClass { return &v1.PullRequestClass{} })
+}
+
 // DeleteAgentPR forgets a pull request an agent no longer owns.
 func (t *Tx) DeleteAgentPR(agentID, url string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM agent_prs WHERE agent_id = ? AND url = ?`, agentID, url)

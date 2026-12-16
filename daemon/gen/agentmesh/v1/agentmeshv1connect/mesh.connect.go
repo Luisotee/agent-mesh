@@ -151,6 +151,12 @@ const (
 	// MeshServiceHoldPullRequestProcedure is the fully-qualified name of the MeshService's
 	// HoldPullRequest RPC.
 	MeshServiceHoldPullRequestProcedure = "/agentmesh.v1.MeshService/HoldPullRequest"
+	// MeshServiceSetPullRequestClassProcedure is the fully-qualified name of the MeshService's
+	// SetPullRequestClass RPC.
+	MeshServiceSetPullRequestClassProcedure = "/agentmesh.v1.MeshService/SetPullRequestClass"
+	// MeshServiceListPullRequestClassesProcedure is the fully-qualified name of the MeshService's
+	// ListPullRequestClasses RPC.
+	MeshServiceListPullRequestClassesProcedure = "/agentmesh.v1.MeshService/ListPullRequestClasses"
 	// MeshServiceListProjectsProcedure is the fully-qualified name of the MeshService's ListProjects
 	// RPC.
 	MeshServiceListProjectsProcedure = "/agentmesh.v1.MeshService/ListProjects"
@@ -668,6 +674,16 @@ type MeshServiceClient interface {
 	// brake on one PR, at any autonomy level; it is kept by the PR's url (outliving every record of it) and shown by
 	// ListPullRequests. A root may hold a PR of its own run, and may not release one: only the user does.
 	HoldPullRequest(context.Context, *connect.Request[v1.HoldPullRequestRequest]) (*connect.Response[v1.HoldPullRequestResponse], error)
+	// Propose or decide a pull request's review class (ORCHESTRATE.md, "Classes"): trivial, routine, security or
+	// risky (with its risk), with a one-line reason. The PR's worker proposes (its own PR only); the run's lead (a
+	// root) or the user decides, and that decision is the one that counts: a later proposal may raise it, never lower
+	// it. Every record is kept with its reason (ListPullRequestClasses). The daemon's diff patterns are hints beside
+	// it, and the class itself only where the PR's author has no lead.
+	SetPullRequestClass(context.Context, *connect.Request[v1.SetPullRequestClassRequest]) (*connect.Response[v1.SetPullRequestClassResponse], error)
+	// The review-class records of pull requests (SetPullRequestClass), oldest first, with one line per PR (proposed,
+	// decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
+	// reads its own run's; a root or a device any run's.
+	ListPullRequestClasses(context.Context, *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error)
 	// The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
 	// an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
@@ -1376,6 +1392,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceHoldPullRequestProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("HoldPullRequest")),
+			connect.WithClientOptions(opts...),
+		),
+		setPullRequestClass: connect.NewClient[v1.SetPullRequestClassRequest, v1.SetPullRequestClassResponse](
+			httpClient,
+			baseURL+MeshServiceSetPullRequestClassProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetPullRequestClass")),
+			connect.WithClientOptions(opts...),
+		),
+		listPullRequestClasses: connect.NewClient[v1.ListPullRequestClassesRequest, v1.ListPullRequestClassesResponse](
+			httpClient,
+			baseURL+MeshServiceListPullRequestClassesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListPullRequestClasses")),
 			connect.WithClientOptions(opts...),
 		),
 		listProjects: connect.NewClient[v1.ListProjectsRequest, v1.ListProjectsResponse](
@@ -2247,197 +2275,199 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // meshServiceClient implements MeshServiceClient.
 type meshServiceClient struct {
-	hello                 *connect.Client[v1.HelloRequest, v1.HelloResponse]
-	startRun              *connect.Client[v1.StartRunRequest, v1.StartRunResponse]
-	listRuns              *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
-	spawnAgent            *connect.Client[v1.SpawnAgentRequest, v1.SpawnAgentResponse]
-	listAgents            *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
-	getAgent              *connect.Client[v1.GetAgentRequest, v1.GetAgentResponse]
-	stopAgent             *connect.Client[v1.StopAgentRequest, v1.StopAgentResponse]
-	approveAgent          *connect.Client[v1.ApproveAgentRequest, v1.ApproveAgentResponse]
-	switchAgent           *connect.Client[v1.SwitchAgentRequest, v1.SwitchAgentResponse]
-	resumeAgent           *connect.Client[v1.ResumeAgentRequest, v1.ResumeAgentResponse]
-	retireAgent           *connect.Client[v1.RetireAgentRequest, v1.RetireAgentResponse]
-	renameRun             *connect.Client[v1.RenameRunRequest, v1.RenameRunResponse]
-	setAgentAbout         *connect.Client[v1.SetAgentAboutRequest, v1.SetAgentAboutResponse]
-	setRunHeadline        *connect.Client[v1.SetRunHeadlineRequest, v1.SetRunHeadlineResponse]
-	recordDecision        *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
-	getRunOverview        *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
-	openView              *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
-	stopRun               *connect.Client[v1.StopRunRequest, v1.StopRunResponse]
-	deleteRun             *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
-	deleteAgent           *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
-	sendMessage           *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	sendCrossRun          *connect.Client[v1.SendCrossRunRequest, v1.SendCrossRunResponse]
-	listHeldTasks         *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
-	cancelHeldTask        *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
-	addBacklogItem        *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
-	listBacklog           *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
-	removeBacklogItem     *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
-	requestBacklogStart   *connect.Client[v1.RequestBacklogStartRequest, v1.RequestBacklogStartResponse]
-	readInbox             *connect.Client[v1.ReadInboxRequest, v1.ReadInboxResponse]
-	adoptSession          *connect.Client[v1.AdoptSessionRequest, v1.AdoptSessionResponse]
-	checkAgent            *connect.Client[v1.CheckAgentRequest, v1.CheckAgentResponse]
-	listMessages          *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
-	listWaiting           *connect.Client[v1.ListWaitingRequest, v1.ListWaitingResponse]
-	subscribeEvents       *connect.Client[v1.SubscribeEventsRequest, v1.SubscribeEventsResponse]
-	listSettings          *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
-	setSetting            *connect.Client[v1.SetSettingRequest, v1.SetSettingResponse]
-	importSettings        *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
-	getDefaultsFeed       *connect.Client[v1.GetDefaultsFeedRequest, v1.GetDefaultsFeedResponse]
-	checkDefaultsFeed     *connect.Client[v1.CheckDefaultsFeedRequest, v1.CheckDefaultsFeedResponse]
-	proposeDefaults       *connect.Client[v1.ProposeDefaultsRequest, v1.ProposeDefaultsResponse]
-	resetSetting          *connect.Client[v1.ResetSettingRequest, v1.ResetSettingResponse]
-	listProfiles          *connect.Client[v1.ListProfilesRequest, v1.ListProfilesResponse]
-	setProfile            *connect.Client[v1.SetProfileRequest, v1.SetProfileResponse]
-	deleteProfile         *connect.Client[v1.DeleteProfileRequest, v1.DeleteProfileResponse]
-	resetRoot             *connect.Client[v1.ResetRootRequest, v1.ResetRootResponse]
-	listPullRequests      *connect.Client[v1.ListPullRequestsRequest, v1.ListPullRequestsResponse]
-	holdPullRequest       *connect.Client[v1.HoldPullRequestRequest, v1.HoldPullRequestResponse]
-	listProjects          *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
-	getBrief              *connect.Client[v1.GetBriefRequest, v1.GetBriefResponse]
-	reportHook            *connect.Client[v1.ReportHookRequest, v1.ReportHookResponse]
-	openTerminal          *connect.Client[v1.OpenTerminalRequest, v1.OpenTerminalResponse]
-	openShell             *connect.Client[v1.OpenShellRequest, v1.OpenShellResponse]
-	listShells            *connect.Client[v1.ListShellsRequest, v1.ListShellsResponse]
-	closeShell            *connect.Client[v1.CloseShellRequest, v1.CloseShellResponse]
-	readTranscript        *connect.Client[v1.ReadTranscriptRequest, v1.ReadTranscriptResponse]
-	listAgentCommands     *connect.Client[v1.ListAgentCommandsRequest, v1.ListAgentCommandsResponse]
-	getPromptSuggestion   *connect.Client[v1.GetPromptSuggestionRequest, v1.GetPromptSuggestionResponse]
-	promptAgent           *connect.Client[v1.PromptAgentRequest, v1.PromptAgentResponse]
-	listPrompts           *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
-	withdrawPrompt        *connect.Client[v1.WithdrawPromptRequest, v1.WithdrawPromptResponse]
-	sendPromptAnyway      *connect.Client[v1.SendPromptAnywayRequest, v1.SendPromptAnywayResponse]
-	interruptAgent        *connect.Client[v1.InterruptAgentRequest, v1.InterruptAgentResponse]
-	rewindAgent           *connect.Client[v1.RewindAgentRequest, v1.RewindAgentResponse]
-	addAttachment         *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
-	getAttachment         *connect.Client[v1.GetAttachmentRequest, v1.GetAttachmentResponse]
-	transcribeAudio       *connect.Client[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse]
-	startRecording        *connect.Client[v1.StartRecordingRequest, v1.StartRecordingResponse]
-	addRecordingSegment   *connect.Client[v1.AddRecordingSegmentRequest, v1.AddRecordingSegmentResponse]
-	finishRecording       *connect.Client[v1.FinishRecordingRequest, v1.FinishRecordingResponse]
-	discardRecording      *connect.Client[v1.DiscardRecordingRequest, v1.DiscardRecordingResponse]
-	listRecordings        *connect.Client[v1.ListRecordingsRequest, v1.ListRecordingsResponse]
-	reopenRecording       *connect.Client[v1.ReopenRecordingRequest, v1.ReopenRecordingResponse]
-	addRecordingFile      *connect.Client[v1.AddRecordingFileRequest, v1.AddRecordingFileResponse]
-	nameRecordingSpeakers *connect.Client[v1.NameRecordingSpeakersRequest, v1.NameRecordingSpeakersResponse]
-	setLanguage           *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
-	createPairing         *connect.Client[v1.CreatePairingRequest, v1.CreatePairingResponse]
-	pairBrowser           *connect.Client[v1.PairBrowserRequest, v1.PairBrowserResponse]
-	listDevices           *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
-	revokeDevice          *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
-	revokeSelf            *connect.Client[v1.RevokeSelfRequest, v1.RevokeSelfResponse]
-	registerPush          *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
-	unregisterPush        *connect.Client[v1.UnregisterPushRequest, v1.UnregisterPushResponse]
-	testPush              *connect.Client[v1.TestPushRequest, v1.TestPushResponse]
-	startSetup            *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
-	tailnetStatus         *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
-	getUsage              *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
-	listAccounts          *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
-	addAccount            *connect.Client[v1.AddAccountRequest, v1.AddAccountResponse]
-	updateAccount         *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
-	removeAccount         *connect.Client[v1.RemoveAccountRequest, v1.RemoveAccountResponse]
-	loginAccount          *connect.Client[v1.LoginAccountRequest, v1.LoginAccountResponse]
-	setAccountKey         *connect.Client[v1.SetAccountKeyRequest, v1.SetAccountKeyResponse]
-	disk                  *connect.Client[v1.DiskRequest, v1.DiskResponse]
-	runHousekeeping       *connect.Client[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse]
-	setReserve            *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
-	clearModelHold        *connect.Client[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse]
-	setModelHold          *connect.Client[v1.SetModelHoldRequest, v1.SetModelHoldResponse]
-	setMode               *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
-	ask                   *connect.Client[v1.AskRequest, v1.AskResponse]
-	recordVerdict         *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
-	listAsks              *connect.Client[v1.ListAsksRequest, v1.ListAsksResponse]
-	listPeers             *connect.Client[v1.ListPeersRequest, v1.ListPeersResponse]
-	listPlugins           *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
-	installPlugin         *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
-	removePlugin          *connect.Client[v1.RemovePluginRequest, v1.RemovePluginResponse]
-	addPeer               *connect.Client[v1.AddPeerRequest, v1.AddPeerResponse]
-	editPeer              *connect.Client[v1.EditPeerRequest, v1.EditPeerResponse]
-	removePeer            *connect.Client[v1.RemovePeerRequest, v1.RemovePeerResponse]
-	importPeers           *connect.Client[v1.ImportPeersRequest, v1.ImportPeersResponse]
-	createSchedule        *connect.Client[v1.CreateScheduleRequest, v1.CreateScheduleResponse]
-	updateSchedule        *connect.Client[v1.UpdateScheduleRequest, v1.UpdateScheduleResponse]
-	listSchedules         *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
-	getSchedule           *connect.Client[v1.GetScheduleRequest, v1.GetScheduleResponse]
-	recordDeploy          *connect.Client[v1.RecordDeployRequest, v1.RecordDeployResponse]
-	enableSchedule        *connect.Client[v1.EnableScheduleRequest, v1.EnableScheduleResponse]
-	disableSchedule       *connect.Client[v1.DisableScheduleRequest, v1.DisableScheduleResponse]
-	deleteSchedule        *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
-	listScheduleRuns      *connect.Client[v1.ListScheduleRunsRequest, v1.ListScheduleRunsResponse]
-	addHost               *connect.Client[v1.AddHostRequest, v1.AddHostResponse]
-	listHosts             *connect.Client[v1.ListHostsRequest, v1.ListHostsResponse]
-	removeHost            *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
-	pingHost              *connect.Client[v1.PingHostRequest, v1.PingHostResponse]
-	listKnowledge         *connect.Client[v1.ListKnowledgeRequest, v1.ListKnowledgeResponse]
-	knowledgeStatus       *connect.Client[v1.KnowledgeStatusRequest, v1.KnowledgeStatusResponse]
-	setKnowledgeHost      *connect.Client[v1.SetKnowledgeHostRequest, v1.SetKnowledgeHostResponse]
-	setKnowledgeHostOwner *connect.Client[v1.SetKnowledgeHostOwnerRequest, v1.SetKnowledgeHostOwnerResponse]
-	deleteKnowledgeHost   *connect.Client[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse]
-	setKnowledgeNote      *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
-	deleteKnowledgeNote   *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
-	knowledgeLog          *connect.Client[v1.KnowledgeLogRequest, v1.KnowledgeLogResponse]
-	revertKnowledge       *connect.Client[v1.RevertKnowledgeRequest, v1.RevertKnowledgeResponse]
-	getGuidance           *connect.Client[v1.GetGuidanceRequest, v1.GetGuidanceResponse]
-	setGuidance           *connect.Client[v1.SetGuidanceRequest, v1.SetGuidanceResponse]
-	guidanceLog           *connect.Client[v1.GuidanceLogRequest, v1.GuidanceLogResponse]
-	revertGuidance        *connect.Client[v1.RevertGuidanceRequest, v1.RevertGuidanceResponse]
-	scanKnowledgeFile     *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
-	searchBugs            *connect.Client[v1.SearchBugsRequest, v1.SearchBugsResponse]
-	reportBug             *connect.Client[v1.ReportBugRequest, v1.ReportBugResponse]
-	searchFeatures        *connect.Client[v1.SearchFeaturesRequest, v1.SearchFeaturesResponse]
-	requestFeature        *connect.Client[v1.RequestFeatureRequest, v1.RequestFeatureResponse]
-	setHostOwned          *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
-	listSecrets           *connect.Client[v1.ListSecretsRequest, v1.ListSecretsResponse]
-	setSecret             *connect.Client[v1.SetSecretRequest, v1.SetSecretResponse]
-	deleteSecret          *connect.Client[v1.DeleteSecretRequest, v1.DeleteSecretResponse]
-	setSecretPolicy       *connect.Client[v1.SetSecretPolicyRequest, v1.SetSecretPolicyResponse]
-	sSHPublicKey          *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
-	sSHSign               *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
-	runWithSecret         *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
-	releaseSecret         *connect.Client[v1.ReleaseSecretRequest, v1.ReleaseSecretResponse]
-	requestSecretUse      *connect.Client[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse]
-	decideSecretUse       *connect.Client[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse]
-	revokeSecretGrant     *connect.Client[v1.RevokeSecretGrantRequest, v1.RevokeSecretGrantResponse]
-	addBreakGlass         *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
-	listBreakGlass        *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
-	checkBreakGlass       *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
-	removeBreakGlass      *connect.Client[v1.RemoveBreakGlassRequest, v1.RemoveBreakGlassResponse]
-	setBreakGlassKey      *connect.Client[v1.SetBreakGlassKeyRequest, v1.SetBreakGlassKeyResponse]
-	sSHSudo               *connect.Client[v1.SSHSudoRequest, v1.SSHSudoResponse]
-	createGuestRun        *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
-	closeGuestRun         *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
-	mintLease             *connect.Client[v1.MintLeaseRequest, v1.MintLeaseResponse]
-	renewLease            *connect.Client[v1.RenewLeaseRequest, v1.RenewLeaseResponse]
-	revokeLease           *connect.Client[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse]
-	listLeases            *connect.Client[v1.ListLeasesRequest, v1.ListLeasesResponse]
-	leaseLog              *connect.Client[v1.LeaseLogRequest, v1.LeaseLogResponse]
-	holdLease             *connect.Client[v1.HoldLeaseRequest, v1.HoldLeaseResponse]
-	leaseHeld             *connect.Client[v1.LeaseHeldRequest, v1.LeaseHeldResponse]
-	dropLease             *connect.Client[v1.DropLeaseRequest, v1.DropLeaseResponse]
-	getCost               *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
-	getTrials             *connect.Client[v1.GetTrialsRequest, v1.GetTrialsResponse]
-	checkModels           *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
-	resolveModel          *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
-	routeModel            *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
-	checkConflicts        *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
-	listTools             *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
-	addTools              *connect.Client[v1.AddToolsRequest, v1.AddToolsResponse]
-	requestPermission     *connect.Client[v1.RequestPermissionRequest, v1.RequestPermissionResponse]
-	decidePermission      *connect.Client[v1.DecidePermissionRequest, v1.DecidePermissionResponse]
-	listPermissions       *connect.Client[v1.ListPermissionsRequest, v1.ListPermissionsResponse]
-	listMCPServers        *connect.Client[v1.ListMCPServersRequest, v1.ListMCPServersResponse]
-	createWorktree        *connect.Client[v1.CreateWorktreeRequest, v1.CreateWorktreeResponse]
-	streamLog             *connect.Client[v1.StreamLogRequest, v1.StreamLogResponse]
-	getAgentChanges       *connect.Client[v1.GetAgentChangesRequest, v1.GetAgentChangesResponse]
-	getAgentProgress      *connect.Client[v1.GetAgentProgressRequest, v1.GetAgentProgressResponse]
-	listAgentWaits        *connect.Client[v1.ListAgentWaitsRequest, v1.ListAgentWaitsResponse]
-	archiveAgent          *connect.Client[v1.ArchiveAgentRequest, v1.ArchiveAgentResponse]
-	openInEditor          *connect.Client[v1.OpenInEditorRequest, v1.OpenInEditorResponse]
-	setTailnet            *connect.Client[v1.SetTailnetRequest, v1.SetTailnetResponse]
-	ringAgent             *connect.Client[v1.RingAgentRequest, v1.RingAgentResponse]
-	openAgent             *connect.Client[v1.OpenAgentRequest, v1.OpenAgentResponse]
-	updateDaemon          *connect.Client[v1.UpdateDaemonRequest, v1.UpdateDaemonResponse]
+	hello                  *connect.Client[v1.HelloRequest, v1.HelloResponse]
+	startRun               *connect.Client[v1.StartRunRequest, v1.StartRunResponse]
+	listRuns               *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	spawnAgent             *connect.Client[v1.SpawnAgentRequest, v1.SpawnAgentResponse]
+	listAgents             *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
+	getAgent               *connect.Client[v1.GetAgentRequest, v1.GetAgentResponse]
+	stopAgent              *connect.Client[v1.StopAgentRequest, v1.StopAgentResponse]
+	approveAgent           *connect.Client[v1.ApproveAgentRequest, v1.ApproveAgentResponse]
+	switchAgent            *connect.Client[v1.SwitchAgentRequest, v1.SwitchAgentResponse]
+	resumeAgent            *connect.Client[v1.ResumeAgentRequest, v1.ResumeAgentResponse]
+	retireAgent            *connect.Client[v1.RetireAgentRequest, v1.RetireAgentResponse]
+	renameRun              *connect.Client[v1.RenameRunRequest, v1.RenameRunResponse]
+	setAgentAbout          *connect.Client[v1.SetAgentAboutRequest, v1.SetAgentAboutResponse]
+	setRunHeadline         *connect.Client[v1.SetRunHeadlineRequest, v1.SetRunHeadlineResponse]
+	recordDecision         *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
+	getRunOverview         *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
+	openView               *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
+	stopRun                *connect.Client[v1.StopRunRequest, v1.StopRunResponse]
+	deleteRun              *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
+	deleteAgent            *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
+	sendMessage            *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	sendCrossRun           *connect.Client[v1.SendCrossRunRequest, v1.SendCrossRunResponse]
+	listHeldTasks          *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
+	cancelHeldTask         *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
+	addBacklogItem         *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
+	listBacklog            *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
+	removeBacklogItem      *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
+	requestBacklogStart    *connect.Client[v1.RequestBacklogStartRequest, v1.RequestBacklogStartResponse]
+	readInbox              *connect.Client[v1.ReadInboxRequest, v1.ReadInboxResponse]
+	adoptSession           *connect.Client[v1.AdoptSessionRequest, v1.AdoptSessionResponse]
+	checkAgent             *connect.Client[v1.CheckAgentRequest, v1.CheckAgentResponse]
+	listMessages           *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
+	listWaiting            *connect.Client[v1.ListWaitingRequest, v1.ListWaitingResponse]
+	subscribeEvents        *connect.Client[v1.SubscribeEventsRequest, v1.SubscribeEventsResponse]
+	listSettings           *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
+	setSetting             *connect.Client[v1.SetSettingRequest, v1.SetSettingResponse]
+	importSettings         *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	getDefaultsFeed        *connect.Client[v1.GetDefaultsFeedRequest, v1.GetDefaultsFeedResponse]
+	checkDefaultsFeed      *connect.Client[v1.CheckDefaultsFeedRequest, v1.CheckDefaultsFeedResponse]
+	proposeDefaults        *connect.Client[v1.ProposeDefaultsRequest, v1.ProposeDefaultsResponse]
+	resetSetting           *connect.Client[v1.ResetSettingRequest, v1.ResetSettingResponse]
+	listProfiles           *connect.Client[v1.ListProfilesRequest, v1.ListProfilesResponse]
+	setProfile             *connect.Client[v1.SetProfileRequest, v1.SetProfileResponse]
+	deleteProfile          *connect.Client[v1.DeleteProfileRequest, v1.DeleteProfileResponse]
+	resetRoot              *connect.Client[v1.ResetRootRequest, v1.ResetRootResponse]
+	listPullRequests       *connect.Client[v1.ListPullRequestsRequest, v1.ListPullRequestsResponse]
+	holdPullRequest        *connect.Client[v1.HoldPullRequestRequest, v1.HoldPullRequestResponse]
+	setPullRequestClass    *connect.Client[v1.SetPullRequestClassRequest, v1.SetPullRequestClassResponse]
+	listPullRequestClasses *connect.Client[v1.ListPullRequestClassesRequest, v1.ListPullRequestClassesResponse]
+	listProjects           *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
+	getBrief               *connect.Client[v1.GetBriefRequest, v1.GetBriefResponse]
+	reportHook             *connect.Client[v1.ReportHookRequest, v1.ReportHookResponse]
+	openTerminal           *connect.Client[v1.OpenTerminalRequest, v1.OpenTerminalResponse]
+	openShell              *connect.Client[v1.OpenShellRequest, v1.OpenShellResponse]
+	listShells             *connect.Client[v1.ListShellsRequest, v1.ListShellsResponse]
+	closeShell             *connect.Client[v1.CloseShellRequest, v1.CloseShellResponse]
+	readTranscript         *connect.Client[v1.ReadTranscriptRequest, v1.ReadTranscriptResponse]
+	listAgentCommands      *connect.Client[v1.ListAgentCommandsRequest, v1.ListAgentCommandsResponse]
+	getPromptSuggestion    *connect.Client[v1.GetPromptSuggestionRequest, v1.GetPromptSuggestionResponse]
+	promptAgent            *connect.Client[v1.PromptAgentRequest, v1.PromptAgentResponse]
+	listPrompts            *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
+	withdrawPrompt         *connect.Client[v1.WithdrawPromptRequest, v1.WithdrawPromptResponse]
+	sendPromptAnyway       *connect.Client[v1.SendPromptAnywayRequest, v1.SendPromptAnywayResponse]
+	interruptAgent         *connect.Client[v1.InterruptAgentRequest, v1.InterruptAgentResponse]
+	rewindAgent            *connect.Client[v1.RewindAgentRequest, v1.RewindAgentResponse]
+	addAttachment          *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
+	getAttachment          *connect.Client[v1.GetAttachmentRequest, v1.GetAttachmentResponse]
+	transcribeAudio        *connect.Client[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse]
+	startRecording         *connect.Client[v1.StartRecordingRequest, v1.StartRecordingResponse]
+	addRecordingSegment    *connect.Client[v1.AddRecordingSegmentRequest, v1.AddRecordingSegmentResponse]
+	finishRecording        *connect.Client[v1.FinishRecordingRequest, v1.FinishRecordingResponse]
+	discardRecording       *connect.Client[v1.DiscardRecordingRequest, v1.DiscardRecordingResponse]
+	listRecordings         *connect.Client[v1.ListRecordingsRequest, v1.ListRecordingsResponse]
+	reopenRecording        *connect.Client[v1.ReopenRecordingRequest, v1.ReopenRecordingResponse]
+	addRecordingFile       *connect.Client[v1.AddRecordingFileRequest, v1.AddRecordingFileResponse]
+	nameRecordingSpeakers  *connect.Client[v1.NameRecordingSpeakersRequest, v1.NameRecordingSpeakersResponse]
+	setLanguage            *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
+	createPairing          *connect.Client[v1.CreatePairingRequest, v1.CreatePairingResponse]
+	pairBrowser            *connect.Client[v1.PairBrowserRequest, v1.PairBrowserResponse]
+	listDevices            *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
+	revokeDevice           *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
+	revokeSelf             *connect.Client[v1.RevokeSelfRequest, v1.RevokeSelfResponse]
+	registerPush           *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
+	unregisterPush         *connect.Client[v1.UnregisterPushRequest, v1.UnregisterPushResponse]
+	testPush               *connect.Client[v1.TestPushRequest, v1.TestPushResponse]
+	startSetup             *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
+	tailnetStatus          *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
+	getUsage               *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	listAccounts           *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	addAccount             *connect.Client[v1.AddAccountRequest, v1.AddAccountResponse]
+	updateAccount          *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
+	removeAccount          *connect.Client[v1.RemoveAccountRequest, v1.RemoveAccountResponse]
+	loginAccount           *connect.Client[v1.LoginAccountRequest, v1.LoginAccountResponse]
+	setAccountKey          *connect.Client[v1.SetAccountKeyRequest, v1.SetAccountKeyResponse]
+	disk                   *connect.Client[v1.DiskRequest, v1.DiskResponse]
+	runHousekeeping        *connect.Client[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse]
+	setReserve             *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
+	clearModelHold         *connect.Client[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse]
+	setModelHold           *connect.Client[v1.SetModelHoldRequest, v1.SetModelHoldResponse]
+	setMode                *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
+	ask                    *connect.Client[v1.AskRequest, v1.AskResponse]
+	recordVerdict          *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
+	listAsks               *connect.Client[v1.ListAsksRequest, v1.ListAsksResponse]
+	listPeers              *connect.Client[v1.ListPeersRequest, v1.ListPeersResponse]
+	listPlugins            *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
+	installPlugin          *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
+	removePlugin           *connect.Client[v1.RemovePluginRequest, v1.RemovePluginResponse]
+	addPeer                *connect.Client[v1.AddPeerRequest, v1.AddPeerResponse]
+	editPeer               *connect.Client[v1.EditPeerRequest, v1.EditPeerResponse]
+	removePeer             *connect.Client[v1.RemovePeerRequest, v1.RemovePeerResponse]
+	importPeers            *connect.Client[v1.ImportPeersRequest, v1.ImportPeersResponse]
+	createSchedule         *connect.Client[v1.CreateScheduleRequest, v1.CreateScheduleResponse]
+	updateSchedule         *connect.Client[v1.UpdateScheduleRequest, v1.UpdateScheduleResponse]
+	listSchedules          *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
+	getSchedule            *connect.Client[v1.GetScheduleRequest, v1.GetScheduleResponse]
+	recordDeploy           *connect.Client[v1.RecordDeployRequest, v1.RecordDeployResponse]
+	enableSchedule         *connect.Client[v1.EnableScheduleRequest, v1.EnableScheduleResponse]
+	disableSchedule        *connect.Client[v1.DisableScheduleRequest, v1.DisableScheduleResponse]
+	deleteSchedule         *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
+	listScheduleRuns       *connect.Client[v1.ListScheduleRunsRequest, v1.ListScheduleRunsResponse]
+	addHost                *connect.Client[v1.AddHostRequest, v1.AddHostResponse]
+	listHosts              *connect.Client[v1.ListHostsRequest, v1.ListHostsResponse]
+	removeHost             *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
+	pingHost               *connect.Client[v1.PingHostRequest, v1.PingHostResponse]
+	listKnowledge          *connect.Client[v1.ListKnowledgeRequest, v1.ListKnowledgeResponse]
+	knowledgeStatus        *connect.Client[v1.KnowledgeStatusRequest, v1.KnowledgeStatusResponse]
+	setKnowledgeHost       *connect.Client[v1.SetKnowledgeHostRequest, v1.SetKnowledgeHostResponse]
+	setKnowledgeHostOwner  *connect.Client[v1.SetKnowledgeHostOwnerRequest, v1.SetKnowledgeHostOwnerResponse]
+	deleteKnowledgeHost    *connect.Client[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse]
+	setKnowledgeNote       *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
+	deleteKnowledgeNote    *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
+	knowledgeLog           *connect.Client[v1.KnowledgeLogRequest, v1.KnowledgeLogResponse]
+	revertKnowledge        *connect.Client[v1.RevertKnowledgeRequest, v1.RevertKnowledgeResponse]
+	getGuidance            *connect.Client[v1.GetGuidanceRequest, v1.GetGuidanceResponse]
+	setGuidance            *connect.Client[v1.SetGuidanceRequest, v1.SetGuidanceResponse]
+	guidanceLog            *connect.Client[v1.GuidanceLogRequest, v1.GuidanceLogResponse]
+	revertGuidance         *connect.Client[v1.RevertGuidanceRequest, v1.RevertGuidanceResponse]
+	scanKnowledgeFile      *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
+	searchBugs             *connect.Client[v1.SearchBugsRequest, v1.SearchBugsResponse]
+	reportBug              *connect.Client[v1.ReportBugRequest, v1.ReportBugResponse]
+	searchFeatures         *connect.Client[v1.SearchFeaturesRequest, v1.SearchFeaturesResponse]
+	requestFeature         *connect.Client[v1.RequestFeatureRequest, v1.RequestFeatureResponse]
+	setHostOwned           *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
+	listSecrets            *connect.Client[v1.ListSecretsRequest, v1.ListSecretsResponse]
+	setSecret              *connect.Client[v1.SetSecretRequest, v1.SetSecretResponse]
+	deleteSecret           *connect.Client[v1.DeleteSecretRequest, v1.DeleteSecretResponse]
+	setSecretPolicy        *connect.Client[v1.SetSecretPolicyRequest, v1.SetSecretPolicyResponse]
+	sSHPublicKey           *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
+	sSHSign                *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
+	runWithSecret          *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
+	releaseSecret          *connect.Client[v1.ReleaseSecretRequest, v1.ReleaseSecretResponse]
+	requestSecretUse       *connect.Client[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse]
+	decideSecretUse        *connect.Client[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse]
+	revokeSecretGrant      *connect.Client[v1.RevokeSecretGrantRequest, v1.RevokeSecretGrantResponse]
+	addBreakGlass          *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
+	listBreakGlass         *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
+	checkBreakGlass        *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
+	removeBreakGlass       *connect.Client[v1.RemoveBreakGlassRequest, v1.RemoveBreakGlassResponse]
+	setBreakGlassKey       *connect.Client[v1.SetBreakGlassKeyRequest, v1.SetBreakGlassKeyResponse]
+	sSHSudo                *connect.Client[v1.SSHSudoRequest, v1.SSHSudoResponse]
+	createGuestRun         *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
+	closeGuestRun          *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
+	mintLease              *connect.Client[v1.MintLeaseRequest, v1.MintLeaseResponse]
+	renewLease             *connect.Client[v1.RenewLeaseRequest, v1.RenewLeaseResponse]
+	revokeLease            *connect.Client[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse]
+	listLeases             *connect.Client[v1.ListLeasesRequest, v1.ListLeasesResponse]
+	leaseLog               *connect.Client[v1.LeaseLogRequest, v1.LeaseLogResponse]
+	holdLease              *connect.Client[v1.HoldLeaseRequest, v1.HoldLeaseResponse]
+	leaseHeld              *connect.Client[v1.LeaseHeldRequest, v1.LeaseHeldResponse]
+	dropLease              *connect.Client[v1.DropLeaseRequest, v1.DropLeaseResponse]
+	getCost                *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
+	getTrials              *connect.Client[v1.GetTrialsRequest, v1.GetTrialsResponse]
+	checkModels            *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
+	resolveModel           *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
+	routeModel             *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
+	checkConflicts         *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
+	listTools              *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
+	addTools               *connect.Client[v1.AddToolsRequest, v1.AddToolsResponse]
+	requestPermission      *connect.Client[v1.RequestPermissionRequest, v1.RequestPermissionResponse]
+	decidePermission       *connect.Client[v1.DecidePermissionRequest, v1.DecidePermissionResponse]
+	listPermissions        *connect.Client[v1.ListPermissionsRequest, v1.ListPermissionsResponse]
+	listMCPServers         *connect.Client[v1.ListMCPServersRequest, v1.ListMCPServersResponse]
+	createWorktree         *connect.Client[v1.CreateWorktreeRequest, v1.CreateWorktreeResponse]
+	streamLog              *connect.Client[v1.StreamLogRequest, v1.StreamLogResponse]
+	getAgentChanges        *connect.Client[v1.GetAgentChangesRequest, v1.GetAgentChangesResponse]
+	getAgentProgress       *connect.Client[v1.GetAgentProgressRequest, v1.GetAgentProgressResponse]
+	listAgentWaits         *connect.Client[v1.ListAgentWaitsRequest, v1.ListAgentWaitsResponse]
+	archiveAgent           *connect.Client[v1.ArchiveAgentRequest, v1.ArchiveAgentResponse]
+	openInEditor           *connect.Client[v1.OpenInEditorRequest, v1.OpenInEditorResponse]
+	setTailnet             *connect.Client[v1.SetTailnetRequest, v1.SetTailnetResponse]
+	ringAgent              *connect.Client[v1.RingAgentRequest, v1.RingAgentResponse]
+	openAgent              *connect.Client[v1.OpenAgentRequest, v1.OpenAgentResponse]
+	updateDaemon           *connect.Client[v1.UpdateDaemonRequest, v1.UpdateDaemonResponse]
 }
 
 // Hello calls agentmesh.v1.MeshService.Hello.
@@ -2673,6 +2703,16 @@ func (c *meshServiceClient) ListPullRequests(ctx context.Context, req *connect.R
 // HoldPullRequest calls agentmesh.v1.MeshService.HoldPullRequest.
 func (c *meshServiceClient) HoldPullRequest(ctx context.Context, req *connect.Request[v1.HoldPullRequestRequest]) (*connect.Response[v1.HoldPullRequestResponse], error) {
 	return c.holdPullRequest.CallUnary(ctx, req)
+}
+
+// SetPullRequestClass calls agentmesh.v1.MeshService.SetPullRequestClass.
+func (c *meshServiceClient) SetPullRequestClass(ctx context.Context, req *connect.Request[v1.SetPullRequestClassRequest]) (*connect.Response[v1.SetPullRequestClassResponse], error) {
+	return c.setPullRequestClass.CallUnary(ctx, req)
+}
+
+// ListPullRequestClasses calls agentmesh.v1.MeshService.ListPullRequestClasses.
+func (c *meshServiceClient) ListPullRequestClasses(ctx context.Context, req *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error) {
+	return c.listPullRequestClasses.CallUnary(ctx, req)
 }
 
 // ListProjects calls agentmesh.v1.MeshService.ListProjects.
@@ -3537,6 +3577,16 @@ type MeshServiceHandler interface {
 	// brake on one PR, at any autonomy level; it is kept by the PR's url (outliving every record of it) and shown by
 	// ListPullRequests. A root may hold a PR of its own run, and may not release one: only the user does.
 	HoldPullRequest(context.Context, *connect.Request[v1.HoldPullRequestRequest]) (*connect.Response[v1.HoldPullRequestResponse], error)
+	// Propose or decide a pull request's review class (ORCHESTRATE.md, "Classes"): trivial, routine, security or
+	// risky (with its risk), with a one-line reason. The PR's worker proposes (its own PR only); the run's lead (a
+	// root) or the user decides, and that decision is the one that counts: a later proposal may raise it, never lower
+	// it. Every record is kept with its reason (ListPullRequestClasses). The daemon's diff patterns are hints beside
+	// it, and the class itself only where the PR's author has no lead.
+	SetPullRequestClass(context.Context, *connect.Request[v1.SetPullRequestClassRequest]) (*connect.Response[v1.SetPullRequestClassResponse], error)
+	// The review-class records of pull requests (SetPullRequestClass), oldest first, with one line per PR (proposed,
+	// decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
+	// reads its own run's; a root or a device any run's.
+	ListPullRequestClasses(context.Context, *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error)
 	// The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
 	// an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
@@ -4241,6 +4291,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceHoldPullRequestProcedure,
 		svc.HoldPullRequest,
 		connect.WithSchema(meshServiceMethods.ByName("HoldPullRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetPullRequestClassHandler := connect.NewUnaryHandler(
+		MeshServiceSetPullRequestClassProcedure,
+		svc.SetPullRequestClass,
+		connect.WithSchema(meshServiceMethods.ByName("SetPullRequestClass")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListPullRequestClassesHandler := connect.NewUnaryHandler(
+		MeshServiceListPullRequestClassesProcedure,
+		svc.ListPullRequestClasses,
+		connect.WithSchema(meshServiceMethods.ByName("ListPullRequestClasses")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceListProjectsHandler := connect.NewUnaryHandler(
@@ -5203,6 +5265,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListPullRequestsHandler.ServeHTTP(w, r)
 		case MeshServiceHoldPullRequestProcedure:
 			meshServiceHoldPullRequestHandler.ServeHTTP(w, r)
+		case MeshServiceSetPullRequestClassProcedure:
+			meshServiceSetPullRequestClassHandler.ServeHTTP(w, r)
+		case MeshServiceListPullRequestClassesProcedure:
+			meshServiceListPullRequestClassesHandler.ServeHTTP(w, r)
 		case MeshServiceListProjectsProcedure:
 			meshServiceListProjectsHandler.ServeHTTP(w, r)
 		case MeshServiceGetBriefProcedure:
@@ -5686,6 +5752,14 @@ func (UnimplementedMeshServiceHandler) ListPullRequests(context.Context, *connec
 
 func (UnimplementedMeshServiceHandler) HoldPullRequest(context.Context, *connect.Request[v1.HoldPullRequestRequest]) (*connect.Response[v1.HoldPullRequestResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HoldPullRequest is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetPullRequestClass(context.Context, *connect.Request[v1.SetPullRequestClassRequest]) (*connect.Response[v1.SetPullRequestClassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetPullRequestClass is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListPullRequestClasses(context.Context, *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListPullRequestClasses is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {

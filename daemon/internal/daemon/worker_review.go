@@ -72,19 +72,17 @@ func checkReviewRisk(reviews, risk string) error {
 	return nil
 }
 
-// checkRelayRisk validates a direct relay ask (`mesh ask --relay`): the caller names the risk, unless it is
-// a worker whose own PR's reviews are a relay, whose relay steps pass on that stored choice.
-func (d *Daemon) checkRelayRisk(r store.Reader, actor *v1.Actor, risk string) error {
-	if err := checkReviewRiskValue(risk); err != nil {
-		return err
-	}
-	if strings.TrimSpace(risk) != "" {
+// checkRelayRisk validates a direct relay ask (`mesh ask --relay`) once the PR's class is known: the caller
+// names the risk, unless the PR's class in force is risky with a recorded risk (SetPullRequestClass), or the
+// caller is a worker whose own PR's reviews are a relay, whose relay steps pass on that stored choice.
+func (d *Daemon) checkRelayRisk(r store.Reader, actor *v1.Actor, risk string, class reviewclass.Result) error {
+	if strings.TrimSpace(risk) != "" || class.Risk != "" {
 		return nil
 	}
 	if self := d.selfWorker(r, actor); self != nil && d.reviewByOf(r, self) == reviewByRelay {
 		return nil
 	}
-	return invalid("--relay needs --risk <type>: name the one risk this relay reviews for (%s)", reviewRiskList)
+	return invalid("--relay needs --risk <type>: name the one risk this relay reviews for (%s), or record the PR's class as risky with it (`mesh pr-class`)", reviewRiskList)
 }
 
 // reviewByOf is who runs a worker's PR's rounds: the worker's own choice, else the `review.by` setting.
@@ -899,7 +897,16 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		hasClass = true
 	}
 	if hasClass {
-		checks += "; classification: " + class.String()
+		checks += "; class " + class.String()
+	}
+	// A PR whose author has a lead is settled only once the lead (or the user) decided its class: until then
+	// the class in force is the worker's proposal, and the line asks the lead for the decision.
+	undecided := ""
+	switch {
+	case hasClass && class.Unproposed:
+		undecided = "no class proposed or decided: decide it with " + fmt.Sprintf(prClassCmd, url)
+	case hasClass && class.Undecided:
+		undecided = "class proposed, not decided: confirm or change it with " + fmt.Sprintf(prClassCmd, url)
 	}
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
@@ -930,10 +937,13 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			// A trivial PR is self-reviewed only: an outside round is refused, so "no round" here
 			// is settled, not missing (without this case the worker loops: bounced to ask a round
 			// it is forbidden to ask). A security review that is required but missing still holds
-			// it, through secWhy/secNote below.
+			// it, through secWhy/secNote below; an undecided class holds it for the lead.
 			settled := "trivial: self-reviewed"
 			if secSettled != "" {
 				settled += "; " + secSettled
+			}
+			if undecided != "" {
+				return head + "NEEDS YOU: " + settled + "; " + undecided + " (" + checks + ")", "needs you", false
 			}
 			return head + "SETTLED: " + settled + " (" + checks + ")", "settled", false
 		}
@@ -962,6 +972,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		why = append(why, "could not classify ("+class.String()+"): the diff could not be read, so no class is settled")
 	}
 	why = append(why, secWhy...)
+	if undecided != "" {
+		why = append(why, undecided)
+	}
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 			why = append(why, "a round is queued, waiting for room")
@@ -1020,8 +1033,13 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	if asked == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no reviewer could be asked")
 	}
-	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 || escRisky {
+	// A risky class an agent recorded (with its risk) owes the relay, as a reviewer's escalation does; the diff's
+	// own risky hint does not.
+	riskyClass := hasClass && class.Risk != "" && class.Has(reviewclass.Risky)
+	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 || escRisky || riskyClass {
 		switch {
+		case steps == 0 && riskyClass && d.reviewByOf(r, self) != reviewByRelay:
+			why = append(why, fmt.Sprintf("its class is risky (%s): run the relay `mesh ask --repo %s --review %s --relay`", class.Risk, self.Repo, url))
 		case steps == 0 && escRisky && d.reviewByOf(r, self) != reviewByRelay:
 			why = append(why, fmt.Sprintf("a reviewer escalated it to risky (`escalate: risky`): run the relay `mesh ask --repo %s --review %s --relay`", self.Repo, url))
 		case steps == 0:
