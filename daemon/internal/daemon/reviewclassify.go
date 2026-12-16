@@ -57,6 +57,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 	}
 	gctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
 	defer cancel()
+	askRepos := d.workerAskRepos(r, self)
 	out := map[string]reviewclass.Result{}
 	for _, u := range urls {
 		k := prKey(u)
@@ -71,7 +72,8 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				}
 			}
 		}
-		pr, err := d.resolvePR(gctx, self.Repo, u)
+		repo := d.reviewRepoOf(gctx, r, self, askRepos, u)
+		pr, err := d.resolvePR(gctx, repo, u)
 		if err != nil || pr == nil {
 			why := "could not classify"
 			if err != nil {
@@ -80,7 +82,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			out[k] = reviewclass.Result{Failed: true, Why: why}
 			continue
 		}
-		res := d.classifyPR(gctx, r, self.Repo, pr)
+		res := d.classifyPR(gctx, r, repo, pr)
 		out[prKey(pr.URL)] = res
 		out[k] = res
 		if recorded[k] != nil {

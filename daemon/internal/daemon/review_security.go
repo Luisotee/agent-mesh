@@ -77,11 +77,17 @@ func securitySplit(asks []*v1.Ask) (rounds, sec []*v1.Ask) {
 // hasClass is false only where no classification was read (a merged/closed PR, or a read path that
 // skipped it): the stored force and an existing security review still make one required there, and
 // reviewOutcome fails an open PR with no class closed instead of trusting that fallback.
-func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
+func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, repo string, sec []*v1.Ask, class reviewclass.Result, hasClass bool) bool {
 	if len(sec) > 0 {
 		return true
 	}
-	if self == nil || !d.securityEnabled(r, self.Repo) {
+	if self == nil {
+		return false
+	}
+	if repo == "" {
+		repo = self.Repo
+	}
+	if !d.securityEnabled(r, repo) {
 		return false
 	}
 	return self.Security || hasClass && !class.Failed && class.Has(reviewclass.Security)
@@ -104,12 +110,12 @@ func securityForcedBy(actor *v1.Actor) bool {
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
 // not judged yet, a blocking finding declined) and the fragment SETTLED shows. required says the PR needs one.
-func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noUsableReviewer bool) (why []string, settled string) {
+func securityOutcome(repo, pr string, sec []*v1.Ask, required, noUsableReviewer bool) (why []string, settled string) {
 	if len(sec) == 0 {
 		if required && noUsableReviewer {
 			why = append(why, "security review not run: no usable reviewer on this host (the PR's own review went on without it)")
 		} else if required {
-			why = append(why, fmt.Sprintf("it needs a security review (the daemon classes it security, or a root/user forced one with `--security`) and has none: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
+			why = append(why, fmt.Sprintf("it needs a security review (the daemon classes it security, or a root/user forced one with `--security`) and has none: `mesh ask --repo %s --review %s --security`", repo, pr))
 		}
 		return why, ""
 	}

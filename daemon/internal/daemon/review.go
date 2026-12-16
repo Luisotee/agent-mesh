@@ -489,10 +489,11 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	return true, ""
 }
 
-// prAuthorAgent is the agent that wrote the PR: the newest worker of this repo whose branch is the PR's head ref,
-// else the newest whose series it is (`<slug>-N`) or whose worktree has it checked out (it opened its PR from a
-// branch it moved to). nil when none. A reviewer of another CLI or family is worth more, so the author goes last.
-func prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1.Agent {
+// prAuthorAgent is the agent that wrote the PR: the newest worker of this repo (or of a super project holding it)
+// whose branch is the PR's head ref, else the newest whose series it is (`<slug>-N`) or whose worktree has it checked
+// out (it opened its PR from a branch it moved to). nil when none. A reviewer of another CLI or family is worth more,
+// so the author goes last.
+func (d *Daemon) prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1.Agent {
 	if headRef == "" {
 		return nil
 	}
@@ -500,13 +501,31 @@ func prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1
 	if err != nil {
 		return nil
 	}
+	ofRepo := func(a *v1.Agent) bool {
+		if sameDir(a.Repo, top) {
+			return true
+		}
+		if !d.isGroupFolder(a.Repo) {
+			return false
+		}
+		members, err := d.groupMembers(r, filepath.Base(a.Repo))
+		if err != nil {
+			return false
+		}
+		for _, m := range members {
+			if sameDir(m, top) {
+				return true
+			}
+		}
+		return false
+	}
 	for i := len(agents) - 1; i >= 0; i-- {
-		if sameDir(agents[i].Repo, top) && agents[i].Branch == headRef && agents[i].Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		if ofRepo(agents[i]) && agents[i].Branch == headRef && agents[i].Role == v1.AgentRole_AGENT_ROLE_WORKER {
 			return agents[i]
 		}
 	}
 	for i := len(agents) - 1; i >= 0; i-- {
-		if a := agents[i]; sameDir(a.Repo, top) && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (inSeriesOf(a.Branch, headRef) || worktreeBranch(ctx, a) == headRef) {
+		if a := agents[i]; ofRepo(a) && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (inSeriesOf(a.Branch, headRef) || worktreeBranch(ctx, a) == headRef) {
 			return a
 		}
 	}
@@ -514,8 +533,8 @@ func prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1
 }
 
 // prAuthorKind is the CLI kind of the agent that wrote the PR ("" when none).
-func prAuthorKind(ctx context.Context, r store.Reader, top, headRef string) string {
-	if a := prAuthorAgent(ctx, r, top, headRef); a != nil {
+func (d *Daemon) prAuthorKind(ctx context.Context, r store.Reader, top, headRef string) string {
+	if a := d.prAuthorAgent(ctx, r, top, headRef); a != nil {
 		return a.Kind
 	}
 	return ""

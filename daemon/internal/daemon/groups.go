@@ -111,7 +111,7 @@ func groupRules(name string, members []string) string {
 			fmt.Fprintf(&b, "Rules: %s\n\n", strings.Join(found, ", "))
 		}
 	}
-	b.WriteString("Work in a member through its own path (run its commands from there), and make each repo's change on a branch of its own.\n")
+	b.WriteString("Work in a member through its own path (run its commands from there), and make each repo's change on the branch the mesh registered for you (or a `-N` branch of it) or in a worktree of the member's own: a new branch checked out in a member's main checkout counts as the user's.\n")
 	return b.String()
 }
 
