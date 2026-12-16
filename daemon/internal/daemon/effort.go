@@ -392,28 +392,98 @@ func spawnFallback(ctx context.Context) string {
 // peakNow reports whether now (UTC) falls in any of the model's `peak_utc` windows. Unconfirmed
 // telemetry for OpenCode Go's paid DeepSeek; the fact is pinnable in `models.facts`.
 func (d *Daemon) peakNow(r store.Reader, kind, model string, now time.Time) bool {
+	active, _, _ := d.peakState(r, kind, model, now)
+	return active
+}
+
+// peakState reports whether now (UTC) falls in any of the model's `peak_utc` windows, and when the
+// active ones began and end (the earliest start, the latest end, both UTC).
+func (d *Daemon) peakState(r store.Reader, kind, model string, now time.Time) (active bool, start, end time.Time) {
+	now = now.UTC()
 	for _, key := range effortKeyCandidates(kind, model) {
-		f := d.factsFor(r, key)
-		for _, w := range f.peakUTC {
-			if peakWindowHolds(w, now.UTC()) {
-				return true
+		for _, w := range d.factsFor(r, key).peakUTC {
+			pw, ok := parsePeakWindow(w)
+			if !ok || !pw.activeAt(now) {
+				continue
+			}
+			active = true
+			if at := peakDayTime(now, pw.lo); start.IsZero() || at.Before(start) {
+				start = at
+			}
+			if at := peakDayTime(now, pw.hi); at.After(end) {
+				end = at
 			}
 		}
 	}
-	return false
+	return active, start, end
+}
+
+// peakChoice is a default pick's model being inside its peak window: the model and when the window ends (UTC).
+type peakChoice struct {
+	kind, model string
+	releaseAt   time.Time
+}
+
+func (p peakChoice) ok() bool { return p.model != "" }
+
+// sooner is the one of two peak choices whose window ends first; a zero one never wins.
+func (p peakChoice) sooner(q peakChoice) peakChoice {
+	if !p.ok() || q.ok() && q.releaseAt.Before(p.releaseAt) {
+		return q
+	}
+	return p
+}
+
+// peakOf is model's open peak window, zero (not ok) outside one.
+func (d *Daemon) peakOf(r store.Reader, kind, model string) peakChoice {
+	if model == "" {
+		return peakChoice{}
+	}
+	active, _, end := d.peakState(r, kind, model, d.nowTime())
+	if !active {
+		return peakChoice{}
+	}
+	return peakChoice{kind: kind, model: model, releaseAt: end}
+}
+
+// offPeakFirst is the chain with the models in a peak window moved behind the others, each part in its order, so a
+// default pick takes one only when nothing else can run.
+func (d *Daemon) offPeakFirst(r store.Reader, kind string, chain []string) []string {
+	var off, on []string
+	for _, m := range chain {
+		if d.peakOf(r, kind, m).ok() {
+			on = append(on, m)
+		} else {
+			off = append(off, m)
+		}
+	}
+	return append(off, on...)
+}
+
+// peakError is the FailedPrecondition for a default pick whose only usable model is in a peak window.
+func (d *Daemon) peakError(p peakChoice) error {
+	return failedPrecondition("%s is in a peak window until %s and nothing else can run this: ask again then, or pass --model %s to run it now",
+		p.model, holdWhen(p.releaseAt, d.nowTime()), p.model)
 }
 
 var peakDayIdx = map[string]int{"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 
-// peakWindowHolds reports whether t is in a window like "Mon-Fri 01:00-04:00" (or one day).
-func peakWindowHolds(w string, t time.Time) bool {
+// peakWindow is a parsed `peak_utc` window: days from..to inclusive (Monday=0) and minutes
+// [lo, hi) of the UTC day (no cross-midnight, hi <= lo is never active).
+type peakWindow struct {
+	from, to int
+	lo, hi   int
+}
+
+// parsePeakWindow parses a window like "Mon-Fri 01:00-04:00" (or one day).
+func parsePeakWindow(w string) (peakWindow, bool) {
 	day, rest, ok := strings.Cut(w, " ")
 	if !ok {
-		return false
+		return peakWindow{}, false
 	}
 	loS, hiS, ok := strings.Cut(rest, "-")
 	if !ok {
-		return false
+		return peakWindow{}, false
 	}
 	parse := func(s string) (int, bool) {
 		h, m, ok := strings.Cut(s, ":")
@@ -428,22 +498,35 @@ func peakWindowHolds(w string, t time.Time) bool {
 	}
 	lo, ok1 := parse(loS)
 	hi, ok2 := parse(hiS)
-	if !ok1 || !ok2 {
-		return false
+	if !ok1 || !ok2 || hi <= lo {
+		return peakWindow{}, false
 	}
-	today := (int(t.Weekday()) + 6) % 7 // Monday is 0
+	pw := peakWindow{lo: lo, hi: hi}
 	if a, b, ok := strings.Cut(day, "-"); ok {
 		ai, aok := peakDayIdx[a]
 		bi, bok := peakDayIdx[b]
-		if !aok || !bok {
-			return false
+		if !aok || !bok || ai > bi {
+			return peakWindow{}, false
 		}
-		if today < ai || today > bi {
-			return false
-		}
-	} else if di, ok := peakDayIdx[day]; !ok || today != di {
+		pw.from, pw.to = ai, bi
+	} else if di, ok := peakDayIdx[day]; ok {
+		pw.from, pw.to = di, di
+	} else {
+		return peakWindow{}, false
+	}
+	return pw, true
+}
+
+func (p peakWindow) activeAt(t time.Time) bool {
+	day := (int(t.Weekday()) + 6) % 7 // Monday is 0
+	if day < p.from || day > p.to {
 		return false
 	}
 	mins := t.Hour()*60 + t.Minute()
-	return mins >= lo && mins < hi
+	return mins >= p.lo && mins < p.hi
+}
+
+func peakDayTime(day time.Time, mins int) time.Time {
+	y, m, d := day.Date()
+	return time.Date(y, m, d, mins/60, mins%60, 0, 0, time.UTC)
 }

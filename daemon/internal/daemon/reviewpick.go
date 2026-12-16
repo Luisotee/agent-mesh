@@ -146,7 +146,10 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	if !taken[f0] && f0 != af {
 		return newPick(kind, m0, false), true
 	}
-	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
+	other := func(m string) bool {
+		f := modelFamily(kind, m)
+		return taken[f] || f == af || d.peakOf(r, kind, m).ok()
+	}
 	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return other(m) }, band); m1 != "" {
 		return newPick(kind, m1, true), true
 	}

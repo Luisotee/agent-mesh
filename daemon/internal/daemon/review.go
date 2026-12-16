@@ -655,7 +655,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			chain = authorLast(chain, author)
 			picked := false
 			var missing, held, offEntries []string
-			var deferredPicks []reviewerPick
+			var deferredPicks, peakPicks []reviewerPick
 			var deferredEntries []string
 			otherTried := false
 			for _, e := range chain {
@@ -694,6 +694,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				p, ok, why := entry(e)
 				if why != "" {
 					held = append(held, why)
+				}
+				// A model in its peak window is taken only when nothing else of the slot can review.
+				if ok && d.peakOf(r, p.Kind, p.Model).ok() {
+					peakPicks = append(peakPicks, p)
+					continue
 				}
 				// A pick of the author's own family is deferred when the slot has another
 				// entry: the reviewer must be an independent opinion, but the deferred pick
@@ -734,6 +739,14 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				if add(p) {
 					picked = true
 					notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					if p.note != "" {
+						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
+					}
+				}
+			}
+			for _, p := range peakPicks {
+				if !picked && !has(left, p.Kind) && add(p) {
+					picked = true
 					if p.note != "" {
 						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
 					}

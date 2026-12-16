@@ -512,7 +512,7 @@ func (d *Daemon) accountTryOrder(r store.Reader, kind, model, pin string) []stri
 // model when no launchable model is in `chain` (never the literal unexpanded `free` family). For a `models.efforts`
 // job, a model whose entry is `skip` is passed over when another model of the chain is not (never locking anyone
 // out: a chain of only skipped models still walks), and agy's reserve is checked at the effort the model would run
-// at for this job. A non-empty `pin` stays on that account.
+// at for this job. A non-empty `pin` stays on that account. A model in its peak window is walked last.
 func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []string, reviewer bool, job, pin string) pickOn {
 	if job != "" {
 		var kept []string
@@ -526,6 +526,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 		}
 	}
 	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
+	chain = d.offPeakFirst(r, kind, chain)
 	now := d.nowTime()
 	var best pickOn
 	var bestAt time.Time
@@ -710,7 +711,7 @@ func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string, pin st
 // position in `chain` (-1 when it is not in it) and `account` the account it runs on. Returns an empty model when
 // nothing is free. For a `models.efforts` job, models after i whose entry for the job is `skip` are passed over when
 // another is not, and agy's reserve is checked at each model's mapped effort. A non-empty `pin` stays on that
-// account.
+// account. A model in its peak window is passed over: this walk moves a running agent.
 func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string) pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
@@ -760,7 +761,8 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 		rest = append(rest, entry{m, all})
 	}
 	for _, e := range rest {
-		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) {
+		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) ||
+			d.peakOf(r, kind, e.model).ok() {
 			continue
 		}
 		if d.isLocal(kind, e.model) {
@@ -886,6 +888,100 @@ func (d *Daemon) limitPass(ctx context.Context) {
 		}
 	}
 	d.leadReservePass(ctx, auto)
+	d.peakPass(ctx, auto)
+}
+
+// peakPass moves an idle agent or chain lead off a model whose peak window opened while it ran on it, under
+// `limits.auto` `switch`: to the next usable entry of its chain, in the same conversation. Nothing moves back when
+// the window ends. An agent that took the model inside the window (named there) stays, as does one with no other
+// entry (retried on the next pass) or with a background command a reopen would kill.
+func (d *Daemon) peakPass(ctx context.Context, auto string) {
+	if auto != "switch" {
+		return
+	}
+	r := d.store.Read(ctx)
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return
+	}
+	for _, a := range agents {
+		root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
+		if a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || a.SessionId == "" ||
+			root && (a.Plain || leadEntryOf(a) == "") {
+			continue
+		}
+		active, start, end := d.peakState(r, a.Kind, a.Model, d.nowTime())
+		if !active {
+			continue
+		}
+		if kept, ok := d.peakKept.Load(a.Id); ok && kept == start {
+			continue
+		}
+		hist, err := modelHistory(ctx, r, a)
+		if err != nil {
+			continue
+		}
+		if n := len(hist); n > 0 && !hist[n-1].Time.AsTime().Before(start) {
+			d.peakKept.Store(a.Id, start)
+			continue
+		}
+		if d.backgroundWork(ctx, a) {
+			continue
+		}
+		reason := a.Model + " is in a peak window until " + holdWhen(end, d.nowTime())
+		if root {
+			err = d.switchLead(ctx, a, reason)
+		} else {
+			err = d.movePeak(ctx, a.Id, reason)
+		}
+		if err != nil && ctx.Err() == nil {
+			d.log.Warn("peak move", "agent", a.Name, "err", err)
+		}
+	}
+}
+
+// movePeak reopens one idle agent on the next off-peak entry of its chain, when it has one. No message is stored
+// for the agent: it would start a turn an idle agent does not need.
+func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) error {
+	mu := d.agentLock(agentID)
+	mu.Lock()
+	defer mu.Unlock()
+	var told *v1.Message
+	moved := false
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		a, err := tx.GetAgent(agentID)
+		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
+			return err
+		}
+		model, effort, deny := target(a)
+		if !d.peakOf(tx.Reader, a.Kind, model).ok() {
+			return nil
+		}
+		next, _, err := d.nextOnChain(tx.Reader, a, model, effort)
+		if err != nil || next.Model == "" {
+			return err
+		}
+		mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
+		effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
+		a.Account = next.Account
+		if _, err := requestReopen(tx, a, next.Model, effort, deny, "peak window", "automatic: "+reason); err != nil {
+			return err
+		}
+		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
+		if told, err = d.noteParentTx(tx, a, "moved", note); err != nil {
+			return err
+		}
+		moved = true
+		return tx.PutAgent(a)
+	})
+	if err != nil || !moved {
+		return err
+	}
+	if told != nil && d.notify != nil {
+		d.notify(told.ToId)
+	}
+	d.deliverSoon(agentID)
+	return nil
 }
 
 // leadReservePass is the between-turns half of lead failover: an idle chain lead at its prompt whose

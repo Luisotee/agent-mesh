@@ -63,6 +63,7 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
 	var why []string
 	why = append(why, notes...)
+	var peak peakChoice
 	try := func(k, m, cellEffort string) (string, string, string, bool) {
 		if reason := skip[k]; reason != "" {
 			why = append(why, k+": "+reason)
@@ -89,6 +90,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 			return "", "", "", false
 		}
 		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
+			if pk := d.peakOf(r, k, on.Model); pk.ok() {
+				peak = peak.sooner(pk)
+				continue
+			}
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return on.Model, eff2, on.Account, true
@@ -182,6 +187,10 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		}
 		var rerr error
 		for _, on := range cands {
+			if pk := d.peakOf(r, k, on.Model); pk.ok() {
+				peak = peak.sooner(pk)
+				continue
+			}
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, efforts[on.Model], mode)
 			if rerr = d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				return k, on.Model, eff2, note2, on.Account, nil
@@ -190,6 +199,9 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		if rerr != nil {
 			lastWhy = append(lastWhy, k+": "+lineOf(rerr.Error()))
 		}
+	}
+	if peak.ok() {
+		return "", "", "", "", "", d.peakError(peak)
 	}
 	if only != "" {
 		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(lastWhy, "; "), role, only)
@@ -381,5 +393,8 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 	d.warmOpenCodeModels(ctx, k)
 	mode, _ := d.modeFor(r, runID, repo)
 	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "", mode)
+	if pk := d.peakOf(r, k, m); err == nil && model == "" && pk.ok() {
+		err = d.peakError(pk)
+	}
 	return k, m, e, account, err
 }

@@ -29,8 +29,38 @@ func queuedRun(ctx context.Context) bool { v, _ := ctx.Value(queuedRunKey{}).(bo
 
 const queuedNote = "queued: no room for a reviewer now (caps.agents or the memory floor). It starts when room frees, and you are told; its answers come as usual. Do not ask it again."
 
+// errPeakWait is the queue's own start of a round finding it still in a peak window: it stays queued.
+var errPeakWait = errors.New("waiting for a peak window to end")
+
+// roundPeak is the latest-ending peak window among the reviewers a round would start on by a default pick: not one
+// already running, and not one the caller named with its model. A relay's reviewers come from its setting.
+func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPick, running []string, relay bool) peakChoice {
+	named := map[string]bool{}
+	if !relay {
+		for _, e := range strings.Split(reviewers, ",") {
+			if k, model := splitSlot(strings.TrimSpace(e)); model != "" && !profileEntry(k, model) {
+				named[k+":"+model] = true
+			}
+		}
+	}
+	var out peakChoice
+	for i, p := range picks {
+		if running[i] != "" || named[p.Kind+":"+p.Model] {
+			continue
+		}
+		if pk := d.peakOf(r, p.Kind, p.Model); pk.ok() && pk.releaseAt.After(out.releaseAt) {
+			out = pk
+		}
+	}
+	return out
+}
+
 // queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
 func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
+	if until, ok := d.peakUntil.Load(a.Id); ok {
+		return fmt.Sprintf("queued: a reviewer's model is in a peak window until %s; the %s starts then, and its answers come as usual. Do not ask it again",
+			holdWhen(until.(time.Time), d.nowTime()), queuedWhat(a))
+	}
 	if a.RelayStep > 0 {
 		return fmt.Sprintf("queued: relay step %d of PR #%d waits for a reviewer that is held or at its limit; it starts when one frees, or you are told it did not, and its answers come as usual. Do not ask it again", a.RelayStep, a.PrNumber)
 	}
@@ -53,7 +83,7 @@ func queuedRoundOf(r store.Reader, pr, except string) (*v1.Ask, error) {
 
 func alreadyQueued(a *v1.Ask) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"a review round of PR #%d is already queued (ask %s by %s): it starts when the host has room", a.PrNumber, a.Id, a.CallerName))
+		"a review round of PR #%d is already queued (ask %s by %s): it starts by itself", a.PrNumber, a.Id, a.CallerName))
 }
 
 // roomFor reports whether the host has room for a round's first reviewer, `shared` being the agents of it already
@@ -179,6 +209,12 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 				d.dropQueued(ctx, a, caller, "the PR is "+state)
 				continue
 			}
+			if until, ok := d.peakUntil.Load(a.Id); ok {
+				if d.nowTime().Before(until.(time.Time)) {
+					continue // it holds no round behind it
+				}
+				d.peakUntil.Delete(a.Id)
+			}
 			if !expired && !d.roomFor(r, "a review round", nil) {
 				return
 			}
@@ -221,8 +257,8 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	} else {
 		res, err = d.reviewRoundOf(actx, actor, req, a.Body, nil)
 	}
-	if ctx.Err() != nil {
-		return // the daemon is stopping: the next one takes it up
+	if ctx.Err() != nil || errors.Is(err, errPeakWait) {
+		return // the daemon is stopping (the next one takes it up), or the window is still open
 	}
 	if err != nil {
 		var ce *connect.Error
