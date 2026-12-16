@@ -1390,6 +1390,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			if m.Kind == "" {
 				leadStamp = chainPick.Stamp
 			}
+		} else if chainPick.Peak.ok() && !d.spawnReplays(ctx, actor, m.Meta) {
+			return nil, d.peakError(chainPick.Peak)
 		} else if chainPick.Note != "" {
 			leadNote = chainPick.Note + "; no leads.chain entry was usable, so today's default pick runs"
 		}
@@ -1570,6 +1572,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			if !accountPinned {
 				account = pickedAcct
 			}
+		}
+	}
+	// A default pick lands on a peak model only when nothing else can run: it waits for the window to end.
+	if m.Model == "" {
+		if pk := d.peakOf(r, kind, model); pk.ok() {
+			return nil, d.peakError(pk)
 		}
 	}
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).

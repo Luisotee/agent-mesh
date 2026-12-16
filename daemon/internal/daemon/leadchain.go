@@ -42,6 +42,8 @@ type leadPick struct {
 	// Note names what the walk skipped and why; "" when nothing was.
 	Note string
 	OK   bool
+	// Peak is set, with OK false, when only entries in a peak window could have run: the first to end.
+	Peak peakChoice
 }
 
 // leadChain reads the `leads.chain` setting through the one shared parser. An empty (unset) chain is
@@ -89,6 +91,7 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 		return leadPick{Note: "leads.chain could not be read (" + err.Error() + ")"}
 	}
 	var notes []string
+	var peak peakChoice
 	warmed := map[string]bool{}
 	now := d.nowTime()
 	for _, e := range chain {
@@ -191,10 +194,15 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 			notes = append(notes, label+" skipped: "+rerr.Error())
 			continue
 		}
+		if pk := d.peakOf(r, e.Kind, chosen.Model); pk.ok() {
+			notes = append(notes, fmt.Sprintf("%s skipped: in a peak window until %s", label, holdWhen(pk.releaseAt, now)))
+			peak = peak.sooner(pk)
+			continue
+		}
 		return leadPick{Kind: e.Kind, Model: chosen.Model, Effort: fitted, Account: chosen.Account,
 			Stamp: e.Kind + "|" + chosen.Model, Note: strings.Join(notes, "; "), OK: true}
 	}
-	return leadPick{Note: strings.Join(notes, "; ")}
+	return leadPick{Note: strings.Join(notes, "; "), Peak: peak}
 }
 
 // switchLead moves a chain lead whose pool ran out (or sits at its reserve at its prompt) to the next
