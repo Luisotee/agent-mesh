@@ -2598,15 +2598,14 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 }
 
 // catKindOfJob is the catalog's kind of work for a `models.efforts` job ("" or an unknown job: build,
-// or review for a reviewer).
+// or review for a reviewer). "research" stays build: askers, understand and researchers all share
+// that job, and their catalog kinds differ (roleChain ranks each by its own).
 func catKindOfJob(job string, reviewer bool) routing.Kind {
 	switch {
 	case job == "plan":
 		return routing.Plan
 	case job == "build_ui":
 		return routing.BuildUI
-	case job == "research":
-		return routing.Research
 	case reviewer || strings.HasPrefix(job, "review"):
 		return routing.Review
 	}
