@@ -47,9 +47,13 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 	}
 	ok := true
 	for _, path := range userOpenCodeConfigs(ctx) {
-		if err := patchUserOpenCode(path, want); err != nil {
+		kept, err := patchUserOpenCode(path, want)
+		if err != nil {
 			ok = false
 			d.log.Warn("writing the local models into the user's OpenCode config", "file", path, "err", err)
+		}
+		for _, k := range kept {
+			d.log.Warn("not replacing a provider the user wrote in their OpenCode config", "file", path, "provider", k)
 		}
 	}
 	if ok {
@@ -130,22 +134,23 @@ func openCodeConfigIn(dir string) string {
 }
 
 // patchUserOpenCode sets want's providers in the config at path and removes the daemon's others, keeping the rest of
-// the file. A file with nothing to change is not written; a missing one is created only when there is a provider.
-func patchUserOpenCode(path string, want map[string]any) error {
+// the file. A provider of the same key the user wrote (its name lacks userOpenCodeMark) is left alone and returned.
+// A file with nothing to change is not written; a missing one is created only when there is a provider.
+func patchUserOpenCode(path string, want map[string]any) (kept []string, err error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // G304: the user's own OpenCode config path
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return nil, err
 	}
 	missing := err != nil
 	if missing {
 		if len(want) == 0 {
-			return nil
+			return nil, nil
 		}
 		raw = []byte("{\n  \"$schema\": \"https://opencode.ai/config.json\"\n}\n")
 	}
 	v, err := hujson.Parse(raw)
 	if err != nil {
-		return err
+		return kept, err
 	}
 	std := v.Clone()
 	std.Standardize()
@@ -153,7 +158,7 @@ func patchUserOpenCode(path string, want map[string]any) error {
 		Provider map[string]json.RawMessage `json:"provider"`
 	}
 	if err := json.Unmarshal(std.Pack(), &cur); err != nil {
-		return err
+		return kept, err
 	}
 	type op struct {
 		Op    string `json:"op"`
@@ -169,38 +174,48 @@ func patchUserOpenCode(path string, want map[string]any) error {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	ours := func(raw json.RawMessage) bool {
+		var p struct {
+			Name string `json:"name"`
+		}
+		return json.Unmarshal(raw, &p) == nil && strings.HasSuffix(p.Name, userOpenCodeMark)
+	}
+	adding := map[string]any{}
 	for _, k := range keys {
 		b, _ := json.Marshal(want[k])
 		var oldV, newV any
-		if old, ok := cur.Provider[k]; ok && json.Unmarshal(old, &oldV) == nil && json.Unmarshal(b, &newV) == nil && jsonEqual(oldV, newV) {
+		old, exists := cur.Provider[k]
+		if exists && !ours(old) {
+			kept = append(kept, k)
 			continue
 		}
+		if exists && json.Unmarshal(old, &oldV) == nil && json.Unmarshal(b, &newV) == nil && jsonEqual(oldV, newV) {
+			continue
+		}
+		adding[k] = want[k]
 		ops = append(ops, op{Op: "add", Path: "/provider/" + k, Value: want[k]})
 	}
 	for k, old := range cur.Provider {
 		if _, keep := want[k]; keep || (k != "local" && !strings.HasPrefix(k, "local-")) {
 			continue
 		}
-		var p struct {
-			Name string `json:"name"`
-		}
-		if json.Unmarshal(old, &p) == nil && strings.HasSuffix(p.Name, userOpenCodeMark) {
+		if ours(old) {
 			ops = append(ops, op{Op: "remove", Path: "/provider/" + k})
 		}
 	}
 	if len(ops) == 0 {
-		return nil
+		return kept, nil
 	}
 	patch, err := json.Marshal(ops)
 	if err != nil {
-		return err
+		return kept, err
 	}
 	if err := v.Patch(patch); err != nil {
-		return err
+		return kept, err
 	}
-	indentAdded(&v, want, cur.Provider == nil)
+	indentAdded(&v, adding, cur.Provider == nil)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+		return kept, err
 	}
 	mode := fs.FileMode(0o600)
 	if !missing {
@@ -209,15 +224,15 @@ func patchUserOpenCode(path string, want map[string]any) error {
 		}
 		if bak := path + ".bak-agent-mesh"; !fileExists(bak) {
 			if err := os.WriteFile(bak, raw, mode); err != nil {
-				return err
+				return kept, err
 			}
 		}
 	}
 	tmp := path + ".agent-mesh.tmp"
 	if err := os.WriteFile(tmp, v.Pack(), mode); err != nil {
-		return err
+		return kept, err
 	}
-	return os.Rename(tmp, path)
+	return kept, os.Rename(tmp, path)
 }
 
 // indentAdded lays out what the patch added (it inserts each value on one line) the way the file is indented: the

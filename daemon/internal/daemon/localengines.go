@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -23,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -88,7 +91,7 @@ type localEngineRT struct {
 	lastActive time.Time
 	counter    int64
 	hasCounter bool
-	stopping   bool // a stop command runs
+	stopDone   chan struct{} // a stop command runs; closed when it ends (a wake waits for it)
 }
 
 type localFound struct {
@@ -107,6 +110,7 @@ type localRuntime struct {
 	lastDetect time.Time
 	synced     bool
 	poke       chan struct{}
+	diskMu     sync.Mutex // orders the writes of local-served.json (saveLocalServed)
 	// userConfigSig is the providers last written into the user's OpenCode configs (opencodeuser.go).
 	userConfigSig string
 }
@@ -121,8 +125,10 @@ type localView struct {
 	probed bool
 	off    bool
 	waking bool
-	why    string
-	failed time.Time
+	// stopping: its stop command runs, so an answer now does not last (a wake waits for the stop, then starts it).
+	stopping bool
+	why      string
+	failed   time.Time
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
@@ -188,10 +194,17 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 			delete(lr.engines, name)
 		}
 	}
+	var disk map[string]localServedRec
+	if !lr.synced {
+		disk = d.loadLocalServed()
+	}
 	for name, spec := range specs {
 		e := lr.engines[name]
 		if e == nil {
 			e = &localEngineRT{lastActive: d.now()}
+			if rec, ok := disk[name]; ok && rec.URL == spec.URL {
+				e.served, e.slots = rec.Models, rec.Slots // what it served before the restart, until a probe says
+			}
 			lr.engines[name] = e
 		}
 		if e.spec.URL != spec.URL {
@@ -241,7 +254,7 @@ func (d *Daemon) localViews() []localView {
 			models[id] = cur
 		}
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
-			off: lr.off[name], waking: e.waking != nil, why: e.why, failed: e.failed})
+			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out
@@ -297,6 +310,12 @@ func engineSlots(v localView) int {
 		return v.slots
 	}
 	return 1
+}
+
+// lanLocal reports a local model that is not private (a LAN engine serves it, or no engine is known to): on any CLI
+// it is trusted no more than a free model (freeModel, sshSocketHolder, the catalog's `repos.no_free_models` filter).
+func (d *Daemon) lanLocal(model string) bool {
+	return isLocalModel(model) && !d.localPrivate(opencode.Kind, model)
 }
 
 // localPrivate reports whether `model` of `kind` runs only on engines on this machine itself (loopback): nothing it
@@ -439,7 +458,6 @@ func (d *Daemon) localProbeLoop(ctx context.Context) {
 	}
 	poke := lr.poke
 	lr.mu.Unlock()
-	d.migrateLocalPins(ctx)
 	for {
 		d.localProbePass(ctx)
 		select {
@@ -458,7 +476,7 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 		d.clearLocalHolds(ctx, m)
 	}
 	for _, name := range turnedOff {
-		d.stopEngine(name, "turned off (`local.off`)")
+		d.stopEngine(name, "turned off (`local.off`)", 0)
 	}
 	for _, name := range turnedOn {
 		d.deliverLocal(ctx, name) // the doorbells that waited while it was off: their delivery wakes it
@@ -505,11 +523,8 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 			}
 			e.counter, e.hasCounter = counter, hasCounter
 		}
-		quiet := e != nil && !e.stopping && now.Sub(e.lastActive) >= time.Duration(idle)*time.Minute
 		d.rt.local.mu.Unlock()
-		if quiet {
-			d.stopEngine(v.name, fmt.Sprintf("no request for %d min (`local.idle_stop`)", idle))
-		}
+		d.stopEngine(v.name, fmt.Sprintf("no request for %d min (`local.idle_stop`)", idle), time.Duration(idle)*time.Minute)
 	}
 	d.detectLocal(ctx, r)
 	d.syncUserOpenCode(ctx, r)
@@ -528,9 +543,11 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 	}
 	wasDown, wasTold := e.probed && !e.up, e.told
 	e.probed = true
+	save := false
 	if why == "" {
 		e.up, e.why, e.told, e.failed = true, "", false, time.Time{}
 		if served != nil {
+			save = !jsonEqualAny(e.served, served)
 			e.served = served
 		}
 		if slots > 0 {
@@ -558,6 +575,9 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 		e.told = true
 	}
 	lr.mu.Unlock()
+	if save {
+		d.saveLocalServed()
+	}
 	ids := make([]string, 0, len(models))
 	for m := range models {
 		ids = append(ids, m)
@@ -614,6 +634,13 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) (map[string]set
 	code, body, err := localGet(ctx, spec.HealthURL(), localProbeTimeout)
 	if err != nil {
 		return nil, 0, firstLineOf(err.Error(), 200)
+	}
+	if code == http.StatusNotFound && spec.Health == "" {
+		// Ollama and LM Studio serve no `/health`: one that lists its models is up.
+		if served, slots := discoverEngine(ctx, spec); len(served) > 0 {
+			return served, slots, ""
+		}
+		return nil, 0, "HTTP 404 from /health, and /v1/models lists no model"
 	}
 	if code != http.StatusOK {
 		return nil, 0, fmt.Sprintf("HTTP %d", code)
@@ -756,11 +783,17 @@ func (d *Daemon) startWake(name string) chan struct{} {
 	}
 	ch := make(chan struct{})
 	e.waking, e.wakeErr = ch, nil
-	spec := e.spec
+	spec, stopping := e.spec, e.stopDone
 	lr.mu.Unlock()
 	started := d.goBG(func() {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
+		if stopping != nil { // a stop still runs: the engine may answer until it ends, so the start waits for it
+			select {
+			case <-stopping:
+			case <-ctx.Done():
+			}
+		}
 		err := d.runWake(ctx, name, spec)
 		lr.mu.Lock()
 		if e := lr.engines[name]; e != nil {
@@ -846,7 +879,7 @@ func (d *Daemon) wakeLocal(ctx context.Context, model string) error {
 	if !ok {
 		return errors.New(d.localDownReason(model)) // every engine serving it is off, or none does
 	}
-	if v.up || !v.probed && !v.waking {
+	if !v.stopping && (v.up || !v.probed && !v.waking) {
 		return nil
 	}
 	if !v.waking && !v.canWake(d.now()) {
@@ -890,8 +923,8 @@ func (d *Daemon) localWakeStep(ctx context.Context, a *v1.Agent) bool {
 		return false // no engine serves it: the launch or the CLI says so
 	}
 	for _, v := range engines {
-		if !v.off && (v.up || !v.probed) {
-			return false // one answers (or is not probed yet)
+		if !v.off && !v.stopping && (v.up || !v.probed) {
+			return false // one answers (or is not probed yet), and is not being stopped
 		}
 	}
 	if a.PendingReopen == nil {
@@ -929,15 +962,19 @@ func (d *Daemon) deliverLocal(ctx context.Context, name string) {
 }
 
 // stopEngine runs an engine's `stop` in the background (turned off, or idle); an engine with none is left as is.
-func (d *Daemon) stopEngine(name, why string) {
+// idleFor > 0 is an idle stop: it runs only while no wake runs and nothing used the engine for that long, checked
+// under the same lock a wake starts under, so a pick that just woke it is never cut off.
+func (d *Daemon) stopEngine(name, why string, idleFor time.Duration) {
 	lr := &d.rt.local
 	lr.mu.Lock()
 	e := lr.engines[name]
-	if e == nil || len(e.spec.Stop) == 0 || e.stopping {
+	if e == nil || len(e.spec.Stop) == 0 || e.stopDone != nil ||
+		(idleFor > 0 && (e.waking != nil || d.now().Sub(e.lastActive) < idleFor)) {
 		lr.mu.Unlock()
 		return
 	}
-	e.stopping = true
+	done := make(chan struct{})
+	e.stopDone = done
 	argv := e.spec.Stop
 	lr.mu.Unlock()
 	d.goBG(func() {
@@ -947,12 +984,13 @@ func (d *Daemon) stopEngine(name, why string) {
 		err := runEngineCommand(ctx, argv)
 		lr.mu.Lock()
 		if e := lr.engines[name]; e != nil {
-			e.stopping = false
+			e.stopDone = nil
 			if err == nil {
 				e.up = false
 			}
 		}
 		lr.mu.Unlock()
+		close(done)
 		if err != nil {
 			d.log.Warn("stopping a local engine", "engine", name, "err", err)
 			d.announceLocal(ctx, name, notice.Error, "The local engine "+name+" did not stop",
@@ -1301,4 +1339,56 @@ func healthService(ctx context.Context, health string) string {
 		return s
 	}
 	return ""
+}
+
+// localServedRec is one engine's entry in local-served.json: what it served at its last answer, kept across a restart
+// so that an engine asleep when the daemon starts still offers its models (a pick wakes it) before it answers again.
+type localServedRec struct {
+	URL    string                         `json:"url"`
+	Models map[string]settings.LocalModel `json:"models"`
+	Slots  int                            `json:"slots,omitempty"`
+}
+
+func (d *Daemon) localServedPath() string { return filepath.Join(d.cfg.StateDir, "local-served.json") }
+
+// loadLocalServed reads local-served.json; nil when there is none or it does not parse.
+func (d *Daemon) loadLocalServed() map[string]localServedRec {
+	b, err := os.ReadFile(d.localServedPath())
+	if err != nil {
+		return nil
+	}
+	var out map[string]localServedRec
+	if json.Unmarshal(b, &out) != nil {
+		return nil
+	}
+	return out
+}
+
+// saveLocalServed writes what each engine served at its last answer (loadLocalServed reads it at start).
+func (d *Daemon) saveLocalServed() {
+	lr := &d.rt.local
+	lr.diskMu.Lock()
+	defer lr.diskMu.Unlock()
+	lr.mu.Lock()
+	out := map[string]localServedRec{}
+	for name, e := range lr.engines {
+		if len(e.served) > 0 {
+			out[name] = localServedRec{URL: e.spec.URL, Models: e.served, Slots: e.slots}
+		}
+	}
+	b, err := json.Marshal(out)
+	lr.mu.Unlock()
+	if err != nil {
+		return
+	}
+	if err := fsutil.WriteAtomic(d.localServedPath(), b, 0o600); err != nil {
+		d.log.Warn("keeping the local engines' models", "err", err)
+	}
+}
+
+// jsonEqualAny reports whether two values marshal to the same JSON.
+func jsonEqualAny(a, b any) bool {
+	x, err1 := json.Marshal(a)
+	y, err2 := json.Marshal(b)
+	return err1 == nil && err2 == nil && bytes.Equal(x, y)
 }

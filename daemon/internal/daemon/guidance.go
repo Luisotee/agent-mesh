@@ -216,7 +216,7 @@ type gcaller struct {
 // freeModel reports whether a session on this CLI and model may run on a model that keeps or trains on prompts: an
 // OpenCode model (or Claude on an OpenCode Go model) that `opencode models` does not list with a price.
 func (d *Daemon) freeModel(kind, model string) bool {
-	return (kind == opencode.Kind || goModel(kind, model)) && !d.modelIsPaid(model)
+	return ((kind == opencode.Kind || goModel(kind, model)) && !d.modelIsPaid(model)) || d.lanLocal(model)
 }
 
 // guidanceCaller decides who is asking. A device (the user, and the user's own sessions through their hook) is

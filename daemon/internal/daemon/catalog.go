@@ -404,7 +404,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
 				continue
 			}
-			if d.freeOffFor(r, cli, repo) != "" && !d.localPrivate(cli, id) { // a model on this machine keeps the code on it
+			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.
+			freeOff := d.freeOffFor(r, cli, repo) != "" || (d.lanLocal(id) && d.freeModelsOff(r, repo) != "")
+			if freeOff && !d.localPrivate(cli, id) {
 				switch {
 				case d.planFree(cli, id):
 					note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
