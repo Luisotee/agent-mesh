@@ -365,6 +365,12 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	}
 	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {
 		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, true)
+		// The alias would carry the console login's workspace header: the plugin takes it off, in a standalone launch
+		// too, which loads no other.
+		if filepath.IsAbs(share) {
+			plugins, _ := cfg["plugins"].([]string)
+			cfg["plugins"] = append(plugins, v2PluginURL(share, "account-key"))
+		}
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
 	// name, so its stored name resolves in this process even before the plugin switches it (`agentAliasLevels`).

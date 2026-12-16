@@ -53,9 +53,14 @@ type v2Error struct {
 	} `json:"response"`
 }
 
-// classify reads a V2 error as the V1 classifier does: a usage or availability limit, a 429, or a plain error.
-func (e *v2Error) classify(msgID string) (LimitHit, bool) {
-	return ClassifyReplyError(msgID, e.Type, e.Message, e.Response.Body, e.Status)
+// classify reads a V2 error as the V1 classifier does: a usage or availability limit, a 429, or a plain error. For a
+// reply on an added account's provider (`onAccount`), a 400 with no body is a refusal of the account too.
+func (e *v2Error) classify(msgID string, onAccount bool) (LimitHit, bool) {
+	msg := e.Message
+	if onAccount && e.Status == 400 && e.Response.Body == "" {
+		msg = refusedPhrase
+	}
+	return ClassifyReplyError(msgID, e.Type, msg, e.Response.Body, e.Status)
 }
 
 type v2Message struct {
@@ -133,6 +138,7 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 		lastAt           int64
 		hasLast          bool
 		lastAssistantID  string
+		onAccount        bool // the latest reply ran on an added account's alias provider
 	)
 	for rows.Next() {
 		var id, typ, raw string
@@ -149,6 +155,7 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 		}
 		if typ == "assistant" {
 			lastAssistantID = id
+			onAccount = m.Model.ProviderID == accountProviderAlias || m.Model.ProviderID == zenAccountProviderAlias
 			if mm := m.model(); mm != "" {
 				out.ServedModel = mm
 			}
@@ -188,7 +195,7 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 				out.ErrorText = "error"
 				return out, nil
 			}
-			if hit, ok := last.Error.classify(lastID); ok {
+			if hit, ok := last.Error.classify(lastID, onAccount); ok {
 				out.Status = "limited"
 				out.LimitMessage = hit.Message
 				out.ResetIn = hit.ResetIn

@@ -1264,15 +1264,6 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 	if v2 {
 		entry["canonical"] = canonical
 		entry["settings"] = map[string]any{"apiKey": keyRef}
-		// The alias inherits the canonical provider's console login, whose workspace header would send this key to
-		// that login's workspace (403 "Workspace access denied"). Emptied here: the key names its own workspace.
-		// Seen on 2.5.1: with `canonical` the header can be blanked, not removed.
-		headers, _ := entry["headers"].(map[string]any)
-		if headers == nil {
-			headers = map[string]any{}
-			entry["headers"] = headers
-		}
-		headers["x-opencode-org-id"] = ""
 		if canonical == "opencode-go" {
 			// Go's alias carries its endpoint and package beside the canonical name, as it always has.
 			entry["npm"] = "@ai-sdk/openai-compatible"
@@ -2074,9 +2065,18 @@ func NamedReset(text string) (time.Duration, bool) {
 	return d, true
 }
 
-// AccountDenied reports whether an error says the provider refuses the login's workspace (403 `permission_error`
-// "Workspace access denied"): no model answers on that login until the user fixes it.
-func AccountDenied(msg string) bool { return strings.Contains(msg, "Workspace access denied") }
+// The two ways a login is refused outright: the 403 `permission_error` for its workspace, and, on an added account
+// only, the gateway's 400 with no body (`v2Error.classify`: it turns a request down before reading it).
+const (
+	deniedPhrase  = "Workspace access denied"
+	refusedPhrase = "account request refused (HTTP 400, no body)"
+)
+
+// AccountDenied reports whether an error says the provider refuses the login: no model answers on it until the user,
+// or a fix, changes what it sends.
+func AccountDenied(msg string) bool {
+	return strings.Contains(msg, deniedPhrase) || strings.Contains(msg, refusedPhrase)
+}
 
 // ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, refused
 // workspace (AccountDenied) or withdrawn model ("Upstream request failed: Model is unavailable").
@@ -2104,7 +2104,10 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 	}
 	if denied {
 		// The daemon reads the refusal off Message (noteLimit), so a later line of a long error must reach it.
-		text = "Workspace access denied"
+		text = deniedPhrase
+		if strings.Contains(errMsg, refusedPhrase) {
+			text = refusedPhrase
+		}
 	}
 	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable && !denied
 	hold := DefaultLimitHold
