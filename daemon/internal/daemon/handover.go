@@ -158,7 +158,11 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	case a.Worktree == "" || a.BaseCommit == "":
 		return stay("it has no worktree of its own to hand over from")
 	}
-	if files, head, err := worktreeState(ctx, a.Worktree); err != nil || len(files) > 0 || head != a.BaseCommit {
+	files, head, err := worktreeState(ctx, a.Worktree)
+	if err != nil {
+		return stay("its worktree could not be read")
+	}
+	if len(files) > 0 || head != a.BaseCommit {
 		return stay("its worktree holds work of its own (a re-plan), which an executor would not get")
 	}
 	job := routing.Job{Kind: routing.Build, Level: levelOfTier(tier), NamedOnly: tier == "top"}

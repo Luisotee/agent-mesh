@@ -540,8 +540,9 @@ type MeshServiceClient interface {
 	// Stop an agent's process (its whole process group). A device stops any agent, an agent only its children.
 	StopAgent(context.Context, *connect.Request[v1.StopAgentRequest]) (*connect.Response[v1.StopAgentResponse], error)
 	// Approve an agent's plan: store the answer and move it to its execution tier (or model) by reopening its own
-	// conversation without the planning deny list. Only its parent or a device, and only when its newest report
-	// since its last task or answer is a plan.
+	// conversation without the planning deny list. Naming no kind or model, the build ranking picks the CLI, and
+	// another CLI than the planner's takes the plan as `kind` does. Only its parent or a device, and only when its
+	// newest report since its last task or answer is a plan.
 	ApproveAgent(context.Context, *connect.Request[v1.ApproveAgentRequest]) (*connect.Response[v1.ApproveAgentResponse], error)
 	// Move an agent to another tier, model or effort, or to the next model of its chain (a quota), by reopening
 	// its own conversation. A move asked for mid-turn runs at its next IDLE.
@@ -3408,8 +3409,9 @@ type MeshServiceHandler interface {
 	// Stop an agent's process (its whole process group). A device stops any agent, an agent only its children.
 	StopAgent(context.Context, *connect.Request[v1.StopAgentRequest]) (*connect.Response[v1.StopAgentResponse], error)
 	// Approve an agent's plan: store the answer and move it to its execution tier (or model) by reopening its own
-	// conversation without the planning deny list. Only its parent or a device, and only when its newest report
-	// since its last task or answer is a plan.
+	// conversation without the planning deny list. Naming no kind or model, the build ranking picks the CLI, and
+	// another CLI than the planner's takes the plan as `kind` does. Only its parent or a device, and only when its
+	// newest report since its last task or answer is a plan.
 	ApproveAgent(context.Context, *connect.Request[v1.ApproveAgentRequest]) (*connect.Response[v1.ApproveAgentResponse], error)
 	// Move an agent to another tier, model or effort, or to the next model of its chain (a quota), by reopening
 	// its own conversation. A move asked for mid-turn runs at its next IDLE.

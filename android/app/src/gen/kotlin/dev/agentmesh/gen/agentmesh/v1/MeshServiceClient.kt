@@ -114,8 +114,9 @@ public class MeshServiceClient(
 
   /**
    *  Approve an agent's plan: store the answer and move it to its execution tier (or model) by reopening its own
-   *  conversation without the planning deny list. Only its parent or a device, and only when its newest report
-   *  since its last task or answer is a plan.
+   *  conversation without the planning deny list. Naming no kind or model, the build ranking picks the CLI, and
+   *  another CLI than the planner's takes the plan as `kind` does. Only its parent or a device, and only when its
+   *  newest report since its last task or answer is a plan.
    */
   override suspend fun approveAgent(request: ApproveAgentRequest, headers: Headers): ResponseMessage<ApproveAgentResponse> = client.unary(
     request,
