@@ -155,13 +155,17 @@ func expandLocalRoutes(cat map[string]settings.CatalogModel) map[string]settings
 			continue
 		}
 		delete(m.Routes, settings.LocalRoute)
-		if id := strings.TrimPrefix(strings.TrimSpace(rt.ID), settings.LocalPrefix); id != "" {
-			for _, cli := range localKinds {
-				if _, set := m.Routes[cli]; !set {
-					r := rt
-					r.ID = settings.LocalPrefix + id
-					m.Routes[cli] = r
-				}
+		// A blank id still makes its routes, with no id, so the pick reports "names no model id" rather than the
+		// model vanishing without a word.
+		id := strings.TrimPrefix(strings.TrimSpace(rt.ID), settings.LocalPrefix)
+		if id != "" {
+			id = settings.LocalPrefix + id
+		}
+		for _, cli := range localKinds {
+			if _, set := m.Routes[cli]; !set {
+				r := rt
+				r.ID = id
+				m.Routes[cli] = r
 			}
 		}
 		cat[key] = m
