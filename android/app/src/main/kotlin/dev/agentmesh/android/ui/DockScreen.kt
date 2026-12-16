@@ -174,6 +174,8 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // The vendor's mark before the model, as the desktop's card draws it (a local engine's model shows the local mark).
+                VendorIcon(a.kind, a.model, size = 12.dp)
                 if (a.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${a.atis})", size = 12.dp)
                 Text(
                     listOfNotNull(modelLine(a), repoName(a.repo).ifEmpty { null }?.takeIf { t.leadRepo != null && !sameRepo(a.repo, t.leadRepo) }, a.hostName.ifEmpty { null }?.let { "on $it" }, t.hostName.ifEmpty { null }).joinToString(" \u00B7 "),

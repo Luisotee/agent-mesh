@@ -386,4 +386,36 @@ public interface HelloResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.CliInfo cli_info = 17 [json_name = "cliInfo"];</code>
    */
   int getCliInfoCount();
+
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalEngine> 
+      getLocalEnginesList();
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.LocalEngine getLocalEngines(int index);
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  int getLocalEnginesCount();
 }

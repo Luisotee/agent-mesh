@@ -758,7 +758,7 @@ func switchTargetKind(a *v1.Agent, m *v1.SwitchAgentRequest) (string, bool, erro
 		}
 		return m.Kind, m.Kind != a.Kind, nil
 	}
-	if m.Model != "" && a.Kind != opencode.Kind && (strings.HasPrefix(m.Model, "opencode/") || strings.HasPrefix(m.Model, settings.LocalProviderPrefix)) {
+	if m.Model != "" && a.Kind != opencode.Kind && (strings.HasPrefix(m.Model, "opencode/") || isLocalModel(m.Model) && !slices.Contains(localKinds, a.Kind)) {
 		return opencode.Kind, true, nil
 	}
 	if strings.HasPrefix(m.Model, "opencode-go/") && a.Kind != opencode.Kind && a.Kind != "claude" {

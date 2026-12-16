@@ -25,7 +25,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
-	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -378,14 +377,16 @@ func (d *Daemon) askKindFor(ctx context.Context, r store.Reader, kind, model str
 }
 
 // askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
-// `opencode-go/`). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
+// `opencode-go/`; `local/` names OpenCode first, and also runs on Claude Code and Codex). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
 // is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer. A kind that contradicts the
 // model's prefix (`--kind claude --model opencode/…`) is refused too; `claude` with an `opencode-go/` model is Claude on Go.
 func askKind(kind, model string) (string, error) {
-	// `local-` is a host's own model (`models.pins` `local`), reached through OpenCode alone.
-	ocOnly := strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, settings.LocalProviderPrefix)
-	named := ocOnly || strings.HasPrefix(model, "opencode-go/")
+	ocOnly := strings.HasPrefix(model, "opencode/")
+	named := ocOnly || strings.HasPrefix(model, "opencode-go/") || isLocalModel(model)
 	if kind != "" {
+		if isLocalModel(model) && !slices.Contains(localKinds, kind) {
+			return "", invalid("--model %q is a local model and --kind %q can't reach a local engine: use --kind %s, or leave --kind out", model, kind, strings.Join(localKinds, ", "))
+		}
 		// `opencode-go/` is also Claude on Go's model id (Claude Code through Go's gateway): only `opencode/` (Zen, the
 		// free models) belongs to OpenCode alone.
 		if ocOnly && kind != opencode.Kind || strings.HasPrefix(model, "opencode-go/") && kind != opencode.Kind && kind != "claude" {
@@ -399,7 +400,7 @@ func askKind(kind, model string) (string, error) {
 	if named {
 		return opencode.Kind, nil
 	}
-	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/`, `opencode-go/` or `local-` model id names OpenCode)", model)
+	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/`, `opencode-go/` or `local/` model id names OpenCode)", model)
 }
 
 // askAgent gives an existing agent of this run a read-only task: a question, or (with review) a review of a

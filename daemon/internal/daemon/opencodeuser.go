@@ -1,0 +1,300 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"github.com/tailscale/hujson"
+)
+
+// The user's own OpenCode sees the host's local models too (`local.user_config`, on by default): the daemon writes a
+// `local` provider (`provider.local`, and `provider.local-<name>` for a second engine) into the user's global
+// OpenCode config, the WSL one and, under WSL, the Windows one, so `local/<id>` means the same model there as in the
+// mesh. Only those keys change: the file is edited as HuJSON (its comments and the rest kept), a copy of it is left
+// as `<file>.bak-agent-mesh` before the first edit, and a key is removed only when its `name` carries the daemon's
+// mark (an engine removed or turned off). OpenCode 2 reads the V1 `provider` shape unchanged.
+
+// userOpenCodeMark ends the name of every provider the daemon writes, so it never removes one of the user's.
+const userOpenCodeMark = " (agent-mesh)"
+
+// syncUserOpenCode brings the user's OpenCode configs in line with the engines, when what they should hold changed
+// since the last write.
+func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
+	on := true
+	if v, err := d.Setting(r, "local.user_config"); err == nil {
+		if b, ok := v.(bool); ok {
+			on = b
+		}
+	}
+	if !on {
+		return
+	}
+	want := d.userOpenCodeProviders()
+	sig, _ := json.Marshal(want)
+	lr := &d.rt.local
+	lr.mu.Lock()
+	same := lr.userConfigSig == string(sig)
+	lr.mu.Unlock()
+	if same {
+		return
+	}
+	ok := true
+	for _, path := range userOpenCodeConfigs(ctx) {
+		kept, err := patchUserOpenCode(path, want)
+		if err != nil {
+			ok = false
+			d.log.Warn("writing the local models into the user's OpenCode config", "file", path, "err", err)
+		}
+		for _, k := range kept {
+			d.log.Warn("not replacing a provider the user wrote in their OpenCode config", "file", path, "provider", k)
+		}
+	}
+	if ok {
+		lr.mu.Lock()
+		lr.userConfigSig = string(sig)
+		lr.mu.Unlock()
+	}
+}
+
+// userOpenCodeProviders is the providers the user's config should hold: one per engine not turned off, `local` for
+// the first by name and `local-<name>` for the others, each with the models it serves.
+func (d *Daemon) userOpenCodeProviders() map[string]any {
+	out := map[string]any{}
+	first := true
+	views := d.localViews()
+	// `provider.local` is a loopback engine when there is one: the user's own sessions on it stay on this machine.
+	sort.SliceStable(views, func(i, j int) bool { return views[i].spec.OnHost() && !views[j].spec.OnHost() })
+	for _, v := range views {
+		if v.off || len(v.models) == 0 {
+			continue
+		}
+		key, name := "local", "Local"
+		if !first {
+			key, name = "local-"+v.name, "Local "+v.name
+		}
+		first = false
+		models := map[string]any{}
+		for id, m := range v.models {
+			input := []string{"text"}
+			if m.Images {
+				input = append(input, "image")
+			}
+			mdl := map[string]any{"name": id + " (local)", "modalities": map[string]any{"input": input, "output": []string{"text"}},
+				"cost": map[string]any{"input": 0, "output": 0}}
+			limit := map[string]any{}
+			if m.Context > 0 {
+				limit["context"] = m.Context
+			}
+			if m.Output > 0 {
+				limit["output"] = m.Output
+			}
+			if len(limit) > 0 {
+				mdl["limit"] = limit
+			}
+			if len(m.Efforts) > 0 {
+				vs := map[string]any{}
+				for _, e := range m.Efforts {
+					vs[e] = map[string]any{"reasoningEffort": e}
+				}
+				mdl["variants"] = vs
+			}
+			models[id] = mdl
+		}
+		out[key] = map[string]any{"name": name + userOpenCodeMark, "npm": "@ai-sdk/openai-compatible",
+			"options": map[string]any{"baseURL": v.spec.URL, "apiKey": "local"}, "models": models}
+	}
+	return out
+}
+
+// userOpenCodeConfigs is the user's global OpenCode config files: the native one (`opencode.jsonc` when it exists,
+// else `opencode.json`) and, by OS, any other the user's OpenCode reads (userOpenCodeOther).
+func userOpenCodeConfigs(ctx context.Context) []string {
+	var out []string
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, ".config")
+		}
+	}
+	if dir != "" {
+		out = append(out, openCodeConfigIn(filepath.Join(dir, "opencode")))
+	}
+	return append(out, userOpenCodeOther(ctx)...)
+}
+
+func openCodeConfigIn(dir string) string {
+	if p := filepath.Join(dir, "opencode.jsonc"); fileExists(p) {
+		return p
+	}
+	return filepath.Join(dir, "opencode.json")
+}
+
+// patchUserOpenCode sets want's providers in the config at path and removes the daemon's others, keeping the rest of
+// the file. A provider of the same key the user wrote (its name lacks userOpenCodeMark) is left alone and returned.
+// A file with nothing to change is not written; a missing one is created only when there is a provider.
+func patchUserOpenCode(path string, want map[string]any) (kept []string, err error) {
+	raw, err := os.ReadFile(path) //nolint:gosec // G304: the user's own OpenCode config path
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	missing := err != nil
+	if missing {
+		if len(want) == 0 {
+			return nil, nil
+		}
+		raw = []byte("{\n  \"$schema\": \"https://opencode.ai/config.json\"\n}\n")
+	}
+	v, err := hujson.Parse(raw)
+	if err != nil {
+		return kept, err
+	}
+	std := v.Clone()
+	std.Standardize()
+	var cur struct {
+		Provider map[string]json.RawMessage `json:"provider"`
+	}
+	if err := json.Unmarshal(std.Pack(), &cur); err != nil {
+		return kept, err
+	}
+	type op struct {
+		Op    string `json:"op"`
+		Path  string `json:"path"`
+		Value any    `json:"value,omitempty"`
+	}
+	var ops []op
+	if cur.Provider == nil && len(want) > 0 {
+		ops = append(ops, op{Op: "add", Path: "/provider", Value: map[string]any{}})
+	}
+	keys := make([]string, 0, len(want))
+	for k := range want {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	ours := func(raw json.RawMessage) bool {
+		var p struct {
+			Name string `json:"name"`
+		}
+		return json.Unmarshal(raw, &p) == nil && strings.HasSuffix(p.Name, userOpenCodeMark)
+	}
+	adding := map[string]any{}
+	for _, k := range keys {
+		b, _ := json.Marshal(want[k])
+		var oldV, newV any
+		old, exists := cur.Provider[k]
+		if exists && !ours(old) {
+			kept = append(kept, k)
+			continue
+		}
+		if exists && json.Unmarshal(old, &oldV) == nil && json.Unmarshal(b, &newV) == nil && jsonEqual(oldV, newV) {
+			continue
+		}
+		adding[k] = want[k]
+		ops = append(ops, op{Op: "add", Path: "/provider/" + k, Value: want[k]})
+	}
+	for k, old := range cur.Provider {
+		if _, keep := want[k]; keep || (k != "local" && !strings.HasPrefix(k, "local-")) {
+			continue
+		}
+		if ours(old) {
+			ops = append(ops, op{Op: "remove", Path: "/provider/" + k})
+		}
+	}
+	if len(ops) == 0 {
+		return kept, nil
+	}
+	patch, err := json.Marshal(ops)
+	if err != nil {
+		return kept, err
+	}
+	if err := v.Patch(patch); err != nil {
+		return kept, err
+	}
+	indentAdded(&v, adding, cur.Provider == nil)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return kept, err
+	}
+	mode := fs.FileMode(0o600)
+	if !missing {
+		if st, err := os.Stat(path); err == nil {
+			mode = st.Mode().Perm()
+		}
+		if bak := path + ".bak-agent-mesh"; !fileExists(bak) {
+			if err := os.WriteFile(bak, raw, mode); err != nil {
+				return kept, err
+			}
+		}
+	}
+	tmp := path + ".agent-mesh.tmp"
+	if err := os.WriteFile(tmp, v.Pack(), mode); err != nil {
+		return kept, err
+	}
+	return kept, os.Rename(tmp, path)
+}
+
+// indentAdded lays out what the patch added (it inserts each value on one line) the way the file is indented: the
+// `provider` object when it was new, and each of keys under it, at the indent of the file's first member (two
+// spaces when it has none). The rest of the file is left byte for byte. A value already laid out over
+// several lines (left as it was by the patch) is not touched.
+func indentAdded(v *hujson.Value, want map[string]any, newProvider bool) {
+	top, ok := v.Value.(*hujson.Object)
+	if !ok {
+		return
+	}
+	unit := "  "
+	if len(top.Members) > 0 {
+		if b := string(top.Members[0].Name.BeforeExtra); strings.Contains(b, "\n") {
+			if u := b[strings.LastIndex(b, "\n")+1:]; u != "" && strings.Trim(u, " \t") == "" {
+				unit = u
+			}
+		}
+	}
+	prov := objectMember(top, "provider")
+	if prov == nil {
+		return
+	}
+	pobj, ok := prov.Value.Value.(*hujson.Object)
+	if !ok {
+		return
+	}
+	if newProvider {
+		prov.Name.BeforeExtra, prov.Value.BeforeExtra = hujson.Extra("\n"+unit), hujson.Extra(" ")
+		pobj.AfterExtra = hujson.Extra("\n" + unit)
+	}
+	for k, w := range want {
+		m := objectMember(pobj, k)
+		if m == nil || strings.Contains(string(m.Value.Pack()), "\n") {
+			continue // laid out already: the patch left it as it was
+		}
+		b, err := json.MarshalIndent(w, unit+unit, unit)
+		if err != nil {
+			continue
+		}
+		nv, err := hujson.Parse(b)
+		if err != nil {
+			continue
+		}
+		if !strings.Contains(string(m.Name.BeforeExtra), "\n") {
+			m.Name.BeforeExtra = hujson.Extra("\n" + unit + unit)
+		}
+		m.Value.Value = nv.Value
+		m.Value.BeforeExtra = hujson.Extra(" ")
+	}
+	v.UpdateOffsets()
+}
+
+// objectMember is the member of o named name, or nil.
+func objectMember(o *hujson.Object, name string) *hujson.ObjectMember {
+	for i := range o.Members {
+		if lit, ok := o.Members[i].Name.Value.(hujson.Literal); ok && lit.String() == name {
+			return &o.Members[i]
+		}
+	}
+	return nil
+}

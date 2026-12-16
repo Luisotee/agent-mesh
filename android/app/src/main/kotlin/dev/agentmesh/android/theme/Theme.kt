@@ -44,7 +44,7 @@ data class TerminalColors(val background: Color, val foreground: Color, val curs
 data class VendorColors(
     val claude: Color, val gemini: Color, val openai: Color, val copilot: Color, val cursor: Color, val opencode: Color, val deepseek: Color,
     val moonshot: Color, val zai: Color, val qwen: Color, val minimax: Color, val xiaomi: Color, val xai: Color,
-    val tencent: Color, val meituan: Color, val nvidia: Color, val stepfun: Color,
+    val tencent: Color, val meituan: Color, val nvidia: Color, val stepfun: Color, val local: Color,
 )
 
 /** How many identity hues a theme has (`hue-1`…`hue-8`): a project's colour is one of them (`derive/Hue.kt`). */
@@ -147,7 +147,7 @@ object Themes {
             tok("vendor-moonshot", "foreground"), tok("vendor-zai", "foreground"), tok("vendor-qwen", "primary"),
             tok("vendor-minimax", "primary"), tok("vendor-xiaomi", "primary"), tok("vendor-xai", "foreground"),
             tok("vendor-tencent", "primary"), tok("vendor-meituan", "primary"), tok("vendor-nvidia", "primary"),
-            tok("vendor-stepfun", "primary"),
+            tok("vendor-stepfun", "primary"), tok("vendor-local", "primary"),
         )
         return MeshTheme(spec.name, spec.dark, scheme, states, terminal, hues, vendors, tok("glow", "state-needs", "primary"))
     }

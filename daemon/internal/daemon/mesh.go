@@ -74,7 +74,7 @@ func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 		if err != nil || a == nil {
 			return actor.Id
 		}
-		if d.freeModel(a.Kind, a.Model) {
+		if d.freeAgent(a) {
 			mode, read := d.trainingModeRead(r)
 			if !read || mode != "accept_all" || d.recordingRun(r, a.RunId) || d.guestBarred(r, a) {
 				return actor.Id
@@ -106,7 +106,7 @@ func (d *Daemon) trustedAgentRow(ctx context.Context, actor *v1.Actor) (*v1.Agen
 	if a.Bridge || d.guestBarred(r, a) || d.recordingRun(r, a.RunId) {
 		return nil, false
 	}
-	if !d.freeModel(a.Kind, a.Model) {
+	if !d.freeAgent(a) {
 		return a, true
 	}
 	mode, read := d.trainingModeRead(r)
@@ -285,6 +285,7 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		DaemonId: d.daemonID, InstanceId: d.instanceID, StartedAt: tsOf(d.startedAt),
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
 		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(), CliInfo: d.cliInfo(),
+		LocalEngines: d.localEnginesInfo(ctx),
 	}
 	if d.vapid != nil {
 		out.VapidPublicKey = d.vapid.PublicKey()

@@ -280,7 +280,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "schedules"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "schedules", "local_engines"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {
@@ -398,8 +398,9 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d.importPolicyAtStart(context.Background())
-	// The local models' servers, before any call or resume reads them (localmodels.go).
-	d.catalog(d.store.Read(context.Background()))
+	// The local engines, before any call or resume reads them (localengines.go), the old form moved to them first.
+	d.migrateLocalPins(context.Background())
+	d.syncLocal(d.store.Read(context.Background()))
 	d.syncRulesBlocks(context.Background()) // removes an older install's private-files block from the user's rules files
 	ok = true
 	return d, nil

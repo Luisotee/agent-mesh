@@ -120,7 +120,7 @@ func (d *Daemon) sshSocketHolder(r store.Reader, a *v1.Agent) bool {
 	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
 		return false
 	}
-	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) {
+	if d.freeAgent(a) {
 		return false
 	}
 	if d.recordingRun(r, a.RunId) {
@@ -663,5 +663,5 @@ func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 	if err != nil || me == nil {
 		return false
 	}
-	return !((me.Kind == opencode.Kind || goModel(me.Kind, me.Model)) && !d.modelIsPaid(me.Model) && !d.trainingAcceptAll(r))
+	return !(d.freeAgent(me) && !d.trainingAcceptAll(r))
 }

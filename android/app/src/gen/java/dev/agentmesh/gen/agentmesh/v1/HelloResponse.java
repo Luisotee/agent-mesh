@@ -27,6 +27,7 @@ public  final class HelloResponse extends
     vapidPublicKey_ = "";
     relayClientToken_ = "";
     cliInfo_ = emptyProtobufList();
+    localEngines_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -1349,6 +1350,166 @@ public  final class HelloResponse extends
   private void removeCliInfo(int index) {
     ensureCliInfoIsMutable();
     cliInfo_.remove(index);
+  }
+
+  public static final int LOCAL_ENGINES_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.LocalEngine> localEngines_;
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalEngine> getLocalEnginesList() {
+    return localEngines_;
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.LocalEngineOrBuilder> 
+      getLocalEnginesOrBuilderList() {
+    return localEngines_;
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  @java.lang.Override
+  public int getLocalEnginesCount() {
+    return localEngines_.size();
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LocalEngine getLocalEngines(int index) {
+    return localEngines_.get(index);
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.LocalEngineOrBuilder getLocalEnginesOrBuilder(
+      int index) {
+    return localEngines_.get(index);
+  }
+  private void ensureLocalEnginesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.LocalEngine> tmp = localEngines_;
+    if (!tmp.isModifiable()) {
+      localEngines_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void setLocalEngines(
+      int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLocalEnginesIsMutable();
+    localEngines_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void addLocalEngines(dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLocalEnginesIsMutable();
+    localEngines_.add(value);
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void addLocalEngines(
+      int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLocalEnginesIsMutable();
+    localEngines_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void addAllLocalEngines(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.LocalEngine> values) {
+    ensureLocalEnginesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, localEngines_);
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void clearLocalEngines() {
+    localEngines_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+   * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+   * can't run one now. Present only from a daemon with the `local_engines` capability.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+   */
+  private void removeLocalEngines(int index) {
+    ensureLocalEnginesIsMutable();
+    localEngines_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -2811,6 +2972,180 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalEngine> getLocalEnginesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getLocalEnginesList());
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    @java.lang.Override
+    public int getLocalEnginesCount() {
+      return instance.getLocalEnginesCount();
+    }/**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LocalEngine getLocalEngines(int index) {
+      return instance.getLocalEngines(index);
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder setLocalEngines(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+      copyOnWrite();
+      instance.setLocalEngines(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder setLocalEngines(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLocalEngines(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder addLocalEngines(dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+      copyOnWrite();
+      instance.addLocalEngines(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder addLocalEngines(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine value) {
+      copyOnWrite();
+      instance.addLocalEngines(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder addLocalEngines(
+        dev.agentmesh.gen.agentmesh.v1.LocalEngine.Builder builderForValue) {
+      copyOnWrite();
+      instance.addLocalEngines(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder addLocalEngines(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalEngine.Builder builderForValue) {
+      copyOnWrite();
+      instance.addLocalEngines(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder addAllLocalEngines(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.LocalEngine> values) {
+      copyOnWrite();
+      instance.addAllLocalEngines(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder clearLocalEngines() {
+      copyOnWrite();
+      instance.clearLocalEngines();
+      return this;
+    }
+    /**
+     * <pre>
+     * The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+     * (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+     * can't run one now. Present only from a daemon with the `local_engines` capability.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalEngine local_engines = 18 [json_name = "localEngines"];</code>
+     */
+    public Builder removeLocalEngines(int index) {
+      copyOnWrite();
+      instance.removeLocalEngines(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -2846,12 +3181,14 @@ public  final class HelloResponse extends
             "relayClientToken_",
             "cliInfo_",
             dev.agentmesh.gen.agentmesh.v1.CliInfo.class,
+            "localEngines_",
+            dev.agentmesh.gen.agentmesh.v1.LocalEngine.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0004\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0005\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
               "\u0002\t\u021a\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u001b";
+              "\u0208\u0011\u001b\u0012\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

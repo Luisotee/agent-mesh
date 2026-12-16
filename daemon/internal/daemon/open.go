@@ -175,8 +175,15 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if a.Kind == opencode.Kind && a.Account != "" {
 		launchEnv["AGENT_MESH_SHARE"] = d.rt.cfg.Share
 	}
-	for k, v := range d.localLaunchEnv(a.Kind, model) { // a local model's server, for the adapter alone
-		launchEnv[k] = v
+	launchModel := model
+	if isLocalModel(model) { // a local model's engine: started if it sleeps, and the CLI launched on its served id
+		if err := d.wakeLocal(ctx, a, model); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
+		}
+		launchModel = localBareModel(a.Kind, model)
+	}
+	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, launchEnv, 0, false); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId:         a.Id,
@@ -185,7 +192,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		Role:            a.Role,
 		Cwd:             a.Worktree,
 		Repo:            a.Repo,
-		Model:           model,
+		Model:           launchModel,
 		Effort:          effort,
 		Binary:          d.rt.cfg.Binaries[a.Kind],
 		Env:             launchEnv,

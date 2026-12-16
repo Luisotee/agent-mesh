@@ -35,9 +35,7 @@ var catalogKindJobs = map[routing.Kind]string{
 // host's `models.pins`, cell by cell and route by route, so a feed update never wipes a pin and a pin
 // may add a model the catalog lacks.
 func (d *Daemon) catalog(r store.Reader) map[string]settings.CatalogModel {
-	out := d.mergedCatalog(r)
-	d.setLocalSpecs(localSpecsOf(out)) // the local models follow every read of the pins (localmodels.go)
-	return out
+	return d.mergedCatalog(r)
 }
 
 func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel {
@@ -77,15 +75,15 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 	}
 	v, err := d.Setting(r, "models.pins")
 	if err != nil || v == nil {
-		return out
+		return expandLocalRoutes(out)
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
-		return out
+		return expandLocalRoutes(out)
 	}
 	var pins map[string]settings.CatalogModel
 	if err := json.Unmarshal(b, &pins); err != nil {
-		return out
+		return expandLocalRoutes(out)
 	}
 	for key, pin := range pins {
 		m := out[key]
@@ -97,11 +95,6 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 		}
 		if pin.Note != "" {
 			m.Note = pin.Note
-		}
-		if pin.Local != nil {
-			local := *pin.Local
-			local.Efforts = append([]string(nil), pin.Local.Efforts...)
-			m.Local = &local
 		}
 		if m.Fit == nil && len(pin.Fit) > 0 {
 			m.Fit = map[string]settings.CatalogCell{}
@@ -148,7 +141,36 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 		}
 		out[key] = m
 	}
-	return out
+	return expandLocalRoutes(out)
+}
+
+// expandLocalRoutes turns each model's `routes.local` (the id a local engine serves it by) into a route on every
+// CLI that can reach a local engine, as `local/<id>` (a route the catalog or a pin set on that CLI wins), and drops
+// the `local` key, so every reader of Routes sees only real CLIs. A host with no engine keeps the routes: a pick
+// skips them with the reason (localUnavailable).
+func expandLocalRoutes(cat map[string]settings.CatalogModel) map[string]settings.CatalogModel {
+	for key, m := range cat {
+		rt, ok := m.Routes[settings.LocalRoute]
+		if !ok {
+			continue
+		}
+		delete(m.Routes, settings.LocalRoute)
+		// A blank id still makes its routes, with no id, so the pick reports "names no model id" rather than the
+		// model vanishing without a word.
+		id := strings.TrimPrefix(strings.TrimSpace(rt.ID), settings.LocalPrefix)
+		if id != "" {
+			id = settings.LocalPrefix + id
+		}
+		for _, cli := range localKinds {
+			if _, set := m.Routes[cli]; !set {
+				r := rt
+				r.ID = id
+				m.Routes[cli] = r
+			}
+		}
+		cat[key] = m
+	}
+	return cat
 }
 
 // poolWindow is one quota window reading a pool state is worked out from.
@@ -348,6 +370,11 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			clis = append(clis, cli)
 		}
 		sort.Strings(clis)
+		// A local model runs best on OpenCode (its own provider, nothing to translate): its route goes first, so it
+		// wins a tie with the same model on Claude Code or Codex.
+		sort.SliceStable(clis, func(i, j int) bool {
+			return clis[i] == opencode.Kind && isLocalModel(m.Routes[clis[i]].ID) && clis[j] != opencode.Kind
+		})
 		for _, cli := range clis {
 			rt := m.Routes[cli]
 			id := rt.ID
@@ -361,7 +388,8 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s (%s) skipped: the catalog route names no model id", key, cli))
 				continue
 			}
-			if reason := d.cliSkipReason(cli); reason != "" {
+			if reason := d.cliSkipReason(cli); reason != "" && (reason != cliLoggedOutReason || !d.isLocal(cli, id)) {
+				// A local model needs no login: the engine takes no key.
 				note(fmt.Sprintf("%s skipped: %s is %s", name, cli, reason))
 				continue
 			}
@@ -377,7 +405,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
 				continue
 			}
-			if d.freeOffFor(r, cli, repo) != "" && !d.localPrivate(cli, id) { // a model on this machine keeps the code on it
+			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.
+			freeOff := d.freeOffFor(r, cli, repo) != "" || (d.lanLocal(id) && d.freeModelsOff(r, repo) != "")
+			if freeOff && !d.localPrivate(cli, id) {
 				switch {
 				case d.planFree(cli, id):
 					note(fmt.Sprintf("%s skipped: a free model, and this repo keeps its code from free models", name))
@@ -601,6 +631,13 @@ func (d *Daemon) kindForModel(ctx context.Context, r store.Reader, model string)
 	}
 	if len(clis) == 1 {
 		return clis[0], nil
+	}
+	if isLocalModel(model) { // every CLI that reaches an engine lists it: OpenCode first, as a pick prefers
+		for _, k := range localKinds {
+			if seen[k] {
+				return k, nil
+			}
+		}
 	}
 	sort.Strings(clis)
 	if len(clis) > 1 {

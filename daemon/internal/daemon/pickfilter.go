@@ -148,7 +148,7 @@ func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 		}
 	}
 	if d.rt != nil {
-		if spec, ok := d.localSpec(model); ok {
+		if spec, _, ok := d.localSpec(model); ok {
 			// A model the host serves itself keeps nothing and sends nothing out (its server is loopback or
 			// private, settings.checkLocal): what the facts don't say is known from that.
 			f.known = true

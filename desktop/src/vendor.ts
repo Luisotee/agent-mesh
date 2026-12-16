@@ -20,6 +20,7 @@ export type Vendor =
   | 'meituan'
   | 'nvidia'
   | 'stepfun'
+  | 'local'
   | 'other'
 
 const KIND: Record<string, Vendor> = { claude: 'claude', agy: 'gemini', opencode: 'opencode', copilot: 'copilot', codex: 'openai', cursor: 'cursor' }
@@ -33,6 +34,8 @@ export const vendorOfKind = (kind: string): Vendor => KIND[kind.trim().toLowerCa
  * `flash` or `pro` names an effort, not a vendor, so it is never matched.
  */
 const MODEL_PROVIDERS: [RegExp, Vendor][] = [
+  // A local engine's model (`local/qwen4-35b-a3b`) first: it runs on the host, whoever made it.
+  [/^local\//, 'local'],
   // DeepSeek first: its models are named `deepseek-v4-flash` and `-pro`, which other families also use.
   [/deepseek/, 'deepseek'],
   [/(^|[^a-z])(claude|opus|sonnet|haiku|fable)([^a-z]|$)/, 'claude'],
@@ -77,6 +80,7 @@ export const VENDOR_NAME: Record<Vendor, string> = {
   meituan: 'Meituan',
   nvidia: 'NVIDIA',
   stepfun: 'StepFun',
+  local: 'Local engine',
   other: 'Unknown vendor',
 }
 
@@ -84,11 +88,13 @@ export const VENDOR_NAME: Record<Vendor, string> = {
  * The vendor an agent's icon shows: the plan its usage is billed to, which today is its CLI's (`claude` and `agy` bill
  * Anthropic and Google, OpenCode and Copilot their plans). One exception: a Claude agent whose model is another
  * provider's is routed through OpenCode Go (ANTHROPIC_BASE_URL to opencode.ai), so it bills OpenCode; until the daemon
- * reports the pool, a known non-Claude model id is the only sign of it. A model the app does not know keeps the CLI's.
+ * reports the pool, a known non-Claude model id is the only sign of it. A local engine's model (`local/…`) bills nobody:
+ * it shows the local mark on any CLI. A model the app does not know keeps the CLI's.
  */
 export function vendorOf(kind: string, model = ''): Vendor {
   const byKind = vendorOfKind(kind)
   const byModel = vendorOfModel(model)
+  if (byModel === 'local') return 'local'
   if (byKind === 'claude' && byModel !== 'claude' && byModel !== 'other') return 'opencode'
   return byKind
 }

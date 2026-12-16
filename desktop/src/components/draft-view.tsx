@@ -6,6 +6,7 @@ import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
 import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
+import { hostLocalEngines, localChoice, localEntry } from '@/local-engines'
 import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
@@ -161,6 +162,8 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is 
  */
 function DraftPicker({ host, role, accounts, kinds, unavailable, kind, model, effort, account, onKind, onModel, onEffort, onAccount }: { host: HostRuntime; role: Draft['role']; accounts: import('@/gen/agentmesh/v1/types_pb').Account[]; kinds: string[]; unavailable?: Readonly<Record<string, string>>; kind: string; model: string; effort: string; account: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void; onAccount(a: string): void }) {
   const settings = useHostState(host, (s) => s.settings)
+  const daemon = useHostState(host, (s) => s.daemon)
+  const local = useMemo(() => localChoice(hostLocalEngines(daemon)), [daemon])
   const { listed, loading, load } = useModelsRead(host)
   // A lead with nothing named runs on its `leads.chain` pick for the CLI, which the host reports; a plain agent
   // runs on the CLI's own model, which no one can name, and a worker names a tier or a model.
@@ -186,6 +189,7 @@ function DraftPicker({ host, role, accounts, kinds, unavailable, kind, model, ef
     },
     onEffort,
     onAccount,
+    local: localEntry(local, kind, kinds, unavailable),
   })
   const accountNow = accountName(accounts, kind, account)
   return (

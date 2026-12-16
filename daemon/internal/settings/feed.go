@@ -106,15 +106,10 @@ type CatalogModel struct {
 	Fit    map[string]CatalogCell  `json:"fit,omitempty"`
 	Note   string                  `json:"note,omitempty"`
 	Routes map[string]CatalogRoute `json:"routes,omitempty"`
-	// Local marks a model this host serves itself (a llama.cpp or Basalt server on the machine or the LAN): a pin
-	// only, never the signed feed, so no other host sees it.
+	// Local is the old form of a local model (a pin's server, before `local.engines`): read only so the daemon can
+	// move it to `local.engines` and `routes.local`, and refused in a new pin.
 	Local *CatalogLocal `json:"local,omitempty"`
 }
-
-// LocalProviderPrefix starts the OpenCode provider id of every local model's route (`local-<name>/<model>`): a
-// model id alone says it is local where no catalog is at hand (the cost sidebar), and a local route can never
-// borrow a vendor's provider.
-const LocalProviderPrefix = "local-"
 
 // CatalogLocal is how the daemon reaches a local model's OpenAI-compatible server: its base URL, the URL it asks
 // whether the model is loaded, the id the server knows the model by, the model's limits and inputs, the efforts it
@@ -367,8 +362,8 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 			return fmt.Errorf("chains: models[%q] has no routes", key)
 		}
 		for cli, rt := range m.Routes {
-			if !slices.Contains(AgentKinds, cli) {
-				return fmt.Errorf("chains: models[%q].routes names CLI %q: one of %s", key, cli, strings.Join(AgentKinds, ", "))
+			if !slices.Contains(AgentKinds, cli) && cli != LocalRoute {
+				return fmt.Errorf("chains: models[%q].routes names CLI %q: one of %s, or %s", key, cli, strings.Join(AgentKinds, ", "), LocalRoute)
 			}
 			// A pin may patch one route field (say fit_delta) without re-naming the id the feed
 			// route already has, so only a strict catalog (the feed) must name every route's id.

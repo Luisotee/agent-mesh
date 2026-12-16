@@ -222,6 +222,9 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if held, err := d.resetStep(ctx, a); held || err != nil {
 		return err // a root's reset first: no doorbell is typed into a root that is being reset
 	}
+	if d.localWakeStep(ctx, a) {
+		return nil // its local engine is starting: a compaction, the reopen and the doorbell wait for it (deliverLocal rings again)
+	}
 	if held, err := d.compactStep(ctx, a); held || err != nil {
 		return err // a compaction first: the reopen and the doorbell wait for it
 	}

@@ -2692,6 +2692,56 @@ message HelloResponse {
   // instead of hiding it. Present only from a daemon with the `cli_info` capability; `clis` above stays the
   // installed-only list.
   repeated CliInfo cli_info = 17;
+  // The host's local model engines (`local.engines`) and the unconfigured ones it found on this machine
+  // (`local.detect`), by name: a client lists their models in its pickers, greyed with the reason when the engine
+  // can't run one now. Present only from a daemon with the `local_engines` capability.
+  repeated LocalEngine local_engines = 18;
+}
+
+// The state of a local model engine on this host.
+enum LocalEngineState {
+  LOCAL_ENGINE_STATE_UNSPECIFIED = 0;
+  // It answers and its model is loaded.
+  LOCAL_ENGINE_STATE_UP = 1;
+  // The daemon is starting it (its `start` command ran) and waits for its model to load.
+  LOCAL_ENGINE_STATE_STARTING = 2;
+  // Not running, and the daemon starts it when work needs it (its `start` command).
+  LOCAL_ENGINE_STATE_ASLEEP = 3;
+  // Not answering, and the daemon can't start it (no `start` command, or the last start failed): `reason` says why.
+  LOCAL_ENGINE_STATE_DOWN = 4;
+  // Turned off by the user (`local.off`): never started, its models skipped.
+  LOCAL_ENGINE_STATE_STOPPED = 5;
+  // Found on this machine but not in `local.engines`: never routed until the user adds it.
+  LOCAL_ENGINE_STATE_FOUND = 6;
+}
+
+// One model a local engine serves.
+message LocalEngineModel {
+  // The id the engine serves it by; agents run it as `local/<id>`.
+  string id = 1;
+  // Its context window in tokens; 0 when unknown.
+  int64 context = 2;
+  // Whether it reads images.
+  bool images = 3;
+}
+
+// A local model engine on this host (`local.engines`), or one found and not yet added.
+message LocalEngine {
+  // The name in `local.engines` (for a found one, the name it would be added under).
+  string name = 1;
+  // Its OpenAI-compatible base URL.
+  string url = 2;
+  LocalEngineState state = 3;
+  // Why it is down, or what it is doing; empty when there is nothing to say.
+  string reason = 4;
+  repeated LocalEngineModel models = 5;
+  // How many agents run on it now, and how many may at once.
+  int32 busy = 6;
+  int32 slots = 7;
+  // Whether it has a `stop` command (the apps' switch can stop it, not only keep it from starting).
+  bool can_stop = 8;
+  // Whether it has a `start` command (the daemon starts it on demand).
+  bool can_start = 9;
 }
 
 message UpdateDaemonRequest {

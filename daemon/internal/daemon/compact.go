@@ -526,6 +526,16 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
 		}
 	}
+	if isLocalModel(model) {
+		// The target's engine may sleep (a compaction onto another local model than the agent's): start it and wait.
+		if err := d.wakeLocal(ctx, a, model); err != nil {
+			return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
+		}
+	}
+	// A local model's engine, as a launch picks it (OpenCode's adapter turns it into the turn's only inline config).
+	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, env, 0, true); err != nil {
+		return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
+	}
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return false, d.endCompaction(ctx, a, pc, "planning its lean session failed: "+err.Error(), usage.Tokens, 0)

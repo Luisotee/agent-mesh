@@ -146,6 +146,7 @@ func (a *Adapter) PlanCompact(ctx context.Context, req *connect.Request[adapterv
 	for k, v := range m.Env {
 		env[k] = v
 	}
+	local := takeLocalModel(env, m.Model)
 	for k := range env {
 		if strings.HasPrefix(k, "AGENT_MESH_") && k != client.NoGuidanceEnv && k != client.NoDeviceEnv {
 			delete(env, k) // keep only the no-guidance and no-device guards: this turn is not an agent session
@@ -153,6 +154,17 @@ func (a *Adapter) PlanCompact(ctx context.Context, req *connect.Request[adapterv
 	}
 	env["OPENCODE_PERMISSION"] = compactDenyAll
 	delete(env, "OPENCODE_CONFIG_CONTENT") // the deny above must not be widened by a config carried in the environment
+	if local != nil {
+		// A local model's engine is the one the daemon picked (a trusted conversation stays on a loopback one), not
+		// whatever `provider.local` the user's own config names: a config of the provider alone, no permission.
+		cfg := map[string]any{}
+		addLocalProvider(cfg, m.Model, local, false)
+		b, err := json.Marshal(cfg)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		env["OPENCODE_CONFIG_CONTENT"] = string(b)
+	}
 	env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
 	env["OPENCODE_CONFIG_PROJECT_DISABLE"] = "1"
 	env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"

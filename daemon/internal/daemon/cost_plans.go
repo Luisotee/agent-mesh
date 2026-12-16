@@ -10,7 +10,6 @@ import (
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -60,6 +59,9 @@ type planRoleKey struct{ plan, role string }
 // costPlanOf is the subscription a call was spent on. cli is the call's CLI ("" for Claude), goBare the bare ids of the
 // Go models the run ran.
 func costPlanOf(cli, model string, goBare map[string]bool) string {
+	if isLocalModel(model) {
+		return planLocal // any CLI: the host's own engine bills nothing
+	}
 	switch cli {
 	case "agy":
 		return planAgy
@@ -69,8 +71,6 @@ func costPlanOf(cli, model string, goBare map[string]bool) string {
 		switch {
 		case strings.HasPrefix(model, opencodeGoPrefix):
 			return planOpenCodeGo
-		case strings.HasPrefix(model, settings.LocalProviderPrefix):
-			return planLocal
 		case strings.HasPrefix(model, "opencode/") || strings.HasSuffix(model, "-free"):
 			return planOpenCodeFree
 		}

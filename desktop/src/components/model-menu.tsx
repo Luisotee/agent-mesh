@@ -5,6 +5,7 @@ import type { MenuEntry } from '@/components/ui/menu'
 import { cliName } from '@/cli'
 import type { Account } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
+import { isLocalModel, type LocalChoice } from '@/local-engines'
 import { EFFORTS, currentModel, effortLabel, familiesOf, modelLabel, providersOf } from '@/models'
 import { VENDOR_NAME, modelVendor, vendorOfModel, type Vendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
@@ -67,6 +68,12 @@ export type ModelMenuInput = {
   onAccount?(account: string): void
   /** "Other model…", for a model id the lists don't have. */
   onOther?(): void
+  /**
+   * The host's local engines (`localChoice`) and the CLI a pick of one of their models goes to: a "Local" entry after
+   * the CLIs, greyed with the reason when no engine can serve. Their models leave the CLIs' own lists, so each is
+   * offered once.
+   */
+  local?: LocalChoice & { kind: string }
 }
 
 const LOADING = { loading: 'Reading the models' } as const
@@ -133,10 +140,24 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       : { label: 'Default', hint: 'the CLI\'s own', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') }
   }
 
+  const modelsOf = (k: string) => (o.local ? o.modelsOf(k).filter((m) => !isLocalModel(m)) : o.modelsOf(k))
+  const local = o.local
+  const localRow: MenuEntry[] = local
+    ? [
+        {
+          label: 'Local',
+          icon: <VendorIcon vendor="local" decorative />,
+          hint: local.why ?? (isLocalModel(o.model) ? modelLabel(o.model) : local.hint),
+          disabled: !!local.why,
+          submenu: local.models.map((m): MenuEntry => ({ label: modelLabel(m), checked: m === o.model, disabled: !!local.why, onSelect: () => o.onModel(local.kind, m) })),
+        },
+      ]
+    : []
+
   if (o.kinds.length > 1) {
     const top = o.kinds.map((k): MenuEntry => {
       const here = k === o.kind
-      const models = o.modelsOf(k)
+      const models = modelsOf(k)
       const current = here ? currentModel(o.model, models) : undefined
       const groups = providerGroups(k, '', models)
       const why = o.unavailable?.[k]
@@ -155,11 +176,11 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
         ],
       }
     })
-    return [...top, ...tail]
+    return [...top, ...localRow, ...tail]
   }
 
   const k = o.kinds[0] ?? o.kind
-  const models = o.modelsOf(k)
+  const models = modelsOf(k)
   const current = currentModel(o.model, models)
   const groups = providerGroups(k, o.model, models)
   const top: MenuEntry[] =
@@ -171,5 +192,5 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
           submenu: g.models.map((m) => modelRow(k, m, current)),
         }))
       : models.map((m) => modelRow(k, m, current))
-  return [...(o.draft ? [defaultRow(k)] : []), ...top, ...(o.loading ? [LOADING] : []), ...tail]
+  return [...(o.draft ? [defaultRow(k)] : []), ...top, ...localRow, ...(o.loading ? [LOADING] : []), ...tail]
 }

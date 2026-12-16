@@ -249,7 +249,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return nil, invalid("%v", err)
 	}
 	if l.Key == "models.pins" {
-		if err := d.localPinsGate(ctx, v); err != nil {
+		if err := d.oldLocalPinsGate(ctx, v); err != nil {
 			return nil, err
 		}
 	}
@@ -297,8 +297,8 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
 		}
-		if l.Key == "models.pins" {
-			d.catalog(d.store.Read(ctx)) // the local models follow the pins at once (localmodels.go)
+		if strings.HasPrefix(l.Key, "local.") {
+			d.pokeLocal() // the engines follow their settings at once: one turned off is stopped (localengines.go)
 		}
 		if changed && l.Feed {
 			d.tellMaintainerOfFeedChange(ctx, l.Key)
@@ -560,8 +560,8 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		if l.Key == "defaults.follow" {
 			d.refreshFeedFollow(d.store.Read(ctx))
 		}
-		if l.Key == "models.pins" {
-			d.catalog(d.store.Read(ctx)) // the local models follow the pins at once (localmodels.go)
+		if strings.HasPrefix(l.Key, "local.") {
+			d.pokeLocal() // the engines follow their settings at once: one turned off is stopped (localengines.go)
 		}
 	}
 	if err == nil && l.Key == "knowledge.home" {
@@ -601,7 +601,7 @@ var sensitiveLeadSettings = map[string]bool{
 	"preferences.file":             true, // the older preferences file, an import source for the guidance's `all` scope now
 	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go)
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
-	"models.pins":                  true, // a pin's `local` block makes a model trusted as private (localmodels.go)
+	"local.engines":                true, // an engine on loopback makes its models trusted as private, and its start and stop commands run on the host (localengines.go)
 }
 
 // plainTrustedSettings an agent may change as the run's lead in the trusted tier (the gate below asks
@@ -650,6 +650,7 @@ var hostOnlySettings = map[string]bool{
 	"relay.hosted":                 true,
 	"relay.url":                    true,
 	"relay.tcp":                    true,
+	"local.engines":                true, // the addresses the daemon probes and trusts, and the commands it runs
 }
 
 // tellSettingChange announces an agent's change to a lifted setting, so lifting the gate never makes it silent:
@@ -674,14 +675,10 @@ func (d *Daemon) tellSettingChange(ctx context.Context, key string, reset bool) 
 		ForUser: true, Tag: "setting:" + key})
 }
 
-// localPinsGate refuses a paired device (not the host itself) a `models.pins` value that adds or changes a pin's
-// `local` server: the daemon probes that address and may trust the model, so, like push.allow_private_endpoints, it is
-// set only from the host. Removing one, or any other pin change, stays open to every device.
-func (d *Daemon) localPinsGate(ctx context.Context, v any) error {
-	a := auth.ActorFrom(ctx)
-	if a == nil || IsAgent(a.Class) || a.Id == localDeviceID {
-		return nil // an agent passes the sensitive-settings gate (a trusted lead), the host's device is the host
-	}
+// oldLocalPinsGate refuses a `models.pins` value that adds or changes a pin's old `local` block: an engine is set in
+// `local.engines` now (host-only), and a pin names its model with `routes.local`. A block stored before the move,
+// unchanged, passes, so a pin edit before the start-up migration ran is not refused for a block it does not touch.
+func (d *Daemon) oldLocalPinsGate(ctx context.Context, v any) error {
 	decode := func(x any) map[string]settings.CatalogModel {
 		out := map[string]settings.CatalogModel{}
 		if b, err := json.Marshal(x); err == nil {
@@ -695,11 +692,10 @@ func (d *Daemon) localPinsGate(ctx context.Context, v any) error {
 		if m.Local == nil {
 			continue
 		}
-		old := before[key].Local
 		nb, _ := json.Marshal(m.Local)
-		ob, _ := json.Marshal(old)
-		if old == nil || string(nb) != string(ob) {
-			return denied("models.pins[%q].local may be set only from the host itself (a paired device may not point the daemon at a server)", key)
+		ob, _ := json.Marshal(before[key].Local)
+		if before[key].Local == nil || string(nb) != string(ob) {
+			return invalid("models.pins[%q].local: a local engine is set in `local.engines` now, and a pin names its model with `routes.local` (the id the engine serves)", key)
 		}
 	}
 	return nil
