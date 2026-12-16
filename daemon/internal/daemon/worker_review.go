@@ -1012,7 +1012,9 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 // with no PR or round to speak of. The caller asks only after the worker's `done`: before it, an open PR with no
 // round yet is no news.
 func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) string {
-	facts := gitFacts{repoByKey: d.workerPRRepos(ctx, r, a, "")}
+	wctx, cancel := context.WithTimeout(ctx, briefGitHubWait)
+	defer cancel()
+	facts := gitFacts{repoByKey: d.workerPRRepos(wctx, r, a, "")}
 	outs := d.reviewOutcomes(r, a, "", facts)
 	if len(outs) == 0 {
 		return ""
@@ -1029,7 +1031,7 @@ func (d *Daemon) reviewWord(ctx context.Context, r store.Reader, a *v1.Agent) st
 		}
 	}
 	if needClass {
-		facts.classByKey = d.classifyWorkerPRs(ctx, r, a, "", true)
+		facts.classByKey = d.classifyWorkerPRs(wctx, r, a, "", true)
 		outs = d.reviewOutcomes(r, a, "", facts)
 	}
 	word := "settled"

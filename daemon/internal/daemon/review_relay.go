@@ -129,11 +129,17 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err != nil {
 		return nil, err
 	}
+	if err := d.workerRepoGuard(ctx, d.store.Read(ctx), actor, top, m.Review); err != nil {
+		return nil, err
+	}
 	pr, err := d.resolvePR(ctx, top, m.Review)
 	if err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)
+	if err := d.workerGuard(ctx, r, actor, top, pr, true); err != nil {
+		return nil, err
+	}
 	steps, err := d.relayStepsOf(r, actor.RunId, pr.URL)
 	if err != nil {
 		return nil, err

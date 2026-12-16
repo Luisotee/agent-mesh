@@ -502,32 +502,29 @@ func (d *Daemon) prAuthorAgent(ctx context.Context, r store.Reader, top, headRef
 	if err != nil {
 		return nil
 	}
-	ofRepo := func(a *v1.Agent) bool {
-		if sameDir(a.Repo, top) {
-			return true
-		}
-		if !d.isGroupFolder(a.Repo) {
+	exact := func(a *v1.Agent) bool { return sameDir(a.Repo, top) }
+	held := func(a *v1.Agent) bool {
+		if exact(a) || !d.isGroupFolder(a.Repo) {
 			return false
 		}
 		members, err := d.groupMembers(r, filepath.Base(a.Repo))
 		if err != nil {
 			return false
 		}
-		for _, m := range members {
-			if sameDir(m, top) {
-				return true
+		return slices.ContainsFunc(members, func(m string) bool { return sameDir(m, top) })
+	}
+	// A worker whose own repo is top beats one whose super project holds top: slugs are unique per repo, so
+	// both can sit on the same run branch.
+	for _, match := range []func(*v1.Agent) bool{exact, held} {
+		for i := len(agents) - 1; i >= 0; i-- {
+			if a := agents[i]; match(a) && a.Branch == headRef && a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+				return a
 			}
 		}
-		return false
-	}
-	for i := len(agents) - 1; i >= 0; i-- {
-		if ofRepo(agents[i]) && agents[i].Branch == headRef && agents[i].Role == v1.AgentRole_AGENT_ROLE_WORKER {
-			return agents[i]
-		}
-	}
-	for i := len(agents) - 1; i >= 0; i-- {
-		if a := agents[i]; ofRepo(a) && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (inSeriesOf(a.Branch, headRef) || worktreeBranch(ctx, a) == headRef) {
-			return a
+		for i := len(agents) - 1; i >= 0; i-- {
+			if a := agents[i]; match(a) && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (inSeriesOf(a.Branch, headRef) || worktreeBranch(ctx, a) == headRef) {
+				return a
+			}
 		}
 	}
 	return nil
