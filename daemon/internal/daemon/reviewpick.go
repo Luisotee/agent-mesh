@@ -101,7 +101,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if tier == "" {
 		return "", false
 	}
-	chain, effort, _, err := d.pickChainEfforts(r, top, freeOff, kind, tier, true, band)
+	chain, effort, _, err := d.pickChainEfforts(r, top, freeOff, kind, tier, true, job, band)
 	if err != nil {
 		return "", true
 	}
