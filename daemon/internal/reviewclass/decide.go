@@ -63,8 +63,12 @@ func Decide(diff Result, recs []Record, hasLead bool) Result {
 			base, from = fromRecord(recs[proposal]), proposal+1
 		}
 	}
-	for _, r := range recs[from:] {
-		base = raise(base, r)
+	for i, r := range recs {
+		// After the base every record raises it; with a lead and no decision the base is the latest proposal, and
+		// a root's raise before it still holds (a proposal replaces the author's earlier ones, not a raise).
+		if i >= from || dec < 0 && hasLead && r.Role == "root" {
+			base = raise(base, r)
+		}
 	}
 	base.Lockfile = diff.Lockfile
 	if dec >= 0 || hasLead {

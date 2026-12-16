@@ -68,7 +68,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				if res, ok := cachedReviewClass(p); ok {
 					// The diff classed at this head by an earlier pass (no GitHub read needed); the records
 					// are read fresh, since a lead may decide without the head moving.
-					out[k] = d.decideClass(r, self, p.Url, res)
+					out[k] = d.decideClass(r, d.prAuthorOr(ctx, r, self, p.Url, p.HeadRef), p.Url, res)
 					continue
 				}
 			}
@@ -83,7 +83,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			continue
 		}
 		diff := d.diffClass(gctx, r, self.Repo, pr)
-		res := d.decideClass(r, self, pr.URL, diff)
+		res := d.decideClass(r, d.prAuthorOr(ctx, r, self, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
 		if recorded[k] != nil {
@@ -163,6 +163,14 @@ func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRe
 	return nil
 }
 
+// prAuthorOr is prAuthor, or self (the worker whose `done` names the PR) when no worker's is.
+func (d *Daemon) prAuthorOr(ctx context.Context, r store.Reader, self *v1.Agent, url, headRef string) *v1.Agent {
+	if a := d.prAuthor(ctx, r, self.Repo, url, headRef); a != nil {
+		return a
+	}
+	return self
+}
+
 // leadOf is the lead of a PR's author: the root that started the worker, nil for a worker the user started
 // (or no worker author at all: a root's own PR, `delegate-review`), where the diff patterns stay the class.
 func leadOf(r store.Reader, author *v1.Agent) *v1.Agent {
@@ -229,6 +237,7 @@ func (d *Daemon) diffClass(ctx context.Context, r store.Reader, repo string, pr 
 	var added, removed []string
 	truncated := false
 	scanDiff := func(out string) {
+		// A file is prose by its new path (the old one only for a deletion): a prose file renamed to code is code.
 		inHunk, prose := false, false
 		for _, l := range strings.Split(out, "\n") {
 			switch {
@@ -236,8 +245,12 @@ func (d *Daemon) diffClass(ctx context.Context, r store.Reader, repo string, pr 
 				inHunk = true
 			case strings.HasPrefix(l, "diff --git"):
 				inHunk, prose = false, false
-			case !inHunk && (strings.HasPrefix(l, "--- ") || strings.HasPrefix(l, "+++ ")):
-				prose = prose || proseFile(l[4:])
+			case !inHunk && strings.HasPrefix(l, "--- "):
+				prose = proseFile(l[4:])
+			case !inHunk && strings.HasPrefix(l, "+++ "):
+				if p := l[4:]; p != "/dev/null" {
+					prose = proseFile(p)
+				}
 			case !inHunk, prose:
 			case strings.HasPrefix(l, "+"):
 				if len(added) < 20000 {

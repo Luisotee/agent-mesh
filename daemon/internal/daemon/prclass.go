@@ -100,6 +100,9 @@ func (d *Daemon) SetPullRequestClass(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
+	if err := d.workerRepoGuard(ctx, r, actor, top, ref); err != nil { // a worker records only its own repo's PRs
+		return nil, err
+	}
 	pr, err := d.resolvePR(ctx, top, ref)
 	if err != nil {
 		return nil, err
@@ -252,10 +255,8 @@ func (d *Daemon) ListPullRequestClasses(ctx context.Context, req *connect.Reques
 			proposed++
 			line += " proposed " + desc(prop) + ";"
 		}
-		final := rs[len(rs)-1]
 		if dec != nil {
 			decided++
-			final = dec
 			line += " decided " + desc(dec)
 			if prop != nil {
 				switch a, b := classLevel(prop.Classes), classLevel(dec.Classes); {
@@ -265,22 +266,33 @@ func (d *Daemon) ListPullRequestClasses(ctx context.Context, req *connect.Reques
 				case b > a:
 					raised++
 					line += " (raised)"
-				default:
+				case b < a:
 					lowered++
 					line += " (lowered)"
+				default:
+					line += " (changed)" // security for risky or the other way: neither more nor less
 				}
 			}
 			line += ";"
 		} else {
 			line += " not decided;"
 		}
-		if final.Hints != "" {
-			line += " hints: " + final.Hints + ";"
+		// The class in force from every record (later raises included), as a lead's PR reads it.
+		recs := make([]reviewclass.Record, 0, len(rs))
+		for _, c := range rs {
+			recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: c.Role, By: c.ByName})
 		}
-		if slices.Contains(final.Classes, reviewclass.Security) {
+		final := reviewclass.Decide(reviewclass.Result{}, recs, true)
+		if len(rs) > 1 && !slices.Equal(final.Classes, rs[len(rs)-1].Classes) && dec != nil {
+			line += " in force " + strings.Join(final.Classes, "+") + ";"
+		}
+		if h := rs[len(rs)-1].Hints; h != "" {
+			line += " hints: " + h + ";"
+		}
+		if final.Has(reviewclass.Security) {
 			secured++
 			var agreed, findings int32
-			if asks, err := r.PRAsks(final.Url); err == nil {
+			if asks, err := r.PRAsks(rs[0].Url); err == nil {
 				_, sec := securitySplit(asks)
 				for _, a := range sec {
 					for _, v := range a.Verdicts {
