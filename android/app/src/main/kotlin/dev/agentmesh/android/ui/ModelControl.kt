@@ -275,10 +275,11 @@ internal fun ModelSheet(
         kinds.map(::kindGroup)
     } else {
         val models = own(kind)
-        val providers = providersOf(kind, model, models)
-        if (providers.size > 1) providers.map { v ->
+        // A provider with no listed model (the current one's, a local model now in the Local group) is left out, as the desktop does.
+        val providers = providersOf(kind, model, models).map { v ->
             ModelGroup("provider-${v.name}", v.label, kind, v, models.filter { vendorOfModel(it) == v || (vendorOfModel(it) == Vendor.Other && v == vendorOfKind(kind)) }, if (model.isNotEmpty() && vendorOfModel(model) == v) modelLabel(model) else "", unavailable[kind])
-        } else emptyList()
+        }.filter { it.models.isNotEmpty() }
+        if (providers.size > 1) providers else emptyList()
     }
     val groups = if (local == null) cliGroups else cliGroups.ifEmpty { listOf(kindGroup(kind)) } +
         ModelGroup("local", "Local", local.kind, Vendor.Local, local.models, if (isLocalModel(model)) modelLabel(model) else local.hint, local.why)
@@ -297,7 +298,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val g = groups.firstOrNull { it.key == key }
-                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, own, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, defaultOf, { page = it.key }, local)
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, own, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, defaultOf) { page = it.key }
                 else SecondPage(g, kind, model, draft, enabled, onModel, defaultOf(g.kind).first, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -316,14 +317,13 @@ private fun FirstPage(
     modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
     accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, defaultOf: (String) -> Pair<String, String>, openGroup: (ModelGroup) -> Unit,
-    local: LocalChoice? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (groups.isNotEmpty()) {
-                item { GroupLabel(if (kinds.size > 1 || local != null) "CLI" else "Provider") }
+                item { GroupLabel(if (groups.first().key.startsWith("provider-")) "Provider" else "CLI") }
                 items(groups, key = { it.key }) { g ->
                     val why = g.why
                     Row(

@@ -34,7 +34,9 @@ export function LocalEnginesPanel({ host }: { host: HostRuntime }) {
   const off = asList(jsonOf(settings['local.off']))
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  // One write at a time: each one reads the list it changes from this render.
   const run = async (name: string, f: () => Promise<unknown>) => {
+    if (busy) return
     setBusy(name)
     setError('')
     try {
@@ -87,7 +89,7 @@ export function LocalEnginesPanel({ host }: { host: HostRuntime }) {
                 </Chips>
               </div>
               <label className="flex shrink-0 items-center gap-2 text-xs coarse:py-2">
-                <input type="checkbox" aria-label={`${e.name} on`} checked={on} disabled={readOnly || busy === e.name} onChange={(ev) => void setOn(e.name, ev.target.checked)} /> On
+                <input type="checkbox" aria-label={`${e.name} on`} checked={on} disabled={readOnly || !!busy} onChange={(ev) => void setOn(e.name, ev.target.checked)} /> On
               </label>
             </li>
           )
@@ -102,7 +104,7 @@ export function LocalEnginesPanel({ host }: { host: HostRuntime }) {
               <p className="truncate text-muted-foreground">{e.url}{e.models.length > 0 && ` · ${e.models.map((m) => m.id).join(', ')}`}</p>
             </div>
             {!readOnly && (
-              <Button size="sm" variant="outline" disabled={busy === e.name} onClick={() => void add(e)}>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void add(e)}>
                 Add
               </Button>
             )}
