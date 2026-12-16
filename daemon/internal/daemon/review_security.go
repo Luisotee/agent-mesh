@@ -278,7 +278,7 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 			}
 			return reviewerPick{}, e + " has no model to start on now"
 		}
-		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", orEmpty(taken), author)
+		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", taken, author)
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}
@@ -329,12 +329,4 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 func (d *Daemon) hasUsableSecurityReviewer(ctx context.Context, r store.Reader, runID, top string) bool {
 	_, _, ok := d.pickSecurityReviewer(ctx, r, runID, top, "", reviewerAuthor{}, nil)
 	return ok
-}
-
-// orEmpty is m, or an empty map for nil (resolvePick writes nothing to it, but reads it as the round's).
-func orEmpty(m map[string]bool) map[string]bool {
-	if m == nil {
-		return map[string]bool{}
-	}
-	return m
 }

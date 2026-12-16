@@ -1,6 +1,9 @@
 package reviewclass
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Record is one class record of a PR (SetPullRequestClass), oldest first in Decide's input.
 type Record struct {
@@ -118,7 +121,7 @@ func raise(cur Result, r Record) Result {
 	}
 	var kept []string
 	for _, c := range top {
-		if (c == Trivial || c == Standard || c == "standard") && (contains(top, Security) || contains(top, Risky)) {
+		if (c == Trivial || c == Standard || c == "standard") && (slices.Contains(top, Security) || slices.Contains(top, Risky)) {
 			continue
 		}
 		kept = append(kept, c)
@@ -134,20 +137,11 @@ func raise(cur Result, r Record) Result {
 	return out
 }
 
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 // Ordered is the classes strongest first, "standard" read as routine.
 func Ordered(classes []string) []string {
 	var out []string
 	for _, c := range []string{Security, Risky, Trivial, Standard} {
-		if contains(classes, c) || c == Standard && contains(classes, "standard") {
+		if slices.Contains(classes, c) || c == Standard && slices.Contains(classes, "standard") {
 			out = append(out, c)
 		}
 	}
@@ -156,11 +150,11 @@ func Ordered(classes []string) []string {
 
 func primary(classes []string) string {
 	switch {
-	case contains(classes, Security):
+	case slices.Contains(classes, Security):
 		return Security
-	case contains(classes, Risky):
+	case slices.Contains(classes, Risky):
 		return Risky
-	case contains(classes, Trivial):
+	case slices.Contains(classes, Trivial):
 		return Trivial
 	}
 	return Standard
