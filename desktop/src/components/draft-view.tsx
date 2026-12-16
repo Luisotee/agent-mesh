@@ -6,7 +6,7 @@ import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
 import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
-import { hostLocalEngines, localChoice, localKindFor } from '@/local-engines'
+import { hostLocalEngines, localChoice, localEntry } from '@/local-engines'
 import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
@@ -189,7 +189,7 @@ function DraftPicker({ host, role, accounts, kinds, unavailable, kind, model, ef
     },
     onEffort,
     onAccount,
-    local: local && { ...local, kind: localKindFor(kind, kinds, unavailable) },
+    local: localEntry(local, kind, kinds, unavailable),
   })
   const accountNow = accountName(accounts, kind, account)
   return (

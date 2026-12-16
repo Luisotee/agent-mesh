@@ -62,11 +62,13 @@ export function localChoice(engines: readonly LocalEngine[] | undefined): LocalC
 }
 
 /**
- * The CLI a local model is picked on: the chosen one when it can run local models and can start here, else the first
- * that can (OpenCode first), else OpenCode.
+ * A picker's Local entry for a pick on [kind] among the CLIs it offers ([kinds]): its models go to that CLI when it can
+ * run local models and start here, else to the first offered one that can (OpenCode first). Greyed when none of them
+ * can; undefined when the host has no configured engine.
  */
-export function localKindFor(kind: string, kinds: readonly string[], unavailable?: Readonly<Record<string, string>>): string {
+export function localEntry(choice: LocalChoice | undefined, kind: string, kinds: readonly string[], unavailable?: Readonly<Record<string, string>>): (LocalChoice & { kind: string }) | undefined {
+  if (!choice) return undefined
   const ok = (k: string) => (LOCAL_KINDS as readonly string[]).includes(k) && kinds.includes(k) && !unavailable?.[k]
-  if (ok(kind)) return kind
-  return LOCAL_KINDS.find(ok) ?? 'opencode'
+  const to = ok(kind) ? kind : LOCAL_KINDS.find(ok)
+  return to ? { ...choice, kind: to } : { ...choice, kind, why: choice.why ?? 'runs on OpenCode, Claude Code or Codex' }
 }

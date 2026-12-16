@@ -32,8 +32,8 @@ fun engineStateLabel(e: LocalEngine): String = when (e.state) {
     else -> "unknown"
 }
 
-/** What a picker's Local group offers: its models, why it can't be picked now (greyed), or a hint (asleep, starting). */
-data class LocalChoice(val models: List<String>, val why: String? = null, val hint: String = "")
+/** What a picker's Local group offers: its models, why it can't be picked now (greyed), a hint (asleep, starting), and the CLI a pick goes to. */
+data class LocalChoice(val models: List<String>, val why: String? = null, val hint: String = "", val kind: String = "")
 
 /**
  * The Local group of a picker, from the engines a host reports: every model a configured engine serves (a found engine is
@@ -55,12 +55,15 @@ fun localChoice(engines: List<LocalEngine>?): LocalChoice? {
 }
 
 /**
- * The CLI a local model is picked on: the chosen one when it can run local models and can start here, else the first that
- * can (OpenCode first), else OpenCode.
+ * A picker's Local group for a pick on [kind] among the CLIs it offers ([kinds]): its models go to that CLI when it can run
+ * local models and start here, else to the first offered one that can (OpenCode first). Greyed when none of them can;
+ * null when the host has no configured engine.
  */
-fun localKindFor(kind: String, kinds: List<String>, unavailable: Map<String, String> = emptyMap()): String {
+fun localEntry(choice: LocalChoice?, kind: String, kinds: List<String>, unavailable: Map<String, String> = emptyMap()): LocalChoice? {
+    if (choice == null) return null
     fun ok(k: String) = k in LOCAL_KINDS && k in kinds && unavailable[k] == null
-    return if (ok(kind)) kind else LOCAL_KINDS.firstOrNull(::ok) ?: "opencode"
+    val to = if (ok(kind)) kind else LOCAL_KINDS.firstOrNull(::ok)
+    return if (to != null) choice.copy(kind = to) else choice.copy(kind = kind, why = choice.why ?: "runs on OpenCode, Claude Code or Codex")
 }
 
 /** A context window in words ("262k"). */

@@ -73,12 +73,11 @@ import dev.agentmesh.android.derive.providersOf
 import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.android.derive.isLead
-import dev.agentmesh.android.derive.LOCAL_KINDS
 import dev.agentmesh.android.derive.LocalChoice
 import dev.agentmesh.android.derive.hostLocalEngines
 import dev.agentmesh.android.derive.isLocalModel
 import dev.agentmesh.android.derive.localChoice
-import dev.agentmesh.android.derive.localKindFor
+import dev.agentmesh.android.derive.localEntry
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -155,8 +154,8 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     val unavailable: Map<String, String> = remember(root, choices) {
         if (root) choices.mapNotNull { c -> cliUnavailable(c)?.let { why -> c.kind to why } }.toMap() else emptyMap()
     }
-    // The host's local engines, when this agent may run one: a lead on any CLI (a pick there hands the run over), else an agent on a CLI that can.
-    val local = remember(state.daemon) { localChoice(hostLocalEngines(state.daemon)) }?.takeIf { root || agent.kind in LOCAL_KINDS }
+    // The host's local engines: a lead on any CLI (a pick there hands the run over), an agent on a CLI that runs them; greyed for any other.
+    val local = remember(state.daemon, kinds, unavailable) { localEntry(localChoice(hostLocalEngines(state.daemon)), agent.kind, kinds, unavailable) }
     fun pick(kind: String = agent.kind, model: String = "", effort: String = "") {
         if (busy) return
         busy = true
@@ -213,7 +212,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
         onOther = { m -> pick(model = m) },
         onDismiss = { if (!busy) onDismiss() },
         unavailable = unavailable,
-        local = local, localKind = localKindFor(agent.kind, kinds, unavailable),
+        local = local,
     )
     confirm?.let { (kind, model) ->
         AlertDialog(
@@ -262,9 +261,8 @@ internal fun ModelSheet(
     onAccount: ((String) -> Unit)? = null,
     /** What an unnamed model or effort on a CLI resolves to (a draft lead's pick), so "Default" can name it. */
     defaultOf: (String) -> Pair<String, String> = { "" to "" },
-    /** The host's local engines as one "Local" group after the CLIs (greyed with the reason when none can run), its models picked on [localKind]. */
+    /** The host's local engines as one "Local" group after the CLIs (greyed with the reason when none can run), its models picked on its `kind` (`localEntry`). */
     local: LocalChoice? = null,
-    localKind: String = "",
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
@@ -283,7 +281,7 @@ internal fun ModelSheet(
         } else emptyList()
     }
     val groups = if (local == null) cliGroups else cliGroups.ifEmpty { listOf(kindGroup(kind)) } +
-        ModelGroup("local", "Local", localKind, Vendor.Local, local.models, if (isLocalModel(model)) modelLabel(model) else local.hint, local.why)
+        ModelGroup("local", "Local", local.kind, Vendor.Local, local.models, if (isLocalModel(model)) modelLabel(model) else local.hint, local.why)
     val open = groups.firstOrNull { it.key == page }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
