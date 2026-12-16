@@ -241,9 +241,16 @@ func (d *Daemon) ListPullRequestClasses(ctx context.Context, req *connect.Reques
 	var proposed, decided, confirmed, raised, lowered, secured, secEmpty int
 	for _, k := range order {
 		rs := byPR[k]
+		// Roles as the gates read them: a `lead` record from a run that no longer leads the author is a raise.
+		var author *v1.Agent
+		if prs, err := r.PRsByURL(rs[0].Url); err == nil && len(prs) > 0 {
+			author = d.prAuthor(ctx, r, rs[0].Repo, rs[0].Url, prs[0].HeadRef)
+		}
+		lead := leadOf(r, author)
+		recs := classRecords(rs, lead)
 		var prop, dec *v1.PullRequestClass
-		for _, c := range rs {
-			switch c.Role {
+		for i, c := range rs {
+			switch recs[i].Role {
 			case "author":
 				prop = c
 			case "lead", "user":
@@ -277,12 +284,8 @@ func (d *Daemon) ListPullRequestClasses(ctx context.Context, req *connect.Reques
 		} else {
 			line += " not decided;"
 		}
-		// The class in force from every record (later raises included), as a lead's PR reads it.
-		recs := make([]reviewclass.Record, 0, len(rs))
-		for _, c := range rs {
-			recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: c.Role, By: c.ByName})
-		}
-		final := reviewclass.Decide(reviewclass.Result{}, recs, true)
+		// The class in force from every record (later raises included), read as the gates read it.
+		final := reviewclass.Decide(reviewclass.Result{}, recs, lead != nil)
 		if len(rs) > 1 && !slices.Equal(final.Classes, rs[len(rs)-1].Classes) && dec != nil {
 			line += " in force " + strings.Join(final.Classes, "+") + ";"
 		}

@@ -191,15 +191,21 @@ func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff 
 		return diff
 	}
 	lead := leadOf(r, author)
+	return reviewclass.Decide(diff, classRecords(rows, lead), lead != nil)
+}
+
+// classRecords turns a PR's stored class records into Decide's input: a `lead` record counts as one only
+// from the run of the author's lead now, else it is read as `root` (it may raise, not decide).
+func classRecords(rows []*v1.PullRequestClass, lead *v1.Agent) []reviewclass.Record {
 	recs := make([]reviewclass.Record, 0, len(rows))
 	for _, c := range rows {
 		role := c.Role
 		if role == "lead" && (lead == nil || c.RunId != lead.RunId) {
-			role = "root" // recorded as lead of an author the PR no longer has: it may raise, not decide
+			role = "root" // recorded as lead of an author the PR no longer has
 		}
 		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: role, By: c.ByName})
 	}
-	return reviewclass.Decide(diff, recs, lead != nil)
+	return recs
 }
 
 // diffClass classes a PR head from its diff (reviewclass): the hints beside an agent's decision, and the
