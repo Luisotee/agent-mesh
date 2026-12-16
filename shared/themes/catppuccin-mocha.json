@@ -56,6 +56,7 @@
     "vendor-meituan": "#ffd100",
     "vendor-nvidia": "#75b800",
     "vendor-stepfun": "#8583ec",
+    "vendor-local": "#89dceb",
     "glow": "#ff9b4a"
   },
   "terminal": {

@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import dev.agentmesh.android.derive.hostLocalEngines
 import dev.agentmesh.android.derive.displayChord
 import dev.agentmesh.android.derive.sameChord
 import dev.agentmesh.android.derive.settingsSections
@@ -57,7 +58,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, focusKey: String = "", focusGroup: String = "", onBack: () -> Unit) {
+fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLocal: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, focusKey: String = "", focusGroup: String = "", onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // A key chord (`app.keys.*`) is set by pressing it: listed only while a hardware keyboard is there to press it on.
     val keyboard = hasKeyboard()
@@ -75,13 +76,14 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlug
         if (sections.any { sec -> sec.shown.any { it.key == groupAsk } || sec.advanced.any { it.key == groupAsk } }) groupAsk else ""
     }
     val listState = rememberLazyListState()
+    val hasLocal = hostLocalEngines(state.daemon) != null
     LaunchedEffect(keyAsk, sections) {
         if (keyAsk.isEmpty()) return@LaunchedEffect
         val group = sections.firstOrNull { it.advanced.any { s -> s.key == keyAsk } && it.shown.none { s -> s.key == keyAsk } }?.group
         if (group != null && group !in unfolded) unfolded = unfolded + group
     }
     val focusIndex = if (keyAsk.isEmpty() && groupAsk.isEmpty()) -1 else run {
-        var i = (if (state.daemon?.updateAvailable == true) 1 else 0) + 3 // items before the first group header: update row (when there), Accounts, Plugins, Knowledge
+        var i = (if (state.daemon?.updateAvailable == true) 1 else 0) + (if (hasLocal) 1 else 0) + 3 // items before the first group header: update row (when there), Accounts, Local engines (when the host reports them), Plugins, Knowledge
         var found = -1
         for ((group, listed, advanced) in sections) {
             val header = i; i++ // the group header
@@ -114,6 +116,12 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onPlug
                     Column(Modifier.fillMaxWidth().clickable(onClick = onAccounts).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-accounts")) {
                         Text("Accounts", style = MaterialTheme.typography.bodyMedium)
                         Text("The subscriptions agents may run on, beside your own login: add, rename, order, log in, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (hasLocal) item(key = "local") {
+                    Column(Modifier.fillMaxWidth().clickable(onClick = onLocal).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-local")) {
+                        Text("Local engines", style = MaterialTheme.typography.bodyMedium)
+                        Text("Model servers on this host: what each serves, turn one off to free the GPU, add one found here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 item(key = "plugins") {

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { switchAgent } from '@/actions'
 import { accountName } from '@/accounts'
 import { cliName, cliChoices, cliUnavailable } from '@/cli'
+import { hostLocalEngines, localChoice, localEntry } from '@/local-engines'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -58,6 +59,9 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const unavailable = useMemo(() => Object.fromEntries(choices.flatMap((c) => { const why = cliUnavailable(c); return why ? [[c.kind, why] as const] : [] })), [choices])
   // A lead's own CLI first, then every other the host knows (a missing one greyed, never hidden).
   const kinds = useMemo(() => (root ? [agent.kind, ...choices.map((c) => c.kind).filter((k) => k !== agent.kind)] : [agent.kind]), [root, agent.kind, choices])
+  // A local model runs on OpenCode, Claude or Codex: an agent on one of them picks it in place, a lead on another CLI
+  // hands the run over to one that can; any other agent sees it greyed.
+  const local = useMemo(() => localChoice(hostLocalEngines(daemon)), [daemon])
   const modelsOf = (kind: string) => modelChoices(settings, kind, familiesOf(listed, kind))
   // The open tab follows a successor: the user does not sit on an agent that was just retired. Any other tab is left
   // where it is.
@@ -104,6 +108,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
         onEffort: (effort) => agent.effort !== effort && void pick({ effort }),
         onAccount: (account) => agent.account !== account && void pick({ account }),
         onOther: () => setOther(''),
+        local: localEntry(local, agent.kind, kinds, root ? unavailable : undefined),
       })}
       onOpenChange={(open) => {
         if (open) load()

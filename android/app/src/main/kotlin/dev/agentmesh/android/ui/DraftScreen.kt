@@ -48,6 +48,9 @@ import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
 import dev.agentmesh.android.derive.accountName
 import dev.agentmesh.android.derive.cliChoices
+import dev.agentmesh.android.derive.hostLocalEngines
+import dev.agentmesh.android.derive.localChoice
+import dev.agentmesh.android.derive.localEntry
 import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.dictationDefault
 import dev.agentmesh.android.ui.chat.LanguageChip
@@ -184,6 +187,8 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         accounts = state.accounts, account = account,
         modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
         enabled = true, error = "", offline = false, unavailable = unavailable, defaultOf = defaultOf,
+        // The host's local engines: a pick moves the draft to a CLI that runs them, among those it may pick; greyed when none can.
+        local = localEntry(localChoice(hostLocalEngines(state.daemon)), kind, if (spec.role == DraftRole.Agent) listOf(kind) else kinds, unavailable),
         // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
         onModel = { k, m -> if (k != kind) { kind = k; effort = ""; account = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },

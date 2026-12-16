@@ -73,6 +73,11 @@ import dev.agentmesh.android.derive.providersOf
 import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.LocalChoice
+import dev.agentmesh.android.derive.hostLocalEngines
+import dev.agentmesh.android.derive.isLocalModel
+import dev.agentmesh.android.derive.localChoice
+import dev.agentmesh.android.derive.localEntry
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -149,6 +154,8 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     val unavailable: Map<String, String> = remember(root, choices) {
         if (root) choices.mapNotNull { c -> cliUnavailable(c)?.let { why -> c.kind to why } }.toMap() else emptyMap()
     }
+    // The host's local engines: a lead on any CLI (a pick there hands the run over), an agent on a CLI that runs them; greyed for any other.
+    val local = remember(state.daemon, kinds, unavailable) { localEntry(localChoice(hostLocalEngines(state.daemon)), agent.kind, kinds, unavailable) }
     fun pick(kind: String = agent.kind, model: String = "", effort: String = "") {
         if (busy) return
         busy = true
@@ -205,6 +212,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
         onOther = { m -> pick(model = m) },
         onDismiss = { if (!busy) onDismiss() },
         unavailable = unavailable,
+        local = local,
     )
     confirm?.let { (kind, model) ->
         AlertDialog(
@@ -227,8 +235,8 @@ internal fun rememberModelsRead(runtime: HostRuntime): CheckModelsResponse? {
     return listed
 }
 
-/** A row of the sheet's first page that opens a second page: a CLI (a draft) or a provider (a live agent) and its models. */
-private class ModelGroup(val key: String, val title: String, val kind: String, val vendor: Vendor?, val models: List<String>, val hint: String)
+/** A row of the sheet's first page that opens a second page: a CLI (a draft), a provider (a live agent) or the host's local engines, and its models; [why] greys it. */
+private class ModelGroup(val key: String, val title: String, val kind: String, val vendor: Vendor?, val models: List<String>, val hint: String, val why: String? = null)
 
 /**
  * The model choices in two steps, as a bottom sheet of two pages (the desktop's cascading menu): the first lists the CLIs (a
@@ -253,20 +261,28 @@ internal fun ModelSheet(
     onAccount: ((String) -> Unit)? = null,
     /** What an unnamed model or effort on a CLI resolves to (a draft lead's pick), so "Default" can name it. */
     defaultOf: (String) -> Pair<String, String> = { "" to "" },
+    /** The host's local engines as one "Local" group after the CLIs (greyed with the reason when none can run), its models picked on its `kind` (`localEntry`). */
+    local: LocalChoice? = null,
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
-    val groups: List<ModelGroup> = if (kinds.size > 1) {
-        kinds.map { k -> ModelGroup("kind-$k", cliName(k), k, null, modelsOf(k), if (k == kind) modelLabel(model).takeIf { model.isNotEmpty() } ?: modelLabel(defaultOf(k).first).takeIf { defaultOf(k).first.isNotEmpty() } ?: "default" else "") }
+    // With a Local group, the CLIs' own lists leave out the local models: they are picked from it.
+    val own: (String) -> List<String> = if (local != null) { k -> modelsOf(k).filterNot(::isLocalModel) } else modelsOf
+    fun kindGroup(k: String) = ModelGroup("kind-$k", cliName(k), k, null, own(k), if (k == kind) modelLabel(model).takeIf { model.isNotEmpty() } ?: modelLabel(defaultOf(k).first).takeIf { defaultOf(k).first.isNotEmpty() } ?: "default" else "", unavailable[k])
+    val cliGroups: List<ModelGroup> = if (kinds.size > 1) {
+        kinds.map(::kindGroup)
     } else {
-        val models = modelsOf(kind)
-        val providers = providersOf(kind, model, models)
-        if (providers.size > 1) providers.map { v ->
-            ModelGroup("provider-${v.name}", v.label, kind, v, models.filter { vendorOfModel(it) == v || (vendorOfModel(it) == Vendor.Other && v == vendorOfKind(kind)) }, if (model.isNotEmpty() && vendorOfModel(model) == v) modelLabel(model) else "")
-        } else emptyList()
+        val models = own(kind)
+        // A provider with no listed model (the current one's, a local model now in the Local group) is left out, as the desktop does.
+        val providers = providersOf(kind, model, models).map { v ->
+            ModelGroup("provider-${v.name}", v.label, kind, v, models.filter { vendorOfModel(it) == v || (vendorOfModel(it) == Vendor.Other && v == vendorOfKind(kind)) }, if (model.isNotEmpty() && vendorOfModel(model) == v) modelLabel(model) else "", unavailable[kind])
+        }.filter { it.models.isNotEmpty() }
+        if (providers.size > 1) providers else emptyList()
     }
+    val groups = if (local == null) cliGroups else cliGroups.ifEmpty { listOf(kindGroup(kind)) } +
+        ModelGroup("local", "Local", local.kind, Vendor.Local, local.models, if (isLocalModel(model)) modelLabel(model) else local.hint, local.why)
     val open = groups.firstOrNull { it.key == page }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -282,7 +298,7 @@ internal fun ModelSheet(
                 },
             ) { key ->
                 val g = groups.firstOrNull { it.key == key }
-                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, unavailable, accounts, account, onAccount, defaultOf) { page = it.key }
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, own, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }, accounts, account, onAccount, defaultOf) { page = it.key }
                 else SecondPage(g, kind, model, draft, enabled, onModel, defaultOf(g.kind).first, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -300,16 +316,16 @@ private fun FirstPage(
     title: String, note: String, groups: List<ModelGroup>, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
     modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
     typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit,
-    unavailable: Map<String, String>, accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, defaultOf: (String) -> Pair<String, String>, openGroup: (ModelGroup) -> Unit,
+    accounts: List<Account>, account: String, onAccount: ((String) -> Unit)?, defaultOf: (String) -> Pair<String, String>, openGroup: (ModelGroup) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (groups.isNotEmpty()) {
-                item { GroupLabel(if (kinds.size > 1) "CLI" else "Provider") }
+                item { GroupLabel(if (groups.first().key.startsWith("provider-")) "Provider" else "CLI") }
                 items(groups, key = { it.key }) { g ->
-                    val why = unavailable[g.kind]
+                    val why = g.why
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = enabled && why == null, onClick = { openGroup(g) }).padding(horizontal = 20.dp, vertical = 12.dp).testTag(g.key),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -386,7 +402,8 @@ private fun SecondPage(g: ModelGroup, kind: String, model: String, draft: Boolea
             Text(g.title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            modelRows(g.models, g.kind, kind, model, draft, enabled, onModel, defaultModel)
+            // The Local group has no "Default": a local model is always named.
+            modelRows(g.models, g.kind, kind, model, draft && g.vendor != Vendor.Local, enabled, onModel, defaultModel)
         }
     }
 }
