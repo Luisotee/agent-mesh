@@ -565,13 +565,15 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 // that needs one changed brings the user to the exact setting (`mesh open-view --view settings --key <key>`) instead.
 // `knowledge.home` keeps its setup-agent exception (the setup root records the user's yes in the chat).
 var keptDeviceOnlySettings = map[string]bool{
-	"transcribe.provider":   true, // where the user's audio and the transcription key go (transcribe.go)
-	"transcribe.url":        true,
-	"transcribe.key_secret": true,
-	"knowledge.home":        true, // which host keeps the knowledge store: pointing it at another host gives that host every secret
-	"relay.hosted":          true, // where this host's apps connect from, and over which relay (below)
-	"relay.url":             true,
-	"relay.tcp":             true,
+	"transcribe.provider":           true, // where the user's audio and the transcription key go (transcribe.go)
+	"transcribe.url":                true,
+	"transcribe.key_secret":         true,
+	"transcribe.cloudflare_account": true,
+	"transcribe.fallbacks":          true, // fallbacks name other services, URLs and key secrets for the user's audio
+	"knowledge.home":                true, // which host keeps the knowledge store: pointing it at another host gives that host every secret
+	"relay.hosted":                  true, // where this host's apps connect from, and over which relay (below)
+	"relay.url":                     true,
+	"relay.tcp":                     true,
 }
 
 // sensitiveLeadSettings an agent may change only as the run's lead in the trusted tier (a paid model, or a free

@@ -93,6 +93,8 @@ type recMeta struct {
 	Opening string `json:"opening,omitempty"`
 	// DiarizeNote is why the other side's speakers were not told apart (a provider that cannot, a failed request).
 	DiarizeNote string `json:"diarize_note,omitempty"`
+	// Wait is why a segment is waiting for a service at a rate or quota limit; cleared when it moves on.
+	Wait string `json:"wait,omitempty"`
 	// Clips are the speaker clips kept between segments: a label to the wav file in the recording's folder.
 	Clips map[string]string `json:"clips,omitempty"`
 	// Imports are the audio files being received, by track; Cutting is set while the host cuts one into segments.
@@ -565,7 +567,15 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 	path := filepath.Join(d.recordingDir(id), seg.Audio)
 	data, err := os.ReadFile(path)
 	var res *spoken
-	opts := transcribeOpts{}
+	opts := transcribeOpts{waitMax: transcribeRecordWait}
+	opts.onWait = func(wait time.Duration) {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		if m, lerr := d.recLoad(id); lerr == nil {
+			m.Wait = "waiting " + formatWait(wait) + " for a transcription rate limit"
+			_ = d.recSave(m)
+		}
+	}
 	if seg.Track != int32(v1.RecordingTrack_RECORDING_TRACK_MIC) {
 		// The other side of a call (or a mixed track) may be several people: ask for them apart, with a clip of each
 		// speaker heard so far so a label stays the same from one segment to the next.
@@ -581,6 +591,11 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 		for try := 1; try <= recordingRetries; try++ {
 			res, err = d.transcribe(ctx, seg.Name, data, opts)
 			if err == nil || ctx.Err() != nil {
+				break
+			}
+			var limited *limitedByService
+			if errors.As(err, &limited) {
+				// Every service was at a limit and the wait budget was spent: retrying now would only hit it again.
 				break
 			}
 			var ce *connect.Error
@@ -647,6 +662,7 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 			}
 		}
 	}
+	m.Wait = ""
 	_ = d.recSave(m)
 }
 
