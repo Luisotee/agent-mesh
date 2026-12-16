@@ -92,8 +92,14 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 			continue
 		}
 		now := d.nowTime()
-		since := progressSince(ctx, r, a)
+		since := heardSince(r, a)
 		if now.Sub(since) < after || d.openOwnAsk(r, a, now) {
+			continue
+		}
+		if edit := lastEdit(ctx, a.Worktree); edit.After(since) { // git, so only once the store says quiet
+			since = edit
+		}
+		if now.Sub(since) < after {
 			continue
 		}
 		if running, moved := d.openCodeToolRunning(a); running && (moved.IsZero() || now.Sub(moved) < toolRunningMax) {
@@ -114,15 +120,10 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 	}
 }
 
-// progressSince is when an agent last showed progress or was given something new: its start, a task or answer to it,
-// the daemon's last word about a loop, a message from it, or an edit or commit in its worktree.
-func progressSince(ctx context.Context, r store.Reader, a *v1.Agent) time.Time {
+// heardSince is when the store last shows an agent with progress or something new to do: its start, a task or
+// answer to it, the daemon's last word about a loop, or a message from it.
+func heardSince(r store.Reader, a *v1.Agent) time.Time {
 	since := a.CreatedAt.AsTime()
-	later := func(t time.Time) {
-		if t.After(since) {
-			since = t
-		}
-	}
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
 	if err != nil {
 		return time.Now()
@@ -130,11 +131,10 @@ func progressSince(ctx context.Context, r store.Reader, a *v1.Agent) time.Time {
 	for _, m := range msgs {
 		given := m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
 		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, stuckMark)
-		if given || told || m.From.GetId() == a.Id {
-			later(m.CreatedAt.AsTime())
+		if at := m.CreatedAt.AsTime(); (given || told || m.From.GetId() == a.Id) && at.After(since) {
+			since = at
 		}
 	}
-	later(lastEdit(ctx, a.Worktree))
 	return since
 }
 
@@ -267,24 +267,32 @@ func stuckTried(r store.Reader, a *v1.Agent) ([]string, error) {
 	return out, nil
 }
 
-// runsModel reports whether the agent already runs the named model: the same id, or, for a family alias (`sonnet`,
-// `argon`), an id of that family.
-func runsModel(a *v1.Agent, names ...string) bool {
-	for _, have := range []string{a.Model, a.ObservedModel} {
-		if have == "" {
-			continue
-		}
-		for _, n := range names {
-			if n == "" {
-				continue
-			}
-			if have == n || (!strings.ContainsAny(n, "-/") && strings.Contains("-"+have+"-", "-"+n+"-")) {
-				return true
-			}
+// sameModel reports whether a model id is one of names: the same id, or, for a family alias (`sonnet`, `argon`), an
+// id of that family.
+func sameModel(have string, names ...string) bool {
+	if have == "" {
+		return false
+	}
+	for _, n := range names {
+		if n == have || (n != "" && !strings.ContainsAny(n, "-/") && strings.Contains("-"+have+"-", "-"+n+"-")) {
+			return true
 		}
 	}
 	return false
 }
+
+// leftEntry reports whether any of names on kind is an entry a loop already moved the agent off.
+func leftEntry(tried []string, kind string, names ...string) bool {
+	for _, e := range tried {
+		if k, m, _ := strings.Cut(e, "/"); k == kind && sameModel(m, names...) {
+			return true
+		}
+	}
+	return false
+}
+
+// modelOf is the model an agent runs: the one set on it, else the one its CLI was seen on.
+func modelOf(a *v1.Agent) string { return orDefault(a.Model, a.ObservedModel) }
 
 // nextEntry is the first entry of the agent's ranking it can move to now: at its tier's level, not the one it is on
 // or left before, and past the filters, holds and reserves a default pick keeps to. sameKind keeps it on its CLI.
@@ -307,15 +315,14 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 	}
 	mode, _ := d.modeFor(r, a.RunId, a.Repo)
 	ranked, notes := d.rankedCandidates(ctx, r, rjob, "", a.Repo)
-	left := map[string]bool{}
-	for _, e := range tried {
-		left[e] = true
-	}
 	paidOnly := d.holdsPrivate(r, a)
 	for _, c := range ranked {
 		label := c.CLI + "/" + c.ID
-		if (sameKind && c.CLI != a.Kind) || left[label] || left[c.CLI+"/"+c.Model] ||
-			(c.CLI == a.Kind && runsModel(a, c.ID, c.Model)) || (paidOnly && c.CLI == opencode.Kind && c.Free) {
+		on := func(names ...string) bool {
+			return c.CLI == a.Kind && (sameModel(a.Model, names...) || sameModel(a.ObservedModel, names...))
+		}
+		if (sameKind && c.CLI != a.Kind) || leftEntry(tried, c.CLI, c.ID, c.Model) || on(c.ID, c.Model) ||
+			(paidOnly && c.CLI == opencode.Kind && c.Free) {
 			continue
 		}
 		skip := func(why string) { notes = append(notes, label+" skipped: "+why) }
@@ -340,7 +347,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			skip("no usable model (held, at its reserve, or not allowed)")
 			continue
 		}
-		if left[c.CLI+"/"+chosen.Model] || (c.CLI == a.Kind && runsModel(a, chosen.Model)) {
+		if leftEntry(tried, c.CLI, chosen.Model) || on(chosen.Model) {
 			continue
 		}
 		if freeOff != "" {
@@ -400,7 +407,7 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 		} else if len(notes) > 0 {
 			why += " (" + strings.Join(notes, "; ") + ")"
 		}
-		d.alertStuck(ctx, a, fmt.Sprintf("%s has been looping for %s on %s/%s (%s; most: %s) and was not moved: %s. "+
+		d.alertStuck(ctx, a, lastTaskAt(r, a), fmt.Sprintf("%s has been looping for %s on %s/%s (%s; most: %s) and was not moved: %s. "+
 			"Look at its terminal.", a.Name, quiet, a.Kind, orDefaultModel(a.Model), loop, loop.top0(), why))
 		return
 	}
@@ -425,7 +432,7 @@ func (l loopRead) top0() string {
 // stuckReport is what an agent that takes a looping one's work on is told about the loop.
 func stuckReport(a *v1.Agent, loop loopRead, quiet time.Duration) string {
 	s := fmt.Sprintf("%s%s/%s\nmeshd stopped a loop: for %s there was no edit, commit or message, and the last %s.",
-		stuckLeft, a.Kind, a.Model, quiet, loop)
+		stuckLeft, a.Kind, modelOf(a), quiet, loop)
 	if len(loop.top) > 0 {
 		s += " Most repeated:\n- " + strings.Join(loop.top, "\n- ")
 	}
@@ -508,8 +515,18 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 			return err
 		}
 		retired = true
-		_, err = d.retireWithHelpersTx(tx, cur, "looping on "+orDefaultModel(cur.Model))
-		return err
+		// Its reviewers and askers go with it, but not a planner waiting on questions (retireWithHelpersTx): the
+		// successor has them too.
+		hs, err := helpersOf(tx.Reader, cur)
+		if err != nil {
+			return err
+		}
+		for _, x := range append(hs, cur) {
+			if _, err := d.retireTx(tx, x, a.Name+" was looping on "+orDefaultModel(a.Model)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err == nil && retired {
 		if err = d.finishRetire(ctx, a.Id); err == nil {
@@ -522,7 +539,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	}
 	// Past here the agent is gone: whatever fails, its lead hears where its work is.
 	stopped := func(err error) error {
-		d.alertStuck(ctx, a, fmt.Sprintf("%s was looping on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
+		d.alertStuck(ctx, a, d.nowTime(), fmt.Sprintf("%s was looping on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
 			"(%s): `mesh resume %s`.", a.Name, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head), a.Name))
 		return err
 	}
@@ -547,8 +564,9 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 		tier = a.ExecTier
 	}
 	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was looping. Start from its "+
-		"committed work at %s (the last commit may be its unfinished work); its transcript and messages stay readable in "+
-		"this run. Report to your parent as usual.\n\n%s", head0, a.Name, a.Kind, orDefaultModel(a.Model), head,
+		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
+		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", head0, a.Name, a.Kind,
+		orDefaultModel(a.Model), head, a.Branch,
 		stuckReport(a, loop, quiet))
 	for _, e := range tried { // carried on, so the next move leaves these out too
 		intro += "\n" + stuckLeft + e
@@ -625,10 +643,9 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	return nil
 }
 
-// alertStuck tells a looping agent's lead, once per task, that meshd can't move it on; the user when it has none.
-func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, text string) {
+// lastTaskAt is when the agent was last given a task, else its start.
+func lastTaskAt(r store.Reader, a *v1.Agent) time.Time {
 	since := a.CreatedAt.AsTime()
-	r := d.store.Read(ctx)
 	if msgs, err := r.RunMessages(a.RunId, "", -1); err == nil {
 		for _, m := range msgs {
 			if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
@@ -636,6 +653,11 @@ func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, text string) {
 			}
 		}
 	}
+	return since
+}
+
+// alertStuck tells a looping agent's lead what meshd could not do, once since `since`; the user when it has none.
+func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, since time.Time, text string) {
 	if !owesParent(a) {
 		d.noticeStuck(ctx, a, text, since)
 		return
