@@ -96,7 +96,7 @@ func (d *Daemon) SetPullRequestClass(ctx context.Context, req *connect.Request[v
 			}
 		}
 	}
-	top, err := d.reviewTop(ctx, actor, repo)
+	top, err := d.reviewTop(ctx, actor, repo, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (d *Daemon) SetPullRequestClass(ctx context.Context, req *connect.Request[v
 			role = "lead"
 		}
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
-		if self == nil || pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, pr)) {
+		if self == nil || pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, top, pr)) {
 			return nil, denied("a worker proposes the class of its own PR only: PR #%d is of %q", pr.Number, pr.HeadRef)
 		}
 		role, runID = "author", actor.RunId

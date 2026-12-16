@@ -165,7 +165,7 @@ func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRe
 		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !sameDir(a.Repo, repo) {
 			continue
 		}
-		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, &prInfo{URL: url, HeadRef: headRef}) {
+		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, repo, &prInfo{URL: url, HeadRef: headRef}) {
 			return a
 		}
 	}
