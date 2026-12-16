@@ -862,7 +862,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 					return nil, err
 				}
 				e := res.Msg.Executor
-				res.Msg.Note = fmt.Sprintf("executes on %s at %s: %s", routePickName(e.Kind, e.Model), e.Effort, why)
+				res.Msg.Note = executesNote(e.Kind, e.Model, e.Effort, why)
 				return res, nil
 			}
 		}
@@ -1044,7 +1044,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		out.Agent = a
 		if picked != "" && executes {
-			out.Note = fmt.Sprintf("executes on %s at %s: %s", routePickName(a.Kind, model), effort, picked)
+			out.Note = executesNote(a.Kind, model, effort, picked)
 		}
 		return tx.PutAgent(a)
 	})

@@ -229,6 +229,11 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	return stay("no CLI of the ranking can run tier " + tier + " now (" + strings.Join(skipped, "; ") + ")")
 }
 
+// executesNote is an approve answer's line on the build pick it made.
+func executesNote(kind, model, effort, why string) string {
+	return fmt.Sprintf("executes on %s at %s: %s", routePickName(kind, model), effort, why)
+}
+
 // execSlug is a successor's unique slug: the predecessor's own plus -exec (or -exec-2, … when taken).
 func execSlug(r store.Reader, pred *v1.Agent) (string, error) {
 	base := strings.TrimPrefix(pred.Name, filepath.Base(pred.Repo)+"-")
