@@ -33,7 +33,7 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 	rec, err := r.Setting(key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		v, _ := d.effectiveDefault(l)
+		v, _ := d.effectiveDefault(r, l)
 		return v, nil
 	case err != nil:
 		return nil, err
@@ -45,7 +45,7 @@ func (d *Daemon) Setting(r store.Reader, key string) (any, error) {
 		}
 	}
 	d.log.Warn("stored setting is invalid; using its default", "key", key, "value", rec.Value)
-	vv, _ := d.effectiveDefault(l)
+	vv, _ := d.effectiveDefault(r, l)
 	return vv, nil
 }
 
@@ -57,8 +57,8 @@ func (d *Daemon) effectiveSettingValue(r store.Reader, l settings.Leaf) (any, er
 func structpbValue(v any) (*structpb.Value, error) { return structpb.NewValue(v) }
 
 // settingOf is the API's view of a leaf, with its override (rec, when the setting was set).
-func (d *Daemon) settingOf(l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
-	effDef, src := d.effectiveDefault(l)
+func (d *Daemon) settingOf(r store.Reader, l settings.Leaf, rec *store.SettingRecord) (*v1.Setting, error) {
+	effDef, src := d.effectiveDefault(r, l)
 	def, err := structpb.NewValue(effDef)
 	if err != nil {
 		return nil, err
@@ -92,11 +92,11 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 	rec, err := r.Setting(l.Key)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return d.settingOf(l, nil)
+		return d.settingOf(r, l, nil)
 	case err != nil:
 		return nil, err
 	}
-	return d.settingOf(l, &rec)
+	return d.settingOf(r, l, &rec)
 }
 
 // planIDKey reports whether key is a `plans.<kind>.id` leaf, and its kind.
@@ -171,7 +171,7 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		for _, key := range d.schema.Keys(req.Msg.Prefix) {
 			l, _ := d.schema.Lookup(key)
 			rec := set[key]
-			s, err := d.settingOf(l, rec)
+			s, err := d.settingOf(r, l, rec)
 			if err != nil {
 				return err
 			}
@@ -702,6 +702,12 @@ func (d *Daemon) oldLocalPinsGate(ctx context.Context, v any) error {
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
+	return d.hostOnlyR(ctx, d.store.Read(ctx), key)
+}
+
+// hostOnlyR is hostOnly on a reader the caller already holds, so a caller inside a snapshot or write transaction
+// never opens a second store connection.
+func (d *Daemon) hostOnlyR(ctx context.Context, r store.Reader, key string) error {
 	a := auth.ActorFrom(ctx)
 	if a == nil {
 		return denied("%s may be changed only by the user, from an app or the CLI as a device", key)
@@ -725,7 +731,7 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		return denied("%s may be changed only by the user (an app or the CLI as a device) or by a run's lead, never by a worker", key)
 	}
 	if keptDeviceOnlySettings[key] {
-		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+		if key == "knowledge.home" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil // the setup agent records the user's yes (setupExceptionSettings)
 		}
 		return denied("%s stays for the user: bring them to the exact setting in the app (`mesh open-view --view settings --key %s`), never ask them to run a command in their own terminal", key, key)
@@ -735,7 +741,6 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		// lead sets `accept_all` when the user tells it to, which is what then admits a free-model lead to the
 		// tier. A bridge root, an agent of a guest run this host does not own, and an agent of a recording run
 		// may not: they are not the user's own agent, and `accept_all` is the switch that widens the tier.
-		r := d.store.Read(ctx)
 		if ag, err := r.GetAgent(a.Id); err == nil && ag != nil {
 			if ag.Bridge || d.guestBarred(r, ag) || d.recordingRun(r, ag.RunId) {
 				return denied("%s may be changed by an agent only by the lead of the user's own run: bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
@@ -744,16 +749,16 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 		}
 	}
 	if sensitiveLeadSettings[key] {
-		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId) {
+		if setupExceptionSettings[key] && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId) {
 			return nil
 		}
-		if d.isTrustedRoot(ctx) {
+		if d.isTrustedRootR(r, ctx) {
 			return nil
 		}
 		return denied("%s may be changed by an agent only from the run's lead (a free-model lead qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)
 	}
 	if plainTrustedSettings[key] {
-		if d.isTrustedAgent(ctx) {
+		if d.isTrustedAgentR(r, ctx) {
 			return nil
 		}
 		return denied("%s may be changed by an agent only by the run's lead in the trusted tier (a free model qualifies when `models.training` is `accept_all`): bring the user to the exact setting in the app (`mesh open-view --view settings --key %s`) instead", key, key)

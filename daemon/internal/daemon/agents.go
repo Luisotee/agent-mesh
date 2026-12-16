@@ -1175,6 +1175,15 @@ func (d *Daemon) worktrees() string {
 // agentEnv is the environment an agent starts with: an allowlist of the daemon's, a terminal, the agent's
 // identity, and the configured extras.
 func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
+	return d.agentEnvR(store.Reader{}, a, token)
+}
+
+// agentEnvR is agentEnv with a reader already held: a caller inside a transaction or snapshot must pass it so
+// the env's own reads never open a second connection while the first is held.
+func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string]string {
+	if r.Zero() {
+		r = d.readOrZero(context.Background())
+	}
 	env := map[string]string{}
 	for _, k := range inheritedEnv {
 		if v, ok := os.LookupEnv(k); ok {
@@ -1184,7 +1193,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	// The user's own ssh agent is a way to use their keys without a word of mine: only an agent that may be told of
 	// the user's secrets (a root or worker on a paid model; they reach a host with `mesh ssh`) keeps it, unless the
 	// user turned `secrets.agent_ssh_sock` on. A free-model worker, an asker and a reviewer get none.
-	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.sshSocketHolder(d.readOrZero(context.Background()), a) && !d.keepsSSHAgent() {
+	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.sshSocketHolder(r, a) && !d.keepsSSHAgent(r) {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
@@ -1699,10 +1708,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if hasProfile && !noMCP && len(profRow.MCP) > 0 {
 		mcpNames = dedupe(append(append([]string{}, profRow.MCP...), mcpNames...))
 	}
-	if err := d.checkMCP(ctx, kind, role, top, mcpNames); err != nil {
+	if err := d.checkMCP(ctx, r, kind, role, top, mcpNames); err != nil {
 		return nil, err
 	}
-	mcpServers, mcpConnectors, mcpAll := d.splitMCP(top, mcpNames)
+	mcpServers, mcpConnectors, mcpAll := d.splitMCP(r, top, mcpNames)
 	leaseServers, err := d.leaseNames(r, mcpServers, everyServer(mcpAll, mcpConnectors))
 	if err != nil {
 		return nil, err
@@ -2481,11 +2490,14 @@ func spawnTier(m *v1.SpawnAgentRequest, profileTier, profileName string) (tier, 
 
 // keepsSSHAgent reports the `secrets.agent_ssh_sock` setting: agents that are not told of the user's secrets keep the
 // user's own ssh agent too (a free-model worker that pushes over ssh needs it). Off when the setting can't be read.
-func (d *Daemon) keepsSSHAgent() bool {
+func (d *Daemon) keepsSSHAgent(r store.Reader) bool {
 	if d.store == nil {
 		return false
 	}
-	v, err := d.Setting(d.store.Read(context.Background()), "secrets.agent_ssh_sock")
+	if r.Zero() {
+		r = d.store.Read(context.Background())
+	}
+	v, err := d.Setting(r, "secrets.agent_ssh_sock")
 	on, _ := v.(bool)
 	return err == nil && on
 }

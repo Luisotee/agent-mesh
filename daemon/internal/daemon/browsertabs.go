@@ -326,7 +326,7 @@ func (d *Daemon) browserHeldByLiveOther(r store.Reader, name, exceptID string) b
 		if !mcpAgentKind(o.Kind) {
 			continue
 		}
-		env := d.agentEnv(o, "")
+		env := d.agentEnvR(r, o, "")
 		loaded, err := d.actualLoadedNames(r, o, env, nil)
 		if err != nil || !slices.Contains(loaded, name) {
 			if err != nil {

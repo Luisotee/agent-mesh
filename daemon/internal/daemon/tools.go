@@ -317,14 +317,14 @@ func mcpTrimKind(kind string) bool {
 // mcpToolsResponse is `mesh tools` for a non-Claude session: no lean tool list, but the MCP servers its
 // launch loaded and cut, and what was added back.
 func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsResponse, error) {
-	mode, loaded, cut, err := d.mcpLoad(r, a, d.agentEnv(a, ""), nil)
+	mode, loaded, cut, err := d.mcpLoad(r, a, d.agentEnvR(r, a, ""), nil)
 	if err != nil {
 		return nil, err
 	}
 	// Under `inherit` a Codex/Cursor launch writes no policy file and reads only its own global/repo configs,
 	// so the listing names those servers as loaded (the policy list alone would claim Claude's servers load).
 	if mode == claude.MCPInherit {
-		env := d.agentEnv(a, "")
+		env := d.agentEnvR(r, a, "")
 		repoDir := a.Worktree
 		if repoDir == "" {
 			repoDir = a.Repo
@@ -376,7 +376,7 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 		}
 		return nil, notLeanKind(a)
 	}
-	out, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
+	out, err := d.leanCut(ctx, r, a, d.agentEnvR(r, a, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +469,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			if a.SessionId == "" {
 				return failedPrecondition("%s never reported a conversation id yet, so it cannot be reopened", a.Name)
 			}
-			_, _, cut, cerr := d.mcpLoad(tx.Reader, a, d.agentEnv(a, ""), nil)
+			_, _, cut, cerr := d.mcpLoad(tx.Reader, a, d.agentEnvR(tx.Reader, a, ""), nil)
 			if cerr != nil {
 				return cerr
 			}
@@ -526,7 +526,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		if a.SessionId == "" {
 			return failedPrecondition("%s never reported a conversation id yet, so it cannot be reopened", a.Name)
 		}
-		cut, err := d.leanCut(ctx, tx.Reader, a, d.agentEnv(a, ""))
+		cut, err := d.leanCut(ctx, tx.Reader, a, d.agentEnvR(tx.Reader, a, ""))
 		if err != nil {
 			return err
 		}
@@ -641,13 +641,13 @@ func (d *Daemon) ListMCPServers(ctx context.Context, req *connect.Request[v1.Lis
 	viewer := viewerRun(auth.ActorFrom(ctx))
 	repo := strings.TrimSpace(req.Msg.Repo)
 	if repo != "" {
-		if top, err := d.repoTop(ctx, repo); err == nil {
+		if top, err := d.repoTopR(ctx, r, repo); err == nil {
 			repo = top
 		} else if repoarg.IsBareName(repo) {
 			return nil, err // a name that finds no repo is not a folder to read config from
 		}
 	}
-	known := claude.KnownMCPServers(d.agentEnv(&v1.Agent{}, ""), repo)
+	known := claude.KnownMCPServers(d.agentEnvR(r, &v1.Agent{}, ""), repo)
 	keep, err := d.settingStrings(r, "claude.mcp_keep")
 	if err != nil {
 		return nil, err
@@ -692,7 +692,7 @@ func (d *Daemon) ListMCPServers(ctx context.Context, req *connect.Request[v1.Lis
 			HeldBy:    heldBy,
 		})
 	}
-	for _, n := range claude.ConnectorNames(d.agentEnv(&v1.Agent{}, "")) {
+	for _, n := range claude.ConnectorNames(d.agentEnvR(r, &v1.Agent{}, "")) {
 		out.Servers = append(out.Servers, &v1.MCPServerInfo{Name: n, Scope: claude.ClaudeAIConnectors, About: claude.ConnectorAbout(n, customAbout)})
 	}
 	return connect.NewResponse(out), nil

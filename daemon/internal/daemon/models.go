@@ -408,10 +408,13 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 	return next
 }
 
-func (d *Daemon) formatModelNoticeFor(s modelCheckState) string {
+func (d *Daemon) formatModelNoticeFor(r store.Reader, s modelCheckState) string {
 	maintain := false
 	if d != nil && d.store != nil {
-		if v, err := d.Setting(d.store.Read(context.Background()), "defaults.maintain"); err == nil {
+		if r.Zero() {
+			r = d.store.Read(context.Background())
+		}
+		if v, err := d.Setting(r, "defaults.maintain"); err == nil {
 			maintain, _ = v.(bool)
 		}
 	}
@@ -525,14 +528,15 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 	if d == nil || d.store == nil {
 		return ""
 	}
-	saved := d.withEfforts(d.store.Read(ctx), loadModelCheckState(d.store.Read(ctx)))
+	r := d.store.Read(ctx)
+	saved := d.withEfforts(r, loadModelCheckState(r))
 	now := d.nowTime()
 	if saved.At > 0 && now.Sub(time.Unix(saved.At, 0)) < modelCheckTTL {
-		return d.formatModelNoticeFor(saved)
+		return d.formatModelNoticeFor(r, saved)
 	}
 	listed := d.listedFamilies(ctx, false)
 	if len(listed) == 0 {
-		return d.formatModelNoticeFor(saved)
+		return d.formatModelNoticeFor(r, saved)
 	}
 	offered := d.offeredEfforts(ctx, false)
 	var out modelCheckState
@@ -547,9 +551,9 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 		return saveModelCheckState(tx, out)
 	})
 	if err != nil {
-		return d.formatModelNoticeFor(saved)
+		return d.formatModelNoticeFor(r, saved)
 	}
-	return d.formatModelNoticeFor(d.withEfforts(d.store.Read(ctx), out))
+	return d.formatModelNoticeFor(r, d.withEfforts(r, out))
 }
 
 // leadDefaults is what a new lead on each CLI runs on when the caller names no model or effort: the
@@ -560,7 +564,7 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
 	out := map[string][2]string{}
 	for _, kind := range d.rt.adapters.Kinds() {
-		if pick := d.leadChoice(ctx, d.store.Read(ctx), "", "", kind, "", nil); pick.OK {
+		if pick := d.leadChoice(ctx, r, "", "", kind, "", nil); pick.OK {
 			out[kind] = [2]string{pick.Model, pick.Effort}
 		}
 	}
@@ -590,7 +594,7 @@ func (d *Daemon) buildCheckModelsResponse(r store.Reader, s modelCheckState, def
 		kindsSet[k] = true
 	}
 	out := &v1.CheckModelsResponse{
-		Notice: d.formatModelNoticeFor(s),
+		Notice: d.formatModelNoticeFor(r, s),
 	}
 	if missing := d.catalogMissingNotice(r, s.Listed); missing != "" {
 		if out.Notice != "" {

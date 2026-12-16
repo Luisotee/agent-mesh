@@ -312,7 +312,7 @@ func grantHosts(grants []*v1.SecretGrant) []string {
 // through here with write set.
 func (d *Daemon) secretCaller(ctx context.Context, r store.Reader, write bool, forwardedKind, forwardedFor string) (kcaller, error) {
 	who, err := d.knowledgeCaller(ctx, r, write)
-	if err != nil && write && d.isTrustedRoot(ctx) {
+	if err != nil && write && d.isTrustedRootR(r, ctx) {
 		who, err = d.knowledgeCaller(ctx, r, false) // a holder like any other: the write check above is the only bar lifted
 	}
 	if err != nil {

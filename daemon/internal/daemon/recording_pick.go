@@ -88,7 +88,7 @@ func (d *Daemon) pickPlace(ctx context.Context, title, transcript string) place 
 		}
 		return place{kind: "group", name: name, why: "recordings.project says so"}
 	case setting != "" && setting != "auto":
-		top, err := d.repoTop(ctx, setting)
+		top, err := d.repoTopR(ctx, r, setting)
 		if err != nil {
 			return scratch("recordings.project names " + setting + ", which is not a project here: " + errText(err))
 		}
@@ -1022,7 +1022,7 @@ func (d *Daemon) ReopenRecording(ctx context.Context, req *connect.Request[v1.Re
 		}
 		at.kind, at.name = "group", m.Group
 	} else {
-		top, err := d.repoTop(ctx, m.Project)
+		top, err := d.repoTopR(ctx, r, m.Project)
 		if err != nil {
 			return nil, err
 		}

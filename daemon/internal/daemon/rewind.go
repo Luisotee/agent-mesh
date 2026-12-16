@@ -124,18 +124,18 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		next := uuid.NewString()
 		var text, from string
 		if a.Kind == agy.Kind {
-			convDir := agy.ConversationsDir(d.agentEnv(a, ""))
+			convDir := agy.ConversationsDir(d.agentEnvR(tx.Reader, a, ""))
 			text, err = agy.CutSession(convDir, a.SessionId, uid, next)
 			from = convDir
 		} else if a.Kind == codex.Kind {
-			path := codex.SessionFile(d.agentEnv(a, ""), a.SessionId)
+			path := codex.SessionFile(d.agentEnvR(tx.Reader, a, ""), a.SessionId)
 			if path == "" {
 				return failedPrecondition("%s's conversation file is not on this host", a.Name)
 			}
 			text, err = codex.CutSession(path, uid, a.SessionId, next)
 			from = path
 		} else {
-			path := claude.TranscriptPath(d.agentEnv(a, ""), a.Worktree, a.SessionId)
+			path := claude.TranscriptPath(d.agentEnvR(tx.Reader, a, ""), a.Worktree, a.SessionId)
 			text, err = claude.CutSession(path, uid, next)
 			from = path
 		}
@@ -199,7 +199,7 @@ func (d *Daemon) rewindOpenCode(ctx context.Context, req *connect.Request[v1.Rew
 	if a.PendingCompaction != nil || a.PendingReset != nil {
 		return nil, failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
 	}
-	dbPath := opencode.DBPath(d.agentEnv(a, ""))
+	dbPath := opencode.DBPath(d.agentEnvR(d.readOrZero(ctx), a, ""))
 	undo, text, err := opencode.UndoPrompts(dbPath, a.SessionId, req.Msg.EntryId)
 	switch {
 	case errors.Is(err, opencode.ErrNotAPrompt):

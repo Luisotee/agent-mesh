@@ -121,7 +121,7 @@ type scheduleInput struct {
 
 // buildSchedule validates an input and returns the record, with its next fire set when it is an enabled cron.
 // The caller gives the identity and times.
-func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.Time) (*v1.Schedule, error) {
+func (d *Daemon) buildSchedule(ctx context.Context, r store.Reader, in scheduleInput, now time.Time) (*v1.Schedule, error) {
 	s := &v1.Schedule{Name: strings.TrimSpace(in.name), Enabled: !in.disabled, CatchUp: in.catchUp}
 	if s.Name == "" {
 		return nil, invalid("give the schedule a name (--name)")
@@ -144,7 +144,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 			}
 		}
 		if repo := strings.TrimSpace(in.eventRepo); repo != "" {
-			top, err := d.repoTop(ctx, repo)
+			top, err := d.repoTopR(ctx, r, repo)
 			if err != nil {
 				return nil, err
 			}
@@ -177,7 +177,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 	if t.Repo == "" {
 		return nil, invalid("give the repo the agent works in (--repo)")
 	}
-	top, err := d.repoTop(ctx, t.Repo)
+	top, err := d.repoTopR(ctx, r, t.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		if t.Tier == "" && t.Model == "" {
 			return nil, invalid("give the worker a tier (--tier) or a model (--model)")
 		}
-		run, err := d.store.Read(ctx).GetRun(t.RunId)
+		run, err := r.GetRun(t.RunId)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, notFound("no run %q", t.RunId)
 		}
@@ -241,7 +241,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		return nil, invalid("--exec-tier goes with --plan")
 	}
 	if t.ExecTier != "" {
-		if _, _, err := d.tierChain(d.store.Read(ctx), orClaude(t.Cli), t.ExecTier); err != nil {
+		if _, _, err := d.tierChain(r, orClaude(t.Cli), t.ExecTier); err != nil {
 			return nil, err
 		}
 	}
@@ -353,7 +353,7 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 	actor := auth.ActorFrom(ctx)
 	out := &v1.CreateScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateScheduleProcedure, out, func(t *store.Tx) error {
-		s, err := d.buildSchedule(ctx, scheduleInputOfCreate(req.Msg), t.Now())
+		s, err := d.buildSchedule(ctx, t.Reader, scheduleInputOfCreate(req.Msg), t.Now())
 		if err != nil {
 			return err
 		}
@@ -388,7 +388,7 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		if err := scheduleModeOwn(actor, req.Msg.Mode); err != nil {
 			return err
 		}
-		s, err := d.buildSchedule(ctx, scheduleInputOfUpdate(req.Msg), t.Now())
+		s, err := d.buildSchedule(ctx, t.Reader, scheduleInputOfUpdate(req.Msg), t.Now())
 		if err != nil {
 			return err
 		}
@@ -845,7 +845,7 @@ func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.Schedu
 	d.warmOpenCodeModels(ctx, kind)
 	var freeOff, freeRepo string
 	if kind == opencode.Kind {
-		if top, err := d.repoTop(ctx, t.Repo); err == nil {
+		if top, err := d.repoTopR(ctx, r, t.Repo); err == nil {
 			freeRepo, freeOff = top, d.freeModelsOff(r, top)
 		}
 	}

@@ -421,7 +421,7 @@ func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 		return d.workersCutLine(r, a) // a root has everything: it is told what its workers lack instead
 	}
 	ctx := context.Background()
-	cut, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
+	cut, err := d.leanCut(ctx, r, a, d.agentEnvR(r, a, ""))
 	if err != nil || !cut.Lean {
 		return ""
 	}
@@ -455,7 +455,7 @@ func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
 		return ""
 	}
 	worker := &v1.Agent{Kind: claude.Kind, Role: v1.AgentRole_AGENT_ROLE_WORKER, Repo: root.Repo}
-	cut, err := d.leanCut(context.Background(), r, worker, d.agentEnv(root, ""))
+	cut, err := d.leanCut(context.Background(), r, worker, d.agentEnvR(r, root, ""))
 	if err != nil || !cut.Lean {
 		return ""
 	}
