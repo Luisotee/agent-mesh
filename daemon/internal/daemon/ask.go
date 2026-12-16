@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -385,11 +386,13 @@ func (d *Daemon) askKindFor(ctx context.Context, r store.Reader, kind, model str
 // is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer. A kind that contradicts the
 // model's prefix (`--kind claude --model opencode/…`) is refused too; `claude` with an `opencode-go/` model is Claude on Go.
 func askKind(kind, model string) (string, error) {
-	named := strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/")
+	// `local-` is a host's own model (`models.pins` `local`), reached through OpenCode alone.
+	ocOnly := strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, settings.LocalProviderPrefix)
+	named := ocOnly || strings.HasPrefix(model, "opencode-go/")
 	if kind != "" {
 		// `opencode-go/` is also Claude on Go's model id (Claude Code through Go's gateway): only `opencode/` (Zen, the
 		// free models) belongs to OpenCode alone.
-		if strings.HasPrefix(model, "opencode/") && kind != opencode.Kind || strings.HasPrefix(model, "opencode-go/") && kind != opencode.Kind && kind != "claude" {
+		if ocOnly && kind != opencode.Kind || strings.HasPrefix(model, "opencode-go/") && kind != opencode.Kind && kind != "claude" {
 			return "", invalid("--model %q is an OpenCode model id and --kind is %q: use --kind opencode, or leave --kind out", model, kind)
 		}
 		return kind, nil
@@ -400,7 +403,7 @@ func askKind(kind, model string) (string, error) {
 	if named {
 		return opencode.Kind, nil
 	}
-	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/` or `opencode-go/` model id names OpenCode)", model)
+	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/`, `opencode-go/` or `local-` model id names OpenCode)", model)
 }
 
 // askAgent gives an existing agent of this run a read-only task: a question, or (with review) a review of a

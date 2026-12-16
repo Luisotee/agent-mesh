@@ -164,11 +164,13 @@ var providerEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTH
 	"AWS_DEFAULT_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
 
 // withholdsProviderEnv says whether a session on this CLI and model gets none of providerEnv: an OpenCode one on an
-// `opencode/*` model (OpenCode's own provider, the free models among them) or on an OpenCode Go model, and a Claude one
+// `opencode/*` model (OpenCode's own provider, the free models among them), on a host's local model (its server
+// takes no key, `local-*`) or on an OpenCode Go model, and a Claude one
 // on a Go model (claudeGoEnv gives it the Go key). Their model never needs the user's Anthropic, Google or AWS
 // credentials, and a free model's provider must not see them (a free reviewer of an untrusted PR can print its env).
 func withholdsProviderEnv(kind, model string) bool {
-	return kind == opencode.Kind && strings.HasPrefix(model, "opencode/") || goModel(kind, model)
+	return kind == opencode.Kind && (strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, settings.LocalProviderPrefix)) ||
+		goModel(kind, model)
 }
 
 // withholdProviderEnv deletes providerEnv from env when withholdsProviderEnv holds, except what the user passed on
@@ -223,6 +225,7 @@ type runtime struct {
 	cpus          cpuTracker
 	usage         usageState       // usage cache / rate_limits (usage.go)
 	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
+	local         localRuntime     // the host's own model servers and which do not answer (localmodels.go)
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
@@ -593,6 +596,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
 	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
 	d.goBG(func() { d.defaultsFeedLoop(ctx) }) // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
+	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localmodels.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -877,6 +881,12 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 			}
 		}
 		prevID := s.SessionID
+		if tf := ev.GetTurnFailed(); tf != nil {
+			// A local model's server that did not answer is its limit: the agent moves like one at a usage limit.
+			if rl := d.localFailHold(a, tf.Error); rl != nil {
+				ev = &adapterv1.AgentEvent{Time: ev.Time, Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: rl}}
+			}
+		}
 		if bad := ev.GetDecodeError(); bad != nil {
 			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_HookDecodeFailed{
 				HookDecodeFailed: &v1.HookDecodeFailed{Error: bad.Error}}}); err != nil {
@@ -1169,7 +1179,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
-	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") {
+	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") && !strings.HasPrefix(a.Model, settings.LocalProviderPrefix) {
 		for _, k := range opencodeInheritedEnv {
 			if v, ok := os.LookupEnv(k); ok {
 				env[k] = v
@@ -1988,6 +1998,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, a.Mcp, env)
 	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
 		return nil, false, fmt.Errorf("%s's hooks: %w", a.Name, err)
+	}
+	for k, v := range d.localLaunchEnv(a.Kind, a.Model) { // a local model's server, for the adapter alone
+		env[k] = v
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: extraArgs, AddedMcpServers: addedMCP, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],

@@ -1319,6 +1319,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// CLI's own process environment (nor to the agent's shell), the version and model probes included.
 	accountKey := env[accountKeyEnvVar]
 	delete(env, accountKeyEnvVar)
+	local := takeLocalModel(env, m.Model) // the host's own model server, for this launch's config only
 	// A conversation the database no longer has (deleted by hand, or a database replaced) starts fresh instead of
 	// failing the reopen: the daemon tells the agent, and attaches its last task (tellContextLost). The plugin
 	// reports the new session it starts.
@@ -1348,7 +1349,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		agentName = PlanAgentName(model, effort)
 	}
 	if a.LineOf(ctx, bin, env) == LineV2 {
-		res, err := a.planLaunchV2(ctx, m, bin, env, model, effort, agentName, accountKey)
+		res, err := a.planLaunchV2(ctx, m, bin, env, model, effort, agentName, accountKey, local)
 		if res != nil {
 			res.Msg.ResumeMissing = missing
 		}
@@ -1365,7 +1366,13 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	var offered map[string]any
 	if model != "" {
 		agentCfg["model"] = refModel
-		if effort != "" {
+		if local != nil {
+			// Not in the listing: its efforts are the pin's.
+			offered = local.variants()
+			if _, has := offered[effort]; has && effort != "" {
+				agentCfg["variant"] = effort
+			}
+		} else if effort != "" {
 			if listing, err := a.listModels(ctx, bin, env); err == nil {
 				if info, ok := listing[model]; ok {
 					offered = info.Variants
@@ -1539,6 +1546,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {
 		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, false)
+	}
+	if local != nil {
+		addLocalProvider(cfg, model, local, false)
 	}
 	// Every name a resumed session may carry (each effort level, plan and exec) is defined beside the launch
 	// name, so its stored name resolves in this process even before the plugin switches it (`aliasAgentsTo`).

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -25,6 +26,7 @@ const (
 	planOpenCodeFree = "opencode-free"
 	planOpenCode     = "opencode"
 	planCopilot      = "copilot"
+	planLocal        = "local" // a model this host serves itself (`models.pins` `local`): nothing is billed
 )
 
 var planLabels = map[string]string{
@@ -34,10 +36,11 @@ var planLabels = map[string]string{
 	planOpenCodeFree: "OpenCode free",
 	planOpenCode:     "OpenCode",
 	planCopilot:      "Copilot",
+	planLocal:        "Local",
 }
 
 // planOrder is the order the plans list in at equal tokens.
-var planOrder = []string{planClaude, planAgy, planOpenCodeGo, planOpenCodeFree, planOpenCode, planCopilot}
+var planOrder = []string{planClaude, planAgy, planOpenCodeGo, planOpenCodeFree, planOpenCode, planCopilot, planLocal}
 
 // planCLI is the CLI whose records count a plan's tokens (the key of cliBasis).
 func planCLI(plan string) string {
@@ -66,6 +69,8 @@ func costPlanOf(cli, model string, goBare map[string]bool) string {
 		switch {
 		case strings.HasPrefix(model, opencodeGoPrefix):
 			return planOpenCodeGo
+		case strings.HasPrefix(model, settings.LocalProviderPrefix):
+			return planLocal
 		case strings.HasPrefix(model, "opencode/") || strings.HasSuffix(model, "-free"):
 			return planOpenCodeFree
 		}

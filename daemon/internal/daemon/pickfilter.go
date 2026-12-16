@@ -147,6 +147,26 @@ func (d *Daemon) factsFor(r store.Reader, model string) modelFacts {
 			}
 		}
 	}
+	if d.rt != nil {
+		if spec, ok := d.localSpec(model); ok {
+			// A model the host serves itself keeps nothing and sends nothing out (its server is loopback or
+			// private, settings.checkLocal): what the facts don't say is known from that.
+			f.known = true
+			if !f.hasTrain {
+				f.trains, f.hasTrain = false, true
+			}
+			if !f.hasZDR {
+				f.zdr, f.hasZDR = true, true
+			}
+			f.hasHost = true // on the host: in no vendor's country
+			if !f.hasVend {
+				f.vendor, f.hasVend = "local", true
+			}
+			if len(f.levels) == 0 {
+				f.levels = append([]string(nil), spec.Efforts...)
+			}
+		}
+	}
 	if strings.HasPrefix(model, opencodeGoPrefix) && d.rt != nil {
 		d.rt.openCode.mu.Lock()
 		w, ok := d.rt.openCode.goCatalog[model]

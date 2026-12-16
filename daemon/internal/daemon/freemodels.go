@@ -99,8 +99,8 @@ func (d *Daemon) planFree(kind, model string) bool {
 	if i := strings.LastIndexByte(id, '/'); i >= 0 {
 		id = id[i+1:]
 	}
-	if strings.HasSuffix(id, "-free") {
-		return true
+	if strings.HasSuffix(id, "-free") || d.isLocal(kind, model) {
+		return true // a local model is free too: nothing is billed, and no plan's allowance holds it
 	}
 	if kind != opencode.Kind && !goModel(kind, model) {
 		return false
@@ -148,10 +148,14 @@ func (d *Daemon) freeUnknown(repo, listed, model string) error {
 }
 
 // checkNotFree refuses `model` (named, or `free` for the family) for a repo set against free models: only a model
-// OpenCode lists with a non-zero price passes.
+// OpenCode lists with a non-zero price passes, and a local one served on this machine (it keeps the code on the
+// host, which is what the setting is for).
 func (d *Daemon) checkNotFree(repo, listed, model string) error {
 	if model == opencode.FreeFamily {
 		return freeRefusal(repo, listed)
+	}
+	if d.localPrivate(opencode.Kind, model) {
+		return nil
 	}
 	costs, known := d.openCodeCosts()
 	if !known {
@@ -166,11 +170,21 @@ func (d *Daemon) checkNotFree(repo, listed, model string) error {
 	return d.freeUnknown(repo, listed, model)
 }
 
-// dropFree removes the models that are not listed as paid from an expanded OpenCode chain for a repo set against
-// free models. It errors when nothing is left, or no listing was read (so a chain of named models can't be sorted).
+// dropFree removes the models that are not listed as paid (nor local on this machine) from an expanded OpenCode chain for a repo set
+// against free models. It errors when nothing is left, or no listing was read (so a chain of named models can't be
+// sorted).
 func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error) {
 	costs, known := d.openCodeCosts()
 	if !known {
+		var local []string
+		for _, m := range chain {
+			if d.localPrivate(opencode.Kind, m) {
+				local = append(local, m)
+			}
+		}
+		if len(local) > 0 {
+			return local, nil
+		}
 		if len(chain) == 0 {
 			return nil, freeRefusal(repo, listed)
 		}
@@ -180,7 +194,7 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 	unknown := ""
 	for _, m := range chain {
 		switch {
-		case costs[m] == opencode.CostPaid:
+		case costs[m] == opencode.CostPaid || d.localPrivate(opencode.Kind, m):
 			kept = append(kept, m)
 		case costs[m] == "" && m != opencode.FreeFamily && unknown == "":
 			unknown = m
@@ -206,6 +220,9 @@ func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
 	// the reason instead of failing the write (mesh.go's SendMessage).
 	if model != "" && !d.goAllowed(r, model) {
 		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
+	}
+	if why := d.localDownReason(model); why != "" {
+		return failedPrecondition("%s runs on %s: %s", a.Name, model, why)
 	}
 	// The acceptance rules hold a kept model too: tightening `models.avoid`/`models.training` stops a
 	// resumed, reopened or re-asked agent going on to run on a model it now refuses (a running agent keeps

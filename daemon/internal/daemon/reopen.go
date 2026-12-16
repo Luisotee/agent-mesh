@@ -758,7 +758,7 @@ func switchTargetKind(a *v1.Agent, m *v1.SwitchAgentRequest) (string, bool, erro
 		}
 		return m.Kind, m.Kind != a.Kind, nil
 	}
-	if m.Model != "" && a.Kind != opencode.Kind && strings.HasPrefix(m.Model, "opencode/") {
+	if m.Model != "" && a.Kind != opencode.Kind && (strings.HasPrefix(m.Model, "opencode/") || strings.HasPrefix(m.Model, settings.LocalProviderPrefix)) {
 		return opencode.Kind, true, nil
 	}
 	if strings.HasPrefix(m.Model, "opencode-go/") && a.Kind != opencode.Kind && a.Kind != "claude" {
@@ -1225,6 +1225,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			model = m.Model
 			if !d.goAllowed(tx.Reader, model) {
 				return d.goRefusal(tx.Reader, model)
+			}
+			if why := d.localDownReason(model); why != "" {
+				return failedPrecondition("%s can't move to %s: %s", a.Name, model, why)
 			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffAgent(tx.Reader, a); off != "" {

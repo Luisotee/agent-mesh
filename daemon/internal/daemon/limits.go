@@ -538,6 +538,13 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
 			continue
 		}
+		if d.isLocal(kind, m) {
+			// No account and no plan: its server answering, with a slot free, is all it needs (localmodels.go).
+			if d.localUnavailable(r, m, "") == "" {
+				return pickOn{m, ""}
+			}
+			continue
+		}
 		if goModel(kind, m) {
 			// A Go entry draws the Go plan, not the agent kind's, and is stopped by the Go lockout and a canary
 			// hold, never by a hold on the Claude plan. A Claude worker also needs the key the daemon injects; an
@@ -754,6 +761,13 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 	}
 	for _, e := range rest {
 		if e.model == "" || (kind == opencode.Kind && e.model == opencode.FreeFamily) || !d.goAllowed(r, e.model) {
+			continue
+		}
+		if d.isLocal(kind, e.model) {
+			// Never back onto the model it is leaving (the rest walk starts with that model's other accounts).
+			if (i < 0 || i >= len(chain) || e.model != chain[i]) && d.localUnavailable(r, e.model, "") == "" {
+				return pickOn{e.model, ""}
+			}
 			continue
 		}
 		if goModel(kind, e.model) {
@@ -1178,6 +1192,11 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		i := index(chain, model)
 		if i < 0 {
+			if d.isLocal(a.Kind, model) {
+				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
+				// it): the agent moves to the chain's first usable entry.
+				return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+			}
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
 			return pickOn{}, nil, nil

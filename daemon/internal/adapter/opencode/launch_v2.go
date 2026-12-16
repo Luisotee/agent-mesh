@@ -178,7 +178,7 @@ func addedV2MCPServers(added []byte, env map[string]string) (map[string]any, err
 	return servers, nil
 }
 
-func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName, accountKey string) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
+func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchRequest, bin string, env map[string]string, model, effort, agentName, accountKey string, local *localModel) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
 	zenFree, err := a.accountZenFree(ctx, bin, env, model, accountKey)
 	if err != nil {
 		return nil, err
@@ -186,7 +186,13 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	refModel := boundModelRef(model, accountKey, zenFree)
 	variant := ""
 	var offered map[string]any
-	if model != "" && effort != "" {
+	if local != nil {
+		// Not in the listing: its efforts are the pin's.
+		offered = local.variants()
+		if _, has := offered[effort]; has && effort != "" {
+			variant = effort
+		}
+	} else if model != "" && effort != "" {
 		if listing, err := a.listModels(ctx, bin, env); err == nil {
 			if info, ok := listing[model]; ok {
 				offered = info.Variants
@@ -362,6 +368,9 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 				}}}
 			}
 		}
+	}
+	if local != nil {
+		addLocalProvider(cfg, model, local, true)
 	}
 	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {
 		a.addAccountProvider(ctx, bin, env, cfg, accountKey, model, true)
