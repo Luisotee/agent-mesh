@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -190,7 +191,14 @@ func projectBranchesOf(ctx context.Context, dir string) (string, []string) {
 // projectPullRequests are a repo's open pull requests as GitHub says (`gh` infers the repo from the remote); none when
 // `gh` can't be run or says nothing usable, so a workspace can still start from a branch.
 func (d *Daemon) projectPullRequests(ctx context.Context, dir string) []*v1.ProjectPullRequest {
-	out, err := d.runGH(ctx, dir, "pr", "list", "--state", "open", "--json", "number,title,headRefName,url,isDraft,isCrossRepository", "--limit", projectPRs)
+	args := []string{"pr", "list", "--state", "open", "--json", "number,title,headRefName,url,isDraft,isCrossRepository", "--limit", projectPRs}
+	out, err := d.ghPRJSON(ctx, dir, args, func(ctx context.Context) ([]byte, error) {
+		limit := 30
+		if n, err := strconv.Atoi(projectPRs); err == nil {
+			limit = n
+		}
+		return d.restPRListJSON(ctx, dir, "", "open", "", limit, ghFields(args))
+	})
 	if err != nil {
 		d.log.Debug("project pull requests", "repo", dir, "err", err)
 		return nil

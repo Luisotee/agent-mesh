@@ -136,6 +136,9 @@ type prTracker struct {
 	mirAt   map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
 	mirBusy map[string]bool      // the guest runs whose mirror pass is still running
 	mirWhy  map[string]string    // what the last mirror pass said of a host's GitHub: "no_gh", "not_logged_in" or ""
+	// stateMu guards states, PR state reads (resolvePR) by repo#number@head, reused for prTTL.
+	stateMu sync.Mutex
+	states  map[string]prStateCache
 }
 
 type prTry struct {
@@ -542,8 +545,14 @@ func (d *Daemon) branchPRs(ctx context.Context, a *v1.Agent) ([]ghPRState, error
 			defer wg.Done()
 			defer func() { <-sem }()
 			remote := prRemote(ctx, a.Repo, branch, remotes)
-			args := []string{"pr", "list", "--repo", remotes[remote], "--head", branch, "--state", "all", "--json", prJSON, "--limit", prListLimit}
-			out, err := d.runGH(ctx, dir, args...)
+			slug := remotes[remote]
+			args := []string{"pr", "list", "--repo", slug, "--head", branch, "--state", "all", "--json", prJSON, "--limit", prListLimit}
+			limit, _ := strconv.Atoi(prListLimit)
+			// A REST fallback lists the head's PRs per owner and enriches each with its checks, so it gets
+			// more than the default 15 s (the caller's context still bounds it).
+			out, err := d.ghPRJSONWithin(ctx, 90*time.Second, dir, args, func(ctx context.Context) ([]byte, error) {
+				return d.restPRListJSON(ctx, dir, slug, "all", branch, limit, ghFields(args))
+			})
 			if err == nil {
 				err = json.Unmarshal(out, &answers[i].prs)
 			}
@@ -577,7 +586,11 @@ func prSeenKey(p ghPRState) string {
 }
 
 func (d *Daemon) viewPR(ctx context.Context, a *v1.Agent, url string) (ghPRState, error) {
-	out, err := d.runGH(ctx, ghDir(a), "pr", "view", url, "--json", prJSON)
+	dir := ghDir(a)
+	args := []string{"pr", "view", url, "--json", prJSON}
+	out, err := d.ghPRJSON(ctx, dir, args, func(ctx context.Context) ([]byte, error) {
+		return d.restPRJSONRef(ctx, dir, url, ghFields(args))
+	})
 	if err != nil {
 		return ghPRState{}, err
 	}

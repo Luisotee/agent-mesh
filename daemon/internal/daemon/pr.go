@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +22,7 @@ type prInfo struct {
 	Base    string // the merge base of head and baseRef, full id, when known
 	Title   string
 	Body    string
-	// Show is the command that shows the change: a git diff from the merge base when that is known, else gh's.
+	// Show is the command that shows the change: a git diff from the merge base when that is known, else git's.
 	Show string
 }
 
@@ -34,8 +33,8 @@ func short(sha string) string {
 	return sha
 }
 
-// ghBinary is the gh CLI: tests point Binaries["gh"] at a fake. The daemon only ever runs `gh pr view`: it
-// reads, and never posts.
+// ghBinary is the gh CLI: tests point Binaries["gh"] at a fake. The daemon only ever runs gh reads (`pr view`,
+// `pr list`, `api`): it never posts or changes anything on GitHub.
 func (d *Daemon) ghBinary() string {
 	if b := d.rt.cfg.Binaries["gh"]; b != "" {
 		return b
@@ -48,45 +47,101 @@ func (d *Daemon) ghBinary() string {
 	return "gh"
 }
 
+// prStateCache holds a PR-state read (title, body, refs) for prTTL; a title, body or base-branch edit made
+// meanwhile shows on the next read after the TTL. The head is in the key, so a new push reads at once.
+type prStateCache struct {
+	out []byte
+	at  time.Time
+}
+
+func (d *Daemon) cachedPRState(key string, now time.Time) ([]byte, bool) {
+	d.prs.stateMu.Lock()
+	defer d.prs.stateMu.Unlock()
+	e, ok := d.prs.states[key]
+	if !ok || now.Sub(e.at) >= prTTL {
+		return nil, false
+	}
+	return e.out, true
+}
+
+func (d *Daemon) cachePRState(key string, now time.Time, out []byte) {
+	d.prs.stateMu.Lock()
+	defer d.prs.stateMu.Unlock()
+	if d.prs.states == nil {
+		d.prs.states = map[string]prStateCache{}
+	}
+	for k, e := range d.prs.states {
+		if now.Sub(e.at) >= prTTL {
+			delete(d.prs.states, k)
+		}
+	}
+	d.prs.states[key] = prStateCache{out: append([]byte(nil), out...), at: now}
+}
+
+// prStateKey names a PR's cached state: the repo slug (the directory when it has no GitHub remote) and the
+// PR number at the head the state was read for.
+func prStateKey(slug, repo string, number int32, head string) string {
+	if slug == "" {
+		slug = repo
+	}
+	return strings.ToLower(slug) + "#" + strconv.Itoa(int(number)) + "@" + head
+}
+
+// prStateErr reports a PR-state read error the way resolvePR does, passing a spent-budget error (with its
+// reset time) through unchanged.
+func prStateErr(err error, ref, repo string) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s in %s: %s", ref, repo, ghErrorText(err)))
+}
+
 // resolvePR reads a pull request (its number in the repo, or its URL) and makes its head commit local, so a
 // reviewer's worktree can start on it and a re-review can diff against an earlier head. A fetch that fails
 // is an error: a reviewer on another commit would review the wrong code. A bare number resolves against the
 // checkout's own GitHub remote (its branch's, else origin), not gh's default remote detection, so a fork
 // checkout with origin (the fork) and upstream (the mirror) reviews the PR of the remote it works on.
+// The head comes from git (`ls-remote` on the PR's ref, no API budget); the PR state is read through gh pr view
+// with the REST fallback (ghread.go), cached in memory per slug#number@head for prTTL.
 func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	trim := strings.TrimSpace(ref)
+	remotes := githubRepos(ctx, repo)
+
+	var number int32
+	var slug string
 	bare := false
 	if n, err := strconv.Atoi(trim); err == nil && n > 0 && strconv.Itoa(n) == trim {
 		bare = true
+		number = int32(n)
+	} else if m := prRepoRE.FindStringSubmatch(trim); m != nil {
+		slug = m[1]
+		n, _ := strconv.Atoi(m[2])
+		number = int32(n)
 	}
-	remotes := githubRepos(ctx, repo)
+	known := bare || number > 0
+
 	fetchRemote := ""
-	ghRepo := ""
-	if bare && len(remotes) > 0 {
-		branch, _ := git(ctx, repo, "branch", "--show-current")
-		if rn := prRemote(ctx, repo, branch, remotes); rn != "" {
-			fetchRemote = rn
-			ghRepo = remotes[rn]
+	if known {
+		if slug != "" {
+			for name, have := range remotes {
+				if strings.EqualFold(have, slug) {
+					fetchRemote = name
+					break
+				}
+			}
+		} else if len(remotes) > 0 {
+			branch, _ := git(ctx, repo, "branch", "--show-current")
+			if rn := prRemote(ctx, repo, branch, remotes); rn != "" {
+				fetchRemote = rn
+				slug = remotes[rn]
+			}
 		}
 	}
-	args := []string{"pr", "view", ref, "--json", "number,url,headRefOid,headRefName,baseRefName,title,body"}
-	if ghRepo != "" {
-		args = append(args[:2], append([]string{"--repo", ghRepo}, args[2:]...)...)
-	}
-	cmd := exec.CommandContext(ctx, d.ghBinary(), args...)
-	cmd.Dir = repo
-	out, err := cmd.Output()
-	if err != nil {
-		msg := err.Error()
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			msg = strings.TrimSpace(string(ee.Stderr))
-		}
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s in %s: %s", ref, repo, msg))
-	}
-	var v struct {
+
+	type state struct {
 		Number      int32  `json:"number"`
 		URL         string `json:"url"`
 		HeadRefOid  string `json:"headRefOid"`
@@ -95,10 +150,100 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 		Title       string `json:"title"`
 		Body        string `json:"body"`
 	}
-	if err := json.Unmarshal(out, &v); err != nil || v.Number == 0 || v.HeadRefOid == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
+	const fields = "number,url,headRefOid,headRefName,baseRefName,title,body"
+
+	// lsPRHead reads the PR's head from git's refs/pull/<n>/head on remote: no API budget and no shared
+	// FETCH_HEAD race between concurrent asks. Only a remote known to host the PR's repo is used; for a PR of
+	// another repo (a URL whose slug matches no remote) `<remote>`'s ref is a different PR's head.
+	lsPRHead := func(remote string, n int32) string {
+		if remote == "" {
+			return ""
+		}
+		o, err := git(ctx, repo, "ls-remote", remote, fmt.Sprintf("refs/pull/%d/head", n))
+		if err != nil {
+			return ""
+		}
+		if f := strings.Fields(o); len(f) > 0 {
+			return f[0]
+		}
+		return ""
 	}
-	pr := &prInfo{Number: v.Number, URL: v.URL, Head: v.HeadRefOid, HeadRef: v.HeadRefName, BaseRef: v.BaseRefName, Title: v.Title, Body: v.Body}
+
+	var st state
+	var out []byte
+	var head string
+	if known {
+		// Title/body/refs are PR state (gh, else REST); git's PR ref on a remote that hosts the PR's repo is
+		// the cache key before the read and the head only when gh gave none (a fresh answer's headRefOid wins:
+		// the ref can lag a push).
+		lsHead := lsPRHead(fetchRemote, number)
+		if lsHead != "" {
+			if cached, ok := d.cachedPRState(prStateKey(slug, repo, number, lsHead), d.nowTime()); ok {
+				out = cached
+			}
+		}
+		fresh := false
+		if out == nil {
+			ghRef := trim
+			if bare {
+				ghRef = strconv.Itoa(int(number))
+			}
+			args := []string{"pr", "view", ghRef, "--json", fields}
+			if bare && slug != "" {
+				args = append(args[:2], append([]string{"--repo", slug}, args[2:]...)...)
+			}
+			var err error
+			out, err = d.ghPRJSON(ctx, repo, args, func(ctx context.Context) ([]byte, error) {
+				return d.restPRJSON(ctx, repo, slug, strconv.Itoa(int(number)), ghFields(args))
+			})
+			if err != nil {
+				return nil, prStateErr(err, ref, repo)
+			}
+			fresh = true
+		}
+		if err := json.Unmarshal(out, &st); err != nil || st.Number == 0 {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
+		}
+		head = st.HeadRefOid
+		if head == "" {
+			head = lsHead
+		}
+		if fresh && head != "" {
+			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
+		}
+	} else {
+		args := []string{"pr", "view", trim, "--json", fields}
+		var err error
+		out, err = d.ghPRJSON(ctx, repo, args, func(ctx context.Context) ([]byte, error) {
+			return d.restPRJSONRef(ctx, repo, trim, ghFields(args))
+		})
+		if err != nil {
+			return nil, prStateErr(err, ref, repo)
+		}
+		if err := json.Unmarshal(out, &st); err != nil || st.Number == 0 {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
+		}
+		number = st.Number
+		slug = githubRepoOf(st.URL)
+		for name, have := range remotes {
+			if slug != "" && strings.EqualFold(have, slug) {
+				fetchRemote = name
+				break
+			}
+		}
+		head = st.HeadRefOid
+		if head == "" {
+			head = lsPRHead(fetchRemote, number)
+		}
+		if head != "" {
+			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
+		}
+	}
+
+	if head == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s in %s: unexpected answer %q", ref, repo, strings.TrimSpace(string(out))))
+	}
+	pr := &prInfo{Number: st.Number, URL: st.URL, Head: head, HeadRef: st.HeadRefName, BaseRef: st.BaseRefName, Title: st.Title, Body: st.Body}
 	if pr.URL == "" {
 		pr.URL = "#" + strconv.Itoa(int(pr.Number))
 	}
@@ -116,8 +261,11 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	if err := fetchCommit(ctx, repo, pr.Head, fetchRemote, pr.Number); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	pr.Show = "gh pr diff " + strconv.Itoa(int(pr.Number))
+	pr.Show = "git diff " + fetchRemote + "..." + short(pr.Head)
 	if pr.BaseRef != "" {
+		if plainRef(pr.BaseRef) { // a ref shown as a shell command is only plain text: no `$(...)`
+			pr.Show = "git diff " + fetchRemote + "/" + pr.BaseRef + "..." + short(pr.Head)
+		}
 		_, _ = git(ctx, repo, "fetch", "--quiet", fetchRemote, pr.BaseRef) // best effort: the merge base needs it
 		if mb, err := git(ctx, repo, "merge-base", pr.Head, fetchRemote+"/"+pr.BaseRef); err == nil && mb != "" {
 			pr.Base = mb
