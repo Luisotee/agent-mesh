@@ -258,7 +258,7 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 // agentGuidanceCaller is guidanceCaller for an agent's own record. An agent of a guest run whose host is not owned
 // here (guestBarred) reads only the `all` part, like a free model, and changes nothing.
 func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (gcaller, error) {
-	paid := !d.freeModel(me.Kind, me.Model)
+	paid := !d.freeAgent(me)
 	// `models.training` `accept` (design 5b): a free model may read the user's private project guidance.
 	// It never lifts a guest bar, and it does not let a free model *change* guidance: only `accept_all`
 	// does (the write gate below), as it admits a free-model root or worker to the knowledge store too.

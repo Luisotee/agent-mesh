@@ -113,9 +113,9 @@ type localRuntime struct {
 	diskMu     sync.Mutex // orders the writes of local-served.json (saveLocalServed)
 	// userConfigSig is the providers last written into the user's OpenCode configs (opencodeuser.go).
 	userConfigSig string
-	// lanBound is each living agent launched on a local model against a LAN engine, by id (bindLocalAgent; kept in
-	// local-lan.json across a restart, read at the first sync).
-	lanBound map[string]lanBinding
+	// bound is the engine each agent's last launch on a local model reached, loopback or LAN, by agent id
+	// (bindLocalAgent; kept in local-bound.json across a restart, read at the first sync).
+	bound map[string]localBinding
 }
 
 // localView is a copy of an engine's state, for a reader outside the lock.
@@ -200,7 +200,7 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 	var disk map[string]localServedRec
 	if !lr.synced {
 		disk = d.loadLocalServed()
-		lr.lanBound = d.loadLocalLan()
+		lr.bound = d.loadLocalBound()
 	}
 	for name, spec := range specs {
 		e := lr.engines[name]
@@ -303,14 +303,54 @@ func (d *Daemon) localSpec(model string) (settings.CatalogLocal, localView, bool
 		return settings.CatalogLocal{}, localView{}, false
 	}
 	for _, v := range d.localEnginesOf(model) {
-		if v.off {
-			continue
+		if !v.off {
+			return localSpecOf(v, model), v, true
 		}
-		m := v.models[localServedID(model)]
-		return settings.CatalogLocal{BaseURL: v.spec.URL, HealthURL: v.spec.HealthURL(), ServedID: localServedID(model),
-			Context: m.Context, Output: m.Output, Images: m.Images, Efforts: m.Efforts, MaxAgents: engineSlots(v)}, v, true
 	}
 	return settings.CatalogLocal{}, localView{}, false
+}
+
+func localSpecOf(v localView, model string) settings.CatalogLocal {
+	m := v.models[localServedID(model)]
+	return settings.CatalogLocal{BaseURL: v.spec.URL, HealthURL: v.spec.HealthURL(), ServedID: localServedID(model),
+		Context: m.Context, Output: m.Output, Images: m.Images, Efforts: m.Efforts, MaxAgents: engineSlots(v)}
+}
+
+// localEngineFor is the engine a launch of `model` for agent `a` reaches: localSpec's, or for an agent whose
+// conversation stays on this machine (localKeepsHost) the first loopback engine that serves it and is not off,
+// asleep or not (the caller wakes it). An error says why there is none.
+func (d *Daemon) localEngineFor(r store.Reader, a *v1.Agent, model string) (settings.CatalogLocal, localView, error) {
+	if a == nil || !d.localKeepsHost(r, a) {
+		spec, v, ok := d.localSpec(model)
+		if !ok {
+			return spec, v, errors.New(d.localDownReason(model))
+		}
+		return spec, v, nil
+	}
+	for _, v := range d.localEnginesOf(model) {
+		if !v.off && v.spec.OnHost() {
+			return localSpecOf(v, model), v, nil
+		}
+	}
+	if _, _, ok := d.localSpec(model); !ok {
+		return settings.CatalogLocal{}, localView{}, errors.New(d.localDownReason(model))
+	}
+	return settings.CatalogLocal{}, localView{}, fmt.Errorf("%s's conversation stays on this machine (it was trusted on a "+
+		"loopback engine, or read the knowledge store or private guidance), and only an engine on the LAN serves %s now", a.Name, model)
+}
+
+// localKeepsHost reports whether an agent's conversation may not go to a LAN engine, which is trusted no more than a
+// free model: its last launch reached a loopback engine (it was trusted), or it holds the knowledge store or private
+// guidance (holdsPrivate, as for a move onto a free model). `models.training` `accept_all` lifts it.
+func (d *Daemon) localKeepsHost(r store.Reader, a *v1.Agent) bool {
+	if d.trainingAcceptAll(r) {
+		return false
+	}
+	lr := &d.rt.local
+	lr.mu.Lock()
+	b, ok := lr.bound[a.Id]
+	lr.mu.Unlock()
+	return ok && b.OnHost || d.holdsPrivate(r, a)
 }
 
 func engineSlots(v localView) int {
@@ -331,11 +371,10 @@ func (d *Daemon) lanLocal(model string) bool {
 
 // localPrivate reports whether `model` of `kind` runs only on engines on this machine itself (loopback): nothing it
 // is told leaves the machine, so it is trusted as a paid model is and may read a repo kept from free models. A model
-// a LAN engine serves is free but not trusted (settings.LocalEngine.OnHost), and so is one an agent was launched on
-// against a LAN engine while that agent lives (localLanBound): its process keeps talking to that engine whatever
-// the engines list later.
+// a LAN engine serves is free but not trusted (settings.LocalEngine.OnHost). A running agent is judged by the engine
+// its launch reached instead (localAgentPrivate).
 func (d *Daemon) localPrivate(kind, model string) bool {
-	if !d.isLocal(kind, model) || d.localLanBound(model) {
+	if !d.isLocal(kind, model) {
 		return false
 	}
 	engines := d.localEnginesOf(model)
@@ -473,7 +512,7 @@ func (d *Daemon) localProbeLoop(ctx context.Context) {
 func (d *Daemon) localProbePass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	turnedOff, turnedOn, gone := d.syncLocal(r)
-	d.pruneLocalLan(r)
+	d.pruneLocalBound(r)
 	for _, m := range gone {
 		d.clearLocalHolds(ctx, m)
 	}
@@ -876,10 +915,10 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 // wakeLocal makes sure the engine of a local model is up before a launch on it: it starts an asleep engine and waits
 // for it (ctx bounds the wait, not the start). Nil when an engine serving it is up (or not probed yet); an error
 // when none is enabled, or it is down and can't be started.
-func (d *Daemon) wakeLocal(ctx context.Context, model string) error {
-	_, v, ok := d.localSpec(model)
-	if !ok {
-		return errors.New(d.localDownReason(model)) // every engine serving it is off, or none does
+func (d *Daemon) wakeLocal(ctx context.Context, a *v1.Agent, model string) error {
+	_, v, err := d.localEngineFor(d.store.Read(ctx), a, model)
+	if err != nil {
+		return err // every engine serving it is off, none does, or only a LAN one for an agent kept on this machine
 	}
 	if !v.stopping && (v.up || !v.probed && !v.waking) {
 		return nil
@@ -897,7 +936,6 @@ func (d *Daemon) wakeLocal(ctx context.Context, model string) error {
 		return ctx.Err()
 	}
 	d.rt.local.mu.Lock()
-	var err error
 	if e := d.rt.local.engines[v.name]; e != nil {
 		err = e.wakeErr
 	}
@@ -1119,22 +1157,25 @@ func (d *Daemon) announceLocal(ctx context.Context, name, kind, title, body stri
 // Claude Code the Anthropic endpoint, a placeholder key and the model on every tier (claudeGatewayEnv). capAt is the
 // agent's auto-compact cap (0: the model's own window). Nothing for another model. An error when no enabled engine
 // serves it: the launch must fail, or the CLI would send the turn to its own vendor under the served id.
-func (d *Daemon) localLaunchEnv(r store.Reader, agentID, repo, kind, model string, env map[string]string, capAt int64) error {
+func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string, env map[string]string, capAt int64, headless bool) error {
 	if !d.isLocal(kind, model) {
 		return nil
 	}
-	spec, v, ok := d.localSpec(model)
-	if !ok {
-		return errors.New(d.localDownReason(model))
+	spec, v, err := d.localEngineFor(r, a, model)
+	if err != nil {
+		return err
 	}
 	if !v.spec.OnHost() {
 		// The pick judged the model before the engine was resolved (a wake may have changed what each engine
 		// lists): a repo kept from free models never goes to a LAN engine.
-		if off := d.freeModelsOff(r, repo); off != "" {
+		if off := d.freeModelsOff(r, a.Repo); off != "" {
 			return fmt.Errorf("local engine %s is on the LAN, and %s is kept from free models (`repos.no_free_models`)", v.name, off)
 		}
 	}
-	d.bindLocalAgent(agentID, model, v.spec.OnHost())
+	// A headless compaction records only a LAN engine: it never makes the agent's running process count as trusted.
+	if !headless || !v.spec.OnHost() {
+		d.bindLocalAgent(a.Id, model, v.spec.OnHost())
+	}
 	switch kind {
 	case claude.Kind:
 		claudeGatewayEnv(env, v.spec.Root(), "local", spec.ServedID, int64(spec.Context), capAt)
@@ -1416,59 +1457,67 @@ func jsonEqualAny(a, b any) bool {
 	return err1 == nil && err2 == nil && bytes.Equal(x, y)
 }
 
-// bindLocalAgent records the engine an agent's launch reaches: launched against a LAN engine, its model is not
-// private while the agent lives (localPrivate), whatever the engines serve later; against a loopback one, any earlier
-// record of it goes. Kept in local-lan.json, so a terminal that outlives a daemon restart keeps its record.
+// bindLocalAgent records the engine an agent's launch reached, which decides its trust while it runs that model
+// (localAgentPrivate) and keeps a trusted conversation on this machine (localKeepsHost), whatever the engines list
+// later. Kept in local-bound.json, so a terminal that outlives a daemon restart keeps its record.
 func (d *Daemon) bindLocalAgent(agentID, model string, onHost bool) {
 	if agentID == "" {
 		return
 	}
 	lr := &d.rt.local
 	lr.mu.Lock()
-	was, had := lr.lanBound[agentID]
-	switch {
-	case !onHost && (!had || was.Model != model):
-		if lr.lanBound == nil {
-			lr.lanBound = map[string]lanBinding{}
-		}
-		lr.lanBound[agentID] = lanBinding{Model: model, At: d.now()}
-	case onHost && had:
-		delete(lr.lanBound, agentID)
-	default:
+	if b, ok := lr.bound[agentID]; ok && b.Model == model && b.OnHost == onHost {
 		lr.mu.Unlock()
 		return
 	}
+	if lr.bound == nil {
+		lr.bound = map[string]localBinding{}
+	}
+	lr.bound[agentID] = localBinding{Model: model, OnHost: onHost, At: d.now()}
 	lr.mu.Unlock()
-	d.saveLocalLan()
+	d.saveLocalBound()
 }
 
-// localLanBound reports whether a living agent runs `model` against a LAN engine (bindLocalAgent).
-func (d *Daemon) localLanBound(model string) bool {
+// localAgentPrivate is localPrivate for a running agent: the engine its launch reached decides (bindLocalAgent), and
+// an agent with no record of one on its model is judged by the model.
+func (d *Daemon) localAgentPrivate(a *v1.Agent) bool {
+	if !d.isLocal(a.Kind, a.Model) {
+		return false
+	}
 	lr := &d.rt.local
 	lr.mu.Lock()
-	defer lr.mu.Unlock()
-	for _, b := range lr.lanBound {
-		if b.Model == model {
-			return true
-		}
+	b, ok := lr.bound[a.Id]
+	lr.mu.Unlock()
+	if ok && b.Model == a.Model {
+		return b.OnHost
 	}
-	return false
+	return d.localPrivate(a.Kind, a.Model)
 }
 
-// lanBinding is an agent's launch against a LAN engine: the model, and when (lanBindingGrace).
-type lanBinding struct {
-	Model string    `json:"model"`
-	At    time.Time `json:"at"`
+// freeAgent is freeModel for a running agent: a local model is judged by the engine its launch reached.
+func (d *Daemon) freeAgent(a *v1.Agent) bool {
+	if isLocalModel(a.Model) {
+		return !d.localAgentPrivate(a)
+	}
+	return d.freeModel(a.Kind, a.Model)
 }
 
-// lanBindingGrace is how long a binding of an agent the store does not hold (yet) is kept: a spawn launches before
-// its row is written, and dropping the binding then would trust the agent. Longer than any launch.
-const lanBindingGrace = time.Hour
+// localBinding is an agent's last launch on a local model: the model, whether its engine is on this machine, and
+// when (localBindingGrace).
+type localBinding struct {
+	Model  string    `json:"model"`
+	OnHost bool      `json:"on_host"`
+	At     time.Time `json:"at"`
+}
 
-// pruneLocalLan drops the LAN bindings of agents that stopped or run another model now (neither the stored one nor
-// a reopen's under way): their process no longer talks to that engine, and a relaunch records its own. A binding of
-// an agent the store does not hold goes after lanBindingGrace. Every doubt keeps the binding: it only withholds trust.
-func (d *Daemon) pruneLocalLan(r store.Reader) {
+// localBindingGrace is how long a binding of an agent the store does not hold (yet) is kept: a spawn launches before
+// its row is written. Longer than any launch.
+const localBindingGrace = time.Hour
+
+// pruneLocalBound drops the bindings of agents that are gone (after localBindingGrace) or run another model now
+// (neither the stored one nor a reopen's under way): a relaunch records its own. A stopped agent keeps its binding,
+// as `mesh open` may run its conversation again.
+func (d *Daemon) pruneLocalBound(r store.Reader) {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return
@@ -1481,52 +1530,52 @@ func (d *Daemon) pruneLocalLan(r store.Reader) {
 	lr := &d.rt.local
 	lr.mu.Lock()
 	changed := false
-	for id, b := range lr.lanBound {
+	for id, b := range lr.bound {
 		a := byID[id]
 		var drop bool
 		if a == nil {
-			drop = now.Sub(b.At) > lanBindingGrace
+			drop = now.Sub(b.At) > localBindingGrace
 		} else {
-			drop = stopped(a) || a.Model != b.Model && (a.PendingReopen == nil || a.PendingReopen.Model != b.Model)
+			drop = a.Model != b.Model && (a.PendingReopen == nil || a.PendingReopen.Model != b.Model)
 		}
 		if drop {
-			delete(lr.lanBound, id)
+			delete(lr.bound, id)
 			changed = true
 		}
 	}
 	lr.mu.Unlock()
 	if changed {
-		d.saveLocalLan()
+		d.saveLocalBound()
 	}
 }
 
-func (d *Daemon) localLanPath() string { return filepath.Join(d.cfg.StateDir, "local-lan.json") }
+func (d *Daemon) localBoundPath() string { return filepath.Join(d.cfg.StateDir, "local-bound.json") }
 
-// loadLocalLan reads local-lan.json; nil when there is none or it does not parse.
-func (d *Daemon) loadLocalLan() map[string]lanBinding {
-	b, err := os.ReadFile(d.localLanPath())
+// loadLocalBound reads local-bound.json; nil when there is none or it does not parse.
+func (d *Daemon) loadLocalBound() map[string]localBinding {
+	b, err := os.ReadFile(d.localBoundPath())
 	if err != nil {
 		return nil
 	}
-	var out map[string]lanBinding
+	var out map[string]localBinding
 	if json.Unmarshal(b, &out) != nil {
 		return nil
 	}
 	return out
 }
 
-// saveLocalLan writes the LAN bindings (loadLocalLan reads them at start).
-func (d *Daemon) saveLocalLan() {
+// saveLocalBound writes the bindings (loadLocalBound reads them at start).
+func (d *Daemon) saveLocalBound() {
 	lr := &d.rt.local
 	lr.diskMu.Lock()
 	defer lr.diskMu.Unlock()
 	lr.mu.Lock()
-	b, err := json.Marshal(lr.lanBound)
+	b, err := json.Marshal(lr.bound)
 	lr.mu.Unlock()
 	if err != nil {
 		return
 	}
-	if err := fsutil.WriteAtomic(d.localLanPath(), b, 0o600); err != nil {
-		d.log.Warn("keeping the local engines' LAN bindings", "err", err)
+	if err := fsutil.WriteAtomic(d.localBoundPath(), b, 0o600); err != nil {
+		d.log.Warn("keeping the local engines' agent bindings", "err", err)
 	}
 }

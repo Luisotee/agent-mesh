@@ -528,12 +528,12 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	if isLocalModel(model) {
 		// The target's engine may sleep (a compaction onto another local model than the agent's): start it and wait.
-		if err := d.wakeLocal(ctx, model); err != nil {
+		if err := d.wakeLocal(ctx, a, model); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
 		}
 	}
 	if a.Kind != opencode.Kind { // a local model's engine (OpenCode compacts in its own session, whose config has it)
-		if err := d.localLaunchEnv(d.store.Read(ctx), "", a.Repo, a.Kind, model, env, 0); err != nil {
+		if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, env, 0, true); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
 		}
 	}

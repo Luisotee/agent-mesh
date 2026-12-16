@@ -177,12 +177,12 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	}
 	launchModel := model
 	if isLocalModel(model) { // a local model's engine: started if it sleeps, and the CLI launched on its served id
-		if err := d.wakeLocal(ctx, model); err != nil {
+		if err := d.wakeLocal(ctx, a, model); err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 		}
 		launchModel = localBareModel(a.Kind, model)
 	}
-	if err := d.localLaunchEnv(d.store.Read(ctx), a.Id, a.Repo, a.Kind, model, launchEnv, 0); err != nil {
+	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, launchEnv, 0, false); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{

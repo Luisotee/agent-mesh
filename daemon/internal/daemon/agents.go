@@ -2005,10 +2005,10 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	}
 	if d.isLocal(a.Kind, a.Model) {
 		// Its engine may be asleep (stopped when idle): start it and wait for its model to load (about a minute).
-		if err := d.wakeLocal(ctx, a.Model); err != nil {
+		if err := d.wakeLocal(ctx, a, a.Model); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
-		if err := d.localLaunchEnv(d.store.Read(ctx), a.Id, a.Repo, a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
+		if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a), false); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
 	}
