@@ -410,20 +410,23 @@ func (d *Daemon) linkSuccessorTx(tx *store.Tx, p, e *v1.Agent, parentID string) 
 	return nil
 }
 
-// lastTaskBody is the newest task body an agent was given: what a successor taking its work over starts from.
-func lastTaskBody(r store.Reader, a *v1.Agent) string {
+// lastTask is the newest task an agent was given, or nil.
+func lastTask(r store.Reader, a *v1.Agent) *v1.Message {
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
 	if err != nil {
-		return ""
+		return nil
 	}
-	body := ""
+	var task *v1.Message
 	for _, m := range msgs {
 		if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
-			body = m.Body
+			task = m
 		}
 	}
-	return body
+	return task
 }
+
+// lastTaskBody is the newest task body an agent was given: what a successor taking its work over starts from.
+func lastTaskBody(r store.Reader, a *v1.Agent) string { return lastTask(r, a).GetBody() }
 
 // worktreeState is a worktree's uncommitted files (`git status --porcelain` lines) and its HEAD.
 func worktreeState(ctx context.Context, wt string) ([]string, string, error) {

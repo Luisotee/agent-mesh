@@ -407,8 +407,12 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 		} else if len(notes) > 0 {
 			why += " (" + strings.Join(notes, "; ") + ")"
 		}
-		d.alertStuck(ctx, a, lastTaskAt(r, a), fmt.Sprintf("%s has been looping for %s on %s/%s (%s; most: %s) and was not moved: %s. "+
-			"Look at its terminal.", a.Name, quiet, a.Kind, orDefaultModel(a.Model), loop, loop.top0(), why))
+		since := a.CreatedAt.AsTime()
+		if task := lastTask(r, a); task != nil {
+			since = task.CreatedAt.AsTime() // once per task
+		}
+		d.alertStuck(ctx, a, since, fmt.Sprintf("%s has been looping for %s on %s/%s (%s; most: %s) and was not moved: %s. "+
+			"Look at its terminal.", a.Name, quiet, a.Kind, orDefaultModel(a.Model), loop, loop.most(), why))
 		return
 	}
 	d.log.Info("moving a looping agent", "agent", a.Name, "from", a.Kind+"/"+a.Model, "to", pick.kind+"/"+pick.model, "loop", loop.String())
@@ -422,7 +426,7 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 	}
 }
 
-func (l loopRead) top0() string {
+func (l loopRead) most() string {
 	if len(l.top) == 0 {
 		return "unnamed calls"
 	}
@@ -556,16 +560,16 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	}
 	parentID := executorParent(r, a)
 	planning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
-	head0 := "Direct task (no plan): "
+	prefix := "Direct task (no plan): "
 	tier := a.Tier
 	if planning {
-		head0 = ""
+		prefix = ""
 	} else if a.ExecTier != "" {
 		tier = a.ExecTier
 	}
 	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was looping. Start from its "+
 		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
-		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", head0, a.Name, a.Kind,
+		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
 		orDefaultModel(a.Model), head, a.Branch,
 		stuckReport(a, loop, quiet))
 	for _, e := range tried { // carried on, so the next move leaves these out too
@@ -643,19 +647,6 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	return nil
 }
 
-// lastTaskAt is when the agent was last given a task, else its start.
-func lastTaskAt(r store.Reader, a *v1.Agent) time.Time {
-	since := a.CreatedAt.AsTime()
-	if msgs, err := r.RunMessages(a.RunId, "", -1); err == nil {
-		for _, m := range msgs {
-			if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
-				since = m.CreatedAt.AsTime()
-			}
-		}
-	}
-	return since
-}
-
 // alertStuck tells a looping agent's lead what meshd could not do, once since `since`; the user when it has none.
 func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, since time.Time, text string) {
 	if !owesParent(a) {
@@ -678,7 +669,7 @@ func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, since time.Time, t
 
 func (d *Daemon) noticeStuckRoot(ctx context.Context, a *v1.Agent, loop loopRead, since time.Time) {
 	d.noticeStuck(ctx, a, fmt.Sprintf("The run's lead (%s, %s/%s) seems to be looping: %s, most %s. meshd does not move a lead: "+
-		"look at its terminal.", a.Name, a.Kind, orDefaultModel(a.Model), loop, loop.top0()), since)
+		"look at its terminal.", a.Name, a.Kind, orDefaultModel(a.Model), loop, loop.most()), since)
 }
 
 // noticeStuck tells the user about a loop, once per episode (the progress time it started from).
