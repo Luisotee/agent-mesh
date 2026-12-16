@@ -373,10 +373,10 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 }
 
 // stuckSameKindOnly is whether an agent may only move within its CLI: its profile, launch flags or role keep it
-// there, it has no commit a successor could start from, or its parent can't have an agent spawned for it here.
+// there, its executor asks it about the plan (only the same conversation holds it), it has no commit a successor could start from, or its parent can't have an agent spawned for it here.
 func stuckSameKindOnly(r store.Reader, a *v1.Agent) bool {
 	if switchKindRefusal(a) != nil || a.Profile != "" || a.ExecProfile != "" || len(a.LaunchArgs) > 0 ||
-		(a.Worktree == "" && a.BaseCommit == "") {
+		a.ExecutorId != "" || (a.Worktree == "" && a.BaseCommit == "") {
 		return true
 	}
 	p, err := r.GetAgent(executorParent(r, a))
@@ -584,14 +584,16 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: "stuck:" + a.Id + ":" + pick.kind + "/" + pick.model},
 		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
 		Task: d.takeoverTask(r, a, intro), Why: "automatic: its predecessor was looping", Reviews: a.ReviewBy, Risk: a.ReviewRisk,
-		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning}
+		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning,
+		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
 	if planning {
 		req.ExecTier = a.ExecTier
 	}
 	if a.AccountPinned {
 		req.Account = pick.account
 	}
-	actor := meshdActor
+	// With no parent to act as (a device's spawn in a run with no lead), meshd spawns as the lead chain does.
+	actor := &v1.Actor{Id: meshdActor.Id, Name: meshdActor.Name, Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: a.RunId}
 	if p, perr := r.GetAgent(parentID); perr == nil {
 		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: p.RunId}
 	}
@@ -639,7 +641,17 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 		return err
 	})
 	if err != nil {
-		return err
+		// As switchExecuting: a successor that could not be linked is not left running.
+		_ = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+			e, gerr := tx.GetAgent(succ.Id)
+			if gerr != nil {
+				return gerr
+			}
+			_, rerr := d.retireTx(tx, e, "its take-over from "+a.Name+" did not complete")
+			return rerr
+		})
+		_ = d.finishRetire(ctx, succ.Id)
+		return stopped(err)
 	}
 	if told != nil {
 		d.deliverSoon(told.ToId)

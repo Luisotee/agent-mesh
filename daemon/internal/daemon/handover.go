@@ -338,7 +338,7 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.
 func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest) (*v1.Agent, error) {
-	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, pred.About
+	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, orDefault(pred.About, req.About)
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, err
