@@ -34,6 +34,10 @@ import (
 // holdAll is the model key of a hold on every model of a kind: an account-wide limit.
 const holdAll = "*"
 
+// holdDenied is the model key of a hold on an added account its provider refuses (opencode.AccountDenied). Unlike
+// holdAll it stops the models free on their plan too: the login is refused, not an allowance spent.
+const holdDenied = "denied"
+
 // holdGroup is the provider group a model belongs to ("opencode-go/*"): a hold on the group holds every model of that
 // provider (its allowance is shared). "" when the model names no provider.
 func holdGroup(model string) string {
@@ -55,12 +59,24 @@ func goHoldAccount(kind, account string) string {
 
 // modelHoldFor is a model's active hold as that model sees it on one account: a model free on its plan (planFree)
 // is outside its plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or
-// its provider group; any other model also sees those.
+// its provider group; any other model also sees those. Every model sees the account's holdDenied.
 func (d *Daemon) modelHoldFor(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
+	hold := r.ModelHold
 	if d.planFree(kind, model) {
-		return r.ModelHoldExact(kind, account, model, now)
+		hold = r.ModelHoldExact
 	}
-	return r.ModelHold(kind, account, model, now)
+	until, known, err := hold(kind, account, model, now)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	denied, deniedKnown, err := r.ModelHoldExact(kind, account, holdDenied, now)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if denied.After(until) {
+		until = denied
+	}
+	return until, known || deniedKnown, nil
 }
 
 // modelHoldLine is the line `mesh usage` shows for an active hold.
@@ -79,6 +95,8 @@ func modelHoldText(l store.ModelLimit) string {
 		return fmt.Sprintf("every OpenCode Go model until %s", until)
 	case l.Kind == claude.Kind && strings.HasPrefix(l.Model, opencodeGoPrefix):
 		return fmt.Sprintf("Claude Code on %s failed the canary until %s", bareGoModel(l.Model), until)
+	case l.Model == holdDenied:
+		return fmt.Sprintf("%s refused (workspace access denied) until %s", l.Kind, until)
 	case l.Model == holdAll:
 		return fmt.Sprintf("%s every model until %s", l.Kind, until)
 	case l.Kind == opencode.Kind:
@@ -162,6 +180,11 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if most := now.Add(limitHoldMax); until.After(most) {
 		until = most
 	}
+	// A refused workspace refuses every model, so an added account is held whole. The user's own login is held for
+	// this model only, below: one error never takes it away.
+	if a.Kind == opencode.Kind && a.Account != "" && opencode.AccountDenied(rl.Message) {
+		return tx.PutModelLimit(a.Kind, a.Account, holdDenied, until)
+	}
 	if goModel(a.Kind, a.Model) {
 		return d.noteGoLimit(tx, a, rl, until)
 	}
@@ -174,7 +197,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	}
 	// An OpenCode free model's daily cap is worth showing: record the hit, and count the tokens the model spent
 	// toward it once the write has committed (a scan of OpenCode's database, never on the write path).
-	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) {
+	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) && !opencode.AccountDenied(rl.Message) {
 		if costs, ok := d.openCodeCosts(); ok && costs[a.Model] == opencode.CostZero {
 			since, counts := d.limitWindowStart(tx.Reader, a.Model, at)
 			if err := tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0); err != nil {
@@ -628,13 +651,8 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 		held, known, err = d.goEntryHold(r, a.Kind, a.Account, a.Model, now)
 		return
 	}
-	if d.planFree(a.Kind, a.Model) {
-		// A model free on its plan is outside the plan's shared allowance: only its own hold stops it, and there
-		// is no account-wide hold for it.
-		held, known, err = r.ModelHoldExact(a.Kind, a.Account, a.Model, now)
-		return
-	}
-	if held, known, err = r.ModelHold(a.Kind, a.Account, a.Model, now); err != nil {
+	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
+	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
 		return
 	}
 	allHeld, _, err = r.ModelHold(a.Kind, a.Account, holdAll, now)

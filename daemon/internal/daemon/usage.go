@@ -1273,8 +1273,11 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					continue
 				}
 				model := l.Model
-				if model == "*" {
+				switch model {
+				case holdAll:
 					model = "every model"
+				case holdDenied:
+					model = "every model (access denied)"
 				}
 				out.Held = append(out.Held, fmt.Sprintf("opencode %s%s until %s", model, who, l.Until.UTC().Format(time.RFC3339)))
 			}

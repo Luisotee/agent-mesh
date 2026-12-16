@@ -430,7 +430,8 @@ export function holdText(h: HoldRow, now = new Date()): string {
 
 /** A hold's model in words: the id, or "every model" for the kind's wildcard. */
 export function holdModel(h: HoldRow): string {
-  const model = h.model === 'opencode-go/*' ? 'every OpenCode Go model' : h.model === '*' ? 'every model' : h.model
+  const words: Record<string, string> = { 'opencode-go/*': 'every OpenCode Go model', '*': 'every model', denied: 'every model (access denied)' }
+  const model = words[h.model] ?? h.model
   return `${h.kind} ${model}`
 }
 
