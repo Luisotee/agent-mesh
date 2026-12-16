@@ -213,17 +213,17 @@
       "family": "deepseek",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -233,12 +233,12 @@
           "rating": "strong"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -265,25 +265,17 @@
       "family": "deepseek",
       "fit": {
         "build": {
-          "effort": {
-            "light": "high",
-            "mid": "max",
-            "strong": "max"
-          },
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": {
-            "light": "high",
-            "mid": "max",
-            "strong": "max"
-          },
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -293,12 +285,12 @@
           "rating": "strong"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -325,12 +317,12 @@
       "family": "anthropic",
       "fit": {
         "build": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
         "build_ui": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -483,17 +475,17 @@
       "family": "glm",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -503,12 +495,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -535,12 +527,12 @@
       "family": "glm",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "inference",
           "rating": "light"
         },
@@ -554,12 +546,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -586,17 +578,17 @@
       "family": "glm",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -606,12 +598,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "inference",
           "rating": "light"
         },
@@ -638,17 +630,17 @@
       "family": "openai",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "inference",
           "rating": "light"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -658,12 +650,12 @@
           "rating": "light"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -699,7 +691,7 @@
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -746,12 +738,12 @@
       "family": "openai",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -771,12 +763,12 @@
           "rating": "strong"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
         "review": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -811,7 +803,7 @@
           "rating": "strong"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -912,12 +904,12 @@
       "family": "xai",
       "fit": {
         "build": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -932,7 +924,7 @@
           "rating": "strong"
         },
         "plan": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1012,7 +1004,7 @@
       "family": "anthropic",
       "fit": {
         "build": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1315,17 +1307,17 @@
       "family": "kimi",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1335,22 +1327,22 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "review": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
         "understand": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         }
@@ -1419,17 +1411,17 @@
       "family": "minimax",
       "fit": {
         "build": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1439,12 +1431,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "inference",
           "rating": "mid"
         },
@@ -1471,16 +1463,12 @@
       "family": "meta",
       "fit": {
         "build": {
-          "effort": {
-            "light": "high",
-            "mid": "max",
-            "strong": "max"
-          },
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -1495,17 +1483,17 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "practitioner",
           "rating": "light"
         },
         "research": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "review": {
-          "effort": "max",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1527,17 +1515,17 @@
       "family": "meta",
       "fit": {
         "build": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "build_ui": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "lead": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
@@ -1547,12 +1535,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "light"
         },
         "research": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "vendor",
           "rating": "mid"
         },
@@ -1562,7 +1550,7 @@
           "rating": "light"
         },
         "understand": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         }
@@ -1672,7 +1660,7 @@
           "rating": "strong"
         },
         "build_ui": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -1801,12 +1789,12 @@
       "family": "qwen",
       "fit": {
         "build": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "build_ui": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1821,12 +1809,12 @@
           "rating": "mid"
         },
         "plan": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
         "research": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -1907,9 +1895,9 @@
         },
         "build_ui": {
           "effort": {
-            "light": "xhigh",
+            "light": "high",
             "mid": "medium",
-            "strong": "xhigh"
+            "strong": "high"
           },
           "evidence": "measured",
           "rating": "strong"
@@ -1930,7 +1918,7 @@
           "rating": "mid"
         },
         "research": {
-          "effort": "xhigh",
+          "effort": "high",
           "evidence": "measured",
           "rating": "mid"
         },
@@ -2117,7 +2105,7 @@
       }
     }
   },
-  "note": "serial 21: Opus plan, build, build_ui and research at high, not xhigh (user decision: xhigh costs about 70% more for about 2 points; kept for a retry after high fails); 2026-12-16. serial 20: Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT): its facts entry is dropped and the security chain's fallback names the Console free id; Seaglass Alpha left the Console's free models, so routing.order drops it; 2026-12-16. serial 19: PR 622 security re-review fixes: compiled generated code (daemon/gen/**, desktop/src/gen/**, android/app/src/gen/**, **/*.gen.go) leaves review.class.trivial — a file added under a generated-code path is never trivial and its content is scanned; every PR a done's outcome lines speak of (named, rounds asked, recorded open) is classed within one briefGitHubWait budget and a missing class on an open PR holds NEEDS YOU; **/SECURITY.md pinned security in review.class.paths and security/risky globs match case-insensitively. serial 18: PR 622 security-review fixes: directory globs (**/*auth*/** etc) and **/*security* in review.class.security plus a rootOnly/deny/guard regex; requirements.txt leaves review.class.trivial and a lockfile change is never trivial; **/CLAUDE.md, **/AGENTS.md, **/GEMINI.md and **/.claude/** pinned standard in review.class.paths; a root/user --security at spawn/approve is an extra force on top of the diff class (a worker's is ignored). serial 17: review classification (PR 4 of the routing redesign): review.class.trivial/security/risky/paths feed defaults — the daemon classes every PR head from its diff (trivial/security/risky stacking; daemon/share/** pinned standard, never trivial). A worker's --security marking is ignored: security is decided from the diff now. serial 16: Copilot keeps its generic [\"auto\"] pin in its tiers and asker roles (the catalog has no Copilot route to rank, so an emptied Copilot chain resolved to nothing); an empty Copilot chain a user sets still errors by name, and a named Copilot model with a tier runs on the tier's effort alone. \"*\" in opencode.go_models (serial 15) means every priced-cheap Go model — priced at or below the cheap line — never a dearer Go model. serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
+  "note": "serial 22: no catalog effort above high by default (user's rule 2026-12-16, token efficiency first: not 2% better for 50% more cost). Every xhigh/max fit cell is now high (DeepSeek V4.1 Flash Go and free, Fable build/build_ui, Sonnet research/build_ui, GLM, Kimi, MiniMax, Qwen4 Max, Muse Ember/Spark, GPT Luna/Terra/Sol/Astra, Grok 4.7, Haiku build, Neon build_ui); xhigh/max stay a named retry. The one exception is Fable review at max (Bug Hunt Bench 58 at max vs 49 at xhigh); 2026-12-16. serial 21: Opus plan, build, build_ui and research at high, not xhigh (user decision: xhigh costs about 70% more for about 2 points; kept for a retry after high fails); 2026-12-16. serial 20: Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT): its facts entry is dropped and the security chain's fallback names the Console free id; Seaglass Alpha left the Console's free models, so routing.order drops it; 2026-12-16. serial 19: PR 622 security re-review fixes: compiled generated code (daemon/gen/**, desktop/src/gen/**, android/app/src/gen/**, **/*.gen.go) leaves review.class.trivial — a file added under a generated-code path is never trivial and its content is scanned; every PR a done's outcome lines speak of (named, rounds asked, recorded open) is classed within one briefGitHubWait budget and a missing class on an open PR holds NEEDS YOU; **/SECURITY.md pinned security in review.class.paths and security/risky globs match case-insensitively. serial 18: PR 622 security-review fixes: directory globs (**/*auth*/** etc) and **/*security* in review.class.security plus a rootOnly/deny/guard regex; requirements.txt leaves review.class.trivial and a lockfile change is never trivial; **/CLAUDE.md, **/AGENTS.md, **/GEMINI.md and **/.claude/** pinned standard in review.class.paths; a root/user --security at spawn/approve is an extra force on top of the diff class (a worker's is ignored). serial 17: review classification (PR 4 of the routing redesign): review.class.trivial/security/risky/paths feed defaults — the daemon classes every PR head from its diff (trivial/security/risky stacking; daemon/share/** pinned standard, never trivial). A worker's --security marking is ignored: security is decided from the diff now. serial 16: Copilot keeps its generic [\"auto\"] pin in its tiers and asker roles (the catalog has no Copilot route to rank, so an emptied Copilot chain resolved to nothing); an empty Copilot chain a user sets still errors by name, and a named Copilot model with a tier runs on the tier's effort alone. \"*\" in opencode.go_models (serial 15) means every priced-cheap Go model — priced at or below the cheap line — never a dearer Go model. serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
   "plans": {
     "agy": {
       "free": {
@@ -2246,7 +2234,7 @@
       }
     }
   },
-  "serial": 21,
+  "serial": 22,
   "settings": {
     "leads.chain": [],
     "models.efforts": {},
