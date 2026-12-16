@@ -271,7 +271,7 @@ func routingJobFor(job string) routing.Job {
 }
 
 // defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job: the first
-// catalog-ranked candidate the host can run now (routeFor), its band the named mode's when one is given
+// catalog-ranked candidate the host can run now (rankedCandidates), its band the named mode's when one is given
 // (a `mesh route` preview), else the run's. When no
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
