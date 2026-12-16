@@ -173,8 +173,9 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	var out []byte
 	var head string
 	if known {
-		// Title/body/refs are PR state (gh, else REST); the head is git's when a remote has the PR's repo, else
-		// gh's answer (as before).
+		// Title/body/refs are PR state (gh, else REST); git's PR ref on a remote that hosts the PR's repo is
+		// the cache key before the read and the head only when gh gave none (a fresh answer's headRefOid wins:
+		// the ref can lag a push).
 		lsHead := lsPRHead(fetchRemote, number)
 		if lsHead != "" {
 			if cached, ok := d.cachedPRState(prStateKey(slug, repo, number, lsHead), d.nowTime()); ok {
@@ -203,9 +204,9 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 		if err := json.Unmarshal(out, &st); err != nil || st.Number == 0 {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
 		}
-		head = lsHead
+		head = st.HeadRefOid
 		if head == "" {
-			head = st.HeadRefOid
+			head = lsHead
 		}
 		if fresh && head != "" {
 			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
@@ -230,9 +231,9 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 				break
 			}
 		}
-		head = lsPRHead(fetchRemote, number)
+		head = st.HeadRefOid
 		if head == "" {
-			head = st.HeadRefOid
+			head = lsPRHead(fetchRemote, number)
 		}
 		if head != "" {
 			d.cachePRState(prStateKey(slug, repo, number, head), d.nowTime(), out)
@@ -262,7 +263,9 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	}
 	pr.Show = "git diff " + fetchRemote + "..." + short(pr.Head)
 	if pr.BaseRef != "" {
-		pr.Show = "git diff " + fetchRemote + "/" + pr.BaseRef + "..." + short(pr.Head)
+		if plainRef(pr.BaseRef) { // a ref shown as a shell command is only plain text: no `$(...)`
+			pr.Show = "git diff " + fetchRemote + "/" + pr.BaseRef + "..." + short(pr.Head)
+		}
 		_, _ = git(ctx, repo, "fetch", "--quiet", fetchRemote, pr.BaseRef) // best effort: the merge base needs it
 		if mb, err := git(ctx, repo, "merge-base", pr.Head, fetchRemote+"/"+pr.BaseRef); err == nil && mb != "" {
 			pr.Base = mb
