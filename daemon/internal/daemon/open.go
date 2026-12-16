@@ -182,7 +182,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		}
 		launchModel = localBareModel(a.Kind, model)
 	}
-	if err := d.localLaunchEnv(a.Kind, model, launchEnv, 0); err != nil {
+	if err := d.localLaunchEnv(d.store.Read(ctx), a.Id, a.Repo, a.Kind, model, launchEnv, 0); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{

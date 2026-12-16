@@ -2008,7 +2008,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		if err := d.wakeLocal(ctx, a.Model); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
-		if err := d.localLaunchEnv(a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
+		if err := d.localLaunchEnv(d.store.Read(ctx), a.Id, a.Repo, a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
 	}

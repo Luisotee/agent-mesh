@@ -533,7 +533,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		}
 	}
 	if a.Kind != opencode.Kind { // a local model's engine (OpenCode compacts in its own session, whose config has it)
-		if err := d.localLaunchEnv(a.Kind, model, env, 0); err != nil {
+		if err := d.localLaunchEnv(d.store.Read(ctx), "", a.Repo, a.Kind, model, env, 0); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
 		}
 	}
