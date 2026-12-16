@@ -825,6 +825,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds of usage limit still ahead at which an agent held at one is retired to free its memory; meshd resumes it in its own conversation once the limit is over (`limits.auto` `continue` or `switch`; with `off` nothing would bring it back, so none is retired). Never one that is a pending member of a review round, has a queued prompt, an open ask, a background command or a viewer; 0 keeps them open (`idle_retire` 0 turns every idle retire off, this too)"},
 		Leaf{Key: "accountability.nudge_after", Label: "Nudge a silent agent after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 30.0,
 			Summary: "seconds an agent idle after a task, with no report to its parent, waits before it is nudged once (and, if it ends another turn the same way, its parent told); 0 turns nudges off"},
+		Leaf{Key: "accountability.stuck_after", Label: "Move a looping agent after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 1800.0,
+			Summary: "seconds a working worker may go with no edit, commit or message while its tool calls repeat (at least 30, 70% of them the same) before meshd moves it to the next usable model on its chain, on any CLI (its uncommitted work is committed first when the CLI changes), and tells its lead; at most 3 moves, then the lead is alerted; a looping lead is only reported to you; 0 turns this off"},
 		Leaf{Key: "accountability.wait_max", Label: "Longest declared wait", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 14400.0,
 			Summary: "seconds a declared wait (a `wait` message to the parent) holds off the nudge, at most"},
 		Leaf{Key: "prs.watch_every", Label: "Look at open PRs every", Group: GroupReviews, Advanced: true, Type: Seconds, Default: 300.0,

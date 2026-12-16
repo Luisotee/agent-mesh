@@ -217,13 +217,10 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model st
 }
 
 // poolState generalises the security review's reserve readings: Tight within the near-reserve band of
-// the reserve line, ahead of pace, or inside a DeepSeek-style peak window; Surplus when a long window
+// the reserve line or ahead of pace; Surplus when a long window
 // resets soon with quota unused (the `usage.reset_soon` condition); Normal otherwise, pools with no
 // readings (free pools, Cursor) included.
 func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model string) routing.PoolState {
-	if d.peakNow(r, kind, model, d.nowTime()) {
-		return routing.Tight
-	}
 	limKind := kind
 	if goModel(kind, model) {
 		limKind = "opencode"
@@ -469,7 +466,8 @@ func (d *Daemon) freeFirstFor(r store.Reader, kind routing.Kind) bool {
 	return false
 }
 
-// rankedCandidates builds the catalog candidates for job and ranks them (the engine's order).
+// rankedCandidates builds the catalog candidates for job and ranks them (the engine's order), a model in its peak
+// window behind the others.
 func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) ([]routing.Candidate, []string) {
 	if !job.FreeFirst {
 		job.FreeFirst = d.freeFirstFor(r, job.Kind)
@@ -482,6 +480,7 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	ranked, rnotes := routing.Rank(job, cands)
+	ranked = offPeakFirst(d, r, ranked, func(c routing.Candidate) (string, string) { return c.CLI, c.ID })
 	return ranked, append(notes, rnotes...)
 }
 
@@ -542,16 +541,6 @@ func levelOfTier(tier string) routing.Level {
 	default:
 		return routing.Strong
 	}
-}
-
-// routeFor is the catalog pick for a job: the first ranked candidate (CLI, model, effort, pool),
-// narrowed to kindNarrow when set. False when no candidate is runnable on this host.
-func (d *Daemon) routeFor(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) (routing.Candidate, bool) {
-	ranked, _ := d.rankedCandidates(ctx, r, job, kindNarrow, repo)
-	if len(ranked) == 0 {
-		return routing.Candidate{}, false
-	}
-	return ranked[0], true
 }
 
 // catalogReviewChain is the computed reviewer entries (`kind:model`) for a review level: the ranked

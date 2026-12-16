@@ -62,6 +62,9 @@ type relayJob struct {
 	alts  []reviewerPick
 	skips []string // why the entries that could not even be picked were passed by, named in a failure
 	notes []string // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
+	// req and body are the step as the caller asked it, for a step that is queued to run again (a peak window).
+	req  *v1.AskRequest
+	body string
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -212,7 +215,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			"no commits since relay step %d reviewed %s: the author pushes the fixes for its findings first (when nothing is worth fixing, the relay is over)",
 			n, short(pr.Head)))
 	}
-	job := &relayJob{step: n + 1}
+	job := &relayJob{step: n + 1, req: m, body: body}
 	if n > 0 {
 		job.of = done[0].Id
 	}
@@ -411,6 +414,8 @@ func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, fa
 		}
 		picks = append(picks, p)
 	}
+	// An entry in a peak window goes behind the others: the step waits only when nothing else can take it.
+	picks = offPeakFirst(d, r, picks, func(p reviewerPick) (string, string) { return p.Kind, p.Model })
 	return picks, notes, why
 }
 

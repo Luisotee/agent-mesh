@@ -287,6 +287,7 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 	}
 	var notes []string
 	var fallback reviewerPick // the first usable entry a CLI turned off for reviews: asked only if nothing else is
+	var peak reviewerPick     // the first usable entry in a peak window: the caller waits for it
 	for _, e := range chain {
 		p, why := resolveEntry(e)
 		if p.Kind == "" {
@@ -312,7 +313,17 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 			}
 			continue
 		}
+		if d.peakOf(r, p.Kind, model).ok() {
+			if peak.Kind == "" {
+				peak = p
+				peak.Model = model
+			}
+			continue
+		}
 		return p, notes, true
+	}
+	if peak.Kind != "" {
+		return peak, notes, true
 	}
 	if fallback.Kind != "" {
 		notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other entry of `review.security.chain` is usable: it is asked anyway", fallback.Kind))
