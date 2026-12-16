@@ -1264,6 +1264,10 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 	if v2 {
 		entry["canonical"] = canonical
 		entry["settings"] = map[string]any{"apiKey": keyRef}
+		// The alias inherits the canonical provider's console login, whose workspace header would send this key to
+		// that login's workspace (403 "Workspace access denied"). Emptied here: the key names its own workspace.
+		// Seen on 2.5.1: with `canonical` the header can be blanked, not removed.
+		entry["headers"] = map[string]any{"x-opencode-org-id": ""}
 		if canonical == "opencode-go" {
 			// Go's alias carries its endpoint and package beside the canonical name, as it always has.
 			entry["npm"] = "@ai-sdk/openai-compatible"
