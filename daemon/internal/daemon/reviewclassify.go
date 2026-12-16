@@ -68,7 +68,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 				if res, ok := cachedReviewClass(p); ok {
 					// The diff classed at this head by an earlier pass (no GitHub read needed); the records
 					// are read fresh, since a lead may decide without the head moving.
-					out[k] = d.decideClass(r, d.prAuthorOr(ctx, r, self, p.Url, p.HeadRef), p.Url, res)
+					out[k] = d.decideClass(r, d.prAuthor(ctx, r, self.Repo, p.Url, p.HeadRef), p.Url, res)
 					continue
 				}
 			}
@@ -83,7 +83,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			continue
 		}
 		diff := d.diffClass(gctx, r, self.Repo, pr)
-		res := d.decideClass(r, d.prAuthorOr(ctx, r, self, pr.URL, pr.HeadRef), pr.URL, diff)
+		res := d.decideClass(r, d.prAuthor(ctx, r, self.Repo, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
 		if recorded[k] != nil {
@@ -149,26 +149,24 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 }
 
 // prAuthor is the worker that wrote the PR: the one whose branch it is from (prAuthorAgent), else a worker
-// that records it (a PR its `done` named). nil when no worker's is.
+// whose recorded row proves it owns the PR — found by its own branch (source "branch"), or a head that is its
+// own (movedBranchIsItsOwn). A PR a `done` merely named (a "report" row) proves nothing: a mention must not
+// make a worker the author, nor its root the PR's lead. nil when no worker's is.
 func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRef string) *v1.Agent {
 	if a := prAuthorAgent(ctx, r, repo, headRef); a != nil {
 		return a
 	}
 	rows, _ := r.PRsByURL(url)
 	for _, p := range rows {
-		if a, err := r.GetAgent(p.AgentId); err == nil && a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		a, err := r.GetAgent(p.AgentId)
+		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !sameDir(a.Repo, repo) {
+			continue
+		}
+		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, &prInfo{URL: url, HeadRef: headRef}) {
 			return a
 		}
 	}
 	return nil
-}
-
-// prAuthorOr is prAuthor, or self (the worker whose `done` names the PR) when no worker's is.
-func (d *Daemon) prAuthorOr(ctx context.Context, r store.Reader, self *v1.Agent, url, headRef string) *v1.Agent {
-	if a := d.prAuthor(ctx, r, self.Repo, url, headRef); a != nil {
-		return a
-	}
-	return self
 }
 
 // leadOf is the lead of a PR's author: the root that started the worker, nil for a worker the user started
@@ -192,11 +190,16 @@ func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff 
 	if err != nil {
 		return diff
 	}
+	lead := leadOf(r, author)
 	recs := make([]reviewclass.Record, 0, len(rows))
 	for _, c := range rows {
-		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: c.Role, By: c.ByName})
+		role := c.Role
+		if role == "lead" && (lead == nil || c.RunId != lead.RunId) {
+			role = "root" // recorded as lead of an author the PR no longer has: it may raise, not decide
+		}
+		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: role, By: c.ByName})
 	}
-	return reviewclass.Decide(diff, recs, leadOf(r, author) != nil)
+	return reviewclass.Decide(diff, recs, lead != nil)
 }
 
 // diffClass classes a PR head from its diff (reviewclass): the hints beside an agent's decision, and the
