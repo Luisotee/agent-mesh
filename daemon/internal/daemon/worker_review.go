@@ -328,16 +328,27 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 	if pr.HeadRef == "" {
 		return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
 	}
-	if pr.HeadRef != self.Branch {
-		if !d.movedBranchIsItsOwn(ctx, r, self, top, pr) {
-			return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
+	if !d.branchIsItsOwn(ctx, r, self, top, pr) {
+		if pr.HeadRef == self.Branch {
+			return denied("a worker reviews only its own PR (head branch %s); PR #%d is owned by another worker of %s: the root reviews the rest", self.Branch, pr.Number, top)
 		}
-	} else if !sameDir(top, self.Repo) && d.branchOwnedByOthers(ctx, r, self, top, pr) {
-		// Branch names are unique only per repo: a worker of a super project shares its run's branch
-		// names with the member's own workers, so an exact name match is not enough outside its own repo.
-		return denied("a worker reviews only its own PR (head branch %s); PR #%d is owned by another worker of %s: the root reviews the rest", self.Branch, pr.Number, top)
+		return denied("a worker reviews only its own PR (head branch %s); PR #%d is of %q: the root reviews the rest (a PR from another branch of your run, `mesh/%s/…`, is yours when no other agent owns it and it is not the branch of the user's own checkout)", self.Branch, pr.Number, pr.HeadRef, self.RunId)
 	}
 	return nil
+}
+
+// branchIsItsOwn reports whether the PR's head is the worker's own branch: its registered branch in its own
+// repo, its registered branch outside it only when no other agent owns it (an exact name match is not enough
+// outside its own repo: a super-project worker shares a run's slugs with each member's own workers), or
+// another branch it owns (movedBranchIsItsOwn).
+func (d *Daemon) branchIsItsOwn(ctx context.Context, r store.Reader, self *v1.Agent, top string, pr *prInfo) bool {
+	if pr.HeadRef == "" {
+		return false
+	}
+	if pr.HeadRef != self.Branch {
+		return d.movedBranchIsItsOwn(ctx, r, self, top, pr)
+	}
+	return sameDir(top, self.Repo) || !d.branchOwnedByOthers(ctx, r, self, top, pr)
 }
 
 // movedBranchIsItsOwn reports whether the PR is the worker's own though its head is not the branch it was

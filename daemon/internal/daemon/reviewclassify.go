@@ -194,17 +194,33 @@ func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff 
 		return diff
 	}
 	lead := leadOf(r, author)
-	return reviewclass.Decide(diff, classRecords(rows, lead), lead != nil)
+	return reviewclass.Decide(diff, classRecords(rows, author, lead), lead != nil)
 }
 
-// classRecords turns a PR's stored class records into Decide's input: a `lead` record counts as one only
-// from the run of the author's lead now, else it is read as `root` (it may raise, not decide).
-func classRecords(rows []*v1.PullRequestClass, lead *v1.Agent) []reviewclass.Record {
+// classRecordRole is the role Decide reads a stored record as: an `author` record counts only from the PR's
+// author now, else it is not counted (""); a `lead` record counts as one only from the run of the author's
+// lead now, else it is read as `root` (it may raise, not decide).
+func classRecordRole(c *v1.PullRequestClass, author, lead *v1.Agent) string {
+	switch c.Role {
+	case "author":
+		if author == nil || c.ById != author.Id {
+			return ""
+		}
+	case "lead":
+		if lead == nil || c.RunId != lead.RunId {
+			return "root" // recorded as lead of an author the PR no longer has
+		}
+	}
+	return c.Role
+}
+
+// classRecords turns a PR's stored class records into Decide's input (see classRecordRole).
+func classRecords(rows []*v1.PullRequestClass, author, lead *v1.Agent) []reviewclass.Record {
 	recs := make([]reviewclass.Record, 0, len(rows))
 	for _, c := range rows {
-		role := c.Role
-		if role == "lead" && (lead == nil || c.RunId != lead.RunId) {
-			role = "root" // recorded as lead of an author the PR no longer has
+		role := classRecordRole(c, author, lead)
+		if role == "" {
+			continue
 		}
 		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: role, By: c.ByName})
 	}

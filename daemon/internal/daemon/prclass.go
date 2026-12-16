@@ -124,7 +124,7 @@ func (d *Daemon) SetPullRequestClass(ctx context.Context, req *connect.Request[v
 			role = "lead"
 		}
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
-		if self == nil || pr.HeadRef == "" || (pr.HeadRef != self.Branch && !d.movedBranchIsItsOwn(ctx, r, self, top, pr)) {
+		if self == nil || !d.branchIsItsOwn(ctx, r, self, top, pr) {
 			return nil, denied("a worker proposes the class of its own PR only: PR #%d is of %q", pr.Number, pr.HeadRef)
 		}
 		role, runID = "author", actor.RunId
@@ -247,10 +247,10 @@ func (d *Daemon) ListPullRequestClasses(ctx context.Context, req *connect.Reques
 			author = d.prAuthor(ctx, r, rs[0].Repo, rs[0].Url, prs[0].HeadRef)
 		}
 		lead := leadOf(r, author)
-		recs := classRecords(rs, lead)
+		recs := classRecords(rs, author, lead)
 		var prop, dec *v1.PullRequestClass
-		for i, c := range rs {
-			switch recs[i].Role {
+		for _, c := range rs {
+			switch classRecordRole(c, author, lead) {
 			case "author":
 				prop = c
 			case "lead", "user":
