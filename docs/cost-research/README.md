@@ -12,7 +12,7 @@ A third round (2026-12-08, run `rygbwjy`) on when to compact, clear and keep a c
 
 A fourth round (2026-12-10, run `rw3lqef`) redid the first round's task-size study in tokens rather than API-equivalent dollars, compared rework rounds across the CLIs, and confirmed the compaction rules with 60-day data: [`tokens-2026-12.md`](tokens-2026-12.md).
 
-A fifth, short round (2026-12-11) recorded how each plan's quota is actually counted, since effort now follows the model and job: [`effort-2026-12.md`](effort-2026-12.md).
+A fifth, short round (2026-12-11) recorded how each plan's quota is actually counted, since effort now follows the model and job. Its mechanics are folded into [`../model-routing.md`](../model-routing.md).
 
 ## How to use this file
 
