@@ -2202,8 +2202,8 @@ func (d *Daemon) reopen(ctx context.Context, a *v1.Agent) error {
 	// process (its retire failed, or its caller gave up): it is stopped here, whatever it is doing.
 	leftover := a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != ""
 	gone := a.TerminalId == "" || a.State == v1.AgentState_AGENT_STATE_EXITED || (stopped(a) && !leftover)
-	if !gone && !leftover && !atPrompt(a.State) {
-		return nil // at its next IDLE (or once stopped on a limit or an error): never cut a turn short
+	if !gone && !leftover && !atPrompt(a.State) && r.Why != stuckWhy {
+		return nil // at its next IDLE (or once stopped on a limit or an error): never cut a turn short, but a loop's
 	}
 	if d.rt.term == nil {
 		return nil

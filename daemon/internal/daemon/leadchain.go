@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -174,17 +175,8 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 		fitted, _ := d.fitEffort(ctx, r, e.Kind, chosen.Model, effort)
 		// firstFreeJob hands back the earliest held (or most-spent) model when nothing is free: verify the
 		// pick really is free before taking it, held and at-reserve alike.
-		held := false
-		if goModel(e.Kind, chosen.Model) {
-			if until, _, herr := d.goEntryHold(r, e.Kind, chosen.Account, chosen.Model, now); herr == nil && !until.IsZero() {
-				notes = append(notes, fmt.Sprintf("%s skipped: held until %s (its Go pool's limit)", label, until.UTC().Format("2006-01-02 15:04")))
-				held = true
-			}
-		} else if until, _, herr := d.modelHoldFor(r, e.Kind, chosen.Account, chosen.Model, now); herr == nil && !until.IsZero() {
-			notes = append(notes, fmt.Sprintf("%s skipped: held until %s (a limit)", label, until.UTC().Format("2006-01-02 15:04")))
-			held = true
-		}
-		if held {
+		if until, cause := d.entryHold(r, e.Kind, chosen.Account, chosen.Model, now); !until.IsZero() {
+			notes = append(notes, fmt.Sprintf("%s skipped: held until %s (%s)", label, until.UTC().Format("2006-01-02 15:04"), cause))
 			continue
 		}
 		if rerr := d.reserveCheck(r, runID, e.Kind, chosen.Account, chosen.Model, fitted, "a lead in "+repo, false); rerr != nil {
@@ -195,6 +187,20 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 			Stamp: e.Kind + "|" + chosen.Model, Note: strings.Join(notes, "; "), OK: true}
 	}
 	return leadPick{Note: strings.Join(notes, "; ")}
+}
+
+// entryHold is the end of the hold that stops a chain entry now, and what holds it; zero when nothing does (or
+// the hold can't be read).
+func (d *Daemon) entryHold(r store.Reader, kind, account, model string, now time.Time) (time.Time, string) {
+	hold, cause := d.modelHoldFor, "a limit"
+	if goModel(kind, model) {
+		hold, cause = d.goEntryHold, "its Go pool's limit"
+	}
+	until, _, err := hold(r, kind, account, model, now)
+	if err != nil {
+		return time.Time{}, ""
+	}
+	return until, cause
 }
 
 // switchLead moves a chain lead whose pool ran out (or sits at its reserve at its prompt) to the next
