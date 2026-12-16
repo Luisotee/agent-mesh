@@ -67,7 +67,10 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 		if useCache {
 			if p := recorded[k]; p != nil {
 				if res, ok := cachedReviewClass(p); ok {
-					out[k] = res // classed at this head by an earlier pass: no GitHub read needed
+					// The diff classed at this head by an earlier pass (no GitHub read needed); the records
+					// are read fresh, since a lead may decide without the head moving.
+					repo := d.reviewRepoOf(ctx, r, self, askRepos, p.Url)
+					out[k] = d.decideClass(r, d.prAuthor(ctx, r, repo, p.Url, p.HeadRef), p.Url, res)
 					continue
 				}
 			}
@@ -82,11 +85,12 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			out[k] = reviewclass.Result{Failed: true, Why: why}
 			continue
 		}
-		res := d.classifyPR(gctx, r, repo, pr)
+		diff := d.diffClass(gctx, r, repo, pr)
+		res := d.decideClass(r, d.prAuthor(ctx, r, repo, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
 		if recorded[k] != nil {
-			d.cacheReviewClass(ctx, self.Id, recorded[k].Url, pr.Head, res)
+			d.cacheReviewClass(ctx, self.Id, recorded[k].Url, pr.Head, diff)
 		}
 	}
 	if len(out) == 0 {
@@ -95,7 +99,7 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 	return out
 }
 
-// cachedReviewClass is the classification cached on a PR row by an earlier classification pass,
+// cachedReviewClass is the diff classification cached on a PR row by an earlier classification pass,
 // trusted only while the row's head is still the head it was computed at.
 func cachedReviewClass(p *v1.PullRequest) (reviewclass.Result, bool) {
 	if p == nil || p.ReviewClassHead == "" || p.Head == "" || p.Head != p.ReviewClassHead {
@@ -104,7 +108,7 @@ func cachedReviewClass(p *v1.PullRequest) (reviewclass.Result, bool) {
 	return reviewclass.Result{Class: p.ReviewClass, Classes: p.ReviewClasses, Why: p.ReviewClassWhy, Lockfile: p.ReviewClassLockfile}, true
 }
 
-// cacheReviewClass stores a fresh classification on the PR's recorded row, at the head it was
+// cacheReviewClass stores a fresh diff classification (the hints, never the decided class) on the PR's recorded row, at the head it was
 // computed at, so a later read (the brief, `prs`) does not resolve the PR on GitHub again. It
 // runs in its own write: every caller of classifyWorkerPRs is outside a store write (the `done`
 // pre-read, a read handler). Best effort: a failed cache never fails the classification, and a
@@ -137,7 +141,78 @@ func (d *Daemon) cacheReviewClass(ctx context.Context, agentID, url, head string
 	})
 }
 
-// classifyPR decides a PR head's review class from its diff (reviewclass): the changed paths at the
+// classifyPR is the class in force for a PR head: the agents' class records over the diff's
+// classification (decideClass over diffClass). Every decision site reads it.
+func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr *prInfo) reviewclass.Result {
+	diff := d.diffClass(ctx, r, repo, pr)
+	if pr == nil {
+		return diff
+	}
+	return d.decideClass(r, d.prAuthor(ctx, r, repo, pr.URL, pr.HeadRef), pr.URL, diff)
+}
+
+// prAuthor is the worker that wrote the PR: the one whose branch it is from (prAuthorAgent), else a worker
+// whose recorded row proves it owns the PR — found by its own branch (source "branch"), or a head that is its
+// own (movedBranchIsItsOwn). A PR a `done` merely named (a "report" row) proves nothing: a mention must not
+// make a worker the author, nor its root the PR's lead. nil when no worker's is.
+func (d *Daemon) prAuthor(ctx context.Context, r store.Reader, repo, url, headRef string) *v1.Agent {
+	if a := d.prAuthorAgent(ctx, r, repo, headRef); a != nil {
+		return a
+	}
+	rows, _ := r.PRsByURL(url)
+	for _, p := range rows {
+		a, err := r.GetAgent(p.AgentId)
+		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !sameDir(a.Repo, repo) {
+			continue
+		}
+		if p.Source == "branch" || headRef != "" && d.movedBranchIsItsOwn(ctx, r, a, &prInfo{URL: url, HeadRef: headRef}) {
+			return a
+		}
+	}
+	return nil
+}
+
+// leadOf is the lead of a PR's author: the root that started the worker, nil for a worker the user started
+// (or no worker author at all: a root's own PR, `delegate-review`), where the diff patterns stay the class.
+func leadOf(r store.Reader, author *v1.Agent) *v1.Agent {
+	if author == nil || author.Role != v1.AgentRole_AGENT_ROLE_WORKER || author.ParentId == "" {
+		return nil
+	}
+	p, err := r.GetAgent(author.ParentId)
+	if err != nil || p.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return nil
+	}
+	return p
+}
+
+// decideClass merges the PR's class records (SetPullRequestClass) over its diff classification
+// (reviewclass.Decide): with a lead, the lead's decision counts and the diff is a hint; without one, the diff is
+// the floor. A store read that fails leaves the diff class.
+func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff reviewclass.Result) reviewclass.Result {
+	rows, err := r.PRClasses(url)
+	if err != nil {
+		return diff
+	}
+	lead := leadOf(r, author)
+	return reviewclass.Decide(diff, classRecords(rows, lead), lead != nil)
+}
+
+// classRecords turns a PR's stored class records into Decide's input: a `lead` record counts as one only
+// from the run of the author's lead now, else it is read as `root` (it may raise, not decide).
+func classRecords(rows []*v1.PullRequestClass, lead *v1.Agent) []reviewclass.Record {
+	recs := make([]reviewclass.Record, 0, len(rows))
+	for _, c := range rows {
+		role := c.Role
+		if role == "lead" && (lead == nil || c.RunId != lead.RunId) {
+			role = "root" // recorded as lead of an author the PR no longer has
+		}
+		recs = append(recs, reviewclass.Record{Classes: c.Classes, Risk: c.Risk, Why: c.Why, Role: role, By: c.ByName})
+	}
+	return recs
+}
+
+// diffClass classes a PR head from its diff (reviewclass): the hints beside an agent's decision, and the
+// class itself only where the author has no lead. It reads the changed paths at the
 // merge base (both sides of a rename, via --name-status -z, which also leaves non-ASCII paths
 // unquoted), and the added/removed lines of the hand-written diff (the same range reviewMaterial
 // hands a reviewer, generated/lock/golden excluded) plus the content of every changed file under a
@@ -147,7 +222,7 @@ func (d *Daemon) cacheReviewClass(ctx context.Context, agentID, url, head string
 // PR safe-side (an extra review, never a missed one). A diff that cannot be read (no merge base,
 // git failing) is Failed, never a guessed standard: callers fail closed on it (an outcome stays
 // NEEDS YOU; a relay's step 1 is refused).
-func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr *prInfo) reviewclass.Result {
+func (d *Daemon) diffClass(ctx context.Context, r store.Reader, repo string, pr *prInfo) reviewclass.Result {
 	failed := func(why string) reviewclass.Result {
 		return reviewclass.Result{Failed: true, Why: "could not classify: " + why}
 	}
@@ -170,17 +245,25 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 	// Only hunk lines are content: a file header (`--- a/x`, `+++ b/x`) sits outside every hunk, and
 	// a content line beginning `++` or `--` must not be mistaken for one. Past the per-side cap the
 	// rest is not scanned and the input says so (Classify adds risky): a content trigger may hide there.
+	// A prose file's lines (proseFile) are not content: a README that mentions secrets changes no code.
 	var added, removed []string
 	truncated := false
 	scanDiff := func(out string) {
-		inHunk := false
+		// A file is prose by its new path (the old one only for a deletion): a prose file renamed to code is code.
+		inHunk, prose := false, false
 		for _, l := range strings.Split(out, "\n") {
 			switch {
 			case strings.HasPrefix(l, "@@"):
 				inHunk = true
 			case strings.HasPrefix(l, "diff --git"):
-				inHunk = false
-			case !inHunk:
+				inHunk, prose = false, false
+			case !inHunk && strings.HasPrefix(l, "--- "):
+				prose = proseFile(l[4:])
+			case !inHunk && strings.HasPrefix(l, "+++ "):
+				if p := l[4:]; p != "/dev/null" {
+					prose = proseFile(p)
+				}
+			case !inHunk, prose:
 			case strings.HasPrefix(l, "+"):
 				if len(added) < 20000 {
 					added = append(added, l[1:])
@@ -208,6 +291,21 @@ func (d *Daemon) classifyPR(ctx context.Context, r store.Reader, repo string, pr
 		scanDiff(genOut)
 	}
 	return d.classifyDiff(r, repo, reviewclass.Input{Paths: paths, Added: added, Removed: removed, Truncated: truncated, ScannedGenerated: len(scannedGen) > 0})
+}
+
+// proseFiles are the extensions whose changed lines the content triggers skip (their paths still match
+// the path triggers): documentation, never code.
+var proseFiles = []string{".md", ".mdx", ".markdown", ".rst", ".txt", ".adoc"}
+
+// proseFile reports whether a diff header's path (`a/x`, `b/x`, quoted or not) is a prose file.
+func proseFile(p string) bool {
+	p = strings.ToLower(strings.Trim(strings.TrimSpace(p), `"`))
+	for _, ext := range proseFiles {
+		if strings.HasSuffix(p, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 // nameStatusPaths reads `git diff --name-status -z` output: NUL-separated fields, a status field

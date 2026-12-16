@@ -761,6 +761,42 @@ public class MeshServiceClient(
 
 
   /**
+   *  Propose or decide a pull request's review class (ORCHESTRATE.md, "Classes"): trivial, routine, security or
+   *  risky (with its risk), with a one-line reason. The PR's worker proposes (its own PR only); the run's lead (a
+   *  root) or the user decides, and that decision is the one that counts: a later proposal may raise it, never lower
+   *  it. Every record is kept with its reason (ListPullRequestClasses). The daemon's diff patterns are hints beside
+   *  it, and the class itself only where the PR's author has no lead.
+   */
+  override suspend fun setPullRequestClass(request: SetPullRequestClassRequest, headers: Headers): ResponseMessage<SetPullRequestClassResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetPullRequestClass",
+      dev.agentmesh.gen.agentmesh.v1.SetPullRequestClassRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetPullRequestClassResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The review-class records of pull requests (SetPullRequestClass), oldest first, with one line per PR (proposed,
+   *  decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
+   *  reads its own run's; a root or a device any run's.
+   */
+  override suspend fun listPullRequestClasses(request: ListPullRequestClassesRequest, headers: Headers): ResponseMessage<ListPullRequestClassesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListPullRequestClasses",
+      dev.agentmesh.gen.agentmesh.v1.ListPullRequestClassesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListPullRequestClassesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
    *  an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
    *  pull requests (read from GitHub) too.
