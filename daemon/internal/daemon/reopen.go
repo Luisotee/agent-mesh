@@ -857,6 +857,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			picked = why
 			if kind != "" && kind != a.Kind {
 				m.Kind, m.Tier = kind, tier
+				if d.holdsPrivate(d.store.Read(ctx), a) {
+					ctx = context.WithValue(ctx, paidOnlyCtxKey{}, true)
+				}
 				res, err := d.handOver(ctx, actor, a, m)
 				if err != nil {
 					return nil, err

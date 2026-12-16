@@ -111,6 +111,16 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 				e.ParentId = p.ParentId
 			}
 		}
+		// The executor holds the plan from here on: its later moves keep off free models as the planner's would.
+		if ctx.Value(paidOnlyCtxKey{}) != nil {
+			key := toldKey(e.Id)
+			if d.readStore(tx.Reader, p) {
+				key = storeReadKey(e.Id)
+			}
+			if err := tx.PutMeta(key, "1"); err != nil {
+				return err
+			}
+		}
 		if err := tx.PutAgent(p); err != nil {
 			return err
 		}
@@ -177,8 +187,9 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	d.warmOpenCodeModels(ctx, opencode.Kind)
 	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo)
 	seen, skipped := map[string]bool{}, []string(nil)
+	paidOnly := d.holdsPrivate(r, a)
 	for _, c := range ranked {
-		if seen[c.CLI] {
+		if seen[c.CLI] || (paidOnly && c.CLI == opencode.Kind && c.Free) {
 			continue
 		}
 		seen[c.CLI] = true
@@ -193,7 +204,11 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 		}
 		d.warmUsage(ctx, r, c.CLI, "")
 		r = d.store.Read(ctx) // a reading can lift or set a hold
-		model, effort, _, err := d.pickInJobOn(r, a.Repo, d.freeOffFor(r, c.CLI, a.Repo), c.CLI, tier, "", m.Effort, "",
+		freeOff := d.freeOffFor(r, c.CLI, a.Repo)
+		if freeOff == "" && paidOnly && c.CLI == opencode.Kind {
+			freeOff = privateHolderListed
+		}
+		model, effort, _, err := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
 			"approving "+a.Name, false, effJob, "", mode)
 		if err != nil {
 			skip(err.Error())
@@ -211,6 +226,9 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			}
 		}
 		why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, mode)
+		if paidOnly {
+			why += "; free models left out, as this plan's author holds private knowledge"
+		}
 		if len(skipped) > 0 {
 			why += "; skipped " + strings.Join(skipped, "; ")
 		}
