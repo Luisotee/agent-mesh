@@ -9,8 +9,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -202,50 +200,27 @@ func statusLine(body string) string {
 }
 
 // contextMarks are the points of the context meter where the daemon acts on this agent, lowest first and below the window
-// only: a lead's reset (when it resets by itself), the compaction a resume does (Claude's once its cache expired,
-// `compact.claude_cold`; agy's at `compact.agy`; twice as late for a read-only task), and a planner's compaction when
-// approved onto another model. A plain agent is the user's own conversation: nothing is done to it, so it has none.
+// only: a lead's reset (when it resets by itself), and for Claude the compaction a cold resume, or an approve onto
+// another model, does at Claude Code's own idle-compaction size (requestResumeCompaction). A plain agent is the user's
+// own conversation: nothing is done to it, so it has none.
 func (d *Daemon) contextMarks(r store.Reader, a *v1.Agent, window int64) []*v1.ContextMark {
 	if a.Plain || !d.rt.adapters.HasCapability(a.Kind, capContext) {
 		return nil
 	}
 	var marks []*v1.ContextMark
-	mark := func(key string, scale int64, label string) {
-		if at, err := d.settingInt(r, key); err == nil && at > 0 && int64(at)*scale < window {
-			marks = append(marks, &v1.ContextMark{Tokens: int64(at) * scale, Label: label, Setting: key})
-		}
-	}
-	// The resume threshold of its CLI (`requestResumeCompaction`): none for one the mesh doesn't compact (OpenCode).
-	resumeKey, resumeLabel := "", ""
-	switch {
-	case d.rt.adapters.HasCapability(a.Kind, capCompactLive):
-		resumeKey, resumeLabel = "compact.claude_cold", "The mesh compacts this conversation when it is resumed after its cache expired"
-	case d.rt.adapters.HasCapability(a.Kind, capCompactHeadless) && a.Kind != opencode.Kind:
-		resumeKey, resumeLabel = "compact.agy", "The mesh compacts this conversation when it is resumed"
-	}
-	resume := func(scale int64, label string) {
-		if resumeKey != "" {
-			mark(resumeKey, scale, label)
-		}
-	}
-	switch {
-	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 		if auto, _ := d.Setting(r, "root_reset.auto"); auto == true {
-			mark("root_reset.at", 1, "The mesh resets this lead")
+			if at, err := d.settingInt(r, "root_reset.at"); err == nil && at > 0 && int64(at) < window {
+				marks = append(marks, &v1.ContextMark{Tokens: int64(at), Label: "The mesh resets this lead", Setting: "root_reset.at"})
+			}
 		}
-		resume(1, resumeLabel)
-	case a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Peer:
-		resume(1, resumeLabel)
-		// A read-only task resumes it at twice the size (`requestResumeCompaction`), as an asker is.
-		resume(2, resumeLabel+" for a read-only task")
-	case adapter.ReadOnly(a.Role) && !a.Peer:
-		resume(2, resumeLabel) // read-only agents: twice the size
-	default: // a peer
-		resume(1, resumeLabel)
 	}
-	// A plan waiting for approval is compacted when it is approved onto another model, whatever the agent's role.
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
-		mark("compact.approve_switch", 1, "The mesh compacts this plan when it is approved onto another model")
+	if d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
+		if at := d.claudeIdleCompactAt(a); at > 0 && at < window {
+			marks = append(marks, &v1.ContextMark{Tokens: at,
+				Label:   "The mesh compacts this conversation when it is resumed after its cache expired, or moved to another model (Claude Code's own idle-compaction size)",
+				Setting: "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS"})
+		}
 	}
 	slices.SortFunc(marks, func(x, y *v1.ContextMark) int { return int(x.Tokens - y.Tokens) })
 	return marks

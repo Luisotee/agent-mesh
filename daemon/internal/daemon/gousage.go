@@ -246,15 +246,14 @@ func (d *Daemon) goUsage(ctx context.Context, account string, network, force boo
 const goWeeklyPool = "opencode-go:weekly"
 
 // recordGoUsage keeps a live reading of Go's weekly and five-hour windows (usage_samples), as the Claude and agy
-// readings are, so the size of a window can be worked out, a run's Go tokens shown as a share of it, and Go's billing of
-// cache hits regressed (`mesh trials`).
+// readings are, so the size of a window can be worked out and a run's Go tokens shown as a share of it.
 func (d *Daemon) recordGoUsage(ctx context.Context, account string, m goMeter) {
 	for _, w := range m.Windows {
 		pool := goWeeklyPoolOf(account)
 		switch {
 		case w.ResetsAt.IsZero():
 			continue
-		case w.Key == "rolling": // the five-hour window: the Go billing regression of `mesh trials` reads it
+		case w.Key == "rolling": // the five-hour window
 			pool = goRollingPoolOf(account)
 		case w.Key != "weekly":
 			continue

@@ -1282,8 +1282,8 @@ func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[st
 	}
 	// A minimal entry is enough (checked live): the launch's own model always, and the rest of the canonical
 	// provider's bound models when the listing knows them (every Go model; only the free Zen ones), so the model
-	// picker still shows them on this account. A CompactAt entry for the launch's model is already here and keeps
-	// its limit: the launch's model is only declared when absent.
+	// picker still shows them on this account. A model already declared here keeps its entry: the launch's model is
+	// only declared when absent.
 	id := strings.TrimPrefix(model, canonical+"/")
 	if _, have := models[id]; !have {
 		models[id] = map[string]any{"id": id}
@@ -1511,38 +1511,6 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.Lean.GetLean() {
 		if agents, ok := cfg["agent"].(map[string]any); ok {
 			agents["title"] = map[string]any{"disable": true}
-		}
-	}
-	// An OpenCode Go conversation (or a free one in its trial) compacts at the mesh's threshold (OpenCode would
-	// otherwise use the model's whole context). OpenCode requires all three `limit` keys, so context and output come
-	// from the listing.
-	if m.CompactAt > 0 {
-		// The daemon sets it for a Go model (`opencode.compact_at`) and for a free one in its trial (`mesh trials`).
-		if provider, id, ok := strings.Cut(model, "/"); ok && (provider == "opencode-go" || provider == "opencode") {
-			// Go's models are 1M; a free model's size is only what the listing says (none: no override, OpenCode's own).
-			ctxLimit, outLimit, listed := 1000000, 32000, false
-			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
-				if info, ok := listing[model]; ok {
-					if info.Limit.Context > 0 {
-						ctxLimit, listed = info.Limit.Context, true
-					}
-					if info.Limit.Output > 0 {
-						outLimit = info.Limit.Output
-					}
-				}
-			}
-			if provider != "opencode" || listed {
-				entryProvider := provider
-				if accountKey != "" && provider == "opencode-go" {
-					entryProvider = accountProviderAlias
-				}
-				if accountKey != "" && provider == "opencode" && zenFree {
-					entryProvider = zenAccountProviderAlias
-				}
-				cfg["provider"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
-					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
-				}}}
-			}
 		}
 	}
 	if accountKey != "" && (strings.HasPrefix(model, "opencode-go/") || zenFree) {

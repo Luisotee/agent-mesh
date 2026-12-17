@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -75,4 +76,36 @@ func catalogWindow(home, model string) int64 {
 		}
 	}
 	return 0
+}
+
+// Claude Code's own idle compaction (code.claude.com/docs/en/settings-reference, `idleCompaction`): on by default, it
+// compacts a conversation of at least idleCompactDefault tokens whose prompt cache expired, a size
+// CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS changes (idleCompactMin at least).
+const (
+	idleCompactDefault = 200_000
+	idleCompactMin     = 100_000
+)
+
+// IdleCompactAt is the size from which Claude Code's own idle compaction compacts a conversation whose prompt cache
+// expired, as Claude reads it for a launch with env: CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS from env, else from the
+// user's settings' `env`, when it is a usable size, else 200,000. 0 when the user's settings turn idle compaction off
+// (`"idleCompaction": false`).
+func IdleCompactAt(env map[string]string) int64 {
+	var settings map[string]any
+	if home := configHome(env); home != "" {
+		settings = readObject(filepath.Join(home, "settings.json"))
+	} else if h, err := os.UserHomeDir(); err == nil {
+		settings = readObject(filepath.Join(h, ".claude", "settings.json"))
+	}
+	if on, ok := settings["idleCompaction"].(bool); ok && !on {
+		return 0
+	}
+	v, ok := env["CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS"]
+	if !ok {
+		v, _ = object(settings["env"])["CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS"].(string)
+	}
+	if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil && n >= idleCompactMin {
+		return n
+	}
+	return idleCompactDefault
 }

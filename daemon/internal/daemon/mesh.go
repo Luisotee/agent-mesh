@@ -901,9 +901,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				if reTask, err = reportTask(t.Reader, self, req.Msg.Type, strings.TrimSpace(req.Msg.Re)); err != nil {
 					return err
 				}
-				if err := d.noteTrialReport(t, self, req.Msg.Type); err != nil { // the window trial's secondary outcomes
-					return err
-				}
 			}
 			// A plan from an agent with no plan phase (a direct task that turned out to need one, or an approved one
 			// given a follow-up) enters one, so approving it moves it to an execution tier. It plans on the model

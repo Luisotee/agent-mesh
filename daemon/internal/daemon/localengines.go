@@ -1253,10 +1253,10 @@ func (d *Daemon) announceLocal(ctx context.Context, name, kind, title, body stri
 
 // localLaunchEnv sets what a launch on a local model needs, by CLI: for OpenCode and Codex the daemon-only variable
 // that carries the engine to the adapter (which writes the launch's provider config and strips the variable); for
-// Claude Code the Anthropic endpoint, a placeholder key and the model on every tier (claudeGatewayEnv). capAt is the
-// agent's auto-compact cap (0: the model's own window). Nothing for another model. An error when no enabled engine
+// Claude Code the Anthropic endpoint, a placeholder key and the model on every tier (claudeGatewayEnv). Nothing for another
+// model. An error when no enabled engine
 // serves it: the launch must fail, or the CLI would send the turn to its own vendor under the served id.
-func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string, env map[string]string, capAt int64, headless bool) error {
+func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string, env map[string]string, headless bool) error {
 	if !d.isLocal(kind, model) {
 		return nil
 	}
@@ -1277,7 +1277,7 @@ func (d *Daemon) localLaunchEnv(r store.Reader, a *v1.Agent, kind, model string,
 	}
 	switch kind {
 	case claude.Kind:
-		claudeGatewayEnv(env, v.spec.Root(), "local", spec.ServedID, int64(spec.Context), capAt)
+		claudeGatewayEnv(env, v.spec.Root(), "local", spec.ServedID, int64(spec.Context))
 	case opencode.Kind, codex.Kind:
 		b, err := json.Marshal(spec)
 		if err != nil {

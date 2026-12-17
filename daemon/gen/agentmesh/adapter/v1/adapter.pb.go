@@ -220,10 +220,6 @@ type PlanLaunchRequest struct {
 	// The agent is a worker in its plan phase: start the CLI in its own plan mode too (Claude `--permission-mode plan`),
 	// on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.
 	PlanMode bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	// Compact an OpenCode conversation on an `opencode-go/` or `opencode/` model at this many input tokens (0: OpenCode's
-	// own limit, about 1M for Go). The adapter sets it as the model's `limit.input` (plus its output reservation) in the
-	// launch config.
-	CompactAt int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
 	// The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
 	// daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Cursor `--chrome` never
 	// reaches the CLI: the daemon strips it and adds the `browse` MCP server in `added_mcp_servers` instead.
@@ -385,13 +381,6 @@ func (x *PlanLaunchRequest) GetPlanMode() bool {
 		return x.PlanMode
 	}
 	return false
-}
-
-func (x *PlanLaunchRequest) GetCompactAt() int32 {
-	if x != nil {
-		return x.CompactAt
-	}
-	return 0
 }
 
 func (x *PlanLaunchRequest) GetExtraArgs() []string {
@@ -2676,7 +2665,7 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12+\n" +
 	"\x11verified_versions\x18\x03 \x03(\tR\x10verifiedVersions\x12\"\n" +
-	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\xe9\x05\n" +
+	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\xdc\x05\n" +
 	"\x11PlanLaunchRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
@@ -2701,13 +2690,12 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"standalone\x12\x1b\n" +
 	"\tplan_mode\x18\x11 \x01(\bR\bplanMode\x12\x1d\n" +
 	"\n" +
-	"compact_at\x18\x12 \x01(\x05R\tcompactAt\x12\x1d\n" +
-	"\n" +
 	"extra_args\x18\x13 \x03(\tR\textraArgs\x12*\n" +
 	"\x11added_mcp_servers\x18\x14 \x01(\fR\x0faddedMcpServers\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xeb\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x12\x10\x13R\n" +
+	"compact_at\"\xeb\x02\n" +
 	"\n" +
 	"LeanLaunch\x12\x1d\n" +
 	"\n" +

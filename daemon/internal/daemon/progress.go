@@ -51,8 +51,7 @@ func (d *Daemon) GetAgentProgress(ctx context.Context, req *connect.Request[v1.G
 }
 
 // agentContextWindow is an agent's model window: a Go model's from the OpenCode listing, else the one Claude Code's
-// own model catalog gives (a guess from the model's name when it can't), under the cap a worker's or root's own
-// auto-compaction has.
+// own model catalog gives (a guess from the model's name when it can't).
 func (d *Daemon) agentContextWindow(r store.Reader, a *v1.Agent) int64 {
 	if goModel(a.Kind, a.Model) {
 		return d.goContextWindow(r, a.Model)
@@ -60,13 +59,6 @@ func (d *Daemon) agentContextWindow(r store.Reader, a *v1.Agent) int64 {
 	w := claude.ModelWindow(d.cliBaseEnv(), a.Model)
 	if w <= 0 {
 		w = contextWindow(a.Model)
-	}
-	// A worker's or a root's own auto-compaction is capped (`planLaunch`: CLAUDE_CODE_AUTO_COMPACT_WINDOW): the meter
-	// fills where Claude compacts, not at a window the conversation never reaches.
-	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
-		if ceil, err := d.settingInt(r, "compact.claude_window"); err == nil && ceil > 0 && int64(ceil) < w {
-			w = int64(ceil)
-		}
 	}
 	return w
 }
