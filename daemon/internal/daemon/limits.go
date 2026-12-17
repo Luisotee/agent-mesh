@@ -38,6 +38,10 @@ const holdAll = "*"
 // holdAll it stops the models free on their plan too: the login is refused, not an allowance spent.
 const holdDenied = "denied"
 
+// holdFreeAll is the model key of a hold on every free OpenCode model of an account: the free tier is spent for the
+// whole workspace, not just one model.
+const holdFreeAll = "free"
+
 // holdGroup is the provider group a model belongs to ("opencode-go/*"): a hold on the group holds every model of that
 // provider (its allowance is shared). "" when the model names no provider.
 func holdGroup(model string) string {
@@ -59,7 +63,8 @@ func goHoldAccount(kind, account string) string {
 
 // modelHoldFor is a model's active hold as that model sees it on one account: a model free on its plan (planFree)
 // is outside its plan's shared allowance, so only a hold on the model itself stops it, never the kind-wide "*" or
-// its provider group; any other model also sees those. Every model sees the account's holdDenied.
+// its provider group; any other model also sees those. Every model sees the account's holdDenied. A workspace-wide
+// free-tier cap holds every free OpenCode model of the account (holdFreeAll).
 func (d *Daemon) modelHoldFor(r store.Reader, kind, account, model string, now time.Time) (time.Time, bool, error) {
 	hold := r.ModelHold
 	if d.planFree(kind, model) {
@@ -76,7 +81,18 @@ func (d *Daemon) modelHoldFor(r store.Reader, kind, account, model string, now t
 	if denied.After(until) {
 		until = denied
 	}
-	return until, known || deniedKnown, nil
+	known = known || deniedKnown
+	if kind == opencode.Kind && d.planFree(kind, model) && !goModel(kind, model) && !d.isLocal(kind, model) {
+		freeAll, freeAllKnown, err := r.ModelHoldExact(kind, account, holdFreeAll, now)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		if freeAll.After(until) {
+			until = freeAll
+		}
+		known = known || freeAllKnown
+	}
+	return until, known, nil
 }
 
 // modelHoldLine is the line `mesh usage` shows for an active hold.
@@ -93,6 +109,8 @@ func modelHoldText(l store.ModelLimit) string {
 	switch {
 	case l.Kind == opencode.Kind && l.Model == goGroup:
 		return fmt.Sprintf("every OpenCode Go model until %s", until)
+	case l.Kind == opencode.Kind && l.Model == holdFreeAll:
+		return fmt.Sprintf("every free OpenCode model until %s", until)
 	case l.Kind == claude.Kind && strings.HasPrefix(l.Model, opencodeGoPrefix):
 		return fmt.Sprintf("Claude Code on %s failed the canary until %s", bareGoModel(l.Model), until)
 	case l.Model == holdDenied:
@@ -191,6 +209,9 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	model := a.Model
 	if (rl.AllModels || model == "") && !d.planFree(a.Kind, a.Model) {
 		model = holdAll
+	}
+	if a.Kind == opencode.Kind && d.planFree(a.Kind, a.Model) && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && opencode.FreeTierSpent(rl.Message) {
+		model = holdFreeAll
 	}
 	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
 		return err
@@ -304,23 +325,61 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 		return nil
 	}
 	hold, known, err := tx.ModelHoldRow(a.Kind, a.Account, a.Model)
-	if err != nil || !known {
+	if err != nil {
 		return err
 	}
-	if len(served) > 0 {
-		if served[0].model != "" && served[0].model != a.Model {
-			return nil
+	cleared := false
+	if known {
+		clear := true
+		if len(served) > 0 {
+			if served[0].model != "" && served[0].model != a.Model {
+				clear = false
+			}
+			if served[0].completed.IsZero() || !served[0].completed.After(hold.UpdatedAt) {
+				clear = false
+			}
 		}
-		if served[0].completed.IsZero() || !served[0].completed.After(hold.UpdatedAt) {
-			return nil
+		if clear {
+			if err := tx.DeleteModelLimit(a.Kind, a.Account, a.Model); err != nil {
+				return err
+			}
+			// The cap is over for `mesh usage` too: a hit that still says it resets later would show that reset and make
+			// the next cap inside it count as a repeat (no tokens counted).
+			if err := tx.CloseModelLimitHit(a.Kind, a.Model, d.now()); err != nil {
+				return err
+			}
+			cleared = true
 		}
 	}
-	if err := tx.DeleteModelLimit(a.Kind, a.Account, a.Model); err != nil {
-		return err
+	// A workspace-wide free-tier hold: a free turn served after it was set means the tier is back.
+	if !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) {
+		all, allKnown, err := tx.ModelHoldRow(a.Kind, a.Account, holdFreeAll)
+		if err != nil {
+			return err
+		}
+		if allKnown {
+			clear := true
+			if len(served) > 0 {
+				if served[0].model != "" && served[0].model != a.Model {
+					clear = false
+				}
+				if served[0].completed.IsZero() || !served[0].completed.After(all.UpdatedAt) {
+					clear = false
+				}
+			}
+			if clear {
+				if err := tx.DeleteModelLimit(a.Kind, a.Account, holdFreeAll); err != nil {
+					return err
+				}
+				if !cleared {
+					if err := tx.CloseModelLimitHit(a.Kind, a.Model, d.now()); err != nil {
+						return err
+					}
+				}
+			}
+		}
 	}
-	// The cap is over for `mesh usage` too: a hit that still says it resets later would show that reset and make
-	// the next cap inside it count as a repeat (no tokens counted).
-	return tx.CloseModelLimitHit(a.Kind, a.Model, d.now())
+	return nil
 }
 
 // ClearModelHold lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: the

@@ -67,6 +67,8 @@ const (
 	localDetectEvery = 5 * time.Minute
 )
 
+const localLoadingWhy = "the model is not loaded yet"
+
 // localKinds are the CLIs that can run a local model: those that reach a custom OpenAI or Anthropic endpoint.
 // Antigravity and Cursor have no such setting.
 var localKinds = []string{opencode.Kind, claude.Kind, codex.Kind}
@@ -79,14 +81,16 @@ type localEngineRT struct {
 	served map[string]settings.LocalModel // what the engine said it serves, at its last answer
 	slots  int                            // its parallel slots, as it reported them; 0 when it did not say
 
-	probed  bool      // a probe has read it since the daemon started
-	up      bool      // the last probe found it answering with its model loaded
-	why     string    // why it is not up
-	since   time.Time // when it went down
-	told    bool      // the user was told it is down, so its return is told too
-	waking  chan struct{}
-	wakeErr error
-	failed  time.Time // its last start failed then (localWakeBackoff)
+	probed       bool      // a probe has read it since the daemon started
+	up           bool      // the last probe found it answering with its model loaded
+	why          string    // why it is not up
+	since        time.Time // when it went down
+	told         bool      // the user was told it is down, so its return is told too
+	waking       chan struct{}
+	wakeErr      error
+	failed       time.Time // its last start failed then (localWakeBackoff)
+	loadingSince time.Time // when this loading spell began (why is localLoadingWhy)
+	restarted    bool      // this loading spell already got one stop+start
 
 	lastActive time.Time
 	counter    int64
@@ -132,6 +136,8 @@ type localView struct {
 	stopping bool
 	why      string
 	failed   time.Time
+	// loading: the engine is answering but its model is still loading (a short wait, not down).
+	loading bool
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
@@ -235,6 +241,7 @@ func (d *Daemon) localViews() []localView {
 	lr := &d.rt.local
 	lr.mu.Lock()
 	defer lr.mu.Unlock()
+	now := d.now()
 	out := make([]localView, 0, len(lr.engines))
 	for name, e := range lr.engines {
 		models := map[string]settings.LocalModel{}
@@ -257,8 +264,9 @@ func (d *Daemon) localViews() []localView {
 			}
 			models[id] = cur
 		}
+		loading := !e.up && e.why == localLoadingWhy && !e.loadingSince.IsZero() && now.Sub(e.loadingSince) < localWakeTimeout
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
-			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed})
+			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out
@@ -443,6 +451,10 @@ func (d *Daemon) localFailHold(a *v1.Agent, errText string) *adapterv1.RateLimit
 		return nil
 	}
 	_, v, ok := d.localSpec(a.Model)
+	if ok && v.probed && !v.up && v.loading {
+		d.pokeLocal()
+		return nil
+	}
 	if ok && v.probed && !v.up && v.canWake(d.now()) {
 		d.pokeLocal()
 		return nil
@@ -547,8 +559,8 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 		}
 		now := d.now()
 		if why != "" {
-			if inTurn && !v.off && v.canWake(now) {
-				d.startWake(v.name) // a turn needs it (it crashed, or was stopped under a running agent): start it again
+			if !v.off && v.canWake(now) && (inTurn || why == localLoadingWhy) {
+				d.startWake(v.name) // a turn needs it (it crashed, or was stopped under a running agent), or a loading engine needs watching/restart
 			}
 			continue
 		}
@@ -572,8 +584,9 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 }
 
 // noteEngineProbe acts on one probe: an engine that answers lifts any hold on its models and, after an outage, says
-// it is back; one that stopped answering is asleep when it can be started (nothing to tell), else down: its models
-// and the agents on them with a turn in flight are held, and the user is told once.
+// it is back; one still loading its model is a wait (no hold, no "not answering" notice); one that stopped answering
+// is asleep when it can be started (nothing to tell), else down: its models and the agents on them with a turn in
+// flight are held, and the user is told once.
 func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[string]settings.LocalModel, slots int, why string) {
 	lr := &d.rt.local
 	lr.mu.Lock()
@@ -587,6 +600,7 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 	save := false
 	if why == "" {
 		e.up, e.why, e.told, e.failed = true, "", false, time.Time{}
+		e.loadingSince, e.restarted = time.Time{}, false
 		if served != nil {
 			save = !jsonEqualAny(e.served, served)
 			e.served = served
@@ -599,6 +613,13 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 			e.since = d.now()
 		}
 		e.up, e.why = false, why
+		if why == localLoadingWhy {
+			if e.loadingSince.IsZero() {
+				e.loadingSince = d.now()
+			}
+		} else {
+			e.loadingSince, e.restarted = time.Time{}, false
+		}
 	}
 	spec := e.spec
 	off := lr.off[name]
@@ -610,7 +631,14 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 	for id := range spec.Models {
 		models[settings.LocalPrefix+id] = true
 	}
-	down := why != "" && !off && !v.canWake(d.now())
+	loading := why == localLoadingWhy
+	if loading && !e.loadingSince.IsZero() && d.now().Sub(e.loadingSince) >= localWakeTimeout {
+		canRestart := len(spec.Stop) > 0 && len(spec.Start) > 0 && !e.restarted
+		if !canRestart {
+			loading = false // no restart possible: the wait is over, treat as down
+		}
+	}
+	down := why != "" && !loading && !off && !v.canWake(d.now())
 	tell := down && !e.told
 	if down {
 		e.told = true
@@ -624,16 +652,18 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, served map[st
 		ids = append(ids, m)
 	}
 	sort.Strings(ids)
-	if why == "" {
+	if why == "" || loading {
 		for _, m := range ids {
 			d.clearLocalHolds(ctx, m)
 		}
-		if wasDown {
-			d.deliverLocal(ctx, name) // the doorbells that waited for it (localWakeStep)
-		}
-		if wasDown && wasTold {
-			d.announceLocal(ctx, name, notice.Notify, "The local engine "+name+" is back",
-				"It answers again at "+spec.HealthURL()+": new work may pick its models, and agents that waited for it go back to it.")
+		if why == "" {
+			if wasDown {
+				d.deliverLocal(ctx, name) // the doorbells that waited for it (localWakeStep)
+			}
+			if wasDown && wasTold {
+				d.announceLocal(ctx, name, notice.Notify, "The local engine "+name+" is back",
+					"It answers again at "+spec.HealthURL()+": new work may pick its models, and agents that waited for it go back to it.")
+			}
 		}
 		return
 	}
@@ -690,7 +720,7 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) (map[string]set
 		Loaded *bool `json:"loaded"`
 	}
 	if json.Unmarshal(body, &health) == nil && health.Loaded != nil && !*health.Loaded {
-		return nil, 0, "the model is not loaded yet"
+		return nil, 0, localLoadingWhy
 	}
 	served, slots := discoverEngine(ctx, spec)
 	return served, slots, ""
@@ -868,48 +898,115 @@ func (d *Daemon) startWake(name string) chan struct{} {
 	return ch
 }
 
-// runWake runs an engine's `start` and waits up to localWakeTimeout for it to answer with its model loaded.
+// runWake runs an engine's `start` and waits up to localWakeTimeout for it to answer with its model loaded. A
+// loading engine is not started again: it is waited on, and a stuck load is restarted once (stop+start) when the
+// engine can be restarted.
 func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEngine) error {
-	if _, _, why := probeEngine(ctx, spec); why == "" {
+	served, slots, why := probeEngine(ctx, spec)
+	if why == "" {
+		d.noteEngineProbe(ctx, name, served, slots, "")
 		return nil // up already (started by hand meanwhile)
 	}
-	d.log.Info("starting a local engine", "engine", name)
-	// A start command that fails is tried again: one run through WSL interop (a Windows engine's script) now and then
-	// fails before it begins (`UtilAcceptVsock ... accept4 failed 110`). Starting is idempotent.
-	var err error
-	for try := 1; try <= localStartTries; try++ {
-		if err = runEngineCommand(ctx, spec.Start); err == nil {
-			break
+	loading := why == localLoadingWhy
+	if loading {
+		d.log.Info("waiting for a local engine to load", "engine", name)
+	} else {
+		d.log.Info("starting a local engine", "engine", name)
+		// A start command that fails is tried again: one run through WSL interop (a Windows engine's script) now and then
+		// fails before it begins (`UtilAcceptVsock ... accept4 failed 110`). Starting is idempotent.
+		var err error
+		for try := 1; try <= localStartTries; try++ {
+			if err = runEngineCommand(ctx, spec.Start); err == nil {
+				break
+			}
+			d.log.Warn("a local engine's start command failed", "engine", name, "try", try, "err", err)
+			if try == localStartTries {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(localStartRetry):
+			}
 		}
-		d.log.Warn("a local engine's start command failed", "engine", name, "try", try, "err", err)
-		if try == localStartTries {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(localStartRetry):
+		if err != nil {
+			return fmt.Errorf("its start command failed: %w", err)
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("its start command failed: %w", err)
+
+	wait := func(deadline time.Time) (string, error) {
+		last := ""
+		for time.Now().Before(deadline) {
+			s, sl, w := probeEngine(ctx, spec)
+			if w == "" {
+				d.noteEngineProbe(ctx, name, s, sl, "")
+				return "", nil
+			}
+			last = w
+			select {
+			case <-ctx.Done():
+				return last, ctx.Err()
+			case <-time.After(localWakePoll):
+			}
+		}
+		return last, nil
 	}
+
 	deadline := time.Now().Add(localWakeTimeout)
-	last := ""
-	for time.Now().Before(deadline) {
-		served, slots, why := probeEngine(ctx, spec)
-		if why == "" {
-			d.noteEngineProbe(ctx, name, served, slots, "")
-			return nil
+	if loading {
+		d.rt.local.mu.Lock()
+		if e := d.rt.local.engines[name]; e != nil && !e.loadingSince.IsZero() {
+			if t := e.loadingSince.Add(localWakeTimeout); t.Before(deadline) {
+				deadline = t
+			}
 		}
-		last = why
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(localWakePoll):
-		}
+		d.rt.local.mu.Unlock()
 	}
-	return fmt.Errorf("it did not load within %s after its start command (last: %s)", localWakeTimeout, last)
+	last, err := wait(deadline)
+	if err != nil {
+		return err
+	}
+	if last == "" {
+		return nil
+	}
+	// A stuck load gets one restart (stop+start) when the engine can be restarted.
+	_, _, why = probeEngine(ctx, spec)
+	if why == "" {
+		// It came up between the wait and this probe.
+		s, sl, _ := probeEngine(ctx, spec)
+		d.noteEngineProbe(ctx, name, s, sl, "")
+		return nil
+	}
+	if why == localLoadingWhy && len(spec.Stop) > 0 && len(spec.Start) > 0 {
+		d.rt.local.mu.Lock()
+		already := false
+		if e := d.rt.local.engines[name]; e != nil {
+			already = e.restarted
+			if !already {
+				e.restarted = true
+			}
+		}
+		d.rt.local.mu.Unlock()
+		if !already {
+			d.log.Warn("a local engine's load is stuck; restarting it", "engine", name)
+			if stopErr := runEngineCommand(ctx, spec.Stop); stopErr != nil {
+				d.log.Warn("a stuck local engine's stop command failed", "engine", name, "err", stopErr)
+			}
+			if startErr := runEngineCommand(ctx, spec.Start); startErr != nil {
+				return fmt.Errorf("its start command failed after a stuck load: %w", startErr)
+			}
+			last, err = wait(time.Now().Add(localWakeTimeout))
+			if err != nil {
+				return err
+			}
+			if last == "" {
+				return nil
+			}
+			return fmt.Errorf("it did not load within %s after its start command, even after a restart (last: %s)", localWakeTimeout, last)
+		}
+		return fmt.Errorf("it did not load within %s after its start command, even after a restart (last: %s)", localWakeTimeout, why)
+	}
+	return fmt.Errorf("it did not load within %s after its start command (last: %s)", localWakeTimeout, why)
 }
 
 // wakeLocal makes sure the engine of a local model is up before a launch on it: it starts an asleep engine and waits
