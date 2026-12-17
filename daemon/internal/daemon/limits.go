@@ -1370,7 +1370,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
 	}
-	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
+	chain, tierEffort, err := d.agentTierChain(r, a, tier)
 	if err != nil {
 		return pickOn{}, nil, nil // a tier the settings no longer have: nothing to walk
 	}

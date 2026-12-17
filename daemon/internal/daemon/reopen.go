@@ -62,7 +62,8 @@ func failedPrecondition(format string, args ...any) error {
 
 // ── tiers ──
 
-// tierChain is a tier's model chain and effort for a kind, from the settings. A tier the kind doesn't have is
+// tierChain is a tier's model chain and effort for a kind, from the settings, ranked for build work: an agent's
+// chain is agentTierChain, a job's tierChainFor with its kind. A tier the kind doesn't have is
 // InvalidArgument, naming the ones it has. An `@<profile>` key resolves through the profile (profiles.go).
 // An empty (unset) tier chain is computed from the model catalog for that CLI at the tier's level
 // (tierChainFor with the build kind); a set chain is a pin, used as-is.
@@ -1319,7 +1320,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if phaseTier == "" {
 				return failedPrecondition("%s runs on a named model, with no chain to walk: switch it to a tier or a model", a.Name)
 			}
-			chain, _, err := d.tierChain(tx.Reader, a.Kind, phaseTier)
+			chain, _, err := d.agentTierChain(tx.Reader, a, phaseTier)
 			if err != nil {
 				return err
 			}
@@ -2638,6 +2639,27 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 		}
 	}
 	return sent, nil
+}
+
+// agentCatKind is the catalog kind of work an agent's chain is ranked for, as its spawn ranked it: an asker or
+// researcher by its role, anyone else by its current `models.efforts` job (which follows the phase).
+func agentCatKind(a *v1.Agent) routing.Kind {
+	switch a.Role {
+	case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		return roleCatalogKind("researcher")
+	case v1.AgentRole_AGENT_ROLE_ASKER:
+		return roleCatalogKind(askerRole(a.AskerRole))
+	}
+	return catKindOfJob(a.Job, isReviewer(a))
+}
+
+// agentTierChain is the chain an agent walks on a tier: ranked for its own job (agentCatKind) and its run's mode
+// band, as its spawn ranked it, so a limit move or `switch --next` never walks another job's ranking (the build
+// ranking puts Claude's Haiku first).
+func (d *Daemon) agentTierChain(r store.Reader, a *v1.Agent, tier string) ([]string, string, error) {
+	mode, _ := d.modeFor(r, a.RunId, a.Repo)
+	chain, effort, _, err := d.tierChainForBand(r, a.Kind, tier, agentCatKind(a), d.modeBand(r, mode))
+	return chain, effort, err
 }
 
 // catKindOfJob is the catalog's kind of work for a `models.efforts` job ("" or an unknown job: build,

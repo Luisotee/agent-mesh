@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -29,7 +30,7 @@ var catalogJobs = func() map[string]bool {
 var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher": true, "reviewer": true, "worker": true, "frontend": true, "backend": true, "plan": true}
 
 // RouteModel (`mesh route`) reports the model a job would run on now, without spawning: it calls the same
-// resolvers the spawn would (`askerChoiceIn`, `pickReviewers`, `pick`, `tierChain`), so preview and spawn cannot
+// resolvers the spawn would (`askerWalk`, `pickReviewers`, `pickInJobNoteFor`, `tierChainForBand`), so preview and spawn cannot
 // drift. A caller that names a kind or a model sees that pick, with basis "named"; otherwise the job's own default.
 func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
 	m := req.Msg
@@ -83,7 +84,8 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		if p.Tier != "" {
 			out.Reason = strings.TrimSpace(out.Reason + fmt.Sprintf(" (%s mode from %s; tier %s)", mode, source, p.Tier))
 		}
-		if len(p.Chain) > 0 {
+		out.Chain = p.Walk
+		if len(p.Walk) == 0 && len(p.Chain) > 0 {
 			lim := d.reserveLimits(r, p.Kind)
 			now := d.now()
 			for _, c := range d.allowGoChain(r, d.expandChain(p.Kind, p.Chain)) {
@@ -105,6 +107,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 type routePick struct {
 	Kind, Model, Effort, Tier, Basis, Reason string
 	Chain                                    []string
+	Walk                                     []*v1.ChainModel // a cross-CLI walk shown as is (an asker role's), instead of Chain
 }
 
 func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo, mode string) (routePick, error) {
@@ -134,49 +137,35 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 				chain, _, _, _ := d.tierChainForBand(r, kind, tier, catKind, d.modeBand(r, mode))
 				return routePick{Kind: kind, Model: model, Effort: effort, Tier: tier, Basis: "catalog", Reason: "catalog pick for " + string(catKind) + " at " + tier, Chain: chain}, nil
 			}
-			kind := m.Kind
-			kind, model, effort, err := d.askerChoiceIn(ctx, r, role, runID, repo, kind, m.Effort, "a `mesh route` preview", nil, mode)
+			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
+			// it tried in order with their standing, and why each CLI was passed over.
+			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, mode)
 			if err != nil {
 				return routePick{}, err
 			}
-			chain, _, _ := d.tierChainOfRole(r, role, kind)
-			reason := "first of roles." + role + "." + kind + " with quota"
-			if m.Kind == "" {
-				// Say why an earlier listed CLI, or every listed CLI, was passed over: the pick's note
-				// is where a fallback (none of the listed CLIs installed) or a plan-jobs skip is told.
-				if listed, lerr := d.settingStrings(r, "roles."+role+".kinds"); lerr == nil {
-					askJob := "ask"
-					if role == "understand" || role == "researcher" {
-						askJob = "research"
-					}
-					pickedListed := false
-					for _, k := range listed {
-						if k == kind {
-							pickedListed = true
-						}
-					}
-					var skipped []string
-					for _, k := range listed {
-						if k == kind {
-							break
-						}
-						if reason := d.cliSkipReason(k); reason != "" {
-							skipped = append(skipped, k+": "+reason)
-						} else if off, why := d.kindFiltered(r, k, askJob); off {
-							skipped = append(skipped, why)
-						}
-					}
-					if !pickedListed {
-						reason = "roles." + role + ".kinds names " + strings.Join(listed, ", ") + ", none of them installed; fell back to " + kind
-						if len(skipped) > 0 {
-							reason += " (" + strings.Join(skipped, "; ") + ")"
-						}
-					} else if len(skipped) > 0 {
-						reason += "; skipped: " + strings.Join(skipped, "; ")
-					}
+			now := d.now()
+			var walk []*v1.ChainModel
+			for _, st := range w.Walked {
+				walk = append(walk, &v1.ChainModel{Model: routePickName(st.Kind, st.Model), Standing: d.standing(r, st.Kind, st.Model, w.Effort, d.reserveLimits(r, st.Kind), now)})
+			}
+			pick := routePickName(w.Kind, w.Model)
+			var reason string
+			switch {
+			case w.Ranked:
+				reason = "catalog pick for " + string(catKind) + " at " + roleDefaultLevel(role).String() + ": " + pick + ", the first usable entry of the ranking"
+			case m.Kind != "":
+				reason = "first of the " + string(catKind) + " ranking on " + m.Kind + " with quota"
+			default:
+				listed, _ := d.settingStrings(r, "roles."+role+".kinds")
+				reason = "first of roles." + role + ".kinds (" + strings.Join(listed, ", ") + ") with quota: " + pick
+				if !slices.Contains(listed, w.Kind) {
+					reason = "no CLI of roles." + role + ".kinds (" + strings.Join(listed, ", ") + ") can take it; fell back to " + pick
 				}
 			}
-			return routePick{Kind: kind, Model: model, Effort: effort, Basis: "role", Reason: reason, Chain: chain}, nil
+			if len(w.Why) > 0 {
+				reason += "; passed: " + strings.Join(w.Why, "; ")
+			}
+			return routePick{Kind: w.Kind, Model: w.Model, Effort: w.Effort, Basis: "role", Reason: reason, Walk: walk}, nil
 		}
 		kind := m.Kind
 		if kind == "" {
@@ -229,7 +218,8 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			return routePick{}, invalid("no reviewer of a %s PR can start now (%s)", size, reason)
 		}
 		p := picks[0]
-		chain, effort, _ := d.tierChain(r, p.Kind, tier)
+		// The chain reviewerModel walked: ranked for review in the mode's band, not the build ranking.
+		chain, effort, _, _ := d.tierChainForBand(r, p.Kind, tier, routing.Review, d.modeBand(r, mode))
 		fb := effort
 		if e2, err := d.reviewEffort(r, p.Kind, tier, false); err == nil && e2 != "" {
 			fb = e2
@@ -371,13 +361,28 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if len(ranked) == 0 {
 		return "", "", "", nil, invalid("no catalog candidate for %s at %s (%s)", kind, sizeName, strings.Join(notes, "; "))
 	}
+	// A held model, or one at its reserve, is passed over by every real pick (modelsWithQuota, firstFreeJob): the
+	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
+	now := d.now()
+	held := func(c routing.Candidate) string {
+		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
+	}
 	top := ranked[0]
+	for _, c := range ranked {
+		if held(c) == "" {
+			top = c
+			break
+		}
+	}
 	pick = routePickName(top.CLI, top.Model)
 	basis = "catalog"
 	standing := func(c routing.Candidate) string {
 		s := fmt.Sprintf("%s, %s", c.Rating, c.Effort)
 		if rjob.NarrowFirst {
 			s += fmt.Sprintf(", breadth %d", c.Breadth)
+		}
+		if h := held(c); h != "" {
+			s += ", " + h
 		}
 		switch c.Pool {
 		case routing.Surplus:

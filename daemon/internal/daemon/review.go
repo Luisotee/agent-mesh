@@ -337,7 +337,7 @@ func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job 
 	if tier == "" {
 		return true, ""
 	}
-	chain, _, err := d.tierChain(r, kind, tier)
+	chain, _, _, err := d.tierChainFor(r, kind, tier, routing.Review) // the chain pickReviewers walks
 	if err != nil {
 		return true, "" // a tier or profile this kind has none of (a cross-kind profile): the pick decides
 	}
@@ -362,7 +362,7 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string
 	if tier == "" {
 		return true, ""
 	}
-	chain, effort, err := d.tierChain(r, "agy", tier)
+	chain, effort, _, err := d.tierChainFor(r, "agy", tier, routing.Review)
 	if err != nil {
 		return false, "" // a tier or profile agy has none of (a cross-kind profile): not for this slot
 	}
@@ -437,7 +437,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		}
 		return true, ""
 	}
-	chain, _, err := d.tierChain(r, opencode.Kind, tier)
+	chain, _, _, err := d.tierChainFor(r, opencode.Kind, tier, routing.Review)
 	if err != nil {
 		return false, "" // a tier or profile OpenCode has none of (a cross-kind profile): not for this slot
 	}
