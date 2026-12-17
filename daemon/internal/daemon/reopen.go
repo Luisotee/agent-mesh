@@ -340,6 +340,11 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
 	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model], ln.mode)
+	if ln.pace == routing.PaceUrgent {
+		if est := d.speedEstimate(kind, chosen.Model, catKind, levelOfTier(tier).String()); est.haveB {
+			note = withNote(note, "urgent pace: "+chosen.Model+" "+est.text(catKind, false))
+		}
+	}
 	return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
 }
 

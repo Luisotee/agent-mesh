@@ -210,16 +210,17 @@ type Daemon struct {
 	streams       map[string]map[uint64]context.CancelFunc
 	nextStream    uint64
 	bgWG          sync.WaitGroup
-	sizeEst       sizeEstimates             // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titled        sync.Map                  // run id -> true: a run an AI title was tried for in this process
-	archiveTold   sync.Map                  // agent id -> true: a retired worker the TTL could not archive, logged once
-	archiveRetry  sync.Map                  // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
-	schedDeferred sync.Map                  // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
-	peakUntil     sync.Map                  // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
-	speed         atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
-	peakSkip      sync.Map                  // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
-	shareCache    sync.Map                  // free model + window -> shareReading: patient pace's spend, read at most once a minute (pace.go)
-	patientWait   sync.Map                  // run id -> time.Time: a patient spawn was refused until then; the root is told once it is over (pace.go)
+	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
+	titled        sync.Map      // run id -> true: a run an AI title was tried for in this process
+	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
+	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
+	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
+	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
+	shareCache    sync.Map      // free model + window -> shareReading: patient pace's spend, read at most once a minute (pace.go)
+	patientWait   sync.Map      // run id -> time.Time: a patient spawn was refused until then; the root is told once it is over (pace.go)
+
+	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 
 	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)
 	outboxWake     chan struct{}  // a message to a paired host is queued or a host answered: replay now (outbox.go)
