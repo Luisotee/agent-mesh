@@ -29,6 +29,12 @@ var catalogKindJobs = map[routing.Kind]string{
 	routing.Lookup:     "ask",
 	routing.Understand: "research",
 	routing.Research:   "research",
+	// A judge is a read-only asker: a CLI that may take a lookup may classify, and one that may review may judge
+	// the rest.
+	routing.JudgeClassify: "ask",
+	routing.JudgeRubric:   "review",
+	routing.JudgeUI:       "review",
+	routing.JudgeApp:      "review",
 }
 
 // catalog merges the applied feed catalog (the embedded one, else a followed live feed's) with the
@@ -506,12 +512,13 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	return cands, notes
 }
 
-// catalogBreadth is how broad a model's catalog fit is: the sum of its rating level over every kind
-// (unsuitable 0, light 1, mid 2, strong 3), a missing cell counting as light as candidates does. It belongs
+// catalogBreadth is how broad a model's catalog fit is: the sum of its rating level over the kinds of work
+// (unsuitable 0, light 1, mid 2, strong 3), a missing cell counting as light as candidates does. The judge
+// kinds are left out, so rating a model as a judge never reorders a build or review pick. It belongs
 // to the model, so a route fit_delta is not applied.
 func catalogBreadth(m settings.CatalogModel) int {
 	b := 0
-	for _, kind := range settings.CatalogKinds {
+	for _, kind := range settings.WorkKinds {
 		cell, ok := m.Fit[kind]
 		if !ok {
 			b += int(routing.Light)
@@ -614,6 +621,11 @@ func effortJobCatalog(job string) (string, []string) {
 		return "research", []string{"mid", "strong", "light"}
 	case "build":
 		return "build", []string{"mid", "strong", "light"}
+	case "judge_classify":
+		return job, []string{"light", "mid", "strong"}
+	}
+	if settings.IsJudgeKind(job) {
+		return job, []string{"mid", "strong", "light"}
 	}
 	return "build", []string{"mid", "strong", "light"}
 }

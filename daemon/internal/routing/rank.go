@@ -61,6 +61,12 @@ const (
 	Lookup     Kind = "lookup"
 	Understand Kind = "understand"
 	Research   Kind = "research"
+
+	// The judge kinds: a model asked for a verdict on given material (mesh ask --question judge_*).
+	JudgeClassify Kind = "judge_classify" // a fast typed label from explicit rules
+	JudgeRubric   Kind = "judge_rubric"   // rubric scores, or a pairwise A/B
+	JudgeUI       Kind = "judge_ui"       // given screenshots or a short video, no driving
+	JudgeApp      Kind = "judge_app"      // one agent that uses the app or site itself and judges as it goes
 )
 
 // Pace names the pick's pool and waiting preference: patient (local and free first, wait for a free reset),

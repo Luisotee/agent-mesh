@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -109,10 +110,16 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Continue && m.Peers == "" {
 		return nil, invalid("continue is for peers: `mesh ask --peers <names> --continue` goes back to each peer's last conversation (to follow up an asker of this run, `mesh ask <asker> --body …`)")
 	}
-	switch m.Question {
-	case "", "lookup", "understand":
+	switch {
+	case m.Question == "" || m.Question == "lookup" || m.Question == "understand" || settings.IsJudgeKind(m.Question):
 	default:
-		return nil, invalid("question %q: lookup (where something is, what it does) or understand (how or why code works)", m.Question)
+		return nil, invalid("question %q: lookup (where something is, what it does), understand (how or why code works) or a judge (%s)", m.Question, strings.Join(settings.JudgeKinds, ", "))
+	}
+	if m.Author != "" && !settings.IsJudgeKind(m.Question) {
+		return nil, invalid("author is for a judge: `mesh ask --question judge_<kind> --author <agent or cli:model>`")
+	}
+	if settings.IsJudgeKind(m.Question) && (m.Peers != "" || m.Research) {
+		return nil, invalid("a judge is one fresh agent judging the material in the body, in the repo you name: not for peers or research")
 	}
 	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue || m.Tier != "" || m.Model != "" || m.Profile != "") {
 		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
@@ -247,6 +254,12 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	roleForPick := askerRole(m.Question)
 	roleLabel := "an asker in " + top
 	taskPrefix := askPrefix
+	spawnJob := "" // the agent's `models.efforts` job: an asker's own (research) unless it is a judge's
+	if settings.IsJudgeKind(m.Question) {
+		roleLabel = "a judge in " + top
+		taskPrefix = judgePrefix(m.Question)
+		spawnJob = roleEffortJob(roleForPick)
+	}
 	if research {
 		roleForPick = "researcher"
 		roleLabel = "a researcher in " + top
@@ -274,7 +287,11 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			if only == "" && len(mcpNames) > 0 {
 				only = "claude"
 			}
-			if kind, model, effort, _, account, err = d.askerChoiceNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil); err != nil {
+			family, ferr := d.judgedFamily(r, actor, m)
+			if ferr != nil {
+				return nil, ferr
+			}
+			if kind, model, effort, _, account, err = d.askerChoiceFor(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, family); err != nil {
 				return nil, err
 			}
 		}
@@ -294,8 +311,8 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
 		Role: agentRole, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		AskerRole: roleForPick,
-		Task:      taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
+		AskerRole: roleForPick, Job: spawnJob,
+		Task: taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
 	if err != nil {
 		return nil, err
 	}
@@ -309,6 +326,31 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		d.recordModelWhy(ctx, actor, res.Msg.Agent, m.Why)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// judgedFamily is the model family of the work a judge judges, so a judge of another family can come first: the agent
+// (by name) or `cli:model` that --author names, else the calling agent itself. "" when the family is unknown (no order
+// then) or the question is no judge's; an author that names no agent of this run is an error.
+func (d *Daemon) judgedFamily(r store.Reader, actor *v1.Actor, m *v1.AskRequest) (string, error) {
+	if !settings.IsJudgeKind(m.Question) {
+		return "", nil
+	}
+	kind, model := "", ""
+	switch author := strings.TrimSpace(m.Author); {
+	case strings.Contains(author, ":"):
+		kind, model = splitSlot(author)
+	case author != "":
+		a, err := d.FindAgent(r, actor, author)
+		if err != nil {
+			return "", invalid("author %q: no such agent in this run (name an agent, or cli:model)", author)
+		}
+		kind, model = a.Kind, modelOf(a)
+	default:
+		if a, err := r.GetAgent(actor.Id); err == nil {
+			kind, model = a.Kind, modelOf(a)
+		}
+	}
+	return d.catalogFamilyOf(r, kind, model), nil
 }
 
 // storeQuestion keeps a plain question (or research) as an ask (kind question or research, no PR), so its answer can be judged

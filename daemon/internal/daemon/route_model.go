@@ -124,7 +124,7 @@ type routePick struct {
 
 func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (routePick, error) {
 	switch job {
-	case "asker", "understand", "researcher":
+	case "asker", "understand", "researcher", "judge_classify", "judge_rubric", "judge_ui", "judge_app": // a judge is an asker role
 		role := job
 		if m.Question != "" {
 			role = askerRole(m.Question)
@@ -151,7 +151,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
 			// it tried in order with their standing, and why each CLI was passed over.
-			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln)
+			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln, "")
 			if err != nil {
 				return routePick{}, err
 			}
@@ -346,7 +346,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		switch kind {
 		case routing.Lead:
 			level = routing.Strong
-		case routing.Lookup:
+		case routing.Lookup, routing.JudgeClassify:
 			level = routing.Light
 		case routing.Plan:
 			level = routing.Strong
@@ -385,7 +385,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
 	now := d.now()
 	effortJob := catalogKindJobs[kind]
-	if effortJob == "ask" {
+	if settings.IsJudgeKind(job) {
+		effortJob = job // a judge's `models.efforts` job is its own kind, as `mesh ask` reads it
+	} else if effortJob == "ask" {
 		effortJob = roleEffortJob("asker")
 	}
 	held := func(c routing.Candidate) string {

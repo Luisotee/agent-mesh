@@ -71,6 +71,26 @@
           "evidence": "inference",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "practitioner",
           "rating": "unsuitable"
@@ -118,6 +138,26 @@
         },
         "build_ui": {
           "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
+          "effort": "medium",
           "evidence": "measured",
           "rating": "strong"
         },
@@ -173,6 +213,26 @@
           "evidence": "vendor",
           "rating": "mid"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
         "lead": {
           "evidence": "inference",
           "rating": "unsuitable"
@@ -218,6 +278,26 @@
           "rating": "mid"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "mid"
@@ -274,6 +354,26 @@
           "evidence": "measured",
           "rating": "mid"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -322,6 +422,26 @@
           "rating": "strong"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "strong"
@@ -385,6 +505,26 @@
           "evidence": "practitioner",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "medium",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "vendor",
           "rating": "unsuitable"
@@ -433,6 +573,26 @@
           "effort": "high",
           "evidence": "inference",
           "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
         },
         "lead": {
           "evidence": "measured",
@@ -483,6 +643,26 @@
           "effort": "high",
           "evidence": "measured",
           "rating": "light"
+        },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
         },
         "lead": {
           "effort": "high",
@@ -536,6 +716,26 @@
           "evidence": "inference",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -583,6 +783,26 @@
           "rating": "mid"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "mid"
@@ -637,6 +857,26 @@
         "build_ui": {
           "effort": "high",
           "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
           "rating": "light"
         },
         "lead": {
@@ -695,6 +935,26 @@
           "evidence": "measured",
           "rating": "mid"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -743,6 +1003,26 @@
           "rating": "strong"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "strong"
@@ -807,6 +1087,26 @@
           "evidence": "measured",
           "rating": "strong"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -862,6 +1162,26 @@
           "evidence": "inference",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
         "lead": {
           "evidence": "inference",
           "rating": "unsuitable"
@@ -909,6 +1229,26 @@
           "rating": "mid"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "light"
@@ -964,6 +1304,26 @@
           "evidence": "inference",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "inference",
           "rating": "unsuitable"
@@ -1011,6 +1371,26 @@
         "build_ui": {
           "effort": "high",
           "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
           "rating": "light"
         },
         "lead": {
@@ -1069,6 +1449,26 @@
           "evidence": "inference",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -1117,6 +1517,26 @@
           "rating": "light"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "light"
@@ -1172,6 +1592,26 @@
           "evidence": "measured",
           "rating": "mid"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -1223,6 +1663,26 @@
           "evidence": "inference",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "practitioner",
           "rating": "unsuitable"
@@ -1269,6 +1729,26 @@
           "evidence": "measured",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -1312,6 +1792,26 @@
           "rating": "mid"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "mid"
@@ -1370,6 +1870,26 @@
           "evidence": "inference",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -1416,6 +1936,26 @@
           "rating": "mid"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "mid"
@@ -1472,6 +2012,26 @@
           "evidence": "measured",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
         "lead": {
           "effort": "high",
           "evidence": "practitioner",
@@ -1520,6 +2080,26 @@
           "rating": "light"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "mid"
@@ -1574,6 +2154,26 @@
           "evidence": "measured",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -1618,6 +2218,26 @@
           "evidence": "measured",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "medium",
+          "evidence": "vendor",
+          "rating": "light"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -1660,6 +2280,26 @@
           "rating": "strong"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "strong"
@@ -1719,6 +2359,26 @@
           "rating": "strong"
         },
         "build_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_ui": {
           "effort": "high",
           "evidence": "measured",
           "rating": "strong"
@@ -1798,6 +2458,26 @@
           "evidence": "practitioner",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
         "lead": {
           "evidence": "measured",
           "rating": "unsuitable"
@@ -1846,6 +2526,26 @@
         "build_ui": {
           "effort": "high",
           "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
           "rating": "mid"
         },
         "lead": {
@@ -1897,6 +2597,26 @@
         },
         "build_ui": {
           "evidence": "inference",
+          "rating": "unsuitable"
+        },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "measured",
           "rating": "unsuitable"
         },
         "lead": {
@@ -1951,6 +2671,26 @@
           },
           "evidence": "measured",
           "rating": "strong"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "strong"
+        },
+        "judge_classify": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "mid"
         },
         "lead": {
           "effort": "high",
@@ -2019,6 +2759,26 @@
           "evidence": "inference",
           "rating": "light"
         },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "inference",
+          "rating": "light"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "inference",
+          "rating": "mid"
+        },
+        "judge_rubric": {
+          "effort": "medium",
+          "evidence": "measured",
+          "rating": "mid"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "measured",
+          "rating": "light"
+        },
         "lead": {
           "effort": "high",
           "evidence": "measured",
@@ -2068,6 +2828,26 @@
         "build_ui": {
           "effort": "high",
           "evidence": "practitioner",
+          "rating": "light"
+        },
+        "judge_app": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "high",
+          "evidence": "vendor",
+          "rating": "light"
+        },
+        "judge_ui": {
+          "effort": "high",
+          "evidence": "inference",
           "rating": "light"
         },
         "lead": {
@@ -2120,6 +2900,26 @@
           "evidence": "inference",
           "rating": "unsuitable"
         },
+        "judge_app": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
+        "judge_classify": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_rubric": {
+          "effort": "low",
+          "evidence": "practitioner",
+          "rating": "unsuitable"
+        },
+        "judge_ui": {
+          "effort": "low",
+          "evidence": "measured",
+          "rating": "unsuitable"
+        },
         "lead": {
           "evidence": "practitioner",
           "rating": "unsuitable"
@@ -2155,7 +2955,7 @@
       }
     }
   },
-  "note": "serial 26: Qwen4-35B-A3B added to the catalog as a local model (family qwen; fit cells from the 2026-12-16 host pin, with plan effort high per serial 22); route local id qwen4-35b-a3b expands to local/<id> on OpenCode, Claude Code and Codex; the feed carries no address (host local.engines holds the server); hosts with an engine serving that id pick it up, others skip it with a note; 2026-12-17. serial 25: re-signed for corrected note and docs wording only, no default changes (strong review orders another family first, so for an Anthropic author GPT-6.2 Sol (breadth 21) comes before Sonnet (20) and the breadth-24 models). serial 24: routing.narrow_first defaults to all eight catalog kinds (lead, plan, build, build_ui, review, lookup, understand, research): the narrowest fitting model ranks first for every job (breadth = sum of catalog rating levels), so broad models' quota is kept for work only they can do; no kind is excepted. Fitting rating, pool/free-first state and the mode's band still gate: strength jobs consider only top-rated models, so for an Anthropic author strong review picks GPT-6.2 Sol (breadth 21, another family) then Sonnet (20) before breadth-24 models (with no author family named, Sonnet then Sol), and plan/strong build/research pick GPT-6.2 Sol before breadth-24 models; regular mid jobs prefer their narrowest mid/strong fitting models, and lead is unchanged today (no strong lead model is narrower than 24). If a narrow model is weak at a kind, lower its catalog rating rather than except the kind. Cost stays in pools/plans above breadth (no cross-vendor model price is ranked; a host that wants routing.order or price ahead of breadth pins routing.narrow_first to drop the kind or []); Iceman's note reworded for the universal default; 2026-12-17. serial 23: routing.narrow_first lists lookup and understand: on those kinds the model fitting the fewest catalog kinds ranks first among otherwise-equal fitting models, so narrow free models (iceman) are askers' first pick and broad models (DeepSeek free and Go, Hydrogen) keep their quota for work only they can do; routing.order reordered to match, Iceman's note reworded; 2026-12-17. serial 22: no catalog effort above high by default (user's rule 2026-12-16, token efficiency first: not 2% better for 50% more cost). Every xhigh/max fit cell is now high (DeepSeek V4.1 Flash Go and free, Fable build/build_ui, Sonnet research/build_ui, GLM, Kimi, MiniMax, Qwen4 Max, Muse Ember/Spark, GPT Luna/Terra/Sol/Astra, Grok 4.7, Haiku build, Neon build_ui); xhigh/max stay a named retry. The one exception is Fable review at max (Bug Hunt Bench 58 at max vs 49 at xhigh); 2026-12-16. serial 21: Opus plan, build, build_ui and research at high, not xhigh (user decision: xhigh costs about 70% more for about 2 points; kept for a retry after high fails); 2026-12-16. serial 20: Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT): its facts entry is dropped and the security chain's fallback names the Console free id; Seaglass Alpha left the Console's free models, so routing.order drops it; 2026-12-16. serial 19: PR 622 security re-review fixes: compiled generated code (daemon/gen/**, desktop/src/gen/**, android/app/src/gen/**, **/*.gen.go) leaves review.class.trivial — a file added under a generated-code path is never trivial and its content is scanned; every PR a done's outcome lines speak of (named, rounds asked, recorded open) is classed within one briefGitHubWait budget and a missing class on an open PR holds NEEDS YOU; **/SECURITY.md pinned security in review.class.paths and security/risky globs match case-insensitively. serial 18: PR 622 security-review fixes: directory globs (**/*auth*/** etc) and **/*security* in review.class.security plus a rootOnly/deny/guard regex; requirements.txt leaves review.class.trivial and a lockfile change is never trivial; **/CLAUDE.md, **/AGENTS.md, **/GEMINI.md and **/.claude/** pinned standard in review.class.paths; a root/user --security at spawn/approve is an extra force on top of the diff class (a worker's is ignored). serial 17: review classification (PR 4 of the routing redesign): review.class.trivial/security/risky/paths feed defaults — the daemon classes every PR head from its diff (trivial/security/risky stacking; daemon/share/** pinned standard, never trivial). A worker's --security marking is ignored: security is decided from the diff now. serial 16: Copilot keeps its generic [\"auto\"] pin in its tiers and asker roles (the catalog has no Copilot route to rank, so an emptied Copilot chain resolved to nothing); an empty Copilot chain a user sets still errors by name, and a named Copilot model with a tier runs on the tier's effort alone. \"*\" in opencode.go_models (serial 15) means every priced-cheap Go model — priced at or below the cheap line — never a dearer Go model. serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
+  "note": "serial 27: four judge kinds (judge_classify, judge_rubric, judge_ui, judge_app) rated for every model, from the 2026-12-17 Neon deep-research grading (published ratings are the baseline), the local Qwen4-35B-A3B set by the user's own runs to mid on judge_classify (low effort), judge_rubric (low effort, no score offset) and judge_app, and light on judge_ui; routing.free_first gains judge_classify and judge_rubric, routing.narrow_first all four; breadth counts the eight work kinds only, so no build or review pick changes; no judge cell is above high (serial 22's rule: Neon's xhigh and max cells are high); 2026-12-17. serial 26: Qwen4-35B-A3B added to the catalog as a local model (family qwen; fit cells from the 2026-12-16 host pin, with plan effort high per serial 22); route local id qwen4-35b-a3b expands to local/<id> on OpenCode, Claude Code and Codex; the feed carries no address (host local.engines holds the server); hosts with an engine serving that id pick it up, others skip it with a note; 2026-12-17. serial 25: re-signed for corrected note and docs wording only, no default changes (strong review orders another family first, so for an Anthropic author GPT-6.2 Sol (breadth 21) comes before Sonnet (20) and the breadth-24 models). serial 24: routing.narrow_first defaults to all eight catalog kinds (lead, plan, build, build_ui, review, lookup, understand, research): the narrowest fitting model ranks first for every job (breadth = sum of catalog rating levels), so broad models' quota is kept for work only they can do; no kind is excepted. Fitting rating, pool/free-first state and the mode's band still gate: strength jobs consider only top-rated models, so for an Anthropic author strong review picks GPT-6.2 Sol (breadth 21, another family) then Sonnet (20) before breadth-24 models (with no author family named, Sonnet then Sol), and plan/strong build/research pick GPT-6.2 Sol before breadth-24 models; regular mid jobs prefer their narrowest mid/strong fitting models, and lead is unchanged today (no strong lead model is narrower than 24). If a narrow model is weak at a kind, lower its catalog rating rather than except the kind. Cost stays in pools/plans above breadth (no cross-vendor model price is ranked; a host that wants routing.order or price ahead of breadth pins routing.narrow_first to drop the kind or []); Iceman's note reworded for the universal default; 2026-12-17. serial 23: routing.narrow_first lists lookup and understand: on those kinds the model fitting the fewest catalog kinds ranks first among otherwise-equal fitting models, so narrow free models (iceman) are askers' first pick and broad models (DeepSeek free and Go, Hydrogen) keep their quota for work only they can do; routing.order reordered to match, Iceman's note reworded; 2026-12-17. serial 22: no catalog effort above high by default (user's rule 2026-12-16, token efficiency first: not 2% better for 50% more cost). Every xhigh/max fit cell is now high (DeepSeek V4.1 Flash Go and free, Fable build/build_ui, Sonnet research/build_ui, GLM, Kimi, MiniMax, Qwen4 Max, Muse Ember/Spark, GPT Luna/Terra/Sol/Astra, Grok 4.7, Haiku build, Neon build_ui); xhigh/max stay a named retry. The one exception is Fable review at max (Bug Hunt Bench 58 at max vs 49 at xhigh); 2026-12-16. serial 21: Opus plan, build, build_ui and research at high, not xhigh (user decision: xhigh costs about 70% more for about 2 points; kept for a retry after high fails); 2026-12-16. serial 20: Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT): its facts entry is dropped and the security chain's fallback names the Console free id; Seaglass Alpha left the Console's free models, so routing.order drops it; 2026-12-16. serial 19: PR 622 security re-review fixes: compiled generated code (daemon/gen/**, desktop/src/gen/**, android/app/src/gen/**, **/*.gen.go) leaves review.class.trivial — a file added under a generated-code path is never trivial and its content is scanned; every PR a done's outcome lines speak of (named, rounds asked, recorded open) is classed within one briefGitHubWait budget and a missing class on an open PR holds NEEDS YOU; **/SECURITY.md pinned security in review.class.paths and security/risky globs match case-insensitively. serial 18: PR 622 security-review fixes: directory globs (**/*auth*/** etc) and **/*security* in review.class.security plus a rootOnly/deny/guard regex; requirements.txt leaves review.class.trivial and a lockfile change is never trivial; **/CLAUDE.md, **/AGENTS.md, **/GEMINI.md and **/.claude/** pinned standard in review.class.paths; a root/user --security at spawn/approve is an extra force on top of the diff class (a worker's is ignored). serial 17: review classification (PR 4 of the routing redesign): review.class.trivial/security/risky/paths feed defaults — the daemon classes every PR head from its diff (trivial/security/risky stacking; daemon/share/** pinned standard, never trivial). A worker's --security marking is ignored: security is decided from the diff now. serial 16: Copilot keeps its generic [\"auto\"] pin in its tiers and asker roles (the catalog has no Copilot route to rank, so an emptied Copilot chain resolved to nothing); an empty Copilot chain a user sets still errors by name, and a named Copilot model with a tier runs on the tier's effort alone. \"*\" in opencode.go_models (serial 15) means every priced-cheap Go model — priced at or below the cheap line — never a dearer Go model. serial 15: default picks come from the model catalog engine. Every chain default is emptied (tiers.*.model, roles.*.model and roles.*.kinds, leads.chain, review.reviewers.*, review.relay, review.relay.security, review.security.chain): an empty chain is computed from the catalog, a set chain on a host is a pin. Plan variants no longer carry model chains. models.efforts is emptied in favour of the catalog cells (a host pin still wins). opencode.go_models is [\"*\"]: every priced Go model is allowed; Kimi's OpenCode route stays named-only in the catalog. min_version raised so a daemon that cannot compute an emptied chain never takes this feed. serial 14: the model catalog (models: ratings/efforts/evidence from the 2026-12-15 grids, per-size efforts from the approved defaults table) plus models.prefer, routing.free_first and routing.order feed defaults; Kimi's OpenCode route is named-only and the free entries (deepseek/hy4/mimo flash free, ember free, big-pickle, savant free) are catalogued, Nemotron 3.5 and Jev 1.13 unsuitable in every kind; preview only, no pick changes. serial 13: leads.chain added (Claude opus/high, agy neon/high, OpenCode Go deepseek-v4.1-flash/high): a new run's lead is picked from it and moved to its next usable entry when its pool runs out; 2026-12-13. serial 11: every free OpenCode model has a daily request cap, so the asker/understand/researcher chains and the small reviewer slot spread across them (Hy4 Flash free, DeepSeek V4.1 Flash free, Savant free, then Ember free) and keep Ember for building; the researcher chain now ends paid DeepSeek Flash then Spark, so every chain holding paid DeepSeek has a cheaper model after it for its peak hours; the free-plan variant spreads the same way (researcher quality-first: Savant, Ember, DeepSeek free, Hy4); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models `auto` (each CLI's own default; Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 10: Codex and Cursor tiers and asker/researcher roles added after the existing kinds (their CLIs are skipped where not installed); models empty (each CLI's own default), efforts low/medium/high (Cursor has no effort flag, so its effort is recorded only); 2026-12-12. serial 9: lowered Muse Ember's `models.efforts` from `max` on every job to plan/research/review_risky/review_large/build_ui `high`, build/review_small `medium`, trivial `low` (2026-12-12: Ember is not fully free, so `max` everywhere wastes it); serial 8: removed `models.strengths` (per-model prose notes) on the user's call (2026-12-11); chains, tiers and their notes, `models.facts` and `models.efforts` unchanged; serial 7: per-model effort map (`models.efforts`) and December chains (paid DeepSeek ahead of Spark, Savant the large reviewer, Ember and Savant first on the free plan); researcher kinds OpenCode, agy, Claude and agy researcher Hydrogen first; serial 5: base researcher on Ember free then DeepSeek Flash; serial 4: OpenCode free researcher on the free models; serial 3: per-plan variants and the researcher role) serial 12: `review.security.chain` added (the security review's pick chain: Claude Opus, agy Neon, the OpenCode Go strong head, then bare opencode/agy/claude); 2026-12-13.",
   "plans": {
     "agy": {
       "free": {
@@ -2284,7 +3084,7 @@
       }
     }
   },
-  "serial": 26,
+  "serial": 27,
   "settings": {
     "leads.chain": [],
     "models.efforts": {},
@@ -2575,7 +3375,9 @@
       "build_ui",
       "review",
       "lookup",
-      "understand"
+      "understand",
+      "judge_classify",
+      "judge_rubric"
     ],
     "routing.narrow_first": [
       "lead",
@@ -2585,7 +3387,11 @@
       "review",
       "lookup",
       "understand",
-      "research"
+      "research",
+      "judge_classify",
+      "judge_rubric",
+      "judge_ui",
+      "judge_app"
     ],
     "routing.order": {
       "build.light": [

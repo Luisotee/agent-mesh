@@ -149,16 +149,19 @@ func (d *Daemon) tierChainForBand(r store.Reader, kind, tier string, catKind rou
 // roleChain is a role's model chain for one CLI: the pinned `roles.<role>.<cli>.model` when set, else
 // the catalog-ranked ids for the role's kind of work on that CLI, with each candidate's cell effort.
 func (d *Daemon) roleChain(ctx context.Context, r store.Reader, role, kind, repo string, ln lean) ([]string, string, map[string]string, error) {
-	models, err := d.settingStrings(r, "roles."+role+"."+kind+".model")
-	if err != nil {
-		return nil, "", nil, err
-	}
-	effort, err := d.settingString(r, "roles."+role+"."+kind+".effort")
-	if err != nil {
-		return nil, "", nil, err
-	}
-	if len(models) > 0 {
-		return models, effort, nil, nil
+	var models []string
+	effort := "medium" // a judge role has no `roles.*` leaves: its models come from the catalog ranking (and `models.pins`)
+	if !settings.IsJudgeKind(role) {
+		var err error
+		if models, err = d.settingStrings(r, "roles."+role+"."+kind+".model"); err != nil {
+			return nil, "", nil, err
+		}
+		if effort, err = d.settingString(r, "roles."+role+"."+kind+".effort"); err != nil {
+			return nil, "", nil, err
+		}
+		if len(models) > 0 {
+			return models, effort, nil, nil
+		}
 	}
 	catKind, level := routing.Lookup, routing.Light
 	switch role {
@@ -166,6 +169,10 @@ func (d *Daemon) roleChain(ctx context.Context, r store.Reader, role, kind, repo
 		catKind, level = routing.Understand, routing.Mid
 	case "researcher":
 		catKind, level = routing.Research, routing.Mid
+	default:
+		if settings.IsJudgeKind(role) {
+			catKind, level = roleCatalogKind(role), roleDefaultLevel(role)
+		}
 	}
 	job := routing.Job{Kind: catKind, Level: level}
 	ln = d.leanOr(r, ln, "", repo)
@@ -2710,6 +2717,9 @@ func catKindOfJob(job string, reviewer bool) routing.Kind {
 		return routing.Understand
 	case "ask", "asker":
 		return routing.Lookup
+	}
+	if settings.IsJudgeKind(job) {
+		return routing.Kind(job)
 	}
 	if reviewer || strings.HasPrefix(job, "review") {
 		return routing.Review

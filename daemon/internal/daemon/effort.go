@@ -293,7 +293,7 @@ func goodEnoughJob(job string) bool {
 	case "build", "build_ui", "trivial", "research", "review", "review_small", "review_large":
 		return true
 	}
-	return false
+	return settings.IsJudgeKind(job)
 }
 
 // shiftEffort moves effort by step levels in `settings.Efforts`, clamped to the ladder's ends. An

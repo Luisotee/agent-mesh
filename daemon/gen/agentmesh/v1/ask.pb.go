@@ -890,8 +890,12 @@ type AskRequest struct {
 	// the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
 	Profile string `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	// The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-	// role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-	// Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+	// role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+	// `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+	// (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+	// A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_<kind>`),
+	// judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+	// that names no tier, model or profile; refused on a review.
 	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
 	// to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
@@ -905,7 +909,11 @@ type AskRequest struct {
 	// The one risk this relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure, deploy or
 	// security. Required with `--relay` unless the caller is itself a `--reviews relay` worker running its own
 	// relay steps, which pass on its stored `review_by`.
-	Risk          string `protobuf:"bytes,26,opt,name=risk,proto3" json:"risk,omitempty"`
+	Risk string `protobuf:"bytes,26,opt,name=risk,proto3" json:"risk,omitempty"`
+	// With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+	// model family than its comes first among the models that fit the kind as well, since a model favours its own
+	// family's work. Default: the calling agent.
+	Author        string `protobuf:"bytes,27,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1118,6 +1126,13 @@ func (x *AskRequest) GetResearch() bool {
 func (x *AskRequest) GetRisk() string {
 	if x != nil {
 		return x.Risk
+	}
+	return ""
+}
+
+func (x *AskRequest) GetAuthor() string {
+	if x != nil {
+		return x.Author
 	}
 	return ""
 }
@@ -2514,7 +2529,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\x12!\n" +
 	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
 	"\n" +
-	"asker_role\x18\x1e \x01(\tR\taskerRole\"\x86\x05\n" +
+	"asker_role\x18\x1e \x01(\tR\taskerRole\"\x9e\x05\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2544,7 +2559,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x03run\x18\x17 \x01(\tR\x03run\x12\x10\n" +
 	"\x03why\x18\x18 \x01(\tR\x03why\x12\x1a\n" +
 	"\bresearch\x18\x19 \x01(\bR\bresearch\x12\x12\n" +
-	"\x04risk\x18\x1a \x01(\tR\x04risk\"\xba\x03\n" +
+	"\x04risk\x18\x1a \x01(\tR\x04risk\x12\x16\n" +
+	"\x06author\x18\x1b \x01(\tR\x06author\"\xba\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

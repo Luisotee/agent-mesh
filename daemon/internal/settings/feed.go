@@ -31,8 +31,26 @@ type FeedDoc struct {
 	Models map[string]CatalogModel `json:"models,omitempty"`
 }
 
+// WorkKinds are the kinds of work that change or study code: what a model's breadth (how many jobs it fits)
+// counts, so adding a judge kind never reorders a build or review pick.
+var WorkKinds = []string{"lead", "plan", "build", "build_ui", "review", "lookup", "understand", "research"}
+
+// JudgeKinds are the kinds of judging a model is asked for (`mesh ask --question judge_*`): a verdict on
+// given material, never a change.
+var JudgeKinds = []string{"judge_classify", "judge_rubric", "judge_ui", "judge_app"}
+
 // CatalogKinds are the kinds of work a catalog cell rates a model for.
-var CatalogKinds = []string{"lead", "plan", "build", "build_ui", "review", "lookup", "understand", "research"}
+var CatalogKinds = append(append([]string{}, WorkKinds...), JudgeKinds...)
+
+// IsJudgeKind reports whether kind is one of JudgeKinds.
+func IsJudgeKind(kind string) bool {
+	for _, k := range JudgeKinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
+}
 
 // CatalogRatings are the ratings a cell may carry, lowest first, with Unsuitable below Light.
 var CatalogRatings = []string{"unsuitable", "light", "mid", "strong"}
@@ -655,7 +673,8 @@ func ValidateFeedFull(d FeedDoc, s *Schema, strict bool) (map[string]any, map[st
 
 // EffortJobs are the jobs `models.efforts` may name. They are the daemon's effort jobs, kept apart from
 // PlanJobs (the jobs a plan variant lets a CLI be picked for).
-var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review", "review_small", "review_large", "review_risky", "research"}
+var EffortJobs = []string{"plan", "build", "build_ui", "trivial", "review", "review_small", "review_large", "review_risky", "research",
+	"judge_classify", "judge_rubric", "judge_ui", "judge_app"}
 
 // ValidEffortJob reports whether job is one `models.efforts` may name.
 func ValidEffortJob(job string) bool {

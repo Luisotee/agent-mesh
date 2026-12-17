@@ -1552,7 +1552,9 @@ export const ResolveModelResponseSchema: GenMessage<ResolveModelResponse> = /*@_
  */
 export type RouteModelRequest = Message<"agentmesh.v1.RouteModelRequest"> & {
   /**
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    *
    * @generated from field: string job = 1;
    */
