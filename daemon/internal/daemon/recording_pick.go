@@ -292,7 +292,7 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 	case v == "off":
 		return nil, nil, true
 	case v == "auto" || v == "":
-		steps, skipped = d.recordingChain(ctx, r, "")
+		steps, skipped = d.recordingChain(ctx, r, "", true)
 		return steps, skipped, false
 	case strings.HasPrefix(v, "opencode/"):
 		return named(opencode.Kind, v, d.openCodeStep(v, d.freeModel(opencode.Kind, v)))
@@ -370,7 +370,11 @@ func (d *Daemon) recordingKindOrder(r store.Reader, repo string) []string {
 // the host does not allow are left out with the reason kept). It picks the project and runs the agent that interprets
 // a recording opened in the scratch project (`recordings.scratch_model`). Unlike an asker pick it does not pre-filter
 // by quota: the walk here is a short headless turn that moves to the next step when one fails.
-func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string) (steps []recPickStep, skipped []string) {
+//
+// classify is the project pick, which is a classification: a CLI with no pinned `roles.asker.<kind>.model` ranks its
+// models on the `judge_classify` kind instead of `lookup`. The agent that interprets the recording is no classifier and
+// keeps the lookup ranking.
+func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string, classify bool) (steps []recPickStep, skipped []string) {
 	seen := map[string]bool{}
 	// Every OpenCode Go model draws one shared allowance and runs here through Claude Code's gateway, so the key, the
 	// meter and Claude's own presence are checked once for all of them.
@@ -404,7 +408,11 @@ func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string
 			skipped = append(skipped, k+": "+reason)
 			continue
 		}
-		chain, _, _, err := d.roleChain(ctx, r, "asker", k, repo, d.leanFor(r, "", repo))
+		role := "asker"
+		if pinned, _ := d.settingStrings(r, "roles.asker."+k+".model"); classify && len(pinned) == 0 {
+			role = string(routing.JudgeClassify)
+		}
+		chain, _, _, err := d.roleChain(ctx, r, role, k, repo, d.leanFor(r, "", repo))
 		if err != nil {
 			skipped = append(skipped, k+": "+errText(err))
 			continue
@@ -911,7 +919,7 @@ func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, 
 	default:
 		forced, _ := d.settingString(r, "recordings.kind")
 		forced = strings.TrimSpace(forced)
-		steps, _ := d.recordingChain(ctx, r, at.path)
+		steps, _ := d.recordingChain(ctx, r, at.path, false)
 		for _, st := range steps {
 			if forced == "" || forced == "auto" || forced == st.kind {
 				out = append(out, recordingSpawn{kind: st.kind, model: st.model})

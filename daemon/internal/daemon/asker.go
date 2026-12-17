@@ -18,7 +18,13 @@ import (
 
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
 func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
-	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{})
+	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{}, "")
+}
+
+// askerChoiceFor is askerChoiceNote for a judge: authorFamily (the family of the model whose work is judged, "" for
+// none) puts a model of another family first among those that fit as well.
+func (d *Daemon) askerChoiceFor(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what, authorFamily string) (kind, model, eff, note, account string, err error) {
+	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, nil, lean{}, authorFamily)
 }
 
 // askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
@@ -26,8 +32,8 @@ func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runI
 // the role's effort (an effort the ask names wins). A CLI that can't take it is skipped and the reason kept, so the
 // error says why none could. ln shapes the default pick instead of the run's mode and pace (a `mesh route`
 // preview), a zero lean to use them.
-func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean) (kind, model, eff, note, account string, err error) {
-	w, err := d.askerWalk(ctx, r, role, runID, repo, only, effort, what, skip, ln)
+func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean, authorFamily string) (kind, model, eff, note, account string, err error) {
+	w, err := d.askerWalk(ctx, r, role, runID, repo, only, effort, what, skip, ln, authorFamily)
 	return w.Kind, w.Model, w.Effort, w.Note, w.Account, err
 }
 
@@ -43,15 +49,15 @@ type askerPick struct {
 // askerStep is one entry an asker walk tried.
 type askerStep struct{ Kind, Model string }
 
-func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean) (out askerPick, err error) {
+func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean, authorFamily string) (out askerPick, err error) {
 	walk := func(k, m string) {
 		out.Walked = append(out.Walked, askerStep{k, m})
 	}
 	if effort != "" && !validEffort(effort) {
 		return out, invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
-	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role)}
-	askJob := "ask"
+	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role), AuthorFamily: authorFamily}
+	askJob := offJob(role)
 	if role == "understand" || role == "researcher" {
 		askJob = "research"
 	}
@@ -65,7 +71,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	}
 	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
 	var pinKinds []string
-	if only == "" {
+	if only == "" && !settings.IsJudgeKind(role) {
 		pinKinds, _ = d.settingStrings(r, "roles."+role+".kinds")
 	}
 	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
@@ -291,6 +297,9 @@ func roleCatalogKind(role string) routing.Kind {
 	case "researcher":
 		return routing.Research
 	default:
+		if settings.IsJudgeKind(role) {
+			return routing.Kind(role) // a judge ranks on its own kind
+		}
 		return routing.Lookup
 	}
 }
@@ -298,7 +307,7 @@ func roleCatalogKind(role string) routing.Kind {
 // roleDefaultLevel is the default catalog level for a role when no tier is named.
 func roleDefaultLevel(role string) routing.Level {
 	switch role {
-	case "asker":
+	case "asker", "judge_classify":
 		return routing.Light
 	default:
 		return routing.Mid
@@ -306,8 +315,14 @@ func roleDefaultLevel(role string) routing.Level {
 }
 
 // roleEffortJob is the models.efforts job used by asker/understand/researcher roles.
-// Kept as "research" so existing effort/skip pins and reserve checks apply.
-func roleEffortJob(role string) string { return "research" }
+// Kept as "research" so existing effort/skip pins and reserve checks apply; a judge takes the effort job of its own
+// kind (`models.efforts` names `judge_rubric` and the others like any job).
+func roleEffortJob(role string) string {
+	if settings.IsJudgeKind(role) {
+		return role
+	}
+	return "research"
+}
 
 // roleDefaultJob is the default pick/CLI job name for an asker role.
 func roleDefaultJob(role string) string {
@@ -317,6 +332,9 @@ func roleDefaultJob(role string) string {
 	case "researcher":
 		return "research"
 	default:
+		if settings.IsJudgeKind(role) {
+			return role
+		}
 		return "ask"
 	}
 }
@@ -353,6 +371,11 @@ func routingJobForTier(job, tier string) routing.Job {
 			level = routing.Light
 		}
 		return routing.Job{Kind: routing.Lookup, Level: level}
+	case "judge_classify", "judge_rubric", "judge_ui", "judge_app":
+		if tier == "" {
+			level = roleDefaultLevel(job)
+		}
+		return routing.Job{Kind: routing.Kind(job), Level: level}
 	case "frontend", "build_ui":
 		if tier == "" {
 			level = routing.Mid
@@ -380,8 +403,10 @@ func offJob(job string) string {
 	switch job {
 	case "understand", "researcher":
 		return "research"
-	case "asker":
+	case "asker", "judge_classify":
 		return "ask"
+	case "judge_rubric", "judge_ui", "judge_app":
+		return "review"
 	}
 	return job
 }
@@ -486,8 +511,8 @@ func spawnJobOf(role string, plan bool) string {
 
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
 func askerRole(question string) string {
-	if question == "understand" {
-		return "understand"
+	if question == "understand" || settings.IsJudgeKind(question) {
+		return question
 	}
 	return "asker"
 }
@@ -498,7 +523,7 @@ func askerRole(question string) string {
 // `askKind`.
 func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e, account string, err error) {
 	if tier == "" && model == "" {
-		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{})
+		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{}, "")
 		return k, m, e, account, err
 	}
 	if k, err = d.askKindFor(ctx, r, kind, model); err != nil {

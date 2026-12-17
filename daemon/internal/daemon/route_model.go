@@ -151,7 +151,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
 			// it tried in order with their standing, and why each CLI was passed over.
-			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln)
+			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln, "")
 			if err != nil {
 				return routePick{}, err
 			}
@@ -346,7 +346,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		switch kind {
 		case routing.Lead:
 			level = routing.Strong
-		case routing.Lookup:
+		case routing.Lookup, routing.JudgeClassify:
 			level = routing.Light
 		case routing.Plan:
 			level = routing.Strong

@@ -36,7 +36,9 @@ public  final class RouteModelRequest extends
   private java.lang.String job_;
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -48,7 +50,9 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -61,7 +65,9 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -75,7 +81,9 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -86,7 +94,9 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+   * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+   * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+   * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
    * </pre>
    *
    * <code>string job = 1 [json_name = "job"];</code>
@@ -828,7 +838,9 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
-     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+     * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+     * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -840,7 +852,9 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+     * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+     * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -853,7 +867,9 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+     * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+     * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -868,7 +884,9 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+     * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+     * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>
@@ -881,7 +899,9 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+     * The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+     * work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+     * kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
      * </pre>
      *
      * <code>string job = 1 [json_name = "job"];</code>

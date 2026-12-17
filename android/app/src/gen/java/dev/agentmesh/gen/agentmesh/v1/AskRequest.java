@@ -34,6 +34,7 @@ public  final class AskRequest extends
     run_ = "";
     why_ = "";
     risk_ = "";
+    author_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1388,8 +1389,12 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+   * that names no tier, model or profile; refused on a review.
    * </pre>
    *
    * <code>string question = 21 [json_name = "question"];</code>
@@ -1402,8 +1407,12 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+   * that names no tier, model or profile; refused on a review.
    * </pre>
    *
    * <code>string question = 21 [json_name = "question"];</code>
@@ -1417,8 +1426,12 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+   * that names no tier, model or profile; refused on a review.
    * </pre>
    *
    * <code>string question = 21 [json_name = "question"];</code>
@@ -1433,8 +1446,12 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+   * that names no tier, model or profile; refused on a review.
    * </pre>
    *
    * <code>string question = 21 [json_name = "question"];</code>
@@ -1446,8 +1463,12 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-   * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+   * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+   * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+   * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+   * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+   * that names no tier, model or profile; refused on a review.
    * </pre>
    *
    * <code>string question = 21 [json_name = "question"];</code>
@@ -1719,6 +1740,83 @@ public  final class AskRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     risk_ = value.toStringUtf8();
+
+  }
+
+  public static final int AUTHOR_FIELD_NUMBER = 27;
+  private java.lang.String author_;
+  /**
+   * <pre>
+   * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+   * model family than its comes first among the models that fit the kind as well, since a model favours its own
+   * family's work. Default: the calling agent.
+   * </pre>
+   *
+   * <code>string author = 27 [json_name = "author"];</code>
+   * @return The author.
+   */
+  @java.lang.Override
+  public java.lang.String getAuthor() {
+    return author_;
+  }
+  /**
+   * <pre>
+   * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+   * model family than its comes first among the models that fit the kind as well, since a model favours its own
+   * family's work. Default: the calling agent.
+   * </pre>
+   *
+   * <code>string author = 27 [json_name = "author"];</code>
+   * @return The bytes for author.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAuthorBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(author_);
+  }
+  /**
+   * <pre>
+   * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+   * model family than its comes first among the models that fit the kind as well, since a model favours its own
+   * family's work. Default: the calling agent.
+   * </pre>
+   *
+   * <code>string author = 27 [json_name = "author"];</code>
+   * @param value The author to set.
+   */
+  private void setAuthor(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    author_ = value;
+  }
+  /**
+   * <pre>
+   * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+   * model family than its comes first among the models that fit the kind as well, since a model favours its own
+   * family's work. Default: the calling agent.
+   * </pre>
+   *
+   * <code>string author = 27 [json_name = "author"];</code>
+   */
+  private void clearAuthor() {
+
+    author_ = getDefaultInstance().getAuthor();
+  }
+  /**
+   * <pre>
+   * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+   * model family than its comes first among the models that fit the kind as well, since a model favours its own
+   * family's work. Default: the calling agent.
+   * </pre>
+   *
+   * <code>string author = 27 [json_name = "author"];</code>
+   * @param value The bytes for author to set.
+   */
+  private void setAuthorBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    author_ = value.toStringUtf8();
 
   }
 
@@ -3206,8 +3304,12 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-     * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+     * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+     * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+     * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+     * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+     * that names no tier, model or profile; refused on a review.
      * </pre>
      *
      * <code>string question = 21 [json_name = "question"];</code>
@@ -3220,8 +3322,12 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-     * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+     * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+     * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+     * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+     * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+     * that names no tier, model or profile; refused on a review.
      * </pre>
      *
      * <code>string question = 21 [json_name = "question"];</code>
@@ -3235,8 +3341,12 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-     * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+     * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+     * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+     * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+     * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+     * that names no tier, model or profile; refused on a review.
      * </pre>
      *
      * <code>string question = 21 [json_name = "question"];</code>
@@ -3252,8 +3362,12 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-     * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+     * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+     * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+     * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+     * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+     * that names no tier, model or profile; refused on a review.
      * </pre>
      *
      * <code>string question = 21 [json_name = "question"];</code>
@@ -3267,8 +3381,12 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the asker
-     * role, `roles.asker`) or `understand` (how or why code works; the understand role, `roles.understand`).
-     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * role, `roles.asker`), `understand` (how or why code works; the understand role, `roles.understand`) or a judge:
+     * `judge_classify` (a fast label from explicit rules), `judge_rubric` (rubric scores, or a pairwise A/B), `judge_ui`
+     * (given screenshots or video) or `judge_app` (one agent that uses the app or site itself and judges as it goes).
+     * A judge is one fresh read-only agent on the model the catalog ranks for its kind (`mesh route --job judge_&lt;kind&gt;`),
+     * judging the material in the body, never `peers` or research. Only for a plain question or `peers` (not a judge)
+     * that names no tier, model or profile; refused on a review.
      * </pre>
      *
      * <code>string question = 21 [json_name = "question"];</code>
@@ -3552,6 +3670,85 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+     * model family than its comes first among the models that fit the kind as well, since a model favours its own
+     * family's work. Default: the calling agent.
+     * </pre>
+     *
+     * <code>string author = 27 [json_name = "author"];</code>
+     * @return The author.
+     */
+    @java.lang.Override
+    public java.lang.String getAuthor() {
+      return instance.getAuthor();
+    }
+    /**
+     * <pre>
+     * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+     * model family than its comes first among the models that fit the kind as well, since a model favours its own
+     * family's work. Default: the calling agent.
+     * </pre>
+     *
+     * <code>string author = 27 [json_name = "author"];</code>
+     * @return The bytes for author.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAuthorBytes() {
+      return instance.getAuthorBytes();
+    }
+    /**
+     * <pre>
+     * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+     * model family than its comes first among the models that fit the kind as well, since a model favours its own
+     * family's work. Default: the calling agent.
+     * </pre>
+     *
+     * <code>string author = 27 [json_name = "author"];</code>
+     * @param value The author to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAuthor(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAuthor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+     * model family than its comes first among the models that fit the kind as well, since a model favours its own
+     * family's work. Default: the calling agent.
+     * </pre>
+     *
+     * <code>string author = 27 [json_name = "author"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAuthor() {
+      copyOnWrite();
+      instance.clearAuthor();
+      return this;
+    }
+    /**
+     * <pre>
+     * With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
+     * model family than its comes first among the models that fit the kind as well, since a model favours its own
+     * family's work. Default: the calling agent.
+     * </pre>
+     *
+     * <code>string author = 27 [json_name = "author"];</code>
+     * @param value The bytes for author to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAuthorBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAuthorBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3595,13 +3792,14 @@ public  final class AskRequest extends
             "why_",
             "research_",
             "risk_",
+            "author_",
           };
           java.lang.String info =
-              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "\u0019\u0007\u001a\u0208";
+              "\u0019\u0007\u001a\u0208\u001b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

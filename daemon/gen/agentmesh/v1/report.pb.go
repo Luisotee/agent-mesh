@@ -2744,7 +2744,9 @@ func (x *ResolveModelResponse) GetProfile() string {
 // lead asks the daemon what it would choose, then picks by merit with the default in view.
 type RouteModelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan".
+	// The job: "asker", "understand", "researcher", "reviewer", "worker", "frontend", "backend" or "plan", or a kind of
+	// work the model catalog rates (lead, plan, build, build_ui, review, lookup, understand, research, and the judge
+	// kinds judge_classify, judge_rubric, judge_ui, judge_app), shown as its catalog ranking.
 	Job string `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	// The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.
 	Tier string `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
