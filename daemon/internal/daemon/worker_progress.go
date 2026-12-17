@@ -242,7 +242,7 @@ func claudeSessionTokens(path string) int64 {
 // stuckNoProgress is step 2 of the no-progress ladder, a second window after the checkpoint with no progress: the
 // agent is not moved or retired automatically. A worker, asker or researcher's parent gets a loud `stuck` alert with
 // the minutes, tool calls, distinct files, checkpoint answer (or last words) and model/CLI, and decides with
-// `mesh switch` or `mesh retire`; a lead is reported to the user.
+// `mesh switch --now` or `mesh retire`; a lead is reported to the user.
 func (d *Daemon) stuckNoProgress(ctx context.Context, a *v1.Agent, w callWalk, quiet time.Duration, since time.Time) {
 	minutes := int(quiet.Round(time.Minute) / time.Minute)
 	if minutes < 1 {
@@ -253,7 +253,8 @@ func (d *Daemon) stuckNoProgress(ctx context.Context, a *v1.Agent, w callWalk, q
 		d.noticeStuckRoot(ctx, a, loop, since)
 		return
 	}
-	advice := "It looks stuck: judge from its transcript and, if it is, move it to the next model on its chain with `mesh switch <name>` (or interrupt it)."
+	advice := "It looks stuck: judge from its transcript and, if it is, move it to the next model on its chain with `mesh switch " + a.Name +
+		" --next --now` (`--now` stops its turn, which a plain switch waits for; `--kind <cli> --now` moves it to another CLI)."
 	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		advice = "It looks stuck: judge from its transcript; it was not retired (retire it with `mesh retire <name>` if it will not finish)."
 	}

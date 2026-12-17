@@ -240,4 +240,19 @@ public interface SwitchAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunIdBytes();
+
+  /**
+   * <pre>
+   * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+   * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+   * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+   * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+   * are named to the successor. A worker or planner only: a run's root has its own hand-over (`kind`), and a
+   * reviewer, asker or researcher has no work to hand over.
+   * </pre>
+   *
+   * <code>bool now = 14 [json_name = "now"];</code>
+   * @return The now.
+   */
+  boolean getNow();
 }

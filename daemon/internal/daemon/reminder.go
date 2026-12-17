@@ -144,8 +144,47 @@ func (d *Daemon) reminderText(ctx context.Context, a *v1.Agent, source string) s
 		}
 		lines = append(lines, "Phase: "+workerPhase(a, report, task.Body)+".")
 	}
+	if source == "compact" {
+		// A compaction takes what the agent read and did: without this it reads the task again from the start, and
+		// does so after every compaction.
+		if done := d.doneSoFar(ctx, a, dir); done != "" {
+			lines = append(lines, done)
+		}
+	}
 	lines = append(lines, "Report with `mesh send parent …`. Run `mesh inbox` now.")
 	return strings.Join(lines, "\n")
+}
+
+// doneSoFar is what a worker's worktree shows it has done, for the reminder after a compaction: its commits since its
+// base, its uncommitted files and its plan file. "" for an agent with no worktree of its own to look at.
+func (d *Daemon) doneSoFar(ctx context.Context, a *v1.Agent, runDir string) string {
+	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.Worktree == "" || a.Worktree == a.Repo {
+		return ""
+	}
+	var commits []string
+	if a.BaseCommit != "" {
+		if out, err := gitRO(ctx, a.Worktree, "log", "--oneline", "-n", "10", a.BaseCommit+"..HEAD"); err == nil {
+			commits = nonEmpty(strings.Split(out, "\n"))
+		}
+	}
+	files, _, _ := worktreeState(ctx, a.Worktree)
+	more := ""
+	if n := len(files) - stuckListed; n > 0 {
+		files, more = files[:stuckListed], fmt.Sprintf(" and %d more", n)
+	}
+	out := "Your context was compacted. What you already did, from your worktree (do not read again what you have changed or already read):\n"
+	if len(commits) > 0 {
+		out += "Commits since you started (newest first):\n- " + strings.Join(commits, "\n- ") + "\n"
+	} else {
+		out += "No commit yet.\n"
+	}
+	if len(files) > 0 {
+		out += "Uncommitted changes: " + strings.Join(files, ", ") + more + ".\n"
+	}
+	if plan := filepath.Join(runDir, "plans", a.Name+".md"); fileExists(plan) {
+		out += "Your plan: " + plan + " (read it once and follow it).\n"
+	}
+	return out + "Carry on from there: make the next edit or commit, or send your parent a `question` if you are blocked."
 }
 
 // capReminder is a message body cut to limit characters, saying so.

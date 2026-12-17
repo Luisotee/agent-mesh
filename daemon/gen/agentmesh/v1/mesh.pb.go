@@ -9565,7 +9565,14 @@ type SwitchAgentRequest struct {
 	// The run whose root a `--chain` switch puts on `leads.chain`, naming an agent of another run by name
 	// (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
 	// device may switch across runs this way; without `chain` a switch never leaves the caller's run.
-	RunId         string `protobuf:"bytes,13,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,13,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+	// a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+	// stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+	// and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+	// are named to the successor. A worker or planner only: a run's root has its own hand-over (`kind`), and a
+	// reviewer, asker or researcher has no work to hand over.
+	Now           bool `protobuf:"varint,14,opt,name=now,proto3" json:"now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9689,6 +9696,13 @@ func (x *SwitchAgentRequest) GetRunId() string {
 		return x.RunId
 	}
 	return ""
+}
+
+func (x *SwitchAgentRequest) GetNow() bool {
+	if x != nil {
+		return x.Now
+	}
+	return false
 }
 
 type SwitchAgentResponse struct {
@@ -17555,7 +17569,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
 	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x12\n" +
-	"\x04note\x18\x05 \x01(\tR\x04note\"\xe8\x02\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"\xfa\x02\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -17570,7 +17584,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\tR\x04kind\x12\x18\n" +
 	"\aaccount\x18\v \x01(\tR\aaccount\x12\x14\n" +
 	"\x05chain\x18\f \x01(\bR\x05chain\x12\x15\n" +
-	"\x06run_id\x18\r \x01(\tR\x05runId\"\x8a\x02\n" +
+	"\x06run_id\x18\r \x01(\tR\x05runId\x12\x10\n" +
+	"\x03now\x18\x0e \x01(\bR\x03now\"\x8a\x02\n" +
 	"\x13SwitchAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +

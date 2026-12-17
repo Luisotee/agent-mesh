@@ -1103,6 +1103,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.Chain && (picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil) {
 		return nil, invalid("--chain takes no tier, model, effort, account, kind, profile, next or launch arguments: it puts a run's root onto `leads.chain` as picked")
 	}
+	if m.Now && (m.Chain || m.Launch != nil || m.Account != "" || m.Profile != "") {
+		return nil, invalid("--now moves the agent to another model, effort or CLI: it takes no --chain, profile, account or launch arguments")
+	}
 	if m.RunId != "" && !m.Chain {
 		return nil, invalid("--run-id goes with --chain only: it names the run whose root to put on `leads.chain`")
 	}
@@ -1172,7 +1175,13 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 					// A root has no branch or worker task to hand over: a new root in the same run takes the lead
 					// and rebuilds its picture (switchRoot).
+					if m.Now {
+						return nil, invalid("--now does not apply to a run's lead: its own hand-over (`mesh switch %s --kind %s`) starts a new lead", a.Name, target)
+					}
 					return d.switchRoot(ctx, actor, a, target, m)
+				}
+				if m.Now {
+					return d.switchNow(ctx, actor, a, target, m)
 				}
 				if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 					// A planning agent with a plan is handed over exactly as an approve is (it stays read-only
@@ -1438,6 +1447,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		}
 		if launchChanged && model == was && effort == wasEffort {
 			why = "launch"
+		}
+		if m.Now {
+			why = stuckWhy // the one reopen that stops a turn in progress (reopen)
 		}
 		// The cache verdict, by the model-change rule: a new model re-reads the prefix cold even though the
 		// conversation survives; the same model (an effort-only or launch-only switch) keeps it.

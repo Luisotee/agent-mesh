@@ -68,7 +68,7 @@ func (a *Adapter) ReadTranscript(_ context.Context, req *connect.Request[adapter
 		return connect.NewResponse(&adapterv1.ReadTranscriptResponse{AtStart: true}), nil
 	}
 	defer db.Close()
-	entries, start, end, atStart, err := readTranscript(db, m.SessionId, m.Offset, m.Backward)
+	entries, start, end, atStart, err := readTranscript(db, m.SessionId, m.Offset, m.Backward, m.MaxBytes)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -96,7 +96,7 @@ func tablesOf(db *sql.DB, session string) tables {
 	return tables{msg: "message", part: "part"}
 }
 
-func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readTranscript(db *sql.DB, session string, offset int64, backward bool, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
 	t := tablesOf(db, session)
 	var maxRow sql.NullInt64
 	if err := db.QueryRow(`SELECT MAX(rowid) FROM `+t.msg+` WHERE session_id = ?`, session).Scan(&maxRow); err != nil {
@@ -135,7 +135,7 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 		}
 	}
 	if backward {
-		return readBack(db, t, session, offset, limit)
+		return readBack(db, t, session, offset, limit, maxBytes)
 	}
 	if offset < 0 || offset >= limit {
 		return nil, limit, limit, false, nil
@@ -161,7 +161,7 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 	return out, offset, end, offset <= firstRow(db, t, session), nil
 }
 
-func readBack(db *sql.DB, t tables, session string, offset, limit int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readBack(db *sql.DB, t tables, session string, offset, limit, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
 	end := offset
 	if end < 0 || end > limit {
 		end = limit
@@ -169,7 +169,8 @@ func readBack(db *sql.DB, t tables, session string, offset, limit int64) ([]*age
 	var out []*agentmeshv1.TranscriptEntry
 	first, scanned := end, 0
 	oldest := firstRow(db, t, session)
-	for first > oldest && len(out) < transcript.WantEntries && scanned < maxBackMessages {
+	budget := transcript.NewBackBudget(maxBytes)
+	for first > oldest && !budget.Full(len(out)) && scanned < maxBackMessages {
 		msgs, err := messagesFrom(db, t, session, `rowid < ? ORDER BY rowid DESC LIMIT ?`, first, maxMessages)
 		if err != nil {
 			return nil, 0, 0, false, err
@@ -184,9 +185,10 @@ func readBack(db *sql.DB, t tables, session string, offset, limit int64) ([]*age
 				return nil, 0, 0, false, err
 			}
 			out = append(es, out...)
+			budget.Add(es)
 			first = m.rowid
 			scanned++
-			if len(out) >= transcript.WantEntries {
+			if budget.Full(len(out)) {
 				break
 			}
 		}
@@ -254,6 +256,8 @@ func messageEntries(db *sql.DB, t tables, m rowMessage) ([]*agentmeshv1.Transcri
 			out = append(out, e)
 		}
 		switch {
+		case p.Type == "compaction": // the CLI's own compaction marker (on a user message)
+			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.CompactedText})
 		case p.Type == "text" && !p.Synthetic && !p.Ignored && strings.TrimSpace(p.Text) != "":
 			switch {
 			case msg.Role == "assistant":

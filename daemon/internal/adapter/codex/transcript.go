@@ -73,6 +73,8 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		out = append(out, e)
 	}
 	switch rl.Type {
+	case "compacted": // the CLI compacted the conversation (not verified live)
+		add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.CompactedText})
 	case "event_msg":
 		switch p.Type {
 		case "user_message":
