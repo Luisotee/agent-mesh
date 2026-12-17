@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -132,7 +133,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	if ln.pace == routing.PacePatient {
 		// A free pool at this patient run's share is left to the other runs; a reviewer is never refused for it.
-		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: levelOfTier(tier)}); len(kept) > 0 {
+		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: d.patientLevel(r, kind, tier)}); len(kept) > 0 {
 			chain = kept
 		}
 	}
@@ -161,7 +162,12 @@ func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing
 // `fit_delta`. found is false when the catalog has no route for that model on that CLI; rated is false when it has
 // one but no cell for the kind (or one with an unknown rating).
 func (d *Daemon) catalogRating(r store.Reader, kind, model string, ck routing.Kind) (level routing.Level, rated, found bool) {
-	for _, m := range d.catalog(r) {
+	return ratingIn(d.catalog(r), kind, model, ck)
+}
+
+// ratingIn is catalogRating over a catalog already fetched, for a caller that asks about many routes.
+func ratingIn(cat map[string]settings.CatalogModel, kind, model string, ck routing.Kind) (level routing.Level, rated, found bool) {
+	for _, m := range cat {
 		rt, ok := m.Routes[kind]
 		if !ok || rt.ID != model {
 			continue

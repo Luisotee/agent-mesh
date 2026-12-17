@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,6 +20,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -30,14 +32,37 @@ type patientJob struct {
 	level routing.Level
 }
 
-// patientJobOf is the job a running agent's next move is for: its own kind of work at the level of the tier it runs
-// (a named model has no tier: mid).
-func patientJobOf(a *v1.Agent) *patientJob {
-	level := routing.Mid
-	if tier := orDefault(a.ExecTier, a.Tier); tier != "" {
-		level = levelOfTier(tier)
+// patientJobOf is the job a running agent's next move is for: its own kind of work at the level of the tier or
+// profile of its current phase (a named model has none: mid).
+func (d *Daemon) patientJobOf(r store.Reader, a *v1.Agent) *patientJob {
+	return &patientJob{run: a.RunId, kind: agentCatKind(a), level: d.patientLevel(r, a.Kind, phaseRoute(a))}
+}
+
+// orKind is k, or fallback when k is empty (a pick that left its catalog kind to be worked out from its job).
+func orKind(k, fallback routing.Kind) routing.Kind {
+	if k != "" {
+		return k
 	}
-	return &patientJob{run: a.RunId, kind: agentCatKind(a), level: level}
+	return fallback
+}
+
+// patientLevel is the level a route key (a tier, or an `@profile`) asks of its models: the tier's level, a profile's
+// base tier's, and for a profile that names its own models none (they were chosen for it). No key is mid.
+func (d *Daemon) patientLevel(r store.Reader, kind, key string) routing.Level {
+	switch {
+	case key == "":
+		return routing.Mid
+	case strings.HasPrefix(key, "@"):
+		rt, err := d.resolveRoute(r, kind, key)
+		if err != nil {
+			return routing.Mid
+		}
+		if len(rt.Chain) > 0 {
+			return routing.Unsuitable
+		}
+		return levelOfTier(rt.Tier)
+	}
+	return levelOfTier(key)
 }
 
 // patientOf is the patient job of a pick made for a run, nil unless the run is on patient pace.
@@ -51,11 +76,11 @@ func patientOf(ln lean, runID string, job routing.Job) *patientJob {
 // fits reports whether the catalog rates a route of a CLI at the job's level for its kind (with the route's
 // `fit_delta`). A model the catalog has no route for was pinned by the user for the tier: it fits, as does anything
 // when no job is known; a model with no cell for the kind counts as light, as the ranking does.
-func (d *Daemon) fits(r store.Reader, kind, model string, pj *patientJob) bool {
+func fits(cat map[string]settings.CatalogModel, kind, model string, pj *patientJob) bool {
 	if pj == nil {
 		return true
 	}
-	level, _, found := d.catalogRating(r, kind, model, pj.kind)
+	level, _, found := ratingIn(cat, kind, model, pj.kind)
 	return !found || level >= pj.level
 }
 
@@ -85,9 +110,10 @@ func (d *Daemon) localFits(r store.Reader, pj *patientJob, now time.Time) bool {
 		return false
 	}
 	return d.cachedBool("local\x00"+string(pj.kind)+"\x00"+pj.level.String(), now, func() bool {
-		for _, m := range d.catalog(r) {
+		cat := d.catalog(r)
+		for _, m := range cat {
 			for cli, rt := range m.Routes {
-				if d.isLocal(cli, rt.ID) && d.fits(r, cli, rt.ID, pj) && d.localDownReason(rt.ID) == "" {
+				if d.isLocal(cli, rt.ID) && fits(cat, cli, rt.ID, pj) && d.localDownReason(rt.ID) == "" {
 					return true
 				}
 			}
@@ -230,6 +256,10 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 	var fitLocal, fitFree, others, free []string
+	var cat map[string]settings.CatalogModel
+	if pj != nil {
+		cat = d.catalog(r) // fetched once: it is copied whole each time
+	}
 	var w paceWait
 	usable, canWait := false, false
 	for _, m := range chain {
@@ -237,7 +267,7 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			others = append(others, m)
 			continue
 		}
-		fit := d.fits(r, kind, m, pj)
+		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
 			switch {
 			case d.localUnavailable(r, m, "") != "":
@@ -354,7 +384,7 @@ func (d *Daemon) patientSharePass(ctx context.Context, auto string) {
 		if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
 			continue
 		}
-		until := d.freeShareHold(r, a.Kind, a.Model, patientJobOf(a), now)
+		until := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now)
 		if until.IsZero() {
 			continue
 		}
@@ -381,7 +411,7 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 			return err
 		}
 		model, effort, deny := target(a)
-		until := d.freeShareHold(tx.Reader, a.Kind, model, patientJobOf(a), tx.Now())
+		until := d.freeShareHold(tx.Reader, a.Kind, model, d.patientJobOf(tx.Reader, a), tx.Now())
 		if until.IsZero() {
 			return nil
 		}
@@ -435,6 +465,6 @@ func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, 
 	if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
 		return chain
 	}
-	kept, _ := d.patientChain(r, a.Kind, chain, pin, patientJobOf(a))
+	kept, _ := d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a))
 	return kept
 }
