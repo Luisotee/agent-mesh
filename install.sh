@@ -390,8 +390,9 @@ service_path() { # service_path [path]: the PATH the services get: this shell's 
   if [[ -n "$raw" ]]; then
     IFS=: read -ra parts <<<"$raw"
     for d in "${parts[@]}"; do
+      [[ -n "$d" ]] || continue
       clean="${d%/}"
-      [[ -n "$clean" ]] || continue
+      [[ -n "$clean" ]] || clean="/"
       [[ $versioned == 1 && "$clean" == "$DAEMON_LIB/bin" ]] && continue
       [[ "$clean" == "$RELEASES"/* ]] && continue
       cli_session_path "$clean" && continue
@@ -460,7 +461,7 @@ systemd_install() { # systemd_install <unit source folder>: the two user units a
         unit_path_dropin "$old_path" >"$dropin.new"
       else
         rm -f "$dropin.new"
-        echo "installed $UNIT_DIR/$unit (kept its existing PATH drop-in)"
+        echo "warning: $dropin could not be normalized (kept its existing PATH drop-in)" >&2
         continue
       fi
     else

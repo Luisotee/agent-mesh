@@ -1264,7 +1264,7 @@ func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string
 		sep := string(os.PathListSeparator)
 		releases := ""
 		if installed {
-			releases = filepath.Join(lib, "releases") + sep
+			releases = filepath.Join(lib, "releases") + string(filepath.Separator)
 		}
 		pathDirs := []string{stable}
 		for _, dir := range strings.Split(rest, sep) {
