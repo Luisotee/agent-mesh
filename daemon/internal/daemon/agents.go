@@ -1421,12 +1421,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		defJob := spawnJobOf(roleEnvName(role), m.Plan)
 		if role == v1.AgentRole_AGENT_ROLE_ASKER {
-			defJob = "ask"
-			if askerRole(m.AskerRole) == "understand" {
-				defJob = "understand"
-			}
+			defJob = roleDefaultJob(askerRole(m.AskerRole))
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
-			defJob = "research"
+			defJob = roleDefaultJob("researcher")
 		}
 		k2, derr := d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, defJob, m.Tier, m.ExecTier)
 		if derr != nil {

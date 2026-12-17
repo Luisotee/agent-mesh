@@ -277,6 +277,18 @@ func roleDefaultLevel(role string) routing.Level {
 // Kept as "research" so existing effort/skip pins and reserve checks apply.
 func roleEffortJob(role string) string { return "research" }
 
+// roleDefaultJob is the default pick/CLI job name for an asker role.
+func roleDefaultJob(role string) string {
+	switch role {
+	case "understand":
+		return "understand"
+	case "researcher":
+		return "research"
+	default:
+		return "ask"
+	}
+}
+
 // routingJobForTier maps a daemon job name to a catalog job, honoring tier when given.
 func routingJobForTier(job, tier string) routing.Job {
 	level := routing.Mid
@@ -332,8 +344,19 @@ func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) s
 	return d.defaultKindJobTier(r, runID, repo, mode, job, "")
 }
 
+func offJob(job string) string {
+	switch job {
+	case "understand", "researcher":
+		return "research"
+	case "asker":
+		return "ask"
+	}
+	return job
+}
+
 func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo, mode, job, tier string) string {
 	rjob := routingJobForTier(job, tier)
+	off := offJob(job)
 	if !rjob.Strength {
 		if mode != "" {
 			rjob.Band = d.modeBand(r, mode)
@@ -343,7 +366,7 @@ func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo, mode, job, tier
 	}
 	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo)
 	for _, c := range ranked {
-		if !d.kindOffFor(r, c.CLI, job) {
+		if !d.kindOffFor(r, c.CLI, off) {
 			return c.CLI
 		}
 	}
@@ -351,7 +374,7 @@ func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo, mode, job, tier
 		return ranked[0].CLI // every ranked CLI is turned off: never lock the host out
 	}
 	for _, k := range settings.AgentKinds {
-		if d.usableCLI(k) && !d.kindOffFor(r, k, job) {
+		if d.usableCLI(k) && !d.kindOffFor(r, k, off) {
 			return k
 		}
 	}
@@ -400,8 +423,9 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 	if hasTiers(kind) {
 		return kind, nil
 	}
+	off := offJob(job)
 	for _, k := range settings.AgentKinds {
-		if k == kind || !d.usableCLI(k) || d.kindOffFor(r, k, job) {
+		if k == kind || !d.usableCLI(k) || d.kindOffFor(r, k, off) {
 			continue
 		}
 		if hasTiers(k) {
@@ -452,11 +476,7 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		return "", "", "", "", err
 	}
 	if k == "" {
-		job := "ask"
-		if role == "understand" || role == "researcher" {
-			job = "research"
-		}
-		k = d.defaultKindJobTier(r, runID, repo, "", job, tier)
+		k = d.defaultKindJobTier(r, runID, repo, "", roleDefaultJob(role), tier)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	mode, _ := d.modeFor(r, runID, repo)

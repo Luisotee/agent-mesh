@@ -125,11 +125,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 					return routePick{}, err
 				}
 				if kind == "" {
-					jobName := "ask"
-					if role == "understand" || role == "researcher" {
-						jobName = "research"
-					}
-					kind = d.defaultKindJobTier(r, runID, repo, mode, jobName, tier)
+					kind = d.defaultKindJobTier(r, runID, repo, mode, roleDefaultJob(role), tier)
 				}
 				model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, "", m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKind)
 				if err != nil {
@@ -184,11 +180,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		kind := m.Kind
 		if kind == "" {
-			jobName := "ask"
-			if role == "understand" || role == "researcher" {
-				jobName = "research"
-			}
-			kind = d.defaultKindJobTier(r, runID, repo, mode, jobName, tier)
+			kind = d.defaultKindJobTier(r, runID, repo, mode, roleDefaultJob(role), tier)
 		}
 		var err error
 		if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
@@ -262,7 +254,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		case "backend", "worker":
 			kindJob, effJob = "build", "build"
 		}
-		if job == "worker" && tier == "light" {
+		if tier == "light" && (job == "worker" || job == "backend") {
 			effJob = "trivial"
 		}
 		p, err := d.routeNamedJob(r, m, tier, runID, mode, kindJob, effJob)

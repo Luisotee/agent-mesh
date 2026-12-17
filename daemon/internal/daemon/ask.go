@@ -263,13 +263,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		return nil, err
 	}
 	if kind == "" {
-		job := "ask"
-		if roleForPick == "understand" {
-			job = "understand"
-		} else if roleForPick == "researcher" {
-			job = "research"
-		}
-		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, "", job, m.Tier)
+		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, "", roleDefaultJob(roleForPick), m.Tier)
 	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	fresh := !d.spawnReplays(ctx, actor, meta)
