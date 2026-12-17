@@ -952,8 +952,7 @@ type Agent struct {
 	// A root's reset asked for and not done yet, and the last one finished (or failed).
 	PendingReset *RootReset `protobuf:"bytes,33,opt,name=pending_reset,json=pendingReset,proto3" json:"pending_reset,omitempty"`
 	LastReset    *RootReset `protobuf:"bytes,34,opt,name=last_reset,json=lastReset,proto3" json:"last_reset,omitempty"`
-	// Its last turn began with a mesh doorbell, not the user's prompt (a root's reset waits 5 minutes after one,
-	// 30 after the user's). Unknown for a CLI whose hooks carry no prompt.
+	// Its last turn began with a mesh doorbell, not the user's prompt. Unknown for a CLI whose hooks carry no prompt.
 	LastTurnByMesh bool `protobuf:"varint,35,opt,name=last_turn_by_mesh,json=lastTurnByMesh,proto3" json:"last_turn_by_mesh,omitempty"`
 	// Lean session items added back via `mesh tools add` (built-in tool names, skills, plugin bare names,
 	// `anthropic-skills`). Stored separately from `mcp` so resuming doesn't conflate plugin/skill names with MCP servers.

@@ -274,7 +274,7 @@ type RootReset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unique per request.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+	// Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
 	Via string `protobuf:"bytes,2,opt,name=via,proto3" json:"via,omitempty"`
 	// What the root does next, as it wrote it; the bootstrap line carries it.
 	Next string `protobuf:"bytes,3,opt,name=next,proto3" json:"next,omitempty"`
