@@ -561,8 +561,7 @@ public interface AgentOrBuilder extends
 
   /**
    * <pre>
-   * Its last turn began with a mesh doorbell, not the user's prompt (a root's reset waits 5 minutes after one,
-   * 30 after the user's). Unknown for a CLI whose hooks carry no prompt.
+   * Its last turn began with a mesh doorbell, not the user's prompt. Unknown for a CLI whose hooks carry no prompt.
    * </pre>
    *
    * <code>bool last_turn_by_mesh = 35 [json_name = "lastTurnByMesh"];</code>
