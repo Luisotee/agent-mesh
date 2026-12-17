@@ -345,6 +345,12 @@ func routingJobForTier(job, tier string) routing.Job {
 	if tier != "" {
 		level = levelOfTier(tier)
 	}
+	if settings.IsJudgeKind(job) {
+		if tier == "" {
+			level = roleDefaultLevel(job)
+		}
+		return routing.Job{Kind: routing.Kind(job), Level: level}
+	}
 	switch job {
 	case "plan":
 		if tier == "" {
@@ -371,11 +377,6 @@ func routingJobForTier(job, tier string) routing.Job {
 			level = routing.Light
 		}
 		return routing.Job{Kind: routing.Lookup, Level: level}
-	case "judge_classify", "judge_rubric", "judge_ui", "judge_app":
-		if tier == "" {
-			level = roleDefaultLevel(job)
-		}
-		return routing.Job{Kind: routing.Kind(job), Level: level}
 	case "frontend", "build_ui":
 		if tier == "" {
 			level = routing.Mid
@@ -403,10 +404,11 @@ func offJob(job string) string {
 	switch job {
 	case "understand", "researcher":
 		return "research"
-	case "asker", "judge_classify":
+	case "asker":
 		return "ask"
-	case "judge_rubric", "judge_ui", "judge_app":
-		return "review"
+	}
+	if settings.IsJudgeKind(job) {
+		return catalogKindJobs[routing.Kind(job)] // "ask" for a classifier, "review" for the others
 	}
 	return job
 }

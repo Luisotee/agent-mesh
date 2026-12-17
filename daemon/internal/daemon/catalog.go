@@ -623,7 +623,8 @@ func effortJobCatalog(job string) (string, []string) {
 		return "build", []string{"mid", "strong", "light"}
 	case "judge_classify":
 		return job, []string{"light", "mid", "strong"}
-	case "judge_rubric", "judge_ui", "judge_app":
+	}
+	if settings.IsJudgeKind(job) {
 		return job, []string{"mid", "strong", "light"}
 	}
 	return "build", []string{"mid", "strong", "light"}

@@ -290,11 +290,10 @@ func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, 
 // and research, standard reviews), never plan or the risky review that carries the security pass.
 func goodEnoughJob(job string) bool {
 	switch job {
-	case "build", "build_ui", "trivial", "research", "review", "review_small", "review_large",
-		"judge_classify", "judge_rubric", "judge_ui", "judge_app":
+	case "build", "build_ui", "trivial", "research", "review", "review_small", "review_large":
 		return true
 	}
-	return false
+	return settings.IsJudgeKind(job)
 }
 
 // shiftEffort moves effort by step levels in `settings.Efforts`, clamped to the ladder's ends. An

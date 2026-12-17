@@ -2710,7 +2710,8 @@ func catKindOfJob(job string, reviewer bool) routing.Kind {
 		return routing.Understand
 	case "ask", "asker":
 		return routing.Lookup
-	case "judge_classify", "judge_rubric", "judge_ui", "judge_app":
+	}
+	if settings.IsJudgeKind(job) {
 		return routing.Kind(job)
 	}
 	if reviewer || strings.HasPrefix(job, "review") {
