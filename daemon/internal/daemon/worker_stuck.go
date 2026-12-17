@@ -194,7 +194,7 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if window <= 0 {
 			window = after
 		}
-		if maxCompactions > 0 && w.read && w.compactions >= int(maxCompactions) && quiet >= window {
+		if maxCompactions > 0 && w.read && !w.running && w.compactions >= int(maxCompactions) && quiet >= window {
 			d.escalateStuck(ctx, a, loopRead{calls: w.progressCalls, distinct: w.progressDistinct,
 				why: fmt.Sprintf("%d compactions with no progress", w.compactions)}, quiet, since)
 			continue
