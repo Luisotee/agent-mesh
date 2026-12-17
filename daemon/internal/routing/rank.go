@@ -278,8 +278,17 @@ func otherFamily(job Job, c Candidate) bool {
 }
 
 // poolRank orders equal fits: a surplus pool first (paid quota lost at its reset), then a local model (free and
-// private, on any kind), then a free model on a free-first kind, then a normal pool, then a tight one.
+// private, on any kind), then a free model on a free-first kind, then a normal pool, then a tight one. Patient pace
+// puts a local model first and a free one next, ahead of any paid pool, surplus or not.
 func poolRank(job Job, c Candidate) int {
+	if job.Pace == PacePatient {
+		switch {
+		case c.Local:
+			return -2
+		case c.Free:
+			return -1
+		}
+	}
 	switch {
 	case c.Pool == Surplus:
 		return 0
