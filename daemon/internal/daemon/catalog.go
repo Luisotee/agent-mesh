@@ -188,6 +188,14 @@ type poolWindow struct {
 	applies bool
 }
 
+// goPoolLength is a Go meter window's length: its own (the monthly one is 30 days), else the short or weekly default.
+func goPoolLength(key string, weekly bool) time.Duration {
+	if n := goWindowLength(key); n > 0 {
+		return n
+	}
+	return windowOf(weekly)
+}
+
 // poolWindows reads the windows the reserve check already uses for kind/model, as (used%, reset, length).
 func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model string) []poolWindow {
 	now := d.now()
@@ -200,7 +208,7 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model st
 				continue
 			}
 			weekly := w.Key != "rolling"
-			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: windowOf(weekly), weekly: weekly, applies: true})
+			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: goPoolLength(w.Key, weekly), weekly: weekly, applies: true})
 		}
 	case kind == "claude":
 		snap := d.claudeUsage(ctx, "", false, false)
@@ -244,8 +252,24 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model st
 	return out
 }
 
+// longWindows are the windows a pick is judged by: the long ones (a five-hour window resets soon, so spending it
+// costs nothing lasting; the user, 2026-12-17). A pool with no long reading is judged by the short ones it has.
+func longWindows(ws []poolWindow) []poolWindow {
+	var long []poolWindow
+	for _, w := range ws {
+		if w.weekly {
+			long = append(long, w)
+		}
+	}
+	if len(long) == 0 {
+		return ws
+	}
+	return long
+}
+
 // poolState generalises the security review's reserve readings: Tight within the near-reserve band of
-// the reserve line or ahead of pace; Surplus when a long window
+// the reserve line or ahead of pace, judged by the pool's long windows only (a short window at its reserve is
+// held by `reserveCheck`, not ranked here); Surplus when a long window
 // resets soon with quota unused (the `usage.reset_soon` condition); Normal otherwise, pools with no
 // readings (free pools, Cursor) included.
 func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model string) routing.PoolState {
@@ -256,7 +280,7 @@ func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model stri
 	lim := d.reserveLimits(r, limKind)
 	windows := d.poolWindows(ctx, r, kind, model)
 	now := d.now()
-	for _, w := range windows {
+	for _, w := range longWindows(windows) {
 		if !lim.off() && w.used >= lim.stopLine(w.weekly)-nearReservePct {
 			return routing.Tight
 		}

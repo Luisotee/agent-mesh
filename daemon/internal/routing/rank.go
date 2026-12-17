@@ -85,7 +85,7 @@ const (
 	Surplus PoolState = iota
 	// Normal is everything else, including pools with no readings (free pools, Cursor).
 	Normal
-	// Tight is a pool within its reserve line, ahead of its pace, or in a peak window: shed bulk work.
+	// Tight is a pool whose long window is within its reserve line or ahead of its pace, or in a peak window: shed bulk work.
 	Tight
 )
 
