@@ -21,6 +21,7 @@ import (
 type reviewerPick struct {
 	Kind, Model, Family string
 	pinned              bool
+	fromChain           bool   // the model came from the tier's chain (not a profile or a `kind:model` name)
 	note                string // why this pick is not the slot's own model ("" when it is)
 	// A slot entry `@<profile>` (or `kind:@<profile>`) names a profile: it sets the kind and tier class, and its
 	// chain's first model, review effort and MCP servers are this pick's.
@@ -29,6 +30,13 @@ type reviewerPick struct {
 
 func newPick(kind, model string, pinned bool) reviewerPick {
 	return reviewerPick{Kind: kind, Model: model, Family: modelFamily(kind, model), pinned: pinned}
+}
+
+// chainPick is a pick from the tier's chain: it keeps its tier on the agent record when its model is pinned.
+func chainPick(kind, model string, pinned bool) reviewerPick {
+	p := newPick(kind, model, pinned)
+	p.fromChain = true
+	return p
 }
 
 // reviewKey names a reviewer of a round for a retry of the round: its CLI and its family.
@@ -141,37 +149,37 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	}
 	f0 := modelFamily(kind, m0)
 	if m0 == "" {
-		return newPick(kind, "", false), !taken[f0]
+		return chainPick(kind, "", false), !taken[f0]
 	}
 	if !taken[f0] && f0 != af {
-		return newPick(kind, m0, false), true
+		return chainPick(kind, m0, false), true
 	}
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
 	offPeak := func(m string) bool { return other(m) || d.peakOf(r, kind, m).ok() }
 	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, offPeak, band); m1 != "" {
-		return newPick(kind, m1, true), true
+		return chainPick(kind, m1, true), true
 	}
 	if taken[f0] {
 		// A second family only in its peak window is still a pick: the slot ranks it last, and the round waits.
 		if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, other, band); m1 != "" {
-			return newPick(kind, m1, true), true
+			return chainPick(kind, m1, true), true
 		}
 		// The round has the chain's first family; the author's own family may still be left in it, on a model of
 		// the author's own other than the author's.
 		if af != "" && !taken[af] {
 			if m3, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }, band); m3 != "" {
-				return newPick(kind, m3, true), true
+				return chainPick(kind, m3, true), true
 			}
 		}
 		return reviewerPick{}, false
 	}
 	if kind != author.Kind || m0 != author.Model {
-		return newPick(kind, m0, false), true
+		return chainPick(kind, m0, false), true
 	}
 	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, band); m2 != "" {
-		return newPick(kind, m2, true), true
+		return chainPick(kind, m2, true), true
 	}
-	return newPick(kind, m0, false), true
+	return chainPick(kind, m0, false), true
 }
 
 // profilePick is a slot's `@profile`: the profile's kind, its chain's first model (allowed, not held: a named model's

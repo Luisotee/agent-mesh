@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
@@ -27,6 +29,7 @@ import (
 const (
 	listingV2Timeout = 60 * time.Second
 	listingV2Poll    = 500 * time.Millisecond
+	listingV2Settle  = 3 * time.Second // the same model ids for this long before the listing is kept
 )
 
 type v2Model struct {
@@ -113,8 +116,9 @@ func randomPassword() (string, error) {
 // listModelsV2 runs `opencode serve` on a private port as a probe and reads `GET /api/model` once the catalog is in.
 // The port is asked for and closed before the server is started on it, so a local process can take it in between and
 // be handed the password with the first request: each attempt waits for a listener on the port, checks that its
-// holder is the probe's own process (waitPortOwned), and takes another port and password when it isn't.
-func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, error) {
+// holder is the probe's own process (waitPortOwned), and takes another port and password when it isn't. The bool is
+// whether the model ids settled; a body kept only at the timeout is returned but must not be cached.
+func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, bool, error) {
 	// The location the catalog is read for: a folder that exists (the user's home, else the root), never a repo.
 	cwd := env["HOME"]
 	if cwd == "" {
@@ -127,11 +131,11 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 	for attempt := 0; attempt < portAttempts; attempt++ {
 		port, err := freeLoopbackPort()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		password, err := randomPassword()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		pe := map[string]string{}
 		for k, v := range env {
@@ -141,6 +145,7 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 		pe["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
 		base := "http://127.0.0.1:" + strconv.Itoa(port)
 		var body []byte
+		settled := false
 		use := func(ctx context.Context, pid int) error {
 			if err := waitPortOwned(ctx, port, pid); err != nil {
 				return err
@@ -151,6 +156,11 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 			tick := time.NewTicker(listingV2Poll)
 			defer tick.Stop()
 			q := url.Values{"location[directory]": {cwd}}
+			var (
+				lastBody []byte
+				lastSig  string
+				stableAt time.Time
+			)
 			for {
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/model?"+q.Encode(), nil)
 				if err != nil {
@@ -161,12 +171,25 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 					b, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 					resp.Body.Close()
 					if rerr == nil && resp.StatusCode == http.StatusOK {
-						var probeDoc struct {
-							Data []json.RawMessage `json:"data"`
-						}
-						if json.Unmarshal(b, &probeDoc) == nil && len(probeDoc.Data) > 0 {
-							body = b
-							return nil
+						// The server first answers with its generic catalog and a moment later replaces it with the
+						// account's own list: keep a body only once the same set of model ids has stayed put.
+						if models, perr := ParseModelsV2(b); perr == nil && len(models) > 0 {
+							ids := make([]string, 0, len(models))
+							for id := range models {
+								ids = append(ids, id)
+							}
+							sort.Strings(ids)
+							sig := strings.Join(ids, "\n")
+							now := time.Now()
+							if sig != lastSig {
+								lastSig, stableAt = sig, now
+							}
+							lastBody = b
+							if now.Sub(stableAt) >= listingV2Settle {
+								body = b
+								settled = true
+								return nil
+							}
 						}
 					}
 				}
@@ -174,6 +197,10 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 				case <-ctx.Done():
 					return ctx.Err()
 				case <-deadline.C:
+					if lastBody != nil {
+						body = lastBody
+						return nil
+					}
 					return errors.New("OpenCode 2 listed no model in time")
 				case <-tick.C:
 				}
@@ -186,11 +213,12 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("listing OpenCode 2 models: %w", err)
+			return nil, false, fmt.Errorf("listing OpenCode 2 models: %w", err)
 		}
-		return ParseModelsV2(body)
+		m, perr := ParseModelsV2(body)
+		return m, settled, perr
 	}
-	return nil, fmt.Errorf("listing OpenCode 2 models: %w after %d tries", last, portAttempts)
+	return nil, false, fmt.Errorf("listing OpenCode 2 models: %w after %d tries", last, portAttempts)
 }
 
 // portAttempts is how many ports listModelsV2 tries when one is taken by another process.

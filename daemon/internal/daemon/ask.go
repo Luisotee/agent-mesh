@@ -538,6 +538,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	spawnProfile := m.Profile
 	secNotes := []string{"class: " + class.String()}
 	var pickEffort string
+	secFromChain := false
 	if sec {
 		// An explicit --kind/--model/--tier from the user or a run's lead always wins over
 		// `review.security.chain` (a worker naming --kind/--model was refused above, and a worker's
@@ -566,6 +567,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if askTier == "" {
 				askTier, tierKey = "strong", "strong"
 			}
+			secFromChain = pick.fromChain
 		} else {
 			if m.Kind == "" && m.Model == "" {
 				kind = "claude"
@@ -635,7 +637,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if spawnProfile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
-	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
+	spawnCtx := withSpawnFallback(ctx, fallback)
+	if secFromChain && spawnModel != "" && spawnProfile == "" && spawnTier != "" {
+		spawnCtx = withSpawnChainTier(spawnCtx, spawnTier)
+	}
+	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: spawnModel, Effort: m.Effort, Tier: spawnTier, Profile: spawnProfile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0), Job: revJob}))
 	if err != nil {
 		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
@@ -878,7 +884,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			if p.Profile != "" {
 				tier = p.Tier // and its tier class, instead of the round's
 			}
-			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay), class: class,
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, fromChain: p.fromChain, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay), class: class,
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
@@ -1085,6 +1091,7 @@ type reviewJob struct {
 	kind, model, family, tag, top, level, effort, fallback, job, tier, profile, body, since string
 	class                                                                                   reviewclass.Result // the PR head's classification (scanners on a non-trivial round)
 	pin                                                                                     bool               // the model is passed to the spawn
+	fromChain                                                                               bool               // the model came from the tier's chain (keep the tier on the record)
 	pr                                                                                      *prInfo
 	narrow, relay                                                                           bool
 	step                                                                                    int // a relay step's number, 0 for a round
@@ -1294,7 +1301,11 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if j.profile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
-	res, err := d.SpawnAgent(withSpawnFallback(ctx, fallback), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
+	spawnCtx := withSpawnFallback(ctx, fallback)
+	if j.fromChain && j.pin && j.profile == "" && spawnTier != "" {
+		spawnCtx = withSpawnChainTier(spawnCtx, spawnTier)
+	}
+	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: j.effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, false, j.step), Job: revJob}))
 	if err != nil {
 		var ce *connect.Error

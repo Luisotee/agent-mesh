@@ -389,6 +389,23 @@ func spawnFallback(ctx context.Context) string {
 	return s
 }
 
+// spawnChainTierKey carries a reviewer's tier through an internal spawn when its named model came from that tier's
+// chain: the agent keeps the tier so `nextOnChain` and `mesh switch --next` can walk the chain. A user's
+// `mesh spawn --model` never sets it, so a named model keeps its "no chain" rule.
+type spawnChainTierKey struct{}
+
+func withSpawnChainTier(ctx context.Context, tier string) context.Context {
+	if tier == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, spawnChainTierKey{}, tier)
+}
+
+func spawnChainTier(ctx context.Context) string {
+	s, _ := ctx.Value(spawnChainTierKey{}).(string)
+	return s
+}
+
 // peakNow reports whether now (UTC) falls in any of the model's `peak_utc` windows. Unconfirmed
 // telemetry for OpenCode Go's paid DeepSeek; the fact is pinnable in `models.facts`.
 func (d *Daemon) peakNow(r store.Reader, kind, model string, now time.Time) bool {
