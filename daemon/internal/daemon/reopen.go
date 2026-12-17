@@ -1681,6 +1681,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err := canResumeAs(r0, actor, a0, targetRunID, followUp); err != nil {
 		return nil, err
 	}
+	if targetRunID == a0.RunId {
+		// The user resuming an agent of a closed run opens the run again (`closeIdleRunsPass`).
+		if err := d.reopenRunForUser(ctx, actor, a0); err != nil {
+			return nil, err
+		}
+	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}

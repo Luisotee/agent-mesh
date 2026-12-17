@@ -678,6 +678,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			to, err = d.resolveSendTarget(r, actor, req.Msg.To)
 		}
 		if to != nil && err == nil {
+			// The user writing to an agent of a closed run opens the run again (a forgotten run is closed by `closeIdleRunsPass`).
+			if rerr := d.reopenRunForUser(ctx, actor, to); rerr != nil {
+				return nil, rerr
+			}
 			// Whatever the message is and whoever it is for (a root too): it may resume or reopen the agent, which
 			// reads OpenCode's model costs for `repos.no_free_models` (checkKept).
 			d.warmOpenCodeModels(ctx, to.Kind)
