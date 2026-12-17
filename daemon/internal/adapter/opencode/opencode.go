@@ -2014,7 +2014,7 @@ var (
 	// A usage-limit line may lead with the plan's own `Go limit reached / ` (the Go plan's weekly window drew
 	// `Go limit reached / weekly usage limit reached. It will reset in 3 days 18 hours. To continue using this model
 	// now, enable usage from your available balance [retrying in …]`).
-	paneFreeLimitRE = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
+	paneFreeLimitRE = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free usage limit reached[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
 	paneRateRetryRE = regexp.MustCompile(bannerStart + `(?:(?:\w+ ?)?Error:?\s+)?(?:429(?:\s+Too Many Requests)?\s*|(?:Too Many Requests|Rate limit (?:reached|exceeded))[^\n\[]{0,160}?)\[retrying[^\]]*attempt #(?:[3-9]|[1-9]\d+)\]`)
 	opencodeResetRE = regexp.MustCompile(`(?i)(?:reset in|(?:Free (?:usage exceeded|limit reached)|usage limit (?:reached|exceeded)\s*\[)[^\n]*?retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	durationPartRE  = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(d|h|m|s)[a-z]*`)
@@ -2073,6 +2073,14 @@ func NamedReset(text string) (time.Duration, bool) {
 		return 0, false
 	}
 	return d, true
+}
+
+var freeTierSpentRE = regexp.MustCompile(`(?i)free usage (?:limit reached|exceeded)`)
+
+// FreeTierSpent reports whether a free-usage limit names the workspace, which means the whole free tier is spent
+// for the account (not just this model).
+func FreeTierSpent(msg string) bool {
+	return freeTierSpentRE.MatchString(msg) && strings.Contains(strings.ToLower(msg), "workspace")
 }
 
 // The two ways a login is refused outright: the 403 `permission_error` for its workspace, and, on an added account

@@ -223,6 +223,7 @@ func roleNoun(role string) string {
 func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string) []pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
+	goLim := d.reserveLimits(r, opencode.Kind)
 	var out []pickOn
 	for _, m := range chain {
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
@@ -237,7 +238,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 			if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(account, m, effort, lim, false) != nil {
 				continue
 			}
-			if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(goHoldAccount(kind, account), m, lim, false) != nil {
+			if goModel(kind, m) && !goLim.off() && d.goModelAtReserveCached(goHoldAccount(kind, account), m, goLim, false) != nil {
 				continue
 			}
 			free, on = true, account

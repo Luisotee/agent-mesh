@@ -181,6 +181,27 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				if stopped(ag) || ag.State == v1.AgentState_AGENT_STATE_WORKING {
 					continue // retired, or at work again: it answers for itself
 				}
+				if text := d.partialAnswer(ctx, ag); text != "" {
+					var ring *v1.Message
+					if err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+						cur, err := tx.GetAsk(a.Id)
+						if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+							return err
+						}
+						for i, mm := range cur.Members {
+							if mm.AgentId == ag.Id && mm.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+								ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "partial", "ended its turn without reporting (no shell?): its last words are kept, partial", text)
+								return err
+							}
+						}
+						return nil
+					}); err != nil {
+						d.log.Warn("settling a silent reviewer as partial", "ask", a.Id, "agent", ag.Name, "err", err)
+					}
+					d.ringMsg(ring)
+					why = ""
+					break // settled as partial: skip replacement below
+				}
 				why, reason = "silent", "ended a turn without reporting, and again after a nudge"
 			case !capped:
 				toolRunning, toolMoved := d.openCodeToolRunning(ag)
@@ -195,6 +216,9 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				}
 			default:
 				continue
+			}
+			if why == "" {
+				break // the ask changed: the next pass looks at it again
 			}
 			if a.Kind == v1.AskKind_ASK_KIND_PEERS {
 				d.replaceStuckPeer(ctx, a.Id, m.AgentId, why, reason)

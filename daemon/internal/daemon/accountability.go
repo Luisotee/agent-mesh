@@ -298,12 +298,17 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	}
 	// Unread mail other than the daemon's own: work is coming, or a doorbell was lost. Of the daemon's, only a
 	// finished round's `[mesh answers]` counts (it is the agent's next work: it must not be nudged for a report it
-	// has not had the time to write); its nudge and other infos do not.
+	// has not had the time to write); its nudge and other infos do not. The current task (or older mail) that was
+	// already delivered but never read means the agent is idle at its prompt, not waiting for work: it is nudged to
+	// run `mesh inbox`. A lost doorbell (not delivered) or mail newer than the task still holds.
 	unread, err := r.Inbox(a.Id, false)
 	if err != nil {
 		return owesNothing, task, err
 	}
 	for _, m := range unread {
+		if m.DeliveredAt != nil && !m.CreatedAt.AsTime().After(task) {
+			continue
+		}
 		if m.From.GetId() != meshActor.Id || strings.HasPrefix(m.Body, answersTag) && m.CreatedAt.AsTime().After(task) {
 			return owesNothing, task, nil
 		}

@@ -1526,6 +1526,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if kind == opencode.Kind && freeOff == "" && ctx.Value(paidOnlyCtxKey{}) != nil {
 		freeOff = privateHolderListed
 	}
+	modeRepo := freeRepo
+	if modeRepo == "" && strings.TrimSpace(m.Repo) != "" {
+		if t, err := d.repoTop(ctx, m.Repo); err == nil {
+			modeRepo = t
+		}
+	}
 	// The account it is bound to: one of the CLI's added accounts, named and pinned there (never walked off at a
 	// limit), else the one the pick lands on. Naming `default` (the user's own login) is no pin: the pick may still
 	// move it past at a limit.
@@ -1587,7 +1593,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		} else {
 			var pickedAcct string
-			spawnMode, _ := d.modeFor(r, runID, freeRepo)
+			spawnMode, _ := d.modeFor(r, runID, modeRepo)
 			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
 			if role == v1.AgentRole_AGENT_ROLE_ASKER {
 				catKind = roleCatalogKind(askerRole(m.AskerRole))
