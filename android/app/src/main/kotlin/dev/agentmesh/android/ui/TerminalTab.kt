@@ -86,16 +86,19 @@ fun termSentence(s: TermState): String = when (s) {
 fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier, shell: Boolean = false, phoneSized: Boolean = false, login: Boolean = false) {
     val scope = rememberCoroutineScope()
     val host by runtime.state.collectAsStateWithLifecycleCompat()
+    // A relaunch reopens the agent in a new terminal: a view already open must attach to the new one, not keep the
+    // screen of the terminal that exited.
+    val terminalId = host.agents[agentId]?.terminalId ?: ""
     val canType = !isReadOnlyDevice(host)
     // A shell is there to type in: it opens with the keyboard on (the soft keyboard and the key row). An agent's terminal opens to be
     // looked at, as before (the host answers the program's queries while nobody types); the Keyboard chip turns typing on, Hide off.
     var keyboard by rememberSaveable(agentId) { mutableStateOf(canType && (shell || login)) }
     val typingOn = canType && keyboard
-    val screen = remember(agentId) { TermScreen() }
+    val screen = remember(agentId, terminalId) { TermScreen() }
     // A terminal the phone sizes (a shell it opened) is attached at the size of this view, and told when it changes.
-    var viewport by remember(agentId) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var viewport by remember(agentId, terminalId) { mutableStateOf<Pair<Int, Int>?>(null) }
     // Another client when the keyboard flips: the input right is asked for with the ticket, so the stream is opened again.
-    val client = remember(agentId, typingOn) {
+    val client = remember(agentId, terminalId, typingOn) {
         TermClient(
             scope, agentId, { runtime.awaitApi() }, screen, hostReady = { runtime.state.value.conn is ConnState.Ready }, input = typingOn, shell = shell, login = login,
             size = if (phoneSized) ({ viewport }) else null, answerQueries = phoneSized,
@@ -103,8 +106,8 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
     }
     // A terminal the phone sizes waits for its first measure, so the first attach carries the view's size (a later change is a resize).
     // (Not for ever: a view that is never measured attaches at size 0 after a moment.)
-    var waited by remember(agentId) { mutableStateOf(false) }
-    LaunchedEffect(agentId, phoneSized) { if (phoneSized) { kotlinx.coroutines.delay(MEASURE_WAIT_MS); waited = true } }
+    var waited by remember(agentId, terminalId) { mutableStateOf(false) }
+    LaunchedEffect(agentId, terminalId, phoneSized) { if (phoneSized) { kotlinx.coroutines.delay(MEASURE_WAIT_MS); waited = true } }
     val measured = !phoneSized || viewport != null || waited
     DisposableEffect(client, measured) {
         if (measured) client.start()

@@ -1047,6 +1047,7 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
                         ) {
                             Maybe(select) { Text(rest, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
                         }
+                        if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
                 }

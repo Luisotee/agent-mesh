@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 const (
@@ -158,10 +159,10 @@ func TestTranscriptSummarisesWhatATooldWasAskedAndCutsWhatIsTooLong(t *testing.T
 	if es := entries(t, lUnknownTool); es[0].ToolInput != `{"x":1,"y":"z"}` {
 		t.Errorf("unknown tool: %q", es[0].ToolInput)
 	}
-	long := strings.Repeat("é", maxText) // two bytes each: a cut must not split one
+	long := strings.Repeat("é", transcript.MaxText) // two bytes each: a cut must not split one
 	line := fmt.Sprintf(`{"type":"user","uuid":"u","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":%q}]}}`, long)
 	es := entries(t, line)
-	if !es[0].Truncated || len(es[0].Text) > maxText || strings.ContainsRune(es[0].Text, '�') {
+	if !es[0].Truncated || len(es[0].Text) > transcript.MaxText || strings.ContainsRune(es[0].Text, '�') {
 		t.Errorf("a long result: %d bytes, truncated %v", len(es[0].Text), es[0].Truncated)
 	}
 }
@@ -209,7 +210,7 @@ func TestReadingATranscriptInPagesFromTheEndBackAndOnAgain(t *testing.T) {
 
 	// The tail first: the last entries, not everything, and the way back.
 	tail, start, end, atStart, err := ReadTranscript(path, -1, true, 8<<10)
-	if err != nil || atStart || start <= 0 || len(tail) < wantEntries || len(tail) >= 100 {
+	if err != nil || atStart || start <= 0 || len(tail) < transcript.WantEntries || len(tail) >= 100 {
 		t.Fatalf("tail: %d entries from %d to %d, atStart %v, %v", len(tail), start, end, atStart, err)
 	}
 	if last := tail[len(tail)-1].Text[:8]; last != "line 099" {

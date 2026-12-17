@@ -51,7 +51,7 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
       <ChatView host={host} agentId={agent.id} active={shown === 'chat'} onTerminal={() => setTab('terminal')} />
-      {hasTerminal && hadTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
+      {hasTerminal && hadTerminal && <TerminalView key={agent.terminalId} host={host} agentId={agent.id} active={shown === 'terminal'} />}
     </article>
   )
 }

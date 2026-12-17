@@ -1165,6 +1165,7 @@ function ChatBlockView({ block, host, agentId, running, waiting = false }: { blo
       return (
         <div className="group ml-auto flex w-fit max-w-[min(85%,72ch)] flex-col items-end" data-kind="user">
           <UserBody body={block.entry.text} host={host} agentId={agentId} />
+          {block.entry.truncated && <p className="text-xs text-muted-foreground">… cut here</p>}
           <BlockActions agentId={agentId} text={block.entry.text} at={block.at} align="end" />
         </div>
       )

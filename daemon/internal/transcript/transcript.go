@@ -28,6 +28,9 @@ const (
 	maxLine = 16 << 20
 	// MaxText is the longest text of an entry; more is cut, and the entry says so.
 	MaxText = 8 << 10
+	// MaxUserText is the longest text of a user entry: the user's own prompt may be a long paste, so it gets more
+	// room than any other entry; more is cut, and the entry says so.
+	MaxUserText = 256 << 10
 	// maxSummary is the longest one-line summary of a tool's input.
 	maxSummary = 300
 	// WantEntries is how many entries a backward read goes on to find when its first window held few (a stretch of
@@ -79,6 +82,16 @@ func Cut(s string, n int) (string, bool) {
 		n--
 	}
 	return s[:n], true
+}
+
+// CutEntry cuts an entry's text to its cap (MaxUserText for a user entry, MaxText otherwise) and sets Truncated.
+// Callers set Kind before calling it.
+func CutEntry(e *agentmeshv1.TranscriptEntry) {
+	n := MaxText
+	if e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER {
+		n = MaxUserText
+	}
+	e.Text, e.Truncated = Cut(e.Text, n)
 }
 
 // ReadJSONL reads a page of the record at path. Forward (backward false) it reads from offset on; backward it
