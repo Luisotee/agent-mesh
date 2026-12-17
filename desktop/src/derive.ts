@@ -1,6 +1,6 @@
 import { holdsOnItsOwn } from './active'
 import { compareMessages } from './order'
-import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 
 export interface TreeNode {
@@ -52,7 +52,9 @@ export function buildTrees(runs: Record<string, Run>, agents: Record<string, Age
     const kids = new Map<string, Agent[]>()
     const roots: Agent[] = []
     for (const a of members) {
-      if (a.parentId && known.has(a.parentId)) kids.set(a.parentId, [...(kids.get(a.parentId) ?? []), a])
+      // A standby planner hangs under its executor, so `split` folds it into the executor's helpers.
+      const parent = isStandbyPlanner(a, agents) && known.has(a.executorId) ? a.executorId : a.parentId
+      if (parent && known.has(parent)) kids.set(parent, [...(kids.get(parent) ?? []), a])
       else roots.push(a)
     }
     // Built once per agent, so a parent loop in corrupt data can't recurse forever.
@@ -97,6 +99,18 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   return n
 }
 
+const alive = (a: Pick<Agent, 'state'>) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
+
+/**
+ * A planner that handed its plan to an executor and stands by: still in its planning phase, not at a prompt or in
+ * error, and the executor it handed the work to is alive. Clients fold it into its executor as a helper.
+ */
+export function isStandbyPlanner(a: Pick<Agent, 'phase' | 'state' | 'executorId'>, agents: Record<string, Agent>): boolean {
+  if (a.phase !== AgentPhase.PLANNING || a.state === AgentState.NEEDS_INPUT || a.state === AgentState.ERROR || !a.executorId) return false
+  const exec = agents[a.executorId]
+  return !!exec && alive(exec)
+}
+
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
 
@@ -104,11 +118,12 @@ export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole
 export const isBackground = (a: Pick<Agent, 'role' | 'plain'>) => !a.plain && a.role !== AgentRole.ROOT && a.role !== AgentRole.WORKER
 
 /**
- * What a background agent is, in words: Asker, Researcher, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of
+ * What a background agent is, in words: Planner, Asker, Researcher, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of
  * a reviewer's `about` ("Security review of #N", "Relay step K of #N": `reviewAbout` in `about.go`), so the label reads that
  * opening only, never free text.
  */
-export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about'>): string {
+export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about' | 'phase' | 'executorId' | 'state'>): string {
+  if (a.phase === AgentPhase.PLANNING && a.executorId && a.state !== AgentState.NEEDS_INPUT && a.state !== AgentState.ERROR) return 'Planner'
   if (a.role === AgentRole.REVIEWER) {
     if (a.about.startsWith('Security review of #')) return 'Security review'
     const relay = /^Relay step (\d+) of #/.exec(a.about)

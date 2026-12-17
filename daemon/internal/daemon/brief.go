@@ -203,7 +203,8 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	}
 	var rows []row
 	var needs []string
-	unread := map[string]bool{} // the root's unread mail: a done or failed it has read waits on nobody
+	unread := map[string]bool{}  // the root's unread mail: a done or failed it has read waits on nobody
+	waiting := map[string]bool{} // the root's open plans and questions: a handed-over plan has no `waiting` row
 	if root != nil {
 		mail, err := r.Inbox(root.Id, false)
 		if err != nil {
@@ -211,6 +212,15 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		}
 		for _, m := range mail {
 			unread[m.Id] = true
+		}
+		if isRoot {
+			open, err := r.Waiting(root.Id)
+			if err != nil {
+				return "", err
+			}
+			for _, m := range open {
+				waiting[m.Id] = true
+			}
 		}
 	}
 	prRows := d.briefPRs(ctx, r, run.Id, agents)
@@ -252,10 +262,19 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			if err != nil {
 				return "", err
 			}
-			// A plan or question waits until it is answered; a done or failed until the root has read it (what it
-			// does next is in its notes, which the reset made it write).
-			if isRoot && rep != nil && rep.ToId == rootID(root) && (rep.Type == v1.MessageType_MESSAGE_TYPE_PLAN ||
-				rep.Type == v1.MessageType_MESSAGE_TYPE_QUESTION || unread[rep.Id]) {
+			// A plan or question waits until it is answered or closed in the `waiting` table (a hand-over closes
+			// it); a done or failed until the root has read it (what it does next is in its notes, which the reset
+			// made it write).
+			waits := false
+			if rep != nil {
+				switch rep.Type {
+				case v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_QUESTION:
+					waits = waiting[rep.Id]
+				default:
+					waits = unread[rep.Id]
+				}
+			}
+			if isRoot && rep != nil && rep.ToId == rootID(root) && waits {
 				kind = rep.Type
 				line += "; its " + strings.ToLower(strings.TrimPrefix(rep.Type.String(), "MESSAGE_TYPE_")) + " waits on you ← needs you"
 				needs = append(needs, a.Name)
