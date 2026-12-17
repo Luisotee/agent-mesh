@@ -35,15 +35,21 @@ func (d *Daemon) runGHWithin(ctx context.Context, limit time.Duration, cwd strin
 		return nil, errors.New("gh disabled in tests without Usage.RunGH")
 	}
 	// Every `gh` call of the daemon passes the gate (ghgate.go): a cap on the processes at once, and a pause for
-	// all of them when GitHub refuses one for a rate limit.
+	// all of them when GitHub refuses one for a rate limit. `gh auth` (ghProblem's two-second check, one local call)
+	// is not queued behind the long reads.
 	bucket := ghBucketOf(args)
-	if err := d.prs.gate.acquire(ctx, bucket, d.now()); err != nil {
-		return nil, err
+	gated := len(args) == 0 || args[0] != "auth"
+	if gated {
+		if err := d.prs.gate.acquire(ctx, bucket, d.now); err != nil {
+			return nil, err
+		}
 	}
 	runCtx, cancel := context.WithTimeout(ctx, limit)
 	out, err := d.execGH(runCtx, cwd, args...)
 	cancel()
-	d.prs.gate.release()
+	if gated {
+		d.prs.gate.release()
+	}
 	switch {
 	case err == nil:
 		d.prs.gate.succeeded(d.now())

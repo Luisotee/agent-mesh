@@ -130,9 +130,9 @@ func repoPart(s string) bool {
 type prTracker struct {
 	mu      sync.Mutex
 	tried   map[string]prTry
-	settled map[string]time.Time // retired workers found settled (settledPRs), by the read time they were judged at
-	ghMu    sync.Mutex           // serialises ghProblem's check
-	ghAt    time.Time            // when the `gh` CLI was last checked (ghProblem), and what it said
+	settled map[string]settledMark // retired workers found settled (settledPRs)
+	ghMu    sync.Mutex             // serialises ghProblem's check
+	ghAt    time.Time              // when the `gh` CLI was last checked (ghProblem), and what it said
 	ghWhy   string
 	mirAt   map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
 	mirBusy map[string]bool      // the guest runs whose mirror pass is still running
@@ -731,43 +731,61 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 	return 0, 0
 }
 
-// settledPRs says a worker's PRs need no read of GitHub: it is retired, every PR it has is over (merged or closed) and
-// was read in full, and no `done` of it is newer than its last read (that one may name a PR not read yet). A worker with
-// no PR row is settled by the last condition alone. Only a read nobody forces is skipped for it (`mesh check`, a user's
-// refresh and a resumed worker still read).
+// settledRecheck is how long a judgment that a retired worker is settled stands before the run's messages are read again.
+const settledRecheck = 10 * time.Minute
+
+// settledMark is a judgment that a retired worker is settled: made at `at`, with its PRs last read at `read`.
+type settledMark struct{ at, read time.Time }
+
+// settledPRs says a worker's PRs need no read of GitHub: it is retired, it was read in full at least once, every PR it
+// has is over (merged or closed), every PR its `done` names has a row, and no `done` of it is newer than its last read
+// (that one may name a PR not read yet, or the branch may have one opened after a merge). Only a read nobody forces is
+// skipped for it (`mesh check`, a user's refresh and a resumed worker still read). The judgment reads the run's
+// messages, so it stands for settledRecheck.
 func (d *Daemon) settledPRs(ctx context.Context, a *v1.Agent, rows []*v1.PullRequest) bool {
 	if a.State != v1.AgentState_AGENT_STATE_RETIRED {
-		d.prs.setSettled(a.Id, false, time.Time{})
+		d.prs.setSettled(a.Id, false, time.Time{}, time.Time{})
 		return false
 	}
+	have := map[string]bool{}
 	for _, p := range rows {
 		if p.Stale || (p.State != "merged" && p.State != "closed") {
 			return false
 		}
+		have[prKey(p.Url)] = true
 	}
-	read := d.prs.lastRead(a.Id)
-	if d.prs.wasSettled(a.Id, read) {
-		return true // a retired worker sends no new report: the run's messages are not read again until it is read
+	read, now := d.prs.lastRead(a.Id), d.nowTime()
+	if read.IsZero() {
+		return false // never read in full (a seeded daemon knows it from the rows; an agent with none is read once)
 	}
-	rep, err := lastReport(d.store.Read(ctx), a)
+	if d.prs.wasSettled(a.Id, read, now) {
+		return true
+	}
+	msgs, err := d.store.Read(ctx).RunMessages(a.RunId, "", -1)
 	if err != nil {
 		return false
 	}
+	for _, u := range reportPRs(msgs, a) {
+		if !have[prKey(u)] {
+			return false // a link of its report that no read recorded (a read cut short can leave one out)
+		}
+	}
+	rep := lastReportOf(msgs, a)
 	settled := rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_DONE || !rep.CreatedAt.AsTime().After(read)
-	d.prs.setSettled(a.Id, settled, read)
+	d.prs.setSettled(a.Id, settled, read, now)
 	return settled
 }
 
-// wasSettled reports whether the agent was judged settled at this read time (and has not been resumed since).
-func (t *prTracker) wasSettled(agentID string, read time.Time) bool {
+// wasSettled reports whether the agent was judged settled for this read less than settledRecheck ago.
+func (t *prTracker) wasSettled(agentID string, read, now time.Time) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	at, ok := t.settled[agentID]
-	return ok && at.Equal(read)
+	m, ok := t.settled[agentID]
+	return ok && m.read.Equal(read) && now.Sub(m.at) < settledRecheck
 }
 
 // setSettled remembers (or forgets) a settled judgment.
-func (t *prTracker) setSettled(agentID string, settled bool, read time.Time) {
+func (t *prTracker) setSettled(agentID string, settled bool, read, now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !settled {
@@ -775,9 +793,9 @@ func (t *prTracker) setSettled(agentID string, settled bool, read time.Time) {
 		return
 	}
 	if t.settled == nil {
-		t.settled = map[string]time.Time{}
+		t.settled = map[string]settledMark{}
 	}
-	t.settled[agentID] = read
+	t.settled[agentID] = settledMark{at: now, read: read}
 }
 
 // refreshPRs reads an agent's PRs from GitHub (calls on ghCtx, which may be cut short; the database on ctx) when they
@@ -806,7 +824,7 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		return
 	}
 	// A read nobody forced is paced (ghgate.go): with no token it is left for the next poll, its last state shown.
-	if !force && !d.prs.gate.allowRead() {
+	if !force && !d.prs.gate.readToken(ctx) {
 		d.prs.abort(a.Id)
 		return
 	}

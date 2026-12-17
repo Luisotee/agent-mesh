@@ -105,9 +105,9 @@ func (g *ghGate) pausedFor(bucket string, now time.Time) error {
 }
 
 // acquire takes a process slot; an error when a pause covers the call or the context ends first.
-func (g *ghGate) acquire(ctx context.Context, bucket string, now time.Time) error {
+func (g *ghGate) acquire(ctx context.Context, bucket string, now func() time.Time) error {
 	g.init()
-	if err := g.pausedFor(bucket, now); err != nil {
+	if err := g.pausedFor(bucket, now()); err != nil {
 		return err
 	}
 	select {
@@ -116,7 +116,7 @@ func (g *ghGate) acquire(ctx context.Context, bucket string, now time.Time) erro
 		return ctx.Err()
 	}
 	// A pause may have begun while it waited for the slot.
-	if err := g.pausedFor(bucket, now); err != nil {
+	if err := g.pausedFor(bucket, now()); err != nil {
 		<-g.slots
 		return err
 	}
@@ -125,9 +125,21 @@ func (g *ghGate) acquire(ctx context.Context, bucket string, now time.Time) erro
 
 func (g *ghGate) release() { <-g.slots }
 
-// allowRead is the token of one background read of PRs (a pass's look at an agent, a feedback watch of a PR).
-func (g *ghGate) allowRead() bool {
+// ghWaitKey marks a context of the daemon's own background pass (the feedback watch), which waits for a read token
+// instead of dropping the read: it runs off any request, and a pass that dropped what it reached after the burst would
+// never get to the agents at the end of its walk.
+type ghWaitKey struct{}
+
+func ghPatient(ctx context.Context) context.Context { return context.WithValue(ctx, ghWaitKey{}, true) }
+
+// readToken is the token of one background read of PRs (a pass's look at an agent, a feedback watch of a PR): a
+// request's caller gets it or is told no at once (its read is left for the next poll, never queued), a patient
+// context waits for it. False when there is none (or the patient context ended).
+func (g *ghGate) readToken(ctx context.Context) bool {
 	g.init()
+	if ctx.Value(ghWaitKey{}) != nil {
+		return g.reads.Wait(ctx) == nil
+	}
 	return g.reads.Allow()
 }
 
@@ -160,7 +172,17 @@ func (d *Daemon) ghRefused(ctx context.Context, cwd, bucket string) error {
 	spent := map[string]time.Time{} // buckets of the hourly budget at zero → their reset
 	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ghProbeTimeout)
 	defer cancel()
-	if out, err := d.execGH(pctx, cwd, "api", "rate_limit"); err == nil {
+	// The probe is a `gh` process too: it takes a slot (the refused call released its own before asking).
+	probe := func() ([]byte, error) {
+		select {
+		case g.slots <- struct{}{}:
+			defer func() { <-g.slots }()
+			return d.execGH(pctx, cwd, "api", "rate_limit")
+		case <-pctx.Done():
+			return nil, pctx.Err()
+		}
+	}
+	if out, err := probe(); err == nil {
 		var rl struct {
 			Resources map[string]struct {
 				Remaining int64 `json:"remaining"`

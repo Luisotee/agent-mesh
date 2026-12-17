@@ -712,6 +712,11 @@ func lastReport(r store.Reader, a *v1.Agent) (*v1.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	return lastReportOf(msgs, a), nil
+}
+
+// lastReportOf is lastReport over the run's messages already read.
+func lastReportOf(msgs []*v1.Message, a *v1.Agent) *v1.Message {
 	var report *v1.Message
 	for _, m := range msgs {
 		if foreignMsg(m) {
@@ -724,7 +729,7 @@ func lastReport(r store.Reader, a *v1.Agent) (*v1.Message, error) {
 			report = m
 		}
 	}
-	return report, nil
+	return report
 }
 
 // plannerOwesItsPlan reports whether the agent is a planner at work on its plan: in its plan phase, with no report
