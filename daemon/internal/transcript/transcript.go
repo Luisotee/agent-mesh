@@ -85,6 +85,7 @@ func Cut(s string, n int) (string, bool) {
 }
 
 // CutEntry cuts an entry's text to its cap (MaxUserText for a user entry, MaxText otherwise) and sets Truncated.
+// Callers set Kind before calling it.
 func CutEntry(e *agentmeshv1.TranscriptEntry) {
 	n := MaxText
 	if e.Kind == agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER {
