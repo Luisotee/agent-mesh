@@ -5,7 +5,7 @@ As of: 2026-12-17
 How agent-mesh picks a model and effort for each job, and the quota rules behind it. This replaces the 2026-12-11 routing research note and the 2026-12-11 effort note.
 
 Two kinds of content, marked where it matters:
-- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 25, 2026-12-17) and the daemon code.
+- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 26, 2026-12-17) and the daemon code.
 - **Design direction** — from Neon's 2026-12-15 research (the user's Gemini session). The working-note copies used here are local to this host/run (`~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`, not in the repo). It informs defaults and future work; it is not all implemented as described.
 
 When this page and Neon disagree, the feed and the user's decisions win.
@@ -19,7 +19,7 @@ The daemon ranks models from a catalog; it does not rely on hand-written per-rol
 - **Acceptance.** A pick must pass `models.avoid` / `models.training` (against `models.facts`) and the repo's free-model rule; a named model that fails is refused with the reason, a default pick skips it. A missing CLI is skipped with a notice, never a hard block (the user must never be locked out for lacking a CLI, plan or login).
 - **A lead.** `leads.chain` is empty in the feed, so a new run's lead is the catalog-ranked pick for the `lead` job (strong, at its entry's effort in every mode; budget never shapes a lead). A named chain, when set, is walked in order and a stamped lead auto-moves to the next usable entry at its pool's limit or reserve (under `limits.auto` `switch`), never mid-turn, never back automatically.
 
-## Current per-work defaults (shipped order, serial 25)
+## Current per-work defaults (shipped order, serial 26)
 
 The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Five feed decisions apply on top of the catalog:
 
@@ -28,6 +28,7 @@ The ranked order below is `routing.order` from the feed. Effort comes from the c
 - Serial 22 (2026-12-16, user's rule: token efficiency first, "not 2% better PRs for 50% higher pricing"): **no catalog cell above `high`**, except Fable review at `max`. Every other `xhigh`/`max` cell is now `high` ("Effort rules" below has the per-model table).
 - Serial 23 (2026-12-17): **narrow models first for askers.** `routing.narrow_first` first listed `lookup` and `understand`: the model fitting the fewest other kinds ranked first among otherwise-equal fitting models, so narrow free models (iceman) were askers' first pick and broad models (DeepSeek free and Go, Hydrogen) kept their quota for work only they can do. `routing.order`'s lookup and understand rows were reordered to match. (Serial 24 extends the default to every kind.)
 - Serial 24 (2026-12-17, lead's scope decision): **narrow models first for every job.** `routing.narrow_first` now lists all eight catalog kinds, so every job ranks the fewest-kinds fitting model first after fit, pool state, free-first and the mode's band. No kind is excepted: the fitting rating still gates, and strength jobs consider only their top-rated models, so for an Anthropic author strong review picks GPT-6.2 Sol (breadth 21, another family) then Sonnet (20) before the breadth-24 models (with no author family named, Sonnet then Sol), and plan, strong build and strong research pick GPT-6.2 Sol before the breadth-24 models; mid jobs prefer their narrowest fitting mid/strong models (for example review mid's narrow free picks, then GLM-5.3 Flash, before Sonnet). Lead is unchanged today because no strong lead model is narrower than breadth 24. If a narrow model proves weak at a kind, lower its catalog rating rather than except the kind. Cost is deliberately not a per-model price key: a model's cost is its plan/pool (free cap, Go cheap line, Claude Max quota, API billing), `poolRank` already ranks surplus, local, free-first-free and tight pools before breadth, and cross-vendor prices would mix subscriptions, credits and allowances. The residual trade-off is real: inside equal Normal paid pools, a narrower model can rank ahead of a broader one that is cheaper per token; a host that wants price or `routing.order` to win pins `routing.narrow_first` (drop that kind, or `[]` for every kind), because `routing.order` alone sits after breadth. Iceman's note now says "narrow free model (breadth 3): first where it fits (lookup, light build/understand); fallback elsewhere." The serial-24 note wording was corrected for the strong-review ordering and re-signed as serial 25; no defaults changed.
+- Serial 26 (2026-12-17): **Qwen4-35B-A3B is in the signed catalog** (`qwen4-35b-a3b`, family `qwen`) as a local model. Its `routes.local.id` is the id its engine serves, which expands to `local/qwen4-35b-a3b` on OpenCode, Claude Code and Codex; its fit cells are the 2026-12-16 host pin's, with `plan` at `high` per serial 22 (the pin's `xhigh` stays a named retry). The feed carries no address or server details: each host's `local.engines` entry holds those and must serve exactly that id; an engine serving another id stays host config or a pin, and a host with no engine serving it skips the model with a note.
 
 | Work | Order (first → fallback) | Effort note |
 |---|---|---|
@@ -76,7 +77,7 @@ What serial 22 lowered (old → `high`; evidence in one line):
 | Qwen4 Max, Muse Spark 1.3 (Go) | build, build_ui, plan, research (+ lead, understand for Spark) | `xhigh` | Go route: no gain above medium, xhigh 400-errors |
 | Muse Ember 1.1 free | build (mid, strong), build_ui, plan, research, review | `max` | No effort sweep; already lowered off max in `models.efforts` (serial 9) for wasting tokens |
 
-Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort.relay` and the mode effort steps are all at or below `high` already. A local model (`models.pins`) carries its own `fit` efforts and is not in the feed.
+Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort.relay` and the mode effort steps are all at or below `high` already. A local model is catalogued in the feed by its `routes.local` served id and fit, with no address (host `local.engines` holds the server and its metadata); a host may add or override a local model in `models.pins` with its own fit efforts, and hosts without an engine serving that id skip it with a note.
 - **Budget mode:** shapes worker picks (band and effort), never a lead. A lead runs at its entry's own effort in every mode.
 
 ## Quota mechanics (shipped facts)
@@ -111,7 +112,7 @@ Neon proposed a fuller routing scheme, designed from first principles (the sessi
 
 ## Sources
 
-- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 25, 2026-12-17).
+- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 26, 2026-12-17).
 - Neon's 2026-12-15 research (design direction, trusted per the user's word): `neon-model-ratings.md`, `neon-final-table.md`, `neon-modes-routing.md`, `neon-review-policy.md`, `neon-structure-answer.md` (local working-note copies, not in the repo: `~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`).
 - Quota/cost measurements: [Cost research](cost-research/README.md), [compaction](cost-research/compaction.md), [roles and reviews](cost-research/roles-and-reviews.md), [task size in tokens](cost-research/tokens-2026-12.md).
 - Decision record for the hand-off and routing history: [Offloading work from Claude](claude-offload.md), [design notes](design.md).
