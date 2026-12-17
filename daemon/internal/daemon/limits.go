@@ -1339,7 +1339,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 				role = "researcher"
 			}
 		}
-		chain, _, _, serr := d.roleChain(context.Background(), r, role, a.Kind, a.Repo)
+		chain, _, _, serr := d.roleChain(context.Background(), r, role, a.Kind, a.Repo, d.leanFor(r, a.RunId, a.Repo))
 		if serr != nil || len(chain) == 0 {
 			return pickOn{}, nil, nil
 		}
@@ -1431,7 +1431,7 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	}
 	reviewer := isReviewer(a)
 	chain, tierEffort, _, err := d.pickChainEfforts(r, a.Repo, d.freeModelsOff(r, a.Repo), a.Kind, "strong", reviewer,
-		a.Job, d.bandFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
+		a.Job, d.leanFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
 	if err != nil {
 		return pickOn{}, nil, nil
 	}

@@ -28,6 +28,7 @@ public  final class RouteModelRequest extends
     repo_ = "";
     question_ = "";
     mode_ = "";
+    pace_ = "";
     size_ = "";
     author_ = "";
   }
@@ -529,6 +530,73 @@ public  final class RouteModelRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_FIELD_NUMBER = 11;
+  private java.lang.String pace_;
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
 
   }
 
@@ -1277,6 +1345,75 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
+     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * </pre>
+     *
+     * <code>string pace = 11 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <pre>
+     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * </pre>
+     *
+     * <code>string pace = 11 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <pre>
+     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * </pre>
+     *
+     * <code>string pace = 11 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * </pre>
+     *
+     * <code>string pace = 11 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <pre>
+     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * </pre>
+     *
+     * <code>string pace = 11 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
      * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
      * least as strong for review (capped at the job's band) is available.
@@ -1429,10 +1566,12 @@ public  final class RouteModelRequest extends
             "mode_",
             "size_",
             "author_",
+            "pace_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208";
+              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
+              "\u000b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

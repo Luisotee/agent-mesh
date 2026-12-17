@@ -354,19 +354,42 @@ func NormalMode(s string) string {
 
 // checkModeProjects is the `mode.projects` leaf's check: an object from a non-empty repo to a mode.
 func checkModeProjects(v any) error {
+	return checkAxisProjects(v, "mode.projects", NormalMode, Modes)
+}
+
+// checkAxisProjects is the check of a `mode.projects` or `pace.projects` leaf: an object from a non-empty repo to a
+// value the axis normaliser accepts.
+func checkAxisProjects(v any, key string, normal func(string) string, choices []string) error {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return fmt.Errorf("mode.projects must be a JSON object from a repo to a mode")
+		return fmt.Errorf("%s must be a JSON object from a repo to a value", key)
 	}
 	for k, x := range m {
 		if strings.TrimSpace(k) == "" {
-			return fmt.Errorf("mode.projects has an empty repo name")
+			return fmt.Errorf("%s has an empty repo name", key)
 		}
-		if s, ok := x.(string); !ok || NormalMode(s) == "" {
-			return fmt.Errorf("mode.projects[%q] is %v: one of %s", k, x, strings.Join(Modes, ", "))
+		if s, ok := x.(string); !ok || normal(s) == "" {
+			return fmt.Errorf("%s[%q] is %v: one of %s", key, k, x, strings.Join(choices, ", "))
 		}
 	}
 	return nil
+}
+
+// Paces are the values of the `pace` setting, a run's pace and a repo's.
+var Paces = []string{"patient", "normal", "urgent"}
+
+// NormalPace is a stored or named pace in its current name: "" when the value is none of those.
+func NormalPace(s string) string {
+	switch s {
+	case "patient", "normal", "urgent":
+		return s
+	}
+	return ""
+}
+
+// checkPaceProjects is the `pace.projects` leaf's check: an object from a non-empty repo to a pace.
+func checkPaceProjects(v any) error {
+	return checkAxisProjects(v, "pace.projects", NormalPace, Paces)
 }
 
 // claudeLeanListKeys are the `claude.projects` keys, each the leaf of the same name without `claude.`.
@@ -637,6 +660,17 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
 			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `economy`, `balanced` or `quality` (the old `standard` and `budget` still read as `balanced` and `economy`); it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
 			Validate: checkModeProjects},
+		Leaf{Key: "pace", Label: "Pace", Group: GroupAgents, Type: String, Default: "normal", Choices: Paces,
+			Summary: "how the host times its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode --pace`, a repo with `mesh mode --repo --pace`, or `pace.projects`): `patient` is cost-first, taking local and free models first on every job, waiting for a free quota's reset instead of going paid within `pace.patient.max_wait`, and leaving other runs `pace.patient.free_share` of each free pool; `normal` takes the fitting models as they come; `urgent` is speed-first, sorting fast cloud models (`pace.urgent.families`) first inside the same band and effort. Pace never lowers a job's level and never touches the lead, planning or the security pass"},
+		Leaf{Key: "pace.projects", Label: "Pace by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
+			Summary:  "a repo's own pace: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `patient`, `normal` or `urgent`; it beats `pace` and is beaten by a run's own (`mesh mode --repo <repo> --pace <pace>` edits it)",
+			Validate: checkPaceProjects},
+		Leaf{Key: "pace.patient.max_wait", Label: "Patient pace wait for free quota", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 86400.0,
+			Summary: "how long patient pace will wait for a free or local entry of a chain to come back from a quota hold before using a paid entry instead, in seconds (default 24 h; 0 never waits); a wait that ends at a reset, and past it the paid entries come back"},
+		Leaf{Key: "pace.patient.free_share", Label: "Patient pace share of a free pool (%)", Group: GroupAgents, Advanced: true, Type: Percent, Default: 50.0,
+			Summary: "how much of a free model's estimated daily cap patient pace may spend before it leaves the model to the other runs until the window resets, in percent (default 50; 0 makes patient pace leave every free pool once it has a cap estimate); the estimate is the median of at least 3 counted hits, and a free model with fewer than 3 hits has no share check"},
+		Leaf{Key: "pace.urgent.families", Label: "Urgent pace fast model families", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"anthropic"},
+			Summary: "the model families urgent pace sorts first, among models of the same fit (default `anthropic`); local and free (`-free`) models are never fast, and when no fast model is free urgent falls back to the normal ranking at the same fit"},
 		Leaf{Key: "mode.economy.band", Label: "Economy mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "low", Choices: []string{"low", "fit", "high"},
 			Summary: "the good-enough band economy mode prefers when a default pick ranks fitting models: `low` takes the level the job names, `fit` as it comes, `high` the top of the band"},
 		Leaf{Key: "mode.balanced.band", Label: "Balanced mode band", Group: GroupAgents, Advanced: true, Type: String, Default: "fit", Choices: []string{"low", "fit", "high"},

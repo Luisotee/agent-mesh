@@ -263,7 +263,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, "", roleDefaultJob(roleForPick), m.Tier)
+		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, lean{}, roleDefaultJob(roleForPick), m.Tier)
 	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	fresh := !d.spawnReplays(ctx, actor, meta)
@@ -531,7 +531,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJob(r, actor.RunId, top, "", "review")
+		kind = d.defaultKindJob(r, actor.RunId, top, lean{}, "review")
 	}
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
@@ -770,7 +770,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var picks []reviewerPick
 	var notes []string
 	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
-	lean := leanOf(d.modeFor(r, actor.RunId, top))
+	lean := d.leanFor(r, actor.RunId, top)
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
 		notes = relay.notes

@@ -62,6 +62,14 @@ const (
 	Research   Kind = "research"
 )
 
+// Pace names the pick's pool and waiting preference: patient (local and free first, wait for a free reset),
+// normal (as they come) and urgent (fast cloud models first at the same fit).
+const (
+	PacePatient = "patient"
+	PaceNormal  = "normal"
+	PaceUrgent  = "urgent"
+)
+
 // PoolState is how much room a candidate's pool has right now.
 type PoolState int
 
@@ -75,16 +83,18 @@ const (
 )
 
 // Job is one pick: a kind at a level, whether the job rewards strength (take the strongest fitting model)
-// or takes a good-enough one (take the right-size band), the mode's band preference, and for reviews the
-// author's family (another family first, as a sort key here; PR 4 turns it into a filter).
+// or takes a good-enough one (take the right-size band), the mode's band preference, the pace (`patient`,
+// `normal` or `urgent`), and for reviews the author's family (another family first, as a sort key here;
+// PR 4 turns it into a filter).
 type Job struct {
 	Kind         Kind
 	Level        Level
 	Strength     bool
 	Band         string // "low" (economy), "fit" (balanced) or "high" (quality); "" reads as "fit"
+	Pace         string // patient, normal or urgent; "" reads as normal
 	AuthorFamily string
 	NamedOnly    bool // --tier top: named-only routes allowed
-	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one
+	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one (forced on under patient)
 	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first
 }
 
@@ -101,18 +111,22 @@ type Candidate struct {
 	Order                  int  // index in routing.order (most specific list), unlisted after listed
 	NamedOnly              bool // route is named-only (catalog `named_only`)
 	Breadth                int  // sum of the model's catalog rating levels over every kind (narrower first)
+	Fast                   bool // a fast cloud model (`pace.urgent.families`): first under urgent
 }
 
 // Rank orders cands for job: the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
-// then the remaining candidates as fallbacks, each group stable-sorted by other-family, pool (surplus,
-// local, free-first free, normal, tight), the band preference (a strength job and the high band rank the
+// then the remaining candidates as fallbacks, each group stable-sorted by fast (urgent), other-family,
+// pool (surplus, local, free-first free, normal, tight), the band preference (a strength job and the high band rank the
 // stronger rating first), breadth on a narrow-first kind (the model fitting the fewest other kinds first),
 // routing order, and prefer last. An unsuitable
 // candidate ranks only when nothing better is on the host, and then with a note. Prefer sits last so
 // the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
 func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
+	if job.Pace == PacePatient {
+		job.FreeFirst = true // patient takes free and local models first on every kind
+	}
 	if len(cands) == 0 {
 		return nil, []string{fmt.Sprintf("no catalog candidate for %s", job.Kind)}
 	}
@@ -210,6 +224,9 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 		bandPref = "fit"
 	}
 	less := func(a, b Candidate) bool {
+		if job.Pace == PaceUrgent && a.Fast != b.Fast {
+			return a.Fast // urgent takes fast cloud models first at the same fit
+		}
 		if ao, bo := otherFamily(job, a), otherFamily(job, b); ao != bo {
 			return ao
 		}

@@ -1593,14 +1593,14 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		} else {
 			var pickedAcct string
-			spawnMode, _ := d.modeFor(r, runID, modeRepo)
+			spawnLean := d.leanFor(r, runID, modeRepo)
 			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
 			if role == v1.AgentRole_AGENT_ROLE_ASKER {
 				catKind = roleCatalogKind(askerRole(m.AskerRole))
 			} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 				catKind = roleCatalogKind("researcher")
 			}
-			if model, effort, pickedAcct, pickNote, err = d.pickInJobNoteFor(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnMode, catKind); err != nil {
+			if model, effort, pickedAcct, pickNote, err = d.pickInJobNoteFor(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnLean, catKind); err != nil {
 				return nil, err
 			}
 			if !accountPinned {

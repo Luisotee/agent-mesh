@@ -18,6 +18,7 @@ public  final class SetModeRequest extends
     mode_ = "";
     runId_ = "";
     repo_ = "";
+    pace_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -71,8 +72,9 @@ public  final class SetModeRequest extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -84,8 +86,9 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -98,8 +101,9 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -113,8 +117,9 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -125,8 +130,9 @@ public  final class SetModeRequest extends
   }
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -270,6 +276,78 @@ public  final class SetModeRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     repo_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_FIELD_NUMBER = 5;
+  private java.lang.String pace_;
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
 
   }
 
@@ -419,8 +497,9 @@ public  final class SetModeRequest extends
 
     /**
      * <pre>
-     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-     * applies (run, then repo, then the host's `mode`); empty only reads.
+     * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+     * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+     * mode alone (reads, or sets only `pace`).
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -432,8 +511,9 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-     * applies (run, then repo, then the host's `mode`); empty only reads.
+     * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+     * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+     * mode alone (reads, or sets only `pace`).
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -446,8 +526,9 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-     * applies (run, then repo, then the host's `mode`); empty only reads.
+     * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+     * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+     * mode alone (reads, or sets only `pace`).
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -462,8 +543,9 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-     * applies (run, then repo, then the host's `mode`); empty only reads.
+     * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+     * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+     * mode alone (reads, or sets only `pace`).
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -476,8 +558,9 @@ public  final class SetModeRequest extends
     }
     /**
      * <pre>
-     * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-     * applies (run, then repo, then the host's `mode`); empty only reads.
+     * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+     * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+     * mode alone (reads, or sets only `pace`).
      * </pre>
      *
      * <code>string mode = 2 [json_name = "mode"];</code>
@@ -629,6 +712,80 @@ public  final class SetModeRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+     * it alone (reads, or sets only `mode`).
+     * </pre>
+     *
+     * <code>string pace = 5 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <pre>
+     * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+     * it alone (reads, or sets only `mode`).
+     * </pre>
+     *
+     * <code>string pace = 5 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <pre>
+     * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+     * it alone (reads, or sets only `mode`).
+     * </pre>
+     *
+     * <code>string pace = 5 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+     * it alone (reads, or sets only `mode`).
+     * </pre>
+     *
+     * <code>string pace = 5 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <pre>
+     * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+     * it alone (reads, or sets only `mode`).
+     * </pre>
+     *
+     * <code>string pace = 5 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetModeRequest)
   }
   @java.lang.Override
@@ -650,10 +807,11 @@ public  final class SetModeRequest extends
             "mode_",
             "runId_",
             "repo_",
+            "pace_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

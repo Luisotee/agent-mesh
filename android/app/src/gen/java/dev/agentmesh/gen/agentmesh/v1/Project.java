@@ -21,6 +21,7 @@ public  final class Project extends
     branches_ = emptyProtobufList();
     pullRequests_ = emptyProtobufList();
     mode_ = "";
+    pace_ = "";
   }
   private int bitField0_;
   public static final int PATH_FIELD_NUMBER = 1;
@@ -609,7 +610,7 @@ public  final class Project extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -621,7 +622,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -634,7 +635,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -648,7 +649,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -659,7 +660,7 @@ public  final class Project extends
   }
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -669,6 +670,73 @@ public  final class Project extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_FIELD_NUMBER = 9;
+  private java.lang.String pace_;
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
 
   }
 
@@ -1376,7 +1444,7 @@ public  final class Project extends
 
     /**
      * <pre>
-     * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+     * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1388,7 +1456,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+     * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1401,7 +1469,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+     * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1416,7 +1484,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+     * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1429,7 +1497,7 @@ public  final class Project extends
     }
     /**
      * <pre>
-     * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+     * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
      * </pre>
      *
      * <code>string mode = 8 [json_name = "mode"];</code>
@@ -1440,6 +1508,75 @@ public  final class Project extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setModeBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * </pre>
+     *
+     * <code>string pace = 9 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <pre>
+     * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * </pre>
+     *
+     * <code>string pace = 9 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <pre>
+     * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * </pre>
+     *
+     * <code>string pace = 9 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * </pre>
+     *
+     * <code>string pace = 9 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <pre>
+     * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+     * </pre>
+     *
+     * <code>string pace = 9 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
       return this;
     }
 
@@ -1469,10 +1606,11 @@ public  final class Project extends
             "inReposDir_",
             "lastUsed_",
             "mode_",
+            "pace_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u021a\u0005\u001b\u0006\u0007\u0007\u1009\u0000\b\u0208";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u021a\u0005\u001b\u0006\u0007\u0007\u1009\u0000\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

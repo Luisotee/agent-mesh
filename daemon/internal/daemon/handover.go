@@ -195,12 +195,12 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	if m.Ui {
 		job.Kind = routing.BuildUI
 	}
+	ln := d.leanFor(r, a.RunId, a.Repo)
 	if job.Level != routing.Strong {
-		job.Band = d.bandFor(r, a.RunId, a.Repo)
+		job.Band = ln.band
 	}
-	mode, _ := d.modeFor(r, a.RunId, a.Repo)
 	d.warmOpenCodeModels(ctx, opencode.Kind)
-	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo)
+	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo, ln)
 	seen, skipped := map[string]bool{}, []string(nil)
 	paidOnly := d.holdsPrivate(r, a)
 	for _, c := range ranked {
@@ -224,7 +224,7 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			freeOff = privateHolderListed
 		}
 		model, effort, account, err := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
-			"approving "+a.Name, false, effJob, "", mode)
+			"approving "+a.Name, false, effJob, "", ln)
 		if err != nil {
 			skip(err.Error())
 			continue
@@ -251,7 +251,7 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 				continue
 			}
 		}
-		why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, mode)
+		why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
 		if paidOnly {
 			why += "; free models left out, as this plan's author holds private knowledge"
 		}

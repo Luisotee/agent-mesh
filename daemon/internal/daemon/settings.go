@@ -260,8 +260,8 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	var changed bool
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
-		var before map[string]string
-		if l.Key == "mode" || l.Key == "mode.projects" {
+		var before map[string]runAxes
+		if isAxisSetting(l.Key) {
 			if before, err = d.snapshotEffectiveModes(t.Reader); err != nil {
 				return err
 			}
@@ -281,7 +281,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		if changed && beforeOK {
 			out.Note = d.chainDriftNote(t.Reader, l, settingValueOf(beforeSetting), settingValueOf(out.Setting))
 		}
-		if l.Key == "mode" || l.Key == "mode.projects" {
+		if isAxisSetting(l.Key) {
 			if err := d.fanoutModeChange(t, before); err != nil {
 				return err
 			}
@@ -535,8 +535,8 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	var changed bool
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceResetSettingProcedure, out, func(t *store.Tx) error {
 		var err error
-		var before map[string]string
-		if l.Key == "mode" || l.Key == "mode.projects" {
+		var before map[string]runAxes
+		if isAxisSetting(l.Key) {
 			if before, err = d.snapshotEffectiveModes(t.Reader); err != nil {
 				return err
 			}
@@ -545,7 +545,7 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 		if err != nil {
 			return err
 		}
-		if l.Key == "mode" || l.Key == "mode.projects" {
+		if isAxisSetting(l.Key) {
 			if err := d.fanoutModeChange(t, before); err != nil {
 				return err
 			}

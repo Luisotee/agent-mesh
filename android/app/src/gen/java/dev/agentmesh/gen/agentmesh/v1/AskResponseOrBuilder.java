@@ -195,7 +195,7 @@ public interface AskResponseOrBuilder extends
 
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -207,7 +207,7 @@ public interface AskResponseOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -240,4 +240,44 @@ public interface AskResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeSourceBytes();
+
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
+
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @return The paceSource.
+   */
+  java.lang.String getPaceSource();
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @return The bytes for paceSource.
+   */
+  com.google.protobuf.ByteString
+      getPaceSourceBytes();
 }

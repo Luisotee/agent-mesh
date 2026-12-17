@@ -31,7 +31,7 @@ public interface SetModeResponseOrBuilder extends
 
   /**
    * <pre>
-   * The effective mode for the run (and repo): `standard` or `budget`.
+   * The effective mode for the run (and repo): `economy`, `balanced` or `quality`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -40,7 +40,7 @@ public interface SetModeResponseOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The effective mode for the run (and repo): `standard` or `budget`.
+   * The effective mode for the run (and repo): `economy`, `balanced` or `quality`.
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -100,4 +100,64 @@ public interface SetModeResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSummaryBytes();
+
+  /**
+   * <pre>
+   * The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+   * </pre>
+   *
+   * <code>string pace = 6 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+   * </pre>
+   *
+   * <code>string pace = 6 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
+
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`.
+   * </pre>
+   *
+   * <code>string pace_source = 7 [json_name = "paceSource"];</code>
+   * @return The paceSource.
+   */
+  java.lang.String getPaceSource();
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`.
+   * </pre>
+   *
+   * <code>string pace_source = 7 [json_name = "paceSource"];</code>
+   * @return The bytes for paceSource.
+   */
+  com.google.protobuf.ByteString
+      getPaceSourceBytes();
+
+  /**
+   * <pre>
+   * The repo's own pace, empty when it has none.
+   * </pre>
+   *
+   * <code>string project_pace = 8 [json_name = "projectPace"];</code>
+   * @return The projectPace.
+   */
+  java.lang.String getProjectPace();
+  /**
+   * <pre>
+   * The repo's own pace, empty when it has none.
+   * </pre>
+   *
+   * <code>string project_pace = 8 [json_name = "projectPace"];</code>
+   * @return The bytes for projectPace.
+   */
+  com.google.protobuf.ByteString
+      getProjectPaceBytes();
 }

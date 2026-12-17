@@ -23,8 +23,9 @@ public interface SetModeRequestOrBuilder extends
 
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -33,8 +34,9 @@ public interface SetModeRequestOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-   * applies (run, then repo, then the host's `mode`); empty only reads.
+   * `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+   * (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+   * mode alone (reads, or sets only `pace`).
    * </pre>
    *
    * <code>string mode = 2 [json_name = "mode"];</code>
@@ -82,4 +84,26 @@ public interface SetModeRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRepoBytes();
+
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * it alone (reads, or sets only `mode`).
+   * </pre>
+   *
+   * <code>string pace = 5 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
 }

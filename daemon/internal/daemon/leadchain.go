@@ -59,7 +59,7 @@ func (d *Daemon) leadChain(r store.Reader) ([]settings.LeadEntry, error) {
 	if err != nil || len(chain) > 0 {
 		return chain, err
 	}
-	ranked, _ := d.rankedCandidates(context.Background(), r, routing.Job{Kind: routing.Lead, Level: routing.Strong, Strength: true}, "", "")
+	ranked, _ := d.rankedCandidates(context.Background(), r, routing.Job{Kind: routing.Lead, Level: routing.Strong, Strength: true}, "", "", lean{pace: paceNormal})
 	for _, c := range ranked {
 		chain = append(chain, settings.LeadEntry{Kind: c.CLI, Model: c.ID, Effort: c.Effort})
 	}

@@ -44,6 +44,9 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if m.Mode != "" && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
+	if m.Pace != "" && !validPace(m.Pace) {
+		return nil, invalid("pace %q: one of %s", m.Pace, strings.Join(settings.Paces, ", "))
+	}
 	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
 		return nil, invalid("question %q: lookup or understand", m.Question)
 	}
@@ -70,20 +73,29 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		} else {
 			mode = d.resolveMode(r, mode)
 		}
+		pace, paceSource := m.Pace, "named"
+		if pace == "" {
+			pace, paceSource = d.paceFor(r, runID, repo)
+		} else {
+			pace = d.resolvePace(r, pace)
+		}
+		ln := lean{mode: mode, band: d.modeBand(r, mode), pace: pace}
 		if catalogJobs[job] {
 			var cerr error
-			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, mode)
+			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, ln)
 			return cerr
 		}
-		p, err := d.routePick(ctx, r, m, job, runID, repo, mode)
+		p, err := d.routePick(ctx, r, m, job, runID, repo, ln)
 		if err != nil {
 			return err
 		}
 		out.Pick, out.Basis = routePickName(p.Kind, p.Model), p.Basis
 		out.Reason = p.Reason
+		note := fmt.Sprintf("%s mode from %s, %s pace from %s", mode, source, pace, paceSource)
 		if p.Tier != "" {
-			out.Reason = strings.TrimSpace(out.Reason + fmt.Sprintf(" (%s mode from %s; tier %s)", mode, source, p.Tier))
+			note += "; tier " + p.Tier
 		}
+		out.Reason = strings.TrimSpace(out.Reason + " (" + note + ")")
 		out.Chain = p.Walk
 		if len(p.Walk) == 0 && len(p.Chain) > 0 {
 			lim := d.reserveLimits(r, p.Kind)
@@ -110,7 +122,7 @@ type routePick struct {
 	Walk                                     []*v1.ChainModel // a cross-CLI walk shown as is (an asker role's), instead of Chain
 }
 
-func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo, mode string) (routePick, error) {
+func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (routePick, error) {
 	switch job {
 	case "asker", "understand", "researcher":
 		role := job
@@ -128,18 +140,18 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 					return routePick{}, err
 				}
 				if kind == "" {
-					kind = d.defaultKindJobTier(r, runID, repo, mode, roleDefaultJob(role), tier)
+					kind = d.defaultKindJobTier(r, runID, repo, ln, roleDefaultJob(role), tier)
 				}
-				model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, "", m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKind)
+				model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, "", m.Effort, "", "a `mesh route` preview", false, effJob, "", ln, catKind)
 				if err != nil {
 					return routePick{}, err
 				}
-				chain, _, _, _ := d.tierChainForBand(r, kind, tier, catKind, d.modeBand(r, mode))
+				chain, _, _, _ := d.tierChainForBand(r, kind, tier, catKind, ln)
 				return routePick{Kind: kind, Model: model, Effort: effort, Tier: tier, Basis: "catalog", Reason: "catalog pick for " + string(catKind) + " at " + tier, Chain: chain}, nil
 			}
 			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
 			// it tried in order with their standing, and why each CLI was passed over.
-			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, mode)
+			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln)
 			if err != nil {
 				return routePick{}, err
 			}
@@ -169,19 +181,19 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		kind := m.Kind
 		if kind == "" {
-			kind = d.defaultKindJobTier(r, runID, repo, mode, roleDefaultJob(role), tier)
+			kind = d.defaultKindJobTier(r, runID, repo, ln, roleDefaultJob(role), tier)
 		}
 		var err error
 		if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 			return routePick{}, err
 		}
-		model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKind)
+		model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", ln, catKind)
 		if err != nil {
 			return routePick{}, err
 		}
-		chain, _, _ := d.tierChainOfRole(r, role, kind)
+		chain, _, _ := d.tierChainOfRole(r, role, kind, ln)
 		if tier != "" {
-			chain, _, _, _ = d.tierChainForBand(r, kind, tier, catKind, d.modeBand(r, mode))
+			chain, _, _, _ = d.tierChainForBand(r, kind, tier, catKind, ln)
 		}
 		if len(chain) == 0 {
 			chain = []string{m.Model}
@@ -203,10 +215,10 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 		}
 		if m.Kind != "" || m.Model != "" {
-			return d.routeNamedJob(r, m, tier, runID, mode, "review", reviewJobOf(size, tier, false, false))
+			return d.routeNamedJob(r, m, tier, runID, ln, "review", reviewJobOf(size, tier, false, false))
 		}
 		ak, am := splitSlot(strings.TrimSpace(m.Author))
-		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: ak, Model: am}, nil, repo, mode)
+		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: ak, Model: am}, nil, repo, ln)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -219,7 +231,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		p := picks[0]
 		// The chain reviewerModel walked: ranked for review in the mode's band, not the build ranking.
-		chain, effort, _, _ := d.tierChainForBand(r, p.Kind, tier, routing.Review, d.modeBand(r, mode))
+		chain, effort, _, _ := d.tierChainForBand(r, p.Kind, tier, routing.Review, ln)
 		fb := effort
 		if e2, err := d.reviewEffort(r, p.Kind, tier, false); err == nil && e2 != "" {
 			fb = e2
@@ -227,7 +239,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if p.Effort != "" {
 			fb = p.Effort
 		}
-		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb, mode)
+		effort, _ = d.jobEffort(ctx, r, p.Kind, p.Model, reviewJobOf(size, tier, false, false), "", fb, ln.mode)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
 	default: // worker, frontend, backend, plan
 		tier := m.Tier
@@ -247,7 +259,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if tier == "light" && (job == "worker" || job == "backend") {
 			effJob = "trivial"
 		}
-		p, err := d.routeNamedJob(r, m, tier, runID, mode, kindJob, effJob)
+		p, err := d.routeNamedJob(r, m, tier, runID, ln, kindJob, effJob)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -257,22 +269,22 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			p.Basis, p.Reason = "named", "named by the caller"
 		}
 		// The chain the pick walked: ranked for the same job and mode band, so preview and spawn agree.
-		p.Chain, _, _, _ = d.tierChainForBand(r, p.Kind, tier, catKindOfJob(effJob, false), d.modeBand(r, mode))
+		p.Chain, _, _, _ = d.tierChainForBand(r, p.Kind, tier, catKindOfJob(effJob, false), ln)
 		return p, nil
 	}
 }
 
 // routeNamedJob resolves a caller-named kind or model at a tier, for one job's default kind when none is named.
-func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, runID, mode, job, effJob string) (routePick, error) {
+func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, runID string, ln lean, job, effJob string) (routePick, error) {
 	kind := m.Kind
 	if kind == "" {
-		kind = d.defaultKindJobTier(r, runID, m.Repo, mode, job, tier)
+		kind = d.defaultKindJobTier(r, runID, m.Repo, ln, job, tier)
 	}
 	var err error
 	if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 		return routePick{}, err
 	}
-	model, effort, _, _, err := d.pickInJobNoteFor(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKindOfJob(effJob, false))
+	model, effort, _, _, err := d.pickInJobNoteFor(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", ln, catKindOfJob(effJob, false))
 	if err != nil {
 		return routePick{}, err
 	}
@@ -280,8 +292,8 @@ func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, ru
 }
 
 // tierChainOfRole is a role's chain for a kind: the pin when set, else the catalog-ranked ids for the role.
-func (d *Daemon) tierChainOfRole(r store.Reader, role, kind string) (chain []string, effort string, err error) {
-	chain, effort, _, err = d.roleChain(context.Background(), r, role, kind, "")
+func (d *Daemon) tierChainOfRole(r store.Reader, role, kind string, ln lean) (chain []string, effort string, err error) {
+	chain, effort, _, err = d.roleChain(context.Background(), r, role, kind, "", ln)
 	return chain, effort, err
 }
 
@@ -300,8 +312,8 @@ func routePickName(kind, model string) string {
 // ask puts in its response's "default:" line when the caller picks another model.
 func (d *Daemon) defaultFor(ctx context.Context, r store.Reader, job, question, tier, size, runID, repo string) (kind, model, effort, reason string) {
 	m := &v1.RouteModelRequest{Job: job, Question: question, Tier: tier, Size: size, Repo: repo}
-	mode, _ := d.modeFor(r, runID, repo)
-	p, err := d.routePick(ctx, r, m, job, runID, repo, mode)
+	ln := d.leanFor(r, runID, repo)
+	p, err := d.routePick(ctx, r, m, job, runID, repo, ln)
 	if err != nil {
 		return "", "", "", ""
 	}
@@ -311,7 +323,7 @@ func (d *Daemon) defaultFor(ctx context.Context, r store.Reader, job, question, 
 // catalogRoute is the catalog preview `mesh route --job <kind>` prints beside today's pick: the ranked
 // catalog candidates for the kind at the caller's tier (defaulting per kind), today's pick unchanged, and
 // the reason each route was skipped. It changes no pick: PR 2 makes defaults come from this ranking.
-func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo, mode string) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
+func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
 	kind := routing.Kind(job)
 	size := strings.ToLower(strings.TrimSpace(m.Tier))
 	namedOnly := false
@@ -350,11 +362,19 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		strength = level == routing.Strong
 	}
 	sizeName := level.String()
-	band := d.modeBand(r, mode)
+	pace := d.resolvePace(r, ln.pace)
+	freeFirst := d.kindListed(r, "routing.free_first", kind)
+	if pace == routing.PacePatient {
+		freeFirst = true
+	}
+	band := ln.band
+	if band == "" {
+		band = d.modeBand(r, d.repoMode(r, repo))
+	}
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
-		FreeFirst: d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind)}
+		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind)}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)
@@ -399,6 +419,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		}
 		if c.Free {
 			s += ", free"
+		}
+		if c.Fast {
+			s += ", fast"
 		}
 		if c.NamedOnly {
 			s += ", named only"

@@ -18,16 +18,16 @@ import (
 
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
 func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
-	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, "")
+	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{})
 }
 
 // askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
 // CLI named, the first of those CLIs) that is installed, allowed for the repo and has a model with quota left, at
 // the role's effort (an effort the ask names wins). A CLI that can't take it is skipped and the reason kept, so the
-// error says why none could. modeOverride shapes the default pick instead of the run's mode (a `mesh route`
-// preview), "" to use it.
-func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note, account string, err error) {
-	w, err := d.askerWalk(ctx, r, role, runID, repo, only, effort, what, skip, modeOverride)
+// error says why none could. ln shapes the default pick instead of the run's mode and pace (a `mesh route`
+// preview), a zero lean to use them.
+func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean) (kind, model, eff, note, account string, err error) {
+	w, err := d.askerWalk(ctx, r, role, runID, repo, only, effort, what, skip, ln)
 	return w.Kind, w.Model, w.Effort, w.Note, w.Account, err
 }
 
@@ -43,7 +43,7 @@ type askerPick struct {
 // askerStep is one entry an asker walk tried.
 type askerStep struct{ Kind, Model string }
 
-func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (out askerPick, err error) {
+func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, ln lean) (out askerPick, err error) {
 	walk := func(k, m string) {
 		out.Walked = append(out.Walked, askerStep{k, m})
 	}
@@ -58,12 +58,10 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	// Every asker role takes the `models.efforts` research job for its effort and skip test (kept):
 	// ranking uses the role's true catalog kind, effort/skip use this job.
 	effortJob := roleEffortJob(role)
-	mode, _ := d.modeFor(r, runID, repo)
-	if modeOverride != "" {
-		mode = d.resolveMode(r, modeOverride)
-	}
+	ln = d.leanOr(r, ln, runID, repo)
+	mode := ln.mode
 	if !job.Strength {
-		job.Band = d.modeBand(r, mode)
+		job.Band = ln.band
 	}
 	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
 	var pinKinds []string
@@ -72,7 +70,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	}
 	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
 	// acceptance rules, the Go allowlist, the repo's free rule, quota has room right now).
-	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
+	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo, ln)
 	var why []string
 	why = append(why, notes...)
 	// out.Why is the walk's own reasons (a CLI or model passed over), not the catalog's skip notes before it.
@@ -172,7 +170,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			lastWhy = append(lastWhy, k+": "+note)
 			continue
 		}
-		models, roleEffort, efforts, serr := d.roleChain(ctx, r, role, k, repo)
+		models, roleEffort, efforts, serr := d.roleChain(ctx, r, role, k, repo, ln)
 		if serr != nil {
 			lastWhy = append(lastWhy, k+": "+serr.Error())
 			continue
@@ -371,8 +369,8 @@ func routingJobForTier(job, tier string) routing.Job {
 // (a `mesh route` preview), else the run's. When no
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
-func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
-	return d.defaultKindJobTier(r, runID, repo, mode, job, "")
+func (d *Daemon) defaultKindJob(r store.Reader, runID, repo string, ln lean, job string) string {
+	return d.defaultKindJobTier(r, runID, repo, ln, job, "")
 }
 
 func offJob(job string) string {
@@ -385,17 +383,14 @@ func offJob(job string) string {
 	return job
 }
 
-func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo, mode, job, tier string) string {
+func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo string, ln lean, job, tier string) string {
+	ln = d.leanOr(r, ln, runID, repo)
 	rjob := routingJobForTier(job, tier)
 	off := offJob(job)
 	if !rjob.Strength {
-		if mode != "" {
-			rjob.Band = d.modeBand(r, mode)
-		} else {
-			rjob.Band = d.bandFor(r, runID, repo)
-		}
+		rjob.Band = ln.band
 	}
-	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo)
+	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo, ln)
 	for _, c := range ranked {
 		if !d.kindOffFor(r, c.CLI, off) {
 			return c.CLI
@@ -439,7 +434,7 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			break
 		}
 	}
-	kind := d.defaultKindJobTier(r, runID, repo, "", job, tier)
+	kind := d.defaultKindJobTier(r, runID, repo, lean{}, job, tier)
 	hasTiers := func(k string) bool {
 		for _, t := range tiers {
 			if t == "" {
@@ -500,18 +495,18 @@ func askerRole(question string) string {
 // `askKind`.
 func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e, account string, err error) {
 	if tier == "" && model == "" {
-		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, "")
+		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{})
 		return k, m, e, account, err
 	}
 	if k, err = d.askKindFor(ctx, r, kind, model); err != nil {
 		return "", "", "", "", err
 	}
 	if k == "" {
-		k = d.defaultKindJobTier(r, runID, repo, "", roleDefaultJob(role), tier)
+		k = d.defaultKindJobTier(r, runID, repo, lean{}, roleDefaultJob(role), tier)
 	}
 	d.warmOpenCodeModels(ctx, k)
-	mode, _ := d.modeFor(r, runID, repo)
-	m, e, account, _, err = d.pickInJobNoteFor(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, roleEffortJob(role), "", mode, roleCatalogKind(role))
+	ln := d.leanFor(r, runID, repo)
+	m, e, account, _, err = d.pickInJobNoteFor(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, roleEffortJob(role), "", ln, roleCatalogKind(role))
 	if pk := d.peakOf(r, k, m); err == nil && model == "" && pk.ok() {
 		err = d.peakError(pk)
 	}

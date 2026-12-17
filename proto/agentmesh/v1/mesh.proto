@@ -1379,7 +1379,7 @@ service MeshService {
     };
   }
 
-  // Read or set the mode (`standard` or `budget`) of a run, or of a repo with `repo`.
+  // Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
       actors: [
@@ -1388,7 +1388,7 @@ service MeshService {
       ]
       write: true
       cli: "mode"
-      summary: "Read or set the mode (standard or budget) of a run or a repo"
+      summary: "Read or set the mode and pace of a run or a repo"
     };
   }
 
@@ -3107,15 +3107,19 @@ message SpawnAgentResponse {
   // For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
   // use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
   string lease = 7;
-  // The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
-  // agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
-  // Empty on a retried spawn.
+  // The effective mode (`economy`, `balanced` or `quality`) of the run and repo the spawn ran in, at pick time,
+  // beside the agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the
+  // current one). Empty on a retried spawn.
   string mode = 8;
   // Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
   // Empty with `mode`.
   string mode_source = 9;
   // Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
   string note = 10;
+  // The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+  string pace = 11;
+  // Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
+  string pace_source = 12;
 }
 
 message ListAgentsRequest {
@@ -4666,25 +4670,35 @@ message SetModelHoldResponse {
 
 message SetModeRequest {
   RequestMeta meta = 1;
-  // `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-  // applies (run, then repo, then the host's `mode`); empty only reads.
+  // `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+  // (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+  // mode alone (reads, or sets only `pace`).
   string mode = 2;
   // Run id (defaults to the caller's own run for a root; required for a device that sets or reads a run's mode).
   string run_id = 3;
   // Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
   string repo = 4 [(path) = true, (repo_name) = true];
+  // `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+  // it alone (reads, or sets only `mode`).
+  string pace = 5;
 }
 
 message SetModeResponse {
   // The run (unset when a repo was named and no run).
   Run run = 1;
-  // The effective mode for the run (and repo): `standard` or `budget`.
+  // The effective mode for the run (and repo): `economy`, `balanced` or `quality`.
   string mode = 2;
   // Where it comes from: `run`, `project <repo>` or `host`.
   string source = 3;
   // The repo's own mode, empty when it has none.
   string project_mode = 4;
   string summary = 5;
+  // The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+  string pace = 6;
+  // Where the pace comes from: `run`, `project <repo>` or `host`.
+  string pace_source = 7;
+  // The repo's own pace, empty when it has none.
+  string project_pace = 8;
 }
 
 message RequestPermissionRequest {
@@ -4943,8 +4957,10 @@ message Project {
   bool in_repos_dir = 6;
   // When an agent last worked in it, if one did.
   google.protobuf.Timestamp last_used = 7;
-  // The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+  // The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
   string mode = 8;
+  // The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+  string pace = 9;
 }
 
 message ListProjectsResponse {

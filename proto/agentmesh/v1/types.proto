@@ -45,9 +45,12 @@ message Run {
   string headline = 9;
   google.protobuf.Timestamp headline_at = 10;
   int64 headline_seq = 11;
-  // The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-  // repo's own mode, else the host's `mode` setting.
+  // The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+  // user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
   string mode = 12;
+  // The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+  // follows the repo's own pace, else the host's `pace` setting.
+  string pace = 15;
   // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
   // "ai" (a small model wrote it) or "user" (a rename: never replaced).
   string title_source = 13;
@@ -580,11 +583,13 @@ message DecisionRecorded {
   RunDecision decision = 1;
 }
 
-// A mode was set (`SetMode`): a run's own (`repo` empty; `mode` empty when it went back to following its repo's and the
-// host's) or a repo's (`repo` its top folder; the event is not tied to a run).
+// A mode or pace was set (`SetMode`): a run's own (`repo` empty; `mode`/`pace` empty when it went back to following its
+// repo's and the host's) or a repo's (`repo` its top folder; the event is not tied to a run). A pace-only change has
+// `mode` empty, and a mode-only change has `pace` empty.
 message ModeChanged {
   string mode = 1;
   string repo = 2;
+  string pace = 3;
 }
 
 // A run's title changed (`RenameRun`).

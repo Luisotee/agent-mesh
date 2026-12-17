@@ -160,8 +160,8 @@ public interface RunOrBuilder extends
 
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -170,8 +170,8 @@ public interface RunOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -179,6 +179,28 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeBytes();
+
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
 
   /**
    * <pre>

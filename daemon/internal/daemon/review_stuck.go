@@ -311,7 +311,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		if len(cands) > 0 && !d.peakOf(r, cands[0].Kind, cands[0].Model).ok() {
 			pick = cands[0]
 		}
-	} else if picks, _, err := d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, leanOf(d.modeFor(r, a.RunId, a.Repo)), inRound...); err == nil {
+	} else if picks, _, err := d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, d.leanFor(r, a.RunId, a.Repo), inRound...); err == nil {
 		if i := slices.IndexFunc(picks, func(p reviewerPick) bool { return !d.peakOf(r, p.Kind, p.Model).ok() }); i >= 0 {
 			pick = picks[i]
 		}

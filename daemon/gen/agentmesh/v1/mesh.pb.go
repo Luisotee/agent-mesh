@@ -3134,15 +3134,19 @@ type SpawnAgentResponse struct {
 	// For a worker placed on a paired host the user does not own: the knowledge lease the home minted for it (it may
 	// use the knowledge store and secrets until it is retired, at most 12 h), or why none was.
 	Lease string `protobuf:"bytes,7,opt,name=lease,proto3" json:"lease,omitempty"`
-	// The effective mode (`standard` or `budget`) of the run and repo the spawn ran in, at pick time, beside the
-	// agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
-	// Empty on a retried spawn.
+	// The effective mode (`economy`, `balanced` or `quality`) of the run and repo the spawn ran in, at pick time,
+	// beside the agent it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the
+	// current one). Empty on a retried spawn.
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
 	// Empty with `mode`.
 	ModeSource string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
 	// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
-	Note          string `protobuf:"bytes,10,opt,name=note,proto3" json:"note,omitempty"`
+	Note string `protobuf:"bytes,10,opt,name=note,proto3" json:"note,omitempty"`
+	// The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
+	// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
+	PaceSource    string `protobuf:"bytes,12,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3243,6 +3247,20 @@ func (x *SpawnAgentResponse) GetModeSource() string {
 func (x *SpawnAgentResponse) GetNote() string {
 	if x != nil {
 		return x.Note
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetPace() string {
+	if x != nil {
+		return x.Pace
+	}
+	return ""
+}
+
+func (x *SpawnAgentResponse) GetPaceSource() string {
+	if x != nil {
+		return x.PaceSource
 	}
 	return ""
 }
@@ -14354,13 +14372,17 @@ func (x *SetModelHoldResponse) GetHolds() []*ModelHold {
 type SetModeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// `standard` or `budget` sets it; `inherit` drops the run's (or the repo's) own value so the next level
-	// applies (run, then repo, then the host's `mode`); empty only reads.
+	// `economy`, `balanced` or `quality` sets it (the old `standard`/`budget` still read); `inherit` drops the run's
+	// (or the repo's) own value so the next level applies (run, then repo, then the host's `mode`); empty leaves the
+	// mode alone (reads, or sets only `pace`).
 	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Run id (defaults to the caller's own run for a root; required for a device that sets or reads a run's mode).
 	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
-	Repo          string `protobuf:"bytes,4,opt,name=repo,proto3" json:"repo,omitempty"`
+	Repo string `protobuf:"bytes,4,opt,name=repo,proto3" json:"repo,omitempty"`
+	// `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+	// it alone (reads, or sets only `mode`).
+	Pace          string `protobuf:"bytes,5,opt,name=pace,proto3" json:"pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14423,17 +14445,30 @@ func (x *SetModeRequest) GetRepo() string {
 	return ""
 }
 
+func (x *SetModeRequest) GetPace() string {
+	if x != nil {
+		return x.Pace
+	}
+	return ""
+}
+
 type SetModeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run (unset when a repo was named and no run).
 	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	// The effective mode for the run (and repo): `standard` or `budget`.
+	// The effective mode for the run (and repo): `economy`, `balanced` or `quality`.
 	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Where it comes from: `run`, `project <repo>` or `host`.
 	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	// The repo's own mode, empty when it has none.
-	ProjectMode   string `protobuf:"bytes,4,opt,name=project_mode,json=projectMode,proto3" json:"project_mode,omitempty"`
-	Summary       string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	ProjectMode string `protobuf:"bytes,4,opt,name=project_mode,json=projectMode,proto3" json:"project_mode,omitempty"`
+	Summary     string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	// The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+	Pace string `protobuf:"bytes,6,opt,name=pace,proto3" json:"pace,omitempty"`
+	// Where the pace comes from: `run`, `project <repo>` or `host`.
+	PaceSource string `protobuf:"bytes,7,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
+	// The repo's own pace, empty when it has none.
+	ProjectPace   string `protobuf:"bytes,8,opt,name=project_pace,json=projectPace,proto3" json:"project_pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14499,6 +14534,27 @@ func (x *SetModeResponse) GetProjectMode() string {
 func (x *SetModeResponse) GetSummary() string {
 	if x != nil {
 		return x.Summary
+	}
+	return ""
+}
+
+func (x *SetModeResponse) GetPace() string {
+	if x != nil {
+		return x.Pace
+	}
+	return ""
+}
+
+func (x *SetModeResponse) GetPaceSource() string {
+	if x != nil {
+		return x.PaceSource
+	}
+	return ""
+}
+
+func (x *SetModeResponse) GetProjectPace() string {
+	if x != nil {
+		return x.ProjectPace
 	}
 	return ""
 }
@@ -16016,8 +16072,10 @@ type Project struct {
 	InReposDir bool `protobuf:"varint,6,opt,name=in_repos_dir,json=inReposDir,proto3" json:"in_repos_dir,omitempty"`
 	// When an agent last worked in it, if one did.
 	LastUsed *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_used,json=lastUsed,proto3" json:"last_used,omitempty"`
-	// The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
-	Mode          string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+	Pace          string `protobuf:"bytes,9,opt,name=pace,proto3" json:"pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16104,6 +16162,13 @@ func (x *Project) GetLastUsed() *timestamppb.Timestamp {
 func (x *Project) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *Project) GetPace() string {
+	if x != nil {
+		return x.Pace
 	}
 	return ""
 }
@@ -17064,7 +17129,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aaccount\x18\x1f \x01(\tR\aaccount\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
-	"\x04args\x18\x01 \x03(\tR\x04args\"\xd0\x02\n" +
+	"\x04args\x18\x01 \x03(\tR\x04args\"\x85\x03\n" +
 	"\x12SpawnAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\tR\bcapacity\x12!\n" +
@@ -17077,7 +17142,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vmode_source\x18\t \x01(\tR\n" +
 	"modeSource\x12\x12\n" +
 	"\x04note\x18\n" +
-	" \x01(\tR\x04note\"*\n" +
+	" \x01(\tR\x04note\x12\x12\n" +
+	"\x04pace\x18\v \x01(\tR\x04pace\x12\x1f\n" +
+	"\vpace_source\x18\f \x01(\tR\n" +
+	"paceSource\"*\n" +
 	"\x11ListAgentsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"A\n" +
 	"\x12ListAgentsResponse\x12+\n" +
@@ -17861,18 +17929,23 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03why\x18\x06 \x01(\tR\x03why\"r\n" +
 	"\x14SetModelHoldResponse\x12+\n" +
 	"\x04hold\x18\x01 \x01(\v2\x17.agentmesh.v1.ModelHoldR\x04hold\x12-\n" +
-	"\x05holds\x18\x02 \x03(\v2\x17.agentmesh.v1.ModelHoldR\x05holds\"\x88\x01\n" +
+	"\x05holds\x18\x02 \x03(\v2\x17.agentmesh.v1.ModelHoldR\x05holds\"\x9c\x01\n" +
 	"\x0eSetModeRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1c\n" +
-	"\x04repo\x18\x04 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\"\x9f\x01\n" +
+	"\x04repo\x18\x04 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x12\n" +
+	"\x04pace\x18\x05 \x01(\tR\x04pace\"\xf7\x01\n" +
 	"\x0fSetModeResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x16\n" +
 	"\x06source\x18\x03 \x01(\tR\x06source\x12!\n" +
 	"\fproject_mode\x18\x04 \x01(\tR\vprojectMode\x12\x18\n" +
-	"\asummary\x18\x05 \x01(\tR\asummary\"~\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\x12\x12\n" +
+	"\x04pace\x18\x06 \x01(\tR\x04pace\x12\x1f\n" +
+	"\vpace_source\x18\a \x01(\tR\n" +
+	"paceSource\x12!\n" +
+	"\fproject_pace\x18\b \x01(\tR\vprojectPace\"~\n" +
 	"\x18RequestPermissionRequest\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x1e\n" +
@@ -17989,7 +18062,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\bhead_ref\x18\x03 \x01(\tR\aheadRef\x12\x10\n" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12\x14\n" +
 	"\x05draft\x18\x05 \x01(\bR\x05draft\x12)\n" +
-	"\x10cross_repository\x18\x06 \x01(\bR\x0fcrossRepository\"\xaa\x02\n" +
+	"\x10cross_repository\x18\x06 \x01(\bR\x0fcrossRepository\"\xbe\x02\n" +
 	"\aProject\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -17999,7 +18072,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\fin_repos_dir\x18\x06 \x01(\bR\n" +
 	"inReposDir\x127\n" +
 	"\tlast_used\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\blastUsed\x12\x12\n" +
-	"\x04mode\x18\b \x01(\tR\x04mode\"I\n" +
+	"\x04mode\x18\b \x01(\tR\x04mode\x12\x12\n" +
+	"\x04pace\x18\t \x01(\tR\x04pace\"I\n" +
 	"\x14ListProjectsResponse\x121\n" +
 	"\bprojects\x18\x01 \x03(\v2\x15.agentmesh.v1.ProjectR\bprojects\"\x8c\x01\n" +
 	"\x0eAddHostRequest\x12-\n" +
@@ -18077,7 +18151,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xa2\xff\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\x96\xff\x01\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -18299,9 +18373,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02\x01\x05\x10\x01\x1a\n" +
 	"clear-hold\"3Lift a usage-limit hold now instead of at its reset\x12\xaf\x01\n" +
 	"\fSetModelHold\x12!.agentmesh.v1.SetModelHoldRequest\x1a\".agentmesh.v1.SetModelHoldResponse\"X\x8a\xb5\x18T\n" +
-	"\x02\x01\x05\x10\x01\x1a\bset-hold\"BSet a usage-limit hold by hand (a CLI whose limit nothing detects)\x12\x96\x01\n" +
-	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"N\x8a\xb5\x18J\n" +
-	"\x02\x01\x05\x10\x01\x1a\x04mode\"<Read or set the mode (standard or budget) of a run or a repo\x12\xb4\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\bset-hold\"BSet a usage-limit hold by hand (a CLI whose limit nothing detects)\x12\x8a\x01\n" +
+	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"B\x8a\xb5\x18>\n" +
+	"\x02\x01\x05\x10\x01\x1a\x04mode\"0Read or set the mode and pace of a run or a repo\x12\xb4\x01\n" +
 	"\x03Ask\x12\x18.agentmesh.v1.AskRequest\x1a\x19.agentmesh.v1.AskResponse\"x\x8a\xb5\x18t\n" +
 	"\x03\x01\x02\x05\x10\x01\x1a\x03ask\"fAsk a question or have a PR reviewed (a round of reviewers is collected into one file and one message)\x12\xea\x01\n" +
 	"\rRecordVerdict\x12\".agentmesh.v1.RecordVerdictRequest\x1a#.agentmesh.v1.RecordVerdictResponse\"\x8f\x01\x8a\xb5\x18\x8a\x01\n" +

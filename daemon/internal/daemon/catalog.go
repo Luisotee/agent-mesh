@@ -350,6 +350,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 		d.warmOpenCodeModels(ctx, opencode.Kind)
 	}
 	ocCosts, ocKnown := d.openCodeCosts()
+	fastFams := map[string]bool{}
+	if job.Pace == routing.PaceUrgent {
+		if fams, err := d.settingStrings(r, "pace.urgent.families"); err == nil {
+			for _, f := range fams {
+				fastFams[f] = true
+			}
+		}
+	}
 
 	var cands []routing.Candidate
 	var notes []string
@@ -476,12 +484,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if !local {
 				pool = d.poolState(ctx, r, cli, id)
 			}
+			free := d.planFree(cli, id)
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family,
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: d.planFree(cli, id), Local: local, Pool: pool,
+				Free: free, Local: local, Pool: pool,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth: catalogBreadth(m),
+				Fast:    job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !free,
 			})
 		}
 	}
@@ -520,7 +530,17 @@ func (d *Daemon) kindListed(r store.Reader, key string, kind routing.Kind) bool 
 
 // rankedCandidates builds the catalog candidates for job and ranks them (the engine's order), a model in its peak
 // window behind the others.
-func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) ([]routing.Candidate, []string) {
+func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string, ln lean) ([]routing.Candidate, []string) {
+	if job.Pace == "" {
+		job.Pace = ln.pace
+	}
+	if job.Pace == "" {
+		job.Pace, _ = d.paceFor(r, "", repo)
+	}
+	job.Pace = d.resolvePace(r, job.Pace)
+	if job.Pace == routing.PacePatient {
+		job.FreeFirst = true
+	}
 	if !job.FreeFirst {
 		job.FreeFirst = d.kindListed(r, "routing.free_first", job.Kind)
 	}
@@ -528,10 +548,14 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 		job.NarrowFirst = d.kindListed(r, "routing.narrow_first", job.Kind)
 	}
 	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
-	// or the security pass). A caller that knows the run sets job.Band itself (`bandFor`); here the repo's
-	// mode, else the host's, is what a repo-less rank can see.
+	// or the security pass). A caller that knows the run passes its lean (`leanFor`); here the repo's mode,
+	// else the host's, is what a repo-less rank can see.
 	if job.Band == "" && !job.Strength {
-		job.Band = d.modeBand(r, d.repoMode(r, repo))
+		if ln.band != "" {
+			job.Band = ln.band
+		} else {
+			job.Band = d.modeBand(r, d.repoMode(r, repo))
+		}
 	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
 	ranked, rnotes := routing.Rank(job, cands)
@@ -603,17 +627,17 @@ func levelOfTier(tier string) routing.Level {
 // repo is the PR's repo top ("" when none): a repo in `repos.no_free_models` keeps its code from the
 // free models in a computed chain exactly as in a pinned one.
 func (d *Daemon) catalogReviewChain(r store.Reader, level routing.Level, strength bool, authorFamily, repo string) []string {
-	return d.catalogReviewChainBand(r, level, strength, authorFamily, repo, "")
+	return d.catalogReviewChainBand(r, level, strength, authorFamily, repo, lean{})
 }
 
-// catalogReviewChainBand is catalogReviewChain with the mode's band preset on the ranked job ("" leaves
-// the rank to the host mode's band, as in rankedCandidates; a strength job takes no band).
-func (d *Daemon) catalogReviewChainBand(r store.Reader, level routing.Level, strength bool, authorFamily, repo, band string) []string {
+// catalogReviewChainBand is catalogReviewChain with a lean preset on the ranked job (a zero lean leaves
+// the rank to the run's/host's, as in rankedCandidates; a strength job takes no band).
+func (d *Daemon) catalogReviewChainBand(r store.Reader, level routing.Level, strength bool, authorFamily, repo string, ln lean) []string {
 	job := routing.Job{Kind: routing.Review, Level: level, Strength: strength, AuthorFamily: authorFamily}
-	if band != "" && !strength {
-		job.Band = band
+	if ln.band != "" && !strength {
+		job.Band = ln.band
 	}
-	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", repo)
+	ranked, _ := d.rankedCandidates(context.Background(), r, job, "", repo, ln)
 	var out []string
 	for _, c := range ranked {
 		// Slot entries split on the first ":" (splitSlot), so name the pair cli:id here — never

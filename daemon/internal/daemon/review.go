@@ -545,14 +545,10 @@ func (d *Daemon) prAuthorKind(ctx context.Context, r store.Reader, top, headRef 
 // installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
 // last round again, except the kinds in `review.re_review.skip` (a size's `keep` list brings one back). It also
 // returns what was left out, one line each. inRound are the reviewers a running round already has: a pick is of another family than theirs.
-func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string, inRound ...reviewerPick) (picks []reviewerPick, notes []string, err error) {
+func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top string, ln lean, inRound ...reviewerPick) (picks []reviewerPick, notes []string, err error) {
 	key := sizeKey(size)
-	// The caller's mode (`lean`) presets the band on computed chains only (tierChainForBand takes no band
-	// at a strong tier, and a named entry stays as named); "" leaves rankedCandidates to the host mode.
-	band := ""
-	if lean != "" {
-		band = d.modeBand(r, lean)
-	}
+	// The caller's lean presets the band and pace on computed chains only (a strength tier takes no band,
+	// and a named entry stays as named); a zero lean leaves rankedCandidates to the host's.
 	// A repo set against free models (freemodels.go) gets OpenCode only through a paid model of its tier.
 	off := d.freeModelsOff(r, top)
 	has := func(l []string, k string) bool {
@@ -592,7 +588,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			p, why := d.pinnedPick(r, k, model, top, off)
 			return p, why == "", why
 		}
-		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band)
+		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln)
 		return p, ok, ""
 	}
 	fill := func(left []string) error {
@@ -604,7 +600,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		computed := len(slots) == 0
 		if computed {
 			lvl := levelOfTier(tier)
-			chain := d.catalogReviewChainBand(r, lvl, lvl == routing.Strong, "", top, band)
+			chain := d.catalogReviewChainBand(r, lvl, lvl == routing.Strong, "", top, ln)
 			if len(chain) > 0 {
 				var anys []any
 				for _, e := range chain {
@@ -617,9 +613,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		// two: extra slots are dropped, and a computed chain (one slot) is repeated so its next
 		// family takes the second place (`taken` keeps the families apart).
 		if key == "large" {
-			n := d.modeReviewersLargeMode(r, lean)
+			n := d.modeReviewersLargeMode(r, ln.mode)
 			if len(slots) > n {
-				notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer(s) in this mode (`mode.%s.reviewers_large`): %d slot(s) dropped", n, d.resolveMode(r, lean), len(slots)-n))
+				notes = append(notes, fmt.Sprintf("a large PR gets %d reviewer(s) in this mode (`mode.%s.reviewers_large`): %d slot(s) dropped", n, d.resolveMode(r, ln.mode), len(slots)-n))
 				slots = slots[:n]
 			} else if computed && len(slots) == 1 {
 				for len(slots) < n {
@@ -817,7 +813,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				continue
 			}
-			if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band); ok {
+			if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln); ok {
 				add(p)
 			}
 		}
@@ -832,7 +828,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 					continue
 				}
-				if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, band); ok && add(p) {
+				if p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln); ok && add(p) {
 					asked = true
 					notes = append(notes, fmt.Sprintf("%s is not used for review by default, and no other installed CLI can review: asked anyway", k))
 				}

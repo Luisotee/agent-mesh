@@ -2750,6 +2750,8 @@ type RouteModelRequest struct {
 	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
 	// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
 	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
 	// `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at
 	// least as strong for review (capped at the job's band) is available.
@@ -2841,6 +2843,13 @@ func (x *RouteModelRequest) GetQuestion() string {
 func (x *RouteModelRequest) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetPace() string {
+	if x != nil {
+		return x.Pace
 	}
 	return ""
 }
@@ -3933,7 +3942,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12.\n" +
 	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x18\n" +
-	"\aprofile\x18\x06 \x01(\tR\aprofile\"\xeb\x01\n" +
+	"\aprofile\x18\x06 \x01(\tR\aprofile\"\xff\x01\n" +
 	"\x11RouteModelRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x12\n" +
@@ -3943,6 +3952,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04repo\x18\x06 \x01(\tR\x04repo\x12\x1a\n" +
 	"\bquestion\x18\a \x01(\tR\bquestion\x12\x12\n" +
 	"\x04mode\x18\b \x01(\tR\x04mode\x12\x12\n" +
+	"\x04pace\x18\v \x01(\tR\x04pace\x12\x12\n" +
 	"\x04size\x18\t \x01(\tR\x04size\x12\x16\n" +
 	"\x06author\x18\n" +
 	" \x01(\tR\x06author\"\x86\x01\n" +
