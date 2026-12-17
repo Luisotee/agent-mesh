@@ -692,7 +692,6 @@ func (d *Daemon) contextPass(ctx context.Context) {
 			d.deliverSoon(a.Id)
 		}
 	}
-	d.autoReset(ctx)
 }
 
 // orKeep is s, or old when s is empty.

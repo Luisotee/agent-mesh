@@ -200,7 +200,7 @@ func statusLine(body string) string {
 }
 
 // contextMarks are the points of the context meter where the daemon acts on this agent, lowest first and below the window
-// only: a lead's reset (when it resets by itself), and for Claude the compaction a cold resume, or an approve onto
+// only: for Claude the compaction a cold resume, or an approve onto
 // another model, does at Claude Code's own idle-compaction size (requestResumeCompaction). A plain agent is the user's
 // own conversation: nothing is done to it, so it has none.
 func (d *Daemon) contextMarks(r store.Reader, a *v1.Agent, window int64) []*v1.ContextMark {
@@ -208,13 +208,6 @@ func (d *Daemon) contextMarks(r store.Reader, a *v1.Agent, window int64) []*v1.C
 		return nil
 	}
 	var marks []*v1.ContextMark
-	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		if auto, _ := d.Setting(r, "root_reset.auto"); auto == true {
-			if at, err := d.settingInt(r, "root_reset.at"); err == nil && at > 0 && int64(at) < window {
-				marks = append(marks, &v1.ContextMark{Tokens: int64(at), Label: "The mesh resets this lead", Setting: "root_reset.at"})
-			}
-		}
-	}
 	if d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
 		if at := d.claudeIdleCompactAt(a); at > 0 && at < window {
 			marks = append(marks, &v1.ContextMark{Tokens: at,

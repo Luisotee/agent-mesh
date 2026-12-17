@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -25,7 +24,7 @@ import (
 
 // Root reset (docs/design.md §15). A root's conversation grows for the whole run, and every turn re-reads it; once
 // it is big and its cache has gone cold, a fresh session that rebuilds from the run's notes (`mesh brief`) is
-// cheaper. `mesh reset` asks for one; the keeper asks for it by itself when the root sits idle.
+// cheaper. Only `mesh reset` asks for one: the mesh never resets a root by itself, a root compacts as its CLI does.
 //
 // The daemon owns the root's terminal, so a reset is a step of `deliver`, under the agent's lock like a doorbell
 // or a reopen: wait until the root is at its prompt with nobody typing, then relaunch it lean in a fresh
@@ -33,36 +32,21 @@ import (
 // tells it to run `mesh brief`. A reset never leaves the root without a process.
 
 const (
-	// DefaultAutoresetEvery is how often the keeper looks at the roots of open runs.
-	autoresetEvery = 60 * time.Second
-	// autoresetQuiet is how long a root must have been idle after a turn mesh started; autoresetUserQuiet after
-	// one the user started or that can't be told apart (it may be waiting on them).
-	autoresetQuiet     = 5 * time.Minute
-	autoresetUserQuiet = 30 * time.Minute
-	// autoresetBackoff is how long after a reset was asked for the keeper asks again, whatever came of it.
-	autoresetBackoff = time.Hour
 	// resetConfirmWait is how long a reset waits for its `/clear` to show as a new session, or its fresh process
 	// to come up at its prompt.
 	resetConfirmWait = 120 * time.Second
 	// clearSettle is how long after a `/clear` typed into an agy root its bootstrap waits (agy reports no new
 	// conversation until its next turn).
 	clearSettle = 3 * time.Second
-
-	autoresetNext = "carry on supervising: mesh reset you while you were idle"
-	watchNote     = "; if notes.md says you were waiting on an answer from the user, ask the user again rather than going on without it"
 )
 
 // ResetTimings overrides the reset's timings (zero: the default); for tests.
 type ResetTimings struct {
-	Every, Quiet, UserQuiet, Backoff, Confirm, Settle time.Duration
+	Confirm, Settle time.Duration
 }
 
 func (d *Daemon) resetTimings() ResetTimings {
 	t := d.rt.cfg.Reset
-	t.Every = orDuration(t.Every, autoresetEvery)
-	t.Quiet = orDuration(t.Quiet, autoresetQuiet)
-	t.UserQuiet = orDuration(t.UserQuiet, autoresetUserQuiet)
-	t.Backoff = orDuration(t.Backoff, autoresetBackoff)
 	t.Confirm = orDuration(t.Confirm, resetConfirmWait)
 	t.Settle = orDuration(t.Settle, clearSettle)
 	return t
@@ -73,7 +57,6 @@ func (d *Daemon) resetTimings() ResetTimings {
 // rootCtx is a root's context size and cache state.
 type rootCtx struct {
 	usage *v1.ContextUsage
-	at    int64         // root_reset.at
 	idle  time.Duration // since its last turn, when it is idle
 }
 
@@ -87,8 +70,7 @@ func (d *Daemon) rootContext(ctx context.Context, root *v1.Agent) *rootCtx {
 	if !u.Measured {
 		return nil
 	}
-	at, _ := d.settingInt(d.store.Read(ctx), "root_reset.at")
-	c := &rootCtx{usage: u, at: int64(at)}
+	c := &rootCtx{usage: u}
 	if root.State == v1.AgentState_AGENT_STATE_IDLE && root.LastActivity != nil {
 		c.idle = d.now().Sub(root.LastActivity.AsTime())
 	} else if u.WrittenAt != nil {
@@ -112,39 +94,29 @@ func (c *rootCtx) text(now time.Time) string {
 
 // ── asking for a reset ──
 
-// runRootAndWorkers returns a run's root agent and whether any non-root agent (worker, asker or reviewer) has
-// a live process: a live asker or reviewer is still work the root waits on, so autoReset holds off for it too.
-// The root is the first one not retired (a root waiting to reopen counts); a retired one is the fallback only when
-// every root of the run is retired, as a run whose lead was switched to another CLI leaves behind.
-func (d *Daemon) runRootAndWorkers(r store.Reader, runID string) (*v1.Agent, bool, error) {
+// runRoot is a run's root agent: the first one not retired (a root waiting to reopen counts); a retired one is the
+// fallback only when every root of the run is retired, as a run whose lead was switched to another CLI leaves behind.
+func (d *Daemon) runRoot(r store.Reader, runID string) (*v1.Agent, error) {
 	agents, err := r.ListAgents(runID)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	var root *v1.Agent
-	liveWorker := false
 	for _, a := range agents {
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			switch {
-			case root == nil:
-				root = a
-			case root.State == v1.AgentState_AGENT_STATE_RETIRED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
-				root = a
-			}
-		} else if hasProcess(a) {
-			liveWorker = true
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+			continue
+		}
+		switch {
+		case root == nil:
+			root = a
+		case root.State == v1.AgentState_AGENT_STATE_RETIRED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
+			root = a
 		}
 	}
 	if root == nil {
-		return nil, false, failedPrecondition("run %s has no root", runID)
+		return nil, failedPrecondition("run %s has no root", runID)
 	}
-	return root, liveWorker, nil
-}
-
-// runRoot is a run's root agent.
-func (d *Daemon) runRoot(r store.Reader, runID string) (*v1.Agent, error) {
-	root, _, err := d.runRootAndWorkers(r, runID)
-	return root, err
+	return root, nil
 }
 
 // unreadBlocking lists the root's unread plans and questions: a worker waits on each, and the root answers them
@@ -349,7 +321,7 @@ func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRoot
 // ── carrying a reset out ──
 
 // bootstrapText is the line a reset root wakes to: a doorbell (it begins like one), but a root's: it has no
-// parent to report to. After the keeper's reset the root may have been waiting on the user: its notes say so.
+// parent to report to.
 func bootstrapText(root *v1.Agent, pr *v1.RootReset, compacted bool) string {
 	what := "gave you a fresh session (your earlier context is gone)"
 	if compacted {
@@ -358,9 +330,6 @@ func bootstrapText(root *v1.Agent, pr *v1.RootReset, compacted bool) string {
 	then := pr.Next
 	if then == "" {
 		then = "carry on from the next step in your notes"
-	}
-	if pr.Via == "keeper" {
-		then += watchNote
 	}
 	return fmt.Sprintf("📬 [mesh] You are %s, the root of agent-mesh run %s, and `mesh reset` just %s. You have no parent to report to. "+
 		"Run `mesh brief`, act by the root card it prints, and rebuild your picture from it, not from memory. Then: %s",
@@ -738,81 +707,34 @@ func (d *Daemon) resumeAfterFailedRelaunch(ctx context.Context, a *v1.Agent, pr 
 
 // ── the hint a root command prints ──
 
-// rootMailReports lists the root's unread reports (a plan, question, done or failed): what it owes an answer to.
-func rootMailReports(r store.Reader, root *v1.Agent) ([]*v1.Message, error) {
-	mail, err := r.Inbox(root.Id, false)
-	if err != nil {
-		return nil, err
-	}
-	var out []*v1.Message
-	for _, m := range mail {
-		if isReport(m.Type) {
-			out = append(out, m)
-		}
-	}
-	return out, nil
-}
-
-// rootHint is what a root command says about the root's own context, or "" (design §15). A /clear never re-reads
-// the old context, so a reset costs the fresh session's small prefix whenever it happens; what it saves is the
-// next turns of the big one: all but its static prefix rewritten at the cache-write price once the cache is cold,
-// all of it at a twentieth while warm. Hence: reset now when cold, or when about to wait (the next report may well
-// come after the cache expired); while warm, only when very big, at a quiet point. failure says the line reports
-// a failed or cancelled reset, which it does once.
-func (d *Daemon) rootHint(ctx context.Context, root *v1.Agent, aboutToWait bool) (line string, failure bool) {
+// rootHint is what a root command says about the root's own reset: only that a `mesh reset` it asked for failed or
+// was cancelled, once (a root has no parent to tell it). The mesh never tells a root to reset for its size: a root
+// compacts as its CLI does (design §15). failure says the line reports a failed or cancelled reset.
+func (d *Daemon) rootHint(root *v1.Agent) (line string, failure bool) {
 	if root == nil || root.PendingReset != nil {
 		return "", false
 	}
-	r := d.store.Read(ctx)
-	var notes []string
-	if lr := root.LastReset; lr != nil && (lr.Outcome == "failed" || lr.Outcome == "cancelled") && !lr.Noted {
-		what := "failed"
-		if lr.Outcome == "cancelled" {
-			what = "was cancelled"
-		}
-		notes = append(notes, fmt.Sprintf("the last `mesh reset` %s %s ago: %s", what, ago(d.now().Sub(lr.FinishedAt.AsTime())), lr.Reason))
-		failure = true
+	lr := root.LastReset
+	if lr == nil || (lr.Outcome != "failed" && lr.Outcome != "cancelled") || lr.Noted {
+		return "", false
 	}
-	c := d.rootContext(ctx, root)
-	if c != nil && c.at > 0 && c.usage.Tokens > c.at {
-		reset := "write notes.md, then run `mesh reset --next \"<what you do next>\"` and end your turn"
-		waits, _ := rootMailReports(r, root)
-		switch {
-		case c.usage.Cold:
-			n := fmt.Sprintf("%s: its next turn re-reads all of it at the cache-write price; %s", c.text(d.now()), reset)
-			if len(waits) > 0 {
-				n += ", once you've handled " + mailText(waits)
-			}
-			notes = append(notes, n)
-		case aboutToWait && len(waits) == 0:
-			notes = append(notes, fmt.Sprintf("%s, and you're about to wait on workers: a report that wakes you after the cache expires (%s) re-reads all of it at the cache-write price; %s",
-				c.text(d.now()), ago(time.Duration(c.usage.TtlSeconds)*time.Second), reset))
-		case c.usage.Tokens > 2*c.at:
-			notes = append(notes, fmt.Sprintf("%s: at your next quiet point (a phase boundary, nothing waiting on you), %s", c.text(d.now()), reset))
-		}
+	what := "failed"
+	if lr.Outcome == "cancelled" {
+		what = "was cancelled"
 	}
-	return strings.Join(notes, "; "), failure
+	return fmt.Sprintf("the last `mesh reset` %s %s ago: %s", what, ago(d.now().Sub(lr.FinishedAt.AsTime())), lr.Reason), true
 }
 
 // HintHeader is the response header that carries a root command's hint to the CLI, which prints it on stderr.
 const HintHeader = "Agent-Mesh-Hint"
 
-// hintProcedures are the root's calls that say nothing of its context: hooks fire all the time, and the brief
+// hintSilent are the root's calls that say nothing of its last reset: hooks fire all the time, and the brief
 // carries the same text itself.
 var hintSilent = map[string]bool{
 	agentmeshv1connect.MeshServiceReportHookProcedure: true,
 	agentmeshv1connect.MeshServiceGetBriefProcedure:   true,
 	agentmeshv1connect.MeshServiceHelloProcedure:      true,
 	agentmeshv1connect.MeshServiceResetRootProcedure:  true,
-}
-
-// hintAboutToWait are the calls after which the root ends its turn to wait on workers.
-var hintAboutToWait = map[string]bool{
-	agentmeshv1connect.MeshServiceSpawnAgentProcedure:   true,
-	agentmeshv1connect.MeshServiceApproveAgentProcedure: true,
-	agentmeshv1connect.MeshServiceSwitchAgentProcedure:  true,
-	agentmeshv1connect.MeshServiceResumeAgentProcedure:  true,
-	agentmeshv1connect.MeshServiceAskProcedure:          true,
 }
 
 // hintInterceptor adds the root's context hint to the response of a root's call, as a header (no message, so no
@@ -837,7 +759,7 @@ func (h hintInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if gerr != nil || root.Role != v1.AgentRole_AGENT_ROLE_ROOT || root.Plain {
 			return res, err
 		}
-		line, failure := h.d.rootHint(ctx, root, hintAboutToWait[req.Spec().Procedure])
+		line, failure := h.d.rootHint(root)
 		if line != "" {
 			res.Header().Set(HintHeader, headerText(line))
 		}
@@ -872,84 +794,6 @@ func (d *Daemon) noteResetFailure(root *v1.Agent) {
 	})
 	if err != nil {
 		d.log.Warn("noting a reset failure", "agent", root.Id, "err", err)
-	}
-}
-
-// ── the keeper ──
-
-// keeperState is when the keeper last looked.
-type keeperState struct {
-	mu   sync.Mutex
-	last time.Time
-}
-
-// autoReset is the keeper's pass: a root over `root_reset.at`, idle, owed nothing and quiet is reset by itself,
-// warm or cold (design §15). Quiet is five minutes since its last turn when mesh started that turn, thirty when
-// the user did or it can't be told (an agy turn's hooks carry no prompt): a root answering the user may be waiting
-// on them. Stricter than `mesh reset`: any unread mail holds it, since it acts without the root's say.
-func (d *Daemon) autoReset(ctx context.Context) {
-	if d.rt.term == nil {
-		return
-	}
-	t := d.resetTimings()
-	d.rt.keeper.mu.Lock()
-	if d.now().Sub(d.rt.keeper.last) < t.Every {
-		d.rt.keeper.mu.Unlock()
-		return
-	}
-	d.rt.keeper.last = d.now()
-	d.rt.keeper.mu.Unlock()
-	r := d.store.Read(ctx)
-	if on, err := d.Setting(r, "root_reset.auto"); err != nil || on != true {
-		return
-	}
-	runs, err := r.ListRuns(false)
-	if err != nil {
-		return
-	}
-	for _, run := range runs {
-		if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
-			continue
-		}
-		root, liveWorker, err := d.runRootAndWorkers(r, run.Id)
-		if err != nil || !liveWorker || root.Plain || root.PendingReset != nil || root.PendingReopen != nil || stopped(root) || root.TerminalId == "" ||
-			!takesDoorbell(root.State) || !d.rt.adapters.HasCapability(root.Kind, capContext) {
-			continue
-		}
-		if lr := root.LastReset; lr != nil && lr.RequestedAt != nil && d.now().Sub(lr.RequestedAt.AsTime()) < t.Backoff {
-			continue // a failing one shouldn't repeat every minute
-		}
-		if mail, err := r.Inbox(root.Id, false); err != nil || len(ringable(mail)) > 0 {
-			continue
-		}
-		c := d.rootContext(ctx, d.agentView(root))
-		if c == nil || c.at <= 0 || c.usage.Tokens <= c.at || root.LastActivity == nil {
-			continue
-		}
-		quiet := t.UserQuiet
-		if root.LastTurnByMesh {
-			quiet = t.Quiet
-		}
-		if d.now().Sub(root.LastActivity.AsTime()) < quiet {
-			continue
-		}
-		usage := c.usage
-		err = d.store.Write(ctx, &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Name: "mesh keeper"}, "", func(tx *store.Tx) error {
-			cur, live, err := d.runRootAndWorkers(tx.Reader, run.Id)
-			if err != nil {
-				return err
-			}
-			if !live || cur.Id != root.Id || cur.PendingReset != nil || cur.PendingReopen != nil || !takesDoorbell(cur.State) {
-				return nil
-			}
-			_, err = d.requestReset(tx, cur, "keeper", autoresetNext, "", "", "", false, usage)
-			return err
-		})
-		if err != nil {
-			d.log.Warn("the keeper's reset", "agent", root.Name, "err", err)
-			continue
-		}
-		d.deliverSoon(root.Id)
 	}
 }
 
