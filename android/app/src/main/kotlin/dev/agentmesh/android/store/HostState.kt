@@ -283,7 +283,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         // A mode changed (`SetMode`): a run's own is on its record (the event names the run); a project's has no run, so a
         // screen showing it reads again when the count moves.
         Event.PayloadCase.MODE_CHANGED -> if (e.modeChanged.repo.isEmpty()) s.runs[e.runId]?.let { r ->
-            next.copy(runs = s.runs + (r.id to r.toBuilder().setMode(e.modeChanged.mode).build()))
+            next.copy(runs = s.runs + (r.id to r.toBuilder().setMode(e.modeChanged.mode).setPace(e.modeChanged.pace).build()))
         } ?: next else next.copy(modeEpoch = s.modeEpoch + 1)
         // The language the user dictates in (`mesh language`): for one agent when the event names it, else for the run.
         Event.PayloadCase.LANGUAGE_CHANGED -> if (e.agentId.isNotEmpty()) next.withAgent(e.agentId) { it.setLanguage(e.languageChanged.language) }

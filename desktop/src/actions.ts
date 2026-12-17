@@ -330,7 +330,9 @@ export const getCost = (c: MeshClient, scope: { runId: string } | { since: strin
 
 
 /** A run's mode, or a project's (`repo`): `economy`, `balanced`, `quality`, `inherit`, or empty to read what applies. */
-export const setMode = (c: MeshClient, scope: { runId: string } | { repo: string }, mode = '') => c.setMode({ meta: meta(), mode, runId: '', repo: '', ...scope })
+export const setMode = (c: MeshClient, scope: { runId: string } | { repo: string }, mode = '') => c.setMode({ meta: meta(), mode, pace: '', runId: '', repo: '', ...scope })
+/** Reads or sets the pace alone (an empty mode leaves the mode as it is). */
+export const setPace = (c: MeshClient, scope: { runId: string } | { repo: string }, pace = '') => c.setMode({ meta: meta(), mode: '', pace, runId: '', repo: '', ...scope })
 /** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
 export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })
 

@@ -257,7 +257,7 @@ function applyEvent(s: HostState, e: Event): HostState {
     case 'modeChanged': {
       if (p.value.repo || !e.runId) return { ...next, modeEpoch: s.modeEpoch + 1 }
       const r = s.runs[e.runId]
-      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, mode: p.value.mode } } } : next
+      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, mode: p.value.mode, pace: p.value.pace } } } : next
     }
     case 'runRenamed': {
       const r = s.runs[e.runId]

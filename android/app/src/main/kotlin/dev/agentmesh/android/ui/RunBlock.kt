@@ -62,7 +62,11 @@ import dev.agentmesh.android.derive.PlanLine
 import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.modeSourceText
 import dev.agentmesh.android.derive.planLines
+import dev.agentmesh.android.derive.Pace
+import dev.agentmesh.android.derive.paceOf
+import dev.agentmesh.android.derive.paceSourceText
 import dev.agentmesh.android.derive.projectModeValue
+import dev.agentmesh.android.derive.projectPaceValue
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.pipelineOf
 import dev.agentmesh.android.derive.sinceText
@@ -196,9 +200,9 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
 @Composable
 private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val own = state.runs[runId]?.mode.orEmpty()
+    val own = state.runs[runId]?.let { it.mode + "/" + it.pace }.orEmpty()
     val epoch = state.modeEpoch
-    val hostMode = state.settings["mode"]?.value?.takeIf { it.hasStringValue() }?.stringValue.orEmpty()
+    val hostMode = listOf("mode", "pace").joinToString("/") { k -> state.settings[k]?.value?.takeIf { it.hasStringValue() }?.stringValue.orEmpty() }
     var run by remember(runtime.hostId, runId) { mutableStateOf<SetModeResponse?>(null) }
     var project by remember(runtime.hostId, repo) { mutableStateOf<SetModeResponse?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
@@ -217,12 +221,12 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
     }
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf("") }
-    fun pick(mode: String, repoScope: String = "") {
+    fun pick(mode: String, repoScope: String = "", pace: String = "") {
         failed = ""
         scope.launch {
             try {
                 val api = runtime.awaitApi()
-                if (repoScope.isEmpty()) api.setMode(mode = mode, runId = runId) else api.setMode(mode = mode, repo = repoScope)
+                if (repoScope.isEmpty()) api.setMode(mode = mode, pace = pace, runId = runId) else api.setMode(mode = mode, pace = pace, repo = repoScope)
                 again++
             } catch (e: CancellationException) {
                 throw e
@@ -255,24 +259,41 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text("Follow the project") }
         }
         if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
+        val currentPace = paceOf(r.pace)
+        Text("Pace of this run", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Pace.entries.forEachIndexed { i, m ->
+                SegmentedButton(
+                    selected = m == currentPace, onClick = { pick("", pace = m.id) }, enabled = canAct,
+                    shape = SegmentedButtonDefaults.itemShape(i, Pace.entries.size), modifier = Modifier.testTag("pace-${m.id}"),
+                    icon = {},
+                ) { Text(m.label, maxLines = 1) }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(paceSourceText(r.paceSource, r.pace, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (canAct && r.paceSource == "run") TextButton(onClick = { pick("", pace = "inherit") }, Modifier.testTag("pace-inherit")) { Text("Follow the project") }
+        }
+        if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectPaceValue(project?.projectPace.orEmpty()), canAct, pace = true) { pick("", repoScope = repo, pace = it) }
         val problem = failed.ifEmpty { error }
         if (problem.isNotEmpty()) Text(problem, Modifier.testTag("run-mode-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun ProjectMode(name: String, value: String, canAct: Boolean, onPick: (String) -> Unit) {
+private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val options = listOf("inherit" to "Host default") + Mode.entries.map { it.id to it.label }
+    val what = if (pace) "pace" else "mode"
+    val options = listOf("inherit" to "Host default") + if (pace) Pace.entries.map { it.id to it.label } else Mode.entries.map { it.id to it.label }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("$name project's default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("All its runs without their own mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (pace) "$name project's pace" else "$name project's default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("All its runs without their own $what", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
-            TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-mode")) { Text(options.first { it.first == value }.second) }
+            TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-$what")) { Text(options.first { it.first == value }.second) }
             DropdownMenu(open, onDismissRequest = { open = false }) {
-                options.forEach { (id, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onPick(id) }, modifier = Modifier.testTag("project-mode-$id")) }
+                options.forEach { (id, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onPick(id) }, modifier = Modifier.testTag("project-$what-$id")) }
             }
         }
     }

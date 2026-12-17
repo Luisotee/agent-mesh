@@ -448,10 +448,10 @@ interface MeshApi {
 
 
     /**
-     * The mode (`standard` or `budget`) of a run or a project, as the host resolves it. [mode] is one of those,
-     * `inherit` (a run follows its project again), or empty to read it only; [runId] or [repo] says whose.
+     * The mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run or a project, as the host resolves them. [mode] and [pace] are one of those,
+     * `inherit` (a run follows its project again), or empty to read/leave as is; [runId] or [repo] says whose.
      */
-    suspend fun setMode(mode: String = "", runId: String = "", repo: String = ""): SetModeResponse
+    suspend fun setMode(mode: String = "", runId: String = "", repo: String = "", pace: String = ""): SetModeResponse
 
     /** The work the run's lead holds for later (a fake that doesn't need it answers none). */
     suspend fun listBacklog(runId: String): List<BacklogItem> = emptyList()
@@ -828,8 +828,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.setAccountKey(SetAccountKeyRequest.newBuilder().setMeta(newMeta()).setCli(cli).setId(id).setKey(key).build()).ok().account
 
 
-    override suspend fun setMode(mode: String, runId: String, repo: String): SetModeResponse =
-        service.setMode(SetModeRequest.newBuilder().setMeta(newMeta()).setMode(mode).setRunId(runId).setRepo(repo).build()).ok()
+    override suspend fun setMode(mode: String, runId: String, repo: String, pace: String): SetModeResponse =
+        service.setMode(SetModeRequest.newBuilder().setMeta(newMeta()).setMode(mode).setPace(pace).setRunId(runId).setRepo(repo).build()).ok()
 
     override suspend fun getCost(runId: String, since: String, agents: Boolean): GetCostResponse =
         service.getCost(GetCostRequest.newBuilder().setRunId(runId).setSince(since).setAgents(agents).build()).ok()
