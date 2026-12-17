@@ -272,8 +272,9 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			}
 			return reviewerPick{}, e + " has no model to start on now"
 		}
-		// The bare kind's round families are handled across entries, not inside one CLI.
-		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", nil, author)
+		// A bare kind resolves to a model of a family the round hasn't had when one exists;
+		// a family the round did have is passed over across entries by the walk below.
+		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", taken, author)
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}
