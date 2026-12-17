@@ -48,7 +48,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$new" && -n "$sum" ]] || usage 2
-[[ "$wait" =~ ^[0-9]+$ ]] || die "--wait is a number of seconds"
+[[ "$wait" =~ ^[0-9]+$ && "$wait" -ge 1 ]] || die "--wait is a number of seconds, at least 1"
 [[ $EUID -eq 0 ]] || die "run it as root (mesh ssh --host <relay host> --sudo -- …)"
 command -v curl >/dev/null || die "curl is not installed"
 [[ -f "$new" ]] || die "$new is not a file"
@@ -66,7 +66,7 @@ if [[ -z "${RELAY_UPDATE_DETACHED:-}" ]]; then
     pipe=() # systemd before 235: the output goes to the journal only
     echo "update.sh: this systemd has no --pipe: the output is in journalctl -u agent-mesh-relay-update-*" >&2
   fi
-  exec systemd-run --quiet --wait "${pipe[@]}" --collect --unit "agent-mesh-relay-update-$(date +%s)" \
+  exec systemd-run --quiet --wait "${pipe[@]}" --collect --unit "agent-mesh-relay-update-$(date +%s)-$$" \
     --setenv RELAY_UPDATE_DETACHED=1 -- /usr/bin/env bash "$self" "${args[@]}"
 fi
 
@@ -87,8 +87,8 @@ healthy() {
 install -m 0755 "$new" "$bin.new" # staged first: --new may be $bin.bak itself (a rollback)
 cp -p "$bin" "$bin.bak"
 mv -f "$bin.new" "$bin"
-systemctl restart "$unit"
-if healthy; then
+# A restart that fails (the unit does not start, a start limit) rolls back like a failed health check.
+if systemctl restart "$unit" && healthy; then
   echo "update.sh: $unit runs the new binary and $health answers; the previous one is $bin.bak"
   exit 0
 fi
@@ -97,8 +97,7 @@ echo "update.sh: $unit did not answer at $health within ${wait}s: rolling back t
 journalctl -u "$unit" -n 20 --no-pager >&2 || true
 cp -p "$bin.bak" "$bin.new"
 mv -f "$bin.new" "$bin"
-systemctl restart "$unit"
-if healthy; then
+if systemctl restart "$unit" && healthy; then
   echo "update.sh: rolled back; $unit answers again with the previous binary" >&2
 else
   echo "update.sh: rolled back, but $unit still does not answer: log in with the break-glass key (mesh ssh --break-glass)" >&2

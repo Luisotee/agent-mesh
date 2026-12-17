@@ -109,6 +109,8 @@ const localSubstitutions = (seg) => {
 }
 const withoutMeshRemote = (line) => {
   if (!/ssh|with-host/i.test(line)) return line
+  // ANSI-C quotes ($'…\'…') and here-documents hide separators from this splitter: such a line is read whole
+  if (line.includes("$'") || line.includes("<<")) return line
   let out = ""
   let start = 0
   const flush = (end) => {
@@ -116,7 +118,11 @@ const withoutMeshRemote = (line) => {
     const bare = seg.replace(/["']/g, "")
     // `mesh with-host`'s program runs here: it is read as the command
     if (meshSSH.test(bare)) out += " ;" + localSubstitutions(seg).join(";") + "; "
-    else if (meshWithHost.test(seg)) out += " ;" + seg.replace(meshWithHost, "") + "; "
+    else if (meshWithHost.test(seg)) {
+      // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
+      const prog = seg.replace(meshWithHost, "")
+      out += " ;" + (/^\s*(?:\S*\/)?ssh\s/i.test(prog) ? prog.replace(/-o\s*["']?\w+(?:=|\s+)/gi, " ; ") : prog) + "; "
+    }
     else out += seg
   }
   let quote = ""
@@ -134,6 +140,7 @@ const withoutMeshRemote = (line) => {
       start = i + 1
     }
   }
+  if (quote) return line // an unclosed quote: read the line whole
   flush(line.length)
   return out
 }

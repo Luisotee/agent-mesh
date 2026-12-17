@@ -176,6 +176,10 @@ func withoutMeshRemote(line string) string {
 	if l := strings.ToLower(line); !strings.Contains(l, "ssh") && !strings.Contains(l, "with-host") {
 		return line
 	}
+	// ANSI-C quotes (`$'…\'…'`) and here-documents hide separators from this splitter: such a line is read whole.
+	if strings.Contains(line, "$'") || strings.Contains(line, "<<") {
+		return line
+	}
 	var out strings.Builder
 	start := 0
 	flush := func(end int) {
@@ -187,7 +191,14 @@ func withoutMeshRemote(line string) string {
 			out.WriteString(" ;" + strings.Join(localSubstitutions(seg), ";") + "; ")
 		case "with-host":
 			// Its program runs here: read it as the command (`… -- bash -c '…'` stays a shell with its line).
-			out.WriteString(" ;" + strings.Join(withHostProgram(words[i+1:]), " ") + "; ")
+			prog := withHostProgram(words[i+1:])
+			cmd := strings.Join(prog, " ")
+			if len(prog) > 0 && CommandName(prog[0]) == "ssh" {
+				// ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is
+				// read as a command of its own.
+				cmd = sshOptionRE.ReplaceAllString(cmd, " ; ")
+			}
+			out.WriteString(" ;" + cmd + "; ")
 		default:
 			out.WriteString(seg)
 		}
@@ -214,8 +225,36 @@ func withoutMeshRemote(line string) string {
 			start = i + 1
 		}
 	}
+	if quote != 0 {
+		return line // an unclosed quote: read the line whole
+	}
 	flush(len(line))
 	return out.String()
+}
+
+// sshOptionRE is an ssh `-o` option up to its value (`-o K=`, `-oK `).
+var sshOptionRE = regexp.MustCompile(`(?i)(?:^|\s)-o\s*\w+(?:=|\s+)`)
+
+// SSHOptionValues are the values of an ssh command's `-o` options (`-o K=V`, `-oK=V`, `-o 'K V'`): a ProxyCommand,
+// LocalCommand or KnownHostsCommand among them runs on this machine.
+func SSHOptionValues(args []string) []string {
+	var vals []string
+	for i := 0; i < len(args); i++ {
+		opt := ""
+		switch {
+		case args[i] == "-o" && i+1 < len(args):
+			i++
+			opt = args[i]
+		case strings.HasPrefix(args[i], "-o"):
+			opt = args[i][2:]
+		default:
+			continue
+		}
+		if k := strings.IndexAny(opt, "= \t"); k >= 0 {
+			vals = append(vals, strings.TrimLeft(opt[k+1:], "= \t"))
+		}
+	}
+	return vals
 }
 
 // localSubstitutions are the `$(…)` and backquoted commands of a segment outside single quotes: the local shell runs
