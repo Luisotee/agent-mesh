@@ -342,6 +342,7 @@ func (d *Daemon) prWatchEvery(ctx context.Context) time.Duration {
 
 // prFeedbackPass looks at the open PRs of the change workers of the open runs and tells their workers what is new.
 func (d *Daemon) prFeedbackPass(ctx context.Context) {
+	ctx = ghPatient(ctx) // paced by waiting for a read token, so a long walk reaches every agent (ghgate.go)
 	r := d.store.Read(ctx)
 	mode, _ := d.settingString(r, "prs.feedback")
 	if mode == "off" {
@@ -396,6 +397,9 @@ func (d *Daemon) watchAgentPRs(ctx context.Context, a *v1.Agent, mode string) {
 		// Its own PRs only: one a `done` merely names (a dependency, a sibling's) is no one's to fix here. The head branch
 		// recorded is only a first cut: watchPR also wants the head in one of the worker repo's remotes (ownHead).
 		if p.State == "open" && (p.Source == "branch" || p.HeadRef == a.Branch) && prRepoRE.MatchString(p.Url) {
+			if !d.prs.gate.readToken(ctx) {
+				return // the pass ended
+			}
 			d.watchPR(ctx, a, p, mode)
 		}
 	}

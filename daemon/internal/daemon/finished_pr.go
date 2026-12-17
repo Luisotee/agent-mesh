@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -35,12 +34,29 @@ func (d *Daemon) runGHWithin(ctx context.Context, limit time.Duration, cwd strin
 	if testing.Testing() && d.rt.cfg.Binaries["gh"] == "" {
 		return nil, errors.New("gh disabled in tests without Usage.RunGH")
 	}
-	bin := d.ghBinary()
+	// Every `gh` call of the daemon passes the gate (ghgate.go): a cap on the processes at once, and a pause for
+	// all of them when GitHub refuses one for a rate limit. `gh auth` (ghProblem's two-second check, one local call)
+	// is not queued behind the long reads.
+	bucket := ghBucketOf(args)
+	gated := len(args) == 0 || args[0] != "auth"
+	if gated {
+		if err := d.prs.gate.acquire(ctx, bucket, d.now); err != nil {
+			return nil, err
+		}
+	}
 	runCtx, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
-	cmd := exec.CommandContext(runCtx, bin, args...)
-	cmd.Dir = cwd
-	return cmd.Output()
+	out, err := d.execGH(runCtx, cwd, args...)
+	cancel()
+	if gated {
+		d.prs.gate.release()
+	}
+	switch {
+	case err == nil:
+		d.prs.gate.succeeded(d.now())
+	case ghLooksLimited(err):
+		return nil, d.ghRefused(ctx, cwd, bucket)
+	}
+	return out, err
 }
 
 type preparedWorktree struct {

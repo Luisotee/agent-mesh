@@ -130,8 +130,9 @@ func repoPart(s string) bool {
 type prTracker struct {
 	mu      sync.Mutex
 	tried   map[string]prTry
-	ghMu    sync.Mutex // serialises ghProblem's check
-	ghAt    time.Time  // when the `gh` CLI was last checked (ghProblem), and what it said
+	settled map[string]settledMark // retired workers found settled (settledPRs)
+	ghMu    sync.Mutex             // serialises ghProblem's check
+	ghAt    time.Time              // when the `gh` CLI was last checked (ghProblem), and what it said
 	ghWhy   string
 	mirAt   map[string]time.Time // when a guest run's PRs were last mirrored, by host id and local run id
 	mirBusy map[string]bool      // the guest runs whose mirror pass is still running
@@ -139,6 +140,7 @@ type prTracker struct {
 	// stateMu guards states, PR state reads (resolvePR) by repo#number@head, reused for prTTL.
 	stateMu sync.Mutex
 	states  map[string]prStateCache
+	gate    ghGate // every `gh` call of the daemon passes it (ghgate.go)
 }
 
 type prTry struct {
@@ -170,6 +172,40 @@ func (t *prTracker) begin(agentID string, now time.Time, force bool) bool {
 	p.inFlight = true
 	t.tried[agentID] = p
 	return true
+}
+
+// abort gives a claim back unread (no token for it, ghgate.go): the agent stays as due as it was.
+func (t *prTracker) abort(agentID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p := t.tried[agentID]
+	p.inFlight = false
+	t.tried[agentID] = p
+}
+
+// seed teaches a restarted daemon when an agent's PRs were last read, from the rows it stored (their newest check
+// time; ok when none is stale), so a restart does not make every agent due at once. It does nothing for an agent
+// already tracked.
+func (t *prTracker) seed(agentID string, rows []*v1.PullRequest) {
+	var at time.Time
+	ok := len(rows) > 0
+	for _, p := range rows {
+		if c := p.CheckedAt.AsTime(); p.CheckedAt != nil && c.After(at) {
+			at = c
+		}
+		ok = ok && !p.Stale
+	}
+	if at.IsZero() {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tried == nil {
+		t.tried = map[string]prTry{}
+	}
+	if _, seen := t.tried[agentID]; !seen {
+		t.tried[agentID] = prTry{at: at, ok: ok}
+	}
 }
 
 // lastRead is when the agent's PRs were last read from GitHub in full (zero: not since this daemon started, or the
@@ -695,6 +731,73 @@ func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int3
 	return 0, 0
 }
 
+// settledRecheck is how long a judgment that a retired worker is settled stands before the run's messages are read again.
+const settledRecheck = 10 * time.Minute
+
+// settledMark is a judgment that a retired worker is settled: made at `at`, with its PRs last read at `read`.
+type settledMark struct{ at, read time.Time }
+
+// settledPRs says a worker's PRs need no read of GitHub: it is retired, it was read in full at least once, every PR it
+// has is over (merged or closed), every PR its `done` names has a row, and no `done` of it is newer than its last read
+// (that one may name a PR not read yet, or the branch may have one opened after a merge). Only a read nobody forces is
+// skipped for it (`mesh check`, a user's refresh and a resumed worker still read). The judgment reads the run's
+// messages, so it stands for settledRecheck.
+func (d *Daemon) settledPRs(ctx context.Context, a *v1.Agent, rows []*v1.PullRequest) bool {
+	if a.State != v1.AgentState_AGENT_STATE_RETIRED {
+		d.prs.setSettled(a.Id, false, time.Time{}, time.Time{})
+		return false
+	}
+	have := map[string]bool{}
+	for _, p := range rows {
+		if p.Stale || (p.State != "merged" && p.State != "closed") {
+			return false
+		}
+		have[prKey(p.Url)] = true
+	}
+	read, now := d.prs.lastRead(a.Id), d.nowTime()
+	if read.IsZero() {
+		return false // never read in full (a seeded daemon knows it from the rows; an agent with none is read once)
+	}
+	if d.prs.wasSettled(a.Id, read, now) {
+		return true
+	}
+	msgs, err := d.store.Read(ctx).RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return false
+	}
+	for _, u := range reportPRs(msgs, a) {
+		if !have[prKey(u)] {
+			return false // a link of its report that no read recorded (a read cut short can leave one out)
+		}
+	}
+	rep := lastReportOf(msgs, a)
+	settled := rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_DONE || !rep.CreatedAt.AsTime().After(read)
+	d.prs.setSettled(a.Id, settled, read, now)
+	return settled
+}
+
+// wasSettled reports whether the agent was judged settled for this read less than settledRecheck ago.
+func (t *prTracker) wasSettled(agentID string, read, now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m, ok := t.settled[agentID]
+	return ok && m.read.Equal(read) && now.Sub(m.at) < settledRecheck
+}
+
+// setSettled remembers (or forgets) a settled judgment.
+func (t *prTracker) setSettled(agentID string, settled bool, read, now time.Time) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !settled {
+		delete(t.settled, agentID)
+		return
+	}
+	if t.settled == nil {
+		t.settled = map[string]settledMark{}
+	}
+	t.settled[agentID] = settledMark{at: now, read: read}
+}
+
 // refreshPRs reads an agent's PRs from GitHub (calls on ghCtx, which may be cut short; the database on ctx) when they
 // are due (or `force`) and records what changed. It never fails the caller: a read that fails keeps the last state, marks it stale and is tried again after prRetryTTL.
 func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool) {
@@ -702,10 +805,27 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		return
 	}
 	now := d.nowTime()
+	if !force {
+		// After a restart the tracker knows nothing: what was stored says when this agent was last read, and a worker
+		// whose PRs are all over is not read again (settledPRs).
+		rows, err := d.store.Read(ctx).AgentPRs(a.Id)
+		if err != nil {
+			return
+		}
+		d.prs.seed(a.Id, rows) // a no-op for an agent already tracked
+		if d.settledPRs(ctx, a, rows) {
+			return
+		}
+	}
 	// A claim first, so two readers at once make one round of calls (the tracker is the throttle). It stays open
 	// until what GitHub said is recorded: a reader meanwhile hears the last finished read, never "no PR" for one
 	// that has not answered.
 	if !d.prs.begin(a.Id, now, force) {
+		return
+	}
+	// A read nobody forced is paced (ghgate.go): with no token it is left for the next poll, its last state shown.
+	if !force && !d.prs.gate.readToken(ctx) {
+		d.prs.abort(a.Id)
 		return
 	}
 	complete := false
@@ -1063,7 +1183,10 @@ func (d *Daemon) ListPullRequests(ctx context.Context, req *connect.Request[v1.L
 		agents = []*v1.Agent{one}
 	}
 	leadFirst(agents)
-	rows, err := d.pullRequests(ctx, ctx, r, runID, agents, req.Msg.Refresh)
+	// A paired host's mirror pass asks for a refresh every minute (mirrorPRs): its own cadence, not a reason to read
+	// every worker of this host from GitHub that often, so only a user's or an agent's refresh is forced.
+	force := req.Msg.Refresh && actor.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST
+	rows, err := d.pullRequests(ctx, ctx, r, runID, agents, force)
 	if err != nil {
 		return nil, err
 	}
