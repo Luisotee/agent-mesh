@@ -49,6 +49,25 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
     return if (value != null) "$value, from $from" else "From $from"
 }
 
+enum class Pace(val id: String, val label: String, val hint: String) {
+    Patient("patient", "Patient", "No deadline: local and free models first, waits for a free quota to reset instead of going paid"),
+    Normal("normal", "Normal", "The fitting models as they come"),
+    Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
+}
+
+fun paceOf(id: String): Pace? = Pace.entries.firstOrNull { it.id == id }
+
+/** Where the effective pace comes from, in words (`source` is `run`, `project <repo>` or `host`). */
+fun paceSourceText(source: String, pace: String = "", project: String = ""): String {
+    if (source == "run") return "Set for this run"
+    val from = if (source.startsWith("project")) (if (project.isEmpty()) "the project's default" else "the $project project's default") else "the host default"
+    val value = paceOf(pace)?.label
+    return if (value != null) "$value, from $from" else "From $from"
+}
+
+/** A project's own pace as the select's value (`inherit` for none). */
+fun projectPaceValue(p: String): String = if (paceOf(p) != null) p else "inherit"
+
 /** A project's own mode as the select's value (`inherit` for none). */
 fun projectModeValue(m: String): String = if (isModeValue(m)) normalizeMode(m) else "inherit"
 

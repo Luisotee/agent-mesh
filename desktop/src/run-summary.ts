@@ -33,6 +33,26 @@ export function modeSourceText(source: string, mode = '', project = ''): string 
   return value ? `${value}, from ${from}` : `From ${from}`
 }
 
+export type Pace = 'patient' | 'normal' | 'urgent'
+export const PACES: Array<{ id: Pace; label: string; hint: string }> = [
+  { id: 'patient', label: 'Patient', hint: 'No deadline: local and free models first, waits for a free quota to reset instead of going paid, and leaves other runs part of each free pool' },
+  { id: 'normal', label: 'Normal', hint: 'The fitting models as they come' },
+  { id: 'urgent', label: 'Urgent', hint: 'Timed work: fast models first at the same band and effort, never a wait' },
+]
+
+export const normalizePace = (p: string): Pace | '' => (p === 'patient' || p === 'normal' || p === 'urgent' ? p : '')
+
+/** Where the effective pace comes from, in words (`source` is `run`, `project <repo>` or `host`). */
+export function paceSourceText(source: string, pace = '', project = ''): string {
+  if (source === 'run') return 'Set for this run'
+  const value = PACES.find((m) => m.id === normalizePace(pace))?.label
+  const from = source.startsWith('project') ? project ? `the ${project} project's default` : "the project's default" : 'the host default'
+  return value ? `${value}, from ${from}` : `From ${from}`
+}
+
+/** A project's own pace as the select's value (`inherit` for none). */
+export const projectPaceValue = (p: string) => normalizePace(p) || 'inherit'
+
 /** A project's own mode as the select's value (`inherit` for none). */
 export const projectModeValue = (m: string) => (isMode(m) ? normalizeMode(m) : 'inherit')
 

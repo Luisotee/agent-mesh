@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { getCost, setMode } from '@/actions'
+import { getCost, setMode, setPace } from '@/actions'
 import { Chip, Chips } from '@/components/ui/chip'
 import { Fold } from '@/components/ui/collapsible'
 import { Select } from '@/components/ui/input'
@@ -16,7 +16,9 @@ import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { sinceText } from '@/overview'
 import { pipelineOf } from '@/pipeline'
-import { isMode, MODES, modeSourceText, planLines, projectModeValue, ROLE_NAME, type Mode, type PlanLine } from '@/run-summary'
+import { isMode, MODES, modeSourceText, normalizePace, PACES, paceSourceText, planLines, projectModeValue, projectPaceValue, ROLE_NAME, type Mode, type Pace, type PlanLine } from '@/run-summary'
+
+const isPace = (p: string): p is Pace => normalizePace(p) !== ''
 import { useRunOverview } from '@/use-run-overview'
 import { BacklogList } from './backlog-list'
 import { DecisionList } from './decision-list'
@@ -75,9 +77,9 @@ function Header({ host, read: { overview, error, since, sinceAt }, repo, openId 
 
 /** The effective mode of the run and its project, read again when either, or the host's default, changes. */
 function useMode(host: HostRuntime, runId: string, repo: string) {
-  const own = useHostState(host, (s) => s.runs[runId]?.mode ?? '')
+  const own = useHostState(host, (s) => `${s.runs[runId]?.mode ?? ''}/${s.runs[runId]?.pace ?? ''}`)
   const epoch = useHostState(host, (s) => s.modeEpoch)
-  const hostMode = useHostState(host, (s) => String(jsonOf(s.settings.mode) ?? ''))
+  const hostMode = useHostState(host, (s) => `${String(jsonOf(s.settings.mode) ?? '')}/${String(jsonOf(s.settings.pace) ?? '')}`)
   const [run, setRun] = useState<SetModeResponse>()
   const [project, setProject] = useState<SetModeResponse>()
   const [error, setError] = useState('')
@@ -110,6 +112,15 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
     setFailed('')
     try {
       await setMode(host.client, scope, mode)
+      reload()
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
+    }
+  }
+  async function pickPace(scope: { runId: string } | { repo: string }, pace: string) {
+    setFailed('')
+    try {
+      await setPace(host.client, scope, pace)
       reload()
     } catch (e) {
       setFailed(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -156,6 +167,39 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
           >
             <option value="inherit">Host default</option>
             {MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </Select>
+        </label>
+      )}
+      <p className="mb-1 mt-3 text-xs text-muted-foreground">Pace of this run</p>
+      <Segments<Pace> label="Pace of this run" value={isPace(run.pace) ? run.pace : undefined} onValueChange={(v) => void pickPace({ runId }, v)}>
+        {PACES.map((m) => (
+          <Tip key={m.id} label={m.hint}>
+            <Segment value={m.id}>{m.label}</Segment>
+          </Tip>
+        ))}
+      </Segments>
+      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+        {paceSourceText(run.paceSource, run.pace, repo ? repoName(repo) : '')}
+        {run.paceSource === 'run' && (
+          <button type="button" onClick={() => void pickPace({ runId }, 'inherit')} className="rounded px-1 text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            Follow the project
+          </button>
+        )}
+      </p>
+      {repo && (
+        <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span>{repoName(repo)} project's pace</span>
+            <span>All its runs without their own pace</span>
+          </span>
+          <Select
+            aria-label={`Default pace of the ${repoName(repo)} project`}
+            className="h-6 w-32 shrink-0 px-1.5 text-xs"
+            value={projectPaceValue(project?.projectPace ?? '')}
+            onChange={(e) => void pickPace({ repo }, e.target.value)}
+          >
+            <option value="inherit">Host default</option>
+            {PACES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </Select>
         </label>
       )}
