@@ -361,10 +361,17 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if len(ranked) == 0 {
 		return "", "", "", nil, invalid("no catalog candidate for %s at %s (%s)", kind, sizeName, strings.Join(notes, "; "))
 	}
-	// A held model, or one at its reserve, is passed over by every real pick (modelsWithQuota, firstFreeJob): the
+	// A held model, one at its reserve, or one `models.efforts` skips for the job is passed over by every real pick (modelsWithQuota, firstFreeJob, skipForJob): the
 	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
 	now := d.now()
+	effortJob := catalogKindJobs[kind]
+	if effortJob == "ask" {
+		effortJob = roleEffortJob("asker")
+	}
 	held := func(c routing.Candidate) string {
+		if d.skipForJob(r, c.CLI, c.ID, effortJob) {
+			return "passed over for " + effortJob + " (models.efforts)"
+		}
 		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
 	}
 	top := ranked[0]

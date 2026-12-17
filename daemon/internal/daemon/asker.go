@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -121,9 +122,12 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		out.Ranked = only == ""
 		for _, c := range ranked {
 			walk(c.CLI, c.ID)
-			if d.kindOffFor(r, c.CLI, askJob) && only == "" {
+			if off, reason := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
 				// A CLI turned off for this job is skipped for a default pick (never lock out:
 				// if every candidate is off, the walk below still runs it).
+				if !slices.Contains(why, reason) {
+					why = append(why, reason)
+				}
 				continue
 			}
 			if m, e2, acct, ok := try(c.CLI, c.ID, c.Effort); ok {
