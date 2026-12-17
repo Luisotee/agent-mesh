@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -15,24 +16,39 @@ import (
 // `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs the free pool first and the
 // big pool only when the cheaper pools are out. Naming a tier or a model keeps the tier path (`pickIn`).
 
-// askerChoiceIn is the first CLI of `roles.<role>.kinds` (or the one named) that is installed, allowed for the repo
-// and has a model of its list with quota left, at the role's effort (an effort the ask names wins). A CLI that can't
-// take it is skipped and the reason kept, so the error says why none could. modeOverride shapes the default pick
-// instead of the run's mode (a `mesh route` preview), "" to use it.
-// askerChoiceIn is askerChoiceInNote without the fit note (most callers).
-func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff string, err error) {
-	k, m, e, _, _, err := d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, modeOverride)
-	return k, m, e, err
-}
-
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
 func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
 	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, "")
 }
 
+// askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
+// CLI named, the first of those CLIs) that is installed, allowed for the repo and has a model with quota left, at
+// the role's effort (an effort the ask names wins). A CLI that can't take it is skipped and the reason kept, so the
+// error says why none could. modeOverride shapes the default pick instead of the run's mode (a `mesh route`
+// preview), "" to use it.
 func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff, note, account string, err error) {
+	w, err := d.askerWalk(ctx, r, role, runID, repo, only, effort, what, skip, modeOverride)
+	return w.Kind, w.Model, w.Effort, w.Note, w.Account, err
+}
+
+// askerPick is an asker role's pick and the walk that reached it: every entry tried, in order (`cli/model`), and
+// why each CLI was passed over. `mesh route` shows this walk, so the preview is the pick's own code.
+type askerPick struct {
+	Kind, Model, Effort, Note, Account string
+	Walked                             []askerStep
+	Why                                []string
+	Ranked                             bool // the pick came from the catalog ranking (no `roles.<role>.kinds` pin)
+}
+
+// askerStep is one entry an asker walk tried.
+type askerStep struct{ Kind, Model string }
+
+func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (out askerPick, err error) {
+	walk := func(k, m string) {
+		out.Walked = append(out.Walked, askerStep{k, m})
+	}
 	if effort != "" && !validEffort(effort) {
-		return "", "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
+		return out, invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role)}
 	askJob := "ask"
@@ -59,6 +75,8 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
 	var why []string
 	why = append(why, notes...)
+	// out.Why is the walk's own reasons (a CLI or model passed over), not the catalog's skip notes before it.
+	walkWhy := func(l []string) []string { return l[len(notes):] }
 	var peak peakChoice
 	try := func(k, m, cellEffort string) (string, string, string, bool) {
 		if reason := skip[k]; reason != "" {
@@ -101,14 +119,20 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		return "", "", "", false
 	}
 	if only != "" || len(pinKinds) == 0 {
+		out.Ranked = only == ""
 		for _, c := range ranked {
-			if d.kindOffFor(r, c.CLI, askJob) && only == "" {
+			walk(c.CLI, c.ID)
+			if off, reason := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
 				// A CLI turned off for this job is skipped for a default pick (never lock out:
 				// if every candidate is off, the walk below still runs it).
+				if !slices.Contains(why, reason) {
+					why = append(why, reason)
+				}
 				continue
 			}
 			if m, e2, acct, ok := try(c.CLI, c.ID, c.Effort); ok {
-				return c.CLI, m, e2, "", acct, nil
+				out.Kind, out.Model, out.Effort, out.Account, out.Why = c.CLI, m, e2, acct, walkWhy(why)
+				return out, nil
 			}
 		}
 	}
@@ -180,6 +204,9 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 		if len(kept) > 0 {
 			models = kept
 		}
+		for _, m := range models {
+			walk(k, m)
+		}
 		cands := d.modelsWithQuota(r, k, e, models)
 		if len(cands) == 0 {
 			lastWhy = append(lastWhy, k+": every model of its "+role+" list is at its limit")
@@ -193,20 +220,23 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 					peak = peak.sooner(pk)
 					continue
 				}
-				return k, on.Model, eff2, note2, on.Account, nil
+				out.Ranked = false
+				out.Kind, out.Model, out.Effort, out.Note, out.Account, out.Why = k, on.Model, eff2, note2, on.Account, walkWhy(lastWhy)
+				return out, nil
 			}
 		}
 		if rerr != nil {
 			lastWhy = append(lastWhy, k+": "+lineOf(rerr.Error()))
 		}
 	}
+	out.Why = walkWhy(lastWhy)
 	if peak.ok() {
-		return "", "", "", "", "", d.peakError(peak)
+		return out, d.peakError(peak)
 	}
 	if only != "" {
-		return "", "", "", "", "", invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(lastWhy, "; "), role, only)
+		return out, invalid("no %s %s can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, roleNoun(role), strings.Join(lastWhy, "; "), role, only)
 	}
-	return "", "", "", "", "", invalid("no CLI can take %s now (%s): name --tier or --model (or --kind) to choose another", roleNoun(role), strings.Join(lastWhy, "; "))
+	return out, invalid("no CLI can take %s now (%s): name --tier or --model (or --kind) to choose another", roleNoun(role), strings.Join(lastWhy, "; "))
 }
 
 // roleNoun is the role's name in an error: a researcher, else an asker.
