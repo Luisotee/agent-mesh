@@ -1,11 +1,12 @@
 package daemon
 
-// A worker that loops: WORKING, so nothing nudges or alerts it, but reading the same things again and again with no
-// edit, commit or message. That is a model problem, not a hard task, so stuckPass moves it to the next usable model
-// on its ranking: in its own conversation on the same CLI, else a successor on the other CLI from a commit of its
-// work. Each entry is left once and at most stuckMovesMax times, then its lead is alerted; a looping lead is only
-// reported to the user. All of it is judged from the store, git and the transcript, so it holds across a restart and
-// for every CLI whose conversation the daemon reads.
+// A worker that loops, or works long without progress: WORKING, so nothing nudges or alerts it, but reading the
+// same things again and again (a loop), or making many tool calls with no edit, commit or message (no progress).
+// stuckPass first sends a checkpoint for no progress; if the next window passes the same way, or at once for a loop,
+// it moves the agent to the next usable model on its ranking: in its own conversation on the same CLI, else a
+// successor on the other CLI from a commit of its work. Each entry is left once and at most stuckMovesMax times,
+// then its lead is alerted; a looping lead is only reported to the user. All of it is judged from the store, git and
+// the transcript, so it holds across a restart and for every CLI whose conversation the daemon reads.
 
 import (
 	"context"
@@ -37,6 +38,12 @@ const (
 	// stuckMark starts the daemon's line about a loop; stuckLeft names the entry it was moved off.
 	stuckMark = "[mesh stuck]"
 	stuckLeft = stuckMark + " left "
+	// checkpointMark starts the daemon's checkpoint line for a working agent with no progress; it is a [mesh ...]
+	// line, so it resets the episode it was sent in.
+	checkpointMark = "[mesh checkpoint]"
+	// checkpointReopenReason is the reason on the same-model reopen pushIntoTurn uses when a CLI has no send-now
+	// path: the reopen is part of the checkpoint, so the episode still starts at the checkpoint message.
+	checkpointReopenReason = "automatic: no progress checkpoint"
 
 	stuckEvery       = time.Minute
 	stuckMinCalls    = 30
@@ -51,28 +58,66 @@ const (
 	stuckCommitWait = 5 * time.Minute // for the WIP commit and the repo's hooks
 )
 
-// loopRead is what a looping agent's recent tool calls show.
+// loopRead is what a working agent's recent tool calls show.
 type loopRead struct {
 	calls, distinct int
 	top             []string // the most repeated calls, most first
+	why             string   // "" for a loop; otherwise the cause (no progress since the checkpoint)
 }
 
 func (l loopRead) String() string {
+	if l.why != "" {
+		return fmt.Sprintf("%d tool calls, %d different, %s", l.calls, l.distinct, l.why)
+	}
 	return fmt.Sprintf("%d tool calls, only %d different", l.calls, l.distinct)
+}
+
+// loopWhat is how texts name the episode: looping for repeated calls, making no progress after a checkpoint.
+func loopWhat(l loopRead) string {
+	if l.why != "" {
+		return "making no progress"
+	}
+	return "looping"
 }
 
 // stuckPick is the chain entry a looping agent moves to.
 type stuckPick struct{ kind, model, effort, account string }
 
-// stuckCandidate is an agent the pass judges: a worker or a lead of this host, working in a conversation the daemon
-// can read, with no reopen on its way.
+// stuckCandidate is an agent the pass judges: a worker (a planner included), an asker, a researcher or a lead of
+// this host, working in a conversation the daemon can read, with no reopen on its way.
 func (d *Daemon) stuckCandidate(a *v1.Agent) bool {
-	return (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) &&
-		a.State == v1.AgentState_AGENT_STATE_WORKING && a.RemoteId == "" && !a.Bridge && !a.Plain && !isAdopted(a) &&
+	switch a.Role {
+	case v1.AgentRole_AGENT_ROLE_WORKER, v1.AgentRole_AGENT_ROLE_ROOT,
+		v1.AgentRole_AGENT_ROLE_ASKER, v1.AgentRole_AGENT_ROLE_RESEARCHER:
+	default:
+		return false
+	}
+	return a.State == v1.AgentState_AGENT_STATE_WORKING && a.RemoteId == "" && !a.Bridge && !a.Plain && !isAdopted(a) &&
 		a.SessionId != "" && a.PendingReopen == nil && d.rt.adapters.HasCapability(a.Kind, transcript.Cap)
 }
 
-// stuckPass moves each looping worker on, and reports a looping lead.
+// collectedMember reports whether the agent is a pending member of an open collected ask: those keep their own soft
+// and hard deadlines and settle in collect.go, not here.
+func (d *Daemon) collectedMember(r store.Reader, a *v1.Agent) bool {
+	asks, err := r.OpenAsks()
+	if err != nil {
+		return false
+	}
+	for _, k := range asks {
+		if !k.Collected {
+			continue
+		}
+		for _, m := range k.Members {
+			if m.AgentId == a.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// stuckPass moves each looping or stalled worker on, checkpoints an agent that works without progress, and reports
+// a lead and a read-only agent that do the same.
 func (d *Daemon) stuckPass(ctx context.Context) {
 	r := d.store.Read(ctx).WithMessageCache()
 	v, err := d.Setting(r, "accountability.stuck_after")
@@ -80,7 +125,17 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		return
 	}
 	after := time.Duration(v.(float64) * float64(time.Second))
-	if after <= 0 {
+	pv, err := d.Setting(r, "accountability.progress_after")
+	if err != nil {
+		return
+	}
+	pAfter := time.Duration(pv.(float64) * float64(time.Second))
+	cv, err := d.Setting(r, "accountability.progress_calls")
+	if err != nil {
+		return
+	}
+	pCalls, _ := cv.(float64)
+	if after <= 0 && pAfter <= 0 {
 		return
 	}
 	agents, err := r.ListAgents("")
@@ -91,18 +146,19 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if !d.stuckCandidate(a) {
+		if !d.stuckCandidate(a) || d.collectedMember(r, a) {
 			continue
 		}
 		now := d.nowTime()
-		since := heardSince(r, a)
-		if now.Sub(since) < after || d.openOwnAsk(r, a, now) {
+		if d.openOwnAsk(r, a, now) {
 			continue
 		}
+		since := heardSince(r, a)
 		if edit := lastEdit(ctx, a.Worktree); edit.After(since) { // git, so only once the store says quiet
 			since = edit
 		}
-		if now.Sub(since) < after {
+		quiet := now.Sub(since)
+		if (after <= 0 || quiet < after) && (pAfter <= 0 || quiet < pAfter) {
 			continue
 		}
 		if running, moved := d.openCodeToolRunning(a); running && (moved.IsZero() || now.Sub(moved) < toolRunningMax) {
@@ -111,20 +167,30 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if d.visibleWork(ctx, a) {
 			continue
 		}
-		loop, stuck := d.readLoop(ctx, a, now.Add(-after), now)
-		if !stuck {
+		w := d.walkCalls(ctx, a, since, now)
+		// The repeat test fires first, at stuck_after, with no checkpoint.
+		if after > 0 && quiet >= after {
+			if loop, stuck := w.asLoop(); stuck {
+				d.escalateStuck(ctx, a, loop, quiet, since)
+				continue
+			}
+		}
+		if pAfter <= 0 {
 			continue
 		}
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			d.noticeStuckRoot(ctx, a, loop, since)
-			continue
+		checkpointed := checkpointedAt(r, a, since)
+		calls := !w.running && (pCalls <= 0 || w.read && float64(w.calls) >= pCalls)
+		switch {
+		case !checkpointed && quiet >= pAfter && (calls || quiet >= 3*pAfter):
+			d.checkpointAgent(ctx, a, w, quiet)
+		case checkpointed && quiet >= pAfter && calls:
+			d.escalateStuck(ctx, a, loopRead{calls: w.calls, distinct: w.distinct, why: "no progress since checkpoint"}, quiet, since)
 		}
-		d.moveStuck(ctx, a.Id, loop, now.Sub(since).Round(time.Minute))
 	}
 }
 
-// heardSince is when the store last shows an agent with progress or something new to do: its start, a task or
-// answer to it, the daemon's last word about a loop, or a message from it.
+// heardSince is when the store last shows an agent with progress or something new to do: its start, a reopen, a
+// task or answer to it, the daemon's last word to it (any [mesh ...] line), or a message from it.
 func heardSince(r store.Reader, a *v1.Agent) time.Time {
 	since := a.CreatedAt.AsTime()
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
@@ -133,12 +199,50 @@ func heardSince(r store.Reader, a *v1.Agent) time.Time {
 	}
 	for _, m := range msgs {
 		given := m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
-		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, stuckMark)
+		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, "[mesh")
 		if at := m.CreatedAt.AsTime(); (given || told || m.From.GetId() == a.Id) && at.After(since) {
 			since = at
 		}
 	}
+	if events, err := r.ListEvents(a.RunId); err == nil {
+		for _, e := range events {
+			if e.AgentId != a.Id {
+				continue
+			}
+			var rp *v1.Reopen
+			switch {
+			case e.GetAgentReopenRequested() != nil:
+				rp = e.GetAgentReopenRequested().GetReopen()
+			case e.GetAgentReopened() != nil:
+				rp = e.GetAgentReopened().GetReopen()
+			default:
+				continue
+			}
+			if rp.GetReason() == checkpointReopenReason {
+				continue // part of the checkpoint itself: the episode starts at the checkpoint line
+			}
+			if at := e.GetTime().AsTime(); at.After(since) {
+				since = at
+			}
+		}
+	}
 	return since
+}
+
+// checkpointedAt reports whether the agent's progress at `since` was a checkpoint line: the next window with no
+// progress is step 2 (stuck), not another checkpoint.
+func checkpointedAt(r store.Reader, a *v1.Agent, since time.Time) bool {
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return false
+	}
+	for _, m := range msgs {
+		if m.ToId == a.Id && m.CreatedAt != nil && m.CreatedAt.AsTime().Equal(since) &&
+			m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, checkpointMark) {
+			return true
+		}
+	}
+	return false
 }
 
 // lastEdit is the newer of a worktree's HEAD commit and its uncommitted files; zero when there is none to read.
@@ -177,31 +281,41 @@ func lastEdit(ctx context.Context, wt string) time.Time {
 	return last
 }
 
-// readLoop reads the agent's tool calls back to cutoff and says whether they are a loop: enough calls, most of them
-// repeats. A call still running and younger than toolRunningMax is a long build, not a loop.
-func (d *Daemon) readLoop(ctx context.Context, a *v1.Agent, cutoff, now time.Time) (loopRead, bool) {
+// callWalk is one backward read of an agent's transcript back to cutoff: its tool calls, their distinct keys, and
+// whether the transcript could be read or a call is still running (a long build, not a loop or a burn).
+type callWalk struct {
+	loopRead
+	count   map[string]int
+	order   []string
+	read    bool // the transcript could be read at all
+	running bool // a tool call is still running and younger than toolRunningMax
+}
+
+// walkCalls reads the agent's tool calls back to cutoff. A call still running and younger than toolRunningMax is a
+// long build, not a loop.
+func (d *Daemon) walkCalls(ctx context.Context, a *v1.Agent, cutoff, now time.Time) callWalk {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
-		return loopRead{}, false
+		return callWalk{}
 	}
 	rctx, cancel := context.WithTimeout(ctx, exitWordsRead)
 	defer cancel()
 	count := map[string]int{}
 	var order []string
-	calls, unnamed := 0, 0
+	calls, unnamed, running := 0, 0, false
 	off := int64(-1)
 pages:
 	for page := 0; page < stuckPages; page++ {
 		res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
 			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: stuckPage}))
 		if err != nil {
-			return loopRead{}, false
+			return callWalk{}
 		}
 		es := res.Msg.Entries
 		if page == 0 && len(es) > 0 {
 			e := es[len(es)-1]
 			if e.Kind == v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL && e.Time != nil && now.Sub(e.Time.AsTime()) < toolRunningMax {
-				return loopRead{}, false
+				running = true
 			}
 		}
 		for i := len(es) - 1; i >= 0; i-- {
@@ -231,17 +345,25 @@ pages:
 		}
 		off = res.Msg.StartOffset
 	}
-	loop := loopRead{calls: calls, distinct: len(order) + unnamed}
-	if calls < stuckMinCalls || float64(calls-loop.distinct) < stuckRepeatShare*float64(calls) {
+	return callWalk{
+		loopRead: loopRead{calls: calls, distinct: len(order) + unnamed},
+		count:    count, order: order, read: true, running: running,
+	}
+}
+
+// asLoop says whether the walk is a loop: enough calls, most of them repeats, with the most repeated listed.
+func (w callWalk) asLoop() (loopRead, bool) {
+	if !w.read || w.running || w.calls < stuckMinCalls || float64(w.calls-w.distinct) < stuckRepeatShare*float64(w.calls) {
 		return loopRead{}, false
 	}
-	sort.SliceStable(order, func(i, j int) bool { return count[order[i]] > count[order[j]] })
-	for _, key := range order[:min(len(order), 5)] {
+	loop := w.loopRead
+	sort.SliceStable(w.order, func(i, j int) bool { return w.count[w.order[i]] > w.count[w.order[j]] })
+	for _, key := range w.order[:min(len(w.order), 5)] {
 		line := strings.Join(strings.Fields(key), " ")
 		if r := []rune(line); len(r) > 120 {
 			line = string(r[:120]) + "…"
 		}
-		loop.top = append(loop.top, fmt.Sprintf("%s (%d times)", line, count[key]))
+		loop.top = append(loop.top, fmt.Sprintf("%s (%d times)", line, w.count[key]))
 	}
 	return loop, true
 }
@@ -414,8 +536,12 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 		if task := lastTask(r, a); task != nil {
 			since = task.CreatedAt.AsTime() // once per task
 		}
-		d.alertStuck(ctx, a, since, fmt.Sprintf("%s has been looping for %s on %s/%s (%s; most: %s) and was not moved: %s. "+
-			"Look at its terminal.", a.Name, quiet, a.Kind, orDefaultModel(a.Model), loop, loop.most(), why))
+		most := "; most: " + loop.most()
+		if loop.why != "" {
+			most = ""
+		}
+		d.alertStuck(ctx, a, loop, since, fmt.Sprintf("%s has been %s for %s on %s/%s (%s%s) and was not moved: %s. "+
+			"Look at its terminal.", a.Name, loopWhat(loop), quiet, a.Kind, orDefaultModel(a.Model), loop, most, why))
 		return
 	}
 	d.log.Info("moving a looping agent", "agent", a.Name, "from", a.Kind+"/"+a.Model, "to", pick.kind+"/"+pick.model, "loop", loop.String())
@@ -438,8 +564,12 @@ func (l loopRead) most() string {
 
 // stuckReport is what an agent that takes a looping one's work on is told about the loop.
 func stuckReport(a *v1.Agent, loop loopRead, quiet time.Duration) string {
-	s := fmt.Sprintf("%s%s/%s\nmeshd stopped a loop: for %s there was no edit, commit or message, and the last %s.",
-		stuckLeft, a.Kind, modelOf(a), quiet, loop)
+	what := "meshd stopped a loop:"
+	if loop.why != "" {
+		what = "meshd stopped it:"
+	}
+	s := fmt.Sprintf("%s%s/%s\n%s for %s there was no edit, commit or message, and the last %s.",
+		stuckLeft, a.Kind, modelOf(a), what, quiet, loop)
 	if len(loop.top) > 0 {
 		s += " Most repeated:\n- " + strings.Join(loop.top, "\n- ")
 	}
@@ -462,11 +592,11 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 		}
 		cur.Account = pick.account
 		if _, err := requestReopen(tx, cur, pick.model, pick.effort, cur.DenyEdits, stuckWhy,
-			"automatic: looping on "+orDefaultModel(cur.Model)); err != nil {
+			"automatic: "+loopWhat(loop)+" on "+orDefaultModel(cur.Model)); err != nil {
 			return err
 		}
-		if told, err = d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s was looping on %s (%s): it is reopened on %s, in the same conversation.",
-			cur.Name, orDefaultModel(cur.Model), loop, pick.model)); err != nil {
+		if told, err = d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s was %s on %s (%s): it is reopened on %s, in the same conversation.",
+			cur.Name, loopWhat(loop), orDefaultModel(cur.Model), loop, pick.model)); err != nil {
 			return err
 		}
 		moved = true
@@ -557,7 +687,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 			return err
 		}
 		for _, x := range append(hs, cur) {
-			if _, err := d.retireTx(tx, x, a.Name+" was looping on "+orDefaultModel(a.Model)); err != nil {
+			if _, err := d.retireTx(tx, x, a.Name+" was "+loopWhat(loop)+" on "+orDefaultModel(a.Model)); err != nil {
 				return err
 			}
 		}
@@ -567,7 +697,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	retired = retired && err == nil // a rolled-back write retired nothing
 	if retired {
 		if err = d.finishRetire(ctx, a.Id); err == nil {
-			head, untracked, err = commitWIP(ctx, a, fmt.Sprintf("WIP: %s stopped by meshd (looping on %s/%s)", a.Name, a.Kind, orDefaultModel(a.Model)))
+			head, untracked, err = commitWIP(ctx, a, fmt.Sprintf("WIP: %s stopped by meshd (%s on %s/%s)", a.Name, loopWhat(loop), a.Kind, orDefaultModel(a.Model)))
 		}
 	}
 	mu.Unlock()
@@ -576,8 +706,8 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	}
 	// Past here the agent is gone: whatever fails, its lead hears where its work is.
 	stopped := func(err error) error {
-		d.alertStuck(ctx, a, d.nowTime(), fmt.Sprintf("%s was looping on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
-			"(%s) and in %s: `mesh resume %s`.%s", a.Name, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
+		d.alertStuck(ctx, a, loop, d.nowTime(), fmt.Sprintf("%s was %s on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
+			"(%s) and in %s: `mesh resume %s`.%s", a.Name, loopWhat(loop), a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
 			a.Worktree, a.Name, untrackedNote(a.Worktree, untracked)))
 		return err
 	}
@@ -601,10 +731,10 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	} else if a.ExecTier != "" {
 		tier = a.ExecTier
 	}
-	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was looping. Start from its "+
+	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was %s. Start from its "+
 		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
 		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
-		orDefaultModel(a.Model), head, a.Branch,
+		orDefaultModel(a.Model), loopWhat(loop), head, a.Branch,
 		stuckReport(a, loop, quiet))
 	if note := untrackedNote(a.Worktree, untracked); note != "" {
 		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
@@ -620,7 +750,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	}
 	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: "stuck:" + a.Id + ":" + pick.kind + "/" + pick.model},
 		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
-		Task: d.takeoverTask(r, a, intro), Why: "automatic: its predecessor was looping", Reviews: a.ReviewBy, Risk: a.ReviewRisk,
+		Task: d.takeoverTask(r, a, intro), Why: "automatic: its predecessor was " + loopWhat(loop), Reviews: a.ReviewBy, Risk: a.ReviewRisk,
 		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning,
 		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
 	if planning {
@@ -673,8 +803,8 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 				return err
 			}
 		}
-		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was looping on %s/%s (%s): it is retired, and %s (%s/%s) takes its work over from %s.%s",
-			p.Name, p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)))
+		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was %s on %s/%s (%s): it is retired, and %s (%s/%s) takes its work over from %s.%s",
+			p.Name, loopWhat(loop), p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)))
 		return err
 	})
 	if err != nil {
@@ -696,10 +826,11 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	return nil
 }
 
-// alertStuck tells a looping agent's lead what meshd could not do, once since `since`; the user when it has none.
-func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, since time.Time, text string) {
+// alertStuck tells a looping or stalled agent's lead what meshd could not do, once since `since`; the user when it
+// has none.
+func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, loop loopRead, since time.Time, text string) {
 	if !owesParent(a) {
-		d.noticeStuck(ctx, a, text, since)
+		d.noticeStuck(ctx, a, stuckTitle(a, loop), text, since)
 		return
 	}
 	var ring *v1.Message
@@ -717,12 +848,24 @@ func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, since time.Time, t
 }
 
 func (d *Daemon) noticeStuckRoot(ctx context.Context, a *v1.Agent, loop loopRead, since time.Time) {
-	d.noticeStuck(ctx, a, fmt.Sprintf("The run's lead (%s, %s/%s) seems to be looping: %s, most %s. meshd does not move a lead: "+
-		"look at its terminal.", a.Name, a.Kind, orDefaultModel(a.Model), loop, loop.most()), since)
+	most := ", most " + loop.most()
+	if loop.why != "" {
+		most = ""
+	}
+	d.noticeStuck(ctx, a, stuckTitle(a, loop), fmt.Sprintf("The run's lead (%s, %s/%s) seems to be %s: %s%s. meshd does not move a lead: "+
+		"look at its terminal.", a.Name, a.Kind, orDefaultModel(a.Model), loopWhat(loop), loop, most), since)
 }
 
-// noticeStuck tells the user about a loop, once per episode (the progress time it started from).
-func (d *Daemon) noticeStuck(ctx context.Context, a *v1.Agent, text string, since time.Time) {
+// stuckTitle is the user notification's title for a loop or no progress.
+func stuckTitle(a *v1.Agent, loop loopRead) string {
+	if loop.why != "" {
+		return a.Name + " is making no progress"
+	}
+	return a.Name + " is looping"
+}
+
+// noticeStuck tells the user about a loop or no progress, once per episode (the progress time it started from).
+func (d *Daemon) noticeStuck(ctx context.Context, a *v1.Agent, title, text string, since time.Time) {
 	if d.push == nil {
 		return
 	}
@@ -734,6 +877,6 @@ func (d *Daemon) noticeStuck(ctx context.Context, a *v1.Agent, text string, sinc
 		return
 	}
 	d.push.announce(ctx, &v1.Event{RunId: a.RunId, AgentId: a.Id}, &notice.Notice{
-		Kind: notice.Notify, Title: a.Name + " is looping", Body: notice.Brief(text),
+		Kind: notice.Notify, Title: title, Body: notice.Brief(text),
 		AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: "stuck:" + a.Id})
 }

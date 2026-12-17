@@ -169,6 +169,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 			}
 		}
 		var ring *v1.Message
+		var retired []string
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAsk(a.Id)
 			if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
@@ -211,6 +212,15 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 						m.Line = fmt.Sprintf("did not finish within %s (ask.timeout): its last words are kept, partial", waited)
 					}
 					changed = true
+					if member != nil && member.State == v1.AgentState_AGENT_STATE_WORKING {
+						ok, rerr := d.retireTx(tx, member, cur.CallerName+"'s ask timed out")
+						if rerr != nil {
+							return rerr
+						}
+						if ok {
+							retired = append(retired, member.Id)
+						}
+					}
 				}
 			}
 			if !changed {
@@ -224,6 +234,13 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 		}
 		if ring != nil && d.notify != nil {
 			d.notify(ring.ToId)
+		}
+		if err == nil {
+			for _, id := range retired {
+				if err := d.finishRetire(ctx, id); err != nil && ctx.Err() == nil {
+					d.log.Warn("finishing the retire of a timed-out member", "agent", id, "err", err)
+				}
+			}
 		}
 	}
 }
