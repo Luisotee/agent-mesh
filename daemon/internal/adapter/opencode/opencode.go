@@ -619,7 +619,7 @@ func (a *Adapter) modelsCachePath(bin string, env map[string]string) string {
 	}
 	key := bin
 	if a.knownLine(bin, env) == LineV2 {
-		key += "#v2" // another listing (the server's catalog), kept apart from V1's
+		key += "#v2s" // another listing (the server's catalog), kept apart from V1's; settled (the warm-up answers differ)
 	}
 	sum := sha256.Sum256([]byte(key))
 	return filepath.Join(base, "agent-mesh", "opencode-models-"+hex.EncodeToString(sum[:6])+".json")
@@ -2014,11 +2014,11 @@ var (
 	// A usage-limit line may lead with the plan's own `Go limit reached / ` (the Go plan's weekly window drew
 	// `Go limit reached / weekly usage limit reached. It will reset in 3 days 18 hours. To continue using this model
 	// now, enable usage from your available balance [retrying in …]`).
-	paneFreeLimitRE = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free usage limit reached[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
+	paneFreeLimitRE = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free usage limit reached[^\n]*|Free limit reached[^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:\w+ limit reached\s*/\s*)?(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*|Model unavailable: [^\n]*)`)
 	paneRateRetryRE = regexp.MustCompile(bannerStart + `(?:(?:\w+ ?)?Error:?\s+)?(?:429(?:\s+Too Many Requests)?\s*|(?:Too Many Requests|Rate limit (?:reached|exceeded))[^\n\[]{0,160}?)\[retrying[^\]]*attempt #(?:[3-9]|[1-9]\d+)\]`)
 	opencodeResetRE = regexp.MustCompile(`(?i)(?:reset in|(?:Free (?:usage exceeded|limit reached)|usage limit (?:reached|exceeded)\s*\[)[^\n]*?retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	durationPartRE  = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(d|h|m|s)[a-z]*`)
-	modelUnavailRE  = regexp.MustCompile(`(?i)model is unavailable`)
+	modelUnavailRE  = regexp.MustCompile(`(?i)model (?:is )?unavailable`)
 	// A plain rate limit: the AI SDK's error name (`rate_limit_error`, V2's `RATE_LIMIT`) and the provider's own
 	// message ("Rate limit exceeded", "rate limit reached"). Free models report it with no 429 status and no usage
 	// error body, so without these it read as a plain failure and its model was never held.
@@ -2089,6 +2089,10 @@ const (
 	deniedPhrase  = "Workspace access denied"
 	refusedPhrase = "account request refused (HTTP 400, no body)"
 )
+
+// ModelUnavailable reports whether a limit or error message says the model cannot be served at all (OpenCode 2's
+// "Model unavailable: <id>", V1's "Model is unavailable"): the model is held, and the agent is moved off it.
+func ModelUnavailable(msg string) bool { return modelUnavailRE.MatchString(msg) }
 
 // AccountDenied reports whether an error says the provider refuses the login: no model answers on it until the user,
 // or a fix, changes what it sends.

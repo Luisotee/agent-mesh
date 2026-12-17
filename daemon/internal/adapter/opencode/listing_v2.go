@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
@@ -27,6 +29,7 @@ import (
 const (
 	listingV2Timeout = 60 * time.Second
 	listingV2Poll    = 500 * time.Millisecond
+	listingV2Settle  = 3 * time.Second // the same model ids for this long before the listing is kept
 )
 
 type v2Model struct {
@@ -151,6 +154,11 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 			tick := time.NewTicker(listingV2Poll)
 			defer tick.Stop()
 			q := url.Values{"location[directory]": {cwd}}
+			var (
+				lastBody []byte
+				lastSig  string
+				stableAt time.Time
+			)
 			for {
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/model?"+q.Encode(), nil)
 				if err != nil {
@@ -161,12 +169,24 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 					b, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 					resp.Body.Close()
 					if rerr == nil && resp.StatusCode == http.StatusOK {
-						var probeDoc struct {
-							Data []json.RawMessage `json:"data"`
-						}
-						if json.Unmarshal(b, &probeDoc) == nil && len(probeDoc.Data) > 0 {
-							body = b
-							return nil
+						// The server first answers with its generic catalog and a moment later replaces it with the
+						// account's own list: keep a body only once the same set of model ids has stayed put.
+						if models, perr := ParseModelsV2(b); perr == nil && len(models) > 0 {
+							ids := make([]string, 0, len(models))
+							for id := range models {
+								ids = append(ids, id)
+							}
+							sort.Strings(ids)
+							sig := strings.Join(ids, "\n")
+							now := time.Now()
+							if sig != lastSig {
+								lastSig, stableAt = sig, now
+							}
+							lastBody = b
+							if now.Sub(stableAt) >= listingV2Settle {
+								body = b
+								return nil
+							}
 						}
 					}
 				}
@@ -174,6 +194,10 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 				case <-ctx.Done():
 					return ctx.Err()
 				case <-deadline.C:
+					if lastBody != nil {
+						body = lastBody
+						return nil
+					}
 					return errors.New("OpenCode 2 listed no model in time")
 				case <-tick.C:
 				}

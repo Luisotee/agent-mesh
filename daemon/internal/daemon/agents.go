@@ -1793,7 +1793,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		parent = actor.Id
 	}
 	now := d.now()
-	tier, profileField := spawnTier(m, profileTier, profileName)
+	tier, profileField := spawnTier(ctx, m, profileTier, profileName)
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
@@ -2491,9 +2491,13 @@ func lookPath(name, pathList string) (string, bool) {
 }
 
 // spawnTier is the tier and profile an agent is recorded on: none when a model is named, which has no chain to
-// walk, and a built-in profile's pick leaves the profile empty (its name is derived from the tier).
-func spawnTier(m *v1.SpawnAgentRequest, profileTier, profileName string) (tier, profile string) {
+// walk (unless the model came from an internal reviewer's chain, spawnChainTier), and a built-in profile's pick
+// leaves the profile empty (its name is derived from the tier).
+func spawnTier(ctx context.Context, m *v1.SpawnAgentRequest, profileTier, profileName string) (tier, profile string) {
 	if m.Model != "" {
+		if chainTier := spawnChainTier(ctx); chainTier != "" && profileName == "" {
+			return chainTier, ""
+		}
 		return "", ""
 	}
 	if profileTier != "" {

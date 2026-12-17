@@ -1317,6 +1317,14 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	}
 	tier := phaseRoute(a)
 	if tier == "" {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			return pickOn{}, nil, nil // the root's model is the user's (a chain lead moves by switchLead)
+		}
+		if opencode.ModelUnavailable(a.StateDetail) {
+			// A named model (or a role-path model) that cannot be served at all moves to its kind's strong
+			// tier chain from the top, named-model askers and researchers included.
+			return d.nextAfterUnavailable(r, a, model, effort)
+		}
 		// A role-path asker or researcher (no tier: `roles.asker.*`, `roles.understand.*` or `roles.researcher.*`)
 		// walks its role's chain, so a free model that is spent falls to the next of the same CLI (the cheap paid
 		// Go model), then agy, then Claude on a fresh ask. A reviewer and a worker always have a tier; a named-model
@@ -1412,6 +1420,39 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		i = -1 // as above
 	}
 	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
+}
+
+// nextAfterUnavailable moves an agent off a named model that cannot be served at all: it walks its kind's strong
+// tier chain for its job from the top (reviewer rules applied), so it never lands on a weaker tier. The model's own
+// hold is in the store by then, and the model is taken out here too so it is never moved onto the same one.
+func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort string) (pickOn, []string, error) {
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		return pickOn{}, nil, nil // the root's model is the user's; a chain lead moves by switchLead
+	}
+	reviewer := isReviewer(a)
+	chain, tierEffort, _, err := d.pickChainEfforts(r, a.Repo, d.freeModelsOff(r, a.Repo), a.Kind, "strong", reviewer,
+		a.Job, d.bandFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
+	if err != nil {
+		return pickOn{}, nil, nil
+	}
+	kept := make([]string, 0, len(chain))
+	for _, m := range chain {
+		if m != model {
+			kept = append(kept, m)
+		}
+	}
+	chain = kept
+	if len(chain) == 0 {
+		return pickOn{}, nil, nil
+	}
+	if effort == "" {
+		effort = tierEffort
+	}
+	pin := ""
+	if a.AccountPinned {
+		pin = a.Account
+	}
+	return d.nextFreeJob(r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
 }
 
 // isReviewer reports whether an agent is a PR reviewer: the one sort of work a model at its reviews-only line
