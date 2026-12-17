@@ -1,5 +1,7 @@
 # When to compact, when to clear, and what to do before the cache expires
 
+> **Withdrawn 2026-12-17.** Every threshold in this study is withdrawn. It priced compaction in tokens only and never measured progress: `opencode.compact_at` 110k sat below a big task's working set, so OpenCode workers compacted, forgot what they read, re-read and compacted again (67 compactions in 110 minutes with no edit after the first 6 minutes; 341, 219, 108 and 58 in other workers this week). The shipped defaults are now `opencode.compact_at` 0, `compact.claude_window` 0, `compact.claude_cold` 400000, `compact.agy` 400000, `compact.approve_switch` 400000 and `root_reset.at` 300000, and the trials are off. The rest of this file is kept as history; the research is to be redone measuring progress, not only cost.
+
 As of: 2026-12-11
 
 The third cost round (run `rygbwjy`, 2026-12-08; approved by the user that day), for every CLI the mesh runs: Claude Code, agy and OpenCode.
