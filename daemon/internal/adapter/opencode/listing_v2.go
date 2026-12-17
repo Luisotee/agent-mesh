@@ -116,8 +116,9 @@ func randomPassword() (string, error) {
 // listModelsV2 runs `opencode serve` on a private port as a probe and reads `GET /api/model` once the catalog is in.
 // The port is asked for and closed before the server is started on it, so a local process can take it in between and
 // be handed the password with the first request: each attempt waits for a listener on the port, checks that its
-// holder is the probe's own process (waitPortOwned), and takes another port and password when it isn't.
-func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, error) {
+// holder is the probe's own process (waitPortOwned), and takes another port and password when it isn't. The bool is
+// whether the model ids settled; a body kept only at the timeout is returned but must not be cached.
+func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, bool, error) {
 	// The location the catalog is read for: a folder that exists (the user's home, else the root), never a repo.
 	cwd := env["HOME"]
 	if cwd == "" {
@@ -130,11 +131,11 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 	for attempt := 0; attempt < portAttempts; attempt++ {
 		port, err := freeLoopbackPort()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		password, err := randomPassword()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		pe := map[string]string{}
 		for k, v := range env {
@@ -144,6 +145,7 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 		pe["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
 		base := "http://127.0.0.1:" + strconv.Itoa(port)
 		var body []byte
+		settled := false
 		use := func(ctx context.Context, pid int) error {
 			if err := waitPortOwned(ctx, port, pid); err != nil {
 				return err
@@ -185,6 +187,7 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 							lastBody = b
 							if now.Sub(stableAt) >= listingV2Settle {
 								body = b
+								settled = true
 								return nil
 							}
 						}
@@ -210,11 +213,12 @@ func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]s
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("listing OpenCode 2 models: %w", err)
+			return nil, false, fmt.Errorf("listing OpenCode 2 models: %w", err)
 		}
-		return ParseModelsV2(body)
+		m, perr := ParseModelsV2(body)
+		return m, settled, perr
 	}
-	return nil, fmt.Errorf("listing OpenCode 2 models: %w after %d tries", last, portAttempts)
+	return nil, false, fmt.Errorf("listing OpenCode 2 models: %w after %d tries", last, portAttempts)
 }
 
 // portAttempts is how many ports listModelsV2 tries when one is taken by another process.

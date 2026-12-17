@@ -570,9 +570,10 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 	}
 	// A probe: it can't open a login (internal/probe).
 	var models map[string]ModelInfo
+	settled := true // V1's listing has one answer; V2's may be cut at its timeout, and that result is not cached
 	var err error
 	if line == LineV2 {
-		models, err = a.listModelsV2(ctx, bin, env)
+		models, settled, err = a.listModelsV2(ctx, bin, env)
 	} else {
 		var out []byte
 		out, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"models", "--verbose"}, Env: mapToEnv(env), Dir: a.ProbeDir, Timeout: 60 * time.Second})
@@ -581,7 +582,7 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 		}
 	}
 	if err == nil && len(models) > 0 {
-		if cacheFile != "" {
+		if cacheFile != "" && settled {
 			if b, merr := json.Marshal(models); merr == nil {
 				_ = os.MkdirAll(filepath.Dir(cacheFile), 0o700)
 				_ = fsutil.WriteAtomic(cacheFile, b, 0o600)
