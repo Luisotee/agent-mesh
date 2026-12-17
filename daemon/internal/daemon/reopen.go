@@ -206,6 +206,10 @@ func (d *Daemon) pickInJobOn(r store.Reader, repo, freeOff, kind, tier, model, n
 }
 
 func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin, mode string) (string, string, string, string, error) {
+	return d.pickInJobNoteFor(r, repo, freeOff, kind, tier, model, named, fallback, what, reviewer, job, pin, mode, "")
+}
+
+func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin, mode string, catKind routing.Kind) (string, string, string, string, error) {
 	if freeOff != "" && kind == opencode.Kind && model != "" {
 		if err := d.checkNotFree(repo, freeOff, model); err != nil {
 			return "", "", "", "", err
@@ -313,7 +317,7 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 		return "", "", "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
-	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, job, d.modeBand(r, mode))
+	chain, e, chainEfforts, err := d.pickChainEfforts(r, repo, freeOff, kind, tier, reviewer, job, d.modeBand(r, mode), catKind)
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -386,10 +390,11 @@ func (d *Daemon) skippedHoldNote(r store.Reader, kind string, chain []string, ch
 // (reviewerModel) and the spawn's own share it.
 // pickChainEfforts is pickChain plus the catalog cell effort per model when the chain was computed
 // (nil for a pin), so the pick runs at its cell's effort for the tier's level.
-// job (a `models.efforts` job) ranks the chain for that kind of work, as `mesh route` does: a plan
-// keeps its strength pick, which a mode's band never cheapens.
-func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, job, band string) ([]string, string, map[string]string, error) {
-	catKind := catKindOfJob(job, reviewer)
+// job (a `models.efforts` job) controls effort/skip; catKind ranks the chain for that kind of work, as `mesh route` does.
+func (d *Daemon) pickChainEfforts(r store.Reader, repo, freeOff, kind, tier string, reviewer bool, job, band string, catKind routing.Kind) ([]string, string, map[string]string, error) {
+	if catKind == "" {
+		catKind = catKindOfJob(job, reviewer)
+	}
 	chain, e, efforts, err := d.tierChainForBand(r, kind, tier, catKind, band)
 	if err != nil {
 		return nil, "", nil, err

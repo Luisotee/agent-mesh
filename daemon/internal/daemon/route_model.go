@@ -114,7 +114,30 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if m.Question != "" {
 			role = askerRole(m.Question)
 		}
+		tier := strings.TrimSpace(m.Tier)
+		catKind := roleCatalogKind(role)
+		effJob := roleEffortJob(role)
 		if m.Model == "" {
+			if tier != "" {
+				kind := m.Kind
+				var err error
+				if kind, err = d.askKindFor(context.Background(), r, kind, ""); err != nil {
+					return routePick{}, err
+				}
+				if kind == "" {
+					jobName := "ask"
+					if role == "understand" || role == "researcher" {
+						jobName = "research"
+					}
+					kind = d.defaultKindJobTier(r, runID, repo, mode, jobName, tier)
+				}
+				model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, "", m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKind)
+				if err != nil {
+					return routePick{}, err
+				}
+				chain, _, _, _ := d.tierChainForBand(r, kind, tier, catKind, d.modeBand(r, mode))
+				return routePick{Kind: kind, Model: model, Effort: effort, Tier: tier, Basis: "catalog", Reason: "catalog pick for " + string(catKind) + " at " + tier, Chain: chain}, nil
+			}
 			kind := m.Kind
 			kind, model, effort, err := d.askerChoiceIn(ctx, r, role, runID, repo, kind, m.Effort, "a `mesh route` preview", nil, mode)
 			if err != nil {
@@ -161,25 +184,28 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		kind := m.Kind
 		if kind == "" {
-			job := "ask"
+			jobName := "ask"
 			if role == "understand" || role == "researcher" {
-				job = "research"
+				jobName = "research"
 			}
-			kind = d.defaultKindJob(r, runID, repo, mode, job)
+			kind = d.defaultKindJobTier(r, runID, repo, mode, jobName, tier)
 		}
 		var err error
 		if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 			return routePick{}, err
 		}
-		model, effort, _, err := d.pickInJobOn(r, repo, d.freeOffFor(r, kind, repo), kind, "", m.Model, m.Effort, "", "a `mesh route` preview", false, "research", "", mode)
+		model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, kind, repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKind)
 		if err != nil {
 			return routePick{}, err
 		}
 		chain, _, _ := d.tierChainOfRole(r, role, kind)
+		if tier != "" {
+			chain, _, _, _ = d.tierChainForBand(r, kind, tier, catKind, d.modeBand(r, mode))
+		}
 		if len(chain) == 0 {
 			chain = []string{m.Model}
 		}
-		return routePick{Kind: kind, Model: model, Effort: effort, Basis: "named", Reason: "named by the caller", Chain: chain}, nil
+		return routePick{Kind: kind, Model: model, Effort: effort, Tier: tier, Basis: "named", Reason: "named by the caller", Chain: chain}, nil
 	case "reviewer":
 		size := m.Size
 		if size == "" {
@@ -227,15 +253,16 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			tier = "mid"
 		}
 		kindJob := "build"
-		if job == "plan" {
-			kindJob = "plan"
-		}
 		effJob := "build"
-		if job == "plan" {
-			effJob = "plan"
-		} else if job == "frontend" {
-			effJob = "build_ui"
-		} else if tier == "light" {
+		switch job {
+		case "plan":
+			kindJob, effJob = "plan", "plan"
+		case "frontend":
+			kindJob, effJob = "build_ui", "build_ui"
+		case "backend", "worker":
+			kindJob, effJob = "build", "build"
+		}
+		if job == "worker" && tier == "light" {
 			effJob = "trivial"
 		}
 		p, err := d.routeNamedJob(r, m, tier, runID, mode, kindJob, effJob)
@@ -257,13 +284,13 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, runID, mode, job, effJob string) (routePick, error) {
 	kind := m.Kind
 	if kind == "" {
-		kind = d.defaultKindJob(r, runID, m.Repo, mode, job)
+		kind = d.defaultKindJobTier(r, runID, m.Repo, mode, job, tier)
 	}
 	var err error
 	if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 		return routePick{}, err
 	}
-	model, effort, _, err := d.pickInJobOn(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", mode)
+	model, effort, _, _, err := d.pickInJobNoteFor(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "", "a `mesh route` preview", false, effJob, "", mode, catKindOfJob(effJob, false))
 	if err != nil {
 		return routePick{}, err
 	}

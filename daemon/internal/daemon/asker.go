@@ -34,18 +34,14 @@ func (d *Daemon) askerChoiceInNote(ctx context.Context, r store.Reader, role, ru
 	if effort != "" && !validEffort(effort) {
 		return "", "", "", "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
-	job := routing.Job{Kind: routing.Lookup, Level: routing.Light}
+	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role)}
 	askJob := "ask"
-	if role == "understand" {
-		job = routing.Job{Kind: routing.Understand, Level: routing.Mid}
-		askJob = "research"
-	} else if role == "researcher" {
-		job = routing.Job{Kind: routing.Research, Level: routing.Mid}
+	if role == "understand" || role == "researcher" {
 		askJob = "research"
 	}
-	// Every asker role takes the `models.efforts` research job for its effort and skip test (the
-	// pre-catalog semantics, kept): a lookup's kind-off job above is askJob, its effort-map job is this.
-	effortJob := "research"
+	// Every asker role takes the `models.efforts` research job for its effort and skip test (kept):
+	// ranking uses the role's true catalog kind, effort/skip use this job.
+	effortJob := roleEffortJob(role)
 	mode, _ := d.modeFor(r, runID, repo)
 	if modeOverride != "" {
 		mode = d.resolveMode(r, modeOverride)
@@ -255,19 +251,76 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// routingJobFor maps a daemon job name (`plan`, `build`, `ask`, `research`, `review`) to a catalog job.
-func routingJobFor(job string) routing.Job {
+// roleCatalogKind is the catalog kind a role ranks for.
+func roleCatalogKind(role string) routing.Kind {
+	switch role {
+	case "understand":
+		return routing.Understand
+	case "researcher":
+		return routing.Research
+	default:
+		return routing.Lookup
+	}
+}
+
+// roleDefaultLevel is the default catalog level for a role when no tier is named.
+func roleDefaultLevel(role string) routing.Level {
+	switch role {
+	case "asker":
+		return routing.Light
+	default:
+		return routing.Mid
+	}
+}
+
+// roleEffortJob is the models.efforts job used by asker/understand/researcher roles.
+// Kept as "research" so existing effort/skip pins and reserve checks apply.
+func roleEffortJob(role string) string { return "research" }
+
+// routingJobForTier maps a daemon job name to a catalog job, honoring tier when given.
+func routingJobForTier(job, tier string) routing.Job {
+	level := routing.Mid
+	if tier != "" {
+		level = levelOfTier(tier)
+	}
 	switch job {
 	case "plan":
-		return routing.Job{Kind: routing.Plan, Level: routing.Strong, Strength: true}
+		if tier == "" {
+			level = routing.Strong
+		}
+		return routing.Job{Kind: routing.Plan, Level: level, Strength: true}
 	case "research":
-		return routing.Job{Kind: routing.Research, Level: routing.Mid}
+		if tier == "" {
+			level = routing.Mid
+		}
+		return routing.Job{Kind: routing.Research, Level: level}
+	case "understand":
+		if tier == "" {
+			level = routing.Mid
+		}
+		return routing.Job{Kind: routing.Understand, Level: level}
 	case "review":
-		return routing.Job{Kind: routing.Review, Level: routing.Mid}
-	case "ask":
-		return routing.Job{Kind: routing.Lookup, Level: routing.Light}
+		if tier == "" {
+			level = routing.Mid
+		}
+		return routing.Job{Kind: routing.Review, Level: level}
+	case "ask", "asker":
+		if tier == "" {
+			level = routing.Light
+		}
+		return routing.Job{Kind: routing.Lookup, Level: level}
+	case "frontend", "build_ui":
+		if tier == "" {
+			level = routing.Mid
+		}
+		return routing.Job{Kind: routing.BuildUI, Level: level}
+	case "backend", "build", "worker", "trivial":
+		if tier == "" {
+			level = routing.Mid
+		}
+		return routing.Job{Kind: routing.Build, Level: level}
 	}
-	return routing.Job{Kind: routing.Build, Level: routing.Mid}
+	return routing.Job{Kind: routing.Build, Level: level}
 }
 
 // defaultKindJob is the CLI a spawn or an ask runs on when the caller names none, for one job: the first
@@ -276,7 +329,11 @@ func routingJobFor(job string) routing.Job {
 // candidate is runnable it never refuses: a missing CLI fails later in the adapter, a logged-out turned-off
 // one is the spawn's refusal to name. A CLI turned off for the job is skipped while any other is usable.
 func (d *Daemon) defaultKindJob(r store.Reader, runID, repo, mode, job string) string {
-	rjob := routingJobFor(job)
+	return d.defaultKindJobTier(r, runID, repo, mode, job, "")
+}
+
+func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo, mode, job, tier string) string {
+	rjob := routingJobForTier(job, tier)
 	if !rjob.Strength {
 		if mode != "" {
 			rjob.Band = d.modeBand(r, mode)
@@ -321,13 +378,20 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 		}
 		return k, nil
 	}
-	kind := d.defaultKindJob(r, runID, repo, "", job)
+	tier := ""
+	for _, t := range tiers {
+		if t != "" {
+			tier = t
+			break
+		}
+	}
+	kind := d.defaultKindJobTier(r, runID, repo, "", job, tier)
 	hasTiers := func(k string) bool {
-		for _, tier := range tiers {
-			if tier == "" {
+		for _, t := range tiers {
+			if t == "" {
 				continue
 			}
-			if _, _, err := d.tierChain(r, k, tier); err != nil {
+			if _, _, _, err := d.tierChainFor(r, k, t, catKindOfJob(job, false)); err != nil {
 				return false
 			}
 		}
@@ -392,11 +456,11 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 		if role == "understand" || role == "researcher" {
 			job = "research"
 		}
-		k = d.defaultKindJob(r, runID, repo, "", job)
+		k = d.defaultKindJobTier(r, runID, repo, "", job, tier)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	mode, _ := d.modeFor(r, runID, repo)
-	m, e, account, _, err = d.pickInJobNote(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, "research", "", mode)
+	m, e, account, _, err = d.pickInJobNoteFor(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, "", what, false, roleEffortJob(role), "", mode, roleCatalogKind(role))
 	if pk := d.peakOf(r, k, m); err == nil && model == "" && pk.ok() {
 		err = d.peakError(pk)
 	}

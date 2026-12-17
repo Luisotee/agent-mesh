@@ -1419,7 +1419,16 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		k2, derr := d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, spawnJobOf(roleEnvName(role), m.Plan), m.Tier, m.ExecTier)
+		defJob := spawnJobOf(roleEnvName(role), m.Plan)
+		if role == v1.AgentRole_AGENT_ROLE_ASKER {
+			defJob = "ask"
+			if askerRole(m.AskerRole) == "understand" {
+				defJob = "understand"
+			}
+		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+			defJob = "research"
+		}
+		k2, derr := d.defaultKindForJob(d.store.Read(ctx), runID, m.Repo, m.Model, defJob, m.Tier, m.ExecTier)
 		if derr != nil {
 			return nil, derr
 		}
@@ -1584,7 +1593,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		} else {
 			var pickedAcct string
 			spawnMode, _ := d.modeFor(r, runID, freeRepo)
-			if model, effort, pickedAcct, pickNote, err = d.pickInJobNote(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnMode); err != nil {
+			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
+			if role == v1.AgentRole_AGENT_ROLE_ASKER {
+				catKind = roleCatalogKind(askerRole(m.AskerRole))
+			} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+				catKind = roleCatalogKind("researcher")
+			}
+			if model, effort, pickedAcct, pickNote, err = d.pickInJobNoteFor(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnMode, catKind); err != nil {
 				return nil, err
 			}
 			if !accountPinned {
