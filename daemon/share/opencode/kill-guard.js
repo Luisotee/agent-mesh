@@ -8,7 +8,8 @@
 // options (`sudo -u x`, `timeout 5`, `xargs -n1`)
 const lead =
   "(?:(?:if|then|else|elif|do|while|until|!)\\s+|[A-Za-z_]\\w*=\\S*\\s+|" +
-  "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs)\\s+(?:-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
+  "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs|systemd-run)\\s+(?:" +
+  "(?:-[puEMH]|--(?:property|unit|setenv|description|slice|uid|gid|machine|host|working-directory|nice))\\s+\\S+\\s+|-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
 const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-c\\s+[\"'])\\s*"
 const killers = new RegExp(start + lead + "(?:\\S*/)?(?:pkill|killall5?)(?=\\s|$|[;&|)`])")
 const hasKill = new RegExp("(?:" + start + ")" + lead + "(?:\\S*/)?kill(?!\\s+-[0lL]\\b)(?=\\s|$|[;&|)`])")
@@ -70,11 +71,70 @@ const otherTask = (cmd) => {
   const m = /--?task(?:=|\s+)["']?([^\s"';&|]+)/i.exec(cmd)
   return m !== null && m[1].replace(/^\\/, "").toLowerCase() !== "agent-mesh"
 }
-const stopsDaemon = (command) =>
-  daemonStop.test(command) ||
-  winDaemonStop.test(command) ||
-  winDaemonStopPiped.test(command) ||
-  [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
+// the remote command of `mesh ssh` and `mesh ssh-sudo` runs on another host and `mesh ssh` checks it itself
+// (`shellmatch.MatchLiveDaemonStop`): each such simple command (cut at separators outside quotes) is taken out, unless
+// it holds a `$(…)` or backquoted command, which the local shell runs. `mesh with-host`'s program runs here: it is read
+// as the command.
+const meshSSH = new RegExp(
+  "^\\s*" + lead + "(?:\\S*/)?mesh(?:\\.exe)?(?:\\s+--?(?:state|json)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*\\s+ssh(?:-sudo)?(?:\\s|$)",
+  "i",
+)
+const meshWithHost = new RegExp(
+  "^\\s*" + lead + "(?:\\S*/)?mesh(?:\\.exe)?(?:\\s+--?(?:state|json)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*\\s+with-host" +
+    "(?:\\s+--?(?:host|state)(?:=\\S+|\\s+\\S+)|\\s+--?break-glass)*(?:\\s+--)?(?=\\s|$)",
+  "i",
+)
+// an ssh option that runs a command on this machine, up to its value, in any form OpenSSH takes (-o K=V, -oK V,
+// clustered -4oK=V, quoted, any case, behind any wrapper)
+const sshLocalCommand = /(?:proxy|local|knownhosts)command["']?(?:\s*=\s*|\s+)["']?/gi
+const withoutMeshRemote = (line) => {
+  if (!/ssh|with-host/i.test(line)) return line
+  // ANSI-C quotes ($'…\'…') and here-documents hide separators from this splitter: such a line is read whole
+  // a # comment hides quotes from it too (… # '): any of them, and the line is read whole
+  if (line.includes("$'") || line.includes("<<") || line.includes("#")) return line
+  let out = ""
+  let start = 0
+  const flush = (end) => {
+    const seg = line.slice(start, end)
+    const bare = seg.replace(/["']/g, "")
+    // `mesh with-host`'s program runs here: it is read as the command
+    // a command substitution in it runs here: such a segment is read whole
+    if (meshSSH.test(bare)) out += seg.includes("$(") || seg.includes("`") ? seg : " ; "
+    else if (meshWithHost.test(seg)) {
+      // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
+      out += " ;" + seg.replace(meshWithHost, "") + "; "
+    }
+    else out += seg
+  }
+  let quote = ""
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (quote === "'") {
+      if (c === "'") quote = ""
+    } else if (c === "\\") i++
+    else if (quote === '"') {
+      if (c === '"') quote = ""
+    } else if (c === "'" || c === '"') quote = c
+    else if (";&|\n\r(){}`".includes(c)) {
+      flush(i)
+      out += c
+      start = i + 1
+    }
+  }
+  if (quote) return line // an unclosed quote: read the line whole
+  flush(line.length)
+  return out
+}
+const stopsDaemon = (raw) => {
+  // an ssh option's command (ProxyCommand…) runs on this machine wherever the ssh stands: read as a command of its own
+  const command = withoutMeshRemote(raw).replace(sshLocalCommand, " ; ")
+  return (
+    daemonStop.test(command) ||
+    winDaemonStop.test(command) ||
+    winDaemonStopPiped.test(command) ||
+    [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
+  )
+}
 
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {

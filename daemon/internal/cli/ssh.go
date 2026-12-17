@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -134,16 +135,81 @@ func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSH
 	return a, resp.Msg, nil
 }
 
+// sshValueFlags are ssh's options that take a value.
+const sshValueFlags = "BbcDEeFIiJLlmOoPpQRSWw"
+
+// sshOptions reads the ssh options at the start of args (the words `mesh ssh` passes after the host, which ssh reads
+// as options up to the command): local is the first that could run a command on this machine (an -o ProxyCommand,
+// LocalCommand, KnownHostsCommand, Include or Match, or an -F config file, which can set any of them), empty when
+// none does, and n is how many words they take.
+func sshOptions(args []string) (local string, n int) {
+	for i := 0; i < len(args); i++ {
+		w := args[i]
+		if w == "--" {
+			return "", i + 1
+		}
+		if len(w) < 2 || w[0] != '-' {
+			return "", i
+		}
+		for j := 1; j < len(w); j++ {
+			if !strings.ContainsRune(sshValueFlags, rune(w[j])) {
+				continue
+			}
+			value := w[j+1:]
+			if value == "" && i+1 < len(args) {
+				i++
+				value = args[i]
+			}
+			if w[j] == 'F' || w[j] == 'o' && sshLocalOptionRE.MatchString(value) {
+				return w[:j+1] + " " + value, i + 1
+			}
+			break
+		}
+	}
+	return "", len(args)
+}
+
+var sshLocalOptionRE = regexp.MustCompile(`(?i)^\s*(?:proxycommand|localcommand|knownhostscommand|include|match)\b`)
+
 // guardLockout refuses a remote command that would stop or restart agent-mesh (or power the host off) unless this
 // host's break-glass key for the host logs in right now: `mesh ssh` signs at the home through its relay, so if what
-// the command stops does not come back, nothing else gets in. It says why and returns false when it refuses.
+// the command stops does not come back, nothing else gets in. It refuses any command to a host that is this machine
+// (the agents' hooks leave `mesh ssh`'s remote command to this check, so nothing reads it for a local stop), and a
+// `mesh with-host` command that stops the daemon here: its program runs here, and so does an ssh option's command
+// (ProxyCommand…). It refuses a `mesh ssh` given an ssh option that runs a command here (`sshOptions`). It says
+// why and returns false when it refuses.
 func guardLockout(env Env, name, state, host string, rest []string) bool {
-	what := shellmatch.MatchHomeLockout(rest)
+	if name == "with-host" {
+		// `mesh with-host` runs its program here, so it is read as a local command (an ssh option's command included).
+		if local := shellmatch.MatchLiveDaemonStop(strings.Join(rest, " ")); local != "" {
+			fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s, and %s runs it on this machine, not on %s: every agent here runs under its agent-mesh daemon. Installing or upgrading the live daemon (./install.sh) is the user's or the root's.\n", name, local, name, host)
+			return false
+		}
+	}
+	command := rest // the remote command
+	if name == "ssh" {
+		opt, n := sshOptions(rest)
+		if opt != "" {
+			fmt.Fprintf(env.Stderr, "mesh %s: refused: the ssh option %q runs a command on this machine, past the agents' hooks; run that command here directly, or connect with `mesh with-host`, which reads it as a local command.\n", name, opt)
+			return false
+		}
+		command = rest[n:]
+	}
+	conn, cerr := dialAs(env, state)
+	// The host is this machine: whatever runs there runs beside the daemon every agent here runs under, and the hooks
+	// leave a `mesh ssh` command to this check, so no command is read for a stop: it is refused whole.
+	if cerr == nil {
+		if pk, perr := conn.Mesh.SSHPublicKey(context.Background(), connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host})); perr == nil && isThisMachine(pk.Msg.Address) {
+			fmt.Fprintf(env.Stderr, "mesh %s: refused: %s is this machine (%s): run the command here directly. The agents' hooks read a local command for a stop of the agent-mesh daemon every agent here runs under; `mesh %s` to this machine would go round them.\n", name, host, pk.Msg.Address, name)
+			return false
+		}
+	}
+	what := shellmatch.MatchHomeLockout(command)
 	if what == "" {
-		return true
+		return true // nothing that stops the host's own daemon
 	}
 	why := "this host has no break-glass key for it"
-	if conn, err := dialAs(env, state); err == nil {
+	if cerr == nil {
 		resp, err := conn.Mesh.CheckBreakGlass(context.Background(), connect.NewRequest(&v1.CheckBreakGlassRequest{Host: host}))
 		switch {
 		case err == nil && resp.Msg.Home:
@@ -160,6 +226,42 @@ func guardLockout(env Env, name, state, host string, rest []string) bool {
 	}
 	fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s on %s. `mesh ssh` and `mesh with-host` sign at the knowledge home through its relay, so if what it stops does not come back, nobody gets in again, and %s. "+
 		"Make a second way in first: `mesh break-glass add --host %s` (a key this host logs in with on its own), then run it again.\n", name, what, host, why, host)
+	return false
+}
+
+// isThisMachine says whether an address (an IP or a name) is this machine: a loopback address, one of its
+// interfaces' addresses, or its own host name. A name that does not resolve in a few seconds is taken as another host.
+func isThisMachine(addr string) bool {
+	addr = strings.TrimSpace(strings.Trim(addr, "[]"))
+	if addr == "" {
+		return false
+	}
+	if hn, err := os.Hostname(); err == nil && strings.EqualFold(addr, hn) {
+		return true
+	}
+	var ips []net.IP
+	if ip := net.ParseIP(addr); ip != nil {
+		ips = []net.IP{ip}
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		found, err := net.DefaultResolver.LookupIP(ctx, "ip", addr)
+		if err != nil {
+			return false
+		}
+		ips = found
+	}
+	own, _ := net.InterfaceAddrs()
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsUnspecified() {
+			return true
+		}
+		for _, a := range own {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return true
+			}
+		}
+	}
 	return false
 }
 
