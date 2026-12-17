@@ -464,8 +464,7 @@ export type Agent = Message$1<"agentmesh.v1.Agent"> & {
   lastReset?: RootReset | undefined;
 
   /**
-   * Its last turn began with a mesh doorbell, not the user's prompt (a root's reset waits 5 minutes after one,
-   * 30 after the user's). Unknown for a CLI whose hooks carry no prompt.
+   * Its last turn began with a mesh doorbell, not the user's prompt. Unknown for a CLI whose hooks carry no prompt.
    *
    * @generated from field: bool last_turn_by_mesh = 35;
    */
