@@ -1784,7 +1784,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				if err != nil || stopped(curLead) {
 					return nil
 				}
-				if _, err := storeMessage(tx, curLead, v1.MessageType_MESSAGE_TYPE_INFO, al.body); err != nil {
+				if _, err := d.tellQuietTx(tx, curLead, nil, al.body); err != nil {
 					return err
 				}
 				delivered = true

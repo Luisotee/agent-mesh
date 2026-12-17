@@ -1065,9 +1065,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}); err != nil {
 		return nil, err
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 	return connect.NewResponse(out), nil
 }
 

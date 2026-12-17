@@ -400,8 +400,8 @@ func (d *Daemon) SendCrossRun(ctx context.Context, req *connect.Request[v1.SendC
 	if err != nil {
 		return nil, err
 	}
-	if !replayed && out.Message != nil && d.notify != nil {
-		d.notify(out.Message.ToId)
+	if !replayed {
+		d.ringMsg(out.Message)
 	}
 	return connect.NewResponse(out), nil
 }

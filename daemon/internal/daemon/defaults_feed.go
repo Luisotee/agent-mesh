@@ -605,7 +605,7 @@ func (d *Daemon) tellFeed(ctx context.Context, title string, lines []string) {
 			if err != nil || stopped(cur) {
 				return nil
 			}
-			_, _ = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body)
+			_, _ = d.tellQuietTx(tx, cur, nil, body)
 			return nil
 		})
 	}

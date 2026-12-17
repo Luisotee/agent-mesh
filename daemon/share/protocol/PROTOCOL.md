@@ -19,7 +19,7 @@ A `📬 [mesh]` line is a **doorbell**: handed to you at idle (Claude Code: cros
 mesh inbox         # unread mail (header, then body), marks read; --format json for whole
 ```
 
-Run `mesh inbox` at every doorbell; reply only with `mesh send`. Your first doorbell names the file to read once. `mesh`'s own `info`s are daemon nudges/alerts, not a sender's task.
+Run `mesh inbox` at every doorbell; reply only with `mesh send`. Your first doorbell names the file to read once. `mesh`'s own `info`s are daemon nudges/alerts, not a sender's task. A **quiet** alert (meshd already acted or nothing needs you) rings no doorbell: it waits unread, folds into the next quiet alert about the same agent, and comes with the next doorbell, `mesh inbox` or `mesh brief`; five quiet alerts in ten minutes about one agent ring as one loud alert (`delivery.quiet_alerts` off makes all loud).
 
 ## Sending messages
 

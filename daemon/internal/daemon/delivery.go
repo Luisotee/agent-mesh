@@ -257,6 +257,7 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if err != nil {
 		return err
 	}
+	msgs = ringable(msgs)
 	var reading *adapterv1.ReadInputBoxResponse
 	if rg != nil {
 		var outcome settled
@@ -329,7 +330,7 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 	// A given-up doorbell waits for a sign the agent's state moved, or for a message it hasn't been rung about; and
 	// meanwhile it is tried once more when the agent is seen at its prompt with an empty box, or after the backoff.
 	if rg.failed {
-		if len(rest) == 0 && sameInstant(a.LastActivity, rg.failedActivity) {
+		if len(ringable(rest)) == 0 && sameInstant(a.LastActivity, rg.failedActivity) {
 			return d.givenUpAgain(ctx, a, rg, msgs)
 		}
 		d.setRing(a.Id, nil)
@@ -500,7 +501,7 @@ func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 				cur.Name, rg.attempts)
 			nextMisses = 2
 		}
-		if alert, err = d.alertParentTx(tx, cur, "doorbell", text, rg.at); err != nil {
+		if alert, err = d.alertParentTx(tx, cur, "doorbell", text, rg.at, relaunch); err != nil {
 			return err
 		}
 		if !relaunch {
@@ -528,9 +529,7 @@ func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 	d.rt.mu.Lock()
 	d.rt.givenUp[a.Id] = info
 	d.rt.mu.Unlock()
-	if alert != nil && d.notify != nil {
-		d.notify(alert.ToId)
-	}
+	d.ringMsg(alert)
 	if relaunch {
 		d.deliverSoon(a.Id)
 	}
@@ -985,6 +984,16 @@ func writeDidNotHappen(err error) bool {
 		return true
 	}
 	return false
+}
+
+// ringable returns msgs when at least one is not quiet, else nil: a quiet alert never rings a doorbell by itself.
+func ringable(msgs []*v1.Message) []*v1.Message {
+	for _, m := range msgs {
+		if !m.Quiet {
+			return msgs
+		}
+	}
+	return nil
 }
 
 // Doorbell is the one line typed into an agent's terminal for its new messages; the messages themselves are

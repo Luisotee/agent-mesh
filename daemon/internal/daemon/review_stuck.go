@@ -249,9 +249,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		if err != nil {
 			d.log.Warn("settling a limited reviewer", "ask", askID, "err", err)
 		}
-		if ring != nil && d.notify != nil {
-			d.notify(ring.ToId)
-		}
+		d.ringMsg(ring)
 	}
 	if replacedIn(a) >= stuckReplacements {
 		giveUp() // the ask's replacements are used up
@@ -325,7 +323,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 				// The asker hears it now, not in the round's message at the end.
 				if sa, gerr := tx.GetAgent(stuckID); gerr == nil {
 					var terr error
-					if told, terr = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s %s; %s (%s) takes its place in the same round.", sa.Name, reason, member.Name, pick.Kind)); terr != nil {
+					if told, terr = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s %s; %s (%s) takes its place in the same round.", sa.Name, reason, member.Name, pick.Kind), true); terr != nil {
 						return terr
 					}
 				}
@@ -343,12 +341,8 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	if err != nil {
 		d.log.Warn("replacing a stuck reviewer", "ask", a.Id, "err", err)
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(ring)
+	d.ringMsg(told)
 	retire := stuckID
 	if !kept {
 		retire = agent.Id

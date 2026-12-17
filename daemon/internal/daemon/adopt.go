@@ -684,7 +684,7 @@ func (d *Daemon) deliverAdopted(ctx context.Context, a *v1.Agent) error {
 		return nil
 	}
 	msgs, err := d.store.Read(ctx).Undelivered(a.Id)
-	if err != nil || len(msgs) == 0 {
+	if err != nil || len(ringable(msgs)) == 0 {
 		return err
 	}
 	if a.Kind == agy.Kind {

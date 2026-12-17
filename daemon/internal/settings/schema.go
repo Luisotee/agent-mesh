@@ -885,6 +885,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds after a doorbell was given up on (`delivery.ring_tries` tries, a DoorbellFailed event) before it is rung once more for the agent's unread mail; doubled at each further give-up, up to 4 hours. 0 never rings it again by time or by a box seen empty (the agent's activity moving still does)"},
 		Leaf{Key: "delivery.draft_hold_alert", Label: "Alert on a held draft after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 600.0,
 			Summary: "seconds a doorbell waits for a human's draft in the agent's input box before a DoorbellHeld event says so (it is never typed into the draft); 0 never says"},
+		Leaf{Key: "delivery.quiet_alerts", Label: "Quiet daemon alerts", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
+			Summary: "daemon alerts that need nothing from the lead are stored unread without ringing its doorbell, folded per agent, and come with the next message that rings; five about one agent in ten minutes ring as one actionable alert; false makes every alert ring as before"},
 		Leaf{Key: "backlog.group_at", Label: "Hold work until an area has", Group: GroupProjects, Advanced: true, Type: Int, Default: 3.0,
 			Summary: "how many tasks held for later (`mesh hold`) an area (a repo and its group) needs before the daemon hints the run's lead that it is a worker's worth (a worker of that repo reporting done hints too); 0 never hints"},
 		Leaf{Key: "worktree.include_max_mb", Label: "Most copied into a new worktree", Group: GroupProjects, Advanced: true, Type: Int, Default: 50.0,

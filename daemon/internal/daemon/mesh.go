@@ -1147,9 +1147,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		return nil, err
 	}
-	if d.notify != nil && !replayed && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
-		d.notify(out.Message.ToId)
-		if nudged != "" {
+	if !replayed && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
+		d.ringMsg(out.Message)
+		if nudged != "" && d.notify != nil {
 			d.notify(nudged)
 		}
 	}

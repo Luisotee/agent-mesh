@@ -968,7 +968,7 @@ func (d *Daemon) localWakeStep(ctx context.Context, a *v1.Agent) bool {
 		}
 	}
 	if a.PendingReopen == nil {
-		if msgs, err := d.store.Read(ctx).Undelivered(a.Id); err != nil || len(msgs) == 0 {
+		if msgs, err := d.store.Read(ctx).Undelivered(a.Id); err != nil || len(ringable(msgs)) == 0 {
 			return false
 		}
 	}

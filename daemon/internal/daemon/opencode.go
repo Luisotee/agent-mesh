@@ -793,10 +793,10 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 			return
 		}
 	}
-	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", last, func(ctx context.Context) string {
+	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", last, func(ctx context.Context) (string, bool) {
 		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part, token or streamed text (%s). Look at its terminal; "+
 			"if it is stuck, interrupt it (esc) and send it a task to go on.",
-			a.Name, ago(d.now().Sub(last)), what) + d.afterwards(ctx, a)
+			a.Name, ago(d.now().Sub(last)), what) + d.afterwards(ctx, a), false
 	})
 	if err != nil {
 		if ctx.Err() == nil {

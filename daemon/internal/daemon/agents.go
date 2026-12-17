@@ -543,9 +543,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	if err != nil || !claimed {
 		return err
 	}
-	if alert != nil && d.notify != nil {
-		d.notify(alert.ToId)
-	}
+	d.ringMsg(alert)
 	if realExit {
 		d.rt.guard.release(owner) // it launched, or failed to, and holds no more of the host's memory
 		d.removeAgentTemp(ctx, owner)
@@ -2288,9 +2286,7 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 	}); err != nil {
 		return nil, err
 	}
-	if alert != nil && d.notify != nil {
-		d.notify(alert.ToId)
-	}
+	d.ringMsg(alert)
 	if dropped {
 		d.rt.guard.release(a.Id) // the resume it ends would have launched, and no longer will
 		if stopped(a) {

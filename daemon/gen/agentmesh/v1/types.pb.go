@@ -2072,8 +2072,10 @@ type Message struct {
 	QueuedReason string `protobuf:"bytes,15,opt,name=queued_reason,json=queuedReason,proto3" json:"queued_reason,omitempty"`
 	// A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the
 	// pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.
-	FromHostId    string `protobuf:"bytes,16,opt,name=from_host_id,json=fromHostId,proto3" json:"from_host_id,omitempty"`
-	FromHostName  string `protobuf:"bytes,17,opt,name=from_host_name,json=fromHostName,proto3" json:"from_host_name,omitempty"`
+	FromHostId   string `protobuf:"bytes,16,opt,name=from_host_id,json=fromHostId,proto3" json:"from_host_id,omitempty"`
+	FromHostName string `protobuf:"bytes,17,opt,name=from_host_name,json=fromHostName,proto3" json:"from_host_name,omitempty"`
+	// An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+	Quiet         bool `protobuf:"varint,18,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2225,6 +2227,13 @@ func (x *Message) GetFromHostName() string {
 		return x.FromHostName
 	}
 	return ""
+}
+
+func (x *Message) GetQuiet() bool {
+	if x != nil {
+		return x.Quiet
+	}
+	return false
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -6522,7 +6531,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\xe6\x04\n" +
+	" \x01(\tR\aaccount\"\xfc\x04\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6544,7 +6553,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\rqueued_reason\x18\x0f \x01(\tR\fqueuedReason\x12 \n" +
 	"\ffrom_host_id\x18\x10 \x01(\tR\n" +
 	"fromHostId\x12$\n" +
-	"\x0efrom_host_name\x18\x11 \x01(\tR\ffromHostName\":\n" +
+	"\x0efrom_host_name\x18\x11 \x01(\tR\ffromHostName\x12\x14\n" +
+	"\x05quiet\x18\x12 \x01(\bR\x05quiet\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

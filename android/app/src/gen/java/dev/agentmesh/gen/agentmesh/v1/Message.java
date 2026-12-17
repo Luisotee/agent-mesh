@@ -991,6 +991,44 @@ public  final class Message extends
 
   }
 
+  public static final int QUIET_FIELD_NUMBER = 18;
+  private boolean quiet_;
+  /**
+   * <pre>
+   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * </pre>
+   *
+   * <code>bool quiet = 18 [json_name = "quiet"];</code>
+   * @return The quiet.
+   */
+  @java.lang.Override
+  public boolean getQuiet() {
+    return quiet_;
+  }
+  /**
+   * <pre>
+   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * </pre>
+   *
+   * <code>bool quiet = 18 [json_name = "quiet"];</code>
+   * @param value The quiet to set.
+   */
+  private void setQuiet(boolean value) {
+    
+    quiet_ = value;
+  }
+  /**
+   * <pre>
+   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * </pre>
+   *
+   * <code>bool quiet = 18 [json_name = "quiet"];</code>
+   */
+  private void clearQuiet() {
+
+    quiet_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2090,6 +2128,46 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * </pre>
+     *
+     * <code>bool quiet = 18 [json_name = "quiet"];</code>
+     * @return The quiet.
+     */
+    @java.lang.Override
+    public boolean getQuiet() {
+      return instance.getQuiet();
+    }
+    /**
+     * <pre>
+     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * </pre>
+     *
+     * <code>bool quiet = 18 [json_name = "quiet"];</code>
+     * @param value The quiet to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuiet(boolean value) {
+      copyOnWrite();
+      instance.setQuiet(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+     * </pre>
+     *
+     * <code>bool quiet = 18 [json_name = "quiet"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQuiet() {
+      copyOnWrite();
+      instance.clearQuiet();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -2124,12 +2202,13 @@ public  final class Message extends
             "queuedReason_",
             "fromHostId_",
             "fromHostName_",
+            "quiet_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u0208";
+              "\u0208\u0011\u0208\u0012\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

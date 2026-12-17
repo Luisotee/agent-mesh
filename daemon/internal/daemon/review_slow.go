@@ -127,7 +127,7 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, text); err != nil {
 			return err
 		}
-		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how))
+		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how), true)
 		return err
 	})
 	if err != nil {
@@ -136,9 +136,7 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		}
 		return ctx.Err() != nil
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	d.deliverSoon(agentID)
 	return true
 }

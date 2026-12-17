@@ -600,6 +600,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Message.from_host_id":                     "A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.",
 	"agentmesh.v1.Message.queued":                           "The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.",
 	"agentmesh.v1.Message.queued_reason":                    "Why it waits, or why it was dropped: \"waiting for <host>\", or the error that made it undeliverable.",
+	"agentmesh.v1.Message.quiet":                            "An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.",
 	"agentmesh.v1.Message.re":                               "A report (plan, question, done, failed) to the sender's parent: the id of the task it answers, the sender's current task when it was sent. Empty for any other message.",
 	"agentmesh.v1.Message.read_at":                          "When the recipient read it with ReadInbox; unset until then.",
 	"agentmesh.v1.Message.remote_id":                        "The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here and there is the same message. Empty for a local one.",

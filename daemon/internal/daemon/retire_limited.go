@@ -291,7 +291,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 					return gerr
 				}
 				cur.StateDetail = ""
-				if _, terr := d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%v). Resume it by hand: `mesh resume %s`.", cur.Name, err, cur.Name)); terr != nil {
+				if _, terr := d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%v). Resume it by hand: `mesh resume %s`.", cur.Name, err, cur.Name), false); terr != nil {
 					return terr
 				}
 				return tx.PutAgent(cur)
@@ -321,7 +321,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 			}
 			text := fmt.Sprintf("%s's usage limit on %s is over, but it is not woken (%s). Switch it to a paid model "+
 				"(`mesh switch --agent %s --model <model>`), or take its repo off `repos.no_free_models`.", a.Name, w.model, errMessage(w.kept), a.Name)
-			told, err = d.alertParentTx(tx, a, "kept", text, since)
+			told, err = d.alertParentTx(tx, a, "kept", text, since, false)
 			return err
 		}
 		if !w.ok {
@@ -333,7 +333,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 			}
 			gaveUp = err
 			a.StateDetail = ""
-			if told, err = d.noteParentTx(tx, a, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%s). Resume it by hand: `mesh resume %s`.", a.Name, errMessage(err), a.Name)); err != nil {
+			if told, err = d.noteParentTx(tx, a, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%s). Resume it by hand: `mesh resume %s`.", a.Name, errMessage(err), a.Name), false); err != nil {
 				return err
 			}
 			return tx.PutAgent(a)
@@ -355,7 +355,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		}
 		note := fmt.Sprintf("%s was retired at its usage limit and is resumed on %s (%s), in the same conversation, and carries on.",
 			a.Name, w.model, w.why)
-		if told, err = d.noteParentTx(tx, a, "moved", note); err != nil {
+		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
 			return err
 		}
 		a.StateDetail = ""
@@ -368,9 +368,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		}
 		return err
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	if gaveUp != nil {
 		d.log.Warn("wake at a usage limit refused", "agent", agentID, "err", gaveUp)
 	}
