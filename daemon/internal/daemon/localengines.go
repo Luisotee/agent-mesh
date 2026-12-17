@@ -936,20 +936,22 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 
 	wait := func(deadline time.Time) (string, error) {
 		last := ""
-		for time.Now().Before(deadline) {
+		for {
 			s, sl, w := probeEngine(ctx, spec)
 			if w == "" {
 				d.noteEngineProbe(ctx, name, s, sl, "")
 				return "", nil
 			}
 			last = w
+			if !time.Now().Before(deadline) {
+				return last, nil
+			}
 			select {
 			case <-ctx.Done():
 				return last, ctx.Err()
 			case <-time.After(localWakePoll):
 			}
 		}
-		return last, nil
 	}
 
 	deadline := time.Now().Add(localWakeTimeout)

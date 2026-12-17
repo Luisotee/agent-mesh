@@ -199,7 +199,8 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 						d.log.Warn("settling a silent reviewer as partial", "ask", a.Id, "agent", ag.Name, "err", err)
 					}
 					d.ringMsg(ring)
-					break // the ask changed: the next pass looks at it again
+					why = ""
+					break // settled as partial: skip replacement below
 				}
 				why, reason = "silent", "ended a turn without reporting, and again after a nudge"
 			case !capped:
@@ -215,6 +216,9 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				}
 			default:
 				continue
+			}
+			if why == "" {
+				break // the ask changed: the next pass looks at it again
 			}
 			if a.Kind == v1.AskKind_ASK_KIND_PEERS {
 				d.replaceStuckPeer(ctx, a.Id, m.AgentId, why, reason)

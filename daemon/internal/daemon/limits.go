@@ -82,7 +82,7 @@ func (d *Daemon) modelHoldFor(r store.Reader, kind, account, model string, now t
 		until = denied
 	}
 	known = known || deniedKnown
-	if kind == opencode.Kind && d.planFree(kind, model) && !goModel(kind, model) && !d.isLocal(kind, model) {
+	if kind == opencode.Kind && d.planFree(kind, model) && !goModel(kind, model) && !d.isLocal(kind, model) && strings.HasPrefix(model, "opencode/") {
 		freeAll, freeAllKnown, err := r.ModelHoldExact(kind, account, holdFreeAll, now)
 		if err != nil {
 			return time.Time{}, false, err
@@ -210,7 +210,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if (rl.AllModels || model == "") && !d.planFree(a.Kind, a.Model) {
 		model = holdAll
 	}
-	if a.Kind == opencode.Kind && d.planFree(a.Kind, a.Model) && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && opencode.FreeTierSpent(rl.Message) {
+	if a.Kind == opencode.Kind && d.planFree(a.Kind, a.Model) && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && strings.HasPrefix(a.Model, "opencode/") && opencode.FreeTierSpent(rl.Message) {
 		model = holdFreeAll
 	}
 	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
@@ -352,20 +352,18 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 		}
 	}
 	// A workspace-wide free-tier hold: a free turn served after it was set means the tier is back.
-	if !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) {
+	if len(served) > 0 && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && strings.HasPrefix(a.Model, "opencode/") {
 		all, allKnown, err := tx.ModelHoldRow(a.Kind, a.Account, holdFreeAll)
 		if err != nil {
 			return err
 		}
 		if allKnown {
 			clear := true
-			if len(served) > 0 {
-				if served[0].model != "" && served[0].model != a.Model {
-					clear = false
-				}
-				if served[0].completed.IsZero() || !served[0].completed.After(all.UpdatedAt) {
-					clear = false
-				}
+			if served[0].model != "" && served[0].model != a.Model {
+				clear = false
+			}
+			if served[0].completed.IsZero() || !served[0].completed.After(all.UpdatedAt) {
+				clear = false
 			}
 			if clear {
 				if err := tx.DeleteModelLimit(a.Kind, a.Account, holdFreeAll); err != nil {
