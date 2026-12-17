@@ -90,7 +90,8 @@ Each line links to its doc.
 | Quota windows shown | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | A reserve kept, work moved on a limit | ✅ | ❌ | stops when spent | ❌ | ❌ | ❌ | ❌ |
 | Model and effort picked per task | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Budget or quality mode | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Economy, balanced or quality mode | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Patient or urgent pace (cost-first with free-pool sharing, or speed) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Cost per task | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Meeting recording, interpreted by an agent | ✅ | voice only | dictation | ❌ | dictation | ❌ | ❌ |
 | Your servers, notes and secrets known to agents | ✅ | partly | ❌ | ❌ | partly | ❌ | ❌ |

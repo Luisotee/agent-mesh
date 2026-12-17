@@ -28,6 +28,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -718,6 +719,14 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	}
 	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
 	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
+		if err == nil {
+			// A patient run leaves a free pool at its share to the other runs until the window ends.
+			if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PacePatient {
+				if share := d.freeShareHold(r, a.Kind, a.Model, now); share.After(held) {
+					held, known = share, true
+				}
+			}
+		}
 		return
 	}
 	allHeld, _, err = r.ModelHold(a.Kind, a.Account, holdAll, now)
@@ -946,6 +955,8 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
+	d.patientSharePass(ctx, auto)
+	d.patientReminderPass(ctx)
 }
 
 // peakPass moves an idle agent or chain lead off a model whose peak window opened while it ran on it, under
@@ -1359,6 +1370,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if len(chain) == 0 {
 			return pickOn{}, refused, nil
 		}
+		chain = d.patientAgentChain(r, a, chain, pin)
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
 		}
@@ -1406,6 +1418,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	if len(chain) == 0 {
 		return pickOn{}, refused, nil
 	}
+	chain = d.patientAgentChain(r, a, chain, pin)
 	if effort == "" {
 		effort = tierEffort
 	}

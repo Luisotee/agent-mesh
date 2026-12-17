@@ -328,6 +328,13 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	if fb == "" {
 		fb = e
 	}
+	if ln.pace == routing.PacePatient {
+		kept, w := d.patientChain(r, kind, chain, pin)
+		if len(kept) == 0 && !w.until.IsZero() {
+			return "", "", "", "", patientRefusal(what, w, d.now())
+		}
+		chain = kept
+	}
 	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job, pin)
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())

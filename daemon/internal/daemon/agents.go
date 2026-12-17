@@ -1601,6 +1601,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				catKind = roleCatalogKind("researcher")
 			}
 			if model, effort, pickedAcct, pickNote, err = d.pickInJobNoteFor(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, revFallback, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER, spawnJob, pin, spawnLean, catKind); err != nil {
+				var pw *patientWaitErr
+				if errors.As(err, &pw) {
+					d.patientRemind(runID, pw.until)
+				}
 				return nil, err
 			}
 			if !accountPinned {

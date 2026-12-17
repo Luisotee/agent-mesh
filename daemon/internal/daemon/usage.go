@@ -1348,11 +1348,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			if !a.resets.IsZero() {
 				fl.ResetsAt = timestamppb.New(a.resets)
 			}
-			if len(a.tokens) >= 3 {
-				sorted := append([]int64(nil), a.tokens...)
-				sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
-				fl.EstDailyTokens = sorted[len(sorted)/2]
-			}
+			fl.EstDailyTokens = medianCap(a.tokens)
 			out.FreeLimits = append(out.FreeLimits, fl)
 		}
 	}
