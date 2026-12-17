@@ -156,9 +156,15 @@ func pipedKill(line string) bool {
 // checks it itself (guardLockout: a working break-glass key, and never this machine). A command substitution in it
 // that the local shell runs (`"$(…)"`, a backquote) is still read, as is everything after it on the line. The program
 // of `mesh with-host` runs here, so it is read as the command.
+//
+// The remote command of a plain `ssh` to another host is not read either: it runs there, beside a plain ssh key that
+// does not depend on this daemon (docs/releases.md, step 5), so restarting agent-mesh on the knowledge home is
+// possible. An ssh to this machine (`localhost`, a loopback or own address, the own host name) is read as a local
+// command, and so is an ssh with `$(…)` or a backquote. The body of a heredoc that only feeds `cat`, `tee` or such an
+// ssh is data, not commands (a script an agent writes): it is left out (withoutHeredocData).
 func MatchLiveDaemonStop(cmdline string) string {
 	// An ssh option's command (ProxyCommand…) runs on this machine, wherever the ssh stands: read as a command of its own.
-	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(cmdline))
+	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(withoutHeredocData(cmdline)))
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}
@@ -197,9 +203,10 @@ func withoutMeshRemote(line string) string {
 			}
 		case "with-host":
 			// Its program runs here: read it as the command (`… -- bash -c '…'` stays a shell with its line).
-			out.WriteString(" ;" + strings.Join(withHostProgram(words[i+1:]), " ") + "; ")
+			prog := withHostProgram(words[i+1:])
+			out.WriteString(" ;" + remoteSSHLocalPart(strings.Join(prog, " "), prog) + "; ")
 		default:
-			out.WriteString(seg)
+			out.WriteString(remoteSSHLocalPart(seg, words))
 		}
 	}
 	var quote byte
@@ -241,10 +248,9 @@ func ExposeSSHLocalCommands(line string) string {
 	return sshLocalCommandRE.ReplaceAllString(line, " ; ")
 }
 
-// meshSubcommand is the `mesh` subcommand a simple command's words run, and its index ("" when the command is not
-// mesh), past variable assignments and wrappers (`timeout 60 mesh ssh …`) and mesh's own global flags (`mesh --state
-// <dir> ssh`).
-func meshSubcommand(words []string) (string, int) {
+// commandIndex is the index of the command word of a simple command's words, past variable assignments and wrappers
+// (`timeout 60 …`, `sudo -u x …`); len(words) when there is none.
+func commandIndex(words []string) int {
 	i := 0
 	for i < len(words) {
 		w := words[i]
@@ -268,6 +274,14 @@ func meshSubcommand(words []string) (string, int) {
 			i++ // its duration
 		}
 	}
+	return i
+}
+
+// meshSubcommand is the `mesh` subcommand a simple command's words run, and its index ("" when the command is not
+// mesh), past variable assignments and wrappers (`timeout 60 mesh ssh …`) and mesh's own global flags (`mesh --state
+// <dir> ssh`).
+func meshSubcommand(words []string) (string, int) {
+	i := commandIndex(words)
 	if i >= len(words) || CommandName(words[i]) != "mesh" {
 		return "", 0
 	}

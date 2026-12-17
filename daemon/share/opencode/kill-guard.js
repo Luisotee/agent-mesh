@@ -4,6 +4,8 @@
 // instead. The other adapters check the same in Go (`internal/shellmatch`, `MatchPatternKill`); this is that check
 // by regular expression, which reads a command line less exactly. It guards against a mistake, not a determined agent.
 
+import { hostname, networkInterfaces } from "node:os"
+
 // what may stand between a command's start and the command: a shell keyword, an assignment, or a wrapper with its
 // options (`sudo -u x`, `timeout 5`, `xargs -n1`)
 const lead =
@@ -84,6 +86,89 @@ const meshWithHost = new RegExp(
     "(?:\\s+--?(?:host|state)(?:=\\S+|\\s+\\S+)|\\s+--?break-glass)*(?:\\s+--)?(?=\\s|$)",
   "i",
 )
+// a plain `ssh` to another host: its remote command runs there (`shellmatch.remoteSSHLocalPart`), so only the command and
+// its options are read here; an ssh to this machine runs it here (the remote command is read as a command of its own),
+// and one with `$(…)` or a backquote is read whole. A name is never resolved: an ssh config alias of this machine passes.
+const sshValueFlags = "BbcDEeFIiJLlmOoPpQRSWw"
+const plainSSH = new RegExp("^\\s*" + lead + "(?:\\S*/)?ssh(?:\\.exe)?(?=\\s|$)", "i")
+const sshDestination = (args) => {
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i]
+    if (w === "--") return i + 1 < args.length ? { n: i + 1, dest: args[i + 1] } : null
+    if (w.length < 2 || w[0] !== "-") return { n: i, dest: w }
+    for (let j = 1; j < w.length; j++) {
+      if (!sshValueFlags.includes(w[j])) continue
+      if (j + 1 === w.length) i++ // the value is the next word
+      break
+    }
+  }
+  return null
+}
+const numericHost = /^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$/
+const isLocalHost = (dest) => {
+  let h = dest.trim().toLowerCase().replace(/^ssh:\/\//, "")
+  if (h.includes("@")) h = h.slice(h.lastIndexOf("@") + 1)
+  h = h.split(/[/?]/)[0]
+  if (h.startsWith("[")) {
+    const e = h.indexOf("]")
+    if (e > 0) h = h.slice(1, e)
+  } else if (h.split(":").length === 2) h = h.split(":")[0]
+  h = h.replace(/\.$/, "").split("%")[0]
+  if (h === "" || h === "localhost" || h.endsWith(".localhost")) return true
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h)
+  if (numericHost.test(h) && !(v4 && v4.slice(1).every((n) => Number(n) <= 255))) return true
+  const hn = hostname().toLowerCase()
+  if (h === hn || h === hn.split(".")[0]) return true
+  if (v4 && (v4[1] === "127" || h === "0.0.0.0")) return true
+  if (h === "::1" || h === "::") return true
+  for (const list of Object.values(networkInterfaces()))
+    for (const a of list ?? []) if (a.address.toLowerCase() === h) return true
+  return false
+}
+// a command's words with their quotes taken off (`shellmatch.shellWords`)
+const shellWords = (s) => {
+  const words = []
+  let cur = ""
+  let inWord = false
+  let quote = ""
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (quote) {
+      if (c === quote) quote = ""
+      else if (quote === '"' && c === "\\" && i + 1 < s.length) cur += s[++i]
+      else cur += c
+    } else if (c === "'" || c === '"') {
+      quote = c
+      inWord = true
+    } else if (c === "\\" && i + 1 < s.length) {
+      cur += s[++i]
+      inWord = true
+    } else if (/\s/.test(c)) {
+      if (inWord) words.push(cur)
+      cur = ""
+      inWord = false
+    } else {
+      cur += c
+      inWord = true
+    }
+  }
+  if (inWord) words.push(cur)
+  return words
+}
+const remoteSSHLocalPart = (seg) => {
+  const bare = seg.replace(/["']/g, "")
+  const m = plainSSH.exec(bare)
+  if (!m || seg.includes("$(") || seg.includes("`")) return seg
+  const all = shellWords(seg)
+  const at = all.findIndex((w) => /^(?:\S*\/)?ssh(?:\.exe)?$/i.test(w))
+  if (at < 0) return seg
+  const words = all.slice(at + 1)
+  const found = sshDestination(words)
+  if (!found) return seg
+  const head = all.slice(0, at + 1).join(" ") + " " + words.slice(0, found.n).join(" ")
+  if (isLocalHost(found.dest)) return seg + " ; " + words.slice(found.n + 1).join(" ") + " ; "
+  return " " + head + " "
+}
 // an ssh option that runs a command on this machine, up to its value, in any form OpenSSH takes (-o K=V, -oK V,
 // clustered -4oK=V, quoted, any case, behind any wrapper)
 const sshLocalCommand = /(?:proxy|local|knownhosts)command["']?(?:\s*=\s*|\s+)["']?/gi
@@ -102,9 +187,9 @@ const withoutMeshRemote = (line) => {
     if (meshSSH.test(bare)) out += seg.includes("$(") || seg.includes("`") ? seg : " ; "
     else if (meshWithHost.test(seg)) {
       // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
-      out += " ;" + seg.replace(meshWithHost, "") + "; "
+      out += " ;" + remoteSSHLocalPart(seg.replace(meshWithHost, "")) + "; "
     }
-    else out += seg
+    else out += remoteSSHLocalPart(seg)
   }
   let quote = ""
   for (let i = 0; i < line.length; i++) {
@@ -125,9 +210,59 @@ const withoutMeshRemote = (line) => {
   flush(line.length)
   return out
 }
+// the body of a data heredoc left out (`shellmatch.withoutHeredocData`): its command is `cat`, `tee` or an ssh to another
+// host, its line goes on to no pipe, and an unquoted delimiter's body holds no `$(` or backquote. A body fed to anything
+// else (`bash <<EOF`), one with no terminator, and a line with more than one heredoc or a `<<<` stay.
+const heredoc = /<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([A-Za-z0-9_]+))/g
+const dataFeeder = (before) => {
+  const cut = Math.max(...[...";&|(){}`"].map((c) => before.lastIndexOf(c)))
+  const seg = before.slice(cut + 1).replace(/["']/g, "")
+  const cat = new RegExp("^\\s*" + lead + "(?:\\S*/)?(?:cat|tee)(?=\\s|$)", "i")
+  if (cat.test(seg)) return true
+  const m = plainSSH.exec(seg)
+  if (!m) return false
+  const all = shellWords(before.slice(cut + 1))
+  const at = all.findIndex((w) => /^(?:\S*\/)?ssh(?:\.exe)?$/i.test(w))
+  const found = at < 0 ? null : sshDestination(all.slice(at + 1))
+  return found !== null && !isLocalHost(found.dest)
+}
+const withoutHeredocData = (line) => {
+  if (!line.includes("<<") || line.includes("<<<")) return line
+  const lines = line.split("\n")
+  const out = []
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    const ms = [...l.matchAll(heredoc)]
+    if (ms.length !== 1) {
+      out.push(l)
+      continue
+    }
+    const m = ms[0]
+    const quoted = m[2] !== undefined || m[3] !== undefined
+    const delim = m[2] ?? m[3] ?? m[4]
+    let end = -1
+    for (let j = i + 1; j < lines.length; j++) {
+      let t = lines[j].replace(/\r$/, "")
+      if (m[1] === "-") t = t.replace(/^\t+/, "")
+      if (t === delim) {
+        end = j
+        break
+      }
+    }
+    const body = end > i ? lines.slice(i + 1, end).join("\n") : ""
+    const after = l.slice(m.index + m[0].length)
+    if (end < 0 || !dataFeeder(l.slice(0, m.index)) || after.includes("|") || (!quoted && (body.includes("$(") || body.includes("`")))) {
+      out.push(l)
+      continue
+    }
+    out.push(l.slice(0, m.index) + " " + after)
+    i = end
+  }
+  return out.join("\n")
+}
 const stopsDaemon = (raw) => {
   // an ssh option's command (ProxyCommand…) runs on this machine wherever the ssh stands: read as a command of its own
-  const command = withoutMeshRemote(raw).replace(sshLocalCommand, " ; ")
+  const command = withoutMeshRemote(withoutHeredocData(raw)).replace(sshLocalCommand, " ; ")
   return (
     daemonStop.test(command) ||
     winDaemonStop.test(command) ||
