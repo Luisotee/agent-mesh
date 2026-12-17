@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -139,6 +140,31 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	return ring, true, err
 }
 
+// settleSingleRetired closes a retired asker's or researcher's still-pending member on its non-collected ask
+// record, so the question or research does not stay open with a member that will never answer.
+func settleSingleRetired(tx *store.Tx, a *v1.Agent) error {
+	asks, err := tx.RunAsks(a.RunId)
+	if err != nil {
+		return err
+	}
+	for _, ask := range asks {
+		if ask.Collected {
+			continue
+		}
+		for _, m := range ask.Members {
+			if m.AgentId != a.Id || m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				continue
+			}
+			m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "retired", "was retired before it answered"
+			if err := tx.PutAsk(ask); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	return nil
+}
+
 // settleOverdueAsks is the pass over the open collected asks: a pending member whose agent was stopped (retired)
 // without reporting settles as retired, and once the deadline has passed every one still pending settles as not
 // answered, so a round whose member went silent still ends, with what came in.
@@ -170,6 +196,19 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 		}
 		var ring *v1.Message
 		var retired []string
+		// Lock the pending members whose agents this pass may retire, in id order, while the store write retires them.
+		var locked []string
+		seen := map[string]bool{}
+		for _, m := range a.Members {
+			if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING && m.AgentId != "" && !seen[m.AgentId] {
+				seen[m.AgentId] = true
+				locked = append(locked, m.AgentId)
+			}
+		}
+		sort.Strings(locked)
+		for _, id := range locked {
+			d.agentLock(id).Lock()
+		}
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAsk(a.Id)
 			if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
@@ -229,6 +268,9 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 			ring, err = d.finishIfDone(tx, cur)
 			return err
 		})
+		for i := len(locked) - 1; i >= 0; i-- {
+			d.agentLock(locked[i]).Unlock()
+		}
 		if err != nil && ctx.Err() == nil {
 			d.log.Warn("settling an ask", "ask", a.Id, "err", err)
 		}

@@ -2,11 +2,12 @@ package daemon
 
 // A worker that loops, or works long without progress: WORKING, so nothing nudges or alerts it, but reading the
 // same things again and again (a loop), or making many tool calls with no edit, commit or message (no progress).
-// stuckPass first sends a checkpoint for no progress; if the next window passes the same way, or at once for a loop,
-// it moves the agent to the next usable model on its ranking: in its own conversation on the same CLI, else a
-// successor on the other CLI from a commit of its work. Each entry is left once and at most stuckMovesMax times,
-// then its lead is alerted; a looping lead is only reported to the user. All of it is judged from the store, git and
-// the transcript, so it holds across a restart and for every CLI whose conversation the daemon reads.
+// A loop moves the agent at once to the next usable model on its ranking: in its own conversation on the same CLI,
+// else a successor on the other CLI from a commit of its work. Each entry is left once and at most stuckMovesMax
+// times, then its lead is alerted. No progress first sends a checkpoint; if the next window passes the same way an
+// alert goes to its parent/lead, who judges from the transcript and moves it with `mesh switch` (meshd does not move
+// or retire it), and a lead is reported to the user. All of it is judged from the store, git and the transcript, so
+// it holds across a restart and for every CLI whose conversation the daemon reads.
 
 import (
 	"context"
@@ -167,7 +168,14 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if d.visibleWork(ctx, a) {
 			continue
 		}
-		w := d.walkCalls(ctx, a, since, now)
+		// The loop window stays stuck_after behind now; progress is counted over the whole quiet stretch.
+		loopCutoff := since
+		if after > 0 && quiet >= after {
+			if c := now.Add(-after); c.After(loopCutoff) {
+				loopCutoff = c
+			}
+		}
+		w := d.walkCalls(ctx, a, since, loopCutoff, now)
 		// The repeat test fires first, at stuck_after, with no checkpoint.
 		if after > 0 && quiet >= after {
 			if loop, stuck := w.asLoop(); stuck {
@@ -179,18 +187,19 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 			continue
 		}
 		checkpointed := checkpointedAt(r, a, since)
-		calls := !w.running && (pCalls <= 0 || w.read && float64(w.calls) >= pCalls)
+		calls := !w.running && (pCalls <= 0 || w.read && float64(w.progressCalls) >= pCalls)
 		switch {
 		case !checkpointed && quiet >= pAfter && (calls || quiet >= 3*pAfter):
 			d.checkpointAgent(ctx, a, w, quiet)
 		case checkpointed && quiet >= pAfter && calls:
-			d.escalateStuck(ctx, a, loopRead{calls: w.calls, distinct: w.distinct, why: "no progress since checkpoint"}, quiet, since)
+			d.stuckNoProgress(ctx, a, w, quiet, since)
 		}
 	}
 }
 
 // heardSince is when the store last shows an agent with progress or something new to do: its start, a reopen, a
-// task or answer to it, the daemon's last word to it (any [mesh ...] line), or a message from it.
+// task or answer to it, the daemon's last loop or checkpoint line ([mesh stuck]/[mesh checkpoint]), or a message
+// from it.
 func heardSince(r store.Reader, a *v1.Agent) time.Time {
 	since := a.CreatedAt.AsTime()
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
@@ -199,7 +208,8 @@ func heardSince(r store.Reader, a *v1.Agent) time.Time {
 	}
 	for _, m := range msgs {
 		given := m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
-		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, "[mesh")
+		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id &&
+			(strings.HasPrefix(m.Body, stuckMark) || strings.HasPrefix(m.Body, checkpointMark))
 		if at := m.CreatedAt.AsTime(); (given || told || m.From.GetId() == a.Id) && at.After(since) {
 			since = at
 		}
@@ -281,19 +291,24 @@ func lastEdit(ctx context.Context, wt string) time.Time {
 	return last
 }
 
-// callWalk is one backward read of an agent's transcript back to cutoff: its tool calls, their distinct keys, and
-// whether the transcript could be read or a call is still running (a long build, not a loop or a burn).
+// callWalk is one backward read of an agent's transcript back to cutoff: the loop window's tool calls and their
+// distinct keys, the calls and distinct files of the whole progress window, and whether the transcript could be
+// read or a call is still running (a long build, not a loop or a burn).
 type callWalk struct {
 	loopRead
-	count   map[string]int
-	order   []string
-	read    bool // the transcript could be read at all
-	running bool // a tool call is still running and younger than toolRunningMax
+	count            map[string]int
+	order            []string
+	progressCalls    int  // tool calls since the progress cutoff
+	progressDistinct int  // distinct tool+input among those calls
+	files            int  // distinct file paths among those calls
+	read             bool // the transcript could be read at all
+	running          bool // a tool call is still running and younger than toolRunningMax
 }
 
-// walkCalls reads the agent's tool calls back to cutoff. A call still running and younger than toolRunningMax is a
-// long build, not a loop.
-func (d *Daemon) walkCalls(ctx context.Context, a *v1.Agent, cutoff, now time.Time) callWalk {
+// walkCalls reads the agent's tool calls back to cutoff, counting its loop statistics only for calls at or after
+// loopCutoff (the loop window), and its total calls and distinct files over the whole progress window. A call still
+// running and younger than toolRunningMax is a long build, not a loop.
+func (d *Daemon) walkCalls(ctx context.Context, a *v1.Agent, cutoff, loopCutoff, now time.Time) callWalk {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
 		return callWalk{}
@@ -302,7 +317,8 @@ func (d *Daemon) walkCalls(ctx context.Context, a *v1.Agent, cutoff, now time.Ti
 	defer cancel()
 	count := map[string]int{}
 	var order []string
-	calls, unnamed, running := 0, 0, false
+	calls, progressCalls, progressUnnamed, unnamed, running := 0, 0, 0, 0, false
+	files, progressKeys := map[string]bool{}, map[string]bool{}
 	off := int64(-1)
 pages:
 	for page := 0; page < stuckPages; page++ {
@@ -326,17 +342,28 @@ pages:
 			if e.Kind != v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL {
 				continue
 			}
-			calls++
+			progressCalls++
 			if e.ToolInput == "" {
-				unnamed++ // nothing says two of these are the same
+				progressUnnamed++
 			} else {
-				key := e.Tool + " " + e.ToolInput
-				if count[key] == 0 {
-					order = append(order, key)
-				}
-				count[key]++
+				progressKeys[e.Tool+" "+e.ToolInput] = true
 			}
-			if e.Time == nil && calls >= stuckUntimed {
+			if looksLikeFile(e.ToolInput) {
+				files[e.ToolInput] = true
+			}
+			if e.Time == nil || !e.Time.AsTime().Before(loopCutoff) {
+				calls++
+				if e.ToolInput == "" {
+					unnamed++ // nothing says two of these are the same
+				} else {
+					key := e.Tool + " " + e.ToolInput
+					if count[key] == 0 {
+						order = append(order, key)
+					}
+					count[key]++
+				}
+			}
+			if e.Time == nil && progressCalls >= stuckUntimed {
 				break pages
 			}
 		}
@@ -347,8 +374,19 @@ pages:
 	}
 	return callWalk{
 		loopRead: loopRead{calls: calls, distinct: len(order) + unnamed},
-		count:    count, order: order, read: true, running: running,
+		count:    count, order: order, progressCalls: progressCalls, progressDistinct: len(progressKeys) + progressUnnamed,
+		files: len(files), read: true, running: running,
 	}
+}
+
+// looksLikeFile reports whether a tool call's one-line summary names a file path rather than a command, pattern or
+// query: no whitespace or shell punctuation, a path separator or file extension, and not a placeholder or a URL.
+func looksLikeFile(s string) bool {
+	if s == "" || s == "." || s == ".." || strings.ContainsAny(s, " \t\n\r|;&<>()$`'\"\\*?[]{}") ||
+		strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") {
+		return false
+	}
+	return strings.ContainsAny(s, "/.")
 }
 
 // asLoop says whether the walk is a loop: enough calls, most of them repeats, with the most repeated listed.
@@ -839,7 +877,7 @@ func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, loop loopRead, sin
 		return err
 	})
 	if err != nil {
-		d.log.Warn("alerting about a looping agent", "agent", a.Name, "err", err)
+		d.log.Warn("alerting about a stuck agent", "agent", a.Name, "err", err)
 		return
 	}
 	if ring != nil {
