@@ -481,15 +481,32 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				Rating: rating, Effort: effort, Raise: cell.Raise,
 				Free: d.planFree(cli, id), Local: local, Pool: pool,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
+				Breadth: catalogBreadth(m),
 			})
 		}
 	}
 	return cands, notes
 }
 
-// freeFirstFor reports whether routing.free_first lists kind (the free-before-paid sort applies).
-func (d *Daemon) freeFirstFor(r store.Reader, kind routing.Kind) bool {
-	l, err := d.settingStrings(r, "routing.free_first")
+// catalogBreadth is how broad a model's catalog fit is: the sum of its rating level over every kind
+// (unsuitable 0, light 1, mid 2, strong 3), a missing cell counting as light as candidates does. It belongs
+// to the model, so a route fit_delta is not applied.
+func catalogBreadth(m settings.CatalogModel) int {
+	b := 0
+	for _, kind := range settings.CatalogKinds {
+		cell, ok := m.Fit[kind]
+		if !ok {
+			b += int(routing.Light)
+			continue
+		}
+		b += int(routing.LevelOf(cell.Rating))
+	}
+	return b
+}
+
+// kindListed reports whether the kind-list setting key (routing.free_first, routing.narrow_first) names kind.
+func (d *Daemon) kindListed(r store.Reader, key string, kind routing.Kind) bool {
+	l, err := d.settingStrings(r, key)
 	if err != nil {
 		return false
 	}
@@ -505,7 +522,10 @@ func (d *Daemon) freeFirstFor(r store.Reader, kind routing.Kind) bool {
 // window behind the others.
 func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string) ([]routing.Candidate, []string) {
 	if !job.FreeFirst {
-		job.FreeFirst = d.freeFirstFor(r, job.Kind)
+		job.FreeFirst = d.kindListed(r, "routing.free_first", job.Kind)
+	}
+	if !job.NarrowFirst {
+		job.NarrowFirst = d.kindListed(r, "routing.narrow_first", job.Kind)
 	}
 	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
 	// or the security pass). A caller that knows the run sets job.Band itself (`bandFor`); here the repo's
@@ -649,14 +669,6 @@ func (d *Daemon) kindForModel(ctx context.Context, r store.Reader, model string)
 		return "", invalid("--model %q is listed by %s: add --kind <cli> to say which may run it", model, strings.Join(clis, ", "))
 	}
 	return "", invalid("--model %q names no CLI: no installed CLI's catalog route or live model list names it; add --kind <cli> if one runs it under another id", model)
-}
-
-func (d *Daemon) settingStringsOrNil(r store.Reader, key string) []string {
-	l, err := d.settingStrings(r, key)
-	if err != nil {
-		return nil
-	}
-	return l
 }
 
 func listContains(l []string, s string) bool {

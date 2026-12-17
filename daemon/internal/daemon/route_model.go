@@ -363,13 +363,8 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	band := d.modeBand(r, mode)
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
-	freeFirst := false
-	for _, k := range d.settingStringsOrNil(r, "routing.free_first") {
-		if k == string(kind) {
-			freeFirst = true
-		}
-	}
-	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly, FreeFirst: freeFirst}
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
+		FreeFirst: d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind)}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)
@@ -381,6 +376,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	basis = "catalog"
 	standing := func(c routing.Candidate) string {
 		s := fmt.Sprintf("%s, %s", c.Rating, c.Effort)
+		if rjob.NarrowFirst {
+			s += fmt.Sprintf(", breadth %d", c.Breadth)
+		}
 		switch c.Pool {
 		case routing.Surplus:
 			s += ", pool resets soon"
