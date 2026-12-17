@@ -104,7 +104,7 @@ public  final class RootReset extends
   private java.lang.String via_;
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -116,7 +116,7 @@ public  final class RootReset extends
   }
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -129,7 +129,7 @@ public  final class RootReset extends
   }
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -143,7 +143,7 @@ public  final class RootReset extends
   }
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -154,7 +154,7 @@ public  final class RootReset extends
   }
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -1388,7 +1388,7 @@ public  final class RootReset extends
 
     /**
      * <pre>
-     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
      * </pre>
      *
      * <code>string via = 2 [json_name = "via"];</code>
@@ -1400,7 +1400,7 @@ public  final class RootReset extends
     }
     /**
      * <pre>
-     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
      * </pre>
      *
      * <code>string via = 2 [json_name = "via"];</code>
@@ -1413,7 +1413,7 @@ public  final class RootReset extends
     }
     /**
      * <pre>
-     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
      * </pre>
      *
      * <code>string via = 2 [json_name = "via"];</code>
@@ -1428,7 +1428,7 @@ public  final class RootReset extends
     }
     /**
      * <pre>
-     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
      * </pre>
      *
      * <code>string via = 2 [json_name = "via"];</code>
@@ -1441,7 +1441,7 @@ public  final class RootReset extends
     }
     /**
      * <pre>
-     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+     * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
      * </pre>
      *
      * <code>string via = 2 [json_name = "via"];</code>

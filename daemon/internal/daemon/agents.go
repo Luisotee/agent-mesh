@@ -231,7 +231,6 @@ type runtime struct {
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
-	keeper        keeperState      // when the root keeper last looked (reset.go)
 	boot          bootResumes      // the agents this boot lost that are to be resumed (restart.go; guarded by mu)
 }
 

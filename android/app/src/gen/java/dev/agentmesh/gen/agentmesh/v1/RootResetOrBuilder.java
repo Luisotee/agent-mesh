@@ -32,7 +32,7 @@ public interface RootResetOrBuilder extends
 
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>
@@ -41,7 +41,7 @@ public interface RootResetOrBuilder extends
   java.lang.String getVia();
   /**
    * <pre>
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    * </pre>
    *
    * <code>string via = 2 [json_name = "via"];</code>

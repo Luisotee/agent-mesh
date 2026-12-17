@@ -59,7 +59,7 @@ message PendingCompaction {
 message RootReset {
   // Unique per request.
   string id = 1;
-  // Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+  // Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
   string via = 2;
   // What the root does next, as it wrote it; the bootstrap line carries it.
   string next = 3;

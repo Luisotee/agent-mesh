@@ -189,7 +189,7 @@ export type RootReset = Message<"agentmesh.v1.RootReset"> & {
   id: string;
 
   /**
-   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root).
+   * Who asked: "command" (`mesh reset`) or "keeper" (the idle root's own reset, retired 2026-12-17: only in old events).
    *
    * @generated from field: string via = 2;
    */

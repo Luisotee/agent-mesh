@@ -803,7 +803,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 				return err
 			}
 		}
-		// The mail it had not read is the run's live waits (plans and questions, ListWaiting, the keeper): the new
+		// The mail it had not read is the run's live waits (plans and questions, ListWaiting): the new
 		// lead answers it, so it is re-addressed and rings it. `Waiting` covers the read ones too (a plan the old
 		// lead opened and left unanswered), and a report's own read state does not matter. No event: the log is not
 		// a second source of message routing, and a client's cached copy says the old ToId until it refetches
