@@ -92,9 +92,6 @@ func (d *Daemon) hostAxis(r store.Reader, a axis) string {
 // hostMode is the `mode` setting, in its current name.
 func (d *Daemon) hostMode(r store.Reader) string { return d.hostAxis(r, modeAxis) }
 
-// hostPace is the `pace` setting, in its current name.
-func (d *Daemon) hostPace(r store.Reader) string { return d.hostAxis(r, paceAxis) }
-
 // repoMode is the mode a repo alone decides: its entry in `mode.projects`, else the host's.
 func (d *Daemon) repoMode(r store.Reader, repo string) string {
 	if m, _ := d.projectMode(r, repo); m != "" {
@@ -118,12 +115,6 @@ func (d *Daemon) modeBand(r store.Reader, mode string) string {
 		return s
 	}
 	return "fit"
-}
-
-// bandFor is the band of the mode in force for a run and a repo (either may be empty).
-func (d *Daemon) bandFor(r store.Reader, runID, repo string) string {
-	mode, _ := d.modeFor(r, runID, repo)
-	return d.modeBand(r, mode)
 }
 
 // modeEffortStep is a mode's `mode.<m>.effort_step` leaf (0 when it cannot be read).
@@ -611,12 +602,6 @@ func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
 	mode, _ := d.modeFor(r, runID, repo)
 	pace, _ := d.paceFor(r, runID, repo)
 	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace}
-}
-
-// leanNamed is a lean with an explicit mode and/or pace ("" follows the host), as `mesh route` previews take.
-func (d *Daemon) leanNamed(r store.Reader, mode, pace string) lean {
-	m := d.resolveMode(r, mode)
-	return lean{mode: m, band: d.modeBand(r, m), pace: d.resolvePace(r, pace)}
 }
 
 // leanOr fills a zero lean with the effective one for a run and a repo: helpers that take a lean use it
