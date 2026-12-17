@@ -85,6 +85,7 @@ type Job struct {
 	AuthorFamily string
 	NamedOnly    bool // --tier top: named-only routes allowed
 	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one
+	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first
 }
 
 // Candidate is one runnable route: a model on a CLI, with its fit for the job's kind already resolved
@@ -99,12 +100,15 @@ type Candidate struct {
 	Prefer                 bool // family in models.prefer[kind]
 	Order                  int  // index in routing.order (most specific list), unlisted after listed
 	NamedOnly              bool // route is named-only (catalog `named_only`)
+	Breadth                int  // sum of the model's catalog rating levels over every kind (narrower first)
 }
 
 // Rank orders cands for job: the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
 // then the remaining candidates as fallbacks, each group stable-sorted by other-family, pool (surplus,
-// local, free-first free, normal, tight), the band preference, routing order, and prefer last. An unsuitable
+// local, free-first free, normal, tight), the band preference (a strength job and the high band rank the
+// stronger rating first), breadth on a narrow-first kind (the model fitting the fewest other kinds first),
+// routing order, and prefer last. An unsuitable
 // candidate ranks only when nothing better is on the host, and then with a note. Prefer sits last so
 // the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
@@ -212,15 +216,20 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 		if pa, pb := poolRank(job, a), poolRank(job, b); pa != pb {
 			return pa < pb
 		}
-		switch bandPref {
-		case "low":
-			if ae, be := a.Rating == level, b.Rating == level; ae != be {
-				return ae
-			}
-		case "high":
+		switch {
+		case job.Strength || bandPref == "high":
+			// A strength job's fallbacks (below the top-rated group) and the quality band put the
+			// stronger rating first; breadth only breaks ties among equal ratings.
 			if a.Rating != b.Rating {
 				return a.Rating > b.Rating
 			}
+		case bandPref == "low":
+			if ae, be := a.Rating == level, b.Rating == level; ae != be {
+				return ae
+			}
+		}
+		if job.NarrowFirst && a.Breadth != b.Breadth {
+			return a.Breadth < b.Breadth
 		}
 		if a.Order != b.Order {
 			return a.Order < b.Order

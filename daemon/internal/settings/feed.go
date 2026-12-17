@@ -446,16 +446,18 @@ func checkRoutingOrder(v any) error {
 	return nil
 }
 
-// checkFreeFirst validates `routing.free_first`: a list of kinds.
-func checkFreeFirst(v any) error {
-	l, _ := v.([]any)
-	for _, x := range l {
-		s, _ := x.(string)
-		if !slices.Contains(CatalogKinds, s) {
-			return fmt.Errorf("routing.free_first names %q: one of %s", s, strings.Join(CatalogKinds, ", "))
+// checkKindList validates a kind-list setting (routing.free_first, routing.narrow_first): a list of kinds.
+func checkKindList(key string) func(any) error {
+	return func(v any) error {
+		l, _ := v.([]any)
+		for _, x := range l {
+			s, _ := x.(string)
+			if !slices.Contains(CatalogKinds, s) {
+				return fmt.Errorf("%s names %q: one of %s", key, s, strings.Join(CatalogKinds, ", "))
+			}
 		}
+		return nil
 	}
-	return nil
 }
 
 // PlanJobs are the jobs a plan variant (or `agents.kind_jobs`) may allow a CLI for on a default pick.

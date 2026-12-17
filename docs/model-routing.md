@@ -1,11 +1,11 @@
 # Models and effort
 
-As of: 2026-12-16
+As of: 2026-12-17
 
 How agent-mesh picks a model and effort for each job, and the quota rules behind it. This replaces the 2026-12-11 routing research note and the 2026-12-11 effort note.
 
 Two kinds of content, marked where it matters:
-- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 22, 2026-12-16) and the daemon code.
+- **Shipped** — what the daemon does now. The source of truth is the signed feed `daemon/internal/settings/defaults/chains.json` (serial 25, 2026-12-17) and the daemon code.
 - **Design direction** — from Neon's 2026-12-15 research (the user's Gemini session). The working-note copies used here are local to this host/run (`~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`, not in the repo). It informs defaults and future work; it is not all implemented as described.
 
 When this page and Neon disagree, the feed and the user's decisions win.
@@ -15,17 +15,19 @@ When this page and Neon disagree, the feed and the user's decisions win.
 The daemon ranks models from a catalog; it does not rely on hand-written per-role chains.
 
 - **Catalog engine** (serial 15). `daemon/internal/settings/defaults/chains.json` carries a `models` catalog (per model: family, `fit` cells with `rating` and `effort` per job, `as_of: 2026-12-15`) and `settings` that drive selection. Chain defaults are empty (`tiers.*.model`, `roles.*.model`, `roles.*.kinds`, `leads.chain`, `review.reviewers.*`, `review.relay`, `review.security.chain`) so they are computed from the catalog; the exception is Copilot, which keeps its generic `["auto"]` model pins (serial 16, no Copilot route to rank). A value a user sets on a host is a pin and always wins. `models.efforts` is empty in favour of the catalog cells (a host pin still wins). `min_version` is raised so a daemon that cannot compute an emptied chain never takes this feed.
-- **Order and filters.** `routing.order` ranks candidates per job and size (`build.light`, `build.mid`, `build.strong`, `plan`, `review.*`, `research.*`, `lookup`, `understand.*`, `lead`, `build_ui.*`). `routing.free_first` lists jobs where a free model is tried first: `build`, `build_ui`, `review`, `lookup`, `understand`. `models.prefer` biases a job toward a family (`build_ui` prefers `anthropic`). `opencode.go_models` is `["*"]` (every priced Go model at or below the cheap line; never a dearer Go model) and `opencode.go_cheap` is `opencode-go/deepseek-v4.1-flash`, `opencode-go/muse-spark-1.3-contributor`.
+- **Order and filters.** `routing.order` ranks candidates per job and size (`build.light`, `build.mid`, `build.strong`, `plan`, `review.*`, `research.*`, `lookup`, `understand.*`, `lead`, `build_ui.*`). `routing.free_first` lists jobs where a free model is tried first: `build`, `build_ui`, `review`, `lookup`, `understand`. `routing.narrow_first` lists jobs where the model fitting the fewest other kinds ranks first: by default all eight kinds, `lead`, `plan`, `build`, `build_ui`, `review`, `lookup`, `understand` and `research` (serial 24; a model's breadth is the sum of its catalog rating levels over every kind, unsuitable 0 through strong 3, a missing cell counting as light, so it stays current as models come and go; fit, pool state and free-first still come before it, and cost stays in pools/plans rather than a model price). `models.prefer` breaks exact ties toward a family (`build_ui` prefers `anthropic`). `opencode.go_models` is `["*"]` (every priced Go model at or below the cheap line; never a dearer Go model) and `opencode.go_cheap` is `opencode-go/deepseek-v4.1-flash`, `opencode-go/muse-spark-1.3-contributor`.
 - **Acceptance.** A pick must pass `models.avoid` / `models.training` (against `models.facts`) and the repo's free-model rule; a named model that fails is refused with the reason, a default pick skips it. A missing CLI is skipped with a notice, never a hard block (the user must never be locked out for lacking a CLI, plan or login).
 - **A lead.** `leads.chain` is empty in the feed, so a new run's lead is the catalog-ranked pick for the `lead` job (strong, at its entry's effort in every mode; budget never shapes a lead). A named chain, when set, is walked in order and a stamped lead auto-moves to the next usable entry at its pool's limit or reserve (under `limits.auto` `switch`), never mid-turn, never back automatically.
 
-## Current per-work defaults (shipped order, serial 22)
+## Current per-work defaults (shipped order, serial 25)
 
-The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Three feed decisions apply on top of the catalog:
+The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Five feed decisions apply on top of the catalog:
 
 - Serial 20 (2026-12-16): Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT). The Go-route facts entry was dropped and the security-chain fallback names the Console free id; the Console free entry (`opencode/muse-ember-1.1-free`) remains in the catalog and in `routing.order`. Seaglass Alpha left the Console's free models, so `routing.order` dropped it.
 - Serial 21 (2026-12-16, user's decision): **Opus runs at `high`, not `xhigh`, for plan, build, build_ui and research.** xhigh costs about 70% more for about 2 points; it is kept only for a retry after high fails. The catalog's Opus cells reflect this for build/build_ui/research/review (`high`) and for plan per size (`light`/`strong` `high`, `mid` `medium`); lead/lookup/understand are `medium`.
 - Serial 22 (2026-12-16, user's rule: token efficiency first, "not 2% better PRs for 50% higher pricing"): **no catalog cell above `high`**, except Fable review at `max`. Every other `xhigh`/`max` cell is now `high` ("Effort rules" below has the per-model table).
+- Serial 23 (2026-12-17): **narrow models first for askers.** `routing.narrow_first` first listed `lookup` and `understand`: the model fitting the fewest other kinds ranked first among otherwise-equal fitting models, so narrow free models (iceman) were askers' first pick and broad models (DeepSeek free and Go, Hydrogen) kept their quota for work only they can do. `routing.order`'s lookup and understand rows were reordered to match. (Serial 24 extends the default to every kind.)
+- Serial 24 (2026-12-17, lead's scope decision): **narrow models first for every job.** `routing.narrow_first` now lists all eight catalog kinds, so every job ranks the fewest-kinds fitting model first after fit, pool state, free-first and the mode's band. No kind is excepted: the fitting rating still gates, and strength jobs consider only their top-rated models, so for an Anthropic author strong review picks GPT-6.2 Sol (breadth 21, another family) then Sonnet (20) before the breadth-24 models (with no author family named, Sonnet then Sol), and plan, strong build and strong research pick GPT-6.2 Sol before the breadth-24 models; mid jobs prefer their narrowest fitting mid/strong models (for example review mid's narrow free picks, then GLM-5.3 Flash, before Sonnet). Lead is unchanged today because no strong lead model is narrower than breadth 24. If a narrow model proves weak at a kind, lower its catalog rating rather than except the kind. Cost is deliberately not a per-model price key: a model's cost is its plan/pool (free cap, Go cheap line, Claude Max quota, API billing), `poolRank` already ranks surplus, local, free-first-free and tight pools before breadth, and cross-vendor prices would mix subscriptions, credits and allowances. The residual trade-off is real: inside equal Normal paid pools, a narrower model can rank ahead of a broader one that is cheaper per token; a host that wants price or `routing.order` to win pins `routing.narrow_first` (drop that kind, or `[]` for every kind), because `routing.order` alone sits after breadth. Iceman's note now says "narrow free model (breadth 3): first where it fits (lookup, light build/understand); fallback elsewhere." The serial-24 note wording was corrected for the strong-review ordering and re-signed as serial 25; no defaults changed.
 
 | Work | Order (first → fallback) | Effort note |
 |---|---|---|
@@ -35,17 +37,17 @@ The ranked order below is `routing.order` from the feed. Effort comes from the c
 | build (light) | deepseek-v4.1-flash-free → muse-ember-1.1-free → big-pickle → hy4-flash-free → iceman | free-first; catalog cell effort per model |
 | build (mid) | deepseek-v4.1-flash-free → muse-ember-1.1-free → deepseek-v4.1-flash → hydrogen → iceman | free-first, then paid DeepSeek Flash, then Hydrogen |
 | build (strong) | opus → neon → fable | opus high (serial 21) |
-| build_ui (mid) | deepseek-v4.1-flash-free → hydrogen → sonnet → iceman | free-first; `models.prefer` biases toward anthropic |
+| build_ui (mid) | deepseek-v4.1-flash-free → hydrogen → sonnet → iceman | free-first; `models.prefer` breaks exact ties toward anthropic |
 | build_ui (strong) | opus → sonnet → neon | opus high (serial 21); sonnet high (serial 22) |
 | review (light) | deepseek-v4.1-flash-free → muse-ember-1.1-free → hy4-flash-free → hydrogen → iceman | free-first |
 | review (mid) | deepseek-v4.1-flash-free → neon → sonnet → iceman | free-first |
 | review (strong) | neon → opus → carbon | neon/opus high |
 | research (mid) | hydrogen → deepseek-v4.1-flash → sonnet | hydrogen/deepseek per catalog |
 | research (strong) | neon → opus → carbon | opus high (serial 21) |
-| lookup | deepseek-v4.1-flash-free → hy4-flash-free → mimo-v2.6-flash-free → hydrogen → iceman | free-first |
-| understand (mid) | deepseek-v4.1-flash-free → hy4-flash-free → hydrogen → iceman | free-first |
+| lookup | iceman → mimo-v2.6-flash-free → hy4-flash-free → deepseek-v4.1-flash-free → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
+| understand (mid) | iceman → hy4-flash-free → deepseek-v4.1-flash-free → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
 
-This table is a readable view of `routing.order` plus the catalog effort cells on 2026-12-16. For the exact, current numbers, read `chains.json`.
+This table is `routing.order`, not the complete ranked result: with `routing.narrow_first` defaulting to every kind (serial 24), breadth ranks before `routing.order`, so a narrower fitting model not in a row can come ahead of its listed models (for example GPT-6.2 Sol before the breadth-24 models on plan, strong build and strong research, and on strong review Sol as another family then Sonnet before them). For the exact, current numbers, read `chains.json` and run `mesh route --job <kind>`.
 
 ## Effort rules (shipped)
 
@@ -107,7 +109,7 @@ Neon proposed a fuller routing scheme, designed from first principles (the sessi
 
 ## Sources
 
-- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 22, 2026-12-16).
+- Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 25, 2026-12-17).
 - Neon's 2026-12-15 research (design direction, trusted per the user's word): `neon-model-ratings.md`, `neon-final-table.md`, `neon-modes-routing.md`, `neon-review-policy.md`, `neon-structure-answer.md` (local working-note copies, not in the repo: `~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`).
 - Quota/cost measurements: [Cost research](cost-research/README.md), [compaction](cost-research/compaction.md), [roles and reviews](cost-research/roles-and-reviews.md), [task size in tokens](cost-research/tokens-2026-12.md).
 - Decision record for the hand-off and routing history: [Offloading work from Claude](claude-offload.md), [design notes](design.md).
