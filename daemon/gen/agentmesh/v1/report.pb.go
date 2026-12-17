@@ -2595,7 +2595,9 @@ type ChainModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Model string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	// Empty when it has quota; else why a spawn would skip it: "held until 17:40", "at the reserve (6% left)".
-	Standing      string `protobuf:"bytes,2,opt,name=standing,proto3" json:"standing,omitempty"`
+	Standing string `protobuf:"bytes,2,opt,name=standing,proto3" json:"standing,omitempty"`
+	// Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+	Speed         string `protobuf:"bytes,3,opt,name=speed,proto3" json:"speed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2640,6 +2642,13 @@ func (x *ChainModel) GetModel() string {
 func (x *ChainModel) GetStanding() string {
 	if x != nil {
 		return x.Standing
+	}
+	return ""
+}
+
+func (x *ChainModel) GetSpeed() string {
+	if x != nil {
+		return x.Speed
 	}
 	return ""
 }
@@ -3931,11 +3940,12 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x18\n" +
-	"\aprofile\x18\x05 \x01(\tR\aprofile\">\n" +
+	"\aprofile\x18\x05 \x01(\tR\aprofile\"T\n" +
 	"\n" +
 	"ChainModel\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x1a\n" +
-	"\bstanding\x18\x02 \x01(\tR\bstanding\"\xb6\x01\n" +
+	"\bstanding\x18\x02 \x01(\tR\bstanding\x12\x14\n" +
+	"\x05speed\x18\x03 \x01(\tR\x05speed\"\xb6\x01\n" +
 	"\x14ResolveModelResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x14\n" +

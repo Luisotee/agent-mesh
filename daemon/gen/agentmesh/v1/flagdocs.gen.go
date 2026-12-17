@@ -223,6 +223,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.BugIssue.auto_reported":                   "True when an agent filed it (its title starts with `[auto]`).",
 	"agentmesh.v1.BugIssue.closed_at":                       "When a closed issue was closed (RFC 3339), empty while it is open.",
 	"agentmesh.v1.BugIssue.state":                           "`open` or `closed`.",
+	"agentmesh.v1.ChainModel.speed":                         "Under urgent pace: the measured time to finish this kind of job (\"≈ 9 min a build task (23 tasks), 1.4× slower now\"), or \"no data: family order\". Empty under other paces.",
 	"agentmesh.v1.ChainModel.standing":                      "Empty when it has quota; else why a spawn would skip it: \"held until 17:40\", \"at the reserve (6% left)\".",
 	"agentmesh.v1.ChangedFile.status":                       "\"added\", \"modified\", \"deleted\", \"renamed\" or \"untracked\".",
 	"agentmesh.v1.ChangedFile.uncommitted":                  "Not committed yet (a tracked file edited, or an untracked one).",

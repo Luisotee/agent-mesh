@@ -769,6 +769,9 @@ func renderRoute(m proto.Message, w io.Writer) {
 		if c.Standing != "" {
 			line += "   (" + c.Standing + ")"
 		}
+		if c.Speed != "" {
+			line += "   [" + c.Speed + "]"
+		}
 		fmt.Fprintln(w, line)
 	}
 }

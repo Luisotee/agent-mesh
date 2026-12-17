@@ -17,6 +17,7 @@ public  final class ChainModel extends
   private ChainModel() {
     model_ = "";
     standing_ = "";
+    speed_ = "";
   }
   public static final int MODEL_FIELD_NUMBER = 1;
   private java.lang.String model_;
@@ -129,6 +130,73 @@ public  final class ChainModel extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     standing_ = value.toStringUtf8();
+
+  }
+
+  public static final int SPEED_FIELD_NUMBER = 3;
+  private java.lang.String speed_;
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @return The speed.
+   */
+  @java.lang.Override
+  public java.lang.String getSpeed() {
+    return speed_;
+  }
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @return The bytes for speed.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSpeedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(speed_);
+  }
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @param value The speed to set.
+   */
+  private void setSpeed(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    speed_ = value;
+  }
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   */
+  private void clearSpeed() {
+
+    speed_ = getDefaultInstance().getSpeed();
+  }
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @param value The bytes for speed to set.
+   */
+  private void setSpeedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    speed_ = value.toStringUtf8();
 
   }
 
@@ -347,6 +415,75 @@ public  final class ChainModel extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+     * </pre>
+     *
+     * <code>string speed = 3 [json_name = "speed"];</code>
+     * @return The speed.
+     */
+    @java.lang.Override
+    public java.lang.String getSpeed() {
+      return instance.getSpeed();
+    }
+    /**
+     * <pre>
+     * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+     * </pre>
+     *
+     * <code>string speed = 3 [json_name = "speed"];</code>
+     * @return The bytes for speed.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSpeedBytes() {
+      return instance.getSpeedBytes();
+    }
+    /**
+     * <pre>
+     * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+     * </pre>
+     *
+     * <code>string speed = 3 [json_name = "speed"];</code>
+     * @param value The speed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpeed(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSpeed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+     * </pre>
+     *
+     * <code>string speed = 3 [json_name = "speed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSpeed() {
+      copyOnWrite();
+      instance.clearSpeed();
+      return this;
+    }
+    /**
+     * <pre>
+     * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+     * </pre>
+     *
+     * <code>string speed = 3 [json_name = "speed"];</code>
+     * @param value The bytes for speed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpeedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSpeedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ChainModel)
   }
   @java.lang.Override
@@ -365,10 +502,11 @@ public  final class ChainModel extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "model_",
             "standing_",
+            "speed_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

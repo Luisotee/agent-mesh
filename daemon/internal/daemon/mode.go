@@ -289,7 +289,7 @@ var modeGuidance = map[string]string{
 var paceGuidance = map[string]string{
 	pacePatient: "cost-first: default picks take local and free models first on every job, wait for a free quota's reset instead of going paid within `pace.patient.max_wait` (a spawn lands on that wait and parks as LIMITED), and leave the other runs `pace.patient.free_share` of each free pool. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceNormal:  "no lean either way: default picks take the fitting models as they come, with no waiting and no free-pool share.",
-	paceUrgent:  "speed-first: default picks take fast cloud models (`pace.urgent.families`) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
+	paceUrgent:  "speed-first: default picks take the paid cloud model measured fastest to finish this kind of job (from past tasks; `pace.urgent.families` is the order where there is too little data) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
 }
 
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {

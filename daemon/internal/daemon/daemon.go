@@ -220,6 +220,8 @@ type Daemon struct {
 	shareCache    sync.Map      // free model + window -> shareReading: patient pace's spend, read at most once a minute (pace.go)
 	patientWait   sync.Map      // run id -> time.Time: a patient spawn was refused until then; the root is told once it is over (pace.go)
 
+	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
+
 	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)
 	outboxWake     chan struct{}  // a message to a paired host is queued or a host answered: replay now (outbox.go)
 	remoteSpawnsMu sync.Mutex     // guards remoteSpawns

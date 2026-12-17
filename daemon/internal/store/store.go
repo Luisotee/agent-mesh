@@ -372,6 +372,37 @@ func (r Reader) LastSeq() (int64, error) {
 	return seq.Int64, err
 }
 
+// SeqBefore is the number of the last event written before t, 0 when none was: events after it, by EventsAfter,
+// are the ones at or after t. The log is ordered by seq and time together, so it bisects on seq (a few indexed
+// reads) instead of scanning the unindexed time column.
+func (r Reader) SeqBefore(t time.Time) (int64, error) {
+	hi, err := r.LastSeq()
+	if err != nil || hi == 0 {
+		return 0, err
+	}
+	ns := nanos(t)
+	// Invariant: every event at or below lo is before t (lo 0: none), none at or above hi+1 is known to be.
+	lo := int64(0)
+	for lo < hi {
+		mid := lo + (hi-lo+1)/2
+		var at int64
+		err := r.q.QueryRowContext(r.ctx, `SELECT time FROM events WHERE seq >= ? ORDER BY seq LIMIT 1`, mid).Scan(&at)
+		if errors.Is(err, sql.ErrNoRows) {
+			hi = mid - 1
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		if at < ns {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo, nil
+}
+
 // EventsAfter returns up to limit events numbered after seq, oldest first, of one run when runID is set (and
 // the global ones, which have no run).
 func (r Reader) EventsAfter(seq int64, runID string, limit int) ([]*v1.Event, error) {
