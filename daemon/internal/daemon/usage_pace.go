@@ -88,8 +88,8 @@ func paceLean(used, elapsed float64) string {
 
 // paceLines are the root's brief lines on the pools running ahead of their window, from the cached meters only (a
 // brief makes no network call): where to move work away from. A pool well under its pace gets no line (the user,
-// 2026-12-09): "room for more" pushed roots onto a pool whose weekly limit then ran out sooner. The "use it now" line
-// is told only for a weekly or longer window: a five-hour window resets too often to be worth steering work by.
+// 2026-12-09): "room for more" pushed roots onto a pool whose weekly limit then ran out sooner. Both lines are told
+// only for a weekly or longer window: a five-hour window resets too often to be worth steering work by.
 func (d *Daemon) paceLines(ctx context.Context) []string {
 	now := d.now()
 	r := d.store.Read(ctx)
@@ -120,7 +120,9 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 				soon = append(soon, s)
 			}
 		}
-		if paceLean(used, elapsed) == "ahead" {
+		// Only a long window is steered by (the user, 2026-12-17): a five-hour one resets soon, so running ahead
+		// of its pace costs nothing lasting.
+		if long && paceLean(used, elapsed) == "ahead" {
 			out = append(out, fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ahead of its pace; %s", name, used, elapsed, ahead))
 		}
 	}
