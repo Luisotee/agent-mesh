@@ -926,9 +926,6 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	}
 	a.State, a.NeedsInput, a.StateDetail, a.SessionId, a.ExitCode = s.State, s.NeedsInput, s.Detail, s.SessionID, s.ExitCode
 	a.StateBeforeCompact = s.BeforeCompact
-	if err := d.noteTrialSession(tx, a, before.SessionID); err != nil { // a new conversation of an agent in a trial
-		return err
-	}
 	prevAtis := a.Atis
 	noteHookEvents(a, evs, tx.Now())
 	if !s.LastActivity.IsZero() {
@@ -1849,11 +1846,6 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		// The lean launch's MCP file (planLaunch writes it) may hold servers' secrets.
 		os.RemoveAll(d.paths.Agent(agent.Id))
 	}
-	// Its trial arms (`mesh trials`) are picked first: the launch carries them.
-	if err := d.pickTrials(d.store.Read(ctx), agent, ""); err != nil {
-		cleanup()
-		return nil, err
-	}
 	// The launch is planned before the agent is stored, so its conversation id is known before its first hook.
 	plan, browserMissing, err := d.planLaunch(ctx, ad, agent, token, "")
 	if err != nil {
@@ -1884,9 +1876,6 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return err
 		}
 		if err := tx.PutAgent(agent); err != nil {
-			return err
-		}
-		if err := d.logTrialAssignments(tx, agent); err != nil {
 			return err
 		}
 		if err := tx.PutToken(auth.Hash(token), store.TokenRecord{Class: ClassOf(role), SubjectID: agent.Id,
@@ -2003,6 +1992,21 @@ func (d *Daemon) inPlanMode(ctx context.Context, a *v1.Agent) bool {
 		a.Role == v1.AgentRole_AGENT_ROLE_WORKER && d.planModeFor(d.store.Read(ctx), a.Kind)
 }
 
+// claudeCacheEnv gives a Claude reviewer or asker (not a peer: its conversation comes back) the short prompt cache of
+// `claude.read_only_cache_ttl`. Workers, roots and peers keep Claude Code's own cache (1 h on a subscription). Where a
+// conversation compacts is Claude Code's own (its `auto` window and idle compaction): the mesh sets nothing for it.
+func (d *Daemon) claudeCacheEnv(r store.Reader, a *v1.Agent, env map[string]string) {
+	if a.Kind != claude.Kind || a.Plain || a.Peer ||
+		(a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER && a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER) {
+		return
+	}
+	if v, err := d.Setting(r, "claude.read_only_cache_ttl"); err == nil {
+		if ttl, _ := v.(string); ttl == "5m" || ttl == "1h" {
+			env["CLAUDE_CODE_PROMPT_CACHE_TTL"] = ttl
+		}
+	}
+}
+
 // planLaunch asks the adapter for an agent's command line: a fresh conversation, or (resume set) a reopen of
 // that one. The model, effort and deny list are the agent's.
 func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent, token, resume string) (*adapterv1.PlanLaunchResponse, bool, error) {
@@ -2017,11 +2021,10 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 			return nil, false, fmt.Errorf("binding %s to %s account %s: %w", a.Name, a.Kind, a.Account, err)
 		}
 	}
-	d.compactEnv(d.store.Read(ctx), a, env)
-	// A Go model's own window replaces the variables compactEnv set: claudeGoEnv deletes them and sets them from the
-	// model, capped at the agent's window.
+	d.claudeCacheEnv(d.store.Read(ctx), a, env)
+	// A Go model's own window is declared from the model (claudeGoEnv): Claude Code cannot know it.
 	if a.Kind == claude.Kind && goModel(a.Kind, a.Model) {
-		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a)); err != nil {
+		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), a.Model, env); err != nil {
 			return nil, false, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)
 		}
 	}
@@ -2080,7 +2083,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		if err := d.wakeLocal(ctx, a, a.Model); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
-		if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, a.Model, env, d.claudeWindowOf(d.store.Read(ctx), a), false); err != nil {
+		if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, a.Model, env, false); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
 		}
 	}
@@ -2088,8 +2091,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
-		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
-		CompactAt: d.openCodeCompactAt(d.store.Read(ctx), a, a.Model)}))
+		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a)}))
 	if err != nil {
 		return nil, false, err
 	}

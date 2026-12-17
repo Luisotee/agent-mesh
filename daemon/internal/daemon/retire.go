@@ -55,8 +55,6 @@ func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error
 	if err := tx.PutAgent(a); err != nil {
 		return false, err
 	}
-	id := a.Id
-	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "retire") }) // its size, for `mesh trials`
 	return true, nil
 }
 
@@ -79,8 +77,6 @@ func (d *Daemon) retireStoppedTx(tx *store.Tx, a *v1.Agent, reason string) error
 	if err := tx.PutAgent(a); err != nil {
 		return err
 	}
-	id := a.Id
-	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "retire") }) // its size, for `mesh trials`
 	return nil
 }
 

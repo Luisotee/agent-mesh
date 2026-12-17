@@ -1522,9 +1522,6 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				}
 				ask.Verdicts = append(kept, v)
 				out.Ask, out.Verdict = ask, v
-				if err := d.noteTrialVerdict(tx, member, v); err != nil { // the free-model trial's outcome (`mesh trials`)
-					return err
-				}
 				return tx.PutAsk(ask)
 			}
 		}

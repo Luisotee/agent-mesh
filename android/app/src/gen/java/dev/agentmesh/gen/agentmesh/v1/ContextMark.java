@@ -8,7 +8,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 /**
  * <pre>
  * A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
- * is the host setting that holds it.
+ * is the host setting that holds it, or the CLI's own (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) when the mesh follows it.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.ContextMark}
@@ -229,7 +229,7 @@ public  final class ContextMark extends
   /**
    * <pre>
    * A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
-   * is the host setting that holds it.
+   * is the host setting that holds it, or the CLI's own (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) when the mesh follows it.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.ContextMark}

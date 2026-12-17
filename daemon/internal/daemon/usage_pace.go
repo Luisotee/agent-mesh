@@ -476,7 +476,7 @@ func (d *Daemon) sizeLoop(ctx context.Context) {
 // window (a Claude seven-day window or an agy row labelled weekly is a weekly one).
 func readingGapOf(pool string) time.Duration {
 	pool = basePool(pool)
-	if pool == "claude:five_hour" || pool == goRollingPool || (kindOfPool(pool) == "agy" && !strings.Contains(strings.ToLower(pool), "week")) {
+	if pool == "claude:five_hour" || pool == goRollingPoolOf("") || (kindOfPool(pool) == "agy" && !strings.Contains(strings.ToLower(pool), "week")) {
 		return shortReadingGap
 	}
 	return weeklyReadingGap

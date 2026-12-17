@@ -2299,24 +2299,6 @@ service MeshService {
     };
   }
 
-  // The measurements the compaction study left open (docs/cost-research/compaction.md): each trial's arms, how many
-  // agents each has, and when it is due; with --entries every record, for docs/cost-research/scripts/compact_trials.py.
-  rpc GetTrials(GetTrialsRequest) returns (GetTrialsResponse) {
-    option (action) = {
-      actors: [
-        ACTOR_CLASS_ROOT,
-        ACTOR_CLASS_WORKER,
-        ACTOR_CLASS_ASKER,
-        ACTOR_CLASS_REVIEWER,
-        ACTOR_CLASS_RESEARCHER,
-        ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_READ_ONLY_DEVICE
-      ]
-      cli: "trials"
-      summary: "The compaction trials: arms, agents per arm, and when each is due"
-    };
-  }
-
   // Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
   rpc CheckModels(CheckModelsRequest) returns (CheckModelsResponse) {
     option (action) = {
@@ -3211,10 +3193,9 @@ message GetAgentProgressResponse {
   // What the agent is waiting on now, filled for every CLI (even where `supported` is false). Meaningful while it is idle.
   AgentWait wait = 5;
   // Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-  // its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-  // once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-  // before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-  // and any other CLI.
+  // it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+  // Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+  // set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
   repeated ContextMark marks = 6;
 }
 
@@ -3260,7 +3241,7 @@ message AgentWait {
 }
 
 // A point of the context meter where the daemon acts: `tokens` is where, `label` says what happens there in words, `setting`
-// is the host setting that holds it.
+// is the host setting that holds it, or the CLI's own (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) when the mesh follows it.
 message ContextMark {
   int64 tokens = 1;
   string label = 2;

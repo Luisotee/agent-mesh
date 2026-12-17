@@ -340,35 +340,6 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 			agents["title"] = map[string]any{"disabled": true}
 		}
 	}
-	if m.CompactAt > 0 {
-		// The daemon sets it for a Go model (`opencode.compact_at`) and for a free one in its trial (`mesh trials`).
-		if provider, id, ok := strings.Cut(model, "/"); ok && (provider == "opencode-go" || provider == "opencode") {
-			// Go's models are 1M; a free model's size is only what the listing says (none: no override, OpenCode's own).
-			ctxLimit, outLimit, listed := 1000000, 32000, false
-			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
-				if info, ok := listing[model]; ok {
-					if info.Limit.Context > 0 {
-						ctxLimit, listed = info.Limit.Context, true
-					}
-					if info.Limit.Output > 0 {
-						outLimit = info.Limit.Output
-					}
-				}
-			}
-			if provider != "opencode" || listed {
-				entryProvider := provider
-				if accountKey != "" && provider == "opencode-go" {
-					entryProvider = accountProviderAlias
-				}
-				if accountKey != "" && provider == "opencode" && zenFree {
-					entryProvider = zenAccountProviderAlias
-				}
-				cfg["providers"] = map[string]any{entryProvider: map[string]any{"models": map[string]any{
-					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
-				}}}
-			}
-		}
-	}
 	if local != nil {
 		addLocalProvider(cfg, model, local, true)
 	}

@@ -1997,9 +1997,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := d.mayLaunch(tx.Reader, "resuming "+created.Name, created.Id, capShared(ctx)...); err != nil {
 				return err
 			}
-			crossSpec := spec
-			crossSpec.crossRun = true // it comes back from another run
-			rv, err := d.reviveAs(tx, created, crossSpec)
+			rv, err := d.reviveAs(tx, created, spec)
 			if err != nil {
 				d.rt.guard.release(created.Id)
 				return err
@@ -2074,9 +2072,8 @@ type reviveSpec struct {
 	tier, model, effort string
 	why                 string
 	// compact is `--compact`: "" or "auto" (when it pays), "yes" or "no"; focus overrides what it keeps. taskText
-	// is the task the resume is for, which the default focus names; crossRun says it comes back from another run.
+	// is the task the resume is for, which the default focus names.
 	compact, focus, taskText string
-	crossRun                 bool
 	// capShared are the agents the launch shares its place in the host's cap with (a review round's members).
 	capShared []string
 }
@@ -2240,9 +2237,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	if err != nil {
 		return nil, err
 	}
-	id := a.Id
-	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "resume") }) // its size, for `mesh trials`
-	return rv, d.requestResumeCompaction(tx, a, spec)                                // a resume re-reads the conversation: compact it first when it pays
+	return rv, d.requestResumeCompaction(tx, a, spec) // a resume re-reads the conversation: compact it first when it pays
 }
 
 // ── carrying a reopen out ──

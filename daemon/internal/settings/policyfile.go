@@ -40,11 +40,20 @@ var policyUnused = map[string]string{
 	"side_panes":    "not used by the daemon (it has no herdr panes)",
 	"watch.timeout": "not used by the daemon (it has no watch)",
 	"models":        "not used by the daemon (it has no herdr panes or background views; models are `tiers.<kind>.<tier>.*`)",
-	// Retired 2026-12-08 by the compaction study (docs/cost-research/compaction.md).
-	"compact.claude":        "retired: a warm resume is no longer compacted (`compact.claude_cold` is the resume threshold)",
-	"compact.approve":       "retired: an approve onto the same model is no longer compacted (`compact.approve_switch` remains)",
-	"compact.followup":      "retired: a follow-up round is no longer compacted (Claude's own auto-compaction, `compact.claude_window`, caps it)",
-	"compact.followup_cold": "retired: a follow-up round is no longer compacted (Claude's own auto-compaction, `compact.claude_window`, caps it)",
+	// Retired: compaction follows each CLI's own point (Claude Code's auto window and idle compaction, OpenCode's,
+	// agy's, Codex's), and the mesh compacts a cold Claude conversation at Claude's own idle-compaction size.
+	"compact.claude":              "retired: compaction follows Claude Code's own point",
+	"compact.approve":             "retired: compaction follows Claude Code's own point",
+	"compact.followup":            "retired: compaction follows Claude Code's own point",
+	"compact.followup_cold":       "retired: compaction follows Claude Code's own point",
+	"compact.claude_cold":         "retired: a cold Claude conversation is compacted at Claude Code's own idle-compaction size",
+	"compact.claude_window":       "retired: Claude Code auto-compacts at its own `auto` window",
+	"compact.claude_window_trial": "retired: the compaction trials are over",
+	"compact.claude_idle_trial":   "retired: the compaction trials are over",
+	"compact.agy":                 "retired: agy, Codex and Cursor compact themselves at their own point",
+	"compact.approve_switch":      "retired: an approve onto another model compacts at Claude Code's own idle-compaction size",
+	"opencode.compact_at":         "retired: OpenCode compacts at its own point",
+	"opencode.free_compact_trial": "retired: the compaction trials are over",
 }
 
 // copilotModelKey is the old leaf that stood in for every built-in Copilot model: an import writes it onto each

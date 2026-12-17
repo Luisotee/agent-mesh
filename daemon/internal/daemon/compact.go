@@ -18,16 +18,15 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// Compaction (docs/design.md §12, docs/cost-research/compaction.md): a conversation a cold resume, an approve onto
-// another model or a compacting reset would re-read in full is compacted first when it pays. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
+// Compaction (docs/design.md §12): a conversation a cold resume or an approve onto another model would re-read in
+// full is compacted first where its CLI would compact it itself (requestResumeCompaction), and a root's compacting
+// reset compacts it on request. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
 // it measures the conversation then and decides. A stopped conversation is compacted headless, before its reopen;
 // a live Claude one by typing `/compact <focus>` at its quiet prompt, which the CLI's own hooks confirm
 // (PreCompact, then SessionStart of source compact). It is never a failure: whatever goes wrong, the agent goes
@@ -144,24 +143,21 @@ func resumeFocus(a *v1.Agent, task string) string {
 
 // ── requests ──
 
-// requestResumeCompaction asks for the compaction a resume does before it reopens a stopped conversation, when it
-// pays (docs/cost-research/compaction.md): a Claude conversation whose prompt cache expired (its first turn writes it
-// all again anyway) above `compact.claude_cold`, twice as much for a read-only task but not a peer asker's; a warm one
-// never (it reads warm, and Claude's own auto-compaction caps it); an agy conversation above `compact.agy`, or one of
-// unreadable size only when it comes back from another run and the task isn't read-only. A switch never compacts.
-// mode is "auto" (or empty), "yes" or "no". The caller stores the agent.
+// requestResumeCompaction asks for the compaction a resume does before it reopens a stopped conversation. Where a
+// conversation compacts is its CLI's own, and a resume compacts only what that CLI would have compacted while it was
+// stopped: a Claude conversation whose prompt cache is cold (expired, or the reopen moves it to another model, a cache
+// being per model) at Claude Code's own idle-compaction size (claudeIdleCompactAt), as Claude does to an idle session
+// it still runs (meshd stops an idle agent, so Claude's own never gets the chance). A warm Claude conversation, and an
+// agy, Codex, Cursor or OpenCode one, compacts itself on its next turn when it needs to. mode is "auto" (or empty),
+// "yes" (whatever the size, any CLI that can) or "no". A switch never compacts. The caller stores the agent.
 func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveSpec) error {
 	mode := spec.compact
 	if mode == "" {
 		mode = "auto"
 	}
 	if mode == "no" || a.Plain || (!d.rt.adapters.HasCapability(a.Kind, capCompactLive) && !d.rt.adapters.HasCapability(a.Kind, capCompactHeadless)) {
-		return nil // a plain agent's conversation is the user's to compact; OpenCode compacts itself
+		return nil // a plain agent's conversation is the user's to compact
 	}
-	if a.Kind == opencode.Kind && mode == "auto" {
-		return nil // OpenCode compacts itself near the top of its window; the mesh turn would only duplicate it
-	}
-	readOnly := adapter.ReadOnly(a.Role) || isReadOnlyTask(spec.taskText)
 	pc := &v1.PendingCompaction{Id: ids.New("c", 10), Why: "resume", Focus: spec.focus, RequestedAt: tsOf(tx.Now())}
 	if pc.Focus == "" {
 		pc.Focus = resumeFocus(a, spec.taskText)
@@ -171,53 +167,58 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 		a.PendingCompaction = pc
 		return nil
 	}
-	scale := 1
-	if readOnly && !a.Peer {
-		scale = 2
+	if !d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
+		return nil // the CLI compacts itself at its own point
 	}
-	if d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
-		cold, err := d.settingInt(tx.Reader, "compact.claude_cold")
-		if err != nil {
-			return err
-		}
-		pc.ColdAt = int64(cold * scale) // WarmAt 0: a warm conversation is not compacted
-	} else {
-		warm, err := d.settingInt(tx.Reader, "compact.agy")
-		if err != nil {
-			return err
-		}
-		pc.WarmAt = int64(warm * scale)
-		// Only agy's size is unreadable here: a Codex/Cursor/OpenCode conversation the mesh cannot measure stays
-		// unmeasured and is not compacted blindly on every cross-run resume.
-		pc.Unmeasured = a.Kind == agy.Kind && spec.crossRun && !readOnly
-	}
-	if pc.WarmAt == 0 && pc.ColdAt == 0 && !pc.Unmeasured {
+	at := d.claudeIdleCompactAt(a)
+	if at <= 0 {
 		return nil
+	}
+	pc.ColdAt = at // WarmAt 0: a warm conversation is Claude's own to compact
+	if m := a.GetPendingReopen().GetModel(); m != "" && m != a.Model {
+		pc.WarmAt = at // another model reads it cold
 	}
 	a.PendingCompaction = pc
 	return nil
 }
 
 // requestApproveCompaction asks for the compaction `approve` does before the reopen that moves a planner to another
-// execution model, over `compact.approve_switch` (the new model writes the whole context anyway, a prompt cache being
-// per model). An approve that keeps the model compacts nothing: the reopen reads warm, and Claude's own
-// auto-compaction caps the conversation. Claude only. noPlan is an approval of a planner that had sent none, so the
-// focus names no plan file. The caller stores the agent.
+// execution model: the new model reads the conversation cold (a prompt cache is per model), so it is compacted at
+// Claude Code's own idle-compaction size, as a cold resume is. An approve that keeps the model compacts nothing: the
+// reopen reads warm, and Claude's own auto-compaction caps the conversation. Claude only. noPlan is an approval of a
+// planner that had sent none, so the focus names no plan file. The caller stores the agent.
 func (d *Daemon) requestApproveCompaction(tx *store.Tx, a *v1.Agent, model string, noPlan bool) error {
 	if !d.rt.adapters.HasCapability(a.Kind, capCompactLive) || model == a.Model {
 		return nil
 	}
-	at, err := d.settingInt(tx.Reader, "compact.approve_switch")
-	if err != nil || at <= 0 {
-		return err
+	at := d.claudeIdleCompactAt(a)
+	if at <= 0 {
+		return nil
 	}
 	focus := approveSkippedFocusText
 	if !noPlan {
 		focus = fmt.Sprintf(approveFocusText, filepath.Join(d.paths.RunDir(a.RunId), "plans", a.Name+".md"))
 	}
 	a.PendingCompaction = &v1.PendingCompaction{Id: ids.New("c", 10), Why: "approve", Focus: focus,
-		RequestedAt: tsOf(tx.Now()), WarmAt: int64(at), ColdAt: int64(at)}
+		RequestedAt: tsOf(tx.Now()), WarmAt: at, ColdAt: at}
 	return nil
+}
+
+// claudeIdleCompactAt is Claude Code's own idle-compaction size for a Claude agent's conversation, read from the
+// config its launches use: its account's, under the `--agent-env` extras, which win last as in agentEnv; 0 when its
+// settings turn idle compaction off.
+func (d *Daemon) claudeIdleCompactAt(a *v1.Agent) int64 {
+	env := map[string]string{}
+	for _, k := range inheritedEnv {
+		if v, ok := os.LookupEnv(k); ok {
+			env[k] = v
+		}
+	}
+	d.applyAccountEnv(a, env)
+	for k, v := range d.rt.cfg.Env {
+		env[k] = v
+	}
+	return claude.IdleCompactAt(env)
 }
 
 // wants reports whether a conversation of this size is worth compacting now.
@@ -226,7 +227,7 @@ func wants(pc *v1.PendingCompaction, u *v1.ContextUsage) bool {
 		return true
 	}
 	if !u.GetMeasured() {
-		return pc.Unmeasured
+		return pc.Unmeasured // older requests only: none sets it now
 	}
 	at := pc.WarmAt
 	if u.Cold && pc.ColdAt > 0 {
@@ -523,7 +524,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	withholdProviderEnv(env, a.Kind, model, d.rt.cfg.Env) // as agentEnv does
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
-		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env, 0); err != nil {
+		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
 		}
 	}
@@ -534,7 +535,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		}
 	}
 	// A local model's engine, as a launch picks it (OpenCode's adapter turns it into the turn's only inline config).
-	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, env, 0, true); err != nil {
+	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, env, true); err != nil {
 		return false, d.endCompaction(ctx, a, pc, "its local engine: "+err.Error(), usage.Tokens, 0)
 	}
 	lean, err := d.leanLaunch(ctx, a, env)

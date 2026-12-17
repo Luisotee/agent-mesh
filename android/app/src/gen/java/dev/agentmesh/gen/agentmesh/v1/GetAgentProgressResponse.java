@@ -343,10 +343,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -358,10 +357,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -373,10 +371,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -388,10 +385,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -403,10 +399,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -426,10 +421,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -443,10 +437,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -459,10 +452,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -476,10 +468,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -493,10 +484,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -507,10 +497,9 @@ public  final class GetAgentProgressResponse extends
   /**
    * <pre>
    * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-   * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-   * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-   * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-   * and any other CLI.
+   * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+   * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+   * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -961,10 +950,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -977,10 +965,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -991,10 +978,9 @@ public  final class GetAgentProgressResponse extends
     }/**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1006,10 +992,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1023,10 +1008,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1041,10 +1025,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1057,10 +1040,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1074,10 +1056,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1091,10 +1072,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1109,10 +1089,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1126,10 +1105,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>
@@ -1142,10 +1120,9 @@ public  final class GetAgentProgressResponse extends
     /**
      * <pre>
      * Where the daemon itself acts on the conversation's size for this agent, lowest first: the thresholds that apply to
-     * its role (a lead's reset point, a planner's compaction when approved onto another model, the compaction a resume does
-     * once the cache expired: `compact.claude_cold`, or `compact.agy` for agy), those below the window only. Policy, so known
-     * before the conversation has a record: set for a Claude or agy agent whether or not `supported`; empty for a plain agent
-     * and any other CLI.
+     * it (a lead's reset point, and for Claude the compaction a cold resume or an approve onto another model does at Claude
+     * Code's own idle-compaction size), those below the window only. Policy, so known before the conversation has a record:
+     * set whether or not `supported`; empty for a plain agent and a CLI that compacts only itself.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.ContextMark marks = 6 [json_name = "marks"];</code>

@@ -1392,11 +1392,6 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	mu := d.agentLock(agent.Id)
 	mu.Lock()
 	defer mu.Unlock()
-	// Its trial arms (`mesh trials`) are picked first: the launch carries them.
-	if err := d.pickTrials(d.store.Read(ctx), agent, session); err != nil {
-		os.RemoveAll(d.paths.Agent(agent.Id))
-		return nil, false, err
-	}
 	plan, _, err := d.planLaunch(ctx, ad, agent, token, session)
 	if err != nil {
 		d.forgetBrowserBaselines(ctx, agent.Id) // a launch abandoned before it held the browser records no tabs
@@ -1437,9 +1432,6 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		if err := tx.PutAgent(agent); err != nil {
 			return err
 		}
-		if err := d.logTrialAssignments(tx, agent); err != nil {
-			return err
-		}
 		if err := tx.PutToken(auth.Hash(token), store.TokenRecord{Class: ClassOf(agent.Role), SubjectID: agent.Id, Name: agent.Name, RunID: agent.RunId}); err != nil {
 			return err
 		}
@@ -1459,7 +1451,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		if resumed {
 			// Its conversation comes back through the reopen path: it is compacted headlessly first (it has no terminal
 			// yet), then launched with --resume, so a long conversation does not come back whole.
-			_, err := d.reviveAs(tx, agent, reviveSpec{task: true, why: "resumed", taskText: task, crossRun: true})
+			_, err := d.reviveAs(tx, agent, reviveSpec{task: true, why: "resumed", taskText: task})
 			if err != nil {
 				return err
 			}
