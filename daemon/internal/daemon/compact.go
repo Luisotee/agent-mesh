@@ -205,10 +205,17 @@ func (d *Daemon) requestApproveCompaction(tx *store.Tx, a *v1.Agent, model strin
 }
 
 // claudeIdleCompactAt is Claude Code's own idle-compaction size for a Claude agent's conversation, read from the
-// config its launches use (its account's, else the user's); 0 when its settings turn idle compaction off.
+// config its launches use: its account's, under the `--agent-env` extras, which win last as in agentEnv; 0 when its
+// settings turn idle compaction off.
 func (d *Daemon) claudeIdleCompactAt(a *v1.Agent) int64 {
-	env := d.cliBaseEnv()
-	for k, v := range d.accountEnvFor(a.Kind, a.Account) {
+	env := map[string]string{}
+	for _, k := range inheritedEnv {
+		if v, ok := os.LookupEnv(k); ok {
+			env[k] = v
+		}
+	}
+	d.applyAccountEnv(a, env)
+	for k, v := range d.rt.cfg.Env {
 		env[k] = v
 	}
 	return claude.IdleCompactAt(env)
