@@ -36,6 +36,7 @@ import dev.agentmesh.android.derive.WorkerRow
 import dev.agentmesh.android.derive.anyWorking
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.isActive
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -97,7 +98,7 @@ fun TreeStrip(
                 Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id], busy), size = 14.dp, workers = busy)
                     Column {
-                        Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(shortName(a), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // What the agent is for, as its row in the sidebar and the overview show it.
                         if (a.about.isNotEmpty()) Text(a.about, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

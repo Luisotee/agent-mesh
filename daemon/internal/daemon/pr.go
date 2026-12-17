@@ -113,13 +113,14 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	var number int32
 	var slug string
 	bare := false
-	if n, err := strconv.Atoi(trim); err == nil && n > 0 && strconv.Itoa(n) == trim {
+	if n, err := strconv.ParseInt(trim, 10, 32); err == nil && n > 0 && strconv.FormatInt(n, 10) == trim {
 		bare = true
 		number = int32(n)
 	} else if m := prRepoRE.FindStringSubmatch(trim); m != nil {
 		slug = m[1]
-		n, _ := strconv.Atoi(m[2])
-		number = int32(n)
+		if n, err := strconv.ParseInt(m[2], 10, 32); err == nil { // out of int32 range: stays 0, an unknown number
+			number = int32(n)
+		}
 	}
 	known := bare || number > 0
 
