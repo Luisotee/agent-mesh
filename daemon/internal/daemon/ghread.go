@@ -2,8 +2,8 @@ package daemon
 
 // Reading pull request state from GitHub without spending GraphQL budget when it is out (ghread.go): every
 // `gh pr view|list` is GraphQL, so when GitHub's GraphQL limit is spent the same read is made through `gh api`'s
-// REST endpoints, returned in the JSON shape `gh --json` gives. When REST is out too, the error says when the
-// later of the two budgets resets.
+// REST endpoints, returned in the JSON shape `gh --json` gives. A secondary limit is not worked around: the gate
+// (ghgate.go) pauses every `gh` call of the daemon.
 
 import (
 	"context"
@@ -16,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"connectrpc.com/connect"
 )
 
 // ghErrorText is what gh said: its stderr when it was an exit error, as resolvePR reports it.
@@ -34,13 +32,9 @@ func ghErrorText(err error) string {
 	return err.Error()
 }
 
-// ghRateLimited reports whether gh's error is GitHub's rate limit (GraphQL on `gh pr`, REST on `gh api`).
-func ghRateLimited(err error) bool {
-	return strings.Contains(strings.ToLower(ghErrorText(err)), "rate limit")
-}
-
-// ghPRJSON runs a `gh pr view|list` read (gqlArgs); when gh's error is a rate limit (those commands only use
-// GraphQL), it runs rest instead, which reads the same data with `gh api` and returns JSON in gh --json's shape.
+// ghPRJSON runs a `gh pr view|list` read (gqlArgs); when only GraphQL's hourly budget is spent (the gate says so,
+// ghgate.go), it runs rest instead, which reads the same data with `gh api` and returns JSON in gh --json's shape. A
+// secondary limit pauses every `gh` call, REST included, and is returned as it is: a second read would only add to it.
 func (d *Daemon) ghPRJSON(ctx context.Context, dir string, gqlArgs []string, rest func(context.Context) ([]byte, error)) ([]byte, error) {
 	return d.ghPRJSONWithin(ctx, 15*time.Second, dir, gqlArgs, rest)
 }
@@ -52,47 +46,12 @@ func (d *Daemon) ghPRJSONWithin(ctx context.Context, limit time.Duration, dir st
 	if err == nil {
 		return out, nil
 	}
-	if !ghRateLimited(err) {
+	if !ghGraphQLSpent(err) {
 		return nil, err
 	}
 	restCtx, cancel := context.WithTimeout(ctx, limit)
-	out, rerr := rest(restCtx)
-	cancel()
-	if rerr == nil {
-		return out, nil
-	}
-	if !ghRateLimited(rerr) {
-		return nil, rerr
-	}
-	return nil, d.ghBudgetError(ctx, limit, dir)
-}
-
-// ghBudgetError says GitHub's GraphQL and REST budgets are both spent, with the later reset time when the free
-// `gh api rate_limit` tells it.
-func (d *Daemon) ghBudgetError(ctx context.Context, limit time.Duration, dir string) error {
-	out, err := d.runGHWithin(ctx, limit, dir, "api", "rate_limit")
-	var reset int64
-	if err == nil {
-		var rl struct {
-			Resources map[string]struct {
-				Remaining int64 `json:"remaining"`
-				Reset     int64 `json:"reset"`
-			} `json:"resources"`
-		}
-		if json.Unmarshal(out, &rl) == nil {
-			for _, k := range []string{"core", "graphql"} {
-				r := rl.Resources[k]
-				if r.Remaining <= 0 && r.Reset > reset {
-					reset = r.Reset
-				}
-			}
-		}
-	}
-	if reset > 0 {
-		when := time.Unix(reset, 0).Format("15:04 -07")
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("GitHub's API budget is spent (GraphQL and REST); it resets at %s", when))
-	}
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New("GitHub's API budget is spent (GraphQL and REST)"))
+	defer cancel()
+	return rest(restCtx)
 }
 
 // ghFields is the set of names in a gh --json argument.

@@ -396,6 +396,9 @@ func (d *Daemon) watchAgentPRs(ctx context.Context, a *v1.Agent, mode string) {
 		// Its own PRs only: one a `done` merely names (a dependency, a sibling's) is no one's to fix here. The head branch
 		// recorded is only a first cut: watchPR also wants the head in one of the worker repo's remotes (ownHead).
 		if p.State == "open" && (p.Source == "branch" || p.HeadRef == a.Branch) && prRepoRE.MatchString(p.Url) {
+			if !d.prs.gate.allowRead() {
+				return // paced (ghgate.go): the rest wait for the next pass
+			}
 			d.watchPR(ctx, a, p, mode)
 		}
 	}
