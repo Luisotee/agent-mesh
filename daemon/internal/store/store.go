@@ -672,6 +672,13 @@ func (t *Tx) ClearAskedUser(leadID string) error {
 	return err
 }
 
+// ClearWaiting closes what an agent put to a recipient before now, without an answer: a plan handed over to an
+// executor stops waiting on its recipient there.
+func (t *Tx) ClearWaiting(fromID, toID string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM waiting WHERE from_id = ? AND to_id = ?`, fromID, toID)
+	return err
+}
+
 // Waiting returns the plans and questions sent to an agent that no answer to their author has followed, oldest
 // first.
 func (r Reader) Waiting(toID string) ([]*v1.Message, error) {

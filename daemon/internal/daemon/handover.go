@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -135,6 +136,10 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			return err
 		}
 		if err := tx.PutAgent(e); err != nil {
+			return err
+		}
+		// The plan is handed over: it stops waiting on its recipient, as an approved one is closed by its answer.
+		if err := tx.ClearWaiting(p.Id, rep.ToId); err != nil {
 			return err
 		}
 		if !already {
@@ -343,11 +348,35 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // when none is named.
 func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest) (*v1.Agent, error) {
 	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, orDefault(pred.About, req.About)
+	req.Title = successorTitle(pred, req.Title)
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, err
 	}
 	return res.Msg.Agent, nil
+}
+
+// successorTitle is the card title a successor takes: the request's, else its predecessor's, else the words of the
+// predecessor's name without its repo prefix ("agent-mesh-quiet-alerts" in agent-mesh is "Quiet alerts").
+func successorTitle(pred *v1.Agent, title string) string {
+	if title != "" {
+		return title
+	}
+	if pred.Title != "" {
+		return pred.Title
+	}
+	rest := pred.Name
+	if repo := filepath.Base(pred.Repo); repo != "" && repo != "." && len(rest) > len(repo)+1 &&
+		strings.HasPrefix(strings.ToLower(rest), strings.ToLower(repo)+"-") {
+		rest = rest[len(repo)+1:]
+	}
+	words := strings.Join(strings.FieldsFunc(rest, func(r rune) bool { return r == '-' || r == '_' }), " ")
+	if words == "" {
+		return pred.Name
+	}
+	r := []rune(words)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
 }
 
 // takeoverTask is a successor's first task: how it takes over (intro), what the predecessor was for, its plan and
