@@ -1681,12 +1681,6 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err := canResumeAs(r0, actor, a0, targetRunID, followUp); err != nil {
 		return nil, err
 	}
-	if targetRunID == a0.RunId {
-		// The user resuming an agent of a closed run opens the run again (`closeIdleRunsPass`).
-		if err := d.reopenRunForUser(ctx, actor, a0); err != nil {
-			return nil, err
-		}
-	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}
@@ -1744,6 +1738,13 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if a0.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a0.Name)
+	}
+	// Every check above has passed: the user resuming an agent of a closed run opens the run again (`closeIdleRunsPass`).
+	if targetRunID == a0.RunId {
+		if err := d.reopenRunForUser(ctx, actor, a0); err != nil {
+			return nil, err
+		}
+		r1 = d.store.Read(ctx)
 	}
 	run, err := r1.GetRun(targetRunID)
 	if errors.Is(err, store.ErrNotFound) {

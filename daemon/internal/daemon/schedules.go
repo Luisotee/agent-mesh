@@ -694,6 +694,9 @@ func (d *Daemon) scheduleEventKind(r store.Reader, ev *v1.Event) (v1.ScheduleEve
 		}
 		return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", ""
 	case *v1.Event_RunStopped:
+		if _, idle := d.idleClosed.Load(ev.RunId); idle {
+			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", "" // closed for being forgotten, not finished
+		}
 		repo := ""
 		if run, err := r.GetRun(ev.RunId); err == nil {
 			if a, err := runLead(r, run.Id); err == nil && a != nil {
