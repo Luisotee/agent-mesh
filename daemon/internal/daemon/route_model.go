@@ -385,7 +385,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
 	now := d.now()
 	effortJob := catalogKindJobs[kind]
-	if effortJob == "ask" {
+	if settings.IsJudgeKind(job) {
+		effortJob = job // a judge's `models.efforts` job is its own kind, as `mesh ask` reads it
+	} else if effortJob == "ask" {
 		effortJob = roleEffortJob("asker")
 	}
 	held := func(c routing.Candidate) string {

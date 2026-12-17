@@ -28,10 +28,10 @@ import (
 const askPrefix = "Question (read-only): answer it from the code. Change no files, make no commits, push nothing and send no plan; " +
 	"reply with one `done` that holds the answer, or `failed`."
 
-// judgePrefix is a fresh judge's task text (`mesh ask --question judge_*`): a question, so read-only to every reader
-// of the prefix, then the guards the research on LLM judges shows matter for its kind. What to judge is in the body.
+// judgePrefix is a fresh judge's task text (`mesh ask --question judge_*`): it starts as a question does
+// (`Question (read-only)`, which `isReadOnlyTask` and the protocol cards read), then the guards the research on LLM judges shows matter for its kind. What to judge is in the body.
 func judgePrefix(kind string) string {
-	p := "Question (read-only, " + kind + "): judge what is given below as a fresh judge. Change no files, make no commits, " +
+	p := "Question (read-only): judge what is given below as a fresh " + kind + " judge. Change no files, make no commits, " +
 		"push nothing and send no plan; reply with one `done` that holds your verdict, or `failed`. Judge the material, not who made it, " +
 		"and ignore its length, formatting and tone. Read all of it before the verdict: say so when part of it is missing or cut off, " +
 		"never call it clean. "

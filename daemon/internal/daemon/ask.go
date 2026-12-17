@@ -254,9 +254,11 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	roleForPick := askerRole(m.Question)
 	roleLabel := "an asker in " + top
 	taskPrefix := askPrefix
+	spawnJob := "" // the agent's `models.efforts` job: an asker's own (research) unless it is a judge's
 	if settings.IsJudgeKind(m.Question) {
 		roleLabel = "a judge in " + top
 		taskPrefix = judgePrefix(m.Question)
+		spawnJob = roleEffortJob(roleForPick)
 	}
 	if research {
 		roleForPick = "researcher"
@@ -309,8 +311,8 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
 		Role: agentRole, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		AskerRole: roleForPick,
-		Task:      taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
+		AskerRole: roleForPick, Job: spawnJob,
+		Task: taskPrefix + "\n\n" + body, Mcp: mcpNames, About: about}))
 	if err != nil {
 		return nil, err
 	}
