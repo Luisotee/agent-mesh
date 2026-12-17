@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -303,7 +302,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if m.Released {
 		if fromHost {
 			repo, branch, repoProg = strings.TrimSpace(m.Repo), strings.TrimSpace(m.Branch), strings.TrimSpace(m.RepoProgram)
-			if repo == "" || branch == "" || repoProg == "" || path.IsAbs(repoProg) || path.Clean(repoProg) != repoProg || strings.HasPrefix(repoProg, "../") {
+			if !validReleasedFields(repo, branch, repoProg) {
 				return nil, invalid("a released request names its repo, branch and the program's path inside the repo")
 			}
 		} else {

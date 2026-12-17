@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
@@ -74,6 +76,14 @@ func releasedCheck(ctx context.Context, c releasedCheckout, repo, branch string)
 			return fmt.Errorf("%s marks tracked files skip-worktree or assume-unchanged (%s): their changes would not show", c.top, strings.TrimSpace(l[1:]))
 		}
 	}
+	// A clean filter of the repo's own config (with an untracked .gitattributes) could show an edited file as its
+	// committed content; the user's global and system filters (git-lfs) are theirs.
+	filters, _ := gitRO(ctx, c.top, "config", "--show-scope", "--get-regexp", `^filter\.`)
+	for _, l := range strings.Split(filters, "\n") {
+		if scope, kv, _ := strings.Cut(l, "\t"); scope == "local" || scope == "worktree" {
+			return fmt.Errorf("%s's own git config sets a filter (%s): it could hide a change from git status", c.top, strings.Fields(kv)[0])
+		}
+	}
 	changed, err := gitRO(ctx, c.top, "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=no")
 	if err != nil {
 		return err
@@ -128,6 +138,21 @@ var scpRepoRE = regexp.MustCompile(`^[\w.-]+@([\w.-]+):([\w./-]+)$`)
 // httpsRepoURL is a remote URL as the https URL `git ls-remote` reads it from: an https URL as it is (with no user
 // part), and `git@host:owner/repo` or `ssh://git@host/owner/repo` as `https://host/owner/repo`. meshd reads the
 // remote over https, with the user's own git credentials for a private repo.
+// validReleasedFields checks the released-code fields an owned host forwards: the repo as httpsRepoURL gives it, a
+// branch name git accepts, and a clean path inside the repo; no control characters in any.
+func validReleasedFields(repo, branch, prog string) bool {
+	if u, err := httpsRepoURL(repo); err != nil || u != repo {
+		return false
+	}
+	if branch == "" || strings.HasPrefix(branch, "-") || strings.Contains(branch, "..") || strings.ContainsAny(branch, " ~^:?*[\\") {
+		return false
+	}
+	if prog == "" || path.IsAbs(prog) || path.Clean(prog) != prog || prog == ".." || strings.HasPrefix(prog, "../") {
+		return false
+	}
+	return !strings.ContainsFunc(repo+branch+prog, unicode.IsControl)
+}
+
 func httpsRepoURL(u string) (string, error) {
 	u = strings.TrimSpace(u)
 	switch {
@@ -172,6 +197,11 @@ func remoteBranchTip(ctx context.Context, repo, branch string) (string, error) {
 func lsRemote(ctx context.Context, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, releasedLsRemoteTimeout)
 	defer cancel()
+	for _, a := range args[:len(args)-1] {
+		if strings.HasPrefix(a, "-") && a != "--symref" {
+			return "", fmt.Errorf("%q is not a repository URL", a)
+		}
+	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"ls-remote"}, args...)...)
 	cmd.Dir = "/"
 	cmd.Env = append(gitROEnv(), "GIT_TERMINAL_PROMPT=0")
