@@ -951,7 +951,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.RouteModelRequest.mode":                   "The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).",
 	"agentmesh.v1.RouteModelRequest.question":               "For the asker and understand jobs: \"lookup\" or \"understand\" (the job decides when empty).",
 	"agentmesh.v1.RouteModelRequest.repo":                   "The repository (a path, or a bare name of a folder of the repos.dir setting): its mode and its free-model policy apply. Empty uses the caller's run's repo, then the host's mode.",
-	"agentmesh.v1.RouteModelRequest.size":                   "For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or `<kind>:<model>` from `--author`): the author's model family goes last in a slot.",
+	"agentmesh.v1.RouteModelRequest.size":                   "For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at least as strong for review (capped at the job's band) is available.",
 	"agentmesh.v1.RouteModelRequest.tier":                   "The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.",
 	"agentmesh.v1.RouteModelResponse.basis":                 "What the pick is: \"role\" (roles.<role>), \"review\" (review.reviewers.<size>), \"tier\" (tiers.<kind>.<tier>) or \"named\" (the caller named it).",
 	"agentmesh.v1.RouteModelResponse.chain":                 "The chain behind the pick, first choice first, with each model's standing.",

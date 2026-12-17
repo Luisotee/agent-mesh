@@ -416,7 +416,8 @@ message RouteModelRequest {
   // The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
   string mode = 8;
   // For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
-  // `<kind>:<model>` from `--author`): the author's model family goes last in a slot.
+  // `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at
+  // least as strong for review (capped at the job's band) is available.
   string size = 9;
   string author = 10;
 }
