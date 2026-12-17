@@ -102,7 +102,7 @@ const withoutMeshRemote = (line) => {
     if (meshSSH.test(bare)) out += seg.includes("$(") || seg.includes("`") ? seg : " ; "
     else if (meshWithHost.test(seg)) {
       // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
-      out += " ;" + seg.replace(meshWithHost, "").replace(sshLocalCommand, " ; ") + "; "
+      out += " ;" + seg.replace(meshWithHost, "") + "; "
     }
     else out += seg
   }
@@ -126,7 +126,8 @@ const withoutMeshRemote = (line) => {
   return out
 }
 const stopsDaemon = (raw) => {
-  const command = withoutMeshRemote(raw)
+  // an ssh option's command (ProxyCommand…) runs on this machine wherever the ssh stands: read as a command of its own
+  const command = withoutMeshRemote(raw).replace(sshLocalCommand, " ; ")
   return (
     daemonStop.test(command) ||
     winDaemonStop.test(command) ||

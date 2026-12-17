@@ -157,7 +157,8 @@ func pipedKill(line string) bool {
 // that the local shell runs (`"$(…)"`, a backquote) is still read, as is everything after it on the line. The program
 // of `mesh with-host` runs here, so it is read as the command.
 func MatchLiveDaemonStop(cmdline string) string {
-	cmdline = withoutMeshRemote(cmdline)
+	// An ssh option's command (ProxyCommand…) runs on this machine, wherever the ssh stands: read as a command of its own.
+	cmdline = ExposeSSHLocalCommands(withoutMeshRemote(cmdline))
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}
@@ -196,7 +197,7 @@ func withoutMeshRemote(line string) string {
 			}
 		case "with-host":
 			// Its program runs here: read it as the command (`… -- bash -c '…'` stays a shell with its line).
-			out.WriteString(" ;" + ExposeSSHLocalCommands(strings.Join(withHostProgram(words[i+1:]), " ")) + "; ")
+			out.WriteString(" ;" + strings.Join(withHostProgram(words[i+1:]), " ") + "; ")
 		default:
 			out.WriteString(seg)
 		}
