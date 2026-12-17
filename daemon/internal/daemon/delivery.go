@@ -317,11 +317,18 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 	}
 	// The agent read what it was rung about, before or without any other sign (a given-up doorbell included): what
 	// it read is delivered (via "read"), what it didn't is still to announce, with the rest. A quiet message
-	// folded by a newer quiet alert is marked read without the agent reading it, so it proves nothing.
+	// folded by a newer quiet alert is marked read without the agent reading it, so it proves nothing. A ring that
+	// announced only quiet ids (a manual ring) ends when every announced id is gone from unread, without crediting
+	// a quiet id as a read.
 	var readIDs []*v1.Message
+	allGone := len(rg.msgIDs) > 0
 	for _, id := range rg.msgIDs {
-		if unread[id] == nil && !rg.quietIDs[id] {
-			readIDs = append(readIDs, &v1.Message{Id: id, RunId: a.RunId, ToId: a.Id})
+		if unread[id] == nil {
+			if !rg.quietIDs[id] {
+				readIDs = append(readIDs, &v1.Message{Id: id, RunId: a.RunId, ToId: a.Id})
+			}
+		} else {
+			allGone = false
 		}
 	}
 	if len(readIDs) > 0 {
@@ -329,6 +336,10 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 			return stillWaiting, msgs, nil, err
 		}
 		d.endRing(a.Id, rg, false) // a read says nothing of the protocol pointer the doorbell carried
+		return ringEnded, append(mine, rest...), nil, nil
+	}
+	if allGone {
+		d.endRing(a.Id, rg, false)
 		return ringEnded, append(mine, rest...), nil, nil
 	}
 	// A given-up doorbell waits for a sign the agent's state moved, or for a message it hasn't been rung about; and
