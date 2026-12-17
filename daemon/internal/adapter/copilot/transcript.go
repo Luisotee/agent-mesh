@@ -69,7 +69,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		}
 		e.Id += fmt.Sprintf(":%d", i)
 		e.Time, e.Offset = at, offset
-		e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+		transcript.CutEntry(e)
 		out = append(out, e)
 	}
 	switch ev.Type {

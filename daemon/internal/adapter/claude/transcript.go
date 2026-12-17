@@ -31,9 +31,6 @@ const (
 	// CapInterruptEsc is the capability of a CLI whose turn Esc interrupts, leaving it at its prompt
 	// (InterruptAgent).
 	CapInterruptEsc = adapter.CapInterruptEsc
-
-	maxText     = transcript.MaxText
-	wantEntries = transcript.WantEntries
 )
 
 // DoorbellMark begins a mesh doorbell (daemon.Doorbell), alone or after "Another Claude session sent a message:".
@@ -122,7 +119,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 		}
 		e.Id += fmt.Sprintf(":%d", i)
 		e.Time, e.Offset = at, offset
-		e.Text, e.Truncated = transcript.Cut(e.Text, maxText)
+		transcript.CutEntry(e)
 		out = append(out, e)
 	}
 	// A prompt typed by hand, or a doorbell, is a string; everything else is a list of blocks.

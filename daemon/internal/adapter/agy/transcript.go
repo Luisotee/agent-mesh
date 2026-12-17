@@ -208,7 +208,7 @@ func stepEntries(s chatStep) []*agentmeshv1.TranscriptEntry {
 	var out []*agentmeshv1.TranscriptEntry
 	add := func(i int, e *agentmeshv1.TranscriptEntry) {
 		e.Id, e.Time, e.Offset = fmt.Sprintf("%d:%d", s.idx, i), at, s.idx
-		e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+		transcript.CutEntry(e)
 		out = append(out, e)
 	}
 	switch s.typ {

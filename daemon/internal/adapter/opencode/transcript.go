@@ -250,7 +250,7 @@ func messageEntries(db *sql.DB, t tables, m rowMessage) ([]*agentmeshv1.Transcri
 		at := timestamppb.New(time.UnixMilli(created))
 		add := func(i int, e *agentmeshv1.TranscriptEntry) {
 			e.Id, e.Time, e.Offset = fmt.Sprintf("%s:%d", id, i), at, m.rowid
-			e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+			transcript.CutEntry(e)
 			out = append(out, e)
 		}
 		switch {
@@ -299,7 +299,7 @@ func messageEntriesV2(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry,
 		} else {
 			e.Kind, e.Text = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, text
 		}
-		e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+		transcript.CutEntry(e)
 		return []*agentmeshv1.TranscriptEntry{e}, nil
 	case "assistant":
 	default:
@@ -325,7 +325,7 @@ func messageEntriesV2(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry,
 		id := ordinalID(m.id, ordinal)
 		add := func(suffix string, e *agentmeshv1.TranscriptEntry) {
 			e.Id, e.Time, e.Offset = id+suffix, at, m.rowid
-			e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+			transcript.CutEntry(e)
 			out = append(out, e)
 		}
 		switch {
