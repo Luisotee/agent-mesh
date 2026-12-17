@@ -41,6 +41,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/termclient"
+	"github.com/Luisotee/agent-mesh/daemon/internal/update"
 )
 
 // AgentConfig is how the daemon runs agents.
@@ -1247,13 +1248,35 @@ func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string
 		env[opencode.DBEnv] = d.paths.OpenCodeDB()
 	}
 	// The folder of the host's own `mesh` goes first on the agent's PATH, so a bare `mesh` is this daemon's CLI
-	// whatever else is installed.
+	// whatever else is installed. A versioned install's binary lives in a release folder (`releases/<name>/bin` on
+	// Linux, where os.Executable resolves /proc/self/exe), so the stable `current/bin` goes first instead, and stale
+	// release folders inherited from the daemon's own PATH are dropped so PATHs stop growing on every install.
 	if m := d.rt.cfg.Mesh; filepath.IsAbs(m) {
+		meshDir := filepath.Dir(m)
+		stable, lib, installed := update.StableBin(meshDir)
+		if !installed {
+			stable = meshDir
+		}
 		rest := env["PATH"]
 		if rest == "" {
 			rest = "/usr/local/bin:/usr/bin:/bin" // a daemon with no PATH: never leave the agent with only our folder
 		}
-		env["PATH"] = filepath.Dir(m) + string(os.PathListSeparator) + rest
+		sep := string(os.PathListSeparator)
+		releases := ""
+		if installed {
+			releases = filepath.Join(lib, "releases") + string(filepath.Separator)
+		}
+		pathDirs := []string{stable}
+		for _, dir := range strings.Split(rest, sep) {
+			if installed && dir != "" {
+				clean := filepath.Clean(dir)
+				if clean == stable || strings.HasPrefix(clean, releases) {
+					continue
+				}
+			}
+			pathDirs = append(pathDirs, dir)
+		}
+		env["PATH"] = strings.Join(pathDirs, sep)
 	}
 	return env
 }

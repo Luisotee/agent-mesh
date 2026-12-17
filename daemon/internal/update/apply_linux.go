@@ -20,7 +20,7 @@ func Available() error {
 }
 
 // Launch starts the applier as a transient systemd user unit, so it outlives the daemon it replaces. The unit gets
-// the daemon's resolved PATH (the login shell's), so the installer's PATH drop-in is not narrowed to systemd's own.
+// the daemon's resolved PATH (the login shell's), so the service PATH drop-in is not narrowed to systemd's own.
 func Launch(exe, planPath string) error {
 	run, err := exec.LookPath("systemd-run")
 	if err != nil {
