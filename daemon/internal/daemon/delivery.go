@@ -75,13 +75,14 @@ func undeliverAllUnread(tx *store.Tx, agentID string) error {
 type ring struct {
 	terminalID string
 	token      string
-	at         time.Time // taken before the text was typed or the frame written: activity after it is the doorbell's
-	lastTry    time.Time // the last try, counted or not: confirm_after runs from it
-	msgIDs     []string  // the messages it announced
-	lane       string    // "socket" or "pty"
-	attempts   int       // doorbells typed or written, and tries that found the box unreadable
-	typed      bool      // a doorbell has been typed into the terminal by this ring (a retry is stricter)
-	first      bool      // it carried the protocol pointer
+	at         time.Time       // taken before the text was typed or the frame written: activity after it is the doorbell's
+	lastTry    time.Time       // the last try, counted or not: confirm_after runs from it
+	msgIDs     []string        // the messages it announced
+	quietIDs   map[string]bool // announced quiet messages: reading them is no sign the doorbell was taken
+	lane       string          // "socket" or "pty"
+	attempts   int             // doorbells typed or written, and tries that found the box unreadable
+	typed      bool            // a doorbell has been typed into the terminal by this ring (a retry is stricter)
+	first      bool            // it carried the protocol pointer
 
 	failed         bool      // given up: nothing more is typed until the agent's activity moves, or it is rung once more (settle)
 	failedActivity time.Time // its last activity when it was given up
@@ -257,7 +258,6 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if err != nil {
 		return err
 	}
-	msgs = ringable(msgs)
 	var reading *adapterv1.ReadInputBoxResponse
 	if rg != nil {
 		var outcome settled
@@ -271,6 +271,9 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		case ringEnded:
 			rg = nil
 		}
+	}
+	if rg == nil {
+		msgs = ringable(msgs)
 	}
 	// The user's own queued prompts go before the doorbells, when no doorbell is in flight: the user is watching, and
 	// a doorbell only says to read the inbox, which the turn after does as well.
@@ -313,10 +316,11 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 		}
 	}
 	// The agent read what it was rung about, before or without any other sign (a given-up doorbell included): what
-	// it read is delivered (via "read"), what it didn't is still to announce, with the rest.
+	// it read is delivered (via "read"), what it didn't is still to announce, with the rest. A quiet message
+	// folded by a newer quiet alert is marked read without the agent reading it, so it proves nothing.
 	var readIDs []*v1.Message
 	for _, id := range rg.msgIDs {
-		if unread[id] == nil {
+		if unread[id] == nil && !rg.quietIDs[id] {
 			readIDs = append(readIDs, &v1.Message{Id: id, RunId: a.RunId, ToId: a.Id})
 		}
 	}
@@ -606,6 +610,12 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	}
 	for _, m := range msgs {
 		rg.msgIDs = append(rg.msgIDs, m.Id)
+		if m.Quiet {
+			if rg.quietIDs == nil {
+				rg.quietIDs = map[string]bool{}
+			}
+			rg.quietIDs[m.Id] = true
+		}
 	}
 	d.rt.mu.Lock()
 	rg.first = !d.rt.introduced[a.TerminalId]

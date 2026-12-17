@@ -103,14 +103,14 @@ func (d *Daemon) tellQuietTx(tx *store.Tx, to *v1.Agent, about *v1.Agent, body s
 		return tellMsgTx(tx, to, body, true)
 	}
 	now := tx.Now()
-	msgs, err := tx.Inbox(to.Id, true)
+	unread, err := tx.Inbox(to.Id, false)
 	if err != nil {
 		return nil, err
 	}
 	counts := map[string]int{}
 	folded := 0
-	for _, m := range msgs {
-		if m.From.GetId() != meshActor.Id || !m.Quiet || m.ReadAt != nil {
+	for _, m := range unread {
+		if m.From.GetId() != meshActor.Id || !m.Quiet {
 			continue
 		}
 		kind, id, _, ok := parseAlertMessage(m.Body)
@@ -135,8 +135,12 @@ func (d *Daemon) tellQuietTx(tx *store.Tx, to *v1.Agent, about *v1.Agent, body s
 	// The escape hatch: quiet alerts about the same agent to the same recipient since the last loud alert about it
 	// and within the window, plus this one.
 	windowStart := now.Add(-quietAlertWindow)
+	recent, err := tx.MessagesSince(to.Id, windowStart)
+	if err != nil {
+		return nil, err
+	}
 	lastLoud := time.Time{}
-	for _, m := range msgs {
+	for _, m := range recent {
 		if m.From.GetId() != meshActor.Id || m.Quiet {
 			continue
 		}
@@ -146,7 +150,7 @@ func (d *Daemon) tellQuietTx(tx *store.Tx, to *v1.Agent, about *v1.Agent, body s
 	}
 	quietN := 0
 	first := now
-	for _, m := range msgs {
+	for _, m := range recent {
 		if m.From.GetId() != meshActor.Id || !m.Quiet {
 			continue
 		}
@@ -573,11 +577,13 @@ func errorText(a *v1.Agent, login bool) string {
 }
 
 // limitedText is the alert for an agent at a usage limit: what meshd does next, by `limits.auto`, and when it resets.
-// It is quiet when meshd acts on its own in the agent's conversation (switch/continue with a session id).
+// It is quiet when meshd acts on its own in the agent's conversation (switch/continue with a session id), unless
+// the hold is account-wide or the CLI refused it by policy: those need the user told.
 func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 	r := d.store.Read(ctx)
 	now := d.now()
 	until, all, _, _ := d.limitHolds(r, a, now)
+	accountWide := all.After(now)
 	if all.After(until) {
 		until = all
 	}
@@ -586,9 +592,11 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
+	refused := false
 	if detail := strings.TrimSpace(a.StateDetail); policyRefusal(detail) {
 		// A refusal by the account's policy (Copilot's 403) is no quota: say what the CLI said, not "usage limit".
 		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
+		refused = true
 	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
@@ -597,13 +605,14 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 			"turn is normal). If it is still at its limit a minute later it never had a turn: `mesh retire %s` and spawn the task again on "+
 			"another model.", a.Name), false
 	}
+	quiet := !accountWide && !refused
 	switch d.limitsAuto(r) {
 	case "switch":
 		return head + " meshd moves it to the next model of its chain with quota left, else continues it on the same model " +
-			"after the reset, in the same conversation: tell the user, and send it nothing.", true
+			"after the reset, in the same conversation: tell the user, and send it nothing.", quiet
 	case "continue":
 		return head + fmt.Sprintf(" meshd continues it on the same model after the reset, in the same conversation: tell the user, "+
-			"and send it nothing. `mesh switch %s --next` moves it now.", a.Name), true
+			"and send it nothing. `mesh switch %s --next` moves it now.", a.Name), quiet
 	}
 	return head + fmt.Sprintf(" Move it to another model (`mesh switch %s --next`) or wait for the reset (`limits.auto` is off: "+
 		"meshd does nothing).", a.Name), false
