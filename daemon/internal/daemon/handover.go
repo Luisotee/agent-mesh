@@ -617,6 +617,16 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 	if stopped(pred) {
 		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
 	}
+	if pred.ExecutorId != "" {
+		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)
+	}
+	// What can be known before the stop: after it the agent is gone, and a refused spawn leaves no one working.
+	if why := d.cliUnavailableReason(target); why != "" {
+		return nil, failedPrecondition("%s", why)
+	}
+	if !d.installed(target) {
+		return nil, failedPrecondition("%s is not installed on this host: install it, then try again", target)
+	}
 	who := orDefault(actor.Name, "its lead")
 	report := "meshd stopped it at the request of " + who
 	why := "switched now by " + who

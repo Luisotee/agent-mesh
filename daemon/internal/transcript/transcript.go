@@ -43,9 +43,9 @@ const (
 const DoorbellMark = "📬 [mesh]"
 
 // BackBudget says when a backward read of a record that has no byte offsets (a database: OpenCode's, agy's) has read
-// enough: with no byte budget asked (0) at WantEntries entries, as before; else when the entries' text and tool
-// summaries cover the budget (at most MaxBytes), as the JSONL reads bound a page, so a caller that asks for a window
-// (the stuck pass reads 1 MB pages) gets one.
+// enough: with no byte budget asked (0) at WantEntries entries, as before; else when it has at least WantEntries
+// entries (as the JSONL reads do: a long prompt must not end a read at one entry) and their text and tool summaries
+// cover the budget (at most MaxBytes), so a caller that asks for a window (the stuck pass reads 1 MB pages) gets one.
 type BackBudget struct{ limit, spent int64 }
 
 // entryOverhead is what an entry counts besides its text, so a page of empty results still ends.
@@ -68,10 +68,7 @@ func (b *BackBudget) Add(es []*agentmeshv1.TranscriptEntry) {
 
 // Full reports whether the read has enough, given the n entries it holds.
 func (b *BackBudget) Full(n int) bool {
-	if b.limit == 0 {
-		return n >= WantEntries
-	}
-	return b.spent >= b.limit
+	return n >= WantEntries && (b.limit == 0 || b.spent >= b.limit)
 }
 
 // CompactedText is the text of the EVENT entry an adapter writes where the CLI compacted the conversation: the

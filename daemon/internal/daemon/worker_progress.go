@@ -254,7 +254,7 @@ func (d *Daemon) stuckNoProgress(ctx context.Context, a *v1.Agent, w callWalk, q
 		return
 	}
 	advice := "It looks stuck: judge from its transcript and, if it is, move it to the next model on its chain with `mesh switch " + a.Name +
-		" --next --now` (`--now` stops its turn, which a plain switch waits for; `--kind <cli> --now` moves it to another CLI)."
+		" --next --now` (`--now` stops its turn, which a plain switch waits for; on a named model, which has no chain, give `--model <id> --now`; `--kind <cli> --now` moves it to another CLI)."
 	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		advice = "It looks stuck: judge from its transcript; it was not retired (retire it with `mesh retire <name>` if it will not finish)."
 	}
