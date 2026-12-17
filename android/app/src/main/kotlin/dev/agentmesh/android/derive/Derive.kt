@@ -7,6 +7,7 @@ import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.isBefore
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
@@ -57,7 +58,9 @@ fun buildTrees(runs: Map<String, Run>, agents: Map<String, Agent>): List<RunTree
         val kids = HashMap<String, MutableList<Agent>>()
         val roots = ArrayList<Agent>()
         for (a in members) {
-            if (a.parentId.isNotEmpty() && a.parentId in known) kids.getOrPut(a.parentId) { ArrayList() }.add(a) else roots.add(a)
+            // A standby planner hangs under its executor, so `split` folds it into the executor's helpers.
+            val parent = if (isStandbyPlanner(a, agents) && a.executorId in known) a.executorId else a.parentId
+            if (parent.isNotEmpty() && parent in known) kids.getOrPut(parent) { ArrayList() }.add(a) else roots.add(a)
         }
         // Built once per agent, so a parent loop in corrupt data can't recurse forever.
         val seen = HashSet<String>()
@@ -149,6 +152,19 @@ fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, Agent
         a.id != lead.id && a.runId == lead.runId &&
             (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
     }
+}
+
+private fun aliveByState(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
+
+/**
+ * A planner that handed its plan to an executor and stands by: still in its planning phase, not at a prompt or in
+ * error, and the executor it handed the work to is alive. The sidebar, the dock and the strip fold it into its
+ * executor as a helper. The desktop's `isStandbyPlanner`.
+ */
+fun isStandbyPlanner(a: Agent, agents: Map<String, Agent>): Boolean {
+    if (a.phase != AgentPhase.AGENT_PHASE_PLANNING || a.state == AgentState.AGENT_STATE_NEEDS_INPUT || a.state == AgentState.AGENT_STATE_ERROR || a.executorId.isEmpty()) return false
+    val exec = agents[a.executorId] ?: return false
+    return aliveByState(exec)
 }
 
 /**

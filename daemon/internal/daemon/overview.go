@@ -226,6 +226,24 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			userWaits[nw.AgentId] = nw
 		}
 	}
+	waitingBy := map[string]map[string]bool{} // each parent's open plans and questions, by message id
+	waitingFor := func(parentID string) map[string]bool {
+		if parentID == "" {
+			return nil
+		}
+		if set, ok := waitingBy[parentID]; ok {
+			return set
+		}
+		var set map[string]bool
+		if open, err := r.Waiting(parentID); err == nil {
+			set = make(map[string]bool, len(open))
+			for _, m := range open {
+				set[m.Id] = true
+			}
+		}
+		waitingBy[parentID] = set
+		return set
+	}
 	reviewers := map[string][]*v1.Agent{} // the live reviewers and askers, by the agent they work for
 	for _, ra := range agents {
 		if (ra.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || ra.Role == v1.AgentRole_AGENT_ROLE_ASKER || ra.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER) && ra.ParentId != "" &&
@@ -243,7 +261,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		if p := byID[a.ParentId]; p != nil {
 			parent = p.Name
 		}
-		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) })
+		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) }, waitingFor(a.ParentId))
 		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})
 		given, doorbellGivenUp := d.givenUpOf(a)
 		if doorbellGivenUp {

@@ -3,6 +3,7 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -151,12 +152,12 @@ private fun unarchived(nodes: List<TreeNode>): List<TreeNode> = nodes.flatMap { 
 private class Split(val helpers: List<Agent>, val workers: List<WorkerRow>, val ended: List<Agent>)
 
 /** A tree node's workers and helpers: read-only agents fold into the agent above them, at any depth under it. */
-private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean, gone: (Agent) -> Boolean): Split {
+private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean, gone: (Agent) -> Boolean, agents: Map<String, Agent>): Split {
     val helpers = ArrayList<Agent>()
     val workers = ArrayList<WorkerRow>()
     val ended = ArrayList<Agent>()
     for (n in unarchived(nodes)) {
-        val under = split(n.children, leadRepo, shown, gone)
+        val under = split(n.children, leadRepo, shown, gone, agents)
         ended.addAll(under.ended)
         // An agent the drawer keeps out goes to the fold (an exited one) or nowhere (a retired one: the palette's twin on the desktop, Live and Resume here), and what it started stays in its place.
         if (!shown(n.agent)) {
@@ -165,7 +166,7 @@ private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boo
             workers.addAll(under.workers)
             continue
         }
-        if (helper(n.agent)) {
+        if (helper(n.agent) || isStandbyPlanner(n.agent, agents)) {
             // Whatever a read-only agent started folds in with it.
             helpers.add(n.agent)
             helpers.addAll(under.helpers)
@@ -204,7 +205,7 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         if (hideEnded && t.run.status != RunStatus.RUN_STATUS_CLOSED && roots.isNotEmpty() && roots.all { allRetired(it, h.waiting) }) continue
         val lead = roots.getOrNull(leadAt)
         val rest = roots.filterIndexed { i, _ -> i != leadAt }
-        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && a.id !in h.waiting } else { _ -> false })
+        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && a.id !in h.waiting } else { _ -> false }, h.agents)
         val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, 0, false)
         val all = base.agents()
         out.add(
@@ -319,12 +320,14 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
     }
 }
 
-/** "2 reviews", "1 researcher", "1 asker", "2 reviews, 1 researcher, 1 asker": a worker's read-only agents as one chip, or nothing. */
+/** "1 planner", "2 reviews", "1 researcher", "1 asker", "1 planner, 2 reviews, 1 researcher, 1 asker": a worker's helpers as one chip, or nothing. */
 fun helpersLabel(helpers: List<Agent>): String {
+    val planners = helpers.count { it.phase == AgentPhase.AGENT_PHASE_PLANNING && it.executorId.isNotEmpty() && it.state != AgentState.AGENT_STATE_NEEDS_INPUT && it.state != AgentState.AGENT_STATE_ERROR }
     val reviews = helpers.count { it.role == AgentRole.AGENT_ROLE_REVIEWER }
     val researchers = helpers.count { it.role == AgentRole.AGENT_ROLE_RESEARCHER }
-    val asks = helpers.size - reviews - researchers
+    val asks = helpers.size - planners - reviews - researchers
     return listOfNotNull(
+        if (planners > 0) "$planners ${if (planners == 1) "planner" else "planners"}" else null,
         if (reviews > 0) "$reviews ${if (reviews == 1) "review" else "reviews"}" else null,
         if (researchers > 0) "$researchers ${if (researchers == 1) "researcher" else "researchers"}" else null,
         if (asks > 0) "$asks ${if (asks == 1) "asker" else "askers"}" else null,

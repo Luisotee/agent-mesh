@@ -1,5 +1,5 @@
 import { compareMessages } from './order'
-import { isBackground, isLead } from './derive'
+import { isBackground, isLead, isStandbyPlanner } from './derive'
 import { AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
@@ -49,6 +49,8 @@ export interface Tile {
   facts: StageFacts
   /** The newest plan the agent sent, for the Planning link. */
   plan?: Message
+  /** A planner handed over to an executor that is alive: folded into its executor as a helper. */
+  standby: boolean
   /** The repo of the run's lead: a card names its agent's repo only when it differs. */
   leadRepo?: string
   /** When the agent reported done or failed, in the host's clock (ms); 0 with no report. */
@@ -119,6 +121,7 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
         stage: stageOf(a, facts),
         facts,
         plan: plans.get(a.id),
+        standby: isStandbyPlanner(a, h.agents),
         leadRepo: leadRepo.get(a.runId),
         reportAt: report ? msgAt(report) : 0,
       })
@@ -147,6 +150,7 @@ export function sameTile(a: Tile, b: Tile): boolean {
     a.wait === b.wait &&
     a.stage === b.stage &&
     a.plan === b.plan &&
+    a.standby === b.standby &&
     a.leadRepo === b.leadRepo &&
     a.facts.ask === b.facts.ask &&
     a.facts.report === b.facts.report &&
@@ -162,21 +166,26 @@ export interface TreeTile {
 }
 
 /**
- * The dock follows the open agent's tree: the live agents of its run (the lead and its workers, a background agent folded into
- * the agent it works for, to keep that agent live while it works). With no agent open it shows the live leads of every host.
- * Watch all is for everything. A background agent has no tile of its own: `backgroundTiles` lists a run's.
+ * The dock follows the open agent's tree: the live agents of its run (the lead and its workers, a background agent or a standby
+ * planner folded into the agent it works for, to keep that agent live while it works). With no agent open it shows the live
+ * leads of every host. Watch all is for everything. A background agent has no tile of its own: `backgroundTiles` lists a run's.
  */
 export function treeTiles(tiles: Tile[], focus?: { hostId: string; runId: string }): TreeTile[] {
   const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => isLead(t.agent))
   const out = new Map<string, TreeTile>()
-  for (const t of mine) if (!isBackground(t.agent)) out.set(t.agent.id, { tile: t, helpers: [] })
-  for (const t of mine) if (isBackground(t.agent) && out.has(t.agent.parentId)) out.get(t.agent.parentId)!.helpers.push(t.agent)
+  const folded = (t: Tile) => isBackground(t.agent) || t.standby
+  for (const t of mine) if (!folded(t)) out.set(t.agent.id, { tile: t, helpers: [] })
+  for (const t of mine) {
+    if (!folded(t)) continue
+    const parent = t.standby ? t.agent.executorId : t.agent.parentId
+    if (out.has(parent)) out.get(parent)!.helpers.push(t.agent)
+  }
   return [...out.values()]
 }
 
-/** The tiles of one run's background agents (askers, reviewers, any role but lead and worker), in the dock's order. */
+/** The tiles of one run's background agents (askers, reviewers, any role but lead and worker, and standby planners), in the dock's order. */
 export function backgroundTiles(tiles: Tile[], focus: { hostId: string; runId: string }): Tile[] {
-  return tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId && isBackground(t.agent))
+  return tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId && (isBackground(t.agent) || t.standby))
 }
 
 /** "sent a plan", for the last thing an agent said. */
