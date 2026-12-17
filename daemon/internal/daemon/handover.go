@@ -609,6 +609,44 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	return connect.NewResponse(out), nil
 }
 
+// switchNow is `mesh switch --kind <other> --now`: a worker moves to another CLI though it is at work. A plain
+// switchExecuting waits for its prompt, which a looping agent never reaches, and a successor that starts while it
+// runs aborts when the agent starts a turn meanwhile; here it is retired first, as meshd's own loop move does
+// (handOverStopped), so no turn can start between its stop and its successor.
+func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	if stopped(pred) {
+		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+	}
+	if pred.ExecutorId != "" {
+		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)
+	}
+	// What can be known before the stop: after it the agent is gone, and a refused spawn leaves no one working.
+	if why := d.cliUnavailableReason(target); why != "" {
+		return nil, failedPrecondition("%s", why)
+	}
+	if !d.installed(target) {
+		return nil, failedPrecondition("%s is not installed on this host: install it, then try again", target)
+	}
+	who := orDefault(actor.Name, "its lead")
+	report := "meshd stopped it at the request of " + who
+	why := "switched now by " + who
+	if m.Why != "" {
+		report += ": " + m.Why
+		why = m.Why
+	}
+	report += ". Don't redo what its commits and last words show it did: carry on from there."
+	succ, err := d.handOverStopped(ctx, pred, stuckPick{kind: target, model: m.Model, effort: m.Effort},
+		stopMove{what: "moved by " + who, report: report, why: why, key: "switch-now", tier: m.Tier, manual: true})
+	if err != nil {
+		return nil, err
+	}
+	p, err := d.store.Read(ctx).GetAgent(pred.Id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.SwitchAgentResponse{Agent: d.view(p), Executor: d.view(succ), CacheLost: true}), nil
+}
+
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil

@@ -42,6 +42,39 @@ const (
 // DoorbellMark begins a mesh doorbell (daemon.Doorbell): a user line that starts with it is shown as the mesh's.
 const DoorbellMark = "📬 [mesh]"
 
+// BackBudget says when a backward read of a record that has no byte offsets (a database: OpenCode's, agy's) has read
+// enough: with no byte budget asked (0) at WantEntries entries, as before; else when it has at least WantEntries
+// entries (as the JSONL reads do: a long prompt must not end a read at one entry) and their text and tool summaries
+// cover the budget (at most MaxBytes), so a caller that asks for a window (the stuck pass reads 1 MB pages) gets one.
+type BackBudget struct{ limit, spent int64 }
+
+// entryOverhead is what an entry counts besides its text, so a page of empty results still ends.
+const entryOverhead = 64
+
+// NewBackBudget is the budget for a read asked to cover maxBytes.
+func NewBackBudget(maxBytes int64) *BackBudget {
+	if maxBytes <= 0 {
+		return &BackBudget{}
+	}
+	return &BackBudget{limit: min(maxBytes, MaxBytes)}
+}
+
+// Add counts the entries one message or step gave.
+func (b *BackBudget) Add(es []*agentmeshv1.TranscriptEntry) {
+	for _, e := range es {
+		b.spent += int64(len(e.Text) + len(e.ToolInput) + entryOverhead)
+	}
+}
+
+// Full reports whether the read has enough, given the n entries it holds.
+func (b *BackBudget) Full(n int) bool {
+	return n >= WantEntries && (b.limit == 0 || b.spent >= b.limit)
+}
+
+// CompactedText is the text of the EVENT entry an adapter writes where the CLI compacted the conversation: the
+// stuck pass counts these between an agent's last progress and now.
+const CompactedText = "The conversation was compacted."
+
 // Parse turns one line of a record, which starts at offset, into the entries it shows (none for a line that isn't
 // part of the conversation or doesn't parse).
 type Parse func(line []byte, offset int64) []*agentmeshv1.TranscriptEntry

@@ -1050,7 +1050,7 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
-		Kind: m.Kind, Launch: m.Launch, Why: m.Why, Meta: m.Meta,
+		Kind: m.Kind, Launch: m.Launch, Why: m.Why, Now: m.Now, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err

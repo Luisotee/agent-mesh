@@ -65,6 +65,7 @@ var (
 
 type transcriptLine struct {
 	Type        string `json:"type"`
+	Subtype     string `json:"subtype"`
 	UUID        string `json:"uuid"`
 	Timestamp   string `json:"timestamp"`
 	IsSidechain bool   `json:"isSidechain"`
@@ -102,13 +103,23 @@ type contentBlock struct {
 // that isn't part of the conversation or doesn't parse).
 func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry {
 	var l transcriptLine
-	if json.Unmarshal(line, &l) != nil || l.IsSidechain || (l.Type != "user" && l.Type != "assistant") ||
-		l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
+	if json.Unmarshal(line, &l) != nil || l.IsSidechain {
 		return nil
 	}
 	var at *timestamppb.Timestamp
 	if t, err := time.Parse(time.RFC3339Nano, l.Timestamp); err == nil {
 		at = timestamppb.New(t)
+	}
+	if l.Type == "system" && l.Subtype == "compact_boundary" { // the CLI compacted the conversation
+		id := fmt.Sprintf("%d", offset)
+		if l.UUID != "" {
+			id = l.UUID
+		}
+		return []*agentmeshv1.TranscriptEntry{{Id: id + ":0", Time: at, Offset: offset,
+			Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.CompactedText}}
+	}
+	if (l.Type != "user" && l.Type != "assistant") || l.IsCompactSummary || l.IsVisibleInTranscriptOnly {
+		return nil
 	}
 	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
 	var out []*agentmeshv1.TranscriptEntry

@@ -24,7 +24,7 @@ import (
 // read, and a step that doesn't decode is skipped. A position in the record is a step's `idx`. Shown are: step type 14,
 // what the user typed (field 19, text in 2); type 15, a model turn (field 20: the reply in 1, its thinking in 3, which
 // is left out); and type 132, a tool run (field 5.4 names the call and holds its JSON arguments, field 140.2.1 the
-// output). Types 17, 23 and 101 (compaction bookkeeping, system notices) are left out. A step is finished at status 3
+// output). Type 23 once finished, a compaction, is an event line; types 17 and 101 (bookkeeping, system notices) are left out. A step is finished at status 3
 // (done), 4 (refused), 6 or 7 (failed); any other status (1, 2, 8: pending, running, the model generating) is a step
 // whose content changes in place, and a read stops before the earliest of those among the last few steps (parallel
 // tool calls finish out of order), so it is read whole later. A turn that was interrupted leaves its step so: once
@@ -73,7 +73,7 @@ func (a *Adapter) ReadTranscript(_ context.Context, req *connect.Request[adapter
 			live = true
 		}
 	}
-	entries, start, end, atStart, err := readSteps(db, m.Offset, m.Backward, live)
+	entries, start, end, atStart, err := readSteps(db, m.Offset, m.Backward, live, m.MaxBytes)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -95,7 +95,7 @@ type chatStep struct {
 	payload []byte
 }
 
-func readSteps(db *sql.DB, offset int64, backward, live bool) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readSteps(db *sql.DB, offset int64, backward, live bool, maxBytes int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
 	var last sql.NullInt64
 	if err := db.QueryRow(`SELECT MAX(idx) FROM steps`).Scan(&last); err != nil {
 		return nil, 0, 0, false, err
@@ -121,7 +121,8 @@ func readSteps(db *sql.DB, offset int64, backward, live bool) ([]*agentmeshv1.Tr
 		}
 		var out []*agentmeshv1.TranscriptEntry
 		from, scanned := end, 0
-		for from > first && len(out) < transcript.WantEntries && scanned < maxBackSteps {
+		budget := transcript.NewBackBudget(maxBytes)
+		for from > first && !budget.Full(len(out)) && scanned < maxBackSteps {
 			steps, err := stepsWhere(db, `idx < ? ORDER BY idx DESC LIMIT ?`, from, maxSteps)
 			if err != nil {
 				return nil, 0, 0, false, err
@@ -130,10 +131,12 @@ func readSteps(db *sql.DB, offset int64, backward, live bool) ([]*agentmeshv1.Tr
 				break
 			}
 			for _, s := range steps { // newest first; the page keeps the record's order
-				out = append(stepEntries(s), out...)
+				es := stepEntries(s)
+				out = append(es, out...)
+				budget.Add(es)
 				from = s.idx
 				scanned++
-				if len(out) >= transcript.WantEntries {
+				if budget.Full(len(out)) {
 					break
 				}
 			}
@@ -229,6 +232,10 @@ func stepEntries(s chatStep) []*agentmeshv1.TranscriptEntry {
 		}
 		if t := strings.TrimSpace(string(text)); t != "" {
 			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: t})
+		}
+	case compactionStep:
+		if s.status == stepDone { // a failed one compacted nothing
+			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: transcript.CompactedText})
 		}
 	case stepTool:
 		call := bytesAt(s.payload, 5, 4)

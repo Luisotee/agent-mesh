@@ -4016,6 +4016,13 @@ message SwitchAgentRequest {
   // (an id needs no run). Only with `chain`, and only a run's root (of another run, on this host) or a
   // device may switch across runs this way; without `chain` a switch never leaves the caller's run.
   string run_id = 13;
+  // Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+  // a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+  // stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+  // and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+  // are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+  // root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+  bool now = 14;
 }
 
 message SwitchAgentResponse {

@@ -826,6 +826,59 @@ public  final class SwitchAgentRequest extends
 
   }
 
+  public static final int NOW_FIELD_NUMBER = 14;
+  private boolean now_;
+  /**
+   * <pre>
+   * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+   * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+   * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+   * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+   * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+   * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+   * </pre>
+   *
+   * <code>bool now = 14 [json_name = "now"];</code>
+   * @return The now.
+   */
+  @java.lang.Override
+  public boolean getNow() {
+    return now_;
+  }
+  /**
+   * <pre>
+   * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+   * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+   * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+   * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+   * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+   * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+   * </pre>
+   *
+   * <code>bool now = 14 [json_name = "now"];</code>
+   * @param value The now to set.
+   */
+  private void setNow(boolean value) {
+    
+    now_ = value;
+  }
+  /**
+   * <pre>
+   * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+   * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+   * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+   * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+   * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+   * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+   * </pre>
+   *
+   * <code>bool now = 14 [json_name = "now"];</code>
+   */
+  private void clearNow() {
+
+    now_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1750,6 +1803,61 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+     * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+     * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+     * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+     * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+     * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+     * </pre>
+     *
+     * <code>bool now = 14 [json_name = "now"];</code>
+     * @return The now.
+     */
+    @java.lang.Override
+    public boolean getNow() {
+      return instance.getNow();
+    }
+    /**
+     * <pre>
+     * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+     * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+     * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+     * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+     * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+     * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+     * </pre>
+     *
+     * <code>bool now = 14 [json_name = "now"];</code>
+     * @param value The now to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNow(boolean value) {
+      copyOnWrite();
+      instance.setNow(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Move the agent now, though it is at work: a looping agent never reaches its prompt, so a plain switch waits for
+     * a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
+     * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
+     * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
+     * are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+     * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+     * </pre>
+     *
+     * <code>bool now = 14 [json_name = "now"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNow() {
+      copyOnWrite();
+      instance.clearNow();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -1780,11 +1888,12 @@ public  final class SwitchAgentRequest extends
             "account_",
             "chain_",
             "runId_",
+            "now_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009\u0001\n\u0208" +
-              "\u000b\u0208\f\u0007\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009" +
+              "\u0001\n\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
