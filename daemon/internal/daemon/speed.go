@@ -102,16 +102,24 @@ type speedState struct {
 	oc      map[string][]callPoint
 }
 
-// speedModelKey is the name calls and agents share for a model: Claude's transcripts carry full ids ("claude-opus-5-5")
-// where an agent carries the alias it launched on ("opus").
-func speedModelKey(model string) string {
-	l := strings.ToLower(model)
-	for _, fam := range []string{"opus", "sonnet", "haiku"} {
-		if strings.Contains(l, fam) && !strings.Contains(l, "/") {
-			return fam
+// speedCallKey is what the call times of a model are kept under. Claude's transcripts carry full ids
+// ("claude-opus-5-5") where the catalog carries the alias a Claude agent launches on ("opus"), and only a route on
+// the Claude CLI is what those transcripts timed: agy's "opus" is another service. OpenCode keeps its model refs.
+// "" for a route whose CLI gives no call times.
+func speedCallKey(cli, model string) string {
+	switch {
+	case cli == claude.Kind:
+		l := strings.ToLower(model)
+		for _, fam := range []string{"opus", "sonnet", "haiku"} {
+			if strings.Contains(l, fam) {
+				return "claude/" + fam
+			}
 		}
+		return "claude/" + model
+	case cli == opencode.Kind || strings.HasPrefix(cli, "opencode-"):
+		return model
 	}
-	return model
+	return ""
 }
 
 // speedLoop runs the pass every speedEvery until the daemon stops.
@@ -299,7 +307,8 @@ func (d *Daemon) speedCalls(st *speedState, now time.Time) {
 			}
 			st.cursors[f] = cur
 			for _, c := range calls {
-				st.claude[speedModelKey(c.Model)] = append(st.claude[speedModelKey(c.Model)], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
+				k := speedCallKey(claude.Kind, c.Model)
+				st.claude[k] = append(st.claude[k], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
 			}
 		}
 		for f := range st.cursors {
@@ -411,10 +420,10 @@ func (d *Daemon) speedEstimate(cli, model string, kind routing.Kind, level strin
 			est.minutes = (float64(own.n)*own.med + speedShrink*base.med) / float64(own.n+speedShrink)
 		}
 	}
-	if s, ok := snap.slow[speedModelKey(model)]; ok {
-		est.haveF, est.factor = true, s.factor
-	} else if s, ok := snap.slow[model]; ok {
-		est.haveF, est.factor = true, s.factor
+	if k := speedCallKey(cli, model); k != "" {
+		if s, ok := snap.slow[k]; ok {
+			est.haveF, est.factor = true, s.factor
+		}
 	}
 	est.expected = est.minutes * est.factor
 	return est
