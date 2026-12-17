@@ -50,7 +50,7 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
 }
 
 enum class Pace(val id: String, val label: String, val hint: String) {
-    Patient("patient", "Patient", "No deadline: local and free models first, waits for a free quota to reset instead of going paid"),
+    Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a free quota to reset instead of going paid, and leaves another active run part of a free pool used beside a local model"),
     Normal("normal", "Normal", "The fitting models as they come"),
     Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
 }

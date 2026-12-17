@@ -79,7 +79,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		} else {
 			pace = d.resolvePace(r, pace)
 		}
-		ln := lean{mode: mode, band: d.modeBand(r, mode), pace: pace}
+		ln := lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
 		if catalogJobs[job] {
 			var cerr error
 			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, ln)
@@ -393,7 +393,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			return "passed over for " + effortJob + " (models.efforts)"
 		}
 		if pace == routing.PacePatient {
-			if until := d.freeShareHold(r, c.CLI, c.ID, now); !until.IsZero() {
+			if until := d.freeShareHold(r, c.CLI, c.ID, patientOf(ln, runID, rjob), now); !until.IsZero() {
 				return "at this run's share of its free pool until " + holdWhen(until, now) + " (patient pace)"
 			}
 		}

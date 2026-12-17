@@ -287,7 +287,7 @@ var modeGuidance = map[string]string{
 
 // paceGuidance is what each pace means, told in the brief.
 var paceGuidance = map[string]string{
-	pacePatient: "cost-first: default picks take local and free models first on every job, wait for a free quota's reset instead of going paid within `pace.patient.max_wait` (a spawn lands on that wait and parks as LIMITED), and leave the other runs `pace.patient.free_share` of each free pool. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
+	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a free quota's reset instead of going paid within `pace.patient.max_wait` (a spawn lands on that wait and parks as LIMITED), and, for a free model used beside a local one, leave another active run `pace.patient.free_share` of its pool. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceNormal:  "no lean either way: default picks take the fitting models as they come, with no waiting and no free-pool share.",
 	paceUrgent:  "speed-first: default picks take the paid cloud model measured fastest to finish this kind of job (from past tasks; `pace.urgent.families` is the order where there is too little data) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
 }
@@ -595,13 +595,13 @@ func isAxisSetting(key string) bool {
 }
 
 // lean is what the two axes say about a pick: the mode's name and band and the pace (`leanFor` resolves both).
-type lean struct{ mode, band, pace string }
+type lean struct{ mode, band, pace, run string }
 
 // leanFor is the effective mode's name and band and the pace for a run and a repo (either may be empty).
 func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
 	mode, _ := d.modeFor(r, runID, repo)
 	pace, _ := d.paceFor(r, runID, repo)
-	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace}
+	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
 }
 
 // leanOr fills a zero lean with the effective one for a run and a repo: helpers that take a lean use it

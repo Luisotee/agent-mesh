@@ -35,7 +35,7 @@ export function modeSourceText(source: string, mode = '', project = ''): string 
 
 export type Pace = 'patient' | 'normal' | 'urgent'
 export const PACES: Array<{ id: Pace; label: string; hint: string }> = [
-  { id: 'patient', label: 'Patient', hint: 'No deadline: local and free models first, waits for a free quota to reset instead of going paid, and leaves other runs part of each free pool' },
+  { id: 'patient', label: 'Patient', hint: 'No deadline: a fitting local model first, then free ones, waits for a free quota to reset instead of going paid, and leaves another active run part of a free pool used beside a local model' },
   { id: 'normal', label: 'Normal', hint: 'The fitting models as they come' },
   { id: 'urgent', label: 'Urgent', hint: 'Timed work: fast models first at the same band and effort, never a wait' },
 ]

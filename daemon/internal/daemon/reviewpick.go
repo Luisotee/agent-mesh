@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -132,7 +133,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	if ln.pace == routing.PacePatient {
 		// A free pool at this patient run's share is left to the other runs; a reviewer is never refused for it.
-		if kept, _ := d.patientChain(r, kind, chain, ""); len(kept) > 0 {
+		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: d.patientLevel(r, kind, tier)}); len(kept) > 0 {
 			chain = kept
 		}
 	}
@@ -153,20 +154,33 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, t
 // review cell for it: a pick then counts as equal to the band of the job it is taken for (reviewStrength), so a
 // missing rating never lets a later entry jump an earlier one.
 func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing.Level, rated bool) {
-	for _, m := range d.catalog(r) {
+	level, rated, _ = d.catalogRating(r, kind, model, routing.Review)
+	return level, rated
+}
+
+// catalogRating is the catalog's rating of the route a CLI runs a model on for a kind of work, with the route's
+// `fit_delta`. found is false when the catalog has no route for that model on that CLI; rated is false when it has
+// one but no cell for the kind (or one with an unknown rating).
+func (d *Daemon) catalogRating(r store.Reader, kind, model string, ck routing.Kind) (level routing.Level, rated, found bool) {
+	return ratingIn(d.catalog(r), kind, model, ck)
+}
+
+// ratingIn is catalogRating over a catalog already fetched, for a caller that asks about many routes.
+func ratingIn(cat map[string]settings.CatalogModel, kind, model string, ck routing.Kind) (level routing.Level, rated, found bool) {
+	for _, m := range cat {
 		rt, ok := m.Routes[kind]
 		if !ok || rt.ID != model {
 			continue
 		}
-		cell, has := m.Fit[string(routing.Review)]
+		cell, has := m.Fit[string(ck)]
 		if !has {
-			return routing.Light, false
+			return routing.Light, false, true
 		}
 		level, ok := ratingLevel(cell.Rating)
 		if !ok {
-			return routing.Light, false
+			return routing.Light, false, true
 		}
-		if dv, ok := rt.FitDelta[string(routing.Review)]; ok {
+		if dv, ok := rt.FitDelta[string(ck)]; ok {
 			level += routing.Level(dv)
 			if level < routing.Unsuitable {
 				level = routing.Unsuitable
@@ -175,9 +189,9 @@ func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing
 				level = routing.Strong
 			}
 		}
-		return level, true
+		return level, true, true
 	}
-	return routing.Light, false
+	return routing.Light, false, false
 }
 
 // ratingLevel maps a catalog review rating to a level; false for an empty or unknown rating, which counts as

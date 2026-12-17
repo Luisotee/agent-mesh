@@ -722,7 +722,7 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 		if err == nil {
 			// A patient run leaves a free pool at its share to the other runs until the window ends.
 			if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PacePatient {
-				if share := d.freeShareHold(r, a.Kind, a.Model, now); share.After(held) {
+				if share := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now); share.After(held) {
 					held, known = share, true
 				}
 			}
