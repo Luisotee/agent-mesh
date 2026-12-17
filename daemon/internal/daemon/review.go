@@ -636,6 +636,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			var missing, held, offEntries []string
 			var deferredPicks, peakPicks []reviewerPick
 			var deferredEntries []string
+			// First non-author entry passed over while an author-family pick stays deferred
+			// because it is stronger for review: named in the fallback note.
+			var weakerEntry, weakerLabel, weakerDeferredLabel string
 			otherTried := false
 			for _, e := range chain {
 				k, model := splitSlot(e)
@@ -695,7 +698,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				// While an author-family pick is deferred, a pick of another family takes
 				// its place only when it is at least as strong for review at the job's band
 				// (capped there): another family never trades a stronger reviewer for a
-				// weaker one. Below it, the slot takes the deferred pick, as a fresh session.
+				// weaker one. A weaker entry is passed over, with the ratings noted for the
+				// deferred pick if no other-family entry qualifies later.
 				if ok && len(deferredPicks) > 0 {
 					di := -1
 					for j, dp := range deferredPicks {
@@ -710,15 +714,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						sp, lp := d.reviewStrengthLabel(r, p.Kind, p.Model, lvl)
 						sd, ld := d.reviewStrengthLabel(r, deferredPicks[di].Kind, deferredPicks[di].Model, lvl)
 						if sp < sd {
-							de := deferredEntries[di]
-							if add(deferredPicks[di]) {
-								picked = true
-								notes = append(notes, fmt.Sprintf("%s (%s) is the author's own model family and stronger for review than %s (%s) of another family: slot %d takes %s, as a fresh session", de, ld, e, lp, i+1, de))
-								if deferredPicks[di].note != "" {
-									notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, deferredPicks[di].note))
-								}
+							if weakerEntry == "" {
+								weakerEntry, weakerLabel, weakerDeferredLabel = e, lp, ld
 							}
-							break
+							continue
 						}
 					}
 				}
@@ -747,7 +746,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				if add(p) {
 					picked = true
-					notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					if weakerEntry != "" {
+						notes = append(notes, fmt.Sprintf("%s (%s) is the author's own model family and stronger for review than %s (%s) of another family: slot %d takes %s, as a fresh session", e, weakerDeferredLabel, weakerEntry, weakerLabel, i+1, e))
+					} else {
+						notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					}
 					if p.note != "" {
 						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
 					}

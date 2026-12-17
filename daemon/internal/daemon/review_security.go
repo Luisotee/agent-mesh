@@ -343,7 +343,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			continue
 		}
 		if authorFamily {
-			notes = append(notes, fmt.Sprintf("%s (%s) is of the author's family: passed over, %s reviews it as a fresh session", e, label, baseEntry))
+			notes = append(notes, fmt.Sprintf("%s (%s) is of the author's family: passed over", e, label))
 			continue
 		}
 		if !taken[p.Family] {

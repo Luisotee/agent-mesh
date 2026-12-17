@@ -155,7 +155,10 @@ func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing
 		if !has {
 			return routing.Light, false
 		}
-		level = routing.LevelOf(cell.Rating)
+		level, ok := ratingLevel(cell.Rating)
+		if !ok {
+			return routing.Light, false
+		}
 		if dv, ok := rt.FitDelta[string(routing.Review)]; ok {
 			level += routing.Level(dv)
 			if level < routing.Unsuitable {
@@ -166,6 +169,22 @@ func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing
 			}
 		}
 		return level, true
+	}
+	return routing.Light, false
+}
+
+// ratingLevel maps a catalog review rating to a level; false for an empty or unknown rating, which counts as
+// unrated like a missing cell.
+func ratingLevel(s string) (routing.Level, bool) {
+	switch s {
+	case "unsuitable":
+		return routing.Unsuitable, true
+	case "light":
+		return routing.Light, true
+	case "mid":
+		return routing.Mid, true
+	case "strong":
+		return routing.Strong, true
 	}
 	return routing.Light, false
 }
@@ -239,7 +258,11 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 		return chainPick(kind, m0, false), true
 	}
 	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, band); m2 != "" {
-		return chainPick(kind, m2, true), true
+		// Another model of the same family is a fresh session; another family only swaps
+		// for the author's own model when it is at least as strong for review.
+		if modelFamily(kind, m2) == f0 || d.reviewStrength(r, kind, m2, levelOfTier(tier)) >= d.reviewStrength(r, kind, m0, levelOfTier(tier)) {
+			return chainPick(kind, m2, true), true
+		}
 	}
 	return chainPick(kind, m0, false), true
 }
