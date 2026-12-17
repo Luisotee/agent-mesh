@@ -60,4 +60,26 @@ public interface DecideSecretUseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getForwardedDeviceBytes();
+
+  /**
+   * <pre>
+   * A lead in the trusted tier behind a linked owned host forwarding to the home: its name. Set only by that
+   * host's meshd, which already checked the caller.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The forwardedLead.
+   */
+  java.lang.String getForwardedLead();
+  /**
+   * <pre>
+   * A lead in the trusted tier behind a linked owned host forwarding to the home: its name. Set only by that
+   * host's meshd, which already checked the caller.
+   * </pre>
+   *
+   * <code>string forwarded_lead = 5 [json_name = "forwardedLead"];</code>
+   * @return The bytes for forwardedLead.
+   */
+  com.google.protobuf.ByteString
+      getForwardedLeadBytes();
 }

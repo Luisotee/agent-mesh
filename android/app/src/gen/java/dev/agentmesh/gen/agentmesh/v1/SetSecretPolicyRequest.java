@@ -800,6 +800,47 @@ public  final class SetSecretPolicyRequest extends
     runOn_.add(value.toStringUtf8());
   }
 
+  public static final int LEADS_APPROVE_FIELD_NUMBER = 10;
+  private boolean leadsApprove_;
+  /**
+   * <pre>
+   * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+   * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+   * @return The leadsApprove.
+   */
+  @java.lang.Override
+  public boolean getLeadsApprove() {
+    return leadsApprove_;
+  }
+  /**
+   * <pre>
+   * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+   * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+   * @param value The leadsApprove to set.
+   */
+  private void setLeadsApprove(boolean value) {
+    
+    leadsApprove_ = value;
+  }
+  /**
+   * <pre>
+   * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+   * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+   */
+  private void clearLeadsApprove() {
+
+    leadsApprove_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1676,6 +1717,49 @@ public  final class SetSecretPolicyRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+     * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+     * @return The leadsApprove.
+     */
+    @java.lang.Override
+    public boolean getLeadsApprove() {
+      return instance.getLeadsApprove();
+    }
+    /**
+     * <pre>
+     * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+     * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+     * @param value The leadsApprove to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadsApprove(boolean value) {
+      copyOnWrite();
+      instance.setLeadsApprove(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+     * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+     * </pre>
+     *
+     * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadsApprove() {
+      copyOnWrite();
+      instance.clearLeadsApprove();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetSecretPolicyRequest)
   }
   @java.lang.Override
@@ -1702,10 +1786,11 @@ public  final class SetSecretPolicyRequest extends
             "sshHost_",
             "about_",
             "runOn_",
+            "leadsApprove_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0004\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u021a\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u0208\b\u0208\t\u021a";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0004\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u021a\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u0208\b\u0208\t\u021a\n\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

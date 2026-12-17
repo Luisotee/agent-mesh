@@ -84,4 +84,48 @@ public interface RevokeSecretGrantRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDirBytes();
+
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  java.lang.String getRepo();
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  com.google.protobuf.ByteString
+      getRepoBytes();
+
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  java.lang.String getBranch();
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  com.google.protobuf.ByteString
+      getBranchBytes();
+
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @return The repoProgram.
+   */
+  java.lang.String getRepoProgram();
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @return The bytes for repoProgram.
+   */
+  com.google.protobuf.ByteString
+      getRepoProgramBytes();
 }

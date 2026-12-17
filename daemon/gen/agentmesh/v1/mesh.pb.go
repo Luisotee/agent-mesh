@@ -18077,7 +18077,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xa1\xff\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x042\xa2\xff\x01\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -18412,9 +18412,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\rReleaseSecret\x12\".agentmesh.v1.ReleaseSecretRequest\x1a#.agentmesh.v1.ReleaseSecretResponse\"z\x8a\xb5\x18v\n" +
 	"\x01\a\x1a\x0esecret-release\"aRelease a secret, sealed, to an owned host that runs an approved program with it (meshd to meshd)\x12\xc7\x01\n" +
 	"\x10RequestSecretUse\x12%.agentmesh.v1.RequestSecretUseRequest\x1a&.agentmesh.v1.RequestSecretUseResponse\"d\x8a\xb5\x18`\n" +
-	"\x04\x01\x02\x05\a\x1a\x0esecret-request\"HAsk the user to allow a program on a host in a directory to use a secret\x12\xab\x01\n" +
-	"\x0fDecideSecretUse\x12$.agentmesh.v1.DecideSecretUseRequest\x1a%.agentmesh.v1.DecideSecretUseResponse\"K\x8a\xb5\x18G\n" +
-	"\x02\x05\a\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xcf\x01\n" +
+	"\x04\x01\x02\x05\a\x1a\x0esecret-request\"HAsk the user to allow a program on a host in a directory to use a secret\x12\xac\x01\n" +
+	"\x0fDecideSecretUse\x12$.agentmesh.v1.DecideSecretUseRequest\x1a%.agentmesh.v1.DecideSecretUseResponse\"L\x8a\xb5\x18H\n" +
+	"\x03\x05\a\x01\x10\x01\x1a\x0esecret-approve\"/Approve or decline a pending secret use request\x12\xcf\x01\n" +
 	"\x11RevokeSecretGrant\x12&.agentmesh.v1.RevokeSecretGrantRequest\x1a'.agentmesh.v1.RevokeSecretGrantResponse\"i\x8a\xb5\x18e\n" +
 	"\x02\x01\x05\x10\x01\x1a\rsecret-revoke\"NRevoke an approved program/host/directory pair for a secret (on the home host)\x12\xd0\x01\n" +
 	"\rAddBreakGlass\x12\".agentmesh.v1.AddBreakGlassRequest\x1a#.agentmesh.v1.AddBreakGlassResponse\"v\x8a\xb5\x18r\n" +

@@ -477,4 +477,17 @@ public interface SecretInfoOrBuilder extends
    * <code>repeated .agentmesh.v1.SecretGrant grants = 20 [json_name = "grants"];</code>
    */
   int getGrantsCount();
+
+  /**
+   * <pre>
+   * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+   * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+   * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+   * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+   * </pre>
+   *
+   * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+   * @return The leadsApprove.
+   */
+  boolean getLeadsApprove();
 }

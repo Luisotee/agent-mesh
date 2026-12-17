@@ -908,8 +908,9 @@ public interface MeshServiceClientInterface {
   public suspend fun requestSecretUse(request: RequestSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<RequestSecretUseResponse>
 
   /**
-   *  Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
-   *  device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+   *  Approve or decline a pending secret use request. A full device decides: a device of the home host, or a device
+   *  behind a linked owned host whose meshd forwards it; a run's lead in the trusted tier decides a released-code
+   *  request of a secret that allows it (leases, read-only devices and every other agent are refused).
    */
   public suspend fun decideSecretUse(request: DecideSecretUseRequest, headers: Headers = emptyMap()): ResponseMessage<DecideSecretUseResponse>
 

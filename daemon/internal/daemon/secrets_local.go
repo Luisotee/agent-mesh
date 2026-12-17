@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +35,7 @@ type secretUseReq struct {
 	by           string
 	hostName     string
 	hostDaemonID string
+	repo, branch string // a released-code request: program is the path inside the repo
 	at           time.Time
 }
 
@@ -151,14 +154,20 @@ func runOnNames(r store.Reader, ids_ []string) []string {
 }
 
 // grantMatches reports whether the grants hold the exact (program, host, dir) pair. Empty dir means the scratch
-// directory, on both sides.
+// directory, on both sides. A released-code grant never matches a path.
 func grantMatches(grants []*v1.SecretGrant, prog, hostDaemonID, dir string) bool {
-	for _, g := range grants {
-		if g.GetProgram() == prog && g.GetHostDaemonId() == hostDaemonID && g.GetDir() == dir {
-			return true
+	return grantIndex(grants, "", "", prog, hostDaemonID, dir) >= 0
+}
+
+// grantIndex is the index of the grant for (repo, branch, program, host, dir), or -1. A path grant has no repo or
+// branch; a released-code grant has no dir and its program is the path inside the repo.
+func grantIndex(grants []*v1.SecretGrant, repo, branch, prog, hostDaemonID, dir string) int {
+	for i, g := range grants {
+		if g.GetRepo() == repo && g.GetBranch() == branch && g.GetProgram() == prog && g.GetHostDaemonId() == hostDaemonID && g.GetDir() == dir {
+			return i
 		}
 	}
-	return false
+	return -1
 }
 
 // cleanSecretDir validates a secret run directory: empty (the scratch directory) or an absolute, clean path.
@@ -230,8 +239,14 @@ func (d *Daemon) ReleaseSecret(ctx context.Context, req *connect.Request[v1.Rele
 	// Either the user's own broad policy (the program is allowed and the host is in run_on) or the exact pair an
 	// approval granted. Approvals never widen run_on: every program in allow stays home-only otherwise. A grant
 	// needs only the variable set, never a non-empty allow list.
-	broad := secretContains(info.Allow, prog) && daemonID != "" && secretContains(info.RunOn, daemonID)
-	granted := grantMatches(info.Grants, prog, daemonID, dir)
+	// A released-code run: the host checked its checkout against the repo (secretrelease.go) and names the grant;
+	// an owned host's meshd is trusted for that as it is for the directory.
+	repo, branch := strings.TrimSpace(m.Repo), strings.TrimSpace(m.Branch)
+	broad := repo == "" && secretContains(info.Allow, prog) && daemonID != "" && secretContains(info.RunOn, daemonID)
+	granted := grantIndex(info.Grants, repo, branch, prog, daemonID, "") >= 0
+	if repo == "" {
+		granted = grantMatches(info.Grants, prog, daemonID, dir)
+	}
 	if info.InjectAs == "" {
 		return nil, failedPrecondition("nothing may use %s yet", name)
 	}
@@ -280,11 +295,38 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if ref.held != nil {
 		return nil, denied("a lease never receives a secret: it runs at the home")
 	}
+	// Released code is checked where the program is: by this host for its own caller, and a forwarding owned host's
+	// check is trusted as its directory is.
+	a := auth.ActorFrom(ctx)
+	fromHost := a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST
+	repo, branch, repoProg := "", "", ""
+	if m.Released {
+		if fromHost {
+			repo, branch, repoProg = strings.TrimSpace(m.Repo), strings.TrimSpace(m.Branch), strings.TrimSpace(m.RepoProgram)
+			if repo == "" || branch == "" || repoProg == "" || path.IsAbs(repoProg) || path.Clean(repoProg) != repoProg || strings.HasPrefix(repoProg, "../") {
+				return nil, invalid("a released request names its repo, branch and the program's path inside the repo")
+			}
+		} else {
+			c, err := releasedCheckoutOf(ctx, prog, "")
+			if err != nil {
+				return nil, failedPrecondition("released code: %v", err)
+			}
+			if repo, branch, err = releasedOrigin(ctx, c); err != nil {
+				return nil, failedPrecondition("released code: %v", err)
+			}
+			if err := releasedCheck(ctx, c, repo, branch); err != nil {
+				return nil, failedPrecondition("%s is not released code: %v", prog, err)
+			}
+			repoProg = c.rel
+		}
+		dir = ""
+	}
 	if !local {
 		var out *v1.RequestSecretUseResponse
 		_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 			resp, err := c.Mesh.RequestSecretUse(ctx, connect.NewRequest(&v1.RequestSecretUseRequest{Name: name, Program: prog,
-				InjectAs: m.InjectAs, Dir: dir, Why: m.Why, OnBehalfOf: who.name, Kind: who.kind, HostDaemonId: d.daemonID}))
+				InjectAs: m.InjectAs, Dir: dir, Why: m.Why, OnBehalfOf: who.name, Kind: who.kind, HostDaemonId: d.daemonID,
+				Released: m.Released, Repo: repo, Branch: branch, RepoProgram: repoProg}))
 			if err != nil {
 				return err
 			}
@@ -309,6 +351,9 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if _, err := checkAllow([]string{prog}); err != nil {
 		return nil, err
 	}
+	if m.Released {
+		prog = repoProg // the grant names the path inside the repo
+	}
 	inject := strings.TrimSpace(m.InjectAs)
 	if inject != "" && (!envNameRE.MatchString(inject) || !envAllowed(inject)) {
 		return nil, invalid("inject_as %q: the name of an environment variable (not PATH, HOME, LD_*...)", inject)
@@ -323,8 +368,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	// A forwarding host's own daemon id arrives in HostDaemonId; the home uses its token's peer id instead and
 	// ignores what a local caller sends.
 	hostDaemonID, hostName := "", ""
-	a := auth.ActorFrom(ctx)
-	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+	if fromHost {
 		owned, peerID, peerName, perr := r.HostPeer(a.Id)
 		if perr != nil || !owned {
 			return nil, denied("host %s is not marked as owned", a.Name)
@@ -352,7 +396,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		}
 	}
 	for _, q := range d.secretReqs {
-		if q.name == name && q.program == prog && q.hostDaemonID == hostDaemonID && q.injectAs == inject && q.dir == dir {
+		if q.name == name && q.program == prog && q.hostDaemonID == hostDaemonID && q.injectAs == inject && q.dir == dir && q.repo == repo && q.branch == branch {
 			return connect.NewResponse(&v1.RequestSecretUseResponse{Id: q.id,
 				Note: "the user was already asked: tell your lead you wait for the user"}), nil
 		}
@@ -361,7 +405,7 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 		return nil, failedPrecondition("%d secret requests already wait: ask the user to decide them first", secretReqMax)
 	}
 	id := ids.New("sq", 8)
-	q := &secretUseReq{id: id, name: name, program: prog, injectAs: inject, dir: dir,
+	q := &secretUseReq{id: id, name: name, program: prog, injectAs: inject, dir: dir, repo: repo, branch: branch,
 		why: strings.TrimSpace(m.Why), by: who.name, hostName: hostName, hostDaemonID: hostDaemonID, at: now}
 	d.secretReqs[id] = q
 	homeName := d.hostName
@@ -369,19 +413,23 @@ func (d *Daemon) RequestSecretUse(ctx context.Context, req *connect.Request[v1.R
 	if displayHost == "" {
 		displayHost = homeName + " (the home itself)"
 	}
-	displayDir := dir
-	if displayDir == "" {
-		displayDir = "a scratch directory"
+	displayDir := "in " + dir
+	if dir == "" {
+		displayDir = "in a scratch directory"
 	}
-	body := fmt.Sprintf("%s asks for %s with %s on %s in %s (variable %s), because: %s. Approve or decline it in the app's Knowledge panel on %s.",
+	note := "the user was asked: tell your lead you wait for the user"
+	if repo != "" {
+		displayDir = "from any clean checkout of " + repo + " at a commit on " + branch
+		note = "the user was asked; a run's lead may approve it when the secret allows that (`mesh secret approve --id " + id + "`)"
+	}
+	body := fmt.Sprintf("%s asks for %s with %s on %s %s (variable %s), because: %s. Approve or decline it in the app's Knowledge panel on %s.",
 		who.name, prog, name, displayHost, displayDir, secretOrDefault(inject, info.InjectAs, "(new)"), q.why, homeName)
 	n := &notice.Notice{Kind: notice.Notify, Title: "Secret use asked: " + name, Body: body,
 		Tab: notice.TabOverview, ForUser: true, Tag: secretReqTagPref + id, Notify: true}
 	if _, rerr := d.record(ctx, "", n); rerr != nil {
 		d.log.Warn("recording a secret request notice", "id", id, "err", rerr)
 	}
-	return connect.NewResponse(&v1.RequestSecretUseResponse{Id: id,
-		Note: "the user was asked: tell your lead you wait for the user"}), nil
+	return connect.NewResponse(&v1.RequestSecretUseResponse{Id: id, Note: note}), nil
 }
 
 func secretOrDefault(a, b, dflt string) string {
@@ -394,9 +442,11 @@ func secretOrDefault(a, b, dflt string) string {
 	return dflt
 }
 
-// DecideSecretUse approves or declines a pending secret use request. Only a full device decides: a device of the
-// home host, or a device behind a linked owned host whose meshd forwards it (with forwarded_device, which the home
-// trusts an owned link for and nothing else). Agents, leases and read-only devices are refused on both ends.
+// DecideSecretUse approves or declines a pending secret use request. A full device decides: a device of the home
+// host, or a device behind a linked owned host whose meshd forwards it (with forwarded_device, which the home trusts
+// an owned link for and nothing else). A run's lead in the trusted tier decides a released-code request of an env
+// or file secret that allows it (`leads_approve`, or the home's `secrets.leads_approve`), here or forwarded the same
+// way (forwarded_lead), and the user is told of each. Leases, read-only devices and other agents are refused.
 func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
@@ -412,14 +462,20 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		return nil, herr
 	}
 	if !local {
-		// Not the home: only a full device forwards; the home decides. Agents, leases and read-only devices stop here.
-		if a.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
-			return nil, denied("only a device may decide a secret use")
+		// Not the home: only a full device or a trusted lead forwards; the home decides. Other agents, leases and
+		// read-only devices stop here.
+		fwd := &v1.DecideSecretUseRequest{Meta: m.Meta, Id: strings.TrimSpace(m.Id), Decline: m.Decline}
+		switch {
+		case a.Class == v1.ActorClass_ACTOR_CLASS_DEVICE:
+			fwd.ForwardedDevice = a.Name
+		case a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isTrustedRootR(r, ctx):
+			fwd.ForwardedLead = a.Name
+		default:
+			return nil, denied("only a device, or a run's lead in the trusted tier, may decide a secret use")
 		}
 		var out *v1.DecideSecretUseResponse
 		_, ferr := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-			resp, err := c.Mesh.DecideSecretUse(ctx, connect.NewRequest(&v1.DecideSecretUseRequest{Meta: m.Meta,
-				Id: strings.TrimSpace(m.Id), Decline: m.Decline, ForwardedDevice: a.Name}))
+			resp, err := c.Mesh.DecideSecretUse(ctx, connect.NewRequest(fwd))
 			if err != nil {
 				return err
 			}
@@ -431,26 +487,38 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		}
 		return connect.NewResponse(out), nil
 	}
-	// The home: a device decides for itself, or an owned link forwards for the device it names.
-	decidedBy := ""
+	// The home: a device or a trusted lead decides for itself, or an owned link forwards for the one it names.
+	decidedBy, lead := "", false
+	fwdDevice, fwdLead := strings.TrimSpace(m.ForwardedDevice), strings.TrimSpace(m.ForwardedLead)
 	switch a.Class {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE:
-		if strings.TrimSpace(m.ForwardedDevice) != "" {
+		if fwdDevice != "" || fwdLead != "" {
 			return nil, denied("only a linked host's meshd forwards a decision")
 		}
 		decidedBy = a.Name
+	case v1.ActorClass_ACTOR_CLASS_ROOT:
+		if fwdDevice != "" || fwdLead != "" {
+			return nil, denied("only a linked host's meshd forwards a decision")
+		}
+		if !d.isTrustedRootR(r, ctx) {
+			return nil, denied("only a device, or a run's lead in the trusted tier, may decide a secret use")
+		}
+		decidedBy, lead = "lead "+a.Name, true
 	case v1.ActorClass_ACTOR_CLASS_HOST:
-		fwd := strings.TrimSpace(m.ForwardedDevice)
-		if fwd == "" {
-			return nil, denied("only a device may decide a secret use")
+		if (fwdDevice == "") == (fwdLead == "") {
+			return nil, denied("only a device, or a run's lead in the trusted tier, may decide a secret use")
 		}
 		owned, _, _, perr := r.HostPeer(a.Id)
 		if perr != nil || !owned {
 			return nil, denied("host %s is not marked as owned, so it may not forward a decision", a.Name)
 		}
-		decidedBy = "device " + fwd + " (through host " + a.Name + ")"
+		if fwdLead != "" {
+			decidedBy, lead = "lead "+fwdLead+" (through host "+a.Name+")", true
+		} else {
+			decidedBy = "device " + fwdDevice + " (through host " + a.Name + ")"
+		}
 	default:
-		return nil, denied("only a device may decide a secret use")
+		return nil, denied("only a device, or a run's lead in the trusted tier, may decide a secret use")
 	}
 	id := strings.TrimSpace(m.Id)
 	if id == "" {
@@ -472,6 +540,11 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 			d.log.Warn("recording a secret request expiry notice", "id", id, "err", rerr)
 		}
 		return nil, notFound("the request expired without a decision: ask again")
+	}
+	if lead {
+		if err := d.leadMayDecide(r, q); err != nil {
+			return nil, err
+		}
 	}
 	out := &v1.DecideSecretUseResponse{}
 	if m.Decline {
@@ -511,11 +584,15 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 			hostID = d.daemonID
 			hostDir = ""
 		}
-		if !grantMatches(info.Grants, q.program, hostID, hostDir) {
+		if lead && (info.Kind != "env" && info.Kind != "file" || !info.LeadsApprove && !d.settingBool(t.Reader, "secrets.leads_approve")) {
+			return denied("the user no longer lets a lead approve uses of %s", q.name)
+		}
+		if grantIndex(info.Grants, q.repo, q.branch, q.program, hostID, hostDir) < 0 {
 			if len(info.Grants) >= secretGrantMax {
 				return invalid("at most %d approved (program, host, dir) pairs", secretGrantMax)
 			}
-			info.Grants = append(info.Grants, &v1.SecretGrant{Program: q.program, HostDaemonId: hostID, Dir: hostDir})
+			info.Grants = append(info.Grants, &v1.SecretGrant{Program: q.program, HostDaemonId: hostID, Dir: hostDir,
+				Repo: q.repo, Branch: q.branch, DecidedBy: decidedBy, DecidedAt: tsOf(d.now())})
 		}
 		if info.InjectAs == "" {
 			if q.injectAs == "" {
@@ -541,8 +618,41 @@ func (d *Daemon) DecideSecretUse(ctx context.Context, req *connect.Request[v1.De
 		"Secret request approved: "+q.name, q.program+" may now run with it (decided by "+decidedBy+")")); rerr != nil {
 		d.log.Warn("recording a secret request decision notice", "id", id, "err", rerr)
 	}
-	d.log.Info("secret request approved", "secret", q.name, "program", q.program, "by", decidedBy)
+	d.log.Info("secret request approved", "secret", q.name, "program", q.program, "repo", q.repo, "by", decidedBy)
+	if lead {
+		// Every lead approval is the user's to see and revoke.
+		where := q.hostName
+		if where == "" {
+			where = d.hostName + " (the home itself)"
+		}
+		n := &notice.Notice{Kind: notice.Notify, Title: "A lead approved a secret use: " + q.name,
+			Body: fmt.Sprintf("%s let %s of %s (%s) run with %s on %s, asked by %s because: %s. Revoke it in the Knowledge panel if you did not want that.",
+				decidedBy, q.program, q.repo, q.branch, q.name, where, q.by, q.why),
+			Tab: notice.TabOverview, ForUser: true, Tag: "secret-lead-approved:" + id, Notify: true}
+		if _, rerr := d.record(ctx, "", n); rerr != nil {
+			d.log.Warn("recording a lead's secret approval notice", "id", id, "err", rerr)
+		}
+	}
 	return connect.NewResponse(out), nil
+}
+
+// leadMayDecide refuses a lead's decision but on a released-code request of an env or file secret the user lets
+// leads approve (`leads_approve` on the secret, or the home's `secrets.leads_approve` for every env and file secret).
+func (d *Daemon) leadMayDecide(r store.Reader, q *secretUseReq) error {
+	if q.repo == "" {
+		return denied("a lead decides only a released-code request (`mesh secret request --released`): %s asks for an exact path, which the user decides", q.id)
+	}
+	info, err := r.GetSecretInfo(q.name)
+	if err != nil {
+		return err
+	}
+	if info.Kind != "env" && info.Kind != "file" {
+		return denied("%s is a %s secret: the user decides its uses", q.name, info.Kind)
+	}
+	if !info.LeadsApprove && !d.settingBool(r, "secrets.leads_approve") {
+		return denied("the user has not let leads approve uses of %s: they allow it in the Knowledge panel (the secret's \"Leads may approve released code\"), or for every env and file secret with the `secrets.leads_approve` setting; until then the user decides", q.name)
+	}
+	return nil
 }
 
 // RevokeSecretGrant drops one approved (program, host, dir) pair. Only a device of the home host. A pair whose
@@ -555,12 +665,19 @@ func (d *Daemon) RevokeSecretGrant(ctx context.Context, req *connect.Request[v1.
 	}
 	name := strings.TrimSpace(m.Name)
 	prog := strings.TrimSpace(m.Program)
+	repo, branch := strings.TrimSpace(m.Repo), strings.TrimSpace(m.Branch)
+	if repo != "" {
+		prog = strings.TrimSpace(m.RepoProgram)
+	}
 	if name == "" || prog == "" {
 		return nil, invalid("give the secret's name and the program")
 	}
 	dir, err := cleanSecretDir(m.Dir)
 	if err != nil {
 		return nil, err
+	}
+	if repo != "" {
+		dir = ""
 	}
 	hostID := strings.TrimSpace(m.HostDaemonId)
 	if hostID == "" {
@@ -572,17 +689,11 @@ func (d *Daemon) RevokeSecretGrant(ctx context.Context, req *connect.Request[v1.
 		if err != nil {
 			return err
 		}
-		kept := info.Grants[:0]
-		for _, g := range info.Grants {
-			if g.GetProgram() == prog && g.GetHostDaemonId() == hostID && g.GetDir() == dir {
-				continue
-			}
-			kept = append(kept, g)
-		}
-		if len(kept) == len(info.Grants) {
+		i := grantIndex(info.Grants, repo, branch, prog, hostID, dir)
+		if i < 0 {
 			return notFound("no approved pair for %s on this host in %s", prog, dir)
 		}
-		info.Grants = kept
+		info.Grants = slices.Delete(info.Grants, i, i+1)
 		if ok, err := t.PutSecretInfo(info); err != nil || !ok {
 			return errors.Join(err, notFound("no secret %q", name))
 		}

@@ -132,4 +132,38 @@ public interface SecretUseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDirBytes();
+
+  /**
+   * <pre>
+   * A released-code request: the repo's https URL and branch (`program` is then the path inside the repo). Only
+   * such a request may a lead approve.
+   * </pre>
+   *
+   * <code>string repo = 11 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  java.lang.String getRepo();
+  /**
+   * <pre>
+   * A released-code request: the repo's https URL and branch (`program` is then the path inside the repo). Only
+   * such a request may a lead approve.
+   * </pre>
+   *
+   * <code>string repo = 11 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  com.google.protobuf.ByteString
+      getRepoBytes();
+
+  /**
+   * <code>string branch = 12 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  java.lang.String getBranch();
+  /**
+   * <code>string branch = 12 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  com.google.protobuf.ByteString
+      getBranchBytes();
 }

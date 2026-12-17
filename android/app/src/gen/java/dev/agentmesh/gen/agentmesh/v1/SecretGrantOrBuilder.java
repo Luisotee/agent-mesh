@@ -11,11 +11,19 @@ public interface SecretGrantOrBuilder extends
     com.google.protobuf.MessageLiteOrBuilder {
 
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @return The program.
    */
   java.lang.String getProgram();
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @return The bytes for program.
    */
@@ -81,4 +89,67 @@ public interface SecretGrantOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHostNameBytes();
+
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  java.lang.String getRepo();
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  com.google.protobuf.ByteString
+      getRepoBytes();
+
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  java.lang.String getBranch();
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  com.google.protobuf.ByteString
+      getBranchBytes();
+
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @return The decidedBy.
+   */
+  java.lang.String getDecidedBy();
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @return The bytes for decidedBy.
+   */
+  com.google.protobuf.ByteString
+      getDecidedByBytes();
+
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   * @return Whether the decidedAt field is set.
+   */
+  boolean hasDecidedAt();
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   * @return The decidedAt.
+   */
+  com.google.protobuf.Timestamp getDecidedAt();
 }

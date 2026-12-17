@@ -1648,6 +1648,53 @@ public  final class SecretInfo extends
     grants_.remove(index);
   }
 
+  public static final int LEADS_APPROVE_FIELD_NUMBER = 21;
+  private boolean leadsApprove_;
+  /**
+   * <pre>
+   * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+   * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+   * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+   * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+   * </pre>
+   *
+   * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+   * @return The leadsApprove.
+   */
+  @java.lang.Override
+  public boolean getLeadsApprove() {
+    return leadsApprove_;
+  }
+  /**
+   * <pre>
+   * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+   * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+   * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+   * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+   * </pre>
+   *
+   * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+   * @param value The leadsApprove to set.
+   */
+  private void setLeadsApprove(boolean value) {
+    
+    leadsApprove_ = value;
+  }
+  /**
+   * <pre>
+   * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+   * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+   * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+   * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+   * </pre>
+   *
+   * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+   */
+  private void clearLeadsApprove() {
+
+    leadsApprove_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SecretInfo parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3392,6 +3439,55 @@ public  final class SecretInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+     * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+     * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+     * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+     * </pre>
+     *
+     * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+     * @return The leadsApprove.
+     */
+    @java.lang.Override
+    public boolean getLeadsApprove() {
+      return instance.getLeadsApprove();
+    }
+    /**
+     * <pre>
+     * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+     * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+     * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+     * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+     * </pre>
+     *
+     * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+     * @param value The leadsApprove to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadsApprove(boolean value) {
+      copyOnWrite();
+      instance.setLeadsApprove(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+     * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+     * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+     * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+     * </pre>
+     *
+     * <code>bool leads_approve = 21 [json_name = "leadsApprove"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadsApprove() {
+      copyOnWrite();
+      instance.clearLeadsApprove();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SecretInfo)
   }
   @java.lang.Override
@@ -3430,12 +3526,13 @@ public  final class SecretInfo extends
             "runOnNames_",
             "grants_",
             dev.agentmesh.gen.agentmesh.v1.SecretGrant.class,
+            "leadsApprove_",
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0006\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0006\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u021a\u0005\u0208\u0006\u021a\u0007\u021a\b\u0208\t\u0208\n\u0208" +
               "\u000b\u0208\f\u0007\r\u1009\u0000\u000e\u1009\u0001\u000f\u0208\u0010\u0004\u0011" +
-              "\u0208\u0012\u021a\u0013\u021a\u0014\u001b";
+              "\u0208\u0012\u021a\u0013\u021a\u0014\u001b\u0015\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

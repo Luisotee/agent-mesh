@@ -65,7 +65,12 @@ type SecretInfo struct {
 	RunOnNames []string `protobuf:"bytes,19,rep,name=run_on_names,json=runOnNames,proto3" json:"run_on_names,omitempty"`
 	// Exact (program, host, dir) pairs an approval granted. A run on another host needs a matching pair;
 	// a program in `allow` alone runs on the home host only.
-	Grants        []*SecretGrant `protobuf:"bytes,20,rep,name=grants,proto3" json:"grants,omitempty"`
+	Grants []*SecretGrant `protobuf:"bytes,20,rep,name=grants,proto3" json:"grants,omitempty"`
+	// Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+	// as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+	// with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+	// file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+	LeadsApprove  bool `protobuf:"varint,21,opt,name=leads_approve,json=leadsApprove,proto3" json:"leads_approve,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -240,16 +245,33 @@ func (x *SecretInfo) GetGrants() []*SecretGrant {
 	return nil
 }
 
+func (x *SecretInfo) GetLeadsApprove() bool {
+	if x != nil {
+		return x.LeadsApprove
+	}
+	return false
+}
+
 // One approved (program, host, dir) pair: the program may run with the secret on that host in that directory.
+// A released-code grant (`repo` set) is instead (repo, branch, program inside the repo, host): the program may run
+// from any checkout on that host whose files all match a commit on that branch of that repo, checked against the
+// remote at each run, so one approval covers every later release, whatever the worktree's path.
 type SecretGrant struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Program string                 `protobuf:"bytes,1,opt,name=program,proto3" json:"program,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+	Program string `protobuf:"bytes,1,opt,name=program,proto3" json:"program,omitempty"`
 	// The peer daemon id of the owned host link.
 	HostDaemonId string `protobuf:"bytes,2,opt,name=host_daemon_id,json=hostDaemonId,proto3" json:"host_daemon_id,omitempty"`
 	// The working directory the run was asked for, absolute; empty means the scratch directory.
 	Dir string `protobuf:"bytes,3,opt,name=dir,proto3" json:"dir,omitempty"`
 	// The host's name, for display (view only, filled by secretView).
-	HostName      string `protobuf:"bytes,4,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	HostName string `protobuf:"bytes,4,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// A released-code grant: the repo's https URL and its default branch when the use was asked.
+	Repo   string `protobuf:"bytes,5,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch string `protobuf:"bytes,6,opt,name=branch,proto3" json:"branch,omitempty"`
+	// Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+	DecidedBy     string                 `protobuf:"bytes,7,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -310,6 +332,34 @@ func (x *SecretGrant) GetHostName() string {
 		return x.HostName
 	}
 	return ""
+}
+
+func (x *SecretGrant) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *SecretGrant) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *SecretGrant) GetDecidedBy() string {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return ""
+}
+
+func (x *SecretGrant) GetDecidedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DecidedAt
+	}
+	return nil
 }
 
 type ListSecretsRequest struct {
@@ -443,7 +493,11 @@ type SecretUseRequest struct {
 	HostName string                 `protobuf:"bytes,8,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
 	At       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=at,proto3" json:"at,omitempty"`
 	// The working directory the run was asked for, absolute; empty means the scratch directory.
-	Dir           string `protobuf:"bytes,10,opt,name=dir,proto3" json:"dir,omitempty"`
+	Dir string `protobuf:"bytes,10,opt,name=dir,proto3" json:"dir,omitempty"`
+	// A released-code request: the repo's https URL and branch (`program` is then the path inside the repo). Only
+	// such a request may a lead approve.
+	Repo          string `protobuf:"bytes,11,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch        string `protobuf:"bytes,12,opt,name=branch,proto3" json:"branch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -537,6 +591,20 @@ func (x *SecretUseRequest) GetAt() *timestamppb.Timestamp {
 func (x *SecretUseRequest) GetDir() string {
 	if x != nil {
 		return x.Dir
+	}
+	return ""
+}
+
+func (x *SecretUseRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *SecretUseRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
 	}
 	return ""
 }
@@ -830,7 +898,10 @@ type SetSecretPolicyRequest struct {
 	About   string `protobuf:"bytes,8,opt,name=about,proto3" json:"about,omitempty"`
 	// Host link device ids or names on the home where the allowed programs may also run (the whole list is replaced,
 	// like allow). Refused for ssh_key and sudo.
-	RunOn         []string `protobuf:"bytes,9,rep,name=run_on,json=runOn,proto3" json:"run_on,omitempty"`
+	RunOn []string `protobuf:"bytes,9,rep,name=run_on,json=runOn,proto3" json:"run_on,omitempty"`
+	// Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+	// every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+	LeadsApprove  bool `protobuf:"varint,10,opt,name=leads_approve,json=leadsApprove,proto3" json:"leads_approve,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -926,6 +997,13 @@ func (x *SetSecretPolicyRequest) GetRunOn() []string {
 		return x.RunOn
 	}
 	return nil
+}
+
+func (x *SetSecretPolicyRequest) GetLeadsApprove() bool {
+	if x != nil {
+		return x.LeadsApprove
+	}
+	return false
 }
 
 type SetSecretPolicyResponse struct {
@@ -1713,7 +1791,11 @@ type ReleaseSecretRequest struct {
 	RecipientKey []byte `protobuf:"bytes,5,opt,name=recipient_key,json=recipientKey,proto3" json:"recipient_key,omitempty"`
 	// The working directory the program will run in, absolute; empty means the scratch directory.
 	// It must match the approved pair's dir.
-	Dir           string `protobuf:"bytes,6,opt,name=dir,proto3" json:"dir,omitempty"`
+	Dir string `protobuf:"bytes,6,opt,name=dir,proto3" json:"dir,omitempty"`
+	// A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+	// path inside the repo. The home matches a released-code grant of that host.
+	Repo          string `protobuf:"bytes,7,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch        string `protobuf:"bytes,8,opt,name=branch,proto3" json:"branch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1786,6 +1868,20 @@ func (x *ReleaseSecretRequest) GetRecipientKey() []byte {
 func (x *ReleaseSecretRequest) GetDir() string {
 	if x != nil {
 		return x.Dir
+	}
+	return ""
+}
+
+func (x *ReleaseSecretRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *ReleaseSecretRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
 	}
 	return ""
 }
@@ -1875,7 +1971,17 @@ type RequestSecretUseRequest struct {
 	// The working directory the program will run in, absolute; the CLI defaults it to its own working directory
 	// when --dir is omitted (an explicit empty --dir or "dir":"" in --json, or none from another caller, means
 	// the scratch directory).
-	Dir           string `protobuf:"bytes,9,opt,name=dir,proto3" json:"dir,omitempty"`
+	Dir string `protobuf:"bytes,9,opt,name=dir,proto3" json:"dir,omitempty"`
+	// Ask for released code: any clean checkout, on this host, of the program's repo at a commit on the repo's
+	// default branch (checked against the remote now and at each run), instead of this exact path and directory. A
+	// run's lead may approve such a request when the secret allows it (`SecretInfo.leads_approve`, or the home's
+	// `secrets.leads_approve` setting).
+	Released bool `protobuf:"varint,10,opt,name=released,proto3" json:"released,omitempty"`
+	// Filled by a forwarding host for a released request, after it checked the checkout: the repo's https URL, its
+	// default branch and the program's path inside it.
+	Repo          string `protobuf:"bytes,11,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch        string `protobuf:"bytes,12,opt,name=branch,proto3" json:"branch,omitempty"`
+	RepoProgram   string `protobuf:"bytes,13,opt,name=repo_program,json=repoProgram,proto3" json:"repo_program,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1966,6 +2072,34 @@ func (x *RequestSecretUseRequest) GetDir() string {
 	return ""
 }
 
+func (x *RequestSecretUseRequest) GetReleased() bool {
+	if x != nil {
+		return x.Released
+	}
+	return false
+}
+
+func (x *RequestSecretUseRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *RequestSecretUseRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *RequestSecretUseRequest) GetRepoProgram() string {
+	if x != nil {
+		return x.RepoProgram
+	}
+	return ""
+}
+
 type RequestSecretUseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2018,8 +2152,9 @@ func (x *RequestSecretUseResponse) GetNote() string {
 	return ""
 }
 
-// Approve or decline a pending secret use request. Only a device of the home host, or a device behind a linked
-// owned host whose meshd forwards it (agents, leases and read-only devices are refused on both ends).
+// Approve or decline a pending secret use request. A device of the home host, or a device behind a linked owned host
+// whose meshd forwards it; or a run's lead in the trusted tier, for a released-code request of a secret that allows
+// it (leases, read-only devices and every other agent are refused on both ends).
 type DecideSecretUseRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -2028,8 +2163,11 @@ type DecideSecretUseRequest struct {
 	// A device behind a linked owned host forwarding to the home: its name. Set only by that host's meshd,
 	// which already checked the caller is a full device.
 	ForwardedDevice string `protobuf:"bytes,4,opt,name=forwarded_device,json=forwardedDevice,proto3" json:"forwarded_device,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// A lead in the trusted tier behind a linked owned host forwarding to the home: its name. Set only by that
+	// host's meshd, which already checked the caller.
+	ForwardedLead string `protobuf:"bytes,5,opt,name=forwarded_lead,json=forwardedLead,proto3" json:"forwarded_lead,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DecideSecretUseRequest) Reset() {
@@ -2090,6 +2228,13 @@ func (x *DecideSecretUseRequest) GetForwardedDevice() string {
 	return ""
 }
 
+func (x *DecideSecretUseRequest) GetForwardedLead() string {
+	if x != nil {
+		return x.ForwardedLead
+	}
+	return ""
+}
+
 type DecideSecretUseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Secret        *SecretInfo            `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
@@ -2144,7 +2289,11 @@ type RevokeSecretGrantRequest struct {
 	// The peer daemon id of the owned host link (or the home's own daemon id for a home approval).
 	HostDaemonId string `protobuf:"bytes,4,opt,name=host_daemon_id,json=hostDaemonId,proto3" json:"host_daemon_id,omitempty"`
 	// The working directory of the pair, absolute; empty means the scratch directory.
-	Dir           string `protobuf:"bytes,5,opt,name=dir,proto3" json:"dir,omitempty"`
+	Dir string `protobuf:"bytes,5,opt,name=dir,proto3" json:"dir,omitempty"`
+	// A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+	Repo          string `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch        string `protobuf:"bytes,7,opt,name=branch,proto3" json:"branch,omitempty"`
+	RepoProgram   string `protobuf:"bytes,8,opt,name=repo_program,json=repoProgram,proto3" json:"repo_program,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2210,6 +2359,27 @@ func (x *RevokeSecretGrantRequest) GetHostDaemonId() string {
 func (x *RevokeSecretGrantRequest) GetDir() string {
 	if x != nil {
 		return x.Dir
+	}
+	return ""
+}
+
+func (x *RevokeSecretGrantRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *RevokeSecretGrantRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *RevokeSecretGrantRequest) GetRepoProgram() string {
+	if x != nil {
+		return x.RepoProgram
 	}
 	return ""
 }
@@ -2890,7 +3060,7 @@ var File_agentmesh_v1_secrets_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\n" +
-	"\x1aagentmesh/v1/secrets.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x04\n" +
+	"\x1aagentmesh/v1/secrets.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x99\x05\n" +
 	"\n" +
 	"SecretInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
@@ -2918,19 +3088,26 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x06run_on\x18\x12 \x03(\tR\x05runOn\x12 \n" +
 	"\frun_on_names\x18\x13 \x03(\tR\n" +
 	"runOnNames\x121\n" +
-	"\x06grants\x18\x14 \x03(\v2\x19.agentmesh.v1.SecretGrantR\x06grants\"\x82\x01\n" +
+	"\x06grants\x18\x14 \x03(\v2\x19.agentmesh.v1.SecretGrantR\x06grants\x12#\n" +
+	"\rleads_approve\x18\x15 \x01(\bR\fleadsApprove\"\x88\x02\n" +
 	"\vSecretGrant\x12\x18\n" +
 	"\aprogram\x18\x01 \x01(\tR\aprogram\x12$\n" +
 	"\x0ehost_daemon_id\x18\x02 \x01(\tR\fhostDaemonId\x12\x16\n" +
 	"\x03dir\x18\x03 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x1b\n" +
-	"\thost_name\x18\x04 \x01(\tR\bhostName\"g\n" +
+	"\thost_name\x18\x04 \x01(\tR\bhostName\x12\x12\n" +
+	"\x04repo\x18\x05 \x01(\tR\x04repo\x12\x16\n" +
+	"\x06branch\x18\x06 \x01(\tR\x06branch\x12\x1d\n" +
+	"\n" +
+	"decided_by\x18\a \x01(\tR\tdecidedBy\x129\n" +
+	"\n" +
+	"decided_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\"g\n" +
 	"\x12ListSecretsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12)\n" +
 	"\x10forwarded_device\x18\x03 \x01(\tR\x0fforwardedDevice\"\x85\x01\n" +
 	"\x13ListSecretsResponse\x122\n" +
 	"\asecrets\x18\x01 \x03(\v2\x18.agentmesh.v1.SecretInfoR\asecrets\x12:\n" +
-	"\brequests\x18\x02 \x03(\v2\x1e.agentmesh.v1.SecretUseRequestR\brequests\"\xfb\x01\n" +
+	"\brequests\x18\x02 \x03(\v2\x1e.agentmesh.v1.SecretUseRequestR\brequests\"\xa7\x02\n" +
 	"\x10SecretUseRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2941,7 +3118,9 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\thost_name\x18\b \x01(\tR\bhostName\x12*\n" +
 	"\x02at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x16\n" +
 	"\x03dir\x18\n" +
-	" \x01(\tB\x04\x98\xb5\x18\x01R\x03dirJ\x04\b\x05\x10\x06R\x03env\"\x8d\x02\n" +
+	" \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x12\n" +
+	"\x04repo\x18\v \x01(\tR\x04repo\x12\x16\n" +
+	"\x06branch\x18\f \x01(\tR\x06branchJ\x04\b\x05\x10\x06R\x03env\"\x8d\x02\n" +
 	"\x10SetSecretRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -2961,7 +3140,7 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"*\n" +
 	"\x14DeleteSecretResponse\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\xfe\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xa3\x02\n" +
 	"\x16SetSecretPolicyRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -2971,7 +3150,9 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x05kinds\x18\x06 \x03(\tR\x05kinds\x12\x19\n" +
 	"\bssh_host\x18\a \x01(\tR\asshHost\x12\x14\n" +
 	"\x05about\x18\b \x01(\tR\x05about\x12\x15\n" +
-	"\x06run_on\x18\t \x03(\tR\x05runOn\"K\n" +
+	"\x06run_on\x18\t \x03(\tR\x05runOn\x12#\n" +
+	"\rleads_approve\x18\n" +
+	" \x01(\bR\fleadsApprove\"K\n" +
 	"\x17SetSecretPolicyResponse\x120\n" +
 	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"\x80\x01\n" +
 	"\x13SSHPublicKeyRequest\x12\x12\n" +
@@ -3036,7 +3217,7 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
 	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12'\n" +
-	"\x0ftimeout_seconds\x18\x06 \x01(\x05R\x0etimeoutSeconds\"\xb7\x01\n" +
+	"\x0ftimeout_seconds\x18\x06 \x01(\x05R\x0etimeoutSeconds\"\xe3\x01\n" +
 	"\x14ReleaseSecretRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aprogram\x18\x02 \x01(\tR\aprogram\x12 \n" +
@@ -3044,12 +3225,14 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"onBehalfOf\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12#\n" +
 	"\rrecipient_key\x18\x05 \x01(\fR\frecipientKey\x12\x16\n" +
-	"\x03dir\x18\x06 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"}\n" +
+	"\x03dir\x18\x06 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x12\n" +
+	"\x04repo\x18\a \x01(\tR\x04repo\x12\x16\n" +
+	"\x06branch\x18\b \x01(\tR\x06branch\"}\n" +
 	"\x15ReleaseSecretResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1b\n" +
 	"\tinject_as\x18\x02 \x01(\tR\binjectAs\x12\x10\n" +
 	"\x03env\x18\x03 \x03(\tR\x03env\x12!\n" +
-	"\fsealed_value\x18\x04 \x01(\fR\vsealedValue\"\xfb\x01\n" +
+	"\fsealed_value\x18\x04 \x01(\fR\vsealedValue\"\xe6\x02\n" +
 	"\x17RequestSecretUseRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1e\n" +
 	"\aprogram\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\aprogram\x12\x1b\n" +
@@ -3059,23 +3242,32 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"onBehalfOf\x12\x12\n" +
 	"\x04kind\x18\a \x01(\tR\x04kind\x12$\n" +
 	"\x0ehost_daemon_id\x18\b \x01(\tR\fhostDaemonId\x12\x16\n" +
-	"\x03dir\x18\t \x01(\tB\x04\x98\xb5\x18\x01R\x03dirJ\x04\b\x04\x10\x05R\x03env\">\n" +
+	"\x03dir\x18\t \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x1a\n" +
+	"\breleased\x18\n" +
+	" \x01(\bR\breleased\x12\x12\n" +
+	"\x04repo\x18\v \x01(\tR\x04repo\x12\x16\n" +
+	"\x06branch\x18\f \x01(\tR\x06branch\x12!\n" +
+	"\frepo_program\x18\r \x01(\tR\vrepoProgramJ\x04\b\x04\x10\x05R\x03env\">\n" +
 	"\x18RequestSecretUseResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04note\x18\x02 \x01(\tR\x04note\"\x9c\x01\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\"\xc3\x01\n" +
 	"\x16DecideSecretUseRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
 	"\adecline\x18\x03 \x01(\bR\adecline\x12)\n" +
-	"\x10forwarded_device\x18\x04 \x01(\tR\x0fforwardedDevice\"K\n" +
+	"\x10forwarded_device\x18\x04 \x01(\tR\x0fforwardedDevice\x12%\n" +
+	"\x0eforwarded_lead\x18\x05 \x01(\tR\rforwardedLead\"K\n" +
 	"\x17DecideSecretUseResponse\x120\n" +
-	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"\xbb\x01\n" +
+	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"\x8a\x02\n" +
 	"\x18RevokeSecretGrantRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
 	"\aprogram\x18\x03 \x01(\tB\x04\x98\xb5\x18\x01R\aprogram\x12$\n" +
 	"\x0ehost_daemon_id\x18\x04 \x01(\tR\fhostDaemonId\x12\x16\n" +
-	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"M\n" +
+	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x12\n" +
+	"\x04repo\x18\x06 \x01(\tR\x04repo\x12\x16\n" +
+	"\x06branch\x18\a \x01(\tR\x06branch\x12!\n" +
+	"\frepo_program\x18\b \x01(\tR\vrepoProgram\"M\n" +
 	"\x19RevokeSecretGrantResponse\x120\n" +
 	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"\xa0\x02\n" +
 	"\x0eBreakGlassInfo\x12\x12\n" +
@@ -3181,31 +3373,32 @@ var file_agentmesh_v1_secrets_proto_depIdxs = []int32{
 	39, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
 	39, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: agentmesh.v1.SecretInfo.grants:type_name -> agentmesh.v1.SecretGrant
-	0,  // 3: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
-	4,  // 4: agentmesh.v1.ListSecretsResponse.requests:type_name -> agentmesh.v1.SecretUseRequest
-	39, // 5: agentmesh.v1.SecretUseRequest.at:type_name -> google.protobuf.Timestamp
-	40, // 6: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 7: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	40, // 8: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	40, // 9: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 10: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	15, // 11: agentmesh.v1.RunWithSecretRequest.inputs:type_name -> agentmesh.v1.SecretInput
-	40, // 12: agentmesh.v1.DecideSecretUseRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 13: agentmesh.v1.DecideSecretUseResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	40, // 14: agentmesh.v1.RevokeSecretGrantRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 15: agentmesh.v1.RevokeSecretGrantResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	39, // 16: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
-	39, // 17: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
-	40, // 18: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	28, // 19: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	28, // 20: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
-	28, // 21: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
-	40, // 22: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	39, // 3: agentmesh.v1.SecretGrant.decided_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
+	4,  // 5: agentmesh.v1.ListSecretsResponse.requests:type_name -> agentmesh.v1.SecretUseRequest
+	39, // 6: agentmesh.v1.SecretUseRequest.at:type_name -> google.protobuf.Timestamp
+	40, // 7: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 8: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	40, // 9: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	40, // 10: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 11: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	15, // 12: agentmesh.v1.RunWithSecretRequest.inputs:type_name -> agentmesh.v1.SecretInput
+	40, // 13: agentmesh.v1.DecideSecretUseRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 14: agentmesh.v1.DecideSecretUseResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	40, // 15: agentmesh.v1.RevokeSecretGrantRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 16: agentmesh.v1.RevokeSecretGrantResponse.secret:type_name -> agentmesh.v1.SecretInfo
+	39, // 17: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
+	39, // 18: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
+	40, // 19: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	28, // 20: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	28, // 21: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
+	28, // 22: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	40, // 23: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_secrets_proto_init() }

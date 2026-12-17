@@ -407,7 +407,7 @@ func (d *Daemon) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSe
 			}
 			out.Requests = append(out.Requests, &v1.SecretUseRequest{Id: q.id, Name: q.name,
 				Program: q.program, InjectAs: q.injectAs, Dir: q.dir, Why: q.why, By: q.by,
-				HostName: q.hostName, At: tsOf(q.at)})
+				HostName: q.hostName, At: tsOf(q.at), Repo: q.repo, Branch: q.branch})
 		}
 		for _, id := range expired {
 			delete(d.secretReqs, id)
@@ -615,6 +615,7 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			// key (the confirmation was for the old one).
 			if old.Kind == kind {
 				info.Env, info.InjectAs, info.Allow, info.Kinds, info.RunOn, info.Grants = old.Env, old.InjectAs, old.Allow, old.Kinds, old.RunOn, old.Grants
+				info.LeadsApprove = old.LeadsApprove
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
 				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home. It
 				// keeps the host it was for, unbound, so an app can offer to confirm it again in one step.
@@ -637,6 +638,10 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 		case errors.Is(oerr, store.ErrNotFound):
 			if n, _ := t.Reader.CountSecrets(); n >= secretMaxCount {
 				return failedPrecondition("%d secrets are stored already", secretMaxCount)
+			}
+			// A trusted lead (the only agent that may store one) knew the value: it may approve released-code uses of it too.
+			if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) && (kind == "env" || kind == "file") {
+				info.LeadsApprove = true
 			}
 		default:
 			return oerr
@@ -849,6 +854,10 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		if (info.Kind == "ssh_key" || info.Kind == "sudo") && (len(runOn) > 0 || len(m.RunOn) > 0) {
 			return invalid("an ssh key or a sudo password is used on the home host only: it has no run_on")
 		}
+		if (info.Kind == "ssh_key" || info.Kind == "sudo") && m.LeadsApprove {
+			return invalid("an ssh key or a sudo password is never released to code: a lead approves no use of it")
+		}
+		info.LeadsApprove = m.LeadsApprove
 		if (info.Kind == "ssh_key" || info.Kind == "sudo") && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
 			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds

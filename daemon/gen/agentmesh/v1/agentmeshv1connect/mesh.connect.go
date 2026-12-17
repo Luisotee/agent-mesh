@@ -984,8 +984,9 @@ type MeshServiceClient interface {
 	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
 	// Ask the user to allow a program, on a host, in a directory, to use a secret.
 	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
-	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
-	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+	// Approve or decline a pending secret use request. A full device decides: a device of the home host, or a device
+	// behind a linked owned host whose meshd forwards it; a run's lead in the trusted tier decides a released-code
+	// request of a secret that allows it (leases, read-only devices and every other agent are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
 	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
@@ -3887,8 +3888,9 @@ type MeshServiceHandler interface {
 	ReleaseSecret(context.Context, *connect.Request[v1.ReleaseSecretRequest]) (*connect.Response[v1.ReleaseSecretResponse], error)
 	// Ask the user to allow a program, on a host, in a directory, to use a secret.
 	RequestSecretUse(context.Context, *connect.Request[v1.RequestSecretUseRequest]) (*connect.Response[v1.RequestSecretUseResponse], error)
-	// Approve or decline a pending secret use request. Only a full device decides: a device of the home host, or a
-	// device behind a linked owned host whose meshd forwards it (agents, leases and read-only devices are refused).
+	// Approve or decline a pending secret use request. A full device decides: a device of the home host, or a device
+	// behind a linked owned host whose meshd forwards it; a run's lead in the trusted tier decides a released-code
+	// request of a secret that allows it (leases, read-only devices and every other agent are refused).
 	DecideSecretUse(context.Context, *connect.Request[v1.DecideSecretUseRequest]) (*connect.Response[v1.DecideSecretUseResponse], error)
 	// Revoke an approved (program, host, dir) pair for a secret. Only a device of the home host. Policy edits also
 	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to

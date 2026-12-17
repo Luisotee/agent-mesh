@@ -24,6 +24,9 @@ public  final class RevokeSecretGrantRequest extends
     program_ = "";
     hostDaemonId_ = "";
     dir_ = "";
+    repo_ = "";
+    branch_ = "";
+    repoProgram_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -298,6 +301,167 @@ public  final class RevokeSecretGrantRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     dir_ = value.toStringUtf8();
+
+  }
+
+  public static final int REPO_FIELD_NUMBER = 6;
+  private java.lang.String repo_;
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  @java.lang.Override
+  public java.lang.String getRepo() {
+    return repo_;
+  }
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRepoBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(repo_);
+  }
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @param value The repo to set.
+   */
+  private void setRepo(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    repo_ = value;
+  }
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   */
+  private void clearRepo() {
+
+    repo_ = getDefaultInstance().getRepo();
+  }
+  /**
+   * <pre>
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   * </pre>
+   *
+   * <code>string repo = 6 [json_name = "repo"];</code>
+   * @param value The bytes for repo to set.
+   */
+  private void setRepoBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    repo_ = value.toStringUtf8();
+
+  }
+
+  public static final int BRANCH_FIELD_NUMBER = 7;
+  private java.lang.String branch_;
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  @java.lang.Override
+  public java.lang.String getBranch() {
+    return branch_;
+  }
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBranchBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(branch_);
+  }
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @param value The branch to set.
+   */
+  private void setBranch(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    branch_ = value;
+  }
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   */
+  private void clearBranch() {
+
+    branch_ = getDefaultInstance().getBranch();
+  }
+  /**
+   * <code>string branch = 7 [json_name = "branch"];</code>
+   * @param value The bytes for branch to set.
+   */
+  private void setBranchBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    branch_ = value.toStringUtf8();
+
+  }
+
+  public static final int REPO_PROGRAM_FIELD_NUMBER = 8;
+  private java.lang.String repoProgram_;
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @return The repoProgram.
+   */
+  @java.lang.Override
+  public java.lang.String getRepoProgram() {
+    return repoProgram_;
+  }
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @return The bytes for repoProgram.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRepoProgramBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(repoProgram_);
+  }
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @param value The repoProgram to set.
+   */
+  private void setRepoProgram(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    repoProgram_ = value;
+  }
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   */
+  private void clearRepoProgram() {
+
+    repoProgram_ = getDefaultInstance().getRepoProgram();
+  }
+  /**
+   * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+   * @param value The bytes for repoProgram to set.
+   */
+  private void setRepoProgramBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    repoProgram_ = value.toStringUtf8();
 
   }
 
@@ -686,6 +850,173 @@ public  final class RevokeSecretGrantRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+     * </pre>
+     *
+     * <code>string repo = 6 [json_name = "repo"];</code>
+     * @return The repo.
+     */
+    @java.lang.Override
+    public java.lang.String getRepo() {
+      return instance.getRepo();
+    }
+    /**
+     * <pre>
+     * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+     * </pre>
+     *
+     * <code>string repo = 6 [json_name = "repo"];</code>
+     * @return The bytes for repo.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRepoBytes() {
+      return instance.getRepoBytes();
+    }
+    /**
+     * <pre>
+     * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+     * </pre>
+     *
+     * <code>string repo = 6 [json_name = "repo"];</code>
+     * @param value The repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepo(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRepo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+     * </pre>
+     *
+     * <code>string repo = 6 [json_name = "repo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRepo() {
+      copyOnWrite();
+      instance.clearRepo();
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+     * </pre>
+     *
+     * <code>string repo = 6 [json_name = "repo"];</code>
+     * @param value The bytes for repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepoBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRepoBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string branch = 7 [json_name = "branch"];</code>
+     * @return The branch.
+     */
+    @java.lang.Override
+    public java.lang.String getBranch() {
+      return instance.getBranch();
+    }
+    /**
+     * <code>string branch = 7 [json_name = "branch"];</code>
+     * @return The bytes for branch.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getBranchBytes() {
+      return instance.getBranchBytes();
+    }
+    /**
+     * <code>string branch = 7 [json_name = "branch"];</code>
+     * @param value The branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranch(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setBranch(value);
+      return this;
+    }
+    /**
+     * <code>string branch = 7 [json_name = "branch"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBranch() {
+      copyOnWrite();
+      instance.clearBranch();
+      return this;
+    }
+    /**
+     * <code>string branch = 7 [json_name = "branch"];</code>
+     * @param value The bytes for branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranchBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setBranchBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+     * @return The repoProgram.
+     */
+    @java.lang.Override
+    public java.lang.String getRepoProgram() {
+      return instance.getRepoProgram();
+    }
+    /**
+     * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+     * @return The bytes for repoProgram.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRepoProgramBytes() {
+      return instance.getRepoProgramBytes();
+    }
+    /**
+     * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+     * @param value The repoProgram to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepoProgram(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRepoProgram(value);
+      return this;
+    }
+    /**
+     * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRepoProgram() {
+      copyOnWrite();
+      instance.clearRepoProgram();
+      return this;
+    }
+    /**
+     * <code>string repo_program = 8 [json_name = "repoProgram"];</code>
+     * @param value The bytes for repoProgram to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepoProgramBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRepoProgramBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RevokeSecretGrantRequest)
   }
   @java.lang.Override
@@ -708,10 +1039,13 @@ public  final class RevokeSecretGrantRequest extends
             "program_",
             "hostDaemonId_",
             "dir_",
+            "repo_",
+            "branch_",
+            "repoProgram_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
