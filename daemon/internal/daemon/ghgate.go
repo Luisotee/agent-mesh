@@ -146,7 +146,7 @@ func (g *ghGate) succeeded(now time.Time) {
 	}
 }
 
-// refused records that a call of bucket was refused for a rate limit: it reads `gh api rate_limit` (free of the
+// ghRefused records that a call of bucket was refused for a rate limit: it reads `gh api rate_limit` (free of the
 // hourly budget) to tell a spent hourly budget from a secondary limit, pauses accordingly and returns the pause. One
 // classification at a time: a call refused meanwhile finds the pause the first one made.
 func (d *Daemon) ghRefused(ctx context.Context, cwd, bucket string) error {

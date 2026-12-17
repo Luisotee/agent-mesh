@@ -208,14 +208,6 @@ func (t *prTracker) seed(agentID string, rows []*v1.PullRequest) {
 	}
 }
 
-// tracked reports whether the daemon has read (or been taught about) the agent's PRs since it started.
-func (t *prTracker) tracked(agentID string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	_, seen := t.tried[agentID]
-	return seen
-}
-
 // lastRead is when the agent's PRs were last read from GitHub in full (zero: not since this daemon started, or the
 // last read failed, so that it is tried again).
 func (t *prTracker) lastRead(agentID string) time.Time {
@@ -802,9 +794,7 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		if err != nil {
 			return
 		}
-		if !d.prs.tracked(a.Id) {
-			d.prs.seed(a.Id, rows)
-		}
+		d.prs.seed(a.Id, rows) // a no-op for an agent already tracked
 		if d.settledPRs(ctx, a, rows) {
 			return
 		}
