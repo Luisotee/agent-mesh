@@ -213,6 +213,7 @@ type Daemon struct {
 	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
 	titled        sync.Map      // run id -> true: a run an AI title was tried for in this process
 	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	idleClosed    sync.Map      // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
 	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)

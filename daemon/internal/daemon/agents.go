@@ -738,6 +738,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.pruneMutations(ctx)
 				d.goBG(func() {
 					d.tmpSweepPass(ctx)
+					d.closeIdleRunsPass(ctx)
 					d.pruneEndedRunsPass(ctx)
 					d.housekeepingPass(ctx) // the retired archive and the rest of the disk rules (housekeeping.go)
 					d.diskBudgetPass(ctx)

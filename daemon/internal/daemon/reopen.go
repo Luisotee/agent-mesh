@@ -1739,6 +1739,13 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if a0.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a0.Name)
 	}
+	// Every check above has passed: the user resuming an agent of a closed run opens the run again (`closeIdleRunsPass`).
+	if targetRunID == a0.RunId {
+		if err := d.reopenRunForUser(ctx, actor, a0); err != nil {
+			return nil, err
+		}
+		r1 = d.store.Read(ctx)
+	}
 	run, err := r1.GetRun(targetRunID)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, notFound("no run %q", targetRunID)
