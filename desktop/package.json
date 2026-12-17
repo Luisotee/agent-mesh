@@ -1,6 +1,6 @@
 {
   "name": "agent-mesh-desktop",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "private": true,
   "description": "agent-mesh desktop app",
   "type": "module",
