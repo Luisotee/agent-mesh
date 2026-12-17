@@ -110,7 +110,7 @@ func speedCallKey(cli, model string) string {
 	switch {
 	case cli == claude.Kind:
 		l := strings.ToLower(model)
-		for _, fam := range []string{"opus", "sonnet", "haiku"} {
+		for _, fam := range []string{"opus", "sonnet", "haiku", "fable"} {
 			if strings.Contains(l, fam) {
 				return "claude/" + fam
 			}
@@ -257,7 +257,7 @@ func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
 				level = a.Tier
 			}
 			st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: speedCell{
-				cli: a.Kind, model: ag.model, kind: catKindOfJob(a.Job, a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER), level: level}})
+				cli: a.Kind, model: ag.model, kind: agentCatKind(a), level: level}})
 		}
 	}
 }
