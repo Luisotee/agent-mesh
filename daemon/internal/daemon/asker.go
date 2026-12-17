@@ -74,6 +74,8 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo)
 	var why []string
 	why = append(why, notes...)
+	// out.Why is the walk's own reasons (a CLI or model passed over), not the catalog's skip notes before it.
+	walkWhy := func(l []string) []string { return l[len(notes):] }
 	var peak peakChoice
 	try := func(k, m, cellEffort string) (string, string, string, bool) {
 		if reason := skip[k]; reason != "" {
@@ -125,7 +127,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 				continue
 			}
 			if m, e2, acct, ok := try(c.CLI, c.ID, c.Effort); ok {
-				out.Kind, out.Model, out.Effort, out.Account, out.Why = c.CLI, m, e2, acct, why
+				out.Kind, out.Model, out.Effort, out.Account, out.Why = c.CLI, m, e2, acct, walkWhy(why)
 				return out, nil
 			}
 		}
@@ -215,7 +217,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 					continue
 				}
 				out.Ranked = false
-				out.Kind, out.Model, out.Effort, out.Note, out.Account, out.Why = k, on.Model, eff2, note2, on.Account, lastWhy
+				out.Kind, out.Model, out.Effort, out.Note, out.Account, out.Why = k, on.Model, eff2, note2, on.Account, walkWhy(lastWhy)
 				return out, nil
 			}
 		}
@@ -223,7 +225,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			lastWhy = append(lastWhy, k+": "+lineOf(rerr.Error()))
 		}
 	}
-	out.Why = lastWhy
+	out.Why = walkWhy(lastWhy)
 	if peak.ok() {
 		return out, d.peakError(peak)
 	}
