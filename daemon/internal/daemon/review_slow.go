@@ -102,8 +102,8 @@ func nudgedAlready(r store.Reader, a *v1.Agent, since time.Time) bool {
 func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft time.Duration, peers bool) bool {
 	mu := d.agentLock(agentID)
 	mu.Lock()
-	defer mu.Unlock()
-	var told *v1.Message
+	var told, stored *v1.Message
+	var reviewer *v1.Agent
 	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		ask, err := tx.GetAsk(askID)
 		if err != nil || ask.Status != v1.AskStatus_ASK_STATUS_OPEN {
@@ -124,12 +124,14 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		if peers {
 			text, how = nudgePeerText, "it was asked to write its answer now with what it has (half of ask.timeout). If it sends nothing by the ask's deadline (ask.timeout), its last words are kept as a partial answer."
 		}
-		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, text); err != nil {
+		if stored, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, text); err != nil {
 			return err
 		}
+		reviewer = a
 		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how), true)
 		return err
 	})
+	mu.Unlock()
 	if err != nil {
 		if ctx.Err() == nil {
 			d.log.Warn("asking a slow reviewer for its findings", "agent", agentID, "err", err)
@@ -137,7 +139,11 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		return ctx.Err() != nil
 	}
 	d.ringMsg(told)
-	d.deliverSoon(agentID)
+	if stored != nil && reviewer != nil {
+		if err := d.pushIntoTurn(ctx, reviewer, stored, true); err != nil && ctx.Err() == nil {
+			d.log.Warn("pushing a slow-reviewer nudge into its turn", "agent", reviewer.Name, "err", err)
+		}
+	}
 	return true
 }
 

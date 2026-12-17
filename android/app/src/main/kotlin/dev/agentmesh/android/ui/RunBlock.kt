@@ -110,7 +110,7 @@ private fun BlockHeader(title: String) = SectionHeader(title)
 private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: String, onOpen: (String) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val list = remember(state.agents, state.agentWaits, state.waiting, state.messages, state.runs, openAgent) {
-        backgroundOfRun(runId, state.agents.values, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet(), openAgent)
+        backgroundOfRun(runId, state.agents, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet(), openAgent)
     }
     if (list.isEmpty()) return
     BlockHeader("Background · ${list.size}")

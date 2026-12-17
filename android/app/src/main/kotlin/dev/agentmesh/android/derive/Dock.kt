@@ -33,8 +33,10 @@ class Tile(
     val leadRepo: String? = null,
     /** When the agent reported done or failed, in the host's clock (ms); 0 with no report. */
     val reportAt: Long = 0,
+    /** A planner handed over to an executor that is alive: folded into its executor as a helper. */
+    val standby: Boolean = false,
 ) {
-    fun withHost(hostId: String, hostName: String, skewMs: Long, workers: Int) = Tile(agent, run, activity, lastSent, hostId, hostName, skewMs, workers, stage, facts, leadRepo, reportAt)
+    fun withHost(hostId: String, hostName: String, skewMs: Long, workers: Int) = Tile(agent, run, activity, lastSent, hostId, hostName, skewMs, workers, stage, facts, leadRepo, reportAt, standby)
 }
 
 /** A tile whose agent reported done leaves the dock after this long (the desktop's `DONE_LEAVES_MS`). */
@@ -76,7 +78,8 @@ class DockHost(
  * phone's clock (each host's own is corrected by how far it is ahead), the host's name on each tile.
  */
 fun dockTilesAcross(hosts: List<DockHost>): List<Tile> {
-    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages, h.waits, h.asks, h.pullRequests).map { it.withHost(h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
+    // A standby planner has no tile of its own: it is folded into its executor (the tree strip's planner chip opens it).
+    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages, h.waits, h.asks, h.pullRequests).filter { !it.standby }.map { it.withHost(h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
     return all.sortedWith(
         compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent).let { t -> if (t > 0) t - it.skewMs else 0L } }.thenBy { it.agent.name }.thenBy { it.hostName },
     )
@@ -107,7 +110,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         if (!alive(a) || run?.status == RunStatus.RUN_STATUS_CLOSED) null
         else {
             val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values), pr = pullRequests[a.id]?.pullRequestsList?.any { it.state == "open" || it.state == "unknown" } == true)
-            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) tidyDoorbell(a.stateDetail) else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId], reportAt = reports[a.id]?.takeIf { it.hasCreatedAt() }?.createdAt?.toMillis() ?: 0L)
+            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) tidyDoorbell(a.stateDetail) else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId], reportAt = reports[a.id]?.takeIf { it.hasCreatedAt() }?.createdAt?.toMillis() ?: 0L, standby = isStandbyPlanner(a, agents))
         }
     }
     return tiles.sortedWith(compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent) }.thenBy { it.agent.name })

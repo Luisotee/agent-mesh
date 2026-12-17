@@ -1,5 +1,5 @@
-import { AgentRole, AgentState, RunStatus, type Agent, type Run } from './gen/agentmesh/v1/types_pb'
-import { buildTrees, exitKind, leadOf, repoName, type TreeNode } from './derive'
+import { AgentPhase, AgentRole, AgentState, RunStatus, type Agent, type Run } from './gen/agentmesh/v1/types_pb'
+import { buildTrees, exitKind, isStandbyPlanner, leadOf, repoName, type TreeNode } from './derive'
 
 /** What the sidebar needs of one host. */
 export interface SidebarHost {
@@ -139,12 +139,12 @@ const unarchived = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap((n) => (n.ag
  * that `shown` refuses (an ended one, when the sidebar hides them) goes to `ended`, and what it started stays in its place
  * (so a live reviewer of an ended worker joins its lead's helpers).
  */
-function split(nodes: TreeNode[], leadRepo: string, shown: (a: Agent) => boolean, gone: (a: Agent) => boolean): { helpers: Agent[]; workers: WorkerRow[]; ended: Agent[] } {
+function split(nodes: TreeNode[], leadRepo: string, shown: (a: Agent) => boolean, gone: (a: Agent) => boolean, agents: Record<string, Agent>): { helpers: Agent[]; workers: WorkerRow[]; ended: Agent[] } {
   const helpers: Agent[] = []
   const workers: WorkerRow[] = []
   const ended: Agent[] = []
   for (const n of unarchived(nodes)) {
-    const under = split(n.children, leadRepo, shown, gone)
+    const under = split(n.children, leadRepo, shown, gone, agents)
     ended.push(...under.ended)
     if (!shown(n.agent)) {
       // A retired agent is not listed at all (the palette finds it and brings it back); an exited one waits in the "Ended" fold.
@@ -153,7 +153,7 @@ function split(nodes: TreeNode[], leadRepo: string, shown: (a: Agent) => boolean
       workers.push(...under.workers)
       continue
     }
-    if (helper(n.agent)) {
+    if (helper(n.agent) || isStandbyPlanner(n.agent, agents)) {
       helpers.push(n.agent)
       // Whatever a read-only agent started folds in with it.
       helpers.push(...under.helpers, ...flatten(under.workers))
@@ -189,7 +189,7 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const lead = roots[leadAt]
     const rest = roots.filter((_, i) => i !== leadAt)
     const leadRepo = lead?.agent.repo ?? ''
-    const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown, o.hideEnded ? (a) => retired(a) && !h.waiting.has(a.id) : () => false)
+    const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown, o.hideEnded ? (a) => retired(a) && !h.waiting.has(a.id) : () => false, h.agents)
     const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, created: 0, earlier: false }
     const all = leadAgents(row)
     // An open run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past. A stopped run stays under Earlier (stopping retires its agents): that row is where it is deleted.
@@ -328,12 +328,18 @@ export function filterSections(sections: HostSection[], query: string): HostSect
 
 export const sameSetup = (a?: LeadRow, b?: LeadRow) => (a && b ? sameLead(a, b) : a === b)
 
-/** "2 reviews", "1 asker", "1 researcher", "2 reviews, 1 researcher, 1 asker": a worker's read-only agents as one chip, or nothing. */
+/** "1 planner", "2 reviews", "1 asker", "1 researcher", "1 planner, 2 reviews, 1 researcher, 1 asker": a worker's helpers as one chip, or nothing. */
 export function helpersLabel(helpers: Agent[]): string {
+  const planners = helpers.filter((a) => a.phase === AgentPhase.PLANNING && !!a.executorId && a.state !== AgentState.NEEDS_INPUT && a.state !== AgentState.ERROR).length
   const reviews = helpers.filter((a) => a.role === AgentRole.REVIEWER).length
   const researchers = helpers.filter((a) => a.role === AgentRole.RESEARCHER).length
-  const asks = helpers.length - reviews - researchers
-  return [reviews > 0 ? `${reviews} ${reviews === 1 ? 'review' : 'reviews'}` : '', researchers > 0 ? `${researchers} ${researchers === 1 ? 'researcher' : 'researchers'}` : '', asks > 0 ? `${asks} ${asks === 1 ? 'asker' : 'askers'}` : ''].filter(Boolean).join(', ')
+  const asks = helpers.length - planners - reviews - researchers
+  return [
+    planners > 0 ? `${planners} ${planners === 1 ? 'planner' : 'planners'}` : '',
+    reviews > 0 ? `${reviews} ${reviews === 1 ? 'review' : 'reviews'}` : '',
+    researchers > 0 ? `${researchers} ${researchers === 1 ? 'researcher' : 'researchers'}` : '',
+    asks > 0 ? `${asks} ${asks === 1 ? 'asker' : 'askers'}` : '',
+  ].filter(Boolean).join(', ')
 }
 
 /** Whether any of these agents is working now (the helpers chip spins while one is). */

@@ -673,6 +673,13 @@ func (t *Tx) ClearAskedUser(leadID string) error {
 	return err
 }
 
+// ClearWaiting closes one waiting row by message id, only when it was sent by fromID: a plan handed over to an
+// executor stops waiting on its recipient there, while other open rows from the same planner (e.g. a question) stay.
+func (t *Tx) ClearWaiting(fromID, msgID string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM waiting WHERE message_id = ? AND from_id = ?`, msgID, fromID)
+	return err
+}
+
 // Waiting returns the plans and questions sent to an agent that no answer to their author has followed, oldest
 // first.
 func (r Reader) Waiting(toID string) ([]*v1.Message, error) {
