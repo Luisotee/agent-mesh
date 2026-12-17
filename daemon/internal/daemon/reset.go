@@ -919,7 +919,7 @@ func (d *Daemon) autoReset(ctx context.Context) {
 		if lr := root.LastReset; lr != nil && lr.RequestedAt != nil && d.now().Sub(lr.RequestedAt.AsTime()) < t.Backoff {
 			continue // a failing one shouldn't repeat every minute
 		}
-		if mail, err := r.Inbox(root.Id, false); err != nil || len(mail) > 0 {
+		if mail, err := r.Inbox(root.Id, false); err != nil || len(ringable(mail)) > 0 {
 			continue
 		}
 		c := d.rootContext(ctx, d.agentView(root))

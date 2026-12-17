@@ -274,9 +274,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 		if err != nil && ctx.Err() == nil {
 			d.log.Warn("settling an ask", "ask", a.Id, "err", err)
 		}
-		if ring != nil && d.notify != nil {
-			d.notify(ring.ToId)
-		}
+		d.ringMsg(ring)
 		if err == nil {
 			for _, id := range retired {
 				if err := d.finishRetire(ctx, id); err != nil && ctx.Err() == nil {

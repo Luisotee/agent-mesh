@@ -558,7 +558,7 @@ func (d *Daemon) markMirrorHostDown(ctx context.Context, l remoteRunLink, since 
 		if len(names) > 0 {
 			text += " Workers there: " + strings.Join(names, ", ") + "."
 		}
-		d.tellRoot(root, text)
+		d.tellRootQuiet(root, text)
 	}
 	return true
 }
@@ -582,7 +582,7 @@ func (d *Daemon) markMirrorHostUp(l remoteRunLink, told bool) {
 	}
 	if told {
 		if root, err := d.runRoot(r, local.LocalRunId); err == nil {
-			d.tellRoot(root, fmt.Sprintf("[mesh alert host] %s answers again: its workers' states are current.", h.Name))
+			d.tellRootQuiet(root, fmt.Sprintf("[mesh alert host] %s answers again: its workers' states are current.", h.Name))
 		}
 	}
 }
@@ -872,6 +872,7 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 		toName = p.Name
 	}
 	from := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_WORKER, Id: mirror.Id, RunId: runID, Name: mirror.Name}
+	var stored *v1.Message
 	err := d.store.Write(ctx, from, "", func(tx *store.Tx) error {
 		// Authoritative check inside the write: a local send may have stored its copy since the read above.
 		if seen, err := localMessageByRemote(tx.Reader, runID, msg.Id); err != nil {
@@ -887,13 +888,16 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 		if err := tx.PutMessage(local); err != nil {
 			return err
 		}
-		_, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: mirror.Id,
-			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: local}}})
-		return err
+		if _, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: mirror.Id,
+			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: local}}}); err != nil {
+			return err
+		}
+		stored = local
+		return nil
 	})
 	// A local send rings its recipient at once; a report from B must too, or the root waits for the next tick.
-	if err == nil && d.notify != nil && toID != "" {
-		d.notify(toID)
+	if err == nil && stored != nil {
+		d.ringMsg(stored)
 	}
 	return err
 }

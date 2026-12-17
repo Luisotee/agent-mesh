@@ -12,6 +12,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,10 +50,39 @@ func owesParent(a *v1.Agent) bool {
 	return a.ParentId != "" && a.Role != v1.AgentRole_AGENT_ROLE_ROOT
 }
 
+// The escape hatch: quiet alerts about one agent to one recipient are folded; the quietAlertEscalate-th within
+// quietAlertWindow since the last loud alert about it is stored loud instead, as one actionable alert.
+const (
+	quietAlertWindow   = 10 * time.Minute
+	quietAlertEscalate = 5
+)
+
+// quietAlerts reports whether daemon alerts that need nothing from the lead are stored quiet (`delivery.quiet_alerts`).
+func (d *Daemon) quietAlerts(r store.Reader) bool {
+	v, err := d.Setting(r, "delivery.quiet_alerts")
+	if err != nil {
+		return true
+	}
+	on, _ := v.(bool)
+	return on
+}
+
+// ringMsg rings a message's recipient when the message is not quiet and the daemon has a notifier.
+func (d *Daemon) ringMsg(m *v1.Message) {
+	if m != nil && !m.Quiet && d.notify != nil {
+		d.notify(m.ToId)
+	}
+}
+
 // tellTx stores a message from the daemon to an agent, with its event.
 func tellTx(tx *store.Tx, to *v1.Agent, body string) (*v1.Message, error) {
+	return tellMsgTx(tx, to, body, false)
+}
+
+// tellMsgTx stores a message from the daemon to an agent, with its event; quiet is Message.quiet.
+func tellMsgTx(tx *store.Tx, to *v1.Agent, body string, quiet bool) (*v1.Message, error) {
 	m := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: meshActor, ToId: to.Id, ToName: to.Name,
-		Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: body, CreatedAt: tsOf(tx.Now())}
+		Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: body, Quiet: quiet, CreatedAt: tsOf(tx.Now())}
 	if err := tx.PutMessage(m); err != nil {
 		return nil, err
 	}
@@ -60,9 +91,97 @@ func tellTx(tx *store.Tx, to *v1.Agent, body string) (*v1.Message, error) {
 	return m, err
 }
 
+// tellQuietTx stores a daemon alert that needs nothing from the lead. Off (`delivery.quiet_alerts` false) it is
+// stored loud, as before. About an agent: earlier unread quiet alerts to the same recipient about it are folded
+// (marked read, named in the body), and the quietAlertEscalate-th quiet alert about it within quietAlertWindow
+// since the last loud alert about it is stored loud instead, with the count.
+func (d *Daemon) tellQuietTx(tx *store.Tx, to *v1.Agent, about *v1.Agent, body string) (*v1.Message, error) {
+	if !d.quietAlerts(tx.Reader) {
+		return tellTx(tx, to, body)
+	}
+	if about == nil {
+		return tellMsgTx(tx, to, body, true)
+	}
+	now := tx.Now()
+	unread, err := tx.Inbox(to.Id, false)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	folded := 0
+	for _, m := range unread {
+		if m.From.GetId() != meshActor.Id || !m.Quiet {
+			continue
+		}
+		kind, id, _, ok := parseAlertMessage(m.Body)
+		if !ok || id != about.Id {
+			continue
+		}
+		m.ReadAt = tsOf(now)
+		if err := tx.PutMessage(m); err != nil {
+			return nil, err
+		}
+		counts[kind]++
+		folded++
+	}
+	if folded > 0 {
+		kinds := make([]string, 0, len(counts))
+		for k, n := range counts {
+			kinds = append(kinds, fmt.Sprintf("%s ×%d", k, n))
+		}
+		sort.Strings(kinds)
+		body += fmt.Sprintf(" (folds %d earlier unread: %s; `mesh inbox --all` shows them)", folded, strings.Join(kinds, ", "))
+	}
+	// The escape hatch: quiet alerts about the same agent to the same recipient since the last loud alert about it
+	// and within the window, plus this one.
+	windowStart := now.Add(-quietAlertWindow)
+	recent, err := tx.MessagesSince(to.Id, windowStart)
+	if err != nil {
+		return nil, err
+	}
+	lastLoud := time.Time{}
+	for _, m := range recent {
+		if m.From.GetId() != meshActor.Id || m.Quiet {
+			continue
+		}
+		if _, id, _, ok := parseAlertMessage(m.Body); ok && id == about.Id && m.CreatedAt.AsTime().After(lastLoud) {
+			lastLoud = m.CreatedAt.AsTime()
+		}
+	}
+	quietN := 0
+	first := now
+	for _, m := range recent {
+		if m.From.GetId() != meshActor.Id || !m.Quiet {
+			continue
+		}
+		if _, id, _, ok := parseAlertMessage(m.Body); !ok || id != about.Id {
+			continue
+		}
+		created := m.CreatedAt.AsTime()
+		if !created.After(lastLoud) || !created.After(windowStart) {
+			continue
+		}
+		if quietN == 0 || created.Before(first) {
+			first = created
+		}
+		quietN++
+	}
+	if quietN+1 >= quietAlertEscalate {
+		mins := int(math.Ceil(now.Sub(first).Minutes()))
+		if mins < 1 {
+			mins = 1
+		}
+		body += fmt.Sprintf(" %d automatic alerts about %s in %d min: it may be going round in circles (limits/loops/relaunches); look at it (`mesh agent %s`, its terminal)",
+			quietN+1, about.Name, mins, about.Name)
+		return tellTx(tx, to, body)
+	}
+	return tellMsgTx(tx, to, body, true)
+}
+
 // alertParentTx tells an agent's parent something about it (an `info`), once per (kind, agent, since): a
-// message already sent after `since` says it. It returns the message to ring, or nil.
-func (d *Daemon) alertParentTx(tx *store.Tx, a *v1.Agent, kind, text string, since time.Time) (*v1.Message, error) {
+// message already sent after `since` says it. It returns the message to ring, or nil. quiet marks an alert that
+// needs nothing from the parent.
+func (d *Daemon) alertParentTx(tx *store.Tx, a *v1.Agent, kind, text string, since time.Time, quiet bool) (*v1.Message, error) {
 	// A member of a round its parent asked for: the alert settles it, and the parent is rung once, at the end.
 	if ring, held, err := d.alertAsMember(tx, a, kind, text); held || err != nil {
 		return ring, err
@@ -78,7 +197,11 @@ func (d *Daemon) alertParentTx(tx *store.Tx, a *v1.Agent, kind, text string, sin
 	if told, err := toldParent(tx.Reader, a, parent.Id, head, since); told || err != nil {
 		return nil, err
 	}
-	return tellTx(tx, parent, head+" "+text)
+	body := head + " " + text
+	if quiet {
+		return d.tellQuietTx(tx, parent, a, body)
+	}
+	return tellTx(tx, parent, body)
 }
 
 // toldParent reports whether the daemon already sent the parent this alert (same head) at or after `since`.
@@ -97,8 +220,8 @@ func toldParent(r store.Reader, a *v1.Agent, parentID, head string, since time.T
 }
 
 // noteParentTx tells an agent's parent what the daemon did about it (an `info`), whatever else was told: unlike an
-// alert it settles nothing in a round the agent is a member of.
-func (d *Daemon) noteParentTx(tx *store.Tx, a *v1.Agent, kind, text string) (*v1.Message, error) {
+// alert it settles nothing in a round the agent is a member of. quiet marks a note that needs nothing from the parent.
+func (d *Daemon) noteParentTx(tx *store.Tx, a *v1.Agent, kind, text string, quiet bool) (*v1.Message, error) {
 	if !owesParent(a) {
 		return nil, nil
 	}
@@ -109,7 +232,11 @@ func (d *Daemon) noteParentTx(tx *store.Tx, a *v1.Agent, kind, text string) (*v1
 	if err != nil {
 		return nil, err
 	}
-	return tellTx(tx, parent, alertHead(kind, a.Id)+" "+text)
+	body := alertHead(kind, a.Id) + " " + text
+	if quiet {
+		return d.tellQuietTx(tx, parent, a, body)
+	}
+	return tellTx(tx, parent, body)
 }
 
 // owed is what the accountability pass finds about an agent at its prompt.
@@ -389,20 +516,20 @@ func (d *Daemon) accountability(ctx context.Context) {
 		var err error
 		switch {
 		case shown.State == v1.AgentState_AGENT_STATE_UNKNOWN:
-			err = d.alertOnce(ctx, r, a, "unknown", func(ctx context.Context) string {
+			err = d.alertOnce(ctx, r, a, "unknown", func(ctx context.Context) (string, bool) {
 				return fmt.Sprintf("%s has gone quiet: nothing has been heard from it for %s (state %s). "+
 					"It may be hung or waiting at a prompt; look at its terminal.", a.Name, d.rt.cfg.UnknownAfter.Round(time.Minute),
-					strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_"))) + d.afterwards(ctx, a)
+					strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_"))) + d.afterwards(ctx, a), false
 			})
 		case a.State == v1.AgentState_AGENT_STATE_LIMITED:
-			err = d.alertOnce(ctx, r, a, "limited", func(ctx context.Context) string { return d.limitedText(ctx, a) })
+			err = d.alertOnce(ctx, r, a, "limited", func(ctx context.Context) (string, bool) { return d.limitedText(ctx, a) })
 		case a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT:
 			if inputAfter > 0 && a.LastActivity != nil && d.now().Sub(a.LastActivity.AsTime()) >= inputAfter {
-				err = d.alertOnce(ctx, r, a, "input", func(ctx context.Context) string {
+				err = d.alertOnce(ctx, r, a, "input", func(ctx context.Context) (string, bool) {
 					return fmt.Sprintf("%s is waiting at a prompt for a person (%s). It can't go on until it is answered: "+
 						"a plan or question for the user, a push, merge, deploy or publish, or a write outside its worktree is the user's: tell them. "+
 						"Any other dialog (a Claude permission or startup dialog) you unstick yourself (ORCHESTRATE Root step 5, \"Unstick it yourself\"), "+
-						"then tell the user.", a.Name, orDash(a.StateDetail))
+						"then tell the user.", a.Name, orDash(a.StateDetail)), false
 				})
 			}
 		default:
@@ -411,7 +538,9 @@ func (d *Daemon) accountability(ctx context.Context) {
 				if rep, rerr := lastReport(r, a); rerr == nil && rep == nil {
 					login := authError(a.StateDetail)
 					skipNudge = login // a turn that fails on a dead login fails again on a nudge
-					err = d.alertOnce(ctx, r, a, "error", func(ctx context.Context) string { return errorText(a, login) + d.afterwards(ctx, a) })
+					err = d.alertOnce(ctx, r, a, "error", func(ctx context.Context) (string, bool) {
+						return errorText(a, login) + d.afterwards(ctx, a), false
+					})
 				}
 			}
 			if err == nil && !skipNudge && atPrompt(a.State) && nudge > 0 {
@@ -448,10 +577,13 @@ func errorText(a *v1.Agent, login bool) string {
 }
 
 // limitedText is the alert for an agent at a usage limit: what meshd does next, by `limits.auto`, and when it resets.
-func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
+// It is quiet when meshd acts on its own in the agent's conversation (switch/continue with a session id), unless
+// the hold is account-wide or the CLI refused it by policy: those need the user told.
+func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 	r := d.store.Read(ctx)
 	now := d.now()
 	until, all, _, _ := d.limitHolds(r, a, now)
+	accountWide := all.After(now)
 	if all.After(until) {
 		until = all
 	}
@@ -460,27 +592,30 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
+	refused := false
 	if detail := strings.TrimSpace(a.StateDetail); policyRefusal(detail) {
 		// A refusal by the account's policy (Copilot's 403) is no quota: say what the CLI said, not "usage limit".
 		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
+		refused = true
 	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
 		// A fresh agent has none for a few seconds, so this says both.
 		return head + fmt.Sprintf(" It has no conversation id yet, so meshd cannot move it until it has one (a few seconds after its first "+
 			"turn is normal). If it is still at its limit a minute later it never had a turn: `mesh retire %s` and spawn the task again on "+
-			"another model.", a.Name)
+			"another model.", a.Name), false
 	}
+	quiet := !accountWide && !refused
 	switch d.limitsAuto(r) {
 	case "switch":
 		return head + " meshd moves it to the next model of its chain with quota left, else continues it on the same model " +
-			"after the reset, in the same conversation: tell the user, and send it nothing."
+			"after the reset, in the same conversation: tell the user, and send it nothing.", quiet
 	case "continue":
 		return head + fmt.Sprintf(" meshd continues it on the same model after the reset, in the same conversation: tell the user, "+
-			"and send it nothing. `mesh switch %s --next` moves it now.", a.Name)
+			"and send it nothing. `mesh switch %s --next` moves it now.", a.Name), quiet
 	}
 	return head + fmt.Sprintf(" Move it to another model (`mesh switch %s --next`) or wait for the reset (`limits.auto` is off: "+
-		"meshd does nothing).", a.Name)
+		"meshd does nothing).", a.Name), false
 }
 
 // policyRefusal says whether a limit's detail is an account's policy refusing the CLI (Copilot's 403: "access denied by
@@ -492,7 +627,7 @@ func policyRefusal(detail string) bool {
 
 // alertOnce tells the parent about an agent once per stretch of silence: the same alert is not repeated while
 // the agent's last activity is older than it.
-func (d *Daemon) alertOnce(ctx context.Context, r store.Reader, a *v1.Agent, kind string, text func(context.Context) string) error {
+func (d *Daemon) alertOnce(ctx context.Context, r store.Reader, a *v1.Agent, kind string, text func(context.Context) (string, bool)) error {
 	_, err := d.alertOnceSince(ctx, r, a, kind, time.Time{}, text)
 	return err
 }
@@ -502,7 +637,7 @@ func (d *Daemon) alertOnce(ctx context.Context, r store.Reader, a *v1.Agent, kin
 // agent's activity) is told again. It says whether the alert is in the store afterwards (written now, or found
 // already): false when the write's re-check found the agent moved on and left nothing, so a caller that remembers
 // "told" must not.
-func (d *Daemon) alertOnceSince(ctx context.Context, r store.Reader, a *v1.Agent, kind string, floor time.Time, text func(context.Context) string) (bool, error) {
+func (d *Daemon) alertOnceSince(ctx context.Context, r store.Reader, a *v1.Agent, kind string, floor time.Time, text func(context.Context) (string, bool)) (bool, error) {
 	if !owesParent(a) {
 		return false, nil // no parent to tell: nothing to read, build or write
 	}
@@ -517,7 +652,7 @@ func (d *Daemon) alertOnceSince(ctx context.Context, r store.Reader, a *v1.Agent
 	if told, err := toldParent(r, a, a.ParentId, alertHead(kind, a.Id), since); told || err != nil {
 		return told, err
 	}
-	body := text(ctx)
+	body, quiet := text(ctx)
 	var ring *v1.Message
 	var inStore bool
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
@@ -562,16 +697,14 @@ func (d *Daemon) alertOnceSince(ctx context.Context, r store.Reader, a *v1.Agent
 		if floor.After(since) {
 			since = floor
 		}
-		ring, err = d.alertParentTx(tx, cur, kind, body, since)
+		ring, err = d.alertParentTx(tx, cur, kind, body, since, quiet)
 		inStore = err == nil // written, or found told inside the write
 		return err
 	})
 	if err != nil {
 		return false, err
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 	return inStore, nil
 }
 
@@ -623,12 +756,12 @@ func (d *Daemon) checkOwed(ctx context.Context, r store.Reader, a *v1.Agent, nud
 				"a monitor event): if you end that turn still waiting, declare a fresh wait first.")
 		case owesAlert:
 			ring, err = d.alertParentTx(tx, cur, "silent", fmt.Sprintf("%s ended a turn without reporting to you, and again after a nudge. "+
-				"It is idle at its prompt with no `done`, `failed`, `plan` or `question` since your last message to it.", cur.Name)+extras, task)
+				"It is idle at its prompt with no `done`, `failed`, `plan` or `question` since your last message to it.", cur.Name)+extras, task, false)
 		}
 		return err
 	})
-	if err == nil && ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
+	if err == nil {
+		d.ringMsg(ring)
 	}
 	return err
 }
@@ -673,7 +806,7 @@ func (d *Daemon) alertExitTx(tx *store.Tx, a *v1.Agent, lastSaid, words, printed
 	if a.LastActivity != nil {
 		since = a.LastActivity.AsTime()
 	}
-	return d.alertParentTx(tx, a, "exited", text, since)
+	return d.alertParentTx(tx, a, "exited", text, since, false)
 }
 
 // unreadInstructions refuses a report while a task or answer sits unread in the agent's inbox: the report would

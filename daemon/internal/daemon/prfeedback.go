@@ -544,7 +544,7 @@ func (d *Daemon) saveCursor(ctx context.Context, a *v1.Agent, p *v1.PullRequest,
 			}
 		}
 		if toParent != "" && stopped(live) { // a retired worker's parent is told in a line, with no text
-			if m, err := d.noteParentTx(tx, live, "pr-feedback", toParent); err != nil {
+			if m, err := d.noteParentTx(tx, live, "pr-feedback", toParent, false); err != nil {
 				return err
 			} else if m != nil {
 				ring = append(ring, m.ToId)

@@ -353,7 +353,5 @@ func (d *Daemon) tellQueued(ctx context.Context, caller *v1.Agent, text string, 
 		d.log.Warn("settling a queued review round", "err", err)
 		return
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 }

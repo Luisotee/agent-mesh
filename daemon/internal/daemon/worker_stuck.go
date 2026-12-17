@@ -634,7 +634,7 @@ func (d *Daemon) moveStuckSame(ctx context.Context, a *v1.Agent, pick stuckPick,
 			return err
 		}
 		if told, err = d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s was %s on %s (%s): it is reopened on %s, in the same conversation.",
-			cur.Name, loopWhat(loop), orDefaultModel(cur.Model), loop, pick.model)); err != nil {
+			cur.Name, loopWhat(loop), orDefaultModel(cur.Model), loop, pick.model), true); err != nil {
 			return err
 		}
 		moved = true
@@ -842,7 +842,7 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 			}
 		}
 		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was %s on %s/%s (%s): it is retired, and %s (%s/%s) takes its work over from %s.%s",
-			p.Name, loopWhat(loop), p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)))
+			p.Name, loopWhat(loop), p.Kind, orDefaultModel(p.Model), loop, e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)), true)
 		return err
 	})
 	if err != nil {
@@ -873,7 +873,7 @@ func (d *Daemon) alertStuck(ctx context.Context, a *v1.Agent, loop loopRead, sin
 	}
 	var ring *v1.Message
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) (err error) {
-		ring, err = d.alertParentTx(tx, a, "stuck", text, since)
+		ring, err = d.alertParentTx(tx, a, "stuck", text, since, false)
 		return err
 	})
 	if err != nil {

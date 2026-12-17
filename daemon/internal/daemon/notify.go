@@ -462,7 +462,7 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 			}
 		}
 	}
-	if und, err := r.Undelivered(lead.Id); err != nil || len(und) > 0 {
+	if und, err := r.Undelivered(lead.Id); err != nil || len(ringable(und)) > 0 {
 		return nil, false
 	}
 	if q, err := r.QueuedPrompts(lead.Id); err != nil || len(q) > 0 {

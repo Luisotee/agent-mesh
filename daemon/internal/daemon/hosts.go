@@ -579,24 +579,35 @@ func (d *Daemon) awaitAddHost(actor *v1.Actor, a *v1.Agent, pp *pendingPermissio
 	d.tellRoot(a, text)
 }
 
-// tellRoot sends the daemon's info to an agent and rings it (a pairing request's outcome, a host that went unreachable). A failure is only logged: the outcome is in the log too.
+// tellRoot sends the daemon's info to an agent and rings it (a pairing request's outcome, a lease at its cap). A failure is only logged: the outcome is in the log too.
 func (d *Daemon) tellRoot(a *v1.Agent, text string) {
+	d.tellRootWith(a, text, false)
+}
+
+// tellRootQuiet is tellRoot for a host alert that needs nothing from the lead (unreachable, answers again).
+func (d *Daemon) tellRootQuiet(a *v1.Agent, text string) {
+	d.tellRootWith(a, text, true)
+}
+
+func (d *Daemon) tellRootWith(a *v1.Agent, text string, quiet bool) {
 	var told *v1.Message
 	err := d.store.Write(context.Background(), meshdActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil {
 			return err
 		}
-		told, err = tellTx(tx, cur, text)
+		if quiet {
+			told, err = d.tellQuietTx(tx, cur, nil, text)
+		} else {
+			told, err = tellTx(tx, cur, text)
+		}
 		return err
 	})
 	if err != nil {
 		d.log.Warn("could not tell a root", "agent", a.Name, "err", err, "text", text)
 		return
 	}
-	if told != nil && d.notify != nil {
-		d.notify(a.Id)
-	}
+	d.ringMsg(told)
 }
 
 // validHostID keeps a daemon id from a link safe as a file name under the state dir.

@@ -481,9 +481,11 @@ func (d *Daemon) checkGoWatch(ctx context.Context) {
 // tellGoWatch tells the user (one notice) and the root of each open run (one info).
 func (d *Daemon) tellGoWatch(ctx context.Context, title string, lines []string) {
 	suffix := "The maintainers' chains will follow, nothing to do."
+	quiet := true
 	if v, err := d.Setting(d.store.Read(ctx), "defaults.maintain"); err == nil {
 		if on, _ := v.(bool); on {
 			suffix = "Propose a PR to the maintainers' chains file (bump `serial`, sign with scripts/sign-defaults.sh), or a research ask to the user (ORCHESTRATE \"New models\") once decided."
+			quiet = false
 		}
 	}
 	body := "[mesh alert go-models] " + strings.Join(lines, "; ") + ". " + suffix
@@ -513,7 +515,11 @@ func (d *Daemon) tellGoWatch(ctx context.Context, title string, lines []string) 
 			if err != nil || stopped(cur) {
 				return nil
 			}
-			_, _ = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body)
+			if quiet {
+				_, _ = d.tellQuietTx(tx, cur, nil, body)
+			} else {
+				_, _ = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body)
+			}
 			return nil
 		})
 	}

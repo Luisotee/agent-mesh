@@ -421,9 +421,10 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
-	var told []string
+	var told []*v1.Message
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		byParent := map[string][]string{}
+		allBack := map[string]bool{}
 		var parents []string
 		for id, res := range results {
 			a, err := tx.GetAgent(id)
@@ -432,6 +433,7 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 			}
 			if _, ok := byParent[a.ParentId]; !ok {
 				parents = append(parents, a.ParentId)
+				allBack[a.ParentId] = true
 			}
 			var line string
 			switch res.kind {
@@ -439,6 +441,7 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 				line = a.Name + " is back, quietly (no prompt typed)"
 			case "failed":
 				line = fmt.Sprintf("%s could not be resumed (%s): `mesh resume %s` or reassign the work", a.Name, res.reason, a.Name)
+				allBack[a.ParentId] = false
 			default:
 				line = a.Name + " is back in its own conversation; it was told what died with the machine"
 			}
@@ -452,10 +455,17 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 			}
 			lines := byParent[pid]
 			sort.Strings(lines)
-			if _, err = tellTx(tx, parent, restartTag+" the machine (or the terminal host) restarted; your agents: "+strings.Join(lines, "; ")+"."); err != nil {
+			body := restartTag + " the machine (or the terminal host) restarted; your agents: " + strings.Join(lines, "; ") + "."
+			var m *v1.Message
+			if allBack[pid] {
+				m, err = d.tellQuietTx(tx, parent, nil, body)
+			} else {
+				m, err = tellTx(tx, parent, body)
+			}
+			if err != nil {
 				return err
 			}
-			told = append(told, pid)
+			told = append(told, m)
 		}
 		return nil
 	})
@@ -463,10 +473,8 @@ func (d *Daemon) resumeSummary(ctx context.Context, results map[string]resumeRes
 		d.log.Warn("summarising the restart resumes", "err", err)
 		return
 	}
-	for _, pid := range told {
-		if d.notify != nil {
-			d.notify(pid)
-		}
+	for _, m := range told {
+		d.ringMsg(m)
 	}
 }
 
@@ -549,9 +557,7 @@ func (d *Daemon) resumeLost(ctx context.Context, id string, quiet bool) (string,
 		d.deliverSoon(id)
 	}
 	for _, m := range rings {
-		if d.notify != nil {
-			d.notify(m.ToId)
-		}
+		d.ringMsg(m)
 	}
 	return kind, nil
 }
@@ -606,16 +612,14 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 			member = true
 		}
 		// Since this boot: an exit alert told earlier in the run (the agent was resumed by hand since) does not tell this one.
-		ring, err = d.alertParentTx(tx, cur, "exited", text, d.startedAt)
+		ring, err = d.alertParentTx(tx, cur, "exited", text, d.startedAt, false)
 		return err
 	})
 	if err != nil {
 		d.log.Warn("telling a lost agent's parent", "agent", id, "err", err)
 		return false
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 	if tellUser != nil && d.push != nil {
 		d.push.announce(ctx, &v1.Event{RunId: tellUser.RunId, AgentId: tellUser.Id}, &notice.Notice{Kind: notice.Failed,
 			Title: tellUser.Name + " was lost and could not be resumed", Body: notice.Brief(reason), AgentID: tellUser.Id,

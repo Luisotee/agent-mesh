@@ -983,7 +983,7 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bo
 			return err
 		}
 		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
-		if told, err = d.noteParentTx(tx, a, "moved", note); err != nil {
+		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
 			return err
 		}
 		moved = true
@@ -992,9 +992,7 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bo
 	if err != nil || !moved {
 		return stuck, err
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	d.deliverSoon(agentID)
 	return false, nil
 }
@@ -1166,7 +1164,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 				}
 				text := fmt.Sprintf("%s's usage limit on %s is over, but it is not reopened (%s). Switch it to a paid model "+
 					"(`mesh switch --agent %s --model <model>`), or %s.", a.Name, model, errMessage(kerr), a.Name, lift)
-				if told, err = d.alertParentTx(tx, a, "kept", text, since); err != nil {
+				if told, err = d.alertParentTx(tx, a, "kept", text, since, false); err != nil {
 					return err
 				}
 				return nil
@@ -1198,21 +1196,19 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		// Its parent was told it stopped at the limit; now it is told what meshd did about it.
 		note := fmt.Sprintf("%s's usage limit on %s was dealt with: it is reopened on %s (%s), in the same conversation, and carries on.",
 			a.Name, a.Model, model, why)
-		if told, err = d.noteParentTx(tx, a, "moved", note); err != nil {
+		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
 			return err
 		}
 		moved = true
 		return tx.PutAgent(a)
 	})
-	if err == nil && settled != nil && d.notify != nil {
-		d.notify(settled.ToId)
+	if err == nil {
+		d.ringMsg(settled)
 	}
 	if err != nil {
 		return err
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	if !moved {
 		return nil
 	}

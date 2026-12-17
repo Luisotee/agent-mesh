@@ -276,4 +276,14 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getFromHostNameBytes();
+
+  /**
+   * <pre>
+   * An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
+   * </pre>
+   *
+   * <code>bool quiet = 18 [json_name = "quiet"];</code>
+   * @return The quiet.
+   */
+  boolean getQuiet();
 }

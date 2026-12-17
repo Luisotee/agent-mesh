@@ -196,7 +196,7 @@ func (d *Daemon) agyCredInterceptor() connect.UnaryInterceptorFunc {
 			if refreshedID != "" {
 				// Trigger delivery after the RPC completes (e.g. if the command was `mesh inbox` and already read its
 				// unread mail, Undelivered is empty and we avoid a redundant doorbell).
-				if msgs, uerr := d.store.Read(context.WithoutCancel(ctx)).Undelivered(refreshedID); uerr == nil && len(msgs) > 0 {
+				if msgs, uerr := d.store.Read(context.WithoutCancel(ctx)).Undelivered(refreshedID); uerr == nil && len(ringable(msgs)) > 0 {
 					d.deliverSoon(refreshedID)
 				} else if hadRefused {
 					d.setDetail(context.WithoutCancel(ctx), refreshedID, refusedPrefix, "")

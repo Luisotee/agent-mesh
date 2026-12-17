@@ -1206,9 +1206,7 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		if err != nil {
 			d.log.Warn("settling a stuck peer asker", "ask", askID, "err", err)
 		}
-		if ring != nil && d.notify != nil {
-			d.notify(ring.ToId)
-		}
+		d.ringMsg(ring)
 	}
 	if replacedIn(a) >= stuckReplacements {
 		giveUp() // the ask's replacements are used up
@@ -1296,9 +1294,7 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		if err != nil {
 			d.log.Warn("settling a peer asker's failed replacement", "ask", askID, "err", err)
 		}
-		if ring != nil && d.notify != nil {
-			d.notify(ring.ToId)
-		}
+		d.ringMsg(ring)
 		return
 	}
 	var ring *v1.Message
@@ -1325,9 +1321,7 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 	if err != nil {
 		d.log.Warn("recording a peer asker's replacement", "ask", askID, "err", err)
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 	if !kept { // the ask finished meanwhile: the new asker has nothing to answer
 		if _, err := d.RetireAgent(actx, connect.NewRequest(&v1.RetireAgentRequest{Meta: &v1.RequestMeta{MutationId: why + "-retire:" + askID + ":" + agent.Id}, Agent: agent.Id})); err != nil {
 			d.log.Warn("retiring a peer asker's replacement", "agent", agent.Id, "err", err)

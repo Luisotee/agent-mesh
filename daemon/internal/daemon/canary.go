@@ -322,7 +322,7 @@ func (d *Daemon) claudeCanaryAlert(ctx context.Context, version string, tried []
 			if err != nil || stopped(cur) {
 				return nil
 			}
-			if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
+			if _, err := d.tellQuietTx(tx, cur, nil, body); err != nil {
 				return err
 			}
 			delivered = true

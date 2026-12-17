@@ -424,7 +424,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if d.now().Sub(since) < after {
 			continue
 		}
-		if unread, err := r.Inbox(a.Id, false); err != nil || len(unread) > 0 {
+		if unread, err := r.Inbox(a.Id, false); err != nil || len(ringable(unread)) > 0 {
 			continue
 		}
 		if viewed == nil {
@@ -628,7 +628,7 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 		if tx.Now().Sub(since) < after {
 			return nil
 		}
-		if unread, err := tx.Inbox(a.Id, false); err != nil || len(unread) > 0 {
+		if unread, err := tx.Inbox(a.Id, false); err != nil || len(ringable(unread)) > 0 {
 			return err
 		}
 		retired, err = d.retireWithHelpersTx(tx, a, reason)
@@ -1090,7 +1090,7 @@ func (d *Daemon) retireReviewer(ctx context.Context, agentID, reason string) err
 		if a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER || a.Peer || !atPrompt(a.State) || a.PendingReopen != nil {
 			return nil
 		}
-		if unread, err := tx.Inbox(a.Id, false); err != nil || len(unread) > 0 {
+		if unread, err := tx.Inbox(a.Id, false); err != nil || len(ringable(unread)) > 0 {
 			return err
 		}
 		retired, err = d.retireTx(tx, a, reason)

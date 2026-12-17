@@ -2434,7 +2434,7 @@ func (d *Daemon) tellContextLost(tx *store.Tx, a *v1.Agent) ([]string, error) {
 		why = "its earlier Claude conversation was not found (Claude Code deletes transcripts after 30 days, by default)"
 	}
 	if alert, err := d.alertParentTx(tx, a, "context", a.Name+" was resumed with no memory: "+why+
-		". It was told, and starts from its task and its worktree. Check what it has before relying on it.", tx.Now()); err != nil {
+		". It was told, and starts from its task and its worktree. Check what it has before relying on it.", tx.Now(), true); err != nil {
 		return nil, err
 	} else if alert != nil {
 		ring = append(ring, alert.ToId)
@@ -2481,8 +2481,8 @@ func (d *Daemon) dropReopen(ctx context.Context, agentID string, r *v1.Reopen, r
 		}
 		return tx.RevokeTokens(a.Id)
 	})
-	if err == nil && alert != nil && d.notify != nil {
-		d.notify(alert.ToId)
+	if err == nil {
+		d.ringMsg(alert)
 	}
 	return err
 }

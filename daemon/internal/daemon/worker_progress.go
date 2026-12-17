@@ -74,7 +74,7 @@ func (d *Daemon) checkpointAgent(ctx context.Context, a *v1.Agent, w callWalk, q
 		if stored, err = storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, text); err != nil {
 			return err
 		}
-		told, err = d.noteParentTx(tx, cur, "noprogress", note)
+		told, err = d.noteParentTx(tx, cur, "noprogress", note, true) // step 1: quiet (no doorbell)
 		return err
 	})
 	mu.Unlock()
@@ -87,9 +87,7 @@ func (d *Daemon) checkpointAgent(ctx context.Context, a *v1.Agent, w callWalk, q
 	if stored == nil {
 		return
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	if err := d.pushIntoTurn(ctx, a, stored, false); err != nil && ctx.Err() == nil {
 		d.log.Warn("pushing a checkpoint into its turn", "agent", a.Name, "err", err)
 	}
@@ -320,7 +318,7 @@ func (d *Daemon) retireStalledHelper(ctx context.Context, a *v1.Agent, loop loop
 		} else {
 			text += " It had written nothing the daemon can read."
 		}
-		if ring, err = d.alertParentTx(tx, cur, "stuck", text, since); err != nil {
+		if ring, err = d.alertParentTx(tx, cur, "stuck", text, since, false); err != nil {
 			return err
 		}
 		if retired, err = d.retireTx(tx, cur, cur.Name+" was "+loopWhat(loop)+" on "+orDefaultModel(cur.Model)); err != nil || !retired {
@@ -335,9 +333,7 @@ func (d *Daemon) retireStalledHelper(ctx context.Context, a *v1.Agent, loop loop
 		}
 		return
 	}
-	if ring != nil && d.notify != nil {
-		d.notify(ring.ToId)
-	}
+	d.ringMsg(ring)
 	if retired {
 		if err := d.finishRetire(ctx, a.Id); err != nil && ctx.Err() == nil {
 			d.log.Warn("finishing the retire of a stalled helper", "agent", a.Id, "err", err)

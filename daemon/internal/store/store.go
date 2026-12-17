@@ -552,22 +552,23 @@ func (t *Tx) DeleteAgent(id string) error {
 	return err
 }
 
-// AgentsWithUndelivered lists the agents that have messages whose doorbell hasn't rung.
+// AgentsWithUndelivered lists the agents that have loud (non-quiet) messages whose doorbell hasn't rung.
 func (r Reader) AgentsWithUndelivered() ([]string, error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT DISTINCT to_id FROM messages WHERE delivered_at IS NULL AND read_at IS NULL`)
+	msgs, err := scanAll(r, `SELECT data FROM messages WHERE delivered_at IS NULL AND read_at IS NULL
+		ORDER BY created_at, id`, nil, func() *v1.Message { return &v1.Message{} })
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	seen := map[string]bool{}
 	var out []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
+	for _, m := range msgs {
+		if m.Quiet || seen[m.ToId] {
+			continue
 		}
-		out = append(out, id)
+		seen[m.ToId] = true
+		out = append(out, m.ToId)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // AgentByTerminal returns the agent running in a terminal.
@@ -769,6 +770,12 @@ func (r Reader) Inbox(agentID string, all bool) ([]*v1.Message, error) {
 		query = `SELECT data FROM messages WHERE to_id = ? ORDER BY created_at, id`
 	}
 	return scanAll(r, query, []any{agentID}, func() *v1.Message { return &v1.Message{} })
+}
+
+// MessagesSince returns an agent's messages created at or after since, oldest first.
+func (r Reader) MessagesSince(agentID string, since time.Time) ([]*v1.Message, error) {
+	return scanAll(r, `SELECT data FROM messages WHERE to_id = ? AND created_at >= ? ORDER BY created_at, id`,
+		[]any{agentID, since.UnixNano()}, func() *v1.Message { return &v1.Message{} })
 }
 
 // Message returns one message addressed to an agent, whatever its read state; ErrNotFound for another's.

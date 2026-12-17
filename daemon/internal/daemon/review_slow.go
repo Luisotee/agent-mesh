@@ -128,7 +128,7 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 			return err
 		}
 		reviewer = a
-		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how))
+		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how), true)
 		return err
 	})
 	mu.Unlock()
@@ -138,9 +138,7 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		}
 		return ctx.Err() != nil
 	}
-	if told != nil && d.notify != nil {
-		d.notify(told.ToId)
-	}
+	d.ringMsg(told)
 	if stored != nil && reviewer != nil {
 		if err := d.pushIntoTurn(ctx, reviewer, stored, true); err != nil && ctx.Err() == nil {
 			d.log.Warn("pushing a slow-reviewer nudge into its turn", "agent", reviewer.Name, "err", err)
