@@ -170,7 +170,7 @@ func MatchLiveDaemonStop(cmdline string) string {
 }
 
 // withoutMeshRemote is the line with each `mesh ssh` or `mesh ssh-sudo` command taken out (its remote command runs on
-// another host), keeping the command substitutions inside it that the local shell runs. The line is cut into simple
+// another host), unless it holds a command substitution, which the local shell runs. The line is cut into simple
 // commands at the separators outside quotes, so a quoted remote line (`-- 'a && b'`) stays one command.
 func withoutMeshRemote(line string) string {
 	if l := strings.ToLower(line); !strings.Contains(l, "ssh") && !strings.Contains(l, "with-host") {
@@ -187,8 +187,12 @@ func withoutMeshRemote(line string) string {
 		words := shellWords(seg)
 		switch sub, i := meshSubcommand(words); sub {
 		case "ssh", "ssh-sudo":
-			// Kept apart by separators, so a substitution is read as a command of its own.
-			out.WriteString(" ;" + strings.Join(localSubstitutions(seg), ";") + "; ")
+			// A command substitution in it runs here: such a segment is read whole.
+			if strings.Contains(seg, "$(") || strings.Contains(seg, "`") {
+				out.WriteString(seg)
+			} else {
+				out.WriteString(" ; ")
+			}
 		case "with-host":
 			// Its program runs here: read it as the command (`… -- bash -c '…'` stays a shell with its line).
 			prog := withHostProgram(words[i+1:])
@@ -255,57 +259,6 @@ func SSHOptionValues(args []string) []string {
 		}
 	}
 	return vals
-}
-
-// localSubstitutions are the `$(…)` and backquoted commands of a segment outside single quotes: the local shell runs
-// them before the command itself.
-func localSubstitutions(seg string) []string {
-	var subs []string
-	var quote byte
-	for i := 0; i < len(seg); i++ {
-		c := seg[i]
-		switch {
-		case quote == '\'':
-			if c == '\'' {
-				quote = 0
-			}
-		case c == '\\':
-			i++
-		case c == '\'' && quote == 0:
-			quote = c
-		case c == '"':
-			if quote == '"' {
-				quote = 0
-			} else {
-				quote = c
-			}
-		case c == '`':
-			if j := strings.IndexByte(seg[i+1:], '`'); j >= 0 {
-				subs = append(subs, seg[i+1:i+1+j])
-				i += j + 1
-			} else {
-				subs = append(subs, seg[i+1:])
-				i = len(seg)
-			}
-		case c == '$' && i+1 < len(seg) && seg[i+1] == '(':
-			depth, j := 1, i+2
-			for ; j < len(seg) && depth > 0; j++ {
-				switch seg[j] {
-				case '(':
-					depth++
-				case ')':
-					depth--
-				}
-			}
-			end := j
-			if depth == 0 {
-				end = j - 1
-			}
-			subs = append(subs, seg[i+2:end])
-			i = j - 1
-		}
-	}
-	return subs
 }
 
 // meshSubcommand is the `mesh` subcommand a simple command's words run, and its index ("" when the command is not

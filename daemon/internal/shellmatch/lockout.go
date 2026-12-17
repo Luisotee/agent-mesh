@@ -95,7 +95,7 @@ words:
 // lockoutPrefixes run the command after them.
 var lockoutPrefixes = map[string]bool{
 	"sudo": true, "doas": true, "env": true, "nohup": true, "exec": true, "command": true, "nice": true, "time": true,
-	"timeout": true, "setsid": true, "stdbuf": true,
+	"timeout": true, "setsid": true, "stdbuf": true, "systemd-run": true,
 }
 
 // valueFlags are a wrapper's options that take the next word as their value (`sudo -u root`, `timeout -s TERM`,
@@ -107,6 +107,10 @@ var valueFlags = map[string]map[string]bool{
 	"timeout": {"-s": true, "-k": true},
 	"nice":    {"-n": true},
 	"stdbuf":  {"-i": true, "-o": true, "-e": true},
+	// systemd-run runs its command in a transient unit (`systemd-run --user --wait systemctl … stop agent-mesh`).
+	"systemd-run": {"-p": true, "--property": true, "-u": true, "--unit": true, "-e": true, "--setenv": true,
+		"--description": true, "--slice": true, "--uid": true, "--gid": true, "-m": true, "--machine": true,
+		"-h": true, "--host": true, "--working-directory": true, "--nice": true},
 }
 
 // lockoutVerbs stop a unit or a container, or keep it from starting again.

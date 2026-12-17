@@ -8,7 +8,8 @@
 // options (`sudo -u x`, `timeout 5`, `xargs -n1`)
 const lead =
   "(?:(?:if|then|else|elif|do|while|until|!)\\s+|[A-Za-z_]\\w*=\\S*\\s+|" +
-  "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs)\\s+(?:-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
+  "(?:sudo|doas|env|nohup|setsid|timeout|time|exec|command|nice|ionice|stdbuf|xargs|systemd-run)\\s+(?:" +
+  "(?:-[puEMH]|--(?:property|unit|setenv|description|slice|uid|gid|machine|host|working-directory|nice))\\s+\\S+\\s+|-\\S+\\s+|\\d+[smhd]?\\s+|[A-Za-z_]\\w*=\\S*\\s+|\\{\\}\\s+)*)*"
 const start = "(?:^|[;&|(`{\\n]|\\$\\(|\\s-c\\s+[\"'])\\s*"
 const killers = new RegExp(start + lead + "(?:\\S*/)?(?:pkill|killall5?)(?=\\s|$|[;&|)`])")
 const hasKill = new RegExp("(?:" + start + ")" + lead + "(?:\\S*/)?kill(?!\\s+-[0lL]\\b)(?=\\s|$|[;&|)`])")
@@ -71,8 +72,8 @@ const otherTask = (cmd) => {
   return m !== null && m[1].replace(/^\\/, "").toLowerCase() !== "agent-mesh"
 }
 // the remote command of `mesh ssh` and `mesh ssh-sudo` runs on another host and `mesh ssh` checks it itself
-// (`shellmatch.MatchLiveDaemonStop`): each such simple command (cut at separators outside quotes) is taken out, keeping
-// the `$(…)` and backquoted commands in it that the local shell runs. `mesh with-host`'s program runs here: it is read
+// (`shellmatch.MatchLiveDaemonStop`): each such simple command (cut at separators outside quotes) is taken out, unless
+// it holds a `$(…)` or backquoted command, which the local shell runs. `mesh with-host`'s program runs here: it is read
 // as the command.
 const meshSSH = new RegExp(
   "^\\s*" + lead + "(?:\\S*/)?mesh(?:\\.exe)?(?:\\s+--?(?:state|json)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*\\s+ssh(?:-sudo)?(?:\\s|$)",
@@ -83,30 +84,6 @@ const meshWithHost = new RegExp(
     "(?:\\s+--?(?:host|state)(?:=\\S+|\\s+\\S+)|\\s+--?break-glass)*(?:\\s+--)?(?=\\s|$)",
   "i",
 )
-const localSubstitutions = (seg) => {
-  const subs = []
-  let quote = ""
-  for (let i = 0; i < seg.length; i++) {
-    const c = seg[i]
-    if (quote === "'") {
-      if (c === "'") quote = ""
-    } else if (c === "\\") i++
-    else if (c === "'" && quote === "") quote = c
-    else if (c === '"') quote = quote === '"' ? "" : c
-    else if (c === "`") {
-      const j = seg.indexOf("`", i + 1)
-      subs.push(seg.slice(i + 1, j < 0 ? seg.length : j))
-      i = j < 0 ? seg.length : j
-    } else if (c === "$" && seg[i + 1] === "(") {
-      let depth = 1
-      let j = i + 2
-      for (; j < seg.length && depth > 0; j++) depth += seg[j] === "(" ? 1 : seg[j] === ")" ? -1 : 0
-      subs.push(seg.slice(i + 2, depth === 0 ? j - 1 : j))
-      i = j - 1
-    }
-  }
-  return subs
-}
 const withoutMeshRemote = (line) => {
   if (!/ssh|with-host/i.test(line)) return line
   // ANSI-C quotes ($'…\'…') and here-documents hide separators from this splitter: such a line is read whole
@@ -117,11 +94,12 @@ const withoutMeshRemote = (line) => {
     const seg = line.slice(start, end)
     const bare = seg.replace(/["']/g, "")
     // `mesh with-host`'s program runs here: it is read as the command
-    if (meshSSH.test(bare)) out += " ;" + localSubstitutions(seg).join(";") + "; "
+    // a command substitution in it runs here: such a segment is read whole
+    if (meshSSH.test(bare)) out += seg.includes("$(") || seg.includes("`") ? seg : " ; "
     else if (meshWithHost.test(seg)) {
       // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
       const prog = seg.replace(meshWithHost, "")
-      out += " ;" + (/^\s*(?:\S*\/)?ssh\s/i.test(prog) ? prog.replace(/-o\s*["']?\w+(?:=|\s+)/gi, " ; ") : prog) + "; "
+      out += " ;" + (/^\s*(?:\S*\/)?ssh\s/i.test(prog) ? prog.replace(/-o\s*["']?\w+(?:=|\s+)["']?/gi, " ; ") : prog) + "; "
     }
     else out += seg
   }
