@@ -492,8 +492,8 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 
 // prAuthorAgent is the agent that wrote the PR: the newest worker of this repo (or of a super project holding it)
 // whose branch is the PR's head ref, else the newest whose series it is (`<slug>-N`) or whose worktree has it checked
-// out (it opened its PR from a branch it moved to). nil when none. A reviewer of another CLI or family is worth more,
-// so the author goes last.
+// out (it opened its PR from a branch it moved to). nil when none. Those family rules use it to prefer another
+// family only at equal or greater review strength, else to take the author's on a fresh session.
 func (d *Daemon) prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1.Agent {
 	if headRef == "" {
 		return nil
@@ -538,48 +538,11 @@ func (d *Daemon) prAuthorKind(ctx context.Context, r store.Reader, top, headRef 
 	return ""
 }
 
-// authorLast moves the PR author's model family later in a slot's chain: a named `kind:model` entry of
-// that family is removed and reinserted right after the slot's last non-OpenCode entry, so the order is
-// the other families first, then the author's family in a fresh session, with OpenCode wherever the slot
-// put it relative to them (first for a small PR, last for a large one). Only a named entry's family is
-// known from the chain alone: a bare kind (or `@profile`) stays put and its resolved pick is deferred by
-// `fill` when it lands in the author's family, so an Ember-authored PR still takes a slot's other
-// OpenCode models (Savant, DeepSeek, …) before another CLI's quota.
-func authorLast(chain []string, author reviewerAuthor) []string {
-	af := author.family()
-	if af == "" {
-		return chain
-	}
-	var mine, out []string
-	for _, e := range chain {
-		k, model := splitSlot(e)
-		if model != "" && !profileEntry(k, model) && modelFamily(k, model) == af {
-			mine = append(mine, e)
-			continue
-		}
-		out = append(out, e)
-	}
-	if len(mine) == 0 {
-		return chain
-	}
-	at := len(out)
-	last := -1
-	for i, e := range out {
-		if k, _ := splitSlot(e); k != opencode.Kind {
-			last = i
-		}
-	}
-	if last >= 0 {
-		at = last + 1
-	}
-	res := append([]string(nil), out[:at]...)
-	res = append(res, mine...)
-	return append(res, out[at:]...)
-}
-
 // pickReviewers chooses the reviewers of a round (bin/mesh's pick_reviewers): "auto" fills the size's slots, each
-// with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet, the author's family
-// moved last; "all" every installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
+// with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet; a pick of the
+// author's family is deferred while the slot has another entry, unless that other-family entry is weaker for review
+// at the job's band (capped there), and the slot then takes the author's family on a fresh session; "all" every
+// installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
 // last round again, except the kinds in `review.re_review.skip` (a size's `keep` list brings one back). It also
 // returns what was left out, one line each. inRound are the reviewers a running round already has: a pick is of another family than theirs.
 func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string, inRound ...reviewerPick) (picks []reviewerPick, notes []string, err error) {
@@ -669,11 +632,13 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			for _, x := range sl.([]any) {
 				chain = append(chain, x.(string))
 			}
-			chain = authorLast(chain, author)
 			picked := false
 			var missing, held, offEntries []string
 			var deferredPicks, peakPicks []reviewerPick
 			var deferredEntries []string
+			// First non-author entry passed over while an author-family pick stays deferred
+			// because it is stronger for review: named in the fallback note.
+			var weakerEntry, weakerLabel, weakerDeferredLabel string
 			otherTried := false
 			for _, e := range chain {
 				k, model := splitSlot(e)
@@ -730,6 +695,32 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						continue
 					}
 				}
+				// While an author-family pick is deferred, a pick of another family takes
+				// its place only when it is at least as strong for review at the job's band
+				// (capped there): another family never trades a stronger reviewer for a
+				// weaker one. A weaker entry is passed over, with the ratings noted for the
+				// deferred pick if no other-family entry qualifies later.
+				if ok && len(deferredPicks) > 0 {
+					di := -1
+					for j, dp := range deferredPicks {
+						dk, _ := splitSlot(deferredEntries[j])
+						if (dk == "" || !has(left, dk)) && !taken[dp.Family] {
+							di = j
+							break
+						}
+					}
+					if di >= 0 {
+						lvl := levelOfTier(tier)
+						sp, lp := d.reviewStrengthLabel(r, p.Kind, p.Model, lvl)
+						sd, ld := d.reviewStrengthLabel(r, deferredPicks[di].Kind, deferredPicks[di].Model, lvl)
+						if sp < sd {
+							if weakerEntry == "" {
+								weakerEntry, weakerLabel, weakerDeferredLabel = e, lp, ld
+							}
+							continue
+						}
+					}
+				}
 				if ok && add(p) {
 					picked = true
 					if len(missing) > 0 {
@@ -755,7 +746,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				if add(p) {
 					picked = true
-					notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					if weakerEntry != "" {
+						notes = append(notes, fmt.Sprintf("%s (%s) is the author's own model family and stronger for review than %s (%s) of another family: slot %d takes %s, as a fresh session", e, weakerDeferredLabel, weakerEntry, weakerLabel, i+1, e))
+					} else {
+						notes = append(notes, fmt.Sprintf("%s is the author's own model family, and nothing else of slot %d is available: slot %d takes %s", e, i+1, i+1, e))
+					}
 					if p.note != "" {
 						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
 					}

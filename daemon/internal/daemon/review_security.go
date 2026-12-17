@@ -205,7 +205,7 @@ func (d *Daemon) securityChain(r store.Reader, repo string) []string {
 }
 
 // roundFamilies are the model families of a PR's ordinary reviewers so far (every non-security review ask's
-// members that were asked): the security reviewer is picked from another family when one is usable.
+// members that were asked): the security reviewer prefers another family at the same review strength.
 func roundFamilies(r store.Reader, pr string) map[string]bool {
 	out := map[string]bool{}
 	asks, err := r.PRAsks(pr)
@@ -224,31 +224,18 @@ func roundFamilies(r store.Reader, pr string) map[string]bool {
 	return out
 }
 
-// pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: `authorLast`
-// first, then the first entry that can run now — the chain (or the computed catalog ordering) is the rank;
-// there is no strength-times-headroom scoring any more. An entry of a family the PR's ordinary reviewers
-// already had (taken) is passed over while another entry can run, and taken only when none can (a second
-// pass), so the security review reads the PR with other eyes. Entries that cannot run now are passed by
-// with their reason in notes, never held; a CLI off for reviews by default is used only when nothing else
-// is usable (never lock the host out). ok is false with every entry's reason in notes when none is usable.
+// pickSecurityReviewer chooses the one fresh security reviewer from `review.security.chain`: the chain order
+// (a pinned chain as the user set it, or the computed catalog ordering) is kept, and strength only decides
+// between entries. The first normal usable entry F sets the strength band R (its catalog review rating, capped
+// at the job's level; a model the catalog does not rate counts as that band). The pick is the first normal
+// usable entry, in chain order, at least as strong as R whose family is neither the author's nor one the PR's
+// ordinary reviewers already had; failing that, the first as strong that is not the author's family; failing
+// that, F itself (a fresh session). Another family thus wins only among entries of about the same review
+// strength, never by being weaker; a family the round had is a second-pass addition, not a substitute for the
+// security pass. Entries that cannot run now are passed by with their reason in notes, never held; a CLI off for
+// reviews by default is used only when nothing else is usable (never lock the host out). ok is false with every
+// entry's reason in notes when none is usable.
 func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor, taken map[string]bool) (reviewerPick, []string, bool) {
-	if len(taken) > 0 {
-		// A CLI off for reviews is the last resort, after a family the round had.
-		if p, notes, ok := d.pickSecurityReviewerOf(ctx, r, runID, top, explicitTier, author, taken); ok {
-			if off, _ := d.kindFiltered(r, p.Kind, "review"); !off {
-				return p, notes, ok
-			}
-		}
-	}
-	p, notes, ok := d.pickSecurityReviewerOf(ctx, r, runID, top, explicitTier, author, nil)
-	if ok && taken[p.Family] {
-		notes = append(notes, "no entry of another family than the PR's reviewers could run: "+p.Family+" reviews it again, as a fresh session")
-	}
-	return p, notes, ok
-}
-
-// pickSecurityReviewerOf is one pass of pickSecurityReviewer, passing over the families in taken.
-func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, runID, top, explicitTier string, author reviewerAuthor, taken map[string]bool) (reviewerPick, []string, bool) {
 	chain := d.securityChain(r, top)
 	if len(chain) == 0 {
 		return reviewerPick{}, []string{"`review.security.chain` names no reviewer"}, false
@@ -258,7 +245,8 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 		tierBase = "strong"
 	}
 	tier := tierBase
-	chain = authorLast(chain, author)
+	level := levelOfTier(tier)
+	af := author.family()
 	off := d.freeModelsOff(r, top)
 	resolveEntry := func(e string) (reviewerPick, string) {
 		k, model := splitSlot(e)
@@ -284,6 +272,8 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 			}
 			return reviewerPick{}, e + " has no model to start on now"
 		}
+		// A bare kind resolves to a model of a family the round hasn't had when one exists;
+		// a family the round did have is passed over across entries by the walk below.
 		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", taken, author)
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
@@ -291,9 +281,23 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 		p.Tier = tier
 		return p, ""
 	}
+	familyNote := func(f string) string {
+		switch {
+		case af != "" && f == af:
+			return " of the author's family"
+		case taken[f]:
+			return " of the round's family"
+		}
+		return " of another family"
+	}
 	var notes []string
 	var fallback reviewerPick // the first usable entry a CLI turned off for reviews: asked only if nothing else is
 	var peak reviewerPick     // the first usable entry in a peak window: the caller waits for it
+	var base reviewerPick     // F: the first normal usable entry, which sets the strength band
+	var baseEntry, baseLabel string
+	var baseStrength routing.Level
+	var alt reviewerPick // first normal usable non-author entry at least as strong as F (else F itself when non-author)
+	var altEntry, altLabel string
 	for _, e := range chain {
 		p, why := resolveEntry(e)
 		if p.Kind == "" {
@@ -302,12 +306,14 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 			}
 			continue
 		}
-		if taken[p.Family] {
-			continue // the PR's ordinary reviewers had this family: another entry first
-		}
 		model := p.Model
 		if model == "" {
 			_, model = splitSlot(e)
+		}
+		strength, label := d.reviewStrengthLabel(r, p.Kind, model, level)
+		if base.Kind != "" && strength < baseStrength {
+			notes = append(notes, fmt.Sprintf("kept %s (%s) over weaker %s (%s)%s: a fresh session", baseEntry, baseLabel, e, label, familyNote(p.Family)))
+			continue
 		}
 		if err := d.ReserveGuard(ctx, r, runID, p.Kind, "", model, "", "the security review", true); err != nil {
 			notes = append(notes, fmt.Sprintf("%s (%s) is at its limit or reserve: passed by", e, p.Kind))
@@ -326,7 +332,36 @@ func (d *Daemon) pickSecurityReviewerOf(ctx context.Context, r store.Reader, run
 			}
 			continue
 		}
-		return p, notes, true
+		authorFamily := af != "" && p.Family == af
+		if base.Kind == "" {
+			base, baseEntry, baseLabel, baseStrength = p, e, label, strength
+			if !authorFamily && !taken[p.Family] {
+				return p, notes, true // F itself is ideal: first in chain order, other family at its own strength
+			}
+			if !authorFamily {
+				alt, altEntry, altLabel = p, e, label
+			}
+			continue
+		}
+		if authorFamily {
+			notes = append(notes, fmt.Sprintf("%s (%s) is of the author's family: passed over", e, label))
+			continue
+		}
+		if !taken[p.Family] {
+			return p, notes, true // another family at F's strength or better: the ideal pick
+		}
+		notes = append(notes, fmt.Sprintf("%s (%s) is a family the PR's reviewers already had: passed over", e, label))
+		if alt.Kind == "" {
+			alt, altEntry, altLabel = p, e, label
+		}
+	}
+	if base.Kind != "" {
+		if alt.Kind != "" {
+			notes = append(notes, fmt.Sprintf("no entry of another family than the author's and the PR's reviewers could run at the review strength of %s (%s): %s (%s) reviews it again, as a fresh session", baseEntry, baseLabel, altEntry, altLabel))
+			return alt, notes, true
+		}
+		notes = append(notes, fmt.Sprintf("no entry of another family could run at the review strength of %s (%s): %s reviews it as a fresh session", baseEntry, baseLabel, base.Family))
+		return base, notes, true
 	}
 	if peak.Kind != "" {
 		return peak, notes, true

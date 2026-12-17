@@ -2751,7 +2751,8 @@ type RouteModelRequest struct {
 	// The mode to resolve under instead of the repo's or the host's: economy, balanced or quality (the old standard/budget still read).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
-	// `<kind>:<model>` from `--author`): the author's model family goes last in a slot.
+	// `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at
+	// least as strong for review (capped at the job's band) is available.
 	Size          string `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"`
 	Author        string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields

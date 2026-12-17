@@ -537,7 +537,8 @@ public  final class RouteModelRequest extends
   /**
    * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+   * least as strong for review (capped at the job's band) is available.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -550,7 +551,8 @@ public  final class RouteModelRequest extends
   /**
    * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+   * least as strong for review (capped at the job's band) is available.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -564,7 +566,8 @@ public  final class RouteModelRequest extends
   /**
    * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+   * least as strong for review (capped at the job's band) is available.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -579,7 +582,8 @@ public  final class RouteModelRequest extends
   /**
    * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+   * least as strong for review (capped at the job's band) is available.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -591,7 +595,8 @@ public  final class RouteModelRequest extends
   /**
    * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+   * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+   * least as strong for review (capped at the job's band) is available.
    * </pre>
    *
    * <code>string size = 9 [json_name = "size"];</code>
@@ -1273,7 +1278,8 @@ public  final class RouteModelRequest extends
     /**
      * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+     * least as strong for review (capped at the job's band) is available.
      * </pre>
      *
      * <code>string size = 9 [json_name = "size"];</code>
@@ -1286,7 +1292,8 @@ public  final class RouteModelRequest extends
     /**
      * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+     * least as strong for review (capped at the job's band) is available.
      * </pre>
      *
      * <code>string size = 9 [json_name = "size"];</code>
@@ -1300,7 +1307,8 @@ public  final class RouteModelRequest extends
     /**
      * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+     * least as strong for review (capped at the job's band) is available.
      * </pre>
      *
      * <code>string size = 9 [json_name = "size"];</code>
@@ -1316,7 +1324,8 @@ public  final class RouteModelRequest extends
     /**
      * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+     * least as strong for review (capped at the job's band) is available.
      * </pre>
      *
      * <code>string size = 9 [json_name = "size"];</code>
@@ -1330,7 +1339,8 @@ public  final class RouteModelRequest extends
     /**
      * <pre>
      * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
-     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): the author's model family goes last in a slot.
+     * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
+     * least as strong for review (capped at the job's band) is available.
      * </pre>
      *
      * <code>string size = 9 [json_name = "size"];</code>

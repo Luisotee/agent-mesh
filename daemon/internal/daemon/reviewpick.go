@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -133,11 +134,87 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
 // spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
-// the author's family is left it is still the pick (a fresh session; the slot already moved the author's named
-// models last and defers this pick when the slot has another entry), on a model other than the author's own when
-// the chain has one. false: nothing of this CLI adds a family.
+// the author's family is left it is still the pick (a fresh session; another family only swaps for it at equal or
+// greater review strength, and the slot defers this pick when it has another entry), on a model other than the
+// author's own when the chain has one. false: nothing of this CLI adds a family.
 func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
 	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, "")
+}
+
+// reviewRating is the catalog's review rating of the route a CLI runs a model on (kind and route id), with the
+// route's `fit_delta` for review. rated is false when the catalog has no route for that model on that CLI or no
+// review cell for it: a pick then counts as equal to the band of the job it is taken for (reviewStrength), so a
+// missing rating never lets a later entry jump an earlier one.
+func (d *Daemon) reviewRating(r store.Reader, kind, model string) (level routing.Level, rated bool) {
+	for _, m := range d.catalog(r) {
+		rt, ok := m.Routes[kind]
+		if !ok || rt.ID != model {
+			continue
+		}
+		cell, has := m.Fit[string(routing.Review)]
+		if !has {
+			return routing.Light, false
+		}
+		level, ok := ratingLevel(cell.Rating)
+		if !ok {
+			return routing.Light, false
+		}
+		if dv, ok := rt.FitDelta[string(routing.Review)]; ok {
+			level += routing.Level(dv)
+			if level < routing.Unsuitable {
+				level = routing.Unsuitable
+			}
+			if level > routing.Strong {
+				level = routing.Strong
+			}
+		}
+		return level, true
+	}
+	return routing.Light, false
+}
+
+// ratingLevel maps a catalog review rating to a level; false for an empty or unknown rating, which counts as
+// unrated like a missing cell.
+func ratingLevel(s string) (routing.Level, bool) {
+	switch s {
+	case "unsuitable":
+		return routing.Unsuitable, true
+	case "light":
+		return routing.Light, true
+	case "mid":
+		return routing.Mid, true
+	case "strong":
+		return routing.Strong, true
+	}
+	return routing.Light, false
+}
+
+// capLevel caps a review rating at the level of the job it is taken for: at a mid-tier job a strong model counts
+// no stronger than a mid one, so a routine round keeps taking the cheaper other-family pick.
+func capLevel(l, level routing.Level) routing.Level {
+	if l > level {
+		return level
+	}
+	return l
+}
+
+// reviewStrength is a model's review strength for a job at level: its capped catalog rating, or level itself when
+// the catalog doesn't rate it (an unrated entry sits at the band of the job and is never displaced over a missing
+// rating).
+func (d *Daemon) reviewStrength(r store.Reader, kind, model string, level routing.Level) routing.Level {
+	l, _ := d.reviewStrengthLabel(r, kind, model, level)
+	return l
+}
+
+// reviewStrengthLabel is reviewStrength with the label the notes use: "review strong" (the capped rating) or
+// "unrated, counted strong" for a model the catalog does not rate.
+func (d *Daemon) reviewStrengthLabel(r store.Reader, kind, model string, level routing.Level) (routing.Level, string) {
+	l, rated := d.reviewRating(r, kind, model)
+	if !rated {
+		return level, fmt.Sprintf("unrated, counted %s", level)
+	}
+	c := capLevel(l, level)
+	return c, "review " + c.String()
 }
 
 // resolvePickBand is resolvePick with the mode's band preset on the tier chain ("" as in resolvePick).
@@ -157,7 +234,11 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
 	offPeak := func(m string) bool { return other(m) || d.peakOf(r, kind, m).ok() }
 	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, offPeak, band); m1 != "" {
-		return chainPick(kind, m1, true), true
+		// A swap away from a family the round already has stays as it is; a swap away from the author's
+		// family only when the other family is at least as strong for review at the job's band.
+		if taken[f0] || d.reviewStrength(r, kind, m1, levelOfTier(tier)) >= d.reviewStrength(r, kind, m0, levelOfTier(tier)) {
+			return chainPick(kind, m1, true), true
+		}
 	}
 	if taken[f0] {
 		// A second family only in its peak window is still a pick: the slot ranks it last, and the round waits.
@@ -177,7 +258,11 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 		return chainPick(kind, m0, false), true
 	}
 	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, band); m2 != "" {
-		return chainPick(kind, m2, true), true
+		// Another model of the same family is a fresh session; another family only swaps
+		// for the author's own model when it is at least as strong for review.
+		if modelFamily(kind, m2) == f0 || d.reviewStrength(r, kind, m2, levelOfTier(tier)) >= d.reviewStrength(r, kind, m0, levelOfTier(tier)) {
+			return chainPick(kind, m2, true), true
+		}
 	}
 	return chainPick(kind, m0, false), true
 }
