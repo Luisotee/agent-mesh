@@ -270,7 +270,8 @@ keep_user_files() {
 }
 
 # Builds daemon/ into a new release folder ($RELEASES/<version>-<commit>, current switched to it), copies the two
-# systemd user units beside a drop-in holding the installing shell's PATH (so the agents' CLIs are found), and starts
+# systemd user units beside a drop-in holding the normalized service PATH (the installing shell's, with current/bin first
+# and stale release/per-session folders dropped; so the agents' CLIs are found), and starts
 # meshd. A release is never modified in place, so current can go back to the one before. State is in
 # ~/.local/state/agent-mesh-daemon.
 
@@ -365,47 +366,110 @@ prune_releases() { # prune_releases <keep>...: after a flip, drop the releases n
   done
 }
 
-service_path() { # the PATH the services get: this shell's (systemd's and launchd's own are too short to find claude or agy)
-  # minus the legacy in-place bin/ once current names a release: an agent started from it would put that stale mesh
-  # first on PATH, and so would every service written from its shell after. A legacy install's current is "." and keeps it.
-  local out="" d parts versioned=0
-  [[ "$(readlink "$CURRENT" 2>/dev/null)" == releases/* ]] && versioned=1
-  IFS=: read -ra parts <<<"$PATH"
-  for d in "${parts[@]}"; do
-    [[ $versioned == 1 && "${d%/}" == "$DAEMON_LIB/bin" ]] && continue
-    [[ ":$out:" == *":$d:"* ]] && continue
-    out="${out:+$out:}$d"
+cli_session_path() { # cli_session_path <dir>: a CLI's per-session folder on shell PATHs (Claude Code's ~/.claude/rm-guard/<hash>): a hash-named folder under the CLI's config dir, never a tool folder
+  local d="${1%/}" base roots cfg
+  base="${d##*/}"
+  [[ "$base" =~ ^[0-9a-fA-F]{16,64}$ ]] || return 1
+  roots=("$HOME/.claude" "$HOME/.gemini" "$HOME/.codex" "$HOME/.copilot" "$HOME/.cursor" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode")
+  [[ -z "${CLAUDE_CONFIG_DIR:-}" ]] || roots+=("$CLAUDE_CONFIG_DIR")
+  for cfg in "${roots[@]}"; do
+    [[ -n "$cfg" && "$d" == "${cfg%/}/"* ]] && return 0
   done
+  return 1
+}
+
+service_path() { # service_path [path]: the PATH the services get: this shell's by default (systemd's and launchd's own are too short to find claude or agy)
+  # A versioned install puts its stable current/bin first, so the services and their agents follow the installed
+  # release rather than whichever release folder an older shell still names. Old release folders are dropped, as is
+  # the legacy in-place bin/ once current names a release (an agent started from it would put that stale mesh first
+  # on PATH, and so would every service written from its shell after). A legacy install's current is "." and keeps it.
+  # Another CLI's per-session folder is not a tool folder and is dropped too.
+  local raw="${1-$PATH}" out="" d clean parts versioned=0
+  [[ "$(readlink "$CURRENT" 2>/dev/null)" == releases/* ]] && versioned=1
+  if [[ $versioned == 1 ]]; then out="$CURRENT/bin"; fi
+  if [[ -n "$raw" ]]; then
+    IFS=: read -ra parts <<<"$raw"
+    for d in "${parts[@]}"; do
+      clean="${d%/}"
+      [[ -n "$clean" ]] || continue
+      [[ $versioned == 1 && "$clean" == "$DAEMON_LIB/bin" ]] && continue
+      [[ "$clean" == "$RELEASES"/* ]] && continue
+      cli_session_path "$clean" && continue
+      [[ ":$out:" == *":$clean:"* ]] && continue
+      out="${out:+$out:}$clean"
+    done
+  fi
   printf '%s' "$out"
 }
 
-unit_path_dropin() { # a unit's drop-in: service_path, escaped for a unit's quoted Environment=
+unit_path_dropin() { # unit_path_dropin [path]: a unit's drop-in: service_path, escaped for a unit's quoted Environment=
   local path_value
-  path_value="$(service_path)"
+  if (( $# > 0 )); then path_value="$(service_path "$1")"; else path_value="$(service_path)"; fi
   path_value="${path_value//\\/\\\\}"  # backslash, % and " are escapes inside a unit's quoted Environment=
   path_value="${path_value//%/%%}"
   path_value="${path_value//\"/\\\"}"
   printf '[Service]\nEnvironment="PATH=%s"\n' "$path_value"
 }
 
+dropin_path() { # dropin_path <file>: the unescaped PATH of a drop-in unit_path_dropin wrote; fails on another form
+  local file="$1" prefix='Environment="PATH=' line="" value out="" ch next i=0 n
+  [[ -f "$file" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" == "$prefix"*'"' ]] && break
+    line=""
+  done <"$file"
+  [[ -n "$line" ]] || return 1
+  value="${line#"$prefix"}"
+  value="${value%\"}"
+  n=${#value}
+  while (( i < n )); do
+    ch="${value:i:1}"
+    next="${value:i+1:1}"
+    case "$ch" in
+      '\')
+        case "$next" in
+          '\'|'"') out+="$next"; i=$((i + 2)) ;;
+          *) return 1 ;;
+        esac
+        ;;
+      '%')
+        [[ "$next" == '%' ]] || return 1
+        out+='%'; i=$((i + 2))
+        ;;
+      *)
+        out+="$ch"; i=$((i + 1))
+        ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
 systemd_install() { # systemd_install <unit source folder>: the two user units and their PATH drop-ins, then start meshd
-  local unit_src="$1" unit
+  local unit_src="$1" unit dropin old_path
   mkdir -p "$UNIT_DIR"
   for unit in "${DAEMON_UNITS[@]}"; do
     [[ "$unit" != agent-mesh-term.service ]] || same "$unit_src/$unit" "$UNIT_DIR/$unit" || TERM_CHANGED=1
     cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
     mkdir -p "$UNIT_DIR/$unit.d"
-    unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
-    if [[ -f "$UNIT_DIR/$unit.d/path.conf" && "$PATH" == "$SYSTEMD_DEFAULT_PATH" ]]; then
+    dropin="$UNIT_DIR/$unit.d/path.conf"
+    if [[ -f "$dropin" && "$PATH" == "$SYSTEMD_DEFAULT_PATH" ]]; then
       # systemd's own PATH would hide claude, agy or opencode from the unit: keep the PATH an earlier install resolved
-      # (the self-update's helper runs install.sh with the daemon's login PATH, never this one's)
-      rm -f "$UNIT_DIR/$unit.d/path.conf.new"
-    else
-      if [[ "$unit" == agent-mesh-term.service ]]; then
-        same "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf" || TERM_CHANGED=1
+      # (the self-update's helper runs install.sh with the daemon's login PATH, never this one's), normalized like a
+      # fresh one so a polluted drop-in heals; a drop-in in another form is left alone.
+      if old_path="$(dropin_path "$dropin")"; then
+        unit_path_dropin "$old_path" >"$dropin.new"
+      else
+        rm -f "$dropin.new"
+        echo "installed $UNIT_DIR/$unit (kept its existing PATH drop-in)"
+        continue
       fi
-      mv -f "$UNIT_DIR/$unit.d/path.conf.new" "$UNIT_DIR/$unit.d/path.conf"
+    else
+      unit_path_dropin >"$dropin.new"
     fi
+    if [[ "$unit" == agent-mesh-term.service ]]; then
+      same "$dropin.new" "$dropin" || TERM_CHANGED=1
+    fi
+    mv -f "$dropin.new" "$dropin"
     echo "installed $UNIT_DIR/$unit (and its PATH drop-in)"
   done
   if use_systemctl; then

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The daemon as a LaunchAgent (macOS), the counterpart of systemd/agent-mesh.service. install.sh fills in @HOME@ and @PATH@
-     (the installing shell's PATH: launchd's own is too short to find claude, agy or opencode) and loads it with
+     (the normalized service PATH: launchd's own is too short to find claude, agy or opencode) and loads it with
      `launchctl bootstrap gui/<uid>`. AGENT_MESH_LAUNCHD tells meshd that launchd, and not a terminal, started it, so an
      app's "restart" exits 75 and launchd starts it again. -->
 <plist version="1.0">
