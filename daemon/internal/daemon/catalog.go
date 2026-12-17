@@ -485,13 +485,21 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				pool = d.poolState(ctx, r, cli, id)
 			}
 			free := d.planFree(cli, id)
+			var speedKnown bool
+			var speedBucket int
+			if job.Pace == routing.PaceUrgent && !local && !free {
+				if est := d.speedEstimate(cli, id, job.Kind, job.Level.String()); est.haveB {
+					speedKnown, speedBucket = true, est.bucket()
+				}
+			}
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family,
 				Rating: rating, Effort: effort, Raise: cell.Raise,
 				Free: free, Local: local, Pool: pool,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
-				Breadth: catalogBreadth(m),
-				Fast:    job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !free,
+				Breadth:    catalogBreadth(m),
+				Fast:       job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !free,
+				SpeedKnown: speedKnown, SpeedBucket: speedBucket,
 			})
 		}
 	}

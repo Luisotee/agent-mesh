@@ -425,18 +425,22 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if c.Free {
 			s += ", free"
 		}
-		if c.Fast {
-			s += ", fast"
-		}
 		if c.NamedOnly {
 			s += ", named only"
 		}
 		return s
 	}
 	for _, c := range ranked {
-		chain = append(chain, &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)})
+		cm := &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)}
+		if pace == routing.PaceUrgent && !c.Local && !c.Free {
+			cm.Speed = d.speedEstimate(c.CLI, c.ID, kind, sizeName).text(kind, c.Fast)
+		}
+		chain = append(chain, cm)
 	}
 	reason = fmt.Sprintf("catalog pick for %s at %s: %s (%s)", kind, sizeName, pick, standing(top))
+	if pace == routing.PaceUrgent && !top.Local && !top.Free {
+		reason += "; urgent: " + d.speedEstimate(top.CLI, top.ID, kind, sizeName).text(kind, top.Fast)
+	}
 	if len(notes) > 0 {
 		reason += "; skipped: " + strings.Join(notes, "; ")
 	}

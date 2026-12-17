@@ -5,6 +5,7 @@ package routing
 
 import (
 	"fmt"
+	"math"
 	"sort"
 )
 
@@ -63,7 +64,7 @@ const (
 )
 
 // Pace names the pick's pool and waiting preference: patient (local and free first, wait for a free reset),
-// normal (as they come) and urgent (fast cloud models first at the same fit).
+// normal (as they come) and urgent (paid cloud models first at the same fit, the one measured fastest first).
 const (
 	PacePatient = "patient"
 	PaceNormal  = "normal"
@@ -111,12 +112,15 @@ type Candidate struct {
 	Order                  int  // index in routing.order (most specific list), unlisted after listed
 	NamedOnly              bool // route is named-only (catalog `named_only`)
 	Breadth                int  // sum of the model's catalog rating levels over every kind (narrower first)
-	Fast                   bool // a fast cloud model (`pace.urgent.families`): first under urgent
+	Fast                   bool // a family of `pace.urgent.families`: where urgent has no measurement, the order it falls back to
+	SpeedKnown             bool // urgent has a measured expected time for this model on this job
+	SpeedBucket            int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
 }
 
 // Rank orders cands for job: the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
-// then the remaining candidates as fallbacks, each group stable-sorted by fast (urgent), other-family,
+// then the remaining candidates as fallbacks, each group stable-sorted by speed (urgent: paid before local and
+// free, then the measured speed class, the unmeasured of a fast family in the middle class), other-family,
 // pool (surplus, local, free-first free, normal, tight), the band preference (a strength job and the high band rank the
 // stronger rating first), breadth on a narrow-first kind (the model fitting the fewest other kinds first),
 // routing order, and prefer last. An unsuitable
@@ -223,9 +227,18 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	if bandPref == "" {
 		bandPref = "fit"
 	}
+	speed := func(c Candidate) int { return 0 }
+	if job.Pace == PaceUrgent {
+		speed = urgentSpeed(pool)
+	}
 	less := func(a, b Candidate) bool {
-		if job.Pace == PaceUrgent && a.Fast != b.Fast {
-			return a.Fast // urgent takes fast cloud models first at the same fit
+		if job.Pace == PaceUrgent {
+			if pa, pb := a.Local || a.Free, b.Local || b.Free; pa != pb {
+				return pb // urgent keeps a quota hit away from the interview: paid models first
+			}
+			if sa, sb := speed(a), speed(b); sa != sb {
+				return sa < sb
+			}
 		}
 		if ao, bo := otherFamily(job, a), otherFamily(job, b); ao != bo {
 			return ao
@@ -278,4 +291,30 @@ func poolRank(job Job, c Candidate) int {
 		return 2
 	}
 	return 3
+}
+
+// urgentSpeed is the speed key of a candidate under urgent pace, lower first: its measured class; else, for a
+// family of the fallback list, the middle class of the measured candidates (the first class when none is measured),
+// so family order decides among them; else after every measured candidate.
+func urgentSpeed(pool []Candidate) func(Candidate) int {
+	var known []int
+	for _, c := range pool {
+		if c.SpeedKnown && !c.Local && !c.Free {
+			known = append(known, c.SpeedBucket)
+		}
+	}
+	middle := 0
+	if len(known) > 0 {
+		sort.Ints(known)
+		middle = known[len(known)/2]
+	}
+	return func(c Candidate) int {
+		switch {
+		case c.SpeedKnown:
+			return c.SpeedBucket
+		case c.Fast:
+			return middle
+		}
+		return math.MaxInt
+	}
 }

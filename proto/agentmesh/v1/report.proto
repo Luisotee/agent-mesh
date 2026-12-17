@@ -383,6 +383,8 @@ message ChainModel {
   string model = 1;
   // Empty when it has quota; else why a spawn would skip it: "held until 17:40", "at the reserve (6% left)".
   string standing = 2;
+  // Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+  string speed = 3;
 }
 
 message ResolveModelResponse {

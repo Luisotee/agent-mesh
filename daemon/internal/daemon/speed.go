@@ -1,0 +1,458 @@
+package daemon
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+)
+
+// Urgent pace ranks the models of one fit by the time they take to finish this kind of job, measured from what
+// agents already did (no test call, no extra token):
+//
+//   - B, the busy time of a finished task: the minutes an agent spent WORKING between a task (or its approved plan)
+//     and its done, from the daemon's own events. It covers reading, thinking and tool runs and leaves out waits,
+//     so it is the same measure on every CLI. Its median over the last 14 days is kept per (CLI, model, kind, level).
+//   - F, how much slower or faster the model runs now: its median call time over the last 3 hours against the last
+//     24, from the Claude transcripts and OpenCode's database (the CLIs whose files say when a call began).
+//
+// The expected time is B × F. A model with too few finished tasks has no B and takes the family order.
+const (
+	speedEvery      = 10 * time.Minute    // one pass: new events, new transcript bytes, the snapshot
+	speedHistory    = 14 * 24 * time.Hour // how far back tasks count
+	speedMinTasks   = 3                   // finished tasks a cell needs for a value of its own
+	speedShrink     = 8                   // weight, in tasks, of the kind's median a cell is pulled toward
+	speedSpanCap    = 3 * time.Hour       // one WORKING span counts at most this (a daemon that died while it ran)
+	speedMinBusy    = 5 * time.Second     // a done sooner than this after its task measures nothing
+	speedRecent     = 3 * time.Hour       // the window of "now" for F
+	speedDay        = 24 * time.Hour      // the window F is compared with
+	speedMinCalls   = 20                  // calls F needs in the recent window
+	speedCallCap    = 10 * time.Minute    // a call longer than this is a stall, not a speed
+	speedBucketStep = 1.25                // expected times within 25% of each other rank as equal
+)
+
+// speedCell is what busy time is grouped by: tasks of one kind at one level on one model of one CLI.
+type speedCell struct {
+	cli, model string
+	kind       routing.Kind
+	level      string
+}
+
+type speedStat struct {
+	n   int
+	med float64 // minutes
+}
+
+type speedSlow struct {
+	factor float64 // median call time of the last 3 h over the last 24 h, 0.5 to 4
+}
+
+// speedSnap is what picks read: built by a pass, never changed after.
+type speedSnap struct {
+	cells   map[speedCell]speedStat
+	kinds   map[[2]string]speedStat // (kind, level) over every model; level "" is the kind alone
+	slow    map[string]speedSlow
+	builtAt time.Time
+}
+
+// speedEst is the expected time to finish one kind of job on a model.
+type speedEst struct {
+	haveB    bool
+	minutes  float64 // B (shrunk), before F
+	n        int     // finished tasks behind B
+	haveF    bool
+	factor   float64 // F; 1 without it
+	expected float64 // minutes × factor
+}
+
+type speedSample struct {
+	at   time.Time
+	cell speedCell
+	mins float64
+}
+
+type speedAgent struct {
+	model string
+	busy  time.Duration
+	since time.Time // WORKING since; zero while not
+}
+
+type callPoint struct {
+	end time.Time
+	dur time.Duration
+}
+
+// speedState is the pass's own memory between runs (one goroutine, so no lock).
+type speedState struct {
+	started bool
+	seq     int64
+	agents  map[string]*speedAgent
+	samples []speedSample
+	cursors map[string]claude.CallCursor
+	claude  map[string][]callPoint
+	oc      map[string][]callPoint
+}
+
+// speedModelKey is the name calls and agents share for a model: Claude's transcripts carry full ids ("claude-opus-5-5")
+// where an agent carries the alias it launched on ("opus").
+func speedModelKey(model string) string {
+	l := strings.ToLower(model)
+	for _, fam := range []string{"opus", "sonnet", "haiku"} {
+		if strings.Contains(l, fam) && !strings.Contains(l, "/") {
+			return fam
+		}
+	}
+	return model
+}
+
+// speedLoop runs the pass every speedEvery until the daemon stops.
+func (d *Daemon) speedLoop(ctx context.Context) {
+	st := &speedState{agents: map[string]*speedAgent{}, cursors: map[string]claude.CallCursor{},
+		claude: map[string][]callPoint{}, oc: map[string][]callPoint{}}
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(30 * time.Second): // after the boot's own reads
+	}
+	t := time.NewTicker(speedEvery)
+	defer t.Stop()
+	for {
+		d.speedPass(ctx, st)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// speedPass reads what happened since the last pass and publishes the snapshot.
+func (d *Daemon) speedPass(ctx context.Context, st *speedState) {
+	now := d.nowTime()
+	d.speedEvents(ctx, st, now)
+	if ctx.Err() != nil {
+		return
+	}
+	d.speedCalls(st, now)
+	d.speed.Store(st.snapshot(now))
+}
+
+// speedEvents folds the events written since the last pass into the busy time of finished tasks.
+func (d *Daemon) speedEvents(ctx context.Context, st *speedState, now time.Time) {
+	r := d.store.Read(ctx)
+	if !st.started {
+		seq, err := r.SeqBefore(now.Add(-speedHistory))
+		if err != nil {
+			d.log.Warn("speed: find the first event of the window", "err", err)
+			return
+		}
+		st.seq, st.started = seq, true
+	}
+	for ctx.Err() == nil {
+		evs, err := r.EventsAfter(st.seq, "", 2000)
+		if err != nil {
+			d.log.Warn("speed: read the events", "err", err)
+			return
+		}
+		for _, ev := range evs {
+			st.apply(ev, func(id string) *v1.Agent {
+				a, err := r.GetAgent(id)
+				if err != nil {
+					return nil
+				}
+				return a
+			})
+			st.seq = ev.Seq
+		}
+		if len(evs) < 2000 {
+			break
+		}
+	}
+	cut := now.Add(-speedHistory)
+	keep := st.samples[:0]
+	for _, s := range st.samples {
+		if s.at.After(cut) {
+			keep = append(keep, s)
+		}
+	}
+	st.samples = keep
+}
+
+// apply folds one event in. An agent spawned before the window is not followed: its model at the time is not known.
+func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
+	at := ev.Time.AsTime()
+	switch p := ev.Payload.(type) {
+	case *v1.Event_AgentSpawned:
+		if a := p.AgentSpawned.GetAgent(); a != nil && a.Model != "" {
+			st.agents[a.Id] = &speedAgent{model: a.Model}
+		}
+	case *v1.Event_AgentReopened:
+		ag := st.agents[ev.AgentId]
+		if ro := p.AgentReopened.GetReopen(); ag != nil && ro.GetModel() != "" && ro.Model != ag.model {
+			// The model changed: the time to finish counts from here, on the model that finishes.
+			ag.model = ro.Model
+			ag.restart(at)
+		}
+	case *v1.Event_AgentPhaseChanged:
+		if ag := st.agents[ev.AgentId]; ag != nil && p.AgentPhaseChanged.To == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+			ag.restart(at) // an approved plan: the build is what this model is timed on
+		}
+	case *v1.Event_AgentStateChanged:
+		ag := st.agents[ev.AgentId]
+		if ag == nil {
+			return
+		}
+		if p.AgentStateChanged.To == v1.AgentState_AGENT_STATE_WORKING {
+			if ag.since.IsZero() {
+				ag.since = at
+			}
+		} else {
+			ag.close(at, false)
+		}
+	case *v1.Event_MessageSent:
+		m := p.MessageSent.GetMessage()
+		switch m.GetType() {
+		case v1.MessageType_MESSAGE_TYPE_TASK:
+			if ag := st.agents[m.ToId]; ag != nil {
+				ag.restart(at)
+			}
+		case v1.MessageType_MESSAGE_TYPE_FAILED:
+			if ag := st.agents[m.GetFrom().GetId()]; ag != nil {
+				ag.restart(at)
+			}
+		case v1.MessageType_MESSAGE_TYPE_DONE:
+			ag := st.agents[m.GetFrom().GetId()]
+			if ag == nil {
+				return
+			}
+			ag.close(at, true)
+			busy := ag.busy
+			ag.restart(at)
+			if busy < speedMinBusy {
+				return
+			}
+			a := agent(m.From.Id)
+			if a == nil || a.Kind == "" {
+				return
+			}
+			level := a.ExecTier
+			if level == "" {
+				level = a.Tier
+			}
+			st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: speedCell{
+				cli: a.Kind, model: ag.model, kind: catKindOfJob(a.Job, a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER), level: level}})
+		}
+	}
+}
+
+// restart begins a new measured stretch at at, keeping the span in progress (it counts from now).
+func (ag *speedAgent) restart(at time.Time) {
+	ag.busy = 0
+	if !ag.since.IsZero() {
+		ag.since = at
+	}
+}
+
+// close ends the WORKING span in progress at at. A done sent in the middle of a turn keeps the turn open (stay).
+func (ag *speedAgent) close(at time.Time, stay bool) {
+	if ag.since.IsZero() {
+		return
+	}
+	span := at.Sub(ag.since)
+	if span > speedSpanCap {
+		span = speedSpanCap
+	}
+	if span > 0 {
+		ag.busy += span
+	}
+	if stay {
+		ag.since = at
+	} else {
+		ag.since = time.Time{}
+	}
+}
+
+// speedCalls reads the calls of the last day that the Claude transcripts and OpenCode's databases record.
+func (d *Daemon) speedCalls(st *speedState, now time.Time) {
+	day := now.Add(-speedDay)
+	if dir := d.claudeProjectsDir(); dir != "" {
+		files, _ := filepath.Glob(filepath.Join(dir, "*", "*.jsonl"))
+		seen := make(map[string]bool, len(files))
+		for _, f := range files {
+			info, err := os.Stat(f)
+			if err != nil || info.ModTime().Before(day) {
+				continue
+			}
+			seen[f] = true
+			calls, cur, err := claude.CallTimes(f, st.cursors[f])
+			if err != nil {
+				continue
+			}
+			st.cursors[f] = cur
+			for _, c := range calls {
+				st.claude[speedModelKey(c.Model)] = append(st.claude[speedModelKey(c.Model)], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
+			}
+		}
+		for f := range st.cursors {
+			if !seen[f] {
+				delete(st.cursors, f)
+			}
+		}
+	}
+	oc := map[string][]callPoint{}
+	for _, db := range d.opencodeDBPathsForCost() {
+		for _, c := range opencode.CallTimes(db, day) {
+			oc[c.Model] = append(oc[c.Model], callPoint{end: c.End, dur: c.End.Sub(c.Start)})
+		}
+	}
+	st.oc = oc
+	for k, pts := range st.claude {
+		keep := pts[:0]
+		for _, p := range pts {
+			if p.end.After(day) {
+				keep = append(keep, p)
+			}
+		}
+		if len(keep) == 0 {
+			delete(st.claude, k)
+		} else {
+			st.claude[k] = keep
+		}
+	}
+}
+
+func medianOf(v []float64) float64 {
+	if len(v) == 0 {
+		return 0
+	}
+	sort.Float64s(v)
+	if len(v)%2 == 1 {
+		return v[len(v)/2]
+	}
+	return (v[len(v)/2-1] + v[len(v)/2]) / 2
+}
+
+func (st *speedState) snapshot(now time.Time) *speedSnap {
+	snap := &speedSnap{cells: map[speedCell]speedStat{}, kinds: map[[2]string]speedStat{}, slow: map[string]speedSlow{}, builtAt: now}
+	byCell := map[speedCell][]float64{}
+	byKind := map[[2]string][]float64{}
+	for _, s := range st.samples {
+		byCell[s.cell] = append(byCell[s.cell], s.mins)
+		kindOnly := s.cell
+		kindOnly.level = ""
+		if kindOnly != s.cell {
+			byCell[kindOnly] = append(byCell[kindOnly], s.mins)
+		}
+		k := string(s.cell.kind)
+		byKind[[2]string{k, s.cell.level}] = append(byKind[[2]string{k, s.cell.level}], s.mins)
+		if s.cell.level != "" {
+			byKind[[2]string{k, ""}] = append(byKind[[2]string{k, ""}], s.mins)
+		}
+	}
+	for c, v := range byCell {
+		snap.cells[c] = speedStat{n: len(v), med: medianOf(v)}
+	}
+	for k, v := range byKind {
+		snap.kinds[k] = speedStat{n: len(v), med: medianOf(v)}
+	}
+	recent := now.Add(-speedRecent)
+	slowOf := func(all map[string][]callPoint) {
+		for model, pts := range all {
+			var r, dday []float64
+			for _, p := range pts {
+				if p.dur <= 0 || p.dur > speedCallCap {
+					continue
+				}
+				dday = append(dday, p.dur.Seconds())
+				if p.end.After(recent) {
+					r = append(r, p.dur.Seconds())
+				}
+			}
+			if len(r) < speedMinCalls {
+				continue
+			}
+			if d := medianOf(dday); d > 0 {
+				snap.slow[model] = speedSlow{factor: math.Min(4, math.Max(0.5, medianOf(r)/d))}
+			}
+		}
+	}
+	slowOf(st.claude)
+	slowOf(st.oc)
+	return snap
+}
+
+// speedEstimate is the expected time of a model for a job, from the last snapshot (none yet: no estimate).
+func (d *Daemon) speedEstimate(cli, model string, kind routing.Kind, level string) speedEst {
+	snap := d.speed.Load()
+	est := speedEst{factor: 1}
+	if snap == nil {
+		return est
+	}
+	own, ok := snap.cells[speedCell{cli: cli, model: model, kind: kind, level: level}]
+	if !ok || own.n < speedMinTasks {
+		own, ok = snap.cells[speedCell{cli: cli, model: model, kind: kind}]
+	}
+	if ok && own.n >= speedMinTasks {
+		est.haveB, est.n, est.minutes = true, own.n, own.med
+		base, bok := snap.kinds[[2]string{string(kind), level}]
+		if !bok || base.n < 2*speedMinTasks {
+			base, bok = snap.kinds[[2]string{string(kind), ""}]
+		}
+		if bok && base.med > 0 {
+			est.minutes = (float64(own.n)*own.med + speedShrink*base.med) / float64(own.n+speedShrink)
+		}
+	}
+	if s, ok := snap.slow[speedModelKey(model)]; ok {
+		est.haveF, est.factor = true, s.factor
+	} else if s, ok := snap.slow[model]; ok {
+		est.haveF, est.factor = true, s.factor
+	}
+	est.expected = est.minutes * est.factor
+	return est
+}
+
+// bucket is the speed class of an expected time: classes are speedBucketStep wide, so models within 25% tie.
+func (e speedEst) bucket() int {
+	return int(math.Floor(math.Log(math.Max(e.expected, 0.01)) / math.Log(speedBucketStep)))
+}
+
+// text says what a pick rests on, for `mesh route` and the spawn note; fast is whether the family list would
+// put the model first.
+func (e speedEst) text(kind routing.Kind, fast bool) string {
+	var b strings.Builder
+	if e.haveB {
+		fmt.Fprintf(&b, "≈ %s a %s task (%d tasks)", speedMinutes(e.expected/e.factor), kind, e.n)
+	} else if fast {
+		b.WriteString("no data: family order")
+	} else {
+		b.WriteString("no data")
+	}
+	if e.haveF {
+		switch {
+		case e.factor >= 1.15:
+			fmt.Fprintf(&b, ", %.1f× slower now", e.factor)
+		case e.factor <= 0.87:
+			fmt.Fprintf(&b, ", %.1f× faster now", 1/e.factor)
+		}
+	}
+	return b.String()
+}
+
+func speedMinutes(m float64) string {
+	switch {
+	case m < 1:
+		return "<1 min"
+	case m < 10:
+		return fmt.Sprintf("%.1f min", m)
+	}
+	return fmt.Sprintf("%.0f min", m)
+}

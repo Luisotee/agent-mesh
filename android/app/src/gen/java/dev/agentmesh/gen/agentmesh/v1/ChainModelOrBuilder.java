@@ -41,4 +41,24 @@ public interface ChainModelOrBuilder extends
    */
   com.google.protobuf.ByteString
       getStandingBytes();
+
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @return The speed.
+   */
+  java.lang.String getSpeed();
+  /**
+   * <pre>
+   * Under urgent pace: the measured time to finish this kind of job ("≈ 9 min a build task (23 tasks), 1.4× slower now"), or "no data: family order". Empty under other paces.
+   * </pre>
+   *
+   * <code>string speed = 3 [json_name = "speed"];</code>
+   * @return The bytes for speed.
+   */
+  com.google.protobuf.ByteString
+      getSpeedBytes();
 }
