@@ -84,10 +84,14 @@ const meshWithHost = new RegExp(
     "(?:\\s+--?(?:host|state)(?:=\\S+|\\s+\\S+)|\\s+--?break-glass)*(?:\\s+--)?(?=\\s|$)",
   "i",
 )
+// an ssh option that runs a command on this machine, up to its value, in any form OpenSSH takes (-o K=V, -oK V,
+// clustered -4oK=V, quoted, any case, behind any wrapper)
+const sshLocalCommand = /(?:proxy|local|knownhosts)command["']?(?:\s*=\s*|\s+)["']?/gi
 const withoutMeshRemote = (line) => {
   if (!/ssh|with-host/i.test(line)) return line
   // ANSI-C quotes ($'…\'…') and here-documents hide separators from this splitter: such a line is read whole
-  if (line.includes("$'") || line.includes("<<")) return line
+  // a # comment hides quotes from it too (… # '): any of them, and the line is read whole
+  if (line.includes("$'") || line.includes("<<") || line.includes("#")) return line
   let out = ""
   let start = 0
   const flush = (end) => {
@@ -98,8 +102,7 @@ const withoutMeshRemote = (line) => {
     if (meshSSH.test(bare)) out += seg.includes("$(") || seg.includes("`") ? seg : " ; "
     else if (meshWithHost.test(seg)) {
       // ssh runs a ProxyCommand, LocalCommand or KnownHostsCommand here, through the shell: each -o value is a command
-      const prog = seg.replace(meshWithHost, "")
-      out += " ;" + (/^\s*(?:\S*\/)?ssh\s/i.test(prog) ? prog.replace(/-o\s*["']?\w+(?:=|\s+)["']?/gi, " ; ") : prog) + "; "
+      out += " ;" + seg.replace(meshWithHost, "").replace(sshLocalCommand, " ; ") + "; "
     }
     else out += seg
   }

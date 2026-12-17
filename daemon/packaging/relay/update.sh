@@ -84,18 +84,21 @@ healthy() {
   return 1
 }
 
-install -m 0755 "$new" "$bin.new" # staged first: --new may be $bin.bak itself (a rollback)
-cp -p "$bin" "$bin.bak"
+install -m 0755 "$new" "$bin.new"
+# A rollback run (--new is $bin.bak) keeps the binary it replaces apart, so $bin.bak stays what it installs.
+bak="$bin.bak"
+if [[ "$new" -ef "$bin.bak" ]]; then bak="$bin.prev"; fi
+cp -p "$bin" "$bak"
 mv -f "$bin.new" "$bin"
 # A restart that fails (the unit does not start, a start limit) rolls back like a failed health check.
 if systemctl restart "$unit" && healthy; then
-  echo "update.sh: $unit runs the new binary and $health answers; the previous one is $bin.bak"
+  echo "update.sh: $unit runs the new binary and $health answers; the previous one is $bak"
   exit 0
 fi
 
-echo "update.sh: $unit did not answer at $health within ${wait}s: rolling back to $bin.bak" >&2
+echo "update.sh: $unit did not answer at $health within ${wait}s: rolling back to $bak" >&2
 journalctl -u "$unit" -n 20 --no-pager >&2 || true
-cp -p "$bin.bak" "$bin.new"
+cp -p "$bak" "$bin.new"
 mv -f "$bin.new" "$bin"
 if systemctl restart "$unit" && healthy; then
   echo "update.sh: rolled back; $unit answers again with the previous binary" >&2

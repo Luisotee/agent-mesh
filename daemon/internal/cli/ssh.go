@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -137,46 +136,31 @@ func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSH
 
 // guardLockout refuses a remote command that would stop or restart agent-mesh (or power the host off) unless this
 // host's break-glass key for the host logs in right now: `mesh ssh` signs at the home through its relay, so if what
-// the command stops does not come back, nothing else gets in. It always refuses one whose host is this machine, or
-// a `mesh with-host` program other than ssh, or an ssh -o command (ProxyCommand…), which run here: they stop the
-// daemon every agent here runs under.
-// The agents' hooks leave `mesh ssh`'s remote command to this check (`shellmatch.MatchLiveDaemonStop`). It says why
-// and returns false when it refuses.
+// the command stops does not come back, nothing else gets in. It refuses any command to a host that is this machine
+// (the agents' hooks leave `mesh ssh`'s remote command to this check, so nothing reads it for a local stop), and a
+// `mesh with-host` command that stops the daemon here: its program runs here, and so does an ssh option's command
+// (ProxyCommand…). It says why and returns false when it refuses.
 func guardLockout(env Env, name, state, host string, rest []string) bool {
-	what := shellmatch.MatchHomeLockout(rest)
-	// broad is what the agents' hooks read in a local line: more than a lockout of the host (a systemd-run of a stop).
-	broad := shellmatch.MatchLiveDaemonStop(strings.Join(rest, " "))
-	ssh := len(rest) > 0 && shellmatch.CommandName(rest[0]) == "ssh"
 	if name == "with-host" {
-		// `mesh with-host` runs its program here: only an ssh it runs reaches the host, and ssh runs its
-		// ProxyCommand, LocalCommand and KnownHostsCommand here too.
-		local := cmp.Or(what, broad)
-		if ssh {
-			local = ""
-			for _, v := range shellmatch.SSHOptionValues(rest[1:]) {
-				if local = shellmatch.MatchLiveDaemonStop(v); local != "" {
-					break
-				}
-			}
-		}
-		if local != "" {
+		// `mesh with-host` runs its program here, so it is read as a local command, and so is every command an ssh
+		// in it would run here (ProxyCommand, LocalCommand, KnownHostsCommand), wherever they stand.
+		if local := shellmatch.MatchLiveDaemonStop(shellmatch.ExposeSSHLocalCommands(strings.Join(rest, " "))); local != "" {
 			fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s, and %s runs it on this machine, not on %s: every agent here runs under its agent-mesh daemon. Installing or upgrading the live daemon (./install.sh) is the user's or the root's.\n", name, local, name, host)
 			return false
 		}
 	}
-	if what == "" && broad == "" {
-		return true
-	}
 	conn, cerr := dialAs(env, state)
-	// The host is this machine: what the command stops is the daemon every agent here runs under, whatever key logs in.
+	// The host is this machine: whatever runs there runs beside the daemon every agent here runs under, and the hooks
+	// leave a `mesh ssh` command to this check, so no command is read for a stop: it is refused whole.
 	if cerr == nil {
 		if pk, perr := conn.Mesh.SSHPublicKey(context.Background(), connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host})); perr == nil && isThisMachine(pk.Msg.Address) {
-			fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s on %s, which is this machine (%s): every agent here runs under its agent-mesh daemon. Installing or upgrading the live daemon (./install.sh) is the user's or the root's.\n", name, cmp.Or(what, broad), host, pk.Msg.Address)
+			fmt.Fprintf(env.Stderr, "mesh %s: refused: %s is this machine (%s): run the command here directly. The agents' hooks read a local command for a stop of the agent-mesh daemon every agent here runs under; `mesh %s` to this machine would go round them.\n", name, host, pk.Msg.Address, name)
 			return false
 		}
 	}
+	what := shellmatch.MatchHomeLockout(rest)
 	if what == "" {
-		return true // another host's own daemon: not a lockout of it
+		return true // nothing that stops the host's own daemon
 	}
 	why := "this host has no break-glass key for it"
 	if cerr == nil {
