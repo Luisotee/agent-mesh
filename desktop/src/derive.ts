@@ -122,8 +122,8 @@ export const isBackground = (a: Pick<Agent, 'role' | 'plain'>) => !a.plain && a.
  * a reviewer's `about` ("Security review of #N", "Relay step K of #N": `reviewAbout` in `about.go`), so the label reads that
  * opening only, never free text.
  */
-export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about' | 'phase' | 'executorId'>): string {
-  if (a.phase === AgentPhase.PLANNING && a.executorId) return 'Planner'
+export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about' | 'phase' | 'executorId' | 'state'>): string {
+  if (a.phase === AgentPhase.PLANNING && a.executorId && a.state !== AgentState.NEEDS_INPUT && a.state !== AgentState.ERROR) return 'Planner'
   if (a.role === AgentRole.REVIEWER) {
     if (a.about.startsWith('Security review of #')) return 'Security review'
     const relay = /^Relay step (\d+) of #/.exec(a.about)

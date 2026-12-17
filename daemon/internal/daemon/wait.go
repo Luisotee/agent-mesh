@@ -139,6 +139,7 @@ func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.Lis
 // set of message ids still in the `waiting` table for its parent (nil when unknown: every plan and question counts as
 // open): a handed-over plan there is closed, so the scan goes on to what settled the wait before it.
 func waitFrom(a *v1.Agent, parent string, msgs []*v1.Message, now time.Time, waitMax, unseen time.Duration, woke func(wait time.Time) bool, waiting map[string]bool) *v1.AgentWait {
+	closedReport := false // a closed plan/question was seen; older done/failed/wait before it no longer name the live wait
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := msgs[i]
 		if foreignMsg(m) {
@@ -150,7 +151,11 @@ func waitFrom(a *v1.Agent, parent string, msgs []*v1.Message, now time.Time, wai
 			return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_MESSAGE, From: parent}
 		case m.From.GetId() != a.Id || m.ToId != a.ParentId:
 			continue
-		case m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && waitOver(m, now, waitMax, unseen, woke):
+		case (m.Type == v1.MessageType_MESSAGE_TYPE_QUESTION || m.Type == v1.MessageType_MESSAGE_TYPE_PLAN) &&
+			waiting != nil && !waiting[m.Id]:
+			closedReport = true // handed over or otherwise closed: keep scanning for an older open wait
+			continue
+		case m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && (closedReport || waitOver(m, now, waitMax, unseen, woke)):
 			return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_MESSAGE, From: parent}
 		case m.Type == v1.MessageType_MESSAGE_TYPE_WAIT:
 			return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED, Detail: statusLine(m.Body), From: parent, Until: m.WaitUntil}
@@ -158,6 +163,9 @@ func waitFrom(a *v1.Agent, parent string, msgs []*v1.Message, now time.Time, wai
 			(waiting == nil || waiting[m.Id]):
 			return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_ANSWER, Detail: statusLine(m.Body), From: parent}
 		case m.Type == v1.MessageType_MESSAGE_TYPE_DONE || m.Type == v1.MessageType_MESSAGE_TYPE_FAILED:
+			if closedReport {
+				return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_MESSAGE, From: parent}
+			}
 			return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_REPORTED, From: parent}
 		}
 	}

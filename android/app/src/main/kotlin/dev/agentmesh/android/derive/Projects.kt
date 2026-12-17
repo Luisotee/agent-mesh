@@ -322,7 +322,7 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
 
 /** "1 planner", "2 reviews", "1 researcher", "1 asker", "1 planner, 2 reviews, 1 researcher, 1 asker": a worker's helpers as one chip, or nothing. */
 fun helpersLabel(helpers: List<Agent>): String {
-    val planners = helpers.count { it.phase == AgentPhase.AGENT_PHASE_PLANNING && it.executorId.isNotEmpty() }
+    val planners = helpers.count { it.phase == AgentPhase.AGENT_PHASE_PLANNING && it.executorId.isNotEmpty() && it.state != AgentState.AGENT_STATE_NEEDS_INPUT && it.state != AgentState.AGENT_STATE_ERROR }
     val reviews = helpers.count { it.role == AgentRole.AGENT_ROLE_REVIEWER }
     val researchers = helpers.count { it.role == AgentRole.AGENT_ROLE_RESEARCHER }
     val asks = helpers.size - planners - reviews - researchers

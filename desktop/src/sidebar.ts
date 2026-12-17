@@ -330,7 +330,7 @@ export const sameSetup = (a?: LeadRow, b?: LeadRow) => (a && b ? sameLead(a, b) 
 
 /** "1 planner", "2 reviews", "1 asker", "1 researcher", "1 planner, 2 reviews, 1 researcher, 1 asker": a worker's helpers as one chip, or nothing. */
 export function helpersLabel(helpers: Agent[]): string {
-  const planners = helpers.filter((a) => a.phase === AgentPhase.PLANNING && !!a.executorId).length
+  const planners = helpers.filter((a) => a.phase === AgentPhase.PLANNING && !!a.executorId && a.state !== AgentState.NEEDS_INPUT && a.state !== AgentState.ERROR).length
   const reviews = helpers.filter((a) => a.role === AgentRole.REVIEWER).length
   const researchers = helpers.filter((a) => a.role === AgentRole.RESEARCHER).length
   const asks = helpers.length - planners - reviews - researchers

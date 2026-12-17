@@ -139,7 +139,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			return err
 		}
 		// The plan is handed over: it stops waiting on its recipient, as an approved one is closed by its answer.
-		if err := tx.ClearWaiting(p.Id, rep.ToId); err != nil {
+		if err := tx.ClearWaiting(p.Id, rep.Id); err != nil {
 			return err
 		}
 		if !already {
