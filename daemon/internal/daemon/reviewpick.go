@@ -130,6 +130,12 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if len(chain) == 0 {
 		return "", false
 	}
+	if ln.pace == routing.PacePatient {
+		// A free pool at this patient run's share is left to the other runs; a reviewer is never refused for it.
+		if kept, _ := d.patientChain(r, kind, chain, ""); len(kept) > 0 {
+			chain = kept
+		}
+	}
 	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false
 }
 

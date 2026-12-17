@@ -1370,11 +1370,16 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if len(chain) == 0 {
 			return pickOn{}, refused, nil
 		}
+		wasIn := index(chain, model) >= 0
 		chain = d.patientAgentChain(r, a, chain, pin)
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
 		}
 		i := index(chain, model)
+		if i < 0 && wasIn && len(chain) > 0 {
+			// Patient pace dropped the agent's own model from the chain (a free pool at its share): any entry is next.
+			return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+		}
 		if i < 0 {
 			if d.isLocal(a.Kind, model) {
 				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
@@ -1418,13 +1423,14 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	if len(chain) == 0 {
 		return pickOn{}, refused, nil
 	}
+	wasIn := index(chain, model) >= 0
 	chain = d.patientAgentChain(r, a, chain, pin)
 	if effort == "" {
 		effort = tierEffort
 	}
 	i := index(chain, model)
 	if i < 0 {
-		if a.Kind == opencode.Kind && len(chain) > 0 {
+		if (a.Kind == opencode.Kind || wasIn) && len(chain) > 0 {
 			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
 		}
 		return pickOn{}, nil, nil

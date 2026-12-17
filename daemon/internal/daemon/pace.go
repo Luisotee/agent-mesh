@@ -117,10 +117,10 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			continue
 		}
 		if d.isLocal(kind, m) {
-			if d.localUnavailable(r, m, "") == "" {
+			if d.localUnavailable(r, m, "") == "" { // a full or down engine is never waited for: it stays out
 				usable = true
+				out, free = append(out, m), append(free, m)
 			}
-			out, free = append(out, m), append(free, m)
 			continue
 		}
 		share := d.freeShareHold(r, kind, m, now)
@@ -154,8 +154,11 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			}
 		}
 	}
-	if usable || !canWait {
+	if usable {
 		return out, paceWait{}
+	}
+	if !canWait {
+		return chain, paceWait{} // past max_wait (or 0): never locked out, the paid entries and the spent free ones come back
 	}
 	return free, w // wait for a free entry rather than go paid
 }

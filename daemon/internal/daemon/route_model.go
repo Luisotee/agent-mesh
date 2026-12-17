@@ -392,6 +392,11 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if d.skipForJob(r, c.CLI, c.ID, effortJob) {
 			return "passed over for " + effortJob + " (models.efforts)"
 		}
+		if pace == routing.PacePatient {
+			if until := d.freeShareHold(r, c.CLI, c.ID, now); !until.IsZero() {
+				return "at this run's share of its free pool until " + holdWhen(until, now) + " (patient pace)"
+			}
+		}
 		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
 	}
 	top := ranked[0]

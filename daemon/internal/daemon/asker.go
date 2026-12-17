@@ -101,7 +101,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			why = append(why, k+": `models.efforts` passes "+m+" over for "+effortJob)
 			return "", "", "", false
 		}
-		for _, on := range d.modelsWithQuota(r, k, e, []string{m}) {
+		for _, on := range d.modelsWithQuota(r, k, e, []string{m}, ln.pace == routing.PacePatient) {
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				if pk := d.peakOf(r, k, on.Model); pk.ok() {
@@ -205,7 +205,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		for _, m := range models {
 			walk(k, m)
 		}
-		cands := d.modelsWithQuota(r, k, e, models)
+		cands := d.modelsWithQuota(r, k, e, models, ln.pace == routing.PacePatient)
 		if len(cands) == 0 {
 			lastWhy = append(lastWhy, k+": every model of its "+role+" list is at its limit")
 			continue
@@ -248,7 +248,7 @@ func roleNoun(role string) string {
 // modelsWithQuota are the models of the chain, in order with the first account each has quota on, with no hold on
 // that account and, for agy and Go, under its quota reserve there: unlike firstFree it never lists a model that is
 // held or spent everywhere.
-func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string) []pickOn {
+func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string, patient bool) []pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	goLim := d.reserveLimits(r, opencode.Kind)
@@ -256,6 +256,9 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	for _, m := range chain {
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
+		}
+		if patient && !d.freeShareHold(r, kind, m, now).IsZero() {
+			continue // a free pool at this patient run's share is left to the other runs
 		}
 		free, on := false, ""
 		for _, account := range d.accountTryOrder(r, kind, m, "") {
