@@ -2,7 +2,7 @@
 name: self-review
 description: >-
   Reviews your own change before you report it: the diff from where your branch started, against the task or the
-  approved plan, for correctness bugs, missing tests and broken repo rules, then fixes what holds up and pushes. Use it
+  approved plan, for correctness bugs, tests the repo's rules ask for and broken repo rules, then fixes what holds up and pushes. Use it
   as a mesh worker after you publish a change and before you send `done`, and whenever the user asks you to review your
   own work before handing it over. Not for reviewing someone else's PR (that is an outside reviewer's job).
 argument-hint: "[range; empty: the merge base with your branch's base..HEAD]"
