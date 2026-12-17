@@ -133,4 +133,63 @@ public interface RequestSecretUseRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDirBytes();
+
+  /**
+   * <pre>
+   * Ask for released code: any clean checkout, on this host, of the program's repo at a commit on the repo's
+   * default branch (checked against the remote now and at each run), instead of this exact path and directory. A
+   * run's lead may approve such a request when the secret allows it (`SecretInfo.leads_approve`, or the home's
+   * `secrets.leads_approve` setting).
+   * </pre>
+   *
+   * <code>bool released = 10 [json_name = "released"];</code>
+   * @return The released.
+   */
+  boolean getReleased();
+
+  /**
+   * <pre>
+   * Filled by a forwarding host for a released request, after it checked the checkout: the repo's https URL, its
+   * default branch and the program's path inside it.
+   * </pre>
+   *
+   * <code>string repo = 11 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  java.lang.String getRepo();
+  /**
+   * <pre>
+   * Filled by a forwarding host for a released request, after it checked the checkout: the repo's https URL, its
+   * default branch and the program's path inside it.
+   * </pre>
+   *
+   * <code>string repo = 11 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  com.google.protobuf.ByteString
+      getRepoBytes();
+
+  /**
+   * <code>string branch = 12 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  java.lang.String getBranch();
+  /**
+   * <code>string branch = 12 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  com.google.protobuf.ByteString
+      getBranchBytes();
+
+  /**
+   * <code>string repo_program = 13 [json_name = "repoProgram"];</code>
+   * @return The repoProgram.
+   */
+  java.lang.String getRepoProgram();
+  /**
+   * <code>string repo_program = 13 [json_name = "repoProgram"];</code>
+   * @return The bytes for repoProgram.
+   */
+  com.google.protobuf.ByteString
+      getRepoProgramBytes();
 }

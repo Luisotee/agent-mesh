@@ -59,6 +59,7 @@ import dev.agentmesh.gen.agentmesh.v1.KnowledgeService
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
+import dev.agentmesh.gen.agentmesh.v1.SecretGrant
 import dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -257,7 +258,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                                 s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
                                 s.runOnNamesList.takeIf { it.isNotEmpty() }?.let { "also on ${it.joinToString(", ")}" },
                                 // A home viewer revokes pairs one by one below; anyone else sees the summary here.
-                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> "approved: ${g.program} on ${if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId}${if (g.dir.isNotEmpty()) " in ${g.dir}" else ""}" },
+                                if (status?.isHome == true) null else s.grantsList.takeIf { it.isNotEmpty() }?.joinToString("; ") { g -> "approved: ${grantLabel(g)} on ${if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId}" },
                                 s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
                             ),
                             // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
@@ -268,11 +269,13 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                     }
                     if (status?.isHome == true && canAct) {
                         s.grantsList.forEach { g ->
-                            val where = (if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) + (if (g.dir.isNotEmpty()) " in ${g.dir}" else " in a scratch directory")
-                            item(key = "s:${s.name}:g:${g.program}:${g.hostDaemonId}:${g.dir}") {
+                            val where = (if (g.hostName.isNotEmpty()) g.hostName else g.hostDaemonId) +
+                                (if (g.repo.isEmpty() && g.dir.isEmpty()) " in a scratch directory" else "") +
+                                (if (g.decidedBy.isNotEmpty()) ", by ${g.decidedBy}" else "")
+                            item(key = "s:${s.name}:g:${g.repo}:${g.branch}:${g.program}:${g.hostDaemonId}:${g.dir}") {
                                 GrantRow(
-                                    "knowledge-grant-${s.name}", "${g.program} on $where",
-                                    onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g.program, g.hostDaemonId, g.dir); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
+                                    "knowledge-grant-${s.name}", "${grantLabel(g)} on $where",
+                                    onRevoke = { scope.launch { try { runtime.awaitApi().revokeSecretGrant(s.name, g); again++ } catch (e: CancellationException) { throw e } catch (e: Exception) { secretsError = say(e) } } },
                                 )
                             }
                         }
@@ -319,13 +322,21 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
 }
 
 /** A pending secret use request on the home host: what asks, where, and Approve / Decline. */
+/** A grant as the user reads it: a released-code grant names its repo, branch and script, a path grant its directory. */
+private fun grantLabel(g: SecretGrant): String =
+    if (g.repo.isNotEmpty()) "${g.program} of ${g.repo} (released on ${g.branch})" else g.program + (if (g.dir.isNotEmpty()) " in ${g.dir}" else "")
+
 @Composable
 private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit, onDecline: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
-            val dir = if (q.dir.isNotEmpty()) q.dir else "a scratch directory"
-            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + " in $dir" + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
+            val dir = when {
+                q.repo.isNotEmpty() -> ", released code of ${q.repo} (${q.branch})"
+                q.dir.isNotEmpty() -> " in ${q.dir}"
+                else -> " in a scratch directory"
+            }
+            val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + dir + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
             Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
@@ -499,6 +510,7 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
     var kinds by remember { mutableStateOf(secret.kindsList.joinToString(", ")) }
     var reconfirm by remember { mutableStateOf(false) }
     var host by remember { mutableStateOf("") }
+    var leadsApprove by remember { mutableStateOf(secret.leadsApprove) }
     // An ssh key and a sudo password are confirmed for a host instead of programs.
     val ssh = secret.kind == "ssh_key" || secret.kind == "sudo"
     // A host already confirmed is sent again only on an explicit re-confirm; a first one is named here.
@@ -520,6 +532,9 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
                     .setInjectAs(injectAs.trim())
                     .setSshHost(hostToSend)
                     .addAllKinds(kindsOf(kinds))
+                    // The host replaces every field: run_on is kept as it is (this dialog does not edit it).
+                    .addAllRunOn(secret.runOnList)
+                    .setLeadsApprove(!ssh && leadsApprove)
                     .build(),
             )
             onSaved()
@@ -547,6 +562,13 @@ private fun PolicyDialog(runtime: HostRuntime, secret: SecretInfo, onClose: () -
             Field("Programs that may run with it (one absolute path per line)", allow, { allow = it }, "knowledge-policy-allow", singleLine = false)
             Field("Environment variable of the value", injectAs, { injectAs = it }, "knowledge-policy-inject")
             Field("Other environment (NAME=value, one per line; not secret)", env, { env = it }, "knowledge-policy-env", singleLine = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = leadsApprove, onCheckedChange = { leadsApprove = it }, modifier = Modifier.testTag("knowledge-policy-leads-approve"))
+                Text(
+                    "Leads may approve released code: a run's lead may approve, as you do, a repo's script run from a clean checkout at a commit on the repo's default branch. You are told of each approval and can revoke it here.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         Field("Used by (CLIs, comma separated; empty is claude, agy and opencode)", kinds, { kinds = it }, "knowledge-policy-kinds")
     }

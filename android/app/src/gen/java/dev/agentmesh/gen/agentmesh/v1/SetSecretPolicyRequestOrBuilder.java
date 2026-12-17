@@ -238,4 +238,15 @@ public interface SetSecretPolicyRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunOnBytes(int index);
+
+  /**
+   * <pre>
+   * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+   * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+   * </pre>
+   *
+   * <code>bool leads_approve = 10 [json_name = "leadsApprove"];</code>
+   * @return The leadsApprove.
+   */
+  boolean getLeadsApprove();
 }

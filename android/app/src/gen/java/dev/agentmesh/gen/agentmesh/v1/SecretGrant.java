@@ -8,6 +8,9 @@ package dev.agentmesh.gen.agentmesh.v1;
 /**
  * <pre>
  * One approved (program, host, dir) pair: the program may run with the secret on that host in that directory.
+ * A released-code grant (`repo` set) is instead (repo, branch, program inside the repo, host): the program may run
+ * from any checkout on that host whose files all match a commit on that branch of that repo, checked against the
+ * remote at each run, so one approval covers every later release, whatever the worktree's path.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.SecretGrant}
@@ -23,10 +26,18 @@ public  final class SecretGrant extends
     hostDaemonId_ = "";
     dir_ = "";
     hostName_ = "";
+    repo_ = "";
+    branch_ = "";
+    decidedBy_ = "";
   }
+  private int bitField0_;
   public static final int PROGRAM_FIELD_NUMBER = 1;
   private java.lang.String program_;
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @return The program.
    */
@@ -35,6 +46,10 @@ public  final class SecretGrant extends
     return program_;
   }
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @return The bytes for program.
    */
@@ -44,6 +59,10 @@ public  final class SecretGrant extends
     return com.google.protobuf.ByteString.copyFromUtf8(program_);
   }
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @param value The program to set.
    */
@@ -54,6 +73,10 @@ public  final class SecretGrant extends
     program_ = value;
   }
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    */
   private void clearProgram() {
@@ -61,6 +84,10 @@ public  final class SecretGrant extends
     program_ = getDefaultInstance().getProgram();
   }
   /**
+   * <pre>
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   * </pre>
+   *
    * <code>string program = 1 [json_name = "program"];</code>
    * @param value The bytes for program to set.
    */
@@ -272,6 +299,234 @@ public  final class SecretGrant extends
 
   }
 
+  public static final int REPO_FIELD_NUMBER = 5;
+  private java.lang.String repo_;
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  @java.lang.Override
+  public java.lang.String getRepo() {
+    return repo_;
+  }
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRepoBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(repo_);
+  }
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @param value The repo to set.
+   */
+  private void setRepo(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    repo_ = value;
+  }
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   */
+  private void clearRepo() {
+
+    repo_ = getDefaultInstance().getRepo();
+  }
+  /**
+   * <pre>
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   * </pre>
+   *
+   * <code>string repo = 5 [json_name = "repo"];</code>
+   * @param value The bytes for repo to set.
+   */
+  private void setRepoBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    repo_ = value.toStringUtf8();
+
+  }
+
+  public static final int BRANCH_FIELD_NUMBER = 6;
+  private java.lang.String branch_;
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  @java.lang.Override
+  public java.lang.String getBranch() {
+    return branch_;
+  }
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBranchBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(branch_);
+  }
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @param value The branch to set.
+   */
+  private void setBranch(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    branch_ = value;
+  }
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   */
+  private void clearBranch() {
+
+    branch_ = getDefaultInstance().getBranch();
+  }
+  /**
+   * <code>string branch = 6 [json_name = "branch"];</code>
+   * @param value The bytes for branch to set.
+   */
+  private void setBranchBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    branch_ = value.toStringUtf8();
+
+  }
+
+  public static final int DECIDED_BY_FIELD_NUMBER = 7;
+  private java.lang.String decidedBy_;
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @return The decidedBy.
+   */
+  @java.lang.Override
+  public java.lang.String getDecidedBy() {
+    return decidedBy_;
+  }
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @return The bytes for decidedBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDecidedByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(decidedBy_);
+  }
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @param value The decidedBy to set.
+   */
+  private void setDecidedBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    decidedBy_ = value;
+  }
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   */
+  private void clearDecidedBy() {
+
+    decidedBy_ = getDefaultInstance().getDecidedBy();
+  }
+  /**
+   * <pre>
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   * </pre>
+   *
+   * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+   * @param value The bytes for decidedBy to set.
+   */
+  private void setDecidedByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    decidedBy_ = value.toStringUtf8();
+
+  }
+
+  public static final int DECIDED_AT_FIELD_NUMBER = 8;
+  private com.google.protobuf.Timestamp decidedAt_;
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasDecidedAt() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getDecidedAt() {
+    return decidedAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : decidedAt_;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   */
+  private void setDecidedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    decidedAt_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeDecidedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (decidedAt_ != null &&
+        decidedAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      decidedAt_ =
+        com.google.protobuf.Timestamp.newBuilder(decidedAt_).mergeFrom(value).buildPartial();
+    } else {
+      decidedAt_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+   */
+  private void clearDecidedAt() {
+    decidedAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SecretGrant parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -358,6 +613,9 @@ public  final class SecretGrant extends
   /**
    * <pre>
    * One approved (program, host, dir) pair: the program may run with the secret on that host in that directory.
+   * A released-code grant (`repo` set) is instead (repo, branch, program inside the repo, host): the program may run
+   * from any checkout on that host whose files all match a commit on that branch of that repo, checked against the
+   * remote at each run, so one approval covers every later release, whatever the worktree's path.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.SecretGrant}
@@ -374,6 +632,10 @@ public  final class SecretGrant extends
 
 
     /**
+     * <pre>
+     * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+     * </pre>
+     *
      * <code>string program = 1 [json_name = "program"];</code>
      * @return The program.
      */
@@ -382,6 +644,10 @@ public  final class SecretGrant extends
       return instance.getProgram();
     }
     /**
+     * <pre>
+     * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+     * </pre>
+     *
      * <code>string program = 1 [json_name = "program"];</code>
      * @return The bytes for program.
      */
@@ -391,6 +657,10 @@ public  final class SecretGrant extends
       return instance.getProgramBytes();
     }
     /**
+     * <pre>
+     * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+     * </pre>
+     *
      * <code>string program = 1 [json_name = "program"];</code>
      * @param value The program to set.
      * @return This builder for chaining.
@@ -402,6 +672,10 @@ public  final class SecretGrant extends
       return this;
     }
     /**
+     * <pre>
+     * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+     * </pre>
+     *
      * <code>string program = 1 [json_name = "program"];</code>
      * @return This builder for chaining.
      */
@@ -411,6 +685,10 @@ public  final class SecretGrant extends
       return this;
     }
     /**
+     * <pre>
+     * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+     * </pre>
+     *
      * <code>string program = 1 [json_name = "program"];</code>
      * @param value The bytes for program to set.
      * @return This builder for chaining.
@@ -629,6 +907,240 @@ public  final class SecretGrant extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A released-code grant: the repo's https URL and its default branch when the use was asked.
+     * </pre>
+     *
+     * <code>string repo = 5 [json_name = "repo"];</code>
+     * @return The repo.
+     */
+    @java.lang.Override
+    public java.lang.String getRepo() {
+      return instance.getRepo();
+    }
+    /**
+     * <pre>
+     * A released-code grant: the repo's https URL and its default branch when the use was asked.
+     * </pre>
+     *
+     * <code>string repo = 5 [json_name = "repo"];</code>
+     * @return The bytes for repo.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRepoBytes() {
+      return instance.getRepoBytes();
+    }
+    /**
+     * <pre>
+     * A released-code grant: the repo's https URL and its default branch when the use was asked.
+     * </pre>
+     *
+     * <code>string repo = 5 [json_name = "repo"];</code>
+     * @param value The repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepo(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRepo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code grant: the repo's https URL and its default branch when the use was asked.
+     * </pre>
+     *
+     * <code>string repo = 5 [json_name = "repo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRepo() {
+      copyOnWrite();
+      instance.clearRepo();
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code grant: the repo's https URL and its default branch when the use was asked.
+     * </pre>
+     *
+     * <code>string repo = 5 [json_name = "repo"];</code>
+     * @param value The bytes for repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepoBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRepoBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string branch = 6 [json_name = "branch"];</code>
+     * @return The branch.
+     */
+    @java.lang.Override
+    public java.lang.String getBranch() {
+      return instance.getBranch();
+    }
+    /**
+     * <code>string branch = 6 [json_name = "branch"];</code>
+     * @return The bytes for branch.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getBranchBytes() {
+      return instance.getBranchBytes();
+    }
+    /**
+     * <code>string branch = 6 [json_name = "branch"];</code>
+     * @param value The branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranch(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setBranch(value);
+      return this;
+    }
+    /**
+     * <code>string branch = 6 [json_name = "branch"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBranch() {
+      copyOnWrite();
+      instance.clearBranch();
+      return this;
+    }
+    /**
+     * <code>string branch = 6 [json_name = "branch"];</code>
+     * @param value The bytes for branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranchBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setBranchBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+     * </pre>
+     *
+     * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+     * @return The decidedBy.
+     */
+    @java.lang.Override
+    public java.lang.String getDecidedBy() {
+      return instance.getDecidedBy();
+    }
+    /**
+     * <pre>
+     * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+     * </pre>
+     *
+     * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+     * @return The bytes for decidedBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDecidedByBytes() {
+      return instance.getDecidedByBytes();
+    }
+    /**
+     * <pre>
+     * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+     * </pre>
+     *
+     * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+     * @param value The decidedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDecidedBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDecidedBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+     * </pre>
+     *
+     * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDecidedBy() {
+      copyOnWrite();
+      instance.clearDecidedBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+     * </pre>
+     *
+     * <code>string decided_by = 7 [json_name = "decidedBy"];</code>
+     * @param value The bytes for decidedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDecidedByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDecidedByBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasDecidedAt() {
+      return instance.hasDecidedAt();
+    }
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getDecidedAt() {
+      return instance.getDecidedAt();
+    }
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    public Builder setDecidedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setDecidedAt(value);
+      return this;
+      }
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    public Builder setDecidedAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setDecidedAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    public Builder mergeDecidedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeDecidedAt(value);
+      return this;
+    }
+    /**
+     * <code>.google.protobuf.Timestamp decided_at = 8 [json_name = "decidedAt"];</code>
+     */
+    public Builder clearDecidedAt() {  copyOnWrite();
+      instance.clearDecidedAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SecretGrant)
   }
   @java.lang.Override
@@ -645,14 +1157,19 @@ public  final class SecretGrant extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "program_",
             "hostDaemonId_",
             "dir_",
             "hostName_",
+            "repo_",
+            "branch_",
+            "decidedBy_",
+            "decidedAt_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

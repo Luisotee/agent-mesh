@@ -54,6 +54,7 @@ import dev.agentmesh.gen.agentmesh.v1.SecretInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.DecideSecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.RevokeSecretGrantRequest
+import dev.agentmesh.gen.agentmesh.v1.SecretGrant
 import dev.agentmesh.gen.agentmesh.v1.RevertGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest
@@ -498,7 +499,7 @@ interface MeshApi {
     suspend fun decideSecretUse(id: String, decline: Boolean = false) {}
 
     /** Revokes one approved (program, host, dir) pair of a secret, on the home host. */
-    suspend fun revokeSecretGrant(name: String, program: String, hostDaemonId: String, dir: String) {}
+    suspend fun revokeSecretGrant(name: String, grant: SecretGrant) {}
 
     /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
     suspend fun listGuidance(): List<GuidanceNote> = emptyList()
@@ -922,8 +923,12 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.decideSecretUse(DecideSecretUseRequest.newBuilder().setMeta(newMeta()).setId(id).setDecline(decline).build()).ok()
     }
 
-    override suspend fun revokeSecretGrant(name: String, program: String, hostDaemonId: String, dir: String) {
-        service.revokeSecretGrant(RevokeSecretGrantRequest.newBuilder().setMeta(newMeta()).setName(name).setProgram(program).setHostDaemonId(hostDaemonId).setDir(dir).build()).ok()
+    override suspend fun revokeSecretGrant(name: String, grant: SecretGrant) {
+        val b = RevokeSecretGrantRequest.newBuilder().setMeta(newMeta()).setName(name).setHostDaemonId(grant.hostDaemonId)
+        // A released-code grant is named by its repo, branch and the program's path inside the repo.
+        if (grant.repo.isNotEmpty()) b.setRepo(grant.repo).setBranch(grant.branch).setRepoProgram(grant.program)
+        else b.setProgram(grant.program).setDir(grant.dir)
+        service.revokeSecretGrant(b.build()).ok()
     }
 
     override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList

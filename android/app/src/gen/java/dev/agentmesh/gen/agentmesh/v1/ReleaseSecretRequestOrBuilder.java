@@ -89,4 +89,38 @@ public interface ReleaseSecretRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDirBytes();
+
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  java.lang.String getRepo();
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  com.google.protobuf.ByteString
+      getRepoBytes();
+
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  java.lang.String getBranch();
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  com.google.protobuf.ByteString
+      getBranchBytes();
 }

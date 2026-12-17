@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/secrets.proto.
  */
 export const file_agentmesh_v1_secrets: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIsADCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCRIOCgZydW5fb24YEiADKAkSFAoMcnVuX29uX25hbWVzGBMgAygJEikKBmdyYW50cxgUIAMoCzIZLmFnZW50bWVzaC52MS5TZWNyZXRHcmFudCJcCgtTZWNyZXRHcmFudBIPCgdwcm9ncmFtGAEgASgJEhYKDmhvc3RfZGFlbW9uX2lkGAIgASgJEhEKA2RpchgDIAEoCUIEmLUYARIRCglob3N0X25hbWUYBCABKAkiSgoSTGlzdFNlY3JldHNSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRIYChBmb3J3YXJkZWRfZGV2aWNlGAMgASgJInIKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvEjAKCHJlcXVlc3RzGAIgAygLMh4uYWdlbnRtZXNoLnYxLlNlY3JldFVzZVJlcXVlc3QiwgEKEFNlY3JldFVzZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdwcm9ncmFtGAMgASgJEhEKCWluamVjdF9hcxgEIAEoCRILCgN3aHkYBiABKAkSCgoCYnkYByABKAkSEQoJaG9zdF9uYW1lGAggASgJEiYKAmF0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgNkaXIYCiABKAlCBJi1GAFKBAgFEAZSA2VudiLFAQoQU2V0U2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRINCgVhYm91dBgEIAEoCRINCgV2YWx1ZRgFIAEoDBIXCglmcm9tX2ZpbGUYBiABKAlCBJi1GAESEQoJZnJvbV9zY2FuGAcgASgJEhIKCnBhc3NwaHJhc2UYCCABKAwSDgoGc291cmNlGAkgASgJIksKEVNldFNlY3JldFJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvEgwKBG5vdGUYAiABKAkiTAoTRGVsZXRlU2VjcmV0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkiJAoURGVsZXRlU2VjcmV0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSK+AQoWU2V0U2VjcmV0UG9saWN5UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWxsb3cYAyADKAkSCwoDZW52GAQgAygJEhEKCWluamVjdF9hcxgFIAEoCRINCgVraW5kcxgGIAMoCRIQCghzc2hfaG9zdBgHIAEoCRINCgVhYm91dBgIIAEoCRIOCgZydW5fb24YCSADKAkiQwoXU2V0U2VjcmV0UG9saWN5UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8iXAoTU1NIUHVibGljS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhQKDG9uX2JlaGFsZl9vZhgCIAEoCRIMCgRraW5kGAMgASgJEhMKC2JyZWFrX2dsYXNzGAQgASgIIpUBChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJEhIKCmtub3duX2hvc3QYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgigQEKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkSEwoLYnJlYWtfZ2xhc3MYByABKAgiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiLAoLU2VjcmV0SW5wdXQSDAoEbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMIpQBChRSdW5XaXRoU2VjcmV0UmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGFyZ3YYAiADKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkSKQoGaW5wdXRzGAUgAygLMhkuYWdlbnRtZXNoLnYxLlNlY3JldElucHV0EhEKA2RpchgGIAEoCUIEmLUYASKAAQoVUnVuV2l0aFNlY3JldFJlc3BvbnNlEg4KBnN0ZG91dBgBIAEoDBIOCgZzdGRlcnIYAiABKAwSDAoEZG9uZRgDIAEoCBIRCglleGl0X2NvZGUYBCABKAUSDQoFZXJyb3IYBSABKAkSFwoPdGltZW91dF9zZWNvbmRzGAYgASgFIlMKDlNTSFN1ZG9SZXF1ZXN0EgwKBGhvc3QYASABKAkSDwoHY29tbWFuZBgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJ6Cg9TU0hTdWRvUmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYBiABKAUigwEKFFJlbGVhc2VTZWNyZXRSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHcHJvZ3JhbRgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCRIVCg1yZWNpcGllbnRfa2V5GAUgASgMEhEKA2RpchgGIAEoCUIEmLUYASJbChVSZWxlYXNlU2VjcmV0UmVzcG9uc2USDAoEa2luZBgBIAEoCRIRCglpbmplY3RfYXMYAiABKAkSCwoDZW52GAMgAygJEhQKDHNlYWxlZF92YWx1ZRgEIAEoDCK4AQoXUmVxdWVzdFNlY3JldFVzZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIVCgdwcm9ncmFtGAIgASgJQgSYtRgBEhEKCWluamVjdF9hcxgDIAEoCRILCgN3aHkYBSABKAkSFAoMb25fYmVoYWxmX29mGAYgASgJEgwKBGtpbmQYByABKAkSFgoOaG9zdF9kYWVtb25faWQYCCABKAkSEQoDZGlyGAkgASgJQgSYtRgBSgQIBBAFUgNlbnYiNAoYUmVxdWVzdFNlY3JldFVzZVJlc3BvbnNlEgoKAmlkGAEgASgJEgwKBG5vdGUYAiABKAkieAoWRGVjaWRlU2VjcmV0VXNlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEg8KB2RlY2xpbmUYAyABKAgSGAoQZm9yd2FyZGVkX2RldmljZRgEIAEoCSJDChdEZWNpZGVTZWNyZXRVc2VSZXNwb25zZRIoCgZzZWNyZXQYASABKAsyGC5hZ2VudG1lc2gudjEuU2VjcmV0SW5mbyKTAQoYUmV2b2tlU2VjcmV0R3JhbnRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIVCgdwcm9ncmFtGAMgASgJQgSYtRgBEhYKDmhvc3RfZGFlbW9uX2lkGAQgASgJEhEKA2RpchgFIAEoCUIEmLUYASJFChlSZXZva2VTZWNyZXRHcmFudFJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvItkBCg5CcmVha0dsYXNzSW5mbxIMCgRob3N0GAEgASgJEg8KB2FkZHJlc3MYAiABKAkSDAoEcG9ydBgDIAEoBRIMCgR1c2VyGAQgASgJEhMKC2ZpbmdlcnByaW50GAUgASgJEiwKCGFkZGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjaGVja2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIKCgJvaxgIIAEoCBINCgVlcnJvchgJIAEoCSJNChRBZGRCcmVha0dsYXNzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBGhvc3QYAiABKAkiQgoVQWRkQnJlYWtHbGFzc1Jlc3BvbnNlEikKA2tleRgBIAEoCzIcLmFnZW50bWVzaC52MS5CcmVha0dsYXNzSW5mbyIXChVMaXN0QnJlYWtHbGFzc1JlcXVlc3QiRAoWTGlzdEJyZWFrR2xhc3NSZXNwb25zZRIqCgRrZXlzGAEgAygLMhwuYWdlbnRtZXNoLnYxLkJyZWFrR2xhc3NJbmZvIiYKFkNoZWNrQnJlYWtHbGFzc1JlcXVlc3QSDAoEaG9zdBgBIAEoCSJSChdDaGVja0JyZWFrR2xhc3NSZXNwb25zZRIpCgNrZXkYASABKAsyHC5hZ2VudG1lc2gudjEuQnJlYWtHbGFzc0luZm8SDAoEaG9tZRgCIAEoCCJQChdSZW1vdmVCcmVha0dsYXNzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBGhvc3QYAiABKAkiGgoYUmVtb3ZlQnJlYWtHbGFzc1Jlc3BvbnNlIl8KF1NldEJyZWFrR2xhc3NLZXlSZXF1ZXN0EgwKBGhvc3QYASABKAkSEgoKcHVibGljX2tleRgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJoChhTZXRCcmVha0dsYXNzS2V5UmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCRIMCgRwb3J0GAIgASgFEgwKBHVzZXIYAyABKAkSEAoIaG9zdF9rZXkYBCABKAkSDQoFa2luZHMYBSADKAliBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxItcDCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCRIOCgZydW5fb24YEiADKAkSFAoMcnVuX29uX25hbWVzGBMgAygJEikKBmdyYW50cxgUIAMoCzIZLmFnZW50bWVzaC52MS5TZWNyZXRHcmFudBIVCg1sZWFkc19hcHByb3ZlGBUgASgIIr4BCgtTZWNyZXRHcmFudBIPCgdwcm9ncmFtGAEgASgJEhYKDmhvc3RfZGFlbW9uX2lkGAIgASgJEhEKA2RpchgDIAEoCUIEmLUYARIRCglob3N0X25hbWUYBCABKAkSDAoEcmVwbxgFIAEoCRIOCgZicmFuY2gYBiABKAkSEgoKZGVjaWRlZF9ieRgHIAEoCRIuCgpkZWNpZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJKChJMaXN0U2VjcmV0c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhgKEGZvcndhcmRlZF9kZXZpY2UYAyABKAkicgoTTGlzdFNlY3JldHNSZXNwb25zZRIpCgdzZWNyZXRzGAEgAygLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SMAoIcmVxdWVzdHMYAiADKAsyHi5hZ2VudG1lc2gudjEuU2VjcmV0VXNlUmVxdWVzdCLgAQoQU2VjcmV0VXNlUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3Byb2dyYW0YAyABKAkSEQoJaW5qZWN0X2FzGAQgASgJEgsKA3doeRgGIAEoCRIKCgJieRgHIAEoCRIRCglob3N0X25hbWUYCCABKAkSJgoCYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKA2RpchgKIAEoCUIEmLUYARIMCgRyZXBvGAsgASgJEg4KBmJyYW5jaBgMIAEoCUoECAUQBlIDZW52IsUBChBTZXRTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBXZhbHVlGAUgASgMEhcKCWZyb21fZmlsZRgGIAEoCUIEmLUYARIRCglmcm9tX3NjYW4YByABKAkSEgoKcGFzc3BocmFzZRgIIAEoDBIOCgZzb3VyY2UYCSABKAkiSwoRU2V0U2VjcmV0UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SDAoEbm90ZRgCIAEoCSJMChNEZWxldGVTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIkChREZWxldGVTZWNyZXRSZXNwb25zZRIMCgRuYW1lGAEgASgJItUBChZTZXRTZWNyZXRQb2xpY3lSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRINCgVhbGxvdxgDIAMoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWtpbmRzGAYgAygJEhAKCHNzaF9ob3N0GAcgASgJEg0KBWFib3V0GAggASgJEg4KBnJ1bl9vbhgJIAMoCRIVCg1sZWFkc19hcHByb3ZlGAogASgIIkMKF1NldFNlY3JldFBvbGljeVJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNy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BG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIVCgdwcm9ncmFtGAMgASgJQgSYtRgBEhYKDmhvc3RfZGFlbW9uX2lkGAQgASgJEhEKA2RpchgFIAEoCUIEmLUYARIMCgRyZXBvGAYgASgJEg4KBmJyYW5jaBgHIAEoCRIUCgxyZXBvX3Byb2dyYW0YCCABKAkiRQoZUmV2b2tlU2VjcmV0R3JhbnRSZXNwb25zZRIoCgZzZWNyZXQYASABKAsyGC5hZ2VudG1lc2gudjEuU2VjcmV0SW5mbyLZAQoOQnJlYWtHbGFzc0luZm8SDAoEaG9zdBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRITCgtmaW5nZXJwcmludBgFIAEoCRIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCb2sYCCABKAgSDQoFZXJyb3IYCSABKAkiTQoUQWRkQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIkIKFUFkZEJyZWFrR2xhc3NSZXNwb25zZRIpCgNrZXkYASABKAsyHC5hZ2VudG1lc2gudjEuQnJlYWtHbGFzc0luZm8iFwoVTGlzdEJyZWFrR2xhc3NSZXF1ZXN0IkQKFkxpc3RCcmVha0dsYXNzUmVzcG9uc2USKgoEa2V5cxgBIAMoCzIcLmFnZW50bWVzaC52MS5CcmVha0dsYXNzSW5mbyImChZDaGVja0JyZWFrR2xhc3NSZXF1ZXN0EgwKBGhvc3QYASABKAkiUgoXQ2hlY2tCcmVha0dsYXNzUmVzcG9uc2USKQoDa2V5GAEgASgLMhwuYWdlbnRtZXNoLnYxLkJyZWFrR2xhc3NJbmZvEgwKBGhvbWUYAiABKAgiUAoXUmVtb3ZlQnJlYWtHbGFzc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRob3N0GAIgASgJIhoKGFJlbW92ZUJyZWFrR2xhc3NSZXNwb25zZSJfChdTZXRCcmVha0dsYXNzS2V5UmVxdWVzdBIMCgRob3N0GAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkiaAoYU2V0QnJlYWtHbGFzc0tleVJlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkSDAoEcG9ydBgCIAEoBRIMCgR1c2VyGAMgASgJEhAKCGhvc3Rfa2V5GAQgASgJEg0KBWtpbmRzGAUgAygJYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * What a secret is and what may use it, never its value.
@@ -158,6 +158,16 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
    * @generated from field: repeated agentmesh.v1.SecretGrant grants = 20;
    */
   grants: SecretGrant[];
+
+  /**
+   * Whether a run's lead (in the trusted tier) may approve a released-code use of this secret (`SecretGrant.repo`),
+   * as the user does. Set by a device of the home only (`SetSecretPolicy`); a secret a lead stored itself starts
+   * with it set. The home's `secrets.leads_approve` setting, off by default, lets leads approve it for every env and
+   * file secret. ssh keys and sudo passwords are never released, so a lead never approves one.
+   *
+   * @generated from field: bool leads_approve = 21;
+   */
+  leadsApprove: boolean;
 };
 
 /**
@@ -169,11 +179,16 @@ export const SecretInfoSchema: GenMessage<SecretInfo> = /*@__PURE__*/
 
 /**
  * One approved (program, host, dir) pair: the program may run with the secret on that host in that directory.
+ * A released-code grant (`repo` set) is instead (repo, branch, program inside the repo, host): the program may run
+ * from any checkout on that host whose files all match a commit on that branch of that repo, checked against the
+ * remote at each run, so one approval covers every later release, whatever the worktree's path.
  *
  * @generated from message agentmesh.v1.SecretGrant
  */
 export type SecretGrant = Message<"agentmesh.v1.SecretGrant"> & {
   /**
+   * An absolute path; with `repo`, the program's path inside the repo (`scripts/deploy-pages.sh`).
+   *
    * @generated from field: string program = 1;
    */
   program: string;
@@ -198,6 +213,30 @@ export type SecretGrant = Message<"agentmesh.v1.SecretGrant"> & {
    * @generated from field: string host_name = 4;
    */
   hostName: string;
+
+  /**
+   * A released-code grant: the repo's https URL and its default branch when the use was asked.
+   *
+   * @generated from field: string repo = 5;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: string branch = 6;
+   */
+  branch: string;
+
+  /**
+   * Who approved it (a device, or a lead by name) and when; empty for a grant made before they were kept.
+   *
+   * @generated from field: string decided_by = 7;
+   */
+  decidedBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp decided_at = 8;
+   */
+  decidedAt?: Timestamp | undefined;
 };
 
 /**
@@ -320,6 +359,19 @@ export type SecretUseRequest = Message<"agentmesh.v1.SecretUseRequest"> & {
    * @generated from field: string dir = 10;
    */
   dir: string;
+
+  /**
+   * A released-code request: the repo's https URL and branch (`program` is then the path inside the repo). Only
+   * such a request may a lead approve.
+   *
+   * @generated from field: string repo = 11;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: string branch = 12;
+   */
+  branch: string;
 };
 
 /**
@@ -533,6 +585,14 @@ export type SetSecretPolicyRequest = Message<"agentmesh.v1.SetSecretPolicyReques
    * @generated from field: repeated string run_on = 9;
    */
   runOn: string[];
+
+  /**
+   * Whether a run's lead may approve released-code uses of this secret (`SecretInfo.leads_approve`); replaced like
+   * every other field, so leaving it out clears it. Refused for ssh_key and sudo.
+   *
+   * @generated from field: bool leads_approve = 10;
+   */
+  leadsApprove: boolean;
 };
 
 /**
@@ -1008,6 +1068,19 @@ export type ReleaseSecretRequest = Message<"agentmesh.v1.ReleaseSecretRequest"> 
    * @generated from field: string dir = 6;
    */
   dir: string;
+
+  /**
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   *
+   * @generated from field: string repo = 7;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: string branch = 8;
+   */
+  branch: string;
 };
 
 /**
@@ -1105,6 +1178,34 @@ export type RequestSecretUseRequest = Message<"agentmesh.v1.RequestSecretUseRequ
    * @generated from field: string dir = 9;
    */
   dir: string;
+
+  /**
+   * Ask for released code: any clean checkout, on this host, of the program's repo at a commit on the repo's
+   * default branch (checked against the remote now and at each run), instead of this exact path and directory. A
+   * run's lead may approve such a request when the secret allows it (`SecretInfo.leads_approve`, or the home's
+   * `secrets.leads_approve` setting).
+   *
+   * @generated from field: bool released = 10;
+   */
+  released: boolean;
+
+  /**
+   * Filled by a forwarding host for a released request, after it checked the checkout: the repo's https URL, its
+   * default branch and the program's path inside it.
+   *
+   * @generated from field: string repo = 11;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: string branch = 12;
+   */
+  branch: string;
+
+  /**
+   * @generated from field: string repo_program = 13;
+   */
+  repoProgram: string;
 };
 
 /**
@@ -1137,8 +1238,9 @@ export const RequestSecretUseResponseSchema: GenMessage<RequestSecretUseResponse
   messageDesc(file_agentmesh_v1_secrets, 23);
 
 /**
- * Approve or decline a pending secret use request. Only a device of the home host, or a device behind a linked
- * owned host whose meshd forwards it (agents, leases and read-only devices are refused on both ends).
+ * Approve or decline a pending secret use request. A device of the home host, or a device behind a linked owned host
+ * whose meshd forwards it; or a run's lead in the trusted tier, for a released-code request of a secret that allows
+ * it (leases, read-only devices and every other agent are refused on both ends).
  *
  * @generated from message agentmesh.v1.DecideSecretUseRequest
  */
@@ -1165,6 +1267,14 @@ export type DecideSecretUseRequest = Message<"agentmesh.v1.DecideSecretUseReques
    * @generated from field: string forwarded_device = 4;
    */
   forwardedDevice: string;
+
+  /**
+   * A lead in the trusted tier behind a linked owned host forwarding to the home: its name. Set only by that
+   * host's meshd, which already checked the caller.
+   *
+   * @generated from field: string forwarded_lead = 5;
+   */
+  forwardedLead: string;
 };
 
 /**
@@ -1226,6 +1336,23 @@ export type RevokeSecretGrantRequest = Message<"agentmesh.v1.RevokeSecretGrantRe
    * @generated from field: string dir = 5;
    */
   dir: string;
+
+  /**
+   * A released-code grant: its repo, branch and the program's path inside the repo (`program` is then unused).
+   *
+   * @generated from field: string repo = 6;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: string branch = 7;
+   */
+  branch: string;
+
+  /**
+   * @generated from field: string repo_program = 8;
+   */
+  repoProgram: string;
 };
 
 /**

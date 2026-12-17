@@ -226,6 +226,13 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	broad := slices.Contains(info.Allow, prog)
 	granted := grantMatches(info.Grants, prog, d.daemonID, "")
 	if !broad && !granted {
+		g, err := releasedGrant(ctx, info.Grants, prog, "", d.daemonID)
+		if err != nil {
+			return err
+		}
+		granted = g != nil
+	}
+	if !broad && !granted {
 		if len(info.Allow) == 0 && len(info.Grants) == 0 {
 			return failedPrecondition("nothing may use %s yet: a device on the home host sets the programs and the variable (`mesh secret policy --name %s --allow <absolute path> --inject-as <VARIABLE>`)", name, name)
 		}
@@ -282,9 +289,15 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	if !kindAllowed(info.Kinds, who.kind) {
 		return nil, false, nil
 	}
+	// The home is asked for what this host was approved: the exact pair, or released code this host checked.
+	relReq := &v1.ReleaseSecretRequest{Name: name, Program: prog, OnBehalfOf: who.name, Kind: who.kind, Dir: dir}
 	broad := slices.Contains(info.Allow, prog) && slices.Contains(info.RunOn, d.daemonID)
 	if !broad && !grantMatches(info.Grants, prog, d.daemonID, dir) {
-		return nil, false, nil
+		g, err := releasedGrant(ctx, info.Grants, prog, dir, d.daemonID)
+		if err != nil || g == nil {
+			return nil, false, err
+		}
+		relReq.Program, relReq.Dir, relReq.Repo, relReq.Branch = g.Program, "", g.Repo, g.Branch
 	}
 	if info.Kind == "ssh_key" || info.Kind == "sudo" {
 		return nil, false, nil
@@ -298,8 +311,8 @@ func (d *Daemon) localSecretRun(ctx context.Context, r store.Reader, who kcaller
 	}
 	var rel *v1.ReleaseSecretResponse
 	_, ferr = d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.ReleaseSecret(ctx, connect.NewRequest(&v1.ReleaseSecretRequest{Name: name, Program: prog,
-			OnBehalfOf: who.name, Kind: who.kind, RecipientKey: pub[:], Dir: dir}))
+		relReq.RecipientKey = pub[:]
+		resp, err := c.Mesh.ReleaseSecret(ctx, connect.NewRequest(relReq))
 		if err != nil {
 			return err
 		}

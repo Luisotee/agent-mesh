@@ -28,6 +28,8 @@ public  final class ReleaseSecretRequest extends
     kind_ = "";
     recipientKey_ = com.google.protobuf.ByteString.EMPTY;
     dir_ = "";
+    repo_ = "";
+    branch_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -325,6 +327,125 @@ public  final class ReleaseSecretRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     dir_ = value.toStringUtf8();
+
+  }
+
+  public static final int REPO_FIELD_NUMBER = 7;
+  private java.lang.String repo_;
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @return The repo.
+   */
+  @java.lang.Override
+  public java.lang.String getRepo() {
+    return repo_;
+  }
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @return The bytes for repo.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRepoBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(repo_);
+  }
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @param value The repo to set.
+   */
+  private void setRepo(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    repo_ = value;
+  }
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   */
+  private void clearRepo() {
+
+    repo_ = getDefaultInstance().getRepo();
+  }
+  /**
+   * <pre>
+   * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+   * path inside the repo. The home matches a released-code grant of that host.
+   * </pre>
+   *
+   * <code>string repo = 7 [json_name = "repo"];</code>
+   * @param value The bytes for repo to set.
+   */
+  private void setRepoBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    repo_ = value.toStringUtf8();
+
+  }
+
+  public static final int BRANCH_FIELD_NUMBER = 8;
+  private java.lang.String branch_;
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @return The branch.
+   */
+  @java.lang.Override
+  public java.lang.String getBranch() {
+    return branch_;
+  }
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @return The bytes for branch.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBranchBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(branch_);
+  }
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @param value The branch to set.
+   */
+  private void setBranch(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    branch_ = value;
+  }
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   */
+  private void clearBranch() {
+
+    branch_ = getDefaultInstance().getBranch();
+  }
+  /**
+   * <code>string branch = 8 [json_name = "branch"];</code>
+   * @param value The bytes for branch to set.
+   */
+  private void setBranchBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    branch_ = value.toStringUtf8();
 
   }
 
@@ -742,6 +863,129 @@ public  final class ReleaseSecretRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+     * path inside the repo. The home matches a released-code grant of that host.
+     * </pre>
+     *
+     * <code>string repo = 7 [json_name = "repo"];</code>
+     * @return The repo.
+     */
+    @java.lang.Override
+    public java.lang.String getRepo() {
+      return instance.getRepo();
+    }
+    /**
+     * <pre>
+     * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+     * path inside the repo. The home matches a released-code grant of that host.
+     * </pre>
+     *
+     * <code>string repo = 7 [json_name = "repo"];</code>
+     * @return The bytes for repo.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRepoBytes() {
+      return instance.getRepoBytes();
+    }
+    /**
+     * <pre>
+     * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+     * path inside the repo. The home matches a released-code grant of that host.
+     * </pre>
+     *
+     * <code>string repo = 7 [json_name = "repo"];</code>
+     * @param value The repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepo(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRepo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+     * path inside the repo. The home matches a released-code grant of that host.
+     * </pre>
+     *
+     * <code>string repo = 7 [json_name = "repo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRepo() {
+      copyOnWrite();
+      instance.clearRepo();
+      return this;
+    }
+    /**
+     * <pre>
+     * A released-code run: the repo and branch the receiving host checked the checkout against, and `program` is the
+     * path inside the repo. The home matches a released-code grant of that host.
+     * </pre>
+     *
+     * <code>string repo = 7 [json_name = "repo"];</code>
+     * @param value The bytes for repo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepoBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRepoBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string branch = 8 [json_name = "branch"];</code>
+     * @return The branch.
+     */
+    @java.lang.Override
+    public java.lang.String getBranch() {
+      return instance.getBranch();
+    }
+    /**
+     * <code>string branch = 8 [json_name = "branch"];</code>
+     * @return The bytes for branch.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getBranchBytes() {
+      return instance.getBranchBytes();
+    }
+    /**
+     * <code>string branch = 8 [json_name = "branch"];</code>
+     * @param value The branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranch(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setBranch(value);
+      return this;
+    }
+    /**
+     * <code>string branch = 8 [json_name = "branch"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBranch() {
+      copyOnWrite();
+      instance.clearBranch();
+      return this;
+    }
+    /**
+     * <code>string branch = 8 [json_name = "branch"];</code>
+     * @param value The bytes for branch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBranchBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setBranchBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ReleaseSecretRequest)
   }
   @java.lang.Override
@@ -764,10 +1008,12 @@ public  final class ReleaseSecretRequest extends
             "kind_",
             "recipientKey_",
             "dir_",
+            "repo_",
+            "branch_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\n\u0006\u0208";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\n\u0006\u0208\u0007\u0208\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

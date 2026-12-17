@@ -24,6 +24,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DeleteProfile
