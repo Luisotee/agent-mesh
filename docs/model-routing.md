@@ -115,5 +115,5 @@ Neon proposed a fuller routing scheme, designed from first principles (the sessi
 
 - Signed feed (source of truth for shipped numbers): `daemon/internal/settings/defaults/chains.json` (serial 26, 2026-12-17).
 - Neon's 2026-12-15 research (design direction, trusted per the user's word): `neon-model-ratings.md`, `neon-final-table.md`, `neon-modes-routing.md`, `neon-review-policy.md`, `neon-structure-answer.md` (local working-note copies, not in the repo: `~/.local/state/agent-mesh-daemon/runs/rfkmp46/tasks/docs-src/`).
-- Quota/cost measurements: [Cost research](cost-research/README.md), [compaction](cost-research/compaction.md), [roles and reviews](cost-research/roles-and-reviews.md), [task size in tokens](cost-research/tokens-2026-12.md).
+- Quota/cost measurements: [Cost research](cost-research/README.md), [roles and reviews](cost-research/roles-and-reviews.md), [task size in tokens](cost-research/tokens-2026-12.md).
 - Decision record for the hand-off and routing history: [Offloading work from Claude](claude-offload.md), [design notes](design.md).

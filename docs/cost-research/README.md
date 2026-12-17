@@ -8,9 +8,8 @@ The first round ran on 2026-10-28 (run `mb3c1`). Its reports are under `~/.local
 
 A second round (2026-11-26) on model tiers per role, the reviewer setup and the root's weight is in [`roles-and-reviews.md`](roles-and-reviews.md).
 
-A third round (2026-12-08, run `rygbwjy`) on when to compact, clear and keep a cache warm, with the trials that settle what it left open, is in [`compaction.md`](compaction.md): it supersedes "Compacting workers earlier", "Claude Code's idle compaction" and the 5m TTL rows below where they disagree.
 
-A fourth round (2026-12-10, run `rw3lqef`) redid the first round's task-size study in tokens rather than API-equivalent dollars, compared rework rounds across the CLIs, and confirmed the compaction rules with 60-day data: [`tokens-2026-12.md`](tokens-2026-12.md).
+A fourth round (2026-12-10, run `rw3lqef`) redid the first round's task-size study in tokens rather than API-equivalent dollars, compared rework rounds across the CLIs: [`tokens-2026-12.md`](tokens-2026-12.md).
 
 A fifth, short round (2026-12-11) recorded how each plan's quota is actually counted, since effort now follows the model and job. Its mechanics are folded into [`../model-routing.md`](../model-routing.md).
 
@@ -183,9 +182,7 @@ Same windows and commands as "Check 1", plus `WINDOWS=2026-10-21..2026-10-28,202
 
 ## Settled: measured and not worth doing (don't re-propose without new evidence)
 
-- **Compacting workers earlier** (superseded 2026-12-08: [`compaction.md`](compaction.md) measured Claude Code's own mid-task compaction, set 250k and runs a 250k/400k trial) (`autoCompactWindow` 250k or 200k, or a lower `COMPACT_AT`): after a compaction a large worker re-read 53% of its reads (11 per window vs 2.7 uncompacted) and took 43 calls to `done` vs 20. Net −$25..+$13/wk at 250k, −$82..+$4 at 200k. Keep 300k (design §12). Roots differ (their re-reads are reports and status): +$43 at 250k, +$54 at 200k, hence ledger #4. n=4 worker compactions.
 - **Peers between asks:** today's retire then cold resume costs $2.22 per ask ($1.04 of it the first call, ~170k context). Compacting warm before retire nets −$1.0..+$0.45 per ask and loses the research; a fresh peer per round costs $2.80 (+26%) and loses the depth. A follow-up does half a first brief's reads (8.8 vs 18). Gaps between asks: 5 of 22 within 20 minutes, the rest 1.8–50 h.
-- **Claude Code's idle compaction** (reopened 2026-12-08: a trial on roots, [`compaction.md`](compaction.md)) (`idleCompaction`, flag-gated, fires at 90% of a 1h TTL above 200k): never fired here; on would save ≤ $7/wk and loses detail on sessions that never resume. Left off. It can't run on a retired session anyway.
 - **1h TTL for small bg workers** (back from 5m): −4.9% then +0.2% on the same calls, 2026-10-28 → 11-19; reviewers, peers and askers +19–37% (Check 1, #5). Re-measure only if their gaps of 5–60 minutes become common (about 20 in three weeks).
 - **5m TTL for roots and large workers:** +7% and +8% (95–96 gaps a week of 5–60 minutes each). User sessions: −4% only, unpredictable pauses: stay 1h.
 - **Effort:** the binary's `effort_cost_index` for Opus 5.5 is low 0.48 / medium 0.66 / high 1 per task (Sonnet 5.5: 0.49 / 0.54 / 1), but measured per turn or task: roots high vs medium ×1.12 (~$38/wk if roots went medium), user sessions no difference ($0.56 vs $0.57 per turn), small workers no saving, peers −15% at medium (n=8). Reviewers never ran at medium. Output per call is the same at both. The user kept `modelSettings` at high for now (2026-10-28).
