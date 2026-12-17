@@ -336,13 +336,18 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	listed := d.listedFamilies(ctx, false)
 	hasOC := false
 	for _, m := range cat {
-		if _, ok := m.Routes["opencode"]; ok {
-			hasOC = true
+		for cli := range m.Routes {
+			if cli == opencode.Kind || strings.HasPrefix(cli, "opencode-") {
+				hasOC = true
+				break
+			}
+		}
+		if hasOC {
 			break
 		}
 	}
 	if hasOC {
-		d.warmOpenCodeModels(ctx, "opencode")
+		d.warmOpenCodeModels(ctx, opencode.Kind)
 	}
 	ocCosts, ocKnown := d.openCodeCosts()
 
@@ -426,7 +431,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 					note(fmt.Sprintf("%s skipped: %s", name, why))
 					continue
 				}
-			} else if cli == "opencode" && ocKnown {
+			} else if (cli == opencode.Kind || strings.HasPrefix(cli, "opencode-") || strings.HasPrefix(id, "opencode/") || strings.HasPrefix(id, opencodeGoPrefix)) && ocKnown {
 				if _, in := ocCosts[id]; !in {
 					note(fmt.Sprintf("%s skipped: not in OpenCode's live model list", name))
 					continue
