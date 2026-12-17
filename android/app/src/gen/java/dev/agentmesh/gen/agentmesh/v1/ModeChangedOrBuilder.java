@@ -33,4 +33,16 @@ public interface ModeChangedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRepoBytes();
+
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
 }

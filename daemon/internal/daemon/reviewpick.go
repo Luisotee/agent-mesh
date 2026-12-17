@@ -105,12 +105,13 @@ func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Act
 // tier, a tier the kind lacks, or every model skipped).
 // The bool reports the chain itself unusable (pickChain refused it, e.g. every model filtered out): a slot
 // must fall through to its next entry then, not spawn the CLI's default model on an empty pick.
-// band presets the mode's band on the computed tier chain ("" leaves the rank to the host mode's band).
-func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job string, skip func(model string) bool, band string) (string, bool) {
+// ln presets the mode's band and the pace on the computed tier chain (a zero lean leaves the rank to the
+// host's, as in rankedCandidates).
+func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job string, skip func(model string) bool, ln lean) (string, bool) {
 	if tier == "" {
 		return "", false
 	}
-	chain, effort, _, err := d.pickChainEfforts(r, top, freeOff, kind, tier, true, job, band, catKindOfJob(job, true))
+	chain, effort, _, err := d.pickChainEfforts(r, top, freeOff, kind, tier, true, job, ln, catKindOfJob(job, true))
 	if err != nil {
 		return "", true
 	}
@@ -129,6 +130,12 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if len(chain) == 0 {
 		return "", false
 	}
+	if ln.pace == routing.PacePatient {
+		// A free pool at this patient run's share is left to the other runs; a reviewer is never refused for it.
+		if kept, _ := d.patientChain(r, kind, chain, ""); len(kept) > 0 {
+			chain = kept
+		}
+	}
 	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false
 }
 
@@ -138,7 +145,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 // greater review strength, and the slot defers this pick when it has another entry), on a model other than the
 // author's own when the chain has one. false: nothing of this CLI adds a family.
 func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
-	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, "")
+	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, lean{})
 }
 
 // reviewRating is the catalog's review rating of the route a CLI runs a model on (kind and route id), with the
@@ -217,10 +224,10 @@ func (d *Daemon) reviewStrengthLabel(r store.Reader, kind, model string, level r
 	return c, "review " + c.String()
 }
 
-// resolvePickBand is resolvePick with the mode's band preset on the tier chain ("" as in resolvePick).
-func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor, band string) (reviewerPick, bool) {
+// resolvePickBand is resolvePick with a lean preset on the tier chain (a zero lean as in resolvePick).
+func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor, ln lean) (reviewerPick, bool) {
 	af := author.family()
-	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil, band)
+	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil, ln)
 	if m0 == "" && unusable {
 		return reviewerPick{}, false // the chain is refused (e.g. every model filtered): this CLI is not the pick
 	}
@@ -233,7 +240,7 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	}
 	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
 	offPeak := func(m string) bool { return other(m) || d.peakOf(r, kind, m).ok() }
-	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, offPeak, band); m1 != "" {
+	if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, offPeak, ln); m1 != "" {
 		// A swap away from a family the round already has stays as it is; a swap away from the author's
 		// family only when the other family is at least as strong for review at the job's band.
 		if taken[f0] || d.reviewStrength(r, kind, m1, levelOfTier(tier)) >= d.reviewStrength(r, kind, m0, levelOfTier(tier)) {
@@ -242,13 +249,13 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	}
 	if taken[f0] {
 		// A second family only in its peak window is still a pick: the slot ranks it last, and the round waits.
-		if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, other, band); m1 != "" {
+		if m1, _ := d.reviewerModel(r, kind, tier, top, off, job, other, ln); m1 != "" {
 			return chainPick(kind, m1, true), true
 		}
 		// The round has the chain's first family; the author's own family may still be left in it, on a model of
 		// the author's own other than the author's.
 		if af != "" && !taken[af] {
-			if m3, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }, band); m3 != "" {
+			if m3, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }, ln); m3 != "" {
 				return chainPick(kind, m3, true), true
 			}
 		}
@@ -257,7 +264,7 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 	if kind != author.Kind || m0 != author.Model {
 		return chainPick(kind, m0, false), true
 	}
-	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, band); m2 != "" {
+	if m2, _ := d.reviewerModel(r, kind, tier, top, off, job, func(m string) bool { return m == author.Model }, ln); m2 != "" {
 		// Another model of the same family is a fresh session; another family only swaps
 		// for the author's own model when it is at least as strong for review.
 		if modelFamily(kind, m2) == f0 || d.reviewStrength(r, kind, m2, levelOfTier(tier)) >= d.reviewStrength(r, kind, m0, levelOfTier(tier)) {

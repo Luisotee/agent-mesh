@@ -28,6 +28,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -718,6 +719,14 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	}
 	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
 	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
+		if err == nil {
+			// A patient run leaves a free pool at its share to the other runs until the window ends.
+			if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PacePatient {
+				if share := d.freeShareHold(r, a.Kind, a.Model, now); share.After(held) {
+					held, known = share, true
+				}
+			}
+		}
 		return
 	}
 	allHeld, _, err = r.ModelHold(a.Kind, a.Account, holdAll, now)
@@ -946,6 +955,8 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
+	d.patientSharePass(ctx, auto)
+	d.patientReminderPass(ctx)
 }
 
 // peakPass moves an idle agent or chain lead off a model whose peak window opened while it ran on it, under
@@ -1339,7 +1350,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 				role = "researcher"
 			}
 		}
-		chain, _, _, serr := d.roleChain(context.Background(), r, role, a.Kind, a.Repo)
+		chain, _, _, serr := d.roleChain(context.Background(), r, role, a.Kind, a.Repo, d.leanFor(r, a.RunId, a.Repo))
 		if serr != nil || len(chain) == 0 {
 			return pickOn{}, nil, nil
 		}
@@ -1359,10 +1370,16 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if len(chain) == 0 {
 			return pickOn{}, refused, nil
 		}
+		wasIn := index(chain, model) >= 0
+		chain = d.patientAgentChain(r, a, chain, pin)
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
 		}
 		i := index(chain, model)
+		if i < 0 && wasIn && len(chain) > 0 {
+			// Patient pace dropped the agent's own model from the chain (a free pool at its share): any entry is next.
+			return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+		}
 		if i < 0 {
 			if d.isLocal(a.Kind, model) {
 				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
@@ -1406,12 +1423,14 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	if len(chain) == 0 {
 		return pickOn{}, refused, nil
 	}
+	wasIn := index(chain, model) >= 0
+	chain = d.patientAgentChain(r, a, chain, pin)
 	if effort == "" {
 		effort = tierEffort
 	}
 	i := index(chain, model)
 	if i < 0 {
-		if a.Kind == opencode.Kind && len(chain) > 0 {
+		if (a.Kind == opencode.Kind || wasIn) && len(chain) > 0 {
 			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
 		}
 		return pickOn{}, nil, nil
@@ -1431,7 +1450,7 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	}
 	reviewer := isReviewer(a)
 	chain, tierEffort, _, err := d.pickChainEfforts(r, a.Repo, d.freeModelsOff(r, a.Repo), a.Kind, "strong", reviewer,
-		a.Job, d.bandFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
+		a.Job, d.leanFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
 	if err != nil {
 		return pickOn{}, nil, nil
 	}

@@ -849,9 +849,9 @@ func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.Schedu
 			freeRepo, freeOff = top, d.freeModelsOff(r, top)
 		}
 	}
-	mode, _ := d.modeFor(r, t.RunId, freeRepo)
+	ln := d.leanFor(r, t.RunId, freeRepo)
 	model, _, _, _, err := d.pickInJobNote(r, freeRepo, freeOff, kind, t.Tier, "", t.Effort, "", "the scheduled agent", false,
-		effortJobOf(roleEnvName(role), t.Plan, t.Tier, false, ""), "", mode)
+		effortJobOf(roleEnvName(role), t.Plan, t.Tier, false, ""), "", ln)
 	if err != nil {
 		return peakChoice{}
 	}

@@ -24,6 +24,8 @@ public  final class AskResponse extends
     defaultReason_ = "";
     mode_ = "";
     modeSource_ = "";
+    pace_ = "";
+    paceSource_ = "";
   }
   private int bitField0_;
   public static final int ASK_FIELD_NUMBER = 1;
@@ -711,7 +713,7 @@ public  final class AskResponse extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -726,7 +728,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -742,7 +744,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -759,7 +761,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -773,7 +775,7 @@ public  final class AskResponse extends
   }
   /**
    * <pre>
-   * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+   * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
    * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
    * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
    * agent asked again, a queued round, a peers ask).
@@ -858,6 +860,140 @@ public  final class AskResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     modeSource_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_FIELD_NUMBER = 12;
+  private java.lang.String pace_;
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <pre>
+   * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+   * </pre>
+   *
+   * <code>string pace = 12 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_SOURCE_FIELD_NUMBER = 13;
+  private java.lang.String paceSource_;
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @return The paceSource.
+   */
+  @java.lang.Override
+  public java.lang.String getPaceSource() {
+    return paceSource_;
+  }
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @return The bytes for paceSource.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceSourceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(paceSource_);
+  }
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @param value The paceSource to set.
+   */
+  private void setPaceSource(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    paceSource_ = value;
+  }
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   */
+  private void clearPaceSource() {
+
+    paceSource_ = getDefaultInstance().getPaceSource();
+  }
+  /**
+   * <pre>
+   * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+   * </pre>
+   *
+   * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+   * @param value The bytes for paceSource to set.
+   */
+  private void setPaceSourceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    paceSource_ = value.toStringUtf8();
 
   }
 
@@ -1670,7 +1806,7 @@ public  final class AskResponse extends
 
     /**
      * <pre>
-     * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+     * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
      * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
      * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
      * agent asked again, a queued round, a peers ask).
@@ -1685,7 +1821,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+     * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
      * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
      * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
      * agent asked again, a queued round, a peers ask).
@@ -1701,7 +1837,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+     * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
      * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
      * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
      * agent asked again, a queued round, a peers ask).
@@ -1719,7 +1855,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+     * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
      * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
      * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
      * agent asked again, a queued round, a peers ask).
@@ -1735,7 +1871,7 @@ public  final class AskResponse extends
     }
     /**
      * <pre>
-     * The effective mode (`standard` or `budget`) of the caller's run and the asked repo, at pick time, beside the
+     * The effective mode (`economy`, `balanced` or `quality`) of the caller's run and the asked repo, at pick time, beside the
      * agents it picked: a snapshot, so a later mode change does not rewrite it (`mesh brief` shows the current one).
      * The mode is what capped a review tier and ordered the reviewer slots. Empty when no pick was made (an existing
      * agent asked again, a queued round, a peers ask).
@@ -1826,6 +1962,144 @@ public  final class AskResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * </pre>
+     *
+     * <code>string pace = 12 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <pre>
+     * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * </pre>
+     *
+     * <code>string pace = 12 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <pre>
+     * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * </pre>
+     *
+     * <code>string pace = 12 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * </pre>
+     *
+     * <code>string pace = 12 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <pre>
+     * The effective pace (`patient`, `normal` or `urgent`) of the caller's run and the asked repo, at pick time.
+     * </pre>
+     *
+     * <code>string pace = 12 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+     * </pre>
+     *
+     * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+     * @return The paceSource.
+     */
+    @java.lang.Override
+    public java.lang.String getPaceSource() {
+      return instance.getPaceSource();
+    }
+    /**
+     * <pre>
+     * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+     * </pre>
+     *
+     * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+     * @return The bytes for paceSource.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceSourceBytes() {
+      return instance.getPaceSourceBytes();
+    }
+    /**
+     * <pre>
+     * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+     * </pre>
+     *
+     * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+     * @param value The paceSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceSource(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPaceSource(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+     * </pre>
+     *
+     * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPaceSource() {
+      copyOnWrite();
+      instance.clearPaceSource();
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the pace comes from: `run`, `project &lt;repo&gt;` or `host`. Empty with `pace`.
+     * </pre>
+     *
+     * <code>string pace_source = 13 [json_name = "paceSource"];</code>
+     * @param value The bytes for paceSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceSourceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceSourceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskResponse)
   }
   @java.lang.Override
@@ -1855,11 +2129,13 @@ public  final class AskResponse extends
             "defaultReason_",
             "mode_",
             "modeSource_",
+            "pace_",
+            "paceSource_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
-              "\u001b\u0003\u021a\u0004\u0208\u0005\u1009\u0001\u0006\u0208\u0007\u0208\b\u0208" +
-              "\t\u0208\n\u0208\u000b\u0208";
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0002\u0000\u0001\u1009\u0000\u0002\u001b\u0003" +
+              "\u021a\u0004\u0208\u0005\u1009\u0001\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
+              "\u000b\u0208\f\u0208\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

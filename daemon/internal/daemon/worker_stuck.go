@@ -473,11 +473,12 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 	if tier == "" && !rjob.Strength {
 		rjob.Level = routing.Mid
 	}
+	ln := d.leanFor(r, a.RunId, a.Repo)
 	if !rjob.Strength && rjob.Level != routing.Strong {
-		rjob.Band = d.bandFor(r, a.RunId, a.Repo)
+		rjob.Band = ln.band
 	}
-	mode, _ := d.modeFor(r, a.RunId, a.Repo)
-	ranked, notes := d.rankedCandidates(ctx, r, rjob, "", a.Repo)
+	mode := ln.mode
+	ranked, notes := d.rankedCandidates(ctx, r, rjob, "", a.Repo, ln)
 	paidOnly := d.holdsPrivate(r, a)
 	for _, c := range ranked {
 		label := c.CLI + "/" + c.ID

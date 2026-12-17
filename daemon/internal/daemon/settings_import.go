@@ -62,12 +62,12 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 	out := &v1.ImportSettingsResponse{}
 	wantsMode := false
 	for _, pv := range vals {
-		if pv.Key == "mode" || pv.Key == "mode.projects" {
+		if isAxisSetting(pv.Key) {
 			wantsMode = true
 			break
 		}
 	}
-	var before map[string]string
+	var before map[string]runAxes
 	if wantsMode && t != nil {
 		var err error
 		if before, err = d.snapshotEffectiveModes(r); err != nil {
@@ -114,7 +114,7 @@ func (d *Daemon) applyPolicy(r store.Reader, t *store.Tx, vals []settings.Policy
 			if _, _, err := d.changeSetting(t, l, pv.Value, false); err != nil {
 				return nil, err
 			}
-			if pv.Key == "mode" || pv.Key == "mode.projects" {
+			if isAxisSetting(pv.Key) {
 				modeImported = true
 			}
 		}

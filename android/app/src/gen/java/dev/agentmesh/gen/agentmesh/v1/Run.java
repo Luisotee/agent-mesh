@@ -19,6 +19,7 @@ public  final class Run extends
     title_ = "";
     headline_ = "";
     mode_ = "";
+    pace_ = "";
     titleSource_ = "";
     language_ = "";
   }
@@ -579,8 +580,8 @@ public  final class Run extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -592,8 +593,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -606,8 +607,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -621,8 +622,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -633,8 +634,8 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-   * repo's own mode, else the host's `mode` setting.
+   * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+   * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
    * </pre>
    *
    * <code>string mode = 12 [json_name = "mode"];</code>
@@ -644,6 +645,78 @@ public  final class Run extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
+
+  }
+
+  public static final int PACE_FIELD_NUMBER = 15;
+  private java.lang.String pace_;
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <pre>
+   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * follows the repo's own pace, else the host's `pace` setting.
+   * </pre>
+   *
+   * <code>string pace = 15 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
 
   }
 
@@ -1473,8 +1546,8 @@ public  final class Run extends
 
     /**
      * <pre>
-     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-     * repo's own mode, else the host's `mode` setting.
+     * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+     * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
      * </pre>
      *
      * <code>string mode = 12 [json_name = "mode"];</code>
@@ -1486,8 +1559,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-     * repo's own mode, else the host's `mode` setting.
+     * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+     * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
      * </pre>
      *
      * <code>string mode = 12 [json_name = "mode"];</code>
@@ -1500,8 +1573,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-     * repo's own mode, else the host's `mode` setting.
+     * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+     * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
      * </pre>
      *
      * <code>string mode = 12 [json_name = "mode"];</code>
@@ -1516,8 +1589,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-     * repo's own mode, else the host's `mode` setting.
+     * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+     * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
      * </pre>
      *
      * <code>string mode = 12 [json_name = "mode"];</code>
@@ -1530,8 +1603,8 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-     * repo's own mode, else the host's `mode` setting.
+     * The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+     * user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
      * </pre>
      *
      * <code>string mode = 12 [json_name = "mode"];</code>
@@ -1542,6 +1615,80 @@ public  final class Run extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setModeBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * follows the repo's own pace, else the host's `pace` setting.
+     * </pre>
+     *
+     * <code>string pace = 15 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <pre>
+     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * follows the repo's own pace, else the host's `pace` setting.
+     * </pre>
+     *
+     * <code>string pace = 15 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <pre>
+     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * follows the repo's own pace, else the host's `pace` setting.
+     * </pre>
+     *
+     * <code>string pace = 15 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * follows the repo's own pace, else the host's `pace` setting.
+     * </pre>
+     *
+     * <code>string pace = 15 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * follows the repo's own pace, else the host's `pace` setting.
+     * </pre>
+     *
+     * <code>string pace = 15 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
       return this;
     }
 
@@ -1729,11 +1876,12 @@ public  final class Run extends
             "mode_",
             "titleSource_",
             "language_",
+            "pace_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
-              "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208";
+              "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

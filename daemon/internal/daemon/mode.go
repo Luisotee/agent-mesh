@@ -19,47 +19,78 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The mode is how the host spends its plans, as a table (`mode.<m>.*` in the settings): `economy` takes
-// the low end of the fitting band and one effort step lower on good-enough work, `balanced` (the default)
-// takes the band as it comes, and `quality` takes the high end. A run's own mode beats its repo's
-// (`mode.projects`), which beats the host's `mode`. No mode touches the lead, planning or the security
-// pass, and the daemon enforces the mode only on picks nobody named: an explicit --kind, --model, --tier
-// or reviewer list always wins. The old names still read through `settings.NormalMode` (`standard` as
-// `balanced`, `budget` as `economy`); a value nobody knows falls back to `balanced` with a log line.
+// The mode is how the host spends its plans (band, effort and review depth), as a table (`mode.<m>.*` in the
+// settings): `economy` takes the low end of the fitting band and one effort step lower on good-enough work,
+// `balanced` (the default) takes the band as it comes, and `quality` takes the high end. Beside it the pace says
+// which pools a pick takes and whether it waits (`pace.<p>.*`): `patient`, `normal` (the default) and `urgent`.
+// Each axis resolves the same way: a run's own value beats its repo's (`mode.projects` / `pace.projects`), which
+// beats the host's (`mode` / `pace`). No mode touches the lead, planning or the security pass, and the daemon
+// enforces both only on picks nobody named: an explicit --kind, --model, --tier or reviewer list always wins. The
+// old mode names still read through `settings.NormalMode` (`standard` as `balanced`, `budget` as `economy`); a
+// value nobody knows falls back to the default with a log line.
 const (
 	modeEconomy  = "economy"
 	modeBalanced = "balanced"
 	modeQuality  = "quality"
+	pacePatient  = "patient"
+	paceNormal   = "normal"
+	paceUrgent   = "urgent"
 )
 
 func validMode(m string) bool { return settings.NormalMode(m) != "" }
 
-// resolveMode is a named mode in its current name: empty reads as the host's, and one nobody knows
-// as `balanced`.
-func (d *Daemon) resolveMode(r store.Reader, m string) string {
-	if m == "" {
-		m = d.hostMode(r)
-	}
-	if n := settings.NormalMode(m); n != "" {
-		return n
-	}
-	return modeBalanced
+func validPace(p string) bool { return settings.NormalPace(p) != "" }
+
+// axis is one setting a run, a repo or the host chooses along (mode or pace): the host leaf, the repo map
+// (`<key>.projects`), the run's own field, the normaliser of its names, its choices, default and guidance.
+type axis struct {
+	key      string
+	normal   func(string) string
+	choices  []string
+	def      string
+	guidance map[string]string
 }
 
-// hostMode is the `mode` setting, in its current name.
-func (d *Daemon) hostMode(r store.Reader) string {
-	if v, err := d.Setting(r, "mode"); err == nil {
+var (
+	modeAxis = axis{key: "mode", normal: settings.NormalMode, choices: settings.Modes, def: modeBalanced, guidance: modeGuidance}
+	paceAxis = axis{key: "pace", normal: settings.NormalPace, choices: settings.Paces, def: paceNormal, guidance: paceGuidance}
+)
+
+// resolveAxis is a named value of an axis in its current name: empty reads as the host's, and one nobody knows as
+// the axis default.
+func (d *Daemon) resolveAxis(r store.Reader, a axis, v string) string {
+	if v == "" {
+		v = d.hostAxis(r, a)
+	}
+	if n := a.normal(v); n != "" {
+		return n
+	}
+	return a.def
+}
+
+// resolveMode is a named mode in its current name: empty reads as the host's, and one nobody knows as `balanced`.
+func (d *Daemon) resolveMode(r store.Reader, m string) string { return d.resolveAxis(r, modeAxis, m) }
+
+// resolvePace is resolveMode for the pace axis.
+func (d *Daemon) resolvePace(r store.Reader, p string) string { return d.resolveAxis(r, paceAxis, p) }
+
+// hostAxis is the host's value of an axis (`mode` or `pace`), in its current name.
+func (d *Daemon) hostAxis(r store.Reader, a axis) string {
+	if v, err := d.Setting(r, a.key); err == nil {
 		if s, ok := v.(string); ok {
-			if n := settings.NormalMode(s); n != "" {
+			if n := a.normal(s); n != "" {
 				return n
 			}
 			if s != "" {
-				d.log.Warn("unknown mode; using balanced", "mode", s)
+				d.log.Warn("unknown "+a.key+"; using "+a.def, a.key, s)
 			}
 		}
 	}
-	return modeBalanced
+	return a.def
 }
+
+// hostMode is the `mode` setting, in its current name.
+func (d *Daemon) hostMode(r store.Reader) string { return d.hostAxis(r, modeAxis) }
 
 // repoMode is the mode a repo alone decides: its entry in `mode.projects`, else the host's.
 func (d *Daemon) repoMode(r store.Reader, repo string) string {
@@ -69,6 +100,14 @@ func (d *Daemon) repoMode(r store.Reader, repo string) string {
 	return d.hostMode(r)
 }
 
+// runAxisValue is the value a run itself sets for an axis ("" when it follows its repo and the host).
+func runAxisValue(run *v1.Run, a axis) string {
+	if a.key == "pace" {
+		return run.Pace
+	}
+	return run.Mode
+}
+
 // modeBand is a mode's `mode.<m>.band` leaf (its default when the mode is unknown or unset).
 func (d *Daemon) modeBand(r store.Reader, mode string) string {
 	key := "mode." + d.resolveMode(r, mode) + ".band"
@@ -76,12 +115,6 @@ func (d *Daemon) modeBand(r store.Reader, mode string) string {
 		return s
 	}
 	return "fit"
-}
-
-// bandFor is the band of the mode in force for a run and a repo (either may be empty).
-func (d *Daemon) bandFor(r store.Reader, runID, repo string) string {
-	mode, _ := d.modeFor(r, runID, repo)
-	return d.modeBand(r, mode)
 }
 
 // modeEffortStep is a mode's `mode.<m>.effort_step` leaf (0 when it cannot be read).
@@ -154,10 +187,21 @@ func (d *Daemon) reviewCeiling(r store.Reader, runID, repo, size string) int {
 // projectMode is the own mode of the repo (its top folder, or a linked worktree of it) in `mode.projects`, and the
 // entry that named it. Entries are matched as the repo lists are (a path, or the folder's bare name).
 func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
+	return d.projectAxis(r, modeAxis, repo)
+}
+
+// projectPace is projectMode for `pace.projects`.
+func (d *Daemon) projectPace(r store.Reader, repo string) (pace, entry string) {
+	return d.projectAxis(r, paceAxis, repo)
+}
+
+// projectAxis is the own value of a repo (its top folder, or a linked worktree of it) in an axis's `<key>.projects`
+// map, and the entry that named it.
+func (d *Daemon) projectAxis(r store.Reader, a axis, repo string) (value, entry string) {
 	if repo == "" {
 		return "", ""
 	}
-	v, err := d.Setting(r, "mode.projects")
+	v, err := d.Setting(r, a.key+".projects")
 	if err != nil {
 		return "", ""
 	}
@@ -179,9 +223,9 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 			if !inRepoList([]string{k}, dir) {
 				continue
 			}
-			if n := settings.NormalMode(s); n == "" {
-				d.log.Warn("unknown mode; using balanced", "mode", s, "repo", k)
-				return modeBalanced, k
+			if n := a.normal(s); n == "" {
+				d.log.Warn("unknown "+a.key+"; using "+a.def, a.key, s, "repo", k)
+				return a.def, k
 			} else {
 				return n, k
 			}
@@ -201,14 +245,25 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 // `project <entry>` or `host`. A run asked about with no repo is in its root's repo (a super project's is the
 // group's folder): a run has no repo of its own, and a lead started in a budget repo is a budget run.
 func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source string) {
+	return d.axisFor(r, modeAxis, runID, repo)
+}
+
+// paceFor is modeFor for the pace axis.
+func (d *Daemon) paceFor(r store.Reader, runID, repo string) (pace, source string) {
+	return d.axisFor(r, paceAxis, runID, repo)
+}
+
+// axisFor is the value of an axis in force for a run and a repo (either may be empty) and where it comes from.
+func (d *Daemon) axisFor(r store.Reader, a axis, runID, repo string) (value, source string) {
 	if runID != "" {
 		if run, err := r.GetRun(runID); err == nil {
-			if n := settings.NormalMode(run.Mode); n != "" {
+			own := runAxisValue(run, a)
+			if n := a.normal(own); n != "" {
 				return n, "run"
 			}
-			if run.Mode != "" {
-				d.log.Warn("unknown run mode; using balanced", "mode", run.Mode, "run", runID)
-				return modeBalanced, "run"
+			if own != "" {
+				d.log.Warn("unknown run "+a.key+"; using "+a.def, a.key, own, "run", runID)
+				return a.def, "run"
 			}
 		}
 		if repo == "" {
@@ -217,10 +272,10 @@ func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source strin
 			}
 		}
 	}
-	if m, entry := d.projectMode(r, repo); m != "" {
+	if m, entry := d.projectAxis(r, a, repo); m != "" {
 		return m, "project " + entry
 	}
-	return d.hostMode(r), "host"
+	return d.hostAxis(r, a), "host"
 }
 
 // modeGuidance is what each mode means (ORCHESTRATE, "Tiers"), told in the brief.
@@ -230,9 +285,20 @@ var modeGuidance = map[string]string{
 	modeQuality:  "default picks take the high end of the fitting band; the lead, planning and the security pass are strength jobs in every mode, so quality never buys strength there, only more room on good-enough work.",
 }
 
+// paceGuidance is what each pace means, told in the brief.
+var paceGuidance = map[string]string{
+	pacePatient: "cost-first: default picks take local and free models first on every job, wait for a free quota's reset instead of going paid within `pace.patient.max_wait` (a spawn lands on that wait and parks as LIMITED), and leave the other runs `pace.patient.free_share` of each free pool. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
+	paceNormal:  "no lean either way: default picks take the fitting models as they come, with no waiting and no free-pool share.",
+	paceUrgent:  "speed-first: default picks take fast cloud models (`pace.urgent.families`) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
+}
+
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 	mode, source := d.modeFor(r, runID, "")
-	out := []string{fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeGuidance[mode])}
+	pace, paceSource := d.paceFor(r, runID, "")
+	out := []string{
+		fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeGuidance[mode]),
+		fmt.Sprintf("pace (`mesh mode --pace`; %s): %s (%s): %s", strings.Join(settings.Paces, ", "), pace, paceSource, paceGuidance[pace]),
+	}
 	if chain, err := d.leadChain(r); err == nil && len(chain) > 0 {
 		var entries []string
 		for _, e := range chain {
@@ -244,17 +310,21 @@ func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 		}
 		out = append(out, "lead chain (`leads.chain`, first usable entry wins for a new lead, at its own effort in every mode; `mesh switch <root> --chain` puts a running lead onto it): "+strings.Join(entries, " → "))
 	}
-	if v, err := d.Setting(r, "mode.projects"); err == nil {
+	for _, a := range []axis{modeAxis, paceAxis} {
+		v, err := d.Setting(r, a.key+".projects")
+		if err != nil {
+			continue
+		}
 		if m, _ := v.(map[string]any); len(m) > 0 {
 			keys := make([]string, 0, len(m))
 			for k := range m {
-				if s, _ := m[k].(string); validMode(s) {
-					keys = append(keys, k+" "+settings.NormalMode(s))
+				if s, _ := m[k].(string); a.normal(s) != "" {
+					keys = append(keys, k+" "+a.normal(s))
 				}
 			}
 			sort.Strings(keys)
 			if len(keys) > 0 {
-				out = append(out, "repos with a mode of their own (it beats the host's, a run's own beats it): "+strings.Join(keys, ", "))
+				out = append(out, fmt.Sprintf("repos with a %s of their own (it beats the host's, a run's own beats it): %s", a.key, strings.Join(keys, ", ")))
 			}
 		}
 	}
@@ -282,15 +352,23 @@ func (d *Daemon) modeRepoTop(ctx context.Context, repo string) (string, error) {
 	return abs, nil
 }
 
-// SetMode reads or sets the mode of a run, or of a repo with `repo`.
+// SetMode reads or sets the mode and/or the pace of a run, or of a repo with `repo`. Either axis may be given
+// alone; both empty reads.
 func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
 	m := req.Msg
 	mode := strings.ToLower(strings.TrimSpace(m.Mode))
 	if mode != "" && mode != "inherit" && !validMode(mode) {
 		return nil, invalid("mode %q: one of %s, inherit (drop its own value) or empty (read)", m.Mode, strings.Join(settings.Modes, ", "))
 	}
+	pace := strings.ToLower(strings.TrimSpace(m.Pace))
+	if pace != "" && pace != "inherit" && !validPace(pace) {
+		return nil, invalid("pace %q: one of %s, inherit (drop its own value) or empty (read)", m.Pace, strings.Join(settings.Paces, ", "))
+	}
 	if mode != "" && mode != "inherit" {
 		mode = settings.NormalMode(mode) // the setter writes the new names; the old ones still read
+	}
+	if pace != "" && pace != "inherit" {
+		pace = settings.NormalPace(pace)
 	}
 	actor := auth.ActorFrom(ctx)
 	runID := m.RunId
@@ -325,10 +403,12 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 		}
 		out.ProjectMode, _ = d.projectMode(r, repo)
 		out.Mode, out.Source = d.modeFor(r, runID, repo)
-		out.Summary = fmt.Sprintf("mode %s (%s): %s", out.Mode, out.Source, modeGuidance[out.Mode])
+		out.ProjectPace, _ = d.projectPace(r, repo)
+		out.Pace, out.PaceSource = d.paceFor(r, runID, repo)
+		out.Summary = fmt.Sprintf("mode %s (%s): %s; pace %s (%s): %s", out.Mode, out.Source, modeGuidance[out.Mode], out.Pace, out.PaceSource, paceGuidance[out.Pace])
 		return nil
 	}
-	if mode == "" {
+	if mode == "" && pace == "" {
 		if err := fill(d.store.Read(ctx)); err != nil {
 			return nil, err
 		}
@@ -339,15 +419,28 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 		if err != nil {
 			return err
 		}
-		want := mode
+		setMode, wantMode := mode != "", mode
 		if mode == "inherit" {
-			want = ""
+			wantMode = ""
+		}
+		setPace, wantPace := pace != "", pace
+		if pace == "inherit" {
+			wantPace = ""
 		}
 		if repo != "" {
-			if err := d.writeProjectMode(tx, repo, mode); err != nil {
-				return err
+			if setMode {
+				if err := d.writeProjectAxis(tx, modeAxis, repo, mode); err != nil {
+					return err
+				}
 			}
-			if _, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_ModeChanged{ModeChanged: &v1.ModeChanged{Mode: want, Repo: repo}}}); err != nil {
+			if setPace {
+				if err := d.writeProjectAxis(tx, paceAxis, repo, pace); err != nil {
+					return err
+				}
+			}
+			ownMode, _ := d.projectMode(tx.Reader, repo)
+			ownPace, _ := d.projectPace(tx.Reader, repo)
+			if _, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_ModeChanged{ModeChanged: &v1.ModeChanged{Mode: ownMode, Repo: repo, Pace: ownPace}}}); err != nil {
 				return err
 			}
 		} else {
@@ -355,12 +448,22 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 			if err != nil {
 				return notFound("no run %q", runID)
 			}
-			if run.Mode != want {
-				run.Mode = want
+			changed := false
+			if setMode && run.Mode != wantMode {
+				run.Mode = wantMode
+				changed = true
+			}
+			if setPace && run.Pace != wantPace {
+				run.Pace = wantPace
+				changed = true
+			}
+			if changed {
 				if err := tx.UpdateRun(run); err != nil {
 					return err
 				}
-				if _, err := tx.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_ModeChanged{ModeChanged: &v1.ModeChanged{Mode: want}}}); err != nil {
+				// The event carries both of the run's own values (each empty when it follows its repo): an app
+				// that only knows one axis sees the other unchanged, and either one might have been dropped.
+				if _, err := tx.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_ModeChanged{ModeChanged: &v1.ModeChanged{Mode: run.Mode, Pace: run.Pace}}}); err != nil {
 					return err
 				}
 			}
@@ -376,14 +479,15 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 	return connect.NewResponse(out), nil
 }
 
-// writeProjectMode sets (or with `inherit` drops) a repo's entry in `mode.projects`, as a settings write: the entry
-// already naming the repo is replaced, else the repo's top folder is added.
-func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
-	l, err := d.leaf("mode.projects")
+// writeProjectAxis sets (or with `inherit` drops) a repo's entry in an axis's `<key>.projects` map, as a settings
+// write: the entry already naming the repo is replaced, else the repo's top folder is added.
+func (d *Daemon) writeProjectAxis(tx *store.Tx, a axis, repo, value string) error {
+	key := a.key + ".projects"
+	l, err := d.leaf(key)
 	if err != nil {
 		return err
 	}
-	cur, err := d.Setting(tx.Reader, "mode.projects")
+	cur, err := d.Setting(tx.Reader, key)
 	if err != nil {
 		return err
 	}
@@ -393,14 +497,14 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 			next[k] = v
 		}
 	}
-	_, entry := d.projectMode(tx.Reader, repo)
+	_, entry := d.projectAxis(tx.Reader, a, repo)
 	if entry == "" {
 		entry = repo
 	}
-	if mode == "inherit" {
+	if value == "inherit" {
 		delete(next, entry)
 	} else {
-		next[entry] = mode
+		next[entry] = value
 	}
 	_, _, err = d.changeSetting(tx, l, next, false)
 	return err
@@ -420,25 +524,29 @@ func tellSilentTx(tx *store.Tx, to *v1.Agent, body string) error {
 	return err
 }
 
-// snapshotEffectiveModes records the effective mode of every open run, so a mode change can tell only the runs
-// whose mode really changed.
-func (d *Daemon) snapshotEffectiveModes(r store.Reader) (map[string]string, error) {
+// runAxes is a run's effective mode and pace.
+type runAxes struct{ mode, pace string }
+
+// snapshotEffectiveModes records the effective mode and pace of every open run, so a mode or pace change can tell
+// only the runs whose choice really changed.
+func (d *Daemon) snapshotEffectiveModes(r store.Reader) (map[string]runAxes, error) {
 	runs, err := r.ListRuns(false)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, len(runs))
+	out := make(map[string]runAxes, len(runs))
 	for _, run := range runs {
 		mode, _ := d.modeFor(r, run.Id, "")
-		out[run.Id] = mode
+		pace, _ := d.paceFor(r, run.Id, "")
+		out[run.Id] = runAxes{mode: mode, pace: pace}
 	}
 	return out, nil
 }
 
-// fanoutModeChange tells every live agent of each run whose effective mode changed from before, silently (never
-// rung on its own), skipping the actor. Live is a process here (hasProcess, no bridge): roots, workers, and live
-// askers or reviewers. A plain agent is skipped: the note would be its first doorbell.
-func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error {
+// fanoutModeChange tells every live agent of each run whose effective mode or pace changed from before, silently
+// (never rung on its own), skipping the actor. Live is a process here (hasProcess, no bridge): roots, workers, and
+// live askers or reviewers. A plain agent is skipped: the note would be its first doorbell.
+func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]runAxes) error {
 	runs, err := tx.Reader.ListRuns(false)
 	if err != nil {
 		return err
@@ -452,15 +560,23 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error 
 		if !ok {
 			continue
 		}
-		mode, source := d.modeFor(tx.Reader, run.Id, "")
-		if mode == old {
+		mode, modeSource := d.modeFor(tx.Reader, run.Id, "")
+		pace, paceSource := d.paceFor(tx.Reader, run.Id, "")
+		if mode == old.mode && pace == old.pace {
 			continue
 		}
 		agents, err := tx.Reader.ListAgents(run.Id)
 		if err != nil {
 			return err
 		}
-		body := fmt.Sprintf("The run's mode is now %s (%s): %s", mode, source, modeGuidance[mode])
+		var parts []string
+		if mode != old.mode {
+			parts = append(parts, fmt.Sprintf("The run's mode is now %s (%s): %s", mode, modeSource, modeGuidance[mode]))
+		}
+		if pace != old.pace {
+			parts = append(parts, fmt.Sprintf("The run's pace is now %s (%s): %s", pace, paceSource, paceGuidance[pace]))
+		}
+		body := strings.Join(parts, " ")
 		for _, a := range agents {
 			if a.Id == actorID || a.Plain || a.Bridge || !hasProcess(a) {
 				continue
@@ -473,5 +589,26 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]string) error 
 	return nil
 }
 
-// leanOf is the mode of a (mode, source) pair.
-func leanOf(mode, _ string) string { return mode }
+// isAxisSetting reports whether a setting key feeds the effective mode or pace of runs (so a change fans out).
+func isAxisSetting(key string) bool {
+	return key == "mode" || key == "mode.projects" || key == "pace" || key == "pace.projects"
+}
+
+// lean is what the two axes say about a pick: the mode's name and band and the pace (`leanFor` resolves both).
+type lean struct{ mode, band, pace string }
+
+// leanFor is the effective mode's name and band and the pace for a run and a repo (either may be empty).
+func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
+	mode, _ := d.modeFor(r, runID, repo)
+	pace, _ := d.paceFor(r, runID, repo)
+	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace}
+}
+
+// leanOr fills a zero lean with the effective one for a run and a repo: helpers that take a lean use it
+// when a caller has no run or preview override.
+func (d *Daemon) leanOr(r store.Reader, ln lean, runID, repo string) lean {
+	if ln.mode == "" && ln.band == "" && ln.pace == "" {
+		return d.leanFor(r, runID, repo)
+	}
+	return ln
+}

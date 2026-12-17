@@ -404,7 +404,7 @@ func (d *Daemon) recordingChain(ctx context.Context, r store.Reader, repo string
 			skipped = append(skipped, k+": "+reason)
 			continue
 		}
-		chain, _, _, err := d.roleChain(ctx, r, "asker", k, repo)
+		chain, _, _, err := d.roleChain(ctx, r, "asker", k, repo, d.leanFor(r, "", repo))
 		if err != nil {
 			skipped = append(skipped, k+": "+errText(err))
 			continue

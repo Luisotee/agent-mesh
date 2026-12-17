@@ -7,8 +7,9 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * A mode was set (`SetMode`): a run's own (`repo` empty; `mode` empty when it went back to following its repo's and the
- * host's) or a repo's (`repo` its top folder; the event is not tied to a run).
+ * A mode or pace was set (`SetMode`): a run's own (`repo` empty; `mode`/`pace` empty when it went back to following its
+ * repo's and the host's) or a repo's (`repo` its top folder; the event is not tied to a run). A pace-only change has
+ * `mode` empty, and a mode-only change has `pace` empty.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.ModeChanged}
@@ -22,6 +23,7 @@ public  final class ModeChanged extends
   private ModeChanged() {
     mode_ = "";
     repo_ = "";
+    pace_ = "";
   }
   public static final int MODE_FIELD_NUMBER = 1;
   private java.lang.String mode_;
@@ -117,6 +119,53 @@ public  final class ModeChanged extends
 
   }
 
+  public static final int PACE_FIELD_NUMBER = 3;
+  private java.lang.String pace_;
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  @java.lang.Override
+  public java.lang.String getPace() {
+    return pace_;
+  }
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPaceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pace_);
+  }
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @param value The pace to set.
+   */
+  private void setPace(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pace_ = value;
+  }
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   */
+  private void clearPace() {
+
+    pace_ = getDefaultInstance().getPace();
+  }
+  /**
+   * <code>string pace = 3 [json_name = "pace"];</code>
+   * @param value The bytes for pace to set.
+   */
+  private void setPaceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pace_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ModeChanged parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -202,8 +251,9 @@ public  final class ModeChanged extends
 
   /**
    * <pre>
-   * A mode was set (`SetMode`): a run's own (`repo` empty; `mode` empty when it went back to following its repo's and the
-   * host's) or a repo's (`repo` its top folder; the event is not tied to a run).
+   * A mode or pace was set (`SetMode`): a run's own (`repo` empty; `mode`/`pace` empty when it went back to following its
+   * repo's and the host's) or a repo's (`repo` its top folder; the event is not tied to a run). A pace-only change has
+   * `mode` empty, and a mode-only change has `pace` empty.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.ModeChanged}
@@ -317,6 +367,55 @@ public  final class ModeChanged extends
       return this;
     }
 
+    /**
+     * <code>string pace = 3 [json_name = "pace"];</code>
+     * @return The pace.
+     */
+    @java.lang.Override
+    public java.lang.String getPace() {
+      return instance.getPace();
+    }
+    /**
+     * <code>string pace = 3 [json_name = "pace"];</code>
+     * @return The bytes for pace.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPaceBytes() {
+      return instance.getPaceBytes();
+    }
+    /**
+     * <code>string pace = 3 [json_name = "pace"];</code>
+     * @param value The pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPace(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPace(value);
+      return this;
+    }
+    /**
+     * <code>string pace = 3 [json_name = "pace"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPace() {
+      copyOnWrite();
+      instance.clearPace();
+      return this;
+    }
+    /**
+     * <code>string pace = 3 [json_name = "pace"];</code>
+     * @param value The bytes for pace to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPaceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ModeChanged)
   }
   @java.lang.Override
@@ -335,10 +434,11 @@ public  final class ModeChanged extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "mode_",
             "repo_",
+            "pace_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

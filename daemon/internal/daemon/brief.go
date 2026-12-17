@@ -451,8 +451,7 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 	if root, err := d.runRoot(r, runID); err == nil && root != nil {
 		repo = root.Repo
 	}
-	mode, _ := d.modeFor(r, runID, repo)
-	lean := leanOf(mode, "")
+	lean := d.leanFor(r, runID, repo)
 	type row struct{ label, job, tier, size string }
 	rows := []row{
 		{"asker", "asker", "", ""},

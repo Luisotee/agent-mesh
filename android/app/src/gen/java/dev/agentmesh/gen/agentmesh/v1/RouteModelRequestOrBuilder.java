@@ -158,6 +158,26 @@ public interface RouteModelRequestOrBuilder extends
 
   /**
    * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * </pre>
+   *
+   * <code>string pace = 11 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
+
+  /**
+   * <pre>
    * For a reviewer job: the review size (trivial, small, large) and the PR author (`&lt;kind&gt;` or
    * `&lt;kind&gt;:&lt;model&gt;` from `--author`): a pick of the author's model family is deferred while another entry at
    * least as strong for review (capped at the job's band) is available.

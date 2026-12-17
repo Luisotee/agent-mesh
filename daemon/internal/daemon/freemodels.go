@@ -282,8 +282,8 @@ func (d *Daemon) pickForJob(r store.Reader, a *v1.Agent, tier, model, named, fal
 // pickForJobOn is pickForJob, and the account it picked the model on (a pin when one is given).
 func (d *Daemon) pickForJobOn(r store.Reader, a *v1.Agent, tier, model, named, fallback, what, job, pin string) (string, string, string, error) {
 	off := d.freeOffAgent(r, a)
-	mode, _ := d.modeFor(r, a.RunId, a.Repo)
-	m, e, account, err := d.pickInJobOn(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job, pin, mode)
+	ln := d.leanFor(r, a.RunId, a.Repo)
+	m, e, account, err := d.pickInJobOn(r, a.Repo, off, a.Kind, tier, model, named, fallback, what, isReviewer(a), job, pin, ln)
 	if pk := d.peakOf(r, a.Kind, m); err == nil && model == "" && pk.ok() {
 		return "", "", "", d.peakError(pk)
 	}

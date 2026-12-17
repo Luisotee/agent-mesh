@@ -594,9 +594,12 @@ type Run struct {
 	Headline    string                 `protobuf:"bytes,9,opt,name=headline,proto3" json:"headline,omitempty"`
 	HeadlineAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=headline_at,json=headlineAt,proto3" json:"headline_at,omitempty"`
 	HeadlineSeq int64                  `protobuf:"varint,11,opt,name=headline_seq,json=headlineSeq,proto3" json:"headline_seq,omitempty"`
-	// The run's mode, `standard` or `budget`, when the user set one for this run (`mesh mode`); empty follows the
-	// repo's own mode, else the host's `mode` setting.
+	// The run's mode, `economy`, `balanced` or `quality` (the old `standard`/`budget` still read as `balanced`/`economy`), when the
+	// user set one for this run (`mesh mode`); empty follows the repo's own mode, else the host's `mode` setting.
 	Mode string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+	// follows the repo's own pace, else the host's `pace` setting.
+	Pace string `protobuf:"bytes,15,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
 	// "ai" (a small model wrote it) or "user" (a rename: never replaced).
 	TitleSource string `protobuf:"bytes,13,opt,name=title_source,json=titleSource,proto3" json:"title_source,omitempty"`
@@ -718,6 +721,13 @@ func (x *Run) GetHeadlineSeq() int64 {
 func (x *Run) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *Run) GetPace() string {
+	if x != nil {
+		return x.Pace
 	}
 	return ""
 }
@@ -3703,12 +3713,14 @@ func (x *DecisionRecorded) GetDecision() *RunDecision {
 	return nil
 }
 
-// A mode was set (`SetMode`): a run's own (`repo` empty; `mode` empty when it went back to following its repo's and the
-// host's) or a repo's (`repo` its top folder; the event is not tied to a run).
+// A mode or pace was set (`SetMode`): a run's own (`repo` empty; `mode`/`pace` empty when it went back to following its
+// repo's and the host's) or a repo's (`repo` its top folder; the event is not tied to a run). A pace-only change has
+// `mode` empty, and a mode-only change has `pace` empty.
 type ModeChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Mode          string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
 	Repo          string                 `protobuf:"bytes,2,opt,name=repo,proto3" json:"repo,omitempty"`
+	Pace          string                 `protobuf:"bytes,3,opt,name=pace,proto3" json:"pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3753,6 +3765,13 @@ func (x *ModeChanged) GetMode() string {
 func (x *ModeChanged) GetRepo() string {
 	if x != nil {
 		return x.Repo
+	}
+	return ""
+}
+
+func (x *ModeChanged) GetPace() string {
+	if x != nil {
+		return x.Pace
 	}
 	return ""
 }
@@ -6365,7 +6384,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vmutation_id\x18\x01 \x01(\tR\n" +
 	"mutationId\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8a\x04\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9e\x04\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -6382,7 +6401,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"headlineAt\x12!\n" +
 	"\fheadline_seq\x18\v \x01(\x03R\vheadlineSeq\x12\x12\n" +
-	"\x04mode\x18\f \x01(\tR\x04mode\x12!\n" +
+	"\x04mode\x18\f \x01(\tR\x04mode\x12\x12\n" +
+	"\x04pace\x18\x0f \x01(\tR\x04pace\x12!\n" +
 	"\ftitle_source\x18\r \x01(\tR\vtitleSource\x12\x1a\n" +
 	"\blanguage\x18\x0e \x01(\tR\blanguage\"\x82\x01\n" +
 	"\vRunDecision\x12\x0e\n" +
@@ -6661,10 +6681,11 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x0fLanguageChanged\x12\x1a\n" +
 	"\blanguage\x18\x01 \x01(\tR\blanguage\"I\n" +
 	"\x10DecisionRecorded\x125\n" +
-	"\bdecision\x18\x01 \x01(\v2\x19.agentmesh.v1.RunDecisionR\bdecision\"5\n" +
+	"\bdecision\x18\x01 \x01(\v2\x19.agentmesh.v1.RunDecisionR\bdecision\"I\n" +
 	"\vModeChanged\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x12\n" +
-	"\x04repo\x18\x02 \x01(\tR\x04repo\">\n" +
+	"\x04repo\x18\x02 \x01(\tR\x04repo\x12\x12\n" +
+	"\x04pace\x18\x03 \x01(\tR\x04pace\">\n" +
 	"\n" +
 	"RunRenamed\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +

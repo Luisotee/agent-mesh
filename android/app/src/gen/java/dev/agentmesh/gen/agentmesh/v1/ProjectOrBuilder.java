@@ -172,7 +172,7 @@ public interface ProjectOrBuilder extends
 
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -181,7 +181,7 @@ public interface ProjectOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * The repo's own mode (`standard` or `budget`), empty when it follows the host's `mode` (`SetMode`).
+   * The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
    * </pre>
    *
    * <code>string mode = 8 [json_name = "mode"];</code>
@@ -189,4 +189,24 @@ public interface ProjectOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeBytes();
+
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @return The pace.
+   */
+  java.lang.String getPace();
+  /**
+   * <pre>
+   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * </pre>
+   *
+   * <code>string pace = 9 [json_name = "pace"];</code>
+   * @return The bytes for pace.
+   */
+  com.google.protobuf.ByteString
+      getPaceBytes();
 }
