@@ -97,8 +97,9 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 2. Write the release notes from the PR titles since the last tag.
 3. Create the release with every file of the folder: `gh release create v0.2.0 --target <the commit on main> --draft --title v0.2.0 --notes-file notes.md <dir>/*` (add `--prerelease` for one), check the draft's assets, then publish it (`gh release edit v0.2.0 --draft=false`), which creates the tag. Publishing is public. An app of v0.1.2 or later looks at pre-releases too (`allowPrerelease`), so a pre-release updates it. An app of v0.1.1 or older asks GitHub for the latest release, which skips pre-releases, so only a full release (not `--prerelease`) updates it: `v0.1.2` is published as a full release (no `--prerelease`) so that installed v0.1.1 apps update to it, and once an installed app is v0.1.2 or later a release may be a pre-release again. The Android app has no updater: users install the new APK over the old one (same release key, higher `versionCode`).
 4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
-5. Publish the hosted page (below), so [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) runs the released client.
-6. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
+5. Publish the hosted page (below), so [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) runs the released client. Run it from the main checkout after `git pull`, never from a worker's worktree: a grant names the program's path and directory, and a worktree's path is new each run.
+6. Update the relay with `daemon/packaging/relay/update.sh` ([relay.md](relay.md#deploying-the-mesh2-relay-root-after-merge)): it swaps the binary, restarts the unit and rolls back by itself when the relay does not answer.
+7. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
 
 ## Publish the page
 

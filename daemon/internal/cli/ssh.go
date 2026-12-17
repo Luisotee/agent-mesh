@@ -136,14 +136,27 @@ func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSH
 
 // guardLockout refuses a remote command that would stop or restart agent-mesh (or power the host off) unless this
 // host's break-glass key for the host logs in right now: `mesh ssh` signs at the home through its relay, so if what
-// the command stops does not come back, nothing else gets in. It says why and returns false when it refuses.
+// the command stops does not come back, nothing else gets in. It always refuses one whose host is this machine, or
+// a `mesh with-host` program other than ssh (it runs here): either stops the daemon every agent here runs under.
+// The agents' hooks leave `mesh ssh`'s remote command to this check (`shellmatch.MatchLiveDaemonStop`). It says why
+// and returns false when it refuses.
 func guardLockout(env Env, name, state, host string, rest []string) bool {
 	what := shellmatch.MatchHomeLockout(rest)
 	if what == "" {
 		return true
 	}
+	// `mesh with-host` runs its program here: only an ssh it runs reaches the host.
+	if name == "with-host" && len(rest) > 0 && shellmatch.CommandName(rest[0]) != "ssh" {
+		fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s, and %s runs it on this machine, not on %s: every agent here runs under its agent-mesh daemon. Installing or upgrading the live daemon (./install.sh) is the user's or the root's.\n", name, what, name, host)
+		return false
+	}
 	why := "this host has no break-glass key for it"
 	if conn, err := dialAs(env, state); err == nil {
+		// The host is this machine: what the command stops is the daemon every agent here runs under, whatever key logs in.
+		if pk, perr := conn.Mesh.SSHPublicKey(context.Background(), connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host})); perr == nil && isThisMachine(pk.Msg.Address) {
+			fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s on %s, which is this machine (%s): every agent here runs under its agent-mesh daemon. Installing or upgrading the live daemon (./install.sh) is the user's or the root's.\n", name, what, host, pk.Msg.Address)
+			return false
+		}
 		resp, err := conn.Mesh.CheckBreakGlass(context.Background(), connect.NewRequest(&v1.CheckBreakGlassRequest{Host: host}))
 		switch {
 		case err == nil && resp.Msg.Home:
@@ -160,6 +173,42 @@ func guardLockout(env Env, name, state, host string, rest []string) bool {
 	}
 	fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s on %s. `mesh ssh` and `mesh with-host` sign at the knowledge home through its relay, so if what it stops does not come back, nobody gets in again, and %s. "+
 		"Make a second way in first: `mesh break-glass add --host %s` (a key this host logs in with on its own), then run it again.\n", name, what, host, why, host)
+	return false
+}
+
+// isThisMachine says whether an address (an IP or a name) is this machine: a loopback address, one of its
+// interfaces' addresses, or its own host name. A name that does not resolve in a few seconds is taken as another host.
+func isThisMachine(addr string) bool {
+	addr = strings.TrimSpace(strings.Trim(addr, "[]"))
+	if addr == "" {
+		return false
+	}
+	if hn, err := os.Hostname(); err == nil && strings.EqualFold(addr, hn) {
+		return true
+	}
+	var ips []net.IP
+	if ip := net.ParseIP(addr); ip != nil {
+		ips = []net.IP{ip}
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		found, err := net.DefaultResolver.LookupIP(ctx, "ip", addr)
+		if err != nil {
+			return false
+		}
+		ips = found
+	}
+	own, _ := net.InterfaceAddrs()
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsUnspecified() {
+			return true
+		}
+		for _, a := range own {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return true
+			}
+		}
+	}
 	return false
 }
 

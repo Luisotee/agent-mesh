@@ -70,11 +70,82 @@ const otherTask = (cmd) => {
   const m = /--?task(?:=|\s+)["']?([^\s"';&|]+)/i.exec(cmd)
   return m !== null && m[1].replace(/^\\/, "").toLowerCase() !== "agent-mesh"
 }
-const stopsDaemon = (command) =>
-  daemonStop.test(command) ||
-  winDaemonStop.test(command) ||
-  winDaemonStopPiped.test(command) ||
-  [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
+// the remote command of `mesh ssh` and `mesh ssh-sudo` runs on another host and `mesh ssh` checks it itself
+// (`shellmatch.MatchLiveDaemonStop`): each such simple command (cut at separators outside quotes) is taken out, keeping
+// the `$(…)` and backquoted commands in it that the local shell runs. `mesh with-host`'s program runs here: it is read
+// as the command.
+const meshSSH = new RegExp(
+  "^\\s*" + lead + "(?:\\S*/)?mesh(?:\\.exe)?(?:\\s+--?(?:state|json)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*\\s+ssh(?:-sudo)?(?:\\s|$)",
+  "i",
+)
+const meshWithHost = new RegExp(
+  "^\\s*" + lead + "(?:\\S*/)?mesh(?:\\.exe)?(?:\\s+--?(?:state|json)(?:=\\S+|\\s+\\S+)|\\s+-\\S+)*\\s+with-host" +
+    "(?:\\s+--?(?:host|state)(?:=\\S+|\\s+\\S+)|\\s+--?break-glass)*(?:\\s+--)?(?=\\s|$)",
+  "i",
+)
+const localSubstitutions = (seg) => {
+  const subs = []
+  let quote = ""
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i]
+    if (quote === "'") {
+      if (c === "'") quote = ""
+    } else if (c === "\\") i++
+    else if (c === "'" && quote === "") quote = c
+    else if (c === '"') quote = quote === '"' ? "" : c
+    else if (c === "`") {
+      const j = seg.indexOf("`", i + 1)
+      subs.push(seg.slice(i + 1, j < 0 ? seg.length : j))
+      i = j < 0 ? seg.length : j
+    } else if (c === "$" && seg[i + 1] === "(") {
+      let depth = 1
+      let j = i + 2
+      for (; j < seg.length && depth > 0; j++) depth += seg[j] === "(" ? 1 : seg[j] === ")" ? -1 : 0
+      subs.push(seg.slice(i + 2, depth === 0 ? j - 1 : j))
+      i = j - 1
+    }
+  }
+  return subs
+}
+const withoutMeshRemote = (line) => {
+  if (!/ssh|with-host/i.test(line)) return line
+  let out = ""
+  let start = 0
+  const flush = (end) => {
+    const seg = line.slice(start, end)
+    const bare = seg.replace(/["']/g, "")
+    // `mesh with-host`'s program runs here: it is read as the command
+    if (meshSSH.test(bare)) out += " ;" + localSubstitutions(seg).join(";") + "; "
+    else if (meshWithHost.test(seg)) out += " ;" + seg.replace(meshWithHost, "") + "; "
+    else out += seg
+  }
+  let quote = ""
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (quote === "'") {
+      if (c === "'") quote = ""
+    } else if (c === "\\") i++
+    else if (quote === '"') {
+      if (c === '"') quote = ""
+    } else if (c === "'" || c === '"') quote = c
+    else if (";&|\n\r(){}`".includes(c)) {
+      flush(i)
+      out += c
+      start = i + 1
+    }
+  }
+  flush(line.length)
+  return out
+}
+const stopsDaemon = (raw) => {
+  const command = withoutMeshRemote(raw)
+  return (
+    daemonStop.test(command) ||
+    winDaemonStop.test(command) ||
+    winDaemonStopPiped.test(command) ||
+    [...command.matchAll(meshServiceStop)].some((m) => !otherTask(m[0]))
+  )
+}
 
 export const KillGuard = async () => ({
   "tool.execute.before": async (input, output) => {

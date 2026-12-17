@@ -151,7 +151,13 @@ func pipedKill(line string) bool {
 // on, or "": stop, restart, disable, mask or kill its units or processes (MatchHomeLockout's reading, which also
 // counts powering the host off). Every agent of the host runs under that daemon, so stopping it ends them all (an
 // agent's `install.sh --uninstall` in a temp HOME did, 2026-12-09: a temp HOME does not isolate `systemctl --user`).
+//
+// The remote command of `mesh ssh` and `mesh ssh-sudo` is not read here: it runs on another host, and `mesh ssh`
+// checks it itself (guardLockout: a working break-glass key, and never this machine). A command substitution in it
+// that the local shell runs (`"$(…)"`, a backquote) is still read, as is everything after it on the line. The program
+// of `mesh with-host` runs here, so it is read as the command.
 func MatchLiveDaemonStop(cmdline string) string {
+	cmdline = withoutMeshRemote(cmdline)
 	if m := winDaemonStopRE.FindStringSubmatch(cmdline); m != nil {
 		return "stops or removes agent-mesh's logon task (" + strings.TrimSpace(m[1]) + ")"
 	}
@@ -161,6 +167,167 @@ func MatchLiveDaemonStop(cmdline string) string {
 		}
 	}
 	return MatchHomeLockout([]string{cmdline})
+}
+
+// withoutMeshRemote is the line with each `mesh ssh` or `mesh ssh-sudo` command taken out (its remote command runs on
+// another host), keeping the command substitutions inside it that the local shell runs. The line is cut into simple
+// commands at the separators outside quotes, so a quoted remote line (`-- 'a && b'`) stays one command.
+func withoutMeshRemote(line string) string {
+	if l := strings.ToLower(line); !strings.Contains(l, "ssh") && !strings.Contains(l, "with-host") {
+		return line
+	}
+	var out strings.Builder
+	start := 0
+	flush := func(end int) {
+		seg := line[start:end]
+		words := shellWords(seg)
+		switch sub, i := meshSubcommand(words); sub {
+		case "ssh", "ssh-sudo":
+			// Kept apart by separators, so a substitution is read as a command of its own.
+			out.WriteString(" ;" + strings.Join(localSubstitutions(seg), ";") + "; ")
+		case "with-host":
+			// Its program runs here: read it as the command (`… -- bash -c '…'` stays a shell with its line).
+			out.WriteString(" ;" + strings.Join(withHostProgram(words[i+1:]), " ") + "; ")
+		default:
+			out.WriteString(seg)
+		}
+	}
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\':
+			i++
+		case quote == '"':
+			if c == '"' {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		case strings.IndexByte(";&|\n\r(){}`", c) >= 0:
+			flush(i)
+			out.WriteByte(c)
+			start = i + 1
+		}
+	}
+	flush(len(line))
+	return out.String()
+}
+
+// localSubstitutions are the `$(…)` and backquoted commands of a segment outside single quotes: the local shell runs
+// them before the command itself.
+func localSubstitutions(seg string) []string {
+	var subs []string
+	var quote byte
+	for i := 0; i < len(seg); i++ {
+		c := seg[i]
+		switch {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\':
+			i++
+		case c == '\'' && quote == 0:
+			quote = c
+		case c == '"':
+			if quote == '"' {
+				quote = 0
+			} else {
+				quote = c
+			}
+		case c == '`':
+			if j := strings.IndexByte(seg[i+1:], '`'); j >= 0 {
+				subs = append(subs, seg[i+1:i+1+j])
+				i += j + 1
+			} else {
+				subs = append(subs, seg[i+1:])
+				i = len(seg)
+			}
+		case c == '$' && i+1 < len(seg) && seg[i+1] == '(':
+			depth, j := 1, i+2
+			for ; j < len(seg) && depth > 0; j++ {
+				switch seg[j] {
+				case '(':
+					depth++
+				case ')':
+					depth--
+				}
+			}
+			end := j
+			if depth == 0 {
+				end = j - 1
+			}
+			subs = append(subs, seg[i+2:end])
+			i = j - 1
+		}
+	}
+	return subs
+}
+
+// meshSubcommand is the `mesh` subcommand a simple command's words run, and its index ("" when the command is not
+// mesh), past variable assignments and wrappers (`timeout 60 mesh ssh …`) and mesh's own global flags (`mesh --state
+// <dir> ssh`).
+func meshSubcommand(words []string) (string, int) {
+	i := 0
+	for i < len(words) {
+		w := words[i]
+		if assignmentRE.MatchString(w) {
+			i++
+			continue
+		}
+		name := CommandName(w)
+		values, wrapper := wrapperValueFlags[name]
+		if !wrapper || name == "xargs" {
+			break
+		}
+		i++
+		for i < len(words) && strings.HasPrefix(words[i], "-") {
+			if values[words[i]] {
+				i++
+			}
+			i++
+		}
+		if name == "timeout" && i < len(words) {
+			i++ // its duration
+		}
+	}
+	if i >= len(words) || CommandName(words[i]) != "mesh" {
+		return "", 0
+	}
+	for i++; i < len(words); i++ {
+		w := strings.TrimLeft(words[i], "-")
+		switch {
+		case w == "state" || w == "json":
+			i++ // the global flag's value
+		case strings.HasPrefix(words[i], "-"):
+		default:
+			return words[i], i
+		}
+	}
+	return "", 0
+}
+
+// withHostProgram is the program and arguments of `mesh with-host`'s words after the subcommand: past its flags
+// (`--host <h>`, `--state <dir>`, `--break-glass`) and a `--`.
+func withHostProgram(args []string) []string {
+	for i := 0; i < len(args); i++ {
+		w := strings.TrimLeft(args[i], "-")
+		switch {
+		case args[i] == "--":
+			return args[i+1:]
+		case w == "host" || w == "state":
+			i++
+		case strings.HasPrefix(args[i], "-"):
+		default:
+			return args[i:]
+		}
+	}
+	return nil
 }
 
 // winDaemonStopRE is the stop of the Windows daemon's logon task "agent-mesh" (`mesh service`): schtasks /End, /Delete
