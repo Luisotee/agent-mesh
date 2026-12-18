@@ -45,6 +45,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
+  /agentmesh.v1.MeshService/GetRatings
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetSchedule
   /agentmesh.v1.MeshService/GetUsage
@@ -150,6 +151,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SetRunHeadline
   /agentmesh.v1.MeshService/SetSecret
   /agentmesh.v1.MeshService/SetSetting
+  /agentmesh.v1.MeshService/ShareRatings
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StartRecording
   /agentmesh.v1.MeshService/StopAgent
@@ -344,6 +346,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetDefaultsFeed
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
+  /agentmesh.v1.MeshService/GetRatings
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetSchedule
   /agentmesh.v1.MeshService/GetUsage
@@ -458,6 +461,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetSecretPolicy
   /agentmesh.v1.MeshService/SetSetting
   /agentmesh.v1.MeshService/SetTailnet
+  /agentmesh.v1.MeshService/ShareRatings
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StartRecording
   /agentmesh.v1.MeshService/StartRun
@@ -488,6 +492,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
+  /agentmesh.v1.MeshService/GetRatings
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog

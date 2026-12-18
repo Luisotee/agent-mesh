@@ -994,6 +994,9 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 		}
 		doc.Settings[key] = v
 	}
+	for _, line := range d.foldCatalogPins(r, &doc) {
+		diffByLabel[line] = line
+	}
 	if _, _, _, verr := settings.ValidateFeedFull(doc, d.schema, false); verr != nil {
 		return nil, invalid("the proposal does not validate as the fetcher would: %v", verr)
 	}
@@ -1025,4 +1028,55 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 		diff = append(diff, "no pins differ from the applied chains: the proposal is the applied file at the next serial")
 	}
 	return connect.NewResponse(&v1.ProposeDefaultsResponse{Path: path, Serial: doc.Serial, Diff: diff}), nil
+}
+
+// foldCatalogPins lays the fit cells of this host's `models.pins` over the proposal's catalog (the applied one), so a
+// rating the host corrected (`mesh ratings`, docs/model-routing.md "Checking ratings") reaches the maintainers' file.
+// Only fit cells of models the catalog already has are folded: a pin's routes and a model of the host's own (a local
+// engine's) stay host config. It returns one diff line per changed cell, and one per pinned model left out.
+func (d *Daemon) foldCatalogPins(r store.Reader, doc *settings.FeedDoc) []string {
+	v, err := d.Setting(r, "models.pins")
+	if err != nil || v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var pins map[string]settings.CatalogModel
+	if json.Unmarshal(b, &pins) != nil || len(pins) == 0 {
+		return nil
+	}
+	applied := d.appliedModels()
+	models := make(map[string]settings.CatalogModel, len(applied))
+	for k, m := range applied {
+		cp := m
+		cp.Fit = make(map[string]settings.CatalogCell, len(m.Fit))
+		for kind, cell := range m.Fit {
+			cp.Fit[kind] = cell
+		}
+		models[k] = cp
+	}
+	var lines []string
+	for key, pin := range pins {
+		m, ok := models[key]
+		if !ok {
+			lines = append(lines, "models."+key+": not in the catalog, left out (a host's own model stays a pin)")
+			continue
+		}
+		for kind, cell := range pin.Fit {
+			old := m.Fit[kind]
+			merged := mergeFitCell(old, cell)
+			if !jsonEqual(old, merged) {
+				lines = append(lines, "models."+key+".fit."+kind+": "+mustJSONString(old)+" -> "+mustJSONString(merged))
+				if merged.Evidence == "mesh" {
+					lines = append(lines, "models."+key+".fit."+kind+": evidence `mesh` is new: raise min_version to a release that knows it before signing")
+				}
+			}
+			m.Fit[kind] = merged
+		}
+		models[key] = m
+	}
+	doc.Models = models
+	return lines
 }

@@ -963,6 +963,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "reset a root by relaunching it with a fresh lean session; false types /clear into the running one (or /compact with --compact)"},
 		Leaf{Key: "bugs.report", Label: "Report agent-mesh bugs and feature requests", Group: GroupAgents, Type: Bool, Default: false,
 			Summary: "off until you turn it on: let this host's agents search agent-mesh's own bug reports and feature requests and add to or file one on GitHub, under your `gh` login, when they hit a bug in agent-mesh itself or had to work around a feature it lacks (redacted, fixed template, limited per day; `mesh bug report --dry-run` and `mesh feature request --dry-run` show the text); false (the default) sends and searches nothing"},
+		Leaf{Key: "ratings.share", Label: "Share model rating evidence", Group: GroupAgents, Type: Bool, Default: false,
+			Summary: "off until you turn it on: let `mesh ratings share --send` post this host's rating evidence (counts per catalog model, CLI, job and level, nothing else: no repo, path, task, agent or PR) as a comment on agent-mesh's evidence issue under your `gh` login, at most once a week, so the maintainers can correct a model rated too high or too low; `mesh ratings share` without --send shows the exact text; false (the default) sends nothing"},
 		Leaf{Key: "claude.lean", Label: "Lean Claude agents", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "launch Claude agents without the tools, skills, plugins and MCP servers a mesh doesn't use (about 39k tokens off every call); false loads the user's full set"},
 		Leaf{Key: "claude.lean_roots", Label: "Lean Claude roots", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,

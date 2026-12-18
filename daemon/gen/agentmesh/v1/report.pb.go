@@ -1850,7 +1850,8 @@ type AuthorCostSummary struct {
 	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Model string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
 	// The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
-	// and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
+	// and effort are the author's as the round's ask recorded them when it started (`Ask.author`); a round asked before
+	// that was recorded takes the author's last, so a worker switched after it puts it on the new row.
 	Tier   string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
 	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
 	// Distinct PRs with a review round in the span, and the rounds asked on them (a relay's steps and security reviews
@@ -3141,6 +3142,598 @@ func (x *CheckConflictsResponse) GetWarnings() []string {
 	return nil
 }
 
+// Ratings (`mesh ratings`): how the models the catalog rates did on this host, per model, job and level, beside the
+// other models rated for the same job and level, so the lead and the user can tell a rating that is too high or too low
+// (docs/model-routing.md, "Checking ratings"). Read only: nothing here changes a rating.
+type GetRatingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Window start: a span back from now (7d, 36h, 90m) or ISO 8601 (local time when no offset is given). Default 30d.
+	Since string `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	// Window end (default: now).
+	Until string `protobuf:"bytes,2,opt,name=until,proto3" json:"until,omitempty"`
+	// Show every cell, not only the ones with a call other than `keep`.
+	All           bool `protobuf:"varint,3,opt,name=all,proto3" json:"all,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRatingsRequest) Reset() {
+	*x = GetRatingsRequest{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRatingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRatingsRequest) ProtoMessage() {}
+
+func (x *GetRatingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRatingsRequest.ProtoReflect.Descriptor instead.
+func (*GetRatingsRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetRatingsRequest) GetSince() string {
+	if x != nil {
+		return x.Since
+	}
+	return ""
+}
+
+func (x *GetRatingsRequest) GetUntil() string {
+	if x != nil {
+		return x.Until
+	}
+	return ""
+}
+
+func (x *GetRatingsRequest) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
+}
+
+// RatingCell is one model's record at one job and level: as an author (its PRs' review rounds), as a reviewer (its
+// findings' verdicts), and the incidents that say a person or the mesh had to step in.
+type RatingCell struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The CLI and the model id it ran, and the catalog's key for that route ("" when the catalog has none).
+	Cli          string `protobuf:"bytes,1,opt,name=cli,proto3" json:"cli,omitempty"`
+	Model        string `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	CatalogModel string `protobuf:"bytes,3,opt,name=catalog_model,json=catalogModel,proto3" json:"catalog_model,omitempty"`
+	// The catalog kind of work (`build`, `review`, …) and the level the work was picked at (`light`, `mid`, `strong`).
+	Job   string `protobuf:"bytes,4,opt,name=job,proto3" json:"job,omitempty"`
+	Level string `protobuf:"bytes,5,opt,name=level,proto3" json:"level,omitempty"`
+	// The catalog's rating of the route for the job now (pins included), "" when it has none.
+	Rating string `protobuf:"bytes,6,opt,name=rating,proto3" json:"rating,omitempty"`
+	// As an author: distinct PRs reviewed, rounds, rounds with a fix to make, findings judged, agreed or useful, and
+	// agreed blocking ones.
+	Prs       int64 `protobuf:"varint,7,opt,name=prs,proto3" json:"prs,omitempty"`
+	Rounds    int64 `protobuf:"varint,8,opt,name=rounds,proto3" json:"rounds,omitempty"`
+	FixRounds int64 `protobuf:"varint,9,opt,name=fix_rounds,json=fixRounds,proto3" json:"fix_rounds,omitempty"`
+	Findings  int64 `protobuf:"varint,10,opt,name=findings,proto3" json:"findings,omitempty"`
+	Agreed    int64 `protobuf:"varint,11,opt,name=agreed,proto3" json:"agreed,omitempty"`
+	Blocking  int64 `protobuf:"varint,12,opt,name=blocking,proto3" json:"blocking,omitempty"`
+	// As a reviewer: verdicts on its reviews, its findings judged and how many were agreed or useful.
+	Reviews        int64 `protobuf:"varint,13,opt,name=reviews,proto3" json:"reviews,omitempty"`
+	ReviewFindings int64 `protobuf:"varint,14,opt,name=review_findings,json=reviewFindings,proto3" json:"review_findings,omitempty"`
+	ReviewAgreed   int64 `protobuf:"varint,15,opt,name=review_agreed,json=reviewAgreed,proto3" json:"review_agreed,omitempty"`
+	// Incidents: a lead or the user moved the agent to a model rated higher for the job, the agent reported `failed`, its
+	// PR was closed unmerged, or the lead or the user overruled the author's decline of a blocking finding.
+	UpSwitches     int64 `protobuf:"varint,16,opt,name=up_switches,json=upSwitches,proto3" json:"up_switches,omitempty"`
+	Failed         int64 `protobuf:"varint,17,opt,name=failed,proto3" json:"failed,omitempty"`
+	ClosedUnmerged int64 `protobuf:"varint,18,opt,name=closed_unmerged,json=closedUnmerged,proto3" json:"closed_unmerged,omitempty"`
+	Overruled      int64 `protobuf:"varint,19,opt,name=overruled,proto3" json:"overruled,omitempty"`
+	// The measure compared, shrunk toward the peers' median by the cell's size: agreed blocking findings per PR for an
+	// author cell, the share of findings agreed for a review cell. peer is the median of the same job and level's other
+	// models; has_peer is false when there are none with enough data.
+	Value   float64 `protobuf:"fixed64,20,opt,name=value,proto3" json:"value,omitempty"`
+	Peer    float64 `protobuf:"fixed64,21,opt,name=peer,proto3" json:"peer,omitempty"`
+	HasPeer bool    `protobuf:"varint,22,opt,name=has_peer,json=hasPeer,proto3" json:"has_peer,omitempty"`
+	// keep, too few, look (incidents to read), worse than peers or better than peers. Advice for the lead, never applied.
+	Call          string            `protobuf:"bytes,23,opt,name=call,proto3" json:"call,omitempty"`
+	Incidents     []*RatingIncident `protobuf:"bytes,24,rep,name=incidents,proto3" json:"incidents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RatingCell) Reset() {
+	*x = RatingCell{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RatingCell) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RatingCell) ProtoMessage() {}
+
+func (x *RatingCell) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RatingCell.ProtoReflect.Descriptor instead.
+func (*RatingCell) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *RatingCell) GetCli() string {
+	if x != nil {
+		return x.Cli
+	}
+	return ""
+}
+
+func (x *RatingCell) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *RatingCell) GetCatalogModel() string {
+	if x != nil {
+		return x.CatalogModel
+	}
+	return ""
+}
+
+func (x *RatingCell) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
+func (x *RatingCell) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
+func (x *RatingCell) GetRating() string {
+	if x != nil {
+		return x.Rating
+	}
+	return ""
+}
+
+func (x *RatingCell) GetPrs() int64 {
+	if x != nil {
+		return x.Prs
+	}
+	return 0
+}
+
+func (x *RatingCell) GetRounds() int64 {
+	if x != nil {
+		return x.Rounds
+	}
+	return 0
+}
+
+func (x *RatingCell) GetFixRounds() int64 {
+	if x != nil {
+		return x.FixRounds
+	}
+	return 0
+}
+
+func (x *RatingCell) GetFindings() int64 {
+	if x != nil {
+		return x.Findings
+	}
+	return 0
+}
+
+func (x *RatingCell) GetAgreed() int64 {
+	if x != nil {
+		return x.Agreed
+	}
+	return 0
+}
+
+func (x *RatingCell) GetBlocking() int64 {
+	if x != nil {
+		return x.Blocking
+	}
+	return 0
+}
+
+func (x *RatingCell) GetReviews() int64 {
+	if x != nil {
+		return x.Reviews
+	}
+	return 0
+}
+
+func (x *RatingCell) GetReviewFindings() int64 {
+	if x != nil {
+		return x.ReviewFindings
+	}
+	return 0
+}
+
+func (x *RatingCell) GetReviewAgreed() int64 {
+	if x != nil {
+		return x.ReviewAgreed
+	}
+	return 0
+}
+
+func (x *RatingCell) GetUpSwitches() int64 {
+	if x != nil {
+		return x.UpSwitches
+	}
+	return 0
+}
+
+func (x *RatingCell) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *RatingCell) GetClosedUnmerged() int64 {
+	if x != nil {
+		return x.ClosedUnmerged
+	}
+	return 0
+}
+
+func (x *RatingCell) GetOverruled() int64 {
+	if x != nil {
+		return x.Overruled
+	}
+	return 0
+}
+
+func (x *RatingCell) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *RatingCell) GetPeer() float64 {
+	if x != nil {
+		return x.Peer
+	}
+	return 0
+}
+
+func (x *RatingCell) GetHasPeer() bool {
+	if x != nil {
+		return x.HasPeer
+	}
+	return false
+}
+
+func (x *RatingCell) GetCall() string {
+	if x != nil {
+		return x.Call
+	}
+	return ""
+}
+
+func (x *RatingCell) GetIncidents() []*RatingIncident {
+	if x != nil {
+		return x.Incidents
+	}
+	return nil
+}
+
+// RatingIncident is one case behind a cell's incident counts, for the lead to read.
+type RatingIncident struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	// up-switch, failed, closed unmerged or overruled.
+	What  string `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`
+	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Agent string `protobuf:"bytes,4,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The PR's URL, when the incident is about one.
+	Pr string `protobuf:"bytes,5,opt,name=pr,proto3" json:"pr,omitempty"`
+	// The reason given (a switch's), or the first line of the report.
+	Detail        string `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RatingIncident) Reset() {
+	*x = RatingIncident{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RatingIncident) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RatingIncident) ProtoMessage() {}
+
+func (x *RatingIncident) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RatingIncident.ProtoReflect.Descriptor instead.
+func (*RatingIncident) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RatingIncident) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *RatingIncident) GetWhat() string {
+	if x != nil {
+		return x.What
+	}
+	return ""
+}
+
+func (x *RatingIncident) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RatingIncident) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *RatingIncident) GetPr() string {
+	if x != nil {
+		return x.Pr
+	}
+	return ""
+}
+
+func (x *RatingIncident) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+type GetRatingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Scope string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	Cells []*RatingCell          `protobuf:"bytes,2,rep,name=cells,proto3" json:"cells,omitempty"`
+	// What the report could not count, and the thresholds behind the calls.
+	Notes         []string `protobuf:"bytes,3,rep,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRatingsResponse) Reset() {
+	*x = GetRatingsResponse{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRatingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRatingsResponse) ProtoMessage() {}
+
+func (x *GetRatingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRatingsResponse.ProtoReflect.Descriptor instead.
+func (*GetRatingsResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetRatingsResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *GetRatingsResponse) GetCells() []*RatingCell {
+	if x != nil {
+		return x.Cells
+	}
+	return nil
+}
+
+func (x *GetRatingsResponse) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): opt-in (`ratings.share`),
+// counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
+// own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
+type ShareRatingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The window (default 30d), as GetRatingsRequest.since.
+	Since string `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	// Post it; without, a preview.
+	Send          bool `protobuf:"varint,3,opt,name=send,proto3" json:"send,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareRatingsRequest) Reset() {
+	*x = ShareRatingsRequest{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareRatingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareRatingsRequest) ProtoMessage() {}
+
+func (x *ShareRatingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareRatingsRequest.ProtoReflect.Descriptor instead.
+func (*ShareRatingsRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ShareRatingsRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ShareRatingsRequest) GetSince() string {
+	if x != nil {
+		return x.Since
+	}
+	return ""
+}
+
+func (x *ShareRatingsRequest) GetSend() bool {
+	if x != nil {
+		return x.Send
+	}
+	return false
+}
+
+type ShareRatingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// preview, posted or skipped.
+	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The exact text posted, or that would be.
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Url           string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareRatingsResponse) Reset() {
+	*x = ShareRatingsResponse{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareRatingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareRatingsResponse) ProtoMessage() {}
+
+func (x *ShareRatingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareRatingsResponse.ProtoReflect.Descriptor instead.
+func (*ShareRatingsResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ShareRatingsResponse) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ShareRatingsResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ShareRatingsResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ShareRatingsResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 var File_agentmesh_v1_report_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_report_proto_rawDesc = "" +
@@ -3438,7 +4031,60 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x10checked_branches\x18\x01 \x01(\x05R\x0fcheckedBranches\x12:\n" +
 	"\tconflicts\x18\x02 \x03(\v2\x1c.agentmesh.v1.BranchConflictR\tconflicts\x128\n" +
 	"\boverlaps\x18\x03 \x03(\v2\x1c.agentmesh.v1.BranchConflictR\boverlaps\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings*d\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"Q\n" +
+	"\x11GetRatingsRequest\x12\x14\n" +
+	"\x05since\x18\x01 \x01(\tR\x05since\x12\x14\n" +
+	"\x05until\x18\x02 \x01(\tR\x05until\x12\x10\n" +
+	"\x03all\x18\x03 \x01(\bR\x03all\"\xaf\x05\n" +
+	"\n" +
+	"RatingCell\x12\x10\n" +
+	"\x03cli\x18\x01 \x01(\tR\x03cli\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12#\n" +
+	"\rcatalog_model\x18\x03 \x01(\tR\fcatalogModel\x12\x10\n" +
+	"\x03job\x18\x04 \x01(\tR\x03job\x12\x14\n" +
+	"\x05level\x18\x05 \x01(\tR\x05level\x12\x16\n" +
+	"\x06rating\x18\x06 \x01(\tR\x06rating\x12\x10\n" +
+	"\x03prs\x18\a \x01(\x03R\x03prs\x12\x16\n" +
+	"\x06rounds\x18\b \x01(\x03R\x06rounds\x12\x1d\n" +
+	"\n" +
+	"fix_rounds\x18\t \x01(\x03R\tfixRounds\x12\x1a\n" +
+	"\bfindings\x18\n" +
+	" \x01(\x03R\bfindings\x12\x16\n" +
+	"\x06agreed\x18\v \x01(\x03R\x06agreed\x12\x1a\n" +
+	"\bblocking\x18\f \x01(\x03R\bblocking\x12\x18\n" +
+	"\areviews\x18\r \x01(\x03R\areviews\x12'\n" +
+	"\x0freview_findings\x18\x0e \x01(\x03R\x0ereviewFindings\x12#\n" +
+	"\rreview_agreed\x18\x0f \x01(\x03R\freviewAgreed\x12\x1f\n" +
+	"\vup_switches\x18\x10 \x01(\x03R\n" +
+	"upSwitches\x12\x16\n" +
+	"\x06failed\x18\x11 \x01(\x03R\x06failed\x12'\n" +
+	"\x0fclosed_unmerged\x18\x12 \x01(\x03R\x0eclosedUnmerged\x12\x1c\n" +
+	"\toverruled\x18\x13 \x01(\x03R\toverruled\x12\x14\n" +
+	"\x05value\x18\x14 \x01(\x01R\x05value\x12\x12\n" +
+	"\x04peer\x18\x15 \x01(\x01R\x04peer\x12\x19\n" +
+	"\bhas_peer\x18\x16 \x01(\bR\ahasPeer\x12\x12\n" +
+	"\x04call\x18\x17 \x01(\tR\x04call\x12:\n" +
+	"\tincidents\x18\x18 \x03(\v2\x1c.agentmesh.v1.RatingIncidentR\tincidents\"\xa5\x01\n" +
+	"\x0eRatingIncident\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
+	"\x04what\x18\x02 \x01(\tR\x04what\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x14\n" +
+	"\x05agent\x18\x04 \x01(\tR\x05agent\x12\x0e\n" +
+	"\x02pr\x18\x05 \x01(\tR\x02pr\x12\x16\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"p\n" +
+	"\x12GetRatingsResponse\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12.\n" +
+	"\x05cells\x18\x02 \x03(\v2\x18.agentmesh.v1.RatingCellR\x05cells\x12\x14\n" +
+	"\x05notes\x18\x03 \x03(\tR\x05notes\"n\n" +
+	"\x13ShareRatingsRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
+	"\x05since\x18\x02 \x01(\tR\x05since\x12\x12\n" +
+	"\x04send\x18\x03 \x01(\bR\x04send\"l\n" +
+	"\x14ShareRatingsResponse\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x10\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url*d\n" +
 	"\fConflictKind\x12\x1d\n" +
 	"\x19CONFLICT_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONFLICT_KIND_CONFLICT\x10\x01\x12\x19\n" +
@@ -3458,7 +4104,7 @@ func file_agentmesh_v1_report_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_agentmesh_v1_report_proto_goTypes = []any{
 	(ConflictKind)(0),              // 0: agentmesh.v1.ConflictKind
 	(*GetCostRequest)(nil),         // 1: agentmesh.v1.GetCostRequest
@@ -3491,12 +4137,18 @@ var file_agentmesh_v1_report_proto_goTypes = []any{
 	(*CheckConflictsRequest)(nil),  // 28: agentmesh.v1.CheckConflictsRequest
 	(*BranchConflict)(nil),         // 29: agentmesh.v1.BranchConflict
 	(*CheckConflictsResponse)(nil), // 30: agentmesh.v1.CheckConflictsResponse
-	nil,                            // 31: agentmesh.v1.ReviewCostSummary.ByCliEntry
-	(*timestamppb.Timestamp)(nil),  // 32: google.protobuf.Timestamp
-	(*RequestMeta)(nil),            // 33: agentmesh.v1.RequestMeta
+	(*GetRatingsRequest)(nil),      // 31: agentmesh.v1.GetRatingsRequest
+	(*RatingCell)(nil),             // 32: agentmesh.v1.RatingCell
+	(*RatingIncident)(nil),         // 33: agentmesh.v1.RatingIncident
+	(*GetRatingsResponse)(nil),     // 34: agentmesh.v1.GetRatingsResponse
+	(*ShareRatingsRequest)(nil),    // 35: agentmesh.v1.ShareRatingsRequest
+	(*ShareRatingsResponse)(nil),   // 36: agentmesh.v1.ShareRatingsResponse
+	nil,                            // 37: agentmesh.v1.ReviewCostSummary.ByCliEntry
+	(*timestamppb.Timestamp)(nil),  // 38: google.protobuf.Timestamp
+	(*RequestMeta)(nil),            // 39: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_report_proto_depIdxs = []int32{
-	31, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
+	37, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
 	2,  // 1: agentmesh.v1.GetCostResponse.agents:type_name -> agentmesh.v1.AgentCost
 	3,  // 2: agentmesh.v1.GetCostResponse.kinds:type_name -> agentmesh.v1.KindCost
 	4,  // 3: agentmesh.v1.GetCostResponse.token_kinds:type_name -> agentmesh.v1.TokenKindCost
@@ -3513,25 +4165,29 @@ var file_agentmesh_v1_report_proto_depIdxs = []int32{
 	11, // 14: agentmesh.v1.GetCostResponse.review_outcomes:type_name -> agentmesh.v1.ReviewOutcomeSummary
 	9,  // 15: agentmesh.v1.GetCostResponse.tasks:type_name -> agentmesh.v1.TaskCostSummary
 	10, // 16: agentmesh.v1.GetCostResponse.wakes:type_name -> agentmesh.v1.WakeCostSummary
-	32, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
-	32, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
-	32, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
+	38, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
+	38, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
+	38, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
 	12, // 20: agentmesh.v1.DeletedRunCost.clis:type_name -> agentmesh.v1.CliCost
 	17, // 21: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
-	33, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	20, // 23: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
-	32, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	38, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
 	21, // 25: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
 	24, // 26: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
 	24, // 27: agentmesh.v1.RouteModelResponse.chain:type_name -> agentmesh.v1.ChainModel
 	0,  // 28: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
 	29, // 29: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
 	29, // 30: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	33, // 31: agentmesh.v1.RatingCell.incidents:type_name -> agentmesh.v1.RatingIncident
+	38, // 32: agentmesh.v1.RatingIncident.at:type_name -> google.protobuf.Timestamp
+	32, // 33: agentmesh.v1.GetRatingsResponse.cells:type_name -> agentmesh.v1.RatingCell
+	39, // 34: agentmesh.v1.ShareRatingsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_report_proto_init() }
@@ -3546,7 +4202,7 @@ func file_agentmesh_v1_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_report_proto_rawDesc), len(file_agentmesh_v1_report_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   31,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -128,6 +128,15 @@ Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort
   - **Second pass.** Another family adds +5–14 pp as a verified second pass atop a fresh same-family pass (Song 2026, GitHub); a third family adds about +1 pp.
 - **Opus review effort.** `high` (catalog cell), not `xhigh` by default (serial 21).
 
+## Checking ratings (shipped)
+
+Since cost decides among fitting models, a rating that is wrong sends work to the wrong model. `mesh ratings` (`daemon/internal/daemon/ratings.go`) shows, per CLI, model, job and level over 30 days, how each model's work went here: its PRs' review results (agreed blocking findings per PR, fix rounds) credited to the model the worker ran when the round started, its own reviews' agreed share, and incidents (a lead or the user moved it to a higher-rated model, `failed`, a PR closed unmerged, an overruled decline). Each cell is compared with the same job and level's other models (median, shrunk toward by size), and gets an advisory call: `look`, `worse than peers`, `better than peers`, `too few` (under 10 PRs or reviews) or `keep`.
+
+- **What it can't see.** A model rated too low gets no work, so it never shows; reviewer recall (bugs missed) is not measured; most verdicts are the PR author's own; levels stand in for task difficulty only roughly. A disputed rating is settled by a **paired calibration** (the same merged tasks on both models, judged blind with `judge_rubric`), run only on the user's go (ORCHESTRATE.md, "Ratings").
+- **Who acts.** The lead (weekly, or when work looks off): a host `models.pins` cell with evidence `mesh` at once, a `mesh decision`, an info line to the user. For everyone, the maintainers' host folds pins into the feed with `mesh defaults propose`; a feed cell with evidence `mesh` needs a `min_version` that knows the tag.
+- **Shared evidence (opt-in).** One host sees too little for most cells. With `ratings.share` on (off by default; the setup agent asks), `mesh ratings share --send` posts the counts per signed-catalog model, CLI, job and level, and nothing else, as a comment on agent-mesh's evidence issue under the user's `gh` login, at most every 6 days; without `--send` it shows the exact text.
+- **No automatic re-rating.** Samples are thin and confounded (routing picks who gets which job), so the calls are advice; a bandit or trial engine was considered and rejected (the compaction trials were retired in 9 days, and none of the peer orchestrators grades models from outcomes).
+
 ## Modes (shipped)
 
 One mode per run, project and host: `economy`, `balanced` (the default) or `quality` (the old `standard`/`budget` names still read as `balanced`/`economy`). The mode shapes default picks (band and effort) and review depth; it is shown to the lead in its brief. Budget/economy never changes a lead's effort.

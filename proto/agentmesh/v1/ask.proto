@@ -157,6 +157,23 @@ message Ask {
   // The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
   // replacement answers the same way.
   string asker_role = 30;
+  // A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+  // worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+  // known: those read the author agent's current fields.
+  AskAuthor author = 31;
+}
+
+// AskAuthor is the worker that wrote a reviewed PR, as it ran when the review started.
+message AskAuthor {
+  string agent_id = 1;
+  // The CLI, the model and effort it ran on.
+  string kind = 2;
+  string model = 3;
+  string effort = 4;
+  // The catalog kind of work its job is rated on (`build`, `build_ui`, `plan`, …) and the level it was picked at
+  // (`light`, `mid` or `strong`; empty for a named model).
+  string job = 5;
+  string level = 6;
 }
 
 message AskRequest {

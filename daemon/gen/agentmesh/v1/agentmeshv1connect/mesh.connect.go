@@ -473,6 +473,11 @@ const (
 	MeshServiceDropLeaseProcedure = "/agentmesh.v1.MeshService/DropLease"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
+	// MeshServiceGetRatingsProcedure is the fully-qualified name of the MeshService's GetRatings RPC.
+	MeshServiceGetRatingsProcedure = "/agentmesh.v1.MeshService/GetRatings"
+	// MeshServiceShareRatingsProcedure is the fully-qualified name of the MeshService's ShareRatings
+	// RPC.
+	MeshServiceShareRatingsProcedure = "/agentmesh.v1.MeshService/ShareRatings"
 	// MeshServiceCheckModelsProcedure is the fully-qualified name of the MeshService's CheckModels RPC.
 	MeshServiceCheckModelsProcedure = "/agentmesh.v1.MeshService/CheckModels"
 	// MeshServiceResolveModelProcedure is the fully-qualified name of the MeshService's ResolveModel
@@ -1034,6 +1039,14 @@ type MeshServiceClient interface {
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
+	// How the catalog's models did on this host per job and level, beside their level peers, with the incidents to read:
+	// evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
+	// cell and `mesh defaults propose`.
+	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
+	// Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
+	// under the user's `gh` login. Opt-in (`ratings.share`, off by default; DO_NOT_TRACK turns it off); without `send` it
+	// shows the exact text and posts nothing.
+	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
@@ -2135,6 +2148,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetCost")),
 			connect.WithClientOptions(opts...),
 		),
+		getRatings: connect.NewClient[v1.GetRatingsRequest, v1.GetRatingsResponse](
+			httpClient,
+			baseURL+MeshServiceGetRatingsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetRatings")),
+			connect.WithClientOptions(opts...),
+		),
+		shareRatings: connect.NewClient[v1.ShareRatingsRequest, v1.ShareRatingsResponse](
+			httpClient,
+			baseURL+MeshServiceShareRatingsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ShareRatings")),
+			connect.WithClientOptions(opts...),
+		),
 		checkModels: connect.NewClient[v1.CheckModelsRequest, v1.CheckModelsResponse](
 			httpClient,
 			baseURL+MeshServiceCheckModelsProcedure,
@@ -2437,6 +2462,8 @@ type meshServiceClient struct {
 	leaseHeld              *connect.Client[v1.LeaseHeldRequest, v1.LeaseHeldResponse]
 	dropLease              *connect.Client[v1.DropLeaseRequest, v1.DropLeaseResponse]
 	getCost                *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
+	getRatings             *connect.Client[v1.GetRatingsRequest, v1.GetRatingsResponse]
+	shareRatings           *connect.Client[v1.ShareRatingsRequest, v1.ShareRatingsResponse]
 	checkModels            *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel           *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
 	routeModel             *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
@@ -3315,6 +3342,16 @@ func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1
 	return c.getCost.CallUnary(ctx, req)
 }
 
+// GetRatings calls agentmesh.v1.MeshService.GetRatings.
+func (c *meshServiceClient) GetRatings(ctx context.Context, req *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error) {
+	return c.getRatings.CallUnary(ctx, req)
+}
+
+// ShareRatings calls agentmesh.v1.MeshService.ShareRatings.
+func (c *meshServiceClient) ShareRatings(ctx context.Context, req *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error) {
+	return c.shareRatings.CallUnary(ctx, req)
+}
+
 // CheckModels calls agentmesh.v1.MeshService.CheckModels.
 func (c *meshServiceClient) CheckModels(ctx context.Context, req *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error) {
 	return c.checkModels.CallUnary(ctx, req)
@@ -3924,6 +3961,14 @@ type MeshServiceHandler interface {
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
+	// How the catalog's models did on this host per job and level, beside their level peers, with the incidents to read:
+	// evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
+	// cell and `mesh defaults propose`.
+	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
+	// Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
+	// under the user's `gh` login. Opt-in (`ratings.share`, off by default; DO_NOT_TRACK turns it off); without `send` it
+	// shows the exact text and posts nothing.
+	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
@@ -5021,6 +5066,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetCost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceGetRatingsHandler := connect.NewUnaryHandler(
+		MeshServiceGetRatingsProcedure,
+		svc.GetRatings,
+		connect.WithSchema(meshServiceMethods.ByName("GetRatings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceShareRatingsHandler := connect.NewUnaryHandler(
+		MeshServiceShareRatingsProcedure,
+		svc.ShareRatings,
+		connect.WithSchema(meshServiceMethods.ByName("ShareRatings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCheckModelsHandler := connect.NewUnaryHandler(
 		MeshServiceCheckModelsProcedure,
 		svc.CheckModels,
@@ -5491,6 +5548,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceDropLeaseHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
+		case MeshServiceGetRatingsProcedure:
+			meshServiceGetRatingsHandler.ServeHTTP(w, r)
+		case MeshServiceShareRatingsProcedure:
+			meshServiceShareRatingsHandler.ServeHTTP(w, r)
 		case MeshServiceCheckModelsProcedure:
 			meshServiceCheckModelsHandler.ServeHTTP(w, r)
 		case MeshServiceResolveModelProcedure:
@@ -6224,6 +6285,14 @@ func (UnimplementedMeshServiceHandler) DropLease(context.Context, *connect.Reque
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetCost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetRatings is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ShareRatings is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error) {

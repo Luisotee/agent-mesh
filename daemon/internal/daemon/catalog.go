@@ -107,20 +107,7 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			m.Fit = map[string]settings.CatalogCell{}
 		}
 		for kind, cell := range pin.Fit {
-			cur := m.Fit[kind]
-			if cell.Rating != "" {
-				cur.Rating = cell.Rating
-			}
-			if cell.Effort.Has() {
-				cur.Effort = cell.Effort
-			}
-			if cell.Raise != "" {
-				cur.Raise = cell.Raise
-			}
-			if cell.Evidence != "" {
-				cur.Evidence = cell.Evidence
-			}
-			m.Fit[kind] = cur
+			m.Fit[kind] = mergeFitCell(m.Fit[kind], cell)
 		}
 		if m.Routes == nil && len(pin.Routes) > 0 {
 			m.Routes = map[string]settings.CatalogRoute{}
@@ -751,4 +738,21 @@ func listContains(l []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// mergeFitCell lays a pinned fit cell over the catalog's: each field the pin sets wins.
+func mergeFitCell(cur, pin settings.CatalogCell) settings.CatalogCell {
+	if pin.Rating != "" {
+		cur.Rating = pin.Rating
+	}
+	if pin.Effort.Has() {
+		cur.Effort = pin.Effort
+	}
+	if pin.Raise != "" {
+		cur.Raise = pin.Raise
+	}
+	if pin.Evidence != "" {
+		cur.Evidence = pin.Evidence
+	}
+	return cur
 }

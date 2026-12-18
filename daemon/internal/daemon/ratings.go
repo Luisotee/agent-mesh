@@ -1,0 +1,504 @@
+package daemon
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// Ratings (`mesh ratings`): whether a model the catalog rates is rated too high or too low for the jobs it gets, from
+// what the mesh already records, never from a test call. Each cell is one model of one CLI at one job and level:
+//
+//   - as an author, the review rounds of its PRs (findings agreed or useful, the agreed blocking ones, fix rounds),
+//     credited to the model the worker ran when the round started (`Ask.author`);
+//   - as a reviewer, the verdicts on its findings (the share agreed or useful);
+//   - incidents: a lead or the user moved the agent to a model rated higher for its job, the agent reported `failed`,
+//     its PR was closed unmerged, or a lead or the user overruled the author's decline of a blocking finding.
+//
+// A cell is compared with the same job and level's other models on this host (their median, the cell's own value
+// shrunk toward it by its size, as speed.go does for busy time), because jobs differ in difficulty and the level
+// stands in for it. Routing only sends a model the jobs it is rated for, so a model rated too low never shows here:
+// that needs a paired calibration (ORCHESTRATE.md, "Ratings"). The calls are advice for the lead; nothing here
+// changes a rating.
+const (
+	ratingsDefaultWindow = 30 * 24 * time.Hour
+	ratingsMinN          = 10   // PRs or reviews a cell needs before it is compared with its peers
+	ratingsMinPeer       = 5    // what a peer needs to count toward the median
+	ratingsShrink        = 5    // weight, in PRs or reviews, of the peers' median a cell is pulled toward
+	ratingsBlockRatio    = 1.5  // blocking per PR this many times the peers' (and ratingsBlockMargin apart) is a call
+	ratingsBlockMargin   = 0.5  // in agreed blocking findings per PR
+	ratingsShareMargin   = 0.15 // in the share of a reviewer's findings agreed
+	ratingsLookMin       = 2    // incidents that make a cell worth reading, when they are at least ratingsLookShare
+	ratingsLookShare     = 0.2  // of its PRs (counted as at least ratingsMinN)
+)
+
+const (
+	ratingKeep   = "keep"
+	ratingFew    = "too few"
+	ratingLook   = "look"
+	ratingWorse  = "worse than peers"
+	ratingBetter = "better than peers"
+)
+
+// askAuthorSnap is the author of the PR a review ask is about, as it runs now: the caller when it is a worker,
+// else the worker of the caller's run that owns the PR. nil when none is known.
+func (d *Daemon) askAuthorSnap(ctx context.Context, actor *v1.Actor, prURL string) *v1.AskAuthor {
+	r := d.store.Read(ctx)
+	var a *v1.Agent
+	if c, err := r.GetAgent(actor.GetId()); err == nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		a = c
+	} else if prURL != "" {
+		if runAgents, lerr := r.ListAgents(actor.GetRunId()); lerr == nil {
+			a = prOwners(r, runAgents)[store.PRKey(prURL)]
+		}
+	}
+	if a == nil {
+		return nil
+	}
+	return &v1.AskAuthor{AgentId: a.Id, Kind: a.Kind, Model: agentModel(a), Effort: a.Effort,
+		Job: string(agentCatKind(a)), Level: agentLevel(a)}
+}
+
+// authorAsRan is the author agent with the CLI, model, effort and level its round's ask recorded, so a worker
+// switched to another model after the round does not carry the round to the new model. The agent itself when the
+// ask recorded none.
+func authorAsRan(a *v1.Agent, snap *v1.AskAuthor) *v1.Agent {
+	if a == nil || snap == nil || snap.AgentId != a.Id {
+		return a
+	}
+	cp := &v1.Agent{Id: a.Id, RunId: a.RunId, Name: a.Name, Role: a.Role, Job: a.Job, Kind: snap.Kind,
+		Model: snap.Model, Effort: snap.Effort, Tier: snap.Level, ExecTier: snap.Level, Profile: a.Profile, ExecProfile: a.ExecProfile}
+	return cp
+}
+
+// agentModel is the model an agent runs: its own, else the one its CLI reports for "the CLI's default".
+func agentModel(a *v1.Agent) string {
+	if a.Model != "" {
+		return a.Model
+	}
+	return a.ObservedModel
+}
+
+// agentLevel is the level an agent's work was picked at: its execution tier, else its tier.
+func agentLevel(a *v1.Agent) string {
+	if a.ExecTier != "" {
+		return a.ExecTier
+	}
+	return a.Tier
+}
+
+// catalogKeyOf is the catalog's key for the model a CLI runs ("" when no route of the catalog is that model).
+func catalogKeyOf(cat map[string]settings.CatalogModel, cli, model string) string {
+	if model == "" {
+		return ""
+	}
+	keys := make([]string, 0, len(cat))
+	for k := range cat {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys) // one answer when two keys share a route id
+	for _, k := range keys {
+		if rt, ok := cat[k].Routes[cli]; ok && rt.ID == model {
+			return k
+		}
+	}
+	return ""
+}
+
+type ratingKey struct{ cli, model, job, level string }
+
+type ratingAcc struct {
+	cell *v1.RatingCell
+	prs  map[string]bool
+}
+
+type ratingWalk struct {
+	cat   map[string]settings.CatalogModel
+	cells map[ratingKey]*ratingAcc
+}
+
+func (w *ratingWalk) acc(k ratingKey) *ratingAcc {
+	if a := w.cells[k]; a != nil {
+		return a
+	}
+	c := &v1.RatingCell{Cli: k.cli, Model: k.model, Job: k.job, Level: k.level, CatalogModel: catalogKeyOf(w.cat, k.cli, k.model)}
+	if lvl, rated, _ := ratingIn(w.cat, k.cli, k.model, routing.Kind(k.job)); rated {
+		c.Rating = lvl.String()
+	}
+	a := &ratingAcc{cell: c, prs: map[string]bool{}}
+	w.cells[k] = a
+	return a
+}
+
+func agentRatingKey(a *v1.Agent, model string) ratingKey {
+	return ratingKey{cli: a.Kind, model: model, job: string(agentCatKind(a)), level: agentLevel(a)}
+}
+
+func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident) {
+	c := w.acc(k).cell
+	switch inc.What {
+	case "up-switch":
+		c.UpSwitches++
+	case "failed":
+		c.Failed++
+	case "closed unmerged":
+		c.ClosedUnmerged++
+	case "overruled":
+		c.Overruled++
+	}
+	c.Incidents = append(c.Incidents, inc)
+}
+
+// ratingCells walks the host's asks, events and PRs in [since, until) into cells.
+func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.RatingCell, error) {
+	agents, err := r.AllAgents()
+	if err != nil {
+		return nil, err
+	}
+	asks, err := r.RunAsks("")
+	if err != nil {
+		return nil, err
+	}
+	events, err := r.ListEvents("")
+	if err != nil {
+		return nil, err
+	}
+	w := &ratingWalk{cat: d.catalog(r), cells: map[ratingKey]*ratingAcc{}}
+	byID := make(map[string]*v1.Agent, len(agents))
+	runAgents := map[string][]*v1.Agent{}
+	for _, a := range agents {
+		byID[a.Id] = a
+		runAgents[a.RunId] = append(runAgents[a.RunId], a)
+	}
+	ownersByRun := map[string]map[string]*v1.Agent{}
+	owners := func(runID string) func() map[string]*v1.Agent {
+		return func() map[string]*v1.Agent {
+			if o, ok := ownersByRun[runID]; ok {
+				return o
+			}
+			o := prOwners(r, runAgents[runID])
+			ownersByRun[runID] = o
+			return o
+		}
+	}
+	in := func(t time.Time) bool { return withinWindow(t, since, until) }
+
+	for _, ask := range asks {
+		if ask.Kind != v1.AskKind_ASK_KIND_REVIEW || ask.CreatedAt == nil || !in(ask.CreatedAt.AsTime()) {
+			continue
+		}
+		// As a reviewer: every verdict, the security pass's too (it is review work).
+		for _, v := range ask.Verdicts {
+			if v.Kind == "" {
+				continue
+			}
+			c := w.acc(ratingKey{cli: v.Kind, model: v.Model, job: string(routing.Review), level: v.Tier}).cell
+			c.Reviews++
+			c.ReviewFindings += int64(v.Agree + v.Other + v.Disagree)
+			c.ReviewAgreed += int64(v.Agree + v.Other)
+		}
+		pk := reviewPRKey(ask.Repo, ask.Pr, ask.PrNumber)
+		if ask.Security || pk == "" {
+			continue
+		}
+		author := askAuthor(byID, owners(ask.RunId), ask)
+		if author == nil && ask.Author != nil {
+			author = byID[ask.Author.AgentId]
+		}
+		if author == nil || author.Kind == "" {
+			continue
+		}
+		key := agentRatingKey(author, agentModel(author))
+		if s := ask.Author; s != nil && s.AgentId == author.Id && s.Kind != "" {
+			key = ratingKey{cli: s.Kind, model: s.Model, job: s.Job, level: s.Level}
+		}
+		acc := w.acc(key)
+		c := acc.cell
+		acc.prs[pk] = true
+		if ask.RelayStep == 0 {
+			c.Rounds++
+		}
+		fixed := false
+		for _, v := range ask.Verdicts {
+			c.Findings += int64(v.Agree + v.Other + v.Disagree)
+			c.Agreed += int64(v.Agree + v.Other)
+			c.Blocking += int64(v.Blocking)
+			if v.Agree+v.Other > 0 {
+				fixed = true
+			}
+			if v.Judge != judgeAuthor && v.AuthorDeclinedBlocking > v.DeclinedBlocking {
+				at := ask.CreatedAt.AsTime()
+				if v.At != nil {
+					at = v.At.AsTime()
+				}
+				w.incident(acc.key(), &v1.RatingIncident{At: timestamppb.New(at), What: "overruled", RunId: ask.RunId,
+					Agent: author.Name, Pr: ask.Pr, Detail: fmt.Sprintf("%d declined blocking finding(s) overruled by the %s",
+						v.AuthorDeclinedBlocking-v.DeclinedBlocking, v.Judge)})
+			}
+		}
+		if ask.RelayStep == 0 && fixed {
+			c.FixRounds++
+		}
+	}
+
+	// Incidents from the event log, in order, following each agent's model through its switches.
+	cur := map[string]string{}
+	for _, ev := range events {
+		switch p := ev.Payload.(type) {
+		case *v1.Event_AgentSpawned:
+			if a := p.AgentSpawned.GetAgent(); a != nil {
+				cur[a.Id] = agentModel(a)
+			}
+		case *v1.Event_AgentReopenRequested:
+			ro := p.AgentReopenRequested.GetReopen()
+			a := byID[ev.AgentId]
+			if ro == nil || a == nil || ro.Model == "" {
+				continue
+			}
+			old, had := cur[a.Id]
+			if !had {
+				old = agentModel(a)
+			}
+			cur[a.Id] = ro.Model
+			if ro.Why != "moved" || old == "" || old == ro.Model || ev.Time == nil || !in(ev.Time.AsTime()) || !isWorker(a) {
+				continue
+			}
+			by := ro.GetRequestedBy().GetClass()
+			if by != v1.ActorClass_ACTOR_CLASS_ROOT && by != v1.ActorClass_ACTOR_CLASS_DEVICE {
+				continue
+			}
+			job := agentCatKind(a)
+			oldLvl, oldRated, _ := ratingIn(w.cat, a.Kind, old, job)
+			newLvl, newRated, _ := ratingIn(w.cat, a.Kind, ro.Model, job)
+			if !oldRated || !newRated || newLvl <= oldLvl {
+				continue // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
+			}
+			w.incident(agentRatingKey(a, old), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
+				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)})
+		case *v1.Event_MessageSent:
+			m := p.MessageSent.GetMessage()
+			if m.GetType() != v1.MessageType_MESSAGE_TYPE_FAILED || ev.Time == nil || !in(ev.Time.AsTime()) {
+				continue
+			}
+			a := byID[m.GetFrom().GetId()]
+			if a == nil || !isWorker(a) {
+				continue
+			}
+			model, ok := cur[a.Id]
+			if !ok {
+				model = agentModel(a)
+			}
+			w.incident(agentRatingKey(a, model), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
+				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)})
+		}
+	}
+
+	for _, a := range agents {
+		if !isWorker(a) {
+			continue
+		}
+		prs, perr := r.AgentPRs(a.Id)
+		if perr != nil {
+			continue
+		}
+		for _, p := range prs {
+			if p.State != "closed" || p.CheckedAt == nil || !in(p.CheckedAt.AsTime()) {
+				continue
+			}
+			w.incident(agentRatingKey(a, agentModel(a)), &v1.RatingIncident{At: p.CheckedAt, What: "closed unmerged",
+				RunId: a.RunId, Agent: a.Name, Pr: p.Url})
+		}
+	}
+
+	out := make([]*v1.RatingCell, 0, len(w.cells))
+	for _, a := range w.cells {
+		a.cell.Prs = int64(len(a.prs))
+		out = append(out, a.cell)
+	}
+	rateCells(out)
+	return out, nil
+}
+
+func (a *ratingAcc) key() ratingKey {
+	return ratingKey{cli: a.cell.Cli, model: a.cell.Model, job: a.cell.Job, level: a.cell.Level}
+}
+
+// isWorker is a change worker of the host's own (a peer's asker, a reviewer or a remote mirror is not one).
+func isWorker(a *v1.Agent) bool {
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Peer && a.HostId == "" && !a.Bridge
+}
+
+// ratingMeasure is what a cell is compared by, and over how many: a review cell by the share of its findings agreed
+// (higher is better), any other by agreed blocking findings per PR (lower is better). ok is false with nothing to
+// measure.
+func ratingMeasure(c *v1.RatingCell) (value float64, n int64, higherBetter, ok bool) {
+	if c.Job == string(routing.Review) {
+		if c.ReviewFindings == 0 {
+			return 0, c.Reviews, true, false
+		}
+		return float64(c.ReviewAgreed) / float64(c.ReviewFindings), c.Reviews, true, true
+	}
+	if c.Prs == 0 {
+		return 0, 0, false, false
+	}
+	return float64(c.Blocking) / float64(c.Prs), c.Prs, false, true
+}
+
+// rateCells sets each cell's value, peer median and call.
+func rateCells(cells []*v1.RatingCell) {
+	type group struct{ job, level string }
+	peers := map[group][]*v1.RatingCell{}
+	for _, c := range cells {
+		g := group{c.Job, c.Level}
+		peers[g] = append(peers[g], c)
+	}
+	for _, c := range cells {
+		value, n, higher, ok := ratingMeasure(c)
+		var others []float64
+		for _, p := range peers[group{c.Job, c.Level}] {
+			if p == c {
+				continue
+			}
+			if pv, pn, _, pok := ratingMeasure(p); pok && pn >= ratingsMinPeer {
+				others = append(others, pv)
+			}
+		}
+		if len(others) > 0 {
+			c.Peer, c.HasPeer = median(others), true
+		}
+		if ok {
+			c.Value = value
+			if c.HasPeer {
+				c.Value = (float64(n)*value + ratingsShrink*c.Peer) / (float64(n) + ratingsShrink)
+			}
+		}
+		incidents := c.UpSwitches + c.Failed + c.ClosedUnmerged + c.Overruled
+		base := n
+		if base < ratingsMinN {
+			base = ratingsMinN
+		}
+		switch {
+		case incidents >= ratingsLookMin && float64(incidents) >= ratingsLookShare*float64(base):
+			c.Call = ratingLook
+		case !ok || n < ratingsMinN:
+			c.Call = ratingFew
+		case !c.HasPeer:
+			c.Call = ratingKeep
+		case higher && c.Value <= c.Peer-ratingsShareMargin:
+			c.Call = ratingWorse
+		case higher && c.Value >= c.Peer+ratingsShareMargin:
+			c.Call = ratingBetter
+		case !higher && c.Value >= c.Peer*ratingsBlockRatio && c.Value-c.Peer >= ratingsBlockMargin:
+			c.Call = ratingWorse
+		case !higher && c.Peer >= c.Value*ratingsBlockRatio && c.Peer-c.Value >= ratingsBlockMargin:
+			c.Call = ratingBetter
+		default:
+			c.Call = ratingKeep
+		}
+		sort.Slice(c.Incidents, func(i, j int) bool { return c.Incidents[i].At.AsTime().Before(c.Incidents[j].At.AsTime()) })
+	}
+	sort.Slice(cells, func(i, j int) bool {
+		a, b := cells[i], cells[j]
+		if a.Job != b.Job {
+			return a.Job < b.Job
+		}
+		if a.Level != b.Level {
+			return a.Level < b.Level
+		}
+		_, an, _, _ := ratingMeasure(a)
+		_, bn, _, _ := ratingMeasure(b)
+		if an != bn {
+			return an > bn
+		}
+		if a.Cli != b.Cli {
+			return a.Cli < b.Cli
+		}
+		return a.Model < b.Model
+	})
+}
+
+func median(v []float64) float64 {
+	s := append([]float64(nil), v...)
+	sort.Float64s(s)
+	if len(s)%2 == 1 {
+		return s[len(s)/2]
+	}
+	return (s[len(s)/2-1] + s[len(s)/2]) / 2
+}
+
+// ratingsWindow parses a request's window: since defaults to 30 days back, until to now.
+func (d *Daemon) ratingsWindow(sinceText, untilText string) (since, until time.Time, err error) {
+	now := d.nowTime()
+	since, until = now.Add(-ratingsDefaultWindow), now
+	if strings.TrimSpace(sinceText) != "" {
+		if since, err = ParseSince(sinceText, now); err != nil {
+			return
+		}
+	}
+	if strings.TrimSpace(untilText) != "" {
+		if until, err = ParseSince(untilText, now); err != nil {
+			return
+		}
+	}
+	if !since.Before(until) {
+		err = invalid("--since %s is not before --until %s", sinceText, untilText)
+	}
+	return
+}
+
+// ratingsCaller refuses a guest run's bridge root (and the agents of a barred guest run): the report reads every run
+// of the host.
+func (d *Daemon) ratingsCaller(ctx context.Context, r store.Reader) error {
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		ag, err := r.GetAgent(a.Id)
+		if err != nil || d.guestBarred(r, ag) {
+			return denied("a guest run's agents may not read the host's ratings")
+		}
+	}
+	return nil
+}
+
+// GetRatings reports how each rated model did on this host, per job and level, beside its peers.
+func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error) {
+	r := d.store.Read(ctx)
+	if err := d.ratingsCaller(ctx, r); err != nil {
+		return nil, err
+	}
+	since, until, err := d.ratingsWindow(req.Msg.Since, req.Msg.Until)
+	if err != nil {
+		return nil, err
+	}
+	cells, err := d.ratingCells(r, since, until)
+	if err != nil {
+		return nil, err
+	}
+	resp := &v1.GetRatingsResponse{Scope: fmt.Sprintf("this host, %s to %s", since.Local().Format("2006-01-02 15:04"), until.Local().Format("2006-01-02 15:04"))}
+	hidden := 0
+	for _, c := range cells {
+		if req.Msg.All || (c.Call != ratingKeep && c.Call != ratingFew) || (c.Call == ratingFew && len(c.Incidents) > 0) {
+			resp.Cells = append(resp.Cells, c)
+		} else {
+			hidden++
+		}
+	}
+	if hidden > 0 {
+		resp.Notes = append(resp.Notes, fmt.Sprintf("%d cells with nothing to act on are hidden (--all shows them)", hidden))
+	}
+	resp.Notes = append(resp.Notes,
+		fmt.Sprintf("compared with the same job and level's other models (median of those with %d or more); a call needs %d PRs or reviews; values are shrunk toward the median by %d", ratingsMinPeer, ratingsMinN, ratingsShrink),
+		"author cells: agreed blocking findings per PR (lower is better); review cells: share of findings agreed (higher is better); most verdicts are the PR author's own, so agreement leans generous",
+		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
+		"reviewer recall (bugs a review missed) is not measured")
+	return connect.NewResponse(resp), nil
+}

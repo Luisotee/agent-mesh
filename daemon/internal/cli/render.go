@@ -67,6 +67,8 @@ var renderers = map[string]struct {
 	"knowledge-scan":   {func() proto.Message { return &v1.ScanKnowledgeFileResponse{} }, renderKnowledgeScan},
 	"bug-search":       {func() proto.Message { return &v1.SearchBugsResponse{} }, renderBugSearch},
 	"bug-report":       {func() proto.Message { return &v1.ReportBugResponse{} }, renderBugReport},
+	"ratings":          {func() proto.Message { return &v1.GetRatingsResponse{} }, renderRatings},
+	"ratings-share":    {func() proto.Message { return &v1.ShareRatingsResponse{} }, renderRatingsShare},
 	"feature-search":   {func() proto.Message { return &v1.SearchFeaturesResponse{} }, renderFeatureSearch},
 	"feature-request":  {func() proto.Message { return &v1.RequestFeatureResponse{} }, renderFeatureReport},
 }
@@ -1714,4 +1716,76 @@ func renderHousekeeping(m proto.Message, w io.Writer) {
 		fmt.Fprintf(w, "%7s  %s\n", humanBytes(n), rule)
 	}
 	renderItems(h.Items, w)
+}
+
+// renderRatings prints each cell's line (author or reviewer measure beside its peers, and its call), its incidents
+// under it, then the notes.
+func renderRatings(m proto.Message, w io.Writer) {
+	r := m.(*v1.GetRatingsResponse)
+	fmt.Fprintln(w, "Ratings: "+r.Scope)
+	if len(r.Cells) == 0 {
+		fmt.Fprintln(w, "  nothing to act on")
+	}
+	for _, c := range r.Cells {
+		name := c.Cli + ":" + c.Model
+		if c.CatalogModel != "" {
+			name += " (" + c.CatalogModel + ")"
+		}
+		rating := c.Rating
+		if rating == "" {
+			rating = "unrated"
+		}
+		var measure string
+		if c.Job == "review" {
+			measure = fmt.Sprintf("%d reviews, %d of %d findings agreed", c.Reviews, c.ReviewAgreed, c.ReviewFindings)
+			if c.ReviewFindings > 0 {
+				measure += fmt.Sprintf(", %.0f%%", c.Value*100)
+				if c.HasPeer {
+					measure += fmt.Sprintf(" vs peers %.0f%%", c.Peer*100)
+				}
+			}
+		} else {
+			measure = fmt.Sprintf("%d PRs, %d rounds (%d with fixes), %d blocking", c.Prs, c.Rounds, c.FixRounds, c.Blocking)
+			if c.Prs > 0 {
+				measure += fmt.Sprintf(", %.2f per PR", c.Value)
+				if c.HasPeer {
+					measure += fmt.Sprintf(" vs peers %.2f", c.Peer)
+				}
+			}
+		}
+		level := c.Level
+		if level == "" {
+			level = "named" // a model named for the task, or an agent from before levels were kept
+		}
+		fmt.Fprintf(w, "%s %s  %s  rated %s  %s  [%s]\n", c.Job, level, name, rating, measure, c.Call)
+		for _, inc := range c.Incidents {
+			line := "    " + inc.At.AsTime().Local().Format("2006-01-02 15:04") + "  " + inc.What + "  " + inc.Agent
+			if inc.Pr != "" {
+				line += "  " + inc.Pr
+			}
+			if inc.Detail != "" {
+				line += "  " + inc.Detail
+			}
+			fmt.Fprintln(w, line)
+		}
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintln(w, "note: "+n)
+	}
+}
+
+// renderRatingsShare prints what a share did, and the text it posted or would post.
+func renderRatingsShare(m proto.Message, w io.Writer) {
+	r := m.(*v1.ShareRatingsResponse)
+	head := r.Action
+	if r.Url != "" {
+		head += "  " + r.Url
+	}
+	if r.Reason != "" {
+		head += "  (" + r.Reason + ")"
+	}
+	fmt.Fprintln(w, head)
+	if r.Text != "" {
+		fmt.Fprintln(w, "\n"+r.Text)
+	}
 }
