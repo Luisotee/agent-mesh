@@ -1,11 +1,15 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
-import dev.agentmesh.gen.agentmesh.v1.Setting
+import dev.agentmesh.gen.agentmesh.v1.CliModels
+import dev.agentmesh.gen.agentmesh.v1.ModelChoice
+import dev.agentmesh.gen.agentmesh.v1.ModelMove
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
+
+/** An effort in words ("Extra high"), as the desktop's `effortLabel` writes it. */
+fun effortLabel(effort: String): String = if (effort == "xhigh") "Extra high" else effort.replaceFirstChar { it.uppercase() }
 
 /** "claude · sonnet · high": the CLI, model and effort an agent runs on, as far as the host says. */
 fun runsOn(a: Agent): String = listOf(a.kind, a.model, a.effort).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -20,22 +24,6 @@ fun pendingText(a: Agent): String {
     val to = listOf(model, effort).filter { it.isNotEmpty() }.joinToString(" at ")
     val why = if (r.why.isNotEmpty()) " (${r.why})" else ""
     return if (to.isNotEmpty()) "Switching to $to$why…" else "Reopening$why…"
-}
-
-/**
- * The family [model] runs on, among [families]: the longest one it contains, so `opencode/gpt-5-codex` is not also
- * `opencode/gpt-5` (the desktop's rule, `desktop/src/components/model-picker.tsx`).
- */
-fun currentFamily(families: List<String>, model: String): String =
-    families.filter { model.contains(it, ignoreCase = true) }.maxByOrNull { it.length }.orEmpty()
-
-/** The families the host lists for a CLI kind, from a `CheckModels` answer. */
-fun familiesOf(r: CheckModelsResponse, kind: String): List<String> = r.kindsList.firstOrNull { it.kind == kind }?.listedList?.map { it.family }.orEmpty()
-
-/** What a new lead on a CLI runs on when none is named, from a `CheckModels` answer (empty for the CLI's own). */
-fun leadDefault(r: CheckModelsResponse?, kind: String): Pair<String, String> {
-    val found = r?.kindsList?.firstOrNull { it.kind == kind }
-    return (found?.defaultModel.orEmpty()) to (found?.defaultEffort.orEmpty())
 }
 
 private val FALLBACK_TIERS = listOf("light", "mid", "strong", "top")
@@ -84,35 +72,39 @@ fun modelLine(a: Agent): String {
     return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
-/**
- * The models to offer an agent of a CLI: the ones its tiers try (`tiers.<cli>.<tier>.model`, a list of ids, which is how
- * Claude's opus, sonnet, haiku and fable are known: its CLI lists none) and the host's own list (`CheckModels`), once each.
- */
-fun modelChoices(settings: Map<String, Setting>, kind: String, families: List<String>): List<String> {
-    val out = ArrayList<String>()
-    fun add(m: String) { if (m.isNotEmpty() && out.none { it.equals(m, ignoreCase = true) }) out.add(m) }
-    val key = Regex("^tiers\\.([^.]+)\\.[^.]+\\.model$")
-    for ((k, s) in settings) {
-        if (key.find(k)?.groupValues?.get(1) != kind || !s.hasValue()) continue
-        val v = s.value
-        if (v.hasListValue()) v.listValue.valuesList.forEach { if (it.hasStringValue()) add(it.stringValue) }
-        else if (v.hasStringValue()) add(v.stringValue)
-    }
-    families.forEach(::add)
-    return out
-}
-
-/** The providers of [models], the agent's own first, in the order each first appears. */
 /** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */
 fun currentModel(model: String, models: List<String>): String? {
     val m = model.lowercase()
     return models.filter { m.isNotEmpty() && m.contains(it.lowercase()) }.maxByOrNull { it.length }
 }
 
-fun providersOf(kind: String, model: String, models: List<String>): List<Vendor> {
-    val own = if (model.isNotEmpty()) vendorOfModel(model) else vendorOfKind(kind)
-    val out = ArrayList<Vendor>()
-    if (own != Vendor.Other) out.add(own)
-    for (m in models) { val v = vendorOfModel(m); if (v != Vendor.Other && v !in out) out.add(v) }
-    return out.ifEmpty { listOf(vendorOfKind(kind)) }
+/** A model's name in the model changer: its label, and Copilot's `auto` as a word. */
+fun choiceLabel(id: String): String = if (id == "auto") "Auto" else modelLabel(id)
+
+/** "Opus 5.5 · High": what a pick naming no model runs on (`ListModelChoices`), or "Automatic" when the host can't say. */
+fun defaultLine(c: CliModels?): String {
+    val d = c?.default
+    if (d == null || d.model.isEmpty()) return if (d != null && d.effort.isNotEmpty()) "Automatic · ${effortLabel(d.effort)}" else "Automatic"
+    return listOf(choiceLabel(d.model), if (d.effort.isNotEmpty()) effortLabel(d.effort) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** The efforts a model takes on a CLI, as the host lists them; every level for a model it doesn't list. */
+fun effortsOf(c: CliModels?, model: String): List<String> {
+    if (c == null) return EFFORTS
+    val id = model.ifEmpty { c.default.model }
+    val ids = c.modelsList.map { it.id }
+    val listed = c.modelsList.firstOrNull { it.id == id } ?: currentModel(id, ids)?.let { cur -> c.modelsList.firstOrNull { it.id == cur } }
+    return listed?.effortsList ?: EFFORTS
+}
+
+/** Why a CLI can't be picked here: not installed or logged out, or a move this agent can't make. */
+fun cliRefusal(c: CliModels): String? = c.unavailable.ifEmpty { if (c.move == ModelMove.MODEL_MOVE_REFUSED) c.moveNote else "" }.ifEmpty { null }
+
+/** A model row's hint: why it can't be picked, what it is, that it is the default, or that the CLI doesn't list it now. */
+fun rowHint(c: CliModels, m: ModelChoice): String = when {
+    m.whyNot.isNotEmpty() -> m.whyNot
+    m.note.isNotEmpty() -> m.note
+    m.id == c.default.model -> "default"
+    c.modelsList.any { it.listed } && !m.listed -> "not listed now"
+    else -> ""
 }

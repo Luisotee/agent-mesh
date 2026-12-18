@@ -2,13 +2,7 @@ package dev.agentmesh.android.ui.messages
 
 import dev.agentmesh.android.ui.motionSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.collectAsState
-import dev.agentmesh.android.derive.ApproveChoice
-import dev.agentmesh.android.derive.approveChoice
-import dev.agentmesh.android.derive.cliName
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.Column
@@ -40,7 +34,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.approvePick
 import dev.agentmesh.android.derive.messageLabel
+import dev.agentmesh.android.derive.plannerOf
+import dev.agentmesh.android.ui.DraftModelChip
+import dev.agentmesh.android.ui.ModelSheet
+import dev.agentmesh.android.ui.rememberModelChoices
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.ui.stateColors
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -126,12 +125,15 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             busy = false
         }
     }
-    val choice by remember(runtime, author) {
-        runtime.state.map { approveChoice(it.agents[author], it.settings.keys, it.daemon) }.distinctUntilChanged()
-    }.collectAsState(initial = runtime.state.value.let { approveChoice(it.agents[author], it.settings.keys, it.daemon) })
-    // The CLI and tier picked for the approval; "" for the planner's own CLI and its preset tier.
+    val planner by remember(runtime, author) {
+        runtime.state.map { if (isPlan) plannerOf(it.agents[author]) else null }.distinctUntilChanged()
+    }.collectAsState(initial = if (isPlan) plannerOf(runtime.state.value.agents[author]) else null)
+    // What carries the plan out, from the model changer: the CLI ("" the planner's own), a model and an effort ("" the automatic pick).
     var cli by rememberSaveable(m.id) { mutableStateOf("") }
-    var tier by rememberSaveable(m.id) { mutableStateOf("") }
+    var model by rememberSaveable(m.id) { mutableStateOf("") }
+    var effort by rememberSaveable(m.id) { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
+    val clis = planner?.let { rememberModelChoices(runtime, agent = it.id) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 2, shape = RoundedCornerShape(12.dp))
         if (isPlan) Text("To approve, leave this empty.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,11 +141,13 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             if (isPlan) {
                 // Typed changes are not an approval: they go with Request changes.
                 Button(enabled = !busy && text.isBlank(), onClick = {
-                    val c = choice
-                    // Only what is still offered is sent: the planner may have moved on since the pick.
-                    val to = cli.takeIf { c != null && it in c.kinds && it != c.kind }.orEmpty()
-                    val at = c?.tierFor(to, tier)?.takeIf { it in c.tiers[to.ifEmpty { c.kind }].orEmpty() }.orEmpty()
-                    run { runtime.approve(author, m.id, at, to) }
+                    val p = planner
+                    if (p == null) run { runtime.approve(author, m.id) }
+                    else {
+                        val kind = cli.ifEmpty { p.kind }
+                        val pick = approvePick(p, kind, model, effort, clis?.firstOrNull { it.kind == kind })
+                        run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind) "" else kind, pick.model, pick.effort, pick.keepModel) }
+                    }
                 }) { Text("Approve") }
                 OutlinedButton(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.requestChanges(author, text, m.id) } }) { Text("Request changes") }
             } else {
@@ -152,39 +156,24 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
         }
         // A refusal sits by the buttons it answers, above the picks that may fix it.
         error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        if (isPlan) choice?.let { c -> RunsOn(c, cli.ifEmpty { c.kind }, c.tierFor(cli, tier), onCli = { cli = it; tier = c.startTier(it) }, onTier = { tier = it }) }
+        planner?.let { p ->
+            val kind = cli.ifEmpty { p.kind }
+            val auto = clis?.firstOrNull { it.kind == kind }?.default
+            // What carries the plan out: the same model changer as the composer's, its "Automatic" the execution tier's pick.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Carried out on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DraftModelChip(kind, model, effort, defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty(), modifier = Modifier.testTag("approve-model")) { picking = true }
+            }
+            if (picking) ModelSheet(
+                title = "Carry the plan out on", note = "Automatic is its execution tier's pick; another CLI hands the plan to a new worker there.",
+                clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
+                onModel = { k, mm -> if (k != kind) effort = ""; cli = k; model = mm; picking = false },
+                onEffort = { e -> effort = e; picking = false },
+                onDismiss = { picking = false },
+            )
+        }
     }
 }
 
 /** The host's refusal of an Approve that names no execution tier, as the user reads it; any other refusal in its own words. */
 private fun refusal(said: String): String = if ("execution tier" in said && "read its plan first" in said) "Pick what this plan runs on, then approve." else said
-
-/** What the approved plan runs on: its execution tier and CLI. Left as it is, Approve takes what was preset. */
-@Composable
-private fun RunsOn(c: ApproveChoice, cli: String, tier: String, onCli: (String) -> Unit, onTier: (String) -> Unit) {
-    fun tierName(t: String) = t.ifEmpty { if (c.execTier.isEmpty()) "as set" else "as set (${c.execTier})" }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Runs on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val tiers = c.tiers[cli].orEmpty()
-        Picker(tierName(tier), (if (cli == c.kind && c.hasPreset) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", emptyMap(), onTier)
-        Picker(cliName(cli), c.kinds, ::cliName, "approve-cli", c.unavailable, onCli)
-    }
-}
-
-@Composable
-private fun Picker(shown: String, options: List<String>, name: (String) -> String, tag: String, unavailable: Map<String, String>, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Text("$shown ▾") }
-        DropdownMenu(open, { open = false }) {
-            options.forEach { o ->
-                val why = unavailable[o]
-                DropdownMenuItem(
-                    text = { Text(if (why == null) name(o) else "${name(o)} ($why)") },
-                    enabled = why == null,
-                    onClick = { open = false; onPick(o) },
-                )
-            }
-        }
-    }
-}

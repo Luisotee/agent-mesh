@@ -1,6 +1,5 @@
 package dev.agentmesh.android.derive
 
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.CliLogin
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 
@@ -93,13 +92,6 @@ fun firstUsableCli(choices: List<CliStateInfo>): String? = choices.firstOrNull {
 
 /** The daemon's own limit on a branch and agent name (`daemon/internal/daemon/agents.go`). */
 const val SLUG_MAX = 40
-
-/**
- * The tier a form starts on: none for a lead (the user's own session may take the CLI's default), else `mid` when the host
- * has one, else its first (the host has no default model, so a worker always runs on a tier or a named model).
- */
-fun defaultTier(role: AgentRole, tiers: List<String>): String =
-    if (role == AgentRole.AGENT_ROLE_ROOT) "" else if ("mid" in tiers) "mid" else tiers.firstOrNull().orEmpty()
 
 /** A branch and agent name from a run's title: lower case, runs of other characters as one dash. */
 fun slugOf(title: String): String = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(SLUG_MAX)

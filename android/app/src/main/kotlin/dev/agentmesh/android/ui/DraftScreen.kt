@@ -48,27 +48,18 @@ import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
 import dev.agentmesh.android.derive.accountName
 import dev.agentmesh.android.derive.cliChoices
-import dev.agentmesh.android.derive.hostLocalEngines
-import dev.agentmesh.android.derive.localChoice
-import dev.agentmesh.android.derive.localEntry
 import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.dictationDefault
 import dev.agentmesh.android.ui.chat.LanguageChip
 import dev.agentmesh.android.derive.cliName
-import dev.agentmesh.android.derive.defaultTier
-import dev.agentmesh.android.derive.familiesOf
-import dev.agentmesh.android.derive.modelChoices
 import dev.agentmesh.android.derive.firstUsableCli
 import dev.agentmesh.android.derive.label
-import dev.agentmesh.android.derive.leadDefault
 import dev.agentmesh.android.derive.projectLaunch
-import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.android.derive.withProjectLaunch
 import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.net.toValue
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.ui.chat.MarkdownField
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -91,9 +82,6 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         // The spec's CLI when it can start here, else the first that can; none when none can (send stays off).
         mutableStateOf(spec.kind.takeIf { it.isNotEmpty() && it !in unavailable } ?: firstUsable.orEmpty())
     }
-    val tiers = remember(state.settings.keys, kind) { tiersOf(state.settings.keys, kind) }
-    // With no model named, a worker runs on the host's default tier (it has no default model); a lead or a plain agent takes the CLI's own.
-    val tier = defaultTier(if (spec.role == DraftRole.Worker) AgentRole.AGENT_ROLE_WORKER else AgentRole.AGENT_ROLE_ROOT, tiers)
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
     // The account the new agent runs on: "" is the CLI's own login, and a CLI with one account never shows the choice.
@@ -104,10 +92,9 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     var language by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val listed = if (picking || spec.role == DraftRole.Lead) rememberModelsRead(runtime) else null
-    // A lead with nothing named runs on its `leads.chain` pick for the CLI, which the host reports; a plain
-    // agent runs on the CLI's own model, which no one can name, and a worker names a tier or a model.
-    val defaultOf: (String) -> Pair<String, String> = { k -> if (spec.role == DraftRole.Lead) leadDefault(listed, k) else "" to "" }
+    // What the model changer offers for this role and repo, and what a pick naming no model runs on (the host names it).
+    val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = spec.repo)
+    val auto = clis?.firstOrNull { it.kind == kind }?.default
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -135,7 +122,10 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         error = ""
         scope.launch {
             try {
-                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language, host, account)
+                // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
+                // a lead or a plain agent takes its chain's or the CLI's own.
+                val tier = if (spec.role == DraftRole.Worker && model.isBlank()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
+                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account)
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { "The agent started, but its first message was not sent: $it" })
             } catch (e: CancellationException) {
@@ -161,7 +151,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 )
                 // The CLI, model and effort are one chip that opens the two-page sheet; a plain agent's CLI is fixed.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account), defaultModel = defaultOf(kind).first, defaultEffort = defaultOf(kind).second) { picking = true }
+                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account), defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty()) { picking = true }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
@@ -183,12 +173,9 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         }
     }
     if (picking) ModelSheet(
-        title = "Model", note = "", kinds = if (spec.role == DraftRole.Agent) listOf(kind) else kinds, kind = kind, model = model, effort = effort, draft = true,
+        title = "Model", note = "", clis = clis, only = if (spec.role == DraftRole.Agent) kind else null, kind = kind, model = model, effort = effort, automatic = true,
         accounts = state.accounts, account = account,
-        modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
-        enabled = true, error = "", offline = false, unavailable = unavailable, defaultOf = defaultOf,
-        // The host's local engines: a pick moves the draft to a CLI that runs them, among those it may pick; greyed when none can.
-        local = localEntry(localChoice(hostLocalEngines(state.daemon)), kind, if (spec.role == DraftRole.Agent) listOf(kind) else kinds, unavailable),
+        enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
         onModel = { k, m -> if (k != kind) { kind = k; effort = ""; account = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },

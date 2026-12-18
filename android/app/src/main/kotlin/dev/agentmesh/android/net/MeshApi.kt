@@ -89,8 +89,8 @@ import dev.agentmesh.gen.agentmesh.v1.StartRunRequest
 import dev.agentmesh.gen.agentmesh.v1.StartSetupRequest
 import dev.agentmesh.gen.agentmesh.v1.StartSetupResponse
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
-import dev.agentmesh.gen.agentmesh.v1.CheckModelsRequest
-import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
+import dev.agentmesh.gen.agentmesh.v1.ListModelChoicesRequest
+import dev.agentmesh.gen.agentmesh.v1.ListModelChoicesResponse
 import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
@@ -184,7 +184,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -237,8 +237,12 @@ interface MeshApi {
     /** The stored message, and the host's reason if it could not resume an agent it was sent to (`resume_error`). */
     suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse
 
-    /** Approves an agent's plan: it moves to its execution model in the same conversation. Returns the stored answer. */
-    suspend fun approveAgent(agent: String, tier: String = "", kind: String = ""): Message
+    /**
+     * Approves an agent's plan: it moves to its execution model in the same conversation, or to [model] (and [effort]) when
+     * named, or keeps its planning model with [keepModel]; another [kind] hands the plan to a successor there. Returns the
+     * stored answer.
+     */
+    suspend fun approveAgent(agent: String, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): Message
 
     /**
      * A one-time ticket for an agent's terminal stream: the path to open on the host. With [input] it asks for the input right
@@ -356,10 +360,13 @@ interface MeshApi {
      * Another `kind` hands the work to a successor on that CLI: a worker's is retired behind it, and a run's lead is
      * replaced by a new lead of the same run, named by the response's `executor`.
      */
-    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = "", kind: String = "", account: String = ""): SwitchAgentResponse
+    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = "", kind: String = "", account: String = "", now: Boolean = false): SwitchAgentResponse
 
-    /** The model families each CLI lists on the host (a day-old answer unless the host checks again). */
-    suspend fun checkModels(): CheckModelsResponse
+    /**
+     * What the model changer offers (`mesh model-choices`): every CLI's models with pools, efforts and why one can't be
+     * picked, what a pick naming no model runs on, and the CLI moves [agent] may make; for a draft, [role] and [repo].
+     */
+    suspend fun listModelChoices(agent: String = "", role: String = "", repo: String = ""): ListModelChoicesResponse
 
     /** Every agent as the host derives it now (a quiet agent shows as unknown only here). */
     suspend fun listAgents(): List<Agent>
@@ -635,8 +642,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
         service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
-    override suspend fun approveAgent(agent: String, tier: String, kind: String): Message =
-        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).build()).ok().message
+    override suspend fun approveAgent(agent: String, tier: String, kind: String, model: String, effort: String, keepModel: Boolean): Message =
+        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).setModel(model).setEffort(effort).setKeepModel(keepModel).build()).ok().message
 
     override suspend fun openTerminal(agent: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setAgent(agent).setInput(input).build()).ok().path
@@ -714,11 +721,11 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun interruptAgent(agent: String): Boolean =
         service.interruptAgent(InterruptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().stopped
 
-    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String, account: String): SwitchAgentResponse =
-        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).setAccount(account).build()).ok()
+    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String, kind: String, account: String, now: Boolean): SwitchAgentResponse =
+        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).setKind(kind).setAccount(account).setNow(now).build()).ok()
 
-    override suspend fun checkModels(): CheckModelsResponse =
-        service.checkModels(CheckModelsRequest.newBuilder().setMeta(newMeta()).build()).ok()
+    override suspend fun listModelChoices(agent: String, role: String, repo: String): ListModelChoicesResponse =
+        service.listModelChoices(ListModelChoicesRequest.newBuilder().setAgent(agent).setRole(role).setRepo(repo).build()).ok()
 
     override suspend fun listAgents(): List<Agent> = service.listAgents(ListAgentsRequest.getDefaultInstance()).ok().agentsList
 
