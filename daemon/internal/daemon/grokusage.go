@@ -132,14 +132,11 @@ func (d *Daemon) grokPrepaidOK(account string) bool {
 	return r != nil && r.prepaidEnabled()
 }
 
-// prepaidEnabled reports whether a reading's payAsYouGo mode is anything but off: the Free plan reads
-// "disabled" (checked live); any other present mode is credit configured.
+// prepaidEnabled reports whether a reading's payAsYouGo mode is a known enabled value: an allowlist, fail
+// closed. The Free plan reads "disabled" (checked live); no enabled spelling has been seen live, so only
+// "enabled" opens the gate and an unknown or error mode never does.
 func (r *grokRateReading) prepaidEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(r.payAsYouGo)) {
-	case "", "disabled", "none", "off":
-		return false
-	}
-	return r.prepaidKnown
+	return r.prepaidKnown && strings.EqualFold(strings.TrimSpace(r.payAsYouGo), "enabled")
 }
 
 type grokReserveHit struct {

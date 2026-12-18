@@ -558,7 +558,7 @@ func (d *Daemon) prepareWake(ctx context.Context, a *v1.Agent) (func(failed bool
 	}
 	return func(failed bool) {
 		if failed {
-			prep.rollback(ctx, a.Repo, a.Worktree)
+			prep.rollback(d, ctx, a.Repo, a.Worktree)
 		}
 		mu.Unlock()
 	}, nil
@@ -943,6 +943,9 @@ func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree
 			return o
 		}
 		o.WorktreeRemoved = true
+	}
+	if o.WorktreeRemoved {
+		d.pruneGrokTrust(worktree, repo)
 	}
 	if branch == "" {
 		return o

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
 // cliState is one known CLI's detected state on this host: whether its binary is found, and its login where a
@@ -258,6 +260,65 @@ func (d *Daemon) cliSkipReason(kind string) string {
 
 // cliLoggedOutReason is cliSkipReason's word for an installed CLI with no login: a local model skips it (no key).
 const cliLoggedOutReason = "installed but not logged in"
+
+// pruneGrokTrust drops the given folders' entries from grok's folder-trust store (~/.grok/trusted_folders.toml):
+// every mesh launch passes --trust, which records the worktree (and, for a linked worktree, its repo) there for
+// the user's own interactive grok to inherit — a reused path would stay trusted for the user, and the file grew
+// without bound. Called when a worktree is removed; a missing or unreadable store is left alone.
+func (d *Daemon) pruneGrokTrust(paths ...string) {
+	drop := map[string]bool{}
+	for _, p := range paths {
+		if p != "" {
+			drop[filepath.Clean(p)] = true
+		}
+	}
+	if len(drop) == 0 {
+		return
+	}
+	file := filepath.Join(cursor.GrokHome(d.cliBaseEnv()), "trusted_folders.toml")
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return
+	}
+	var keep []string
+	dropping := false
+	changed := false
+	for _, line := range strings.SplitAfter(string(b), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") {
+			dropping = false
+			if path, ok := grokTrustSectionPath(trimmed); ok && drop[path] {
+				dropping, changed = true, true
+			}
+		}
+		if !dropping {
+			keep = append(keep, line)
+		}
+	}
+	if !changed {
+		return
+	}
+	_ = fsutil.WriteAtomic(file, []byte(strings.Join(keep, "")), 0o600)
+}
+
+// grokTrustSectionPath reads the folder path out of a `[folders."<path>"]` header line.
+func grokTrustSectionPath(line string) (string, bool) {
+	const prefix = `[folders."`
+	if !strings.HasPrefix(line, prefix) {
+		return "", false
+	}
+	rest := line[len(prefix):]
+	end := strings.Index(rest, `"]`)
+	if end < 0 {
+		return "", false
+	}
+	quoted := `"` + rest[:end] + `"`
+	path, err := strconv.Unquote(quoted)
+	if err != nil {
+		return "", false
+	}
+	return filepath.Clean(path), true
+}
 
 // grokVersionCache memoizes grokVersionOK per binary (path, size, modtime): cliBinary is asked often, and a
 // `--version` spawn per ask would cost more than the detection it serves. A success is cached for the

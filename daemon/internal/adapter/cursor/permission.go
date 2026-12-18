@@ -141,8 +141,27 @@ func ParsePermission(event string, payload []byte) (tool, summary string, ok boo
 		}
 		return name, summary, true
 	default:
+		// Any other tool carrying a string command is a shell call whatever grok names it on this route or
+		// version (as Claude's shellCommand reads it): relay it as Bash rather than letting a rename slip
+		// commands past the relay unexamined.
+		if cmd := strings.TrimSpace(p.command()); cmd != "" {
+			return ToolBash, cmd, true
+		}
 		return name, "", false // an ordinary tool: reported, not relayed
 	}
+}
+
+// IsPermissionPayload reports whether a PreToolUse payload is one the mesh relays or, for a foreign session,
+// asks about: a shell or MCP tool, or any tool carrying a string command (see ParsePermission).
+func IsPermissionPayload(payload []byte) bool {
+	var p preToolPayload
+	if json.Unmarshal(payload, &p) != nil {
+		return false
+	}
+	if IsPermissionTool(p.tool()) {
+		return true
+	}
+	return strings.TrimSpace(p.command()) != ""
 }
 
 // PermissionJSON is what a grok PreToolUse permission hook prints, in the Claude-shaped form grok reads

@@ -273,6 +273,15 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		files = append(files, &adapterv1.WorktreeFile{Path: ".grok/hooks/agent-mesh.json", Content: content, Mode: 0o600,
 			GitExclude: true, MergeTracked: !adapter.Fenced(m.Role)})
 	}
+	// A fenced launch trusts the folder (--trust above), and grok loads a project's root .mcp.json MCP servers
+	// at session start: a PR head's own .mcp.json would run its commands before the agent reads anything
+	// (verified live on grok 2.0.21). Neutralise it, as Copilot's fenced launch does, so the fence sets the
+	// original aside; the mesh's chosen servers still arrive by .cursor/mcp.json below.
+	if adapter.Fenced(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) {
+		if nf := adapter.NeutralFile(m.Cwd, ".mcp.json", "{\"mcpServers\":{}}\n"); nf != nil {
+			files = append(files, nf)
+		}
+	}
 	// The launch's MCP servers (`claude.mcp`, `claude.mcp_keep`, `--mcp`, and the daemon's added servers such
 	// as the browser): written as `.cursor/mcp.json`, which grok loads (verified live: `grok mcp list` and
 	// `grok inspect` both show a project's `.cursor/mcp.json` servers). A worker preserves and merges a repo's
@@ -382,6 +391,12 @@ type payload struct {
 	Error               string `json:"error"`
 	ToolName            string `json:"tool_name"`
 	ToolNameCamel       string `json:"toolName"`
+	ToolInput           struct {
+		Command string `json:"command"`
+	} `json:"toolInput"`
+	ToolInputSnake struct {
+		Command string `json:"command"`
+	} `json:"tool_input"`
 }
 
 func (p payload) id() string {
@@ -439,7 +454,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	case "beforeShellExecution", "PreToolUse", "pre_tool_use":
 		detail := "tool"
 		switch {
-		case IsShellTool(p.tool()):
+		case IsShellTool(p.tool()) || p.ToolInput.Command != "" || p.ToolInputSnake.Command != "":
 			detail = "shell"
 		case IsMCPTool(p.tool()):
 			detail = "mcp"

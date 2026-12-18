@@ -313,7 +313,10 @@ func fencedDirsFor(kind string) []string {
 		// none of a PR head's — the mesh's own hooks file is written into the fresh .grok afterwards.
 		return []string{".grok", ".cursor", ".claude", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode", ".codex/skills", ".grok", ".cursor"}, agyFencedDirs...)
+		// .claude too: grok loads a clone's .claude hooks by compatibility under --trust, and a peer checkout
+		// is shared by askers of every CLI (a Claude peer asker does not need the project's .claude either:
+		// fenced Claude loads user settings only).
+		return append([]string{".opencode", ".codex/skills", ".grok", ".cursor", ".claude"}, agyFencedDirs...)
 	default:
 		return nil
 	}

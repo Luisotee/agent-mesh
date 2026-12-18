@@ -198,6 +198,9 @@ func roundedBox(rows []row, plain []string, p Profile, token string) (Reading, b
 		if start == end {
 			continue // a border with no content row above it is not the box
 		}
+		if start == 0 || !strings.HasPrefix(strings.TrimLeft(plain[start-1], " \t"), "╭") {
+			continue // no top border: a bordered panel above (or a scrolled-off top) is not read as the box
+		}
 		var typed []string
 		for n := start; n < end; n++ {
 			cells := rows[n].cells

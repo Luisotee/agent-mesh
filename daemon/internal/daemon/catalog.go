@@ -140,6 +140,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			if rt.NamedOnly {
 				cur.NamedOnly = true
 			}
+			if rt.PayPerUse {
+				cur.PayPerUse = true
+			}
 			if rt.Note != "" {
 				cur.Note = rt.Note
 			}

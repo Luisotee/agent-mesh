@@ -173,7 +173,7 @@ func Run(o Options) error {
 		// own session in a mesh worktree is not asked about every file it touches.
 		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) && o.Stdout != nil {
 			fail := "ask"
-			if tn := cursor.ToolNameOf(payload); o.Event == "PreToolUse" && tn != "" && !cursor.IsPermissionTool(tn) {
+			if tn := cursor.ToolNameOf(payload); o.Event == "PreToolUse" && tn != "" && !cursor.IsPermissionPayload(payload) {
 				fail = "allow"
 			}
 			if out := cursor.PermissionJSON(fail, "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
