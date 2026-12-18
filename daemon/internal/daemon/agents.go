@@ -2072,10 +2072,10 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
 	d.noteBrowserHold(ctx, a) // the tabs open before an exclusive (shared-browser) server's first holder opens any
-	// The user's browser on every CLI except Copilot: claude keeps its native `--chrome` (and takes `--mcp browse`
-	// through its MCP file, in leanLaunch above), while agy, OpenCode, Codex and Cursor have no browser flag, so
-	// `--chrome` is stripped here and added as the `browse` MCP server instead. Read-only roles get no browser.
-	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, a.Mcp, env)
+	// The user's browser on every CLI except Copilot: Claude keeps its native `--chrome` on its own provider;
+	// a gateway Claude launch has `--chrome` stripped here and takes `browse` through its MCP file (leanLaunch
+	// above), as agy, OpenCode, Codex and Cursor take it as an injected MCP server. Read-only roles get no browser.
+	extraArgs, addedMCP, browserMissing := d.browserLaunch(d.store.Read(ctx), a.Kind, a.Role, a.LaunchArgs, a.Mcp, env, a.Model)
 	if err := adapter.CheckCommandArgs(mesh, d.paths.Dir, a.Id); err != nil {
 		return nil, false, fmt.Errorf("%s's hooks: %w", a.Name, err)
 	}

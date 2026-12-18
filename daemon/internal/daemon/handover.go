@@ -501,7 +501,7 @@ func dirtyWorktreeRefusal(name, wt string, files []string) error {
 // retiring it, so work done during the spawn aborts the switch instead of stranding in the retired worktree.
 func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
 	if !atPrompt(pred.State) {
 		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI (a successor starts from its branch head, which a turn in progress can still move)", pred.Name)
@@ -622,7 +622,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 // (handOverStopped), so no turn can start between its stop and its successor.
 func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
 	if pred.ExecutorId != "" {
 		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)
