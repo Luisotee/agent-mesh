@@ -26,10 +26,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// patientJob is what a patient pick is for: the run it is made for ("" when none is known), the kind of work and the
-// level its models must fit.
+// patientJob is what a cost-first pick is for: the kind of work and the level its models must fit.
 type patientJob struct {
-	run   string
 	kind  routing.Kind
 	level routing.Level
 }
@@ -37,7 +35,7 @@ type patientJob struct {
 // patientJobOf is the job a running agent's next move is for: its own kind of work at the level of the tier or
 // profile of its current phase (a named model has none: mid).
 func (d *Daemon) patientJobOf(r store.Reader, a *v1.Agent) *patientJob {
-	return &patientJob{run: a.RunId, kind: agentCatKind(a), level: d.patientLevel(r, a.Kind, phaseRoute(a))}
+	return &patientJob{kind: agentCatKind(a), level: d.patientLevel(r, a.Kind, phaseRoute(a))}
 }
 
 // orKind is k, or fallback when k is empty (a pick that left its catalog kind to be worked out from its job).

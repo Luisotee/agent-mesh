@@ -133,7 +133,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	pace := d.resolvePace(r, ln.pace)
 	if routing.CostFirst(pace) {
-		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient); len(kept) > 0 {
+		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient); len(kept) > 0 {
 			chain = kept
 		}
 	} else if pace == routing.PaceNormal {
