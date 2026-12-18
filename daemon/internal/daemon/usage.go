@@ -794,6 +794,9 @@ func (d *Daemon) resolveAgyModelDisplay(ctx context.Context, model, effort strin
 // warmUsage pre-fetches vendor usage and resolves model display names outside store.Write so pick()/reserveCheck()
 // never shell out or hit the network under SQLite's writer lock. Skipped when no reserve is set.
 func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account string, extra ...agyResolveKey) {
+	if kind == agy.Kind {
+		d.warmAgyListings(ctx, r)
+	}
 	// Go's meter backs the group hold and the stall check, not only the reserve, so it is warmed whatever the plan's
 	// reserve is (its shipped 100 means "may run out" but a lockout still holds every Go model).
 	if kind == opencode.Kind && d.installed(opencode.Kind) {
@@ -1990,4 +1993,82 @@ func (d *Daemon) markReserveAlertSent(runID, key string, expiresAt time.Time) {
 		d.rt.usage.alerted[runID] = map[string]time.Time{}
 	}
 	d.rt.usage.alerted[runID][key] = expiresAt
+}
+
+// agyAdapter is the daemon's agy adapter and its binary, when both are here.
+func (d *Daemon) agyAdapter() (*agy.Adapter, string, bool) {
+	a, err := d.rt.adapters.Get(agy.Kind)
+	if err != nil {
+		return nil, "", false
+	}
+	ag, ok := a.(*agy.Adapter)
+	if !ok {
+		return nil, "", false
+	}
+	bin, have := d.agyBinary()
+	return ag, bin, have
+}
+
+// agyAccountEnv is the env agy runs under on an account: the base env with that account's HOME (accountEnvFor).
+func (d *Daemon) agyAccountEnv(account string) map[string]string {
+	env := d.cliBaseEnv()
+	for k, v := range d.accountEnvFor(agy.Kind, account) {
+		env[k] = v
+	}
+	return env
+}
+
+// agyAccountOffers reports whether an account's cached `agy models` listing offers `model` at `effort` (agy's own
+// PickModel rule). Unknown counts as offered: no binary or no fresh cache never locks an account out, the launch then
+// probes (resolveModel).
+func (d *Daemon) agyAccountOffers(account, model, effort string) bool {
+	ag, bin, have := d.agyAdapter()
+	if model == "" || !have {
+		return true
+	}
+	listing := ag.CachedListing(bin, d.agyAccountEnv(account))
+	if listing == "" {
+		return true
+	}
+	_, err := agy.PickModel(listing, model, effort)
+	return err == nil
+}
+
+// agyNoneOffers is true when every agy account a pick may try has a known listing and none offers `model` at
+// `effort`: a named model no account here can launch is refused at pick, not at launch.
+func (d *Daemon) agyNoneOffers(r store.Reader, model, effort, pin string) bool {
+	ag, bin, have := d.agyAdapter()
+	if model == "" || !have {
+		return false
+	}
+	accounts := d.accountIDs(r, agy.Kind, pin)
+	if len(accounts) == 0 {
+		return false
+	}
+	for _, id := range accounts {
+		listing := ag.CachedListing(bin, d.agyAccountEnv(id))
+		if listing == "" {
+			return false
+		}
+		if _, err := agy.PickModel(listing, model, effort); err == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// warmAgyListings fetches the `agy models` listing of each agy account that has none fresh (a probe; a cached listing
+// answers at once). It runs before a pick, outside the store lock, so the pick sees each account's own listing and not
+// only the default's.
+func (d *Daemon) warmAgyListings(ctx context.Context, r store.Reader) {
+	ag, bin, have := d.agyAdapter()
+	if !have {
+		return
+	}
+	for _, id := range d.accountIDs(r, agy.Kind, "") {
+		if id != "" && d.accountSignedOut(r, agy.Kind, id) {
+			continue // a signed-out account's agy would open a login: its listing is not probed
+		}
+		_ = ag.FetchListing(ctx, bin, d.agyAccountEnv(id))
+	}
 }

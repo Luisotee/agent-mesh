@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -348,6 +349,16 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 	}
 	if err := d.checkAvoidExplicit(r, kind, model); err != nil {
 		return reviewerPick{}, lineOf(err.Error())
+	}
+	if kind == agy.Kind {
+		// A named agy model no account here lists at its effort is passed over with the reason (the slot's walk moves on).
+		eff := d.rt.adapters.ModelEffort(context.Background(), kind, model)
+		if eff == "" {
+			eff = namedEffort
+		}
+		if d.agyNoneOffers(r, model, eff, "") {
+			return reviewerPick{}, fmt.Sprintf("%s is not listed by agy at %s on any account here", model, eff)
+		}
 	}
 	now := d.now()
 	if until, err := d.anyAccountFree(r, kind, model, now); err == nil && !until.IsZero() {

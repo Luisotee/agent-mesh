@@ -742,16 +742,21 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 			continue
 		}
 		for _, account := range d.accountTryOrder(r, kind, m, pin) {
+			// agy: an account whose own listing does not offer the model at this job's effort is passed over, so the
+			// walk moves on instead of the launch failing with `no agy model matches`.
+			eff := effort
+			if kind == "agy" && job != "" {
+				eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
+			}
+			if kind == "agy" && !d.agyAccountOffers(account, m, eff) {
+				continue
+			}
 			until, _, err := d.modelHoldFor(r, kind, account, m, now)
 			if err != nil {
 				continue
 			}
 			if until.IsZero() {
 				if kind == "agy" && !lim.off() {
-					eff := effort
-					if job != "" {
-						eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
-					}
 					if hit := d.agyModelAtReserveCached(account, m, eff, lim, reviewer); hit != nil {
 						if agySpent == nil || hit.left > agySpent.left {
 							agySpent = &struct {

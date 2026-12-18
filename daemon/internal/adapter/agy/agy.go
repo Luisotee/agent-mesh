@@ -340,7 +340,20 @@ func (a *Adapter) resolveModel(ctx context.Context, bin, model, effort string, e
 	if err != nil {
 		return "", fmt.Errorf("listing agy models for %q (%s): %w", model, effort, err)
 	}
-	return PickModel(listing, model, effort)
+	id, perr := PickModel(listing, model, effort)
+	if perr == nil {
+		return id, nil
+	}
+	// The listing may be a stale cache (agy has since listed the model, or the account's cache predates it): one fresh
+	// probe before the launch fails. A fresh listing also replaces the cache, so the next pick on this account sees it.
+	fresh, ferr := a.listModelsDirect(ctx, bin, env, true)
+	if ferr != nil {
+		return "", perr
+	}
+	if id, err := PickModel(fresh, model, effort); err == nil {
+		return id, nil
+	}
+	return "", perr
 }
 
 // ModelFamily extracts the model family from an agy model ID (e.g. `gemini-4-neon-high` -> `neon`).
@@ -1505,4 +1518,23 @@ func ListingEfforts(listing string) map[string][]string {
 		sort.Strings(out[fam])
 	}
 	return out
+}
+
+// CachedListing is the `agy models` listing cached for an account's env (its HOME), or "" when none is fresh. It never
+// probes: a pick asks it, so a missing cache means unknown, not refused.
+func (a *Adapter) CachedListing(bin string, env map[string]string) string {
+	if bin == "" {
+		bin = "agy"
+	}
+	return cachedModels(bin, env)
+}
+
+// FetchListing fills an account's cache of the `agy models` listing when it has none fresh (a probe; a cached
+// listing answers at once). It is what a pick's warm-up calls for each account the walk may try.
+func (a *Adapter) FetchListing(ctx context.Context, bin string, env map[string]string) error {
+	if bin == "" {
+		bin = "agy"
+	}
+	_, err := a.listModelsDirect(ctx, bin, env, false)
+	return err
 }

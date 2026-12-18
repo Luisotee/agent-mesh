@@ -289,6 +289,17 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb, ln.mode)
 			return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen.Model, job)), nil
 		}
+		// agy: a named model that no account here lists at its effort is refused now, not at launch (`no agy model
+		// matches`), with the reason; an account whose listing is not cached yet is not counted against it.
+		if kind == agy.Kind {
+			want := effNamed
+			if want == "" {
+				want = fb
+			}
+			if d.agyNoneOffers(r, model, want, pin) {
+				return "", "", "", "", invalid("%s is not listed by agy at %s on any account here (`agy models`): pick a model agy lists, or another effort", model, want)
+			}
+		}
 		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb, ln.mode)
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
 		// With no account pinned, the first account in try order on which the model is not held takes it (a model
