@@ -928,6 +928,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a doorbell waits for a human's draft in the agent's input box before a DoorbellHeld event says so (it is never typed into the draft); 0 never says"},
 		Leaf{Key: "delivery.quiet_alerts", Label: "Quiet daemon alerts", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "daemon alerts that need nothing from the lead are stored unread without ringing its doorbell, folded per agent, and come with the next message that rings; five about one agent in ten minutes ring as one actionable alert; false makes every alert ring as before"},
+		Leaf{Key: "delivery.overlap_notes", Label: "Warn live workers who change the same files", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
+			Summary: "every 2 minutes, when two live workers of one run change the same files, send each one a `[mesh overlap]` info telling it to settle order with the other (once per pair per task), and give the lead a quiet alert (once per worker per task); false turns it off"},
 		Leaf{Key: "backlog.group_at", Label: "Hold work until an area has", Group: GroupProjects, Advanced: true, Type: Int, Default: 3.0,
 			Summary: "how many tasks held for later (`mesh hold`) an area (a repo and its group) needs before the daemon hints the run's lead that it is a worker's worth (a worker of that repo reporting done hints too); 0 never hints"},
 		Leaf{Key: "worktree.include_max_mb", Label: "Most copied into a new worktree", Group: GroupProjects, Advanced: true, Type: Int, Default: 50.0,

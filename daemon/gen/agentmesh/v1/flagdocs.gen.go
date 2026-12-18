@@ -599,6 +599,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.LoginAccountResponse.url":                 "The first https URL the login screen showed, for a browser agent to open without seeing the screen. Empty if it showed none yet.",
 	"agentmesh.v1.Message.delivered_at":                     "When its doorbell reached the recipient's terminal; unset until then.",
 	"agentmesh.v1.Message.from_host_id":                     "A message that came from an agent on a paired host (`SendCrossRun`): that host's daemon id and name, as the pairing recorded them. Empty for a local one; the sender in `from` is then a foreign agent, not an agent here.",
+	"agentmesh.v1.Message.lateral":                          "From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message by the rules that read a run's own instructions.",
 	"agentmesh.v1.Message.queued":                           "The host was unreachable when it was sent: the message waits in the outbox and is replayed when the host answers (`queued_reason` says which host). Cleared when it goes, or dropped with a permanent error.",
 	"agentmesh.v1.Message.queued_reason":                    "Why it waits, or why it was dropped: \"waiting for <host>\", or the error that made it undeliverable.",
 	"agentmesh.v1.Message.quiet":                            "An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.",

@@ -179,15 +179,8 @@ func (d *Daemon) CheckConflicts(ctx context.Context, req *connect.Request[v1.Che
 			}
 		}
 
-		touched := map[string]map[string]bool{}
-		for _, b := range branches {
-			files, err := changedFiles(ctx, anc, wts[b], target)
-			if err != nil {
-				out.Warnings = append(out.Warnings, fmt.Sprintf("mesh conflicts: no overlap check for %s: %v", b, err))
-				continue
-			}
-			touched[b] = files
-		}
+		touched, warnings := touchedBranches(ctx, "mesh conflicts", anc, wts, branches, target)
+		out.Warnings = append(out.Warnings, warnings...)
 		for _, p := range apart {
 			ta, oka := touched[p.a]
 			tb, okb := touched[p.b]
@@ -237,7 +230,9 @@ func gitROEnv() []string {
 }
 
 func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	// Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's config must not run a command in the
+	// daemon process unattended (the overlap sweep runs every 2 minutes).
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
@@ -388,6 +383,22 @@ func stacked(ctx context.Context, anc *ancestry, parent, child conflictBranch, t
 		return false, err
 	}
 	return anc.contains(ctx, child.base, parent.branch)
+}
+
+// touchedBranches computes each named branch's changed files (committed or not) against target; a branch whose diff
+// fails is left out and gets a warning.
+func touchedBranches(ctx context.Context, label string, anc *ancestry, wts map[string]conflictBranch, branches []string, target string) (map[string]map[string]bool, []string) {
+	touched := map[string]map[string]bool{}
+	var warnings []string
+	for _, b := range branches {
+		files, err := changedFiles(ctx, anc, wts[b], target)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s: no overlap check for %s: %v", label, b, err))
+			continue
+		}
+		touched[b] = files
+	}
+	return touched, warnings
 }
 
 func changedFiles(ctx context.Context, anc *ancestry, wt conflictBranch, target string) (map[string]bool, error) {

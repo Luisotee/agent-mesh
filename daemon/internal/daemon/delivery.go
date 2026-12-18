@@ -1023,7 +1023,10 @@ func ringable(msgs []*v1.Message) []*v1.Message {
 func Doorbell(msgs []*v1.Message, token string) string {
 	kind := func(m *v1.Message) string {
 		s := strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")) + " from " + m.From.GetName()
-		if foreignMsg(m) {
+		switch {
+		case m.GetLateral():
+			s += " (a sibling worker of your run)"
+		case foreignMsg(m):
 			s += " (another run, " + m.From.GetRunId() + ")" // names repeat across runs
 		}
 		return s

@@ -224,7 +224,7 @@ func heardSince(r store.Reader, a *v1.Agent) time.Time {
 		return time.Now()
 	}
 	for _, m := range msgs {
-		given := m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
+		given := m.ToId == a.Id && !foreignMsg(m) && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
 		told := m.ToId == a.Id && m.From.GetId() == meshActor.Id &&
 			(strings.HasPrefix(m.Body, stuckMark) || strings.HasPrefix(m.Body, checkpointMark))
 		if at := m.CreatedAt.AsTime(); (given || told || m.From.GetId() == a.Id) && at.After(since) {

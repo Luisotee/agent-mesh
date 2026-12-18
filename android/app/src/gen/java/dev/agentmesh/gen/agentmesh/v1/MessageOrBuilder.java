@@ -286,4 +286,15 @@ public interface MessageOrBuilder extends
    * @return The quiet.
    */
   boolean getQuiet();
+
+  /**
+   * <pre>
+   * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+   * by the rules that read a run's own instructions.
+   * </pre>
+   *
+   * <code>bool lateral = 19 [json_name = "lateral"];</code>
+   * @return The lateral.
+   */
+  boolean getLateral();
 }
