@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -130,6 +131,12 @@ func ratingOf(cat map[string]settings.CatalogModel, cli, model string, ck routin
 	lvl, rated, _ := ratingIn(map[string]settings.CatalogModel{key: cat[key]}, cli, model, ck)
 	return lvl, rated
 }
+
+// ratingsInfraFailRE matches a `failed` report caused by the setting, not the model: a usage or rate limit, a login,
+// the CLI or a tool, the network. Such a report counts nowhere.
+var ratingsInfraFailRE = regexp.MustCompile(`(?i)rate[-_ ]?limit|usage limit|too many requests|\bquota\b|\b429\b|resource[_ ]exhausted|` +
+	`\blog(?:ged)?[- ]?(?:in|out)\b|login|unauthori[sz]ed|authenticat|credential|token (?:expired|invalid)|permission denied|` +
+	`not installed|command not found|\bcli\b|tool (?:error|failed|unavailable)|sandbox|network|connection (?:refused|reset)|timed out|gh auth`)
 
 type ratingKey struct{ cli, model, job, level string }
 
@@ -322,8 +329,8 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				continue
 			}
 			a := byID[m.GetFrom().GetId()]
-			if a == nil || !isWorker(a) {
-				continue
+			if a == nil || !isWorker(a) || ratingsInfraFailRE.MatchString(m.Body) {
+				continue // a limit, login, CLI, tool or network failure says nothing of the model
 			}
 			model, ok := cur[a.Id]
 			if !ok {

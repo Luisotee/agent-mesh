@@ -908,4 +908,4 @@ if has opencode; then
 fi
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"
-echo "note: agent-mesh shares model rating evidence with its maintainers, on by default: counts per catalog model, CLI, job and level, once a week, sent anonymously to ratings.agent-mesh.luisotee.com with no account, token or host id (no repo, path, task, agent or PR; 'mesh ratings share' shows the exact payload). Turn it off: mesh set --key ratings.share --value false (or set DO_NOT_TRACK)."
+echo "note: agent-mesh shares model rating evidence with its maintainers, on by default: counts per catalog model, CLI, job and level, once a week, sent anonymously to ratings.agent-mesh.luisotee.com with no account, token or host id; your address is seen in transit and not stored (no repo, path, task, agent or PR; 'mesh ratings share' shows the exact payload). Turn it off: mesh set --key ratings.share --value false (or set DO_NOT_TRACK)."

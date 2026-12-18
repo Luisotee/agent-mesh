@@ -7,6 +7,8 @@
 const MAX_BYTES = 256 * 1024; // the daemon's own cap (ratings_share.go, ratingsShareMax)
 const MAX_CELLS = 2000;
 const PER_DAY = 20; // posts per sender key a day: a host sends one a week; the rest is room for shared addresses
+const ALL_PER_DAY = 20000; // posts kept a day from everyone: past it, 429, so many addresses cannot fill the database
+const KEEP_DAYS = 400; // evidence older than this is deleted
 const CLIS = new Set(["claude", "agy", "opencode", "codex", "cursor", "copilot"]);
 const JOBS = new Set(["build", "build_ui", "plan", "review", "research", "lookup", "understand", "lead",
   "judge_classify", "judge_rubric", "judge_ui", "judge_app"]);
@@ -67,6 +69,8 @@ export default {
       "INSERT INTO limits (key, day, n) VALUES (?, ?, 1) ON CONFLICT (key) DO UPDATE SET n = n + 1 RETURNING n",
     ).bind(key, day).first();
     if (row && row.n > PER_DAY) return reply(429, "too many today");
+    const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM evidence WHERE day = ?").bind(day).first();
+    if (today && today.n >= ALL_PER_DAY) return reply(429, "too many today");
 
     const body = await request.arrayBuffer();
     if (body.byteLength > MAX_BYTES) return reply(413, "too large");
@@ -79,6 +83,8 @@ export default {
     const why = check(payload);
     if (why) return reply(400, why);
 
+    const cutoff = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+    await env.DB.prepare("DELETE FROM evidence WHERE day < ?").bind(cutoff).run();
     await env.DB.prepare(
       "INSERT INTO evidence (day, schema, version, chains_serial, window_days, cells) VALUES (?, ?, ?, ?, ?, ?)",
     ).bind(day, payload.schema, payload.version, payload.chains_serial, payload.window_days, JSON.stringify(payload.cells)).run();

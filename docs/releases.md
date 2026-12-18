@@ -127,3 +127,5 @@ mesh secret run --name <cloudflare-workers-secret> -- <checkout>/scripts/deploy-
 ```
 
 The token needs "Workers Scripts: Edit", "D1: Edit" and "Workers Routes: Edit" (the Pages-only token of `deploy-pages.sh` can't do it); store and approve it as for the page above. The script is safe to re-run: it creates the D1 database and the Worker's `SALT` secret only when missing, applies `schema.sql` and deploys, then checks `/health`. Until it is first deployed, hosts' sends fail quietly (a log line, a retry a day later).
+
+Release notes of the first release with it carry this line, since an upgraded host gets sharing on with no install prompt: "agent-mesh now shares anonymous model rating evidence with its maintainers once a week, on by default: counts per catalog model, CLI, job and level, nothing else (docs/configuration.md, "Model rating evidence"); `mesh set --key ratings.share --value false` turns it off." The daemon also tells each host once (a notice, `shareIntro`) a day before its first share.

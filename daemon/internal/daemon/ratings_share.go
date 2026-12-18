@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
@@ -36,9 +37,10 @@ const (
 	ratingsShareRetry     = 24 * time.Hour       // after a failed send, the next try
 	ratingsShareTick      = time.Hour            // how often the loop looks whether a share is due
 	ratingsShareFirst     = time.Hour            // the loop's first look after the daemon starts
-	ratingsShareFirstWait = 24 * time.Hour       // a host's very first share waits this after the loop first ran
+	ratingsShareFirstWait = 24 * time.Hour       // a host\'s very first share waits this after the user is told (shareIntro)
 	ratingsShareMax       = 256 << 10            // the payload's size cap (the collector's own is the same)
 	ratingsShareMeta      = "ratings.share.next" // meta: unix seconds before which no share is sent
+	ratingsShareTold      = "ratings.share.told" // meta: set once the user was told sharing is on (a new or an upgraded host)
 	ratingsShareSchema    = 1                    // the payload's format, checked by the collector
 )
 
@@ -137,7 +139,7 @@ func (d *Daemon) ratingsShareURL(r store.Reader) string {
 		return ""
 	}
 	s, _ := v.(string)
-	return strings.TrimRight(strings.TrimSpace(s), "/")
+	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(s), "/"), "/v1/evidence") // the path is added on send
 }
 
 // claimShare takes the weekly budget: one write checks the share is due and moves `ratings.share.next` a week ahead,
@@ -210,11 +212,32 @@ func postShare(ctx context.Context, url string, body []byte) error {
 	return nil
 }
 
+// shareIntro tells the user once, on a host's first run with sharing on (a new install or an upgrade from a release
+// without it), that rating evidence is shared and how to turn it off, and starts the day the first share waits, so
+// the notice always comes first, whoever sends.
+func (d *Daemon) shareIntro(ctx context.Context) {
+	if _, err := d.store.Read(ctx).Meta(ratingsShareTold); !errors.Is(err, store.ErrNotFound) {
+		return
+	}
+	now := d.nowTime()
+	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
+	n := &notice.Notice{Kind: notice.Notify, Title: "Model rating evidence is shared weekly",
+		Body: "From tomorrow, once a week, agent-mesh sends its maintainers anonymous counts of how each catalog model did on this host (no repo, path, task, agent, PR, account or host id; your address is seen in transit and not stored), to correct model ratings for everyone. `mesh ratings share` shows the exact payload; `mesh set --key ratings.share --value false` turns it off.",
+		Tab:  notice.TabOverview, ForUser: true, Tag: "ratings-share"}
+	if d.push != nil {
+		d.push.announce(ctx, &v1.Event{}, n)
+	} else {
+		_, _ = d.record(ctx, "", n)
+	}
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(ratingsShareTold, "1") })
+}
+
 // shareNow sends this week's share if it is on, due and holds anything. action is posted or skipped.
 func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 	if !d.ratingsShareOn(ctx) {
 		return "skipped", "sharing is off here (`ratings.share` false, or DO_NOT_TRACK); nothing was sent"
 	}
+	d.shareIntro(ctx) // a --send before the loop's first look still waits the first day
 	r := d.store.Read(ctx)
 	url := d.ratingsShareURL(r)
 	if !strings.HasPrefix(url, "https://") {
@@ -222,6 +245,9 @@ func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 	}
 	body, n, err := d.sharePayloadJSON(r)
 	if err != nil {
+		now := d.nowTime()
+		d.deferShare(ctx, now, now.Add(ratingsShareRetry), true) // a store error or an oversize payload: again in a day
+		d.log.Info("ratings: share not built; tried again in a day", "err", err)
 		return "skipped", err.Error()
 	}
 	if n == 0 {
@@ -249,13 +275,11 @@ func (d *Daemon) ratingsShareLoop(ctx context.Context) {
 		return
 	case <-time.After(ratingsShareFirst):
 	}
-	// The first share waits a day after the host first ran this (the setup agent and install.sh tell the user first).
-	now := d.nowTime()
-	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
 	t := time.NewTicker(ratingsShareTick)
 	defer t.Stop()
 	for {
 		if d.ratingsShareOn(ctx) {
+			d.shareIntro(ctx)
 			if v, err := d.store.Read(ctx).Meta(ratingsShareMeta); err != nil || shareDue(v, d.nowTime()) {
 				d.shareNow(ctx)
 			}
@@ -292,7 +316,7 @@ func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.Share
 		resp.Reason = "nothing was sent; sharing is off here (`ratings.share` false, or DO_NOT_TRACK)"
 		return connect.NewResponse(resp), nil
 	}
-	next := "none sent yet: the first goes a day after the daemon first ran with sharing"
+	next := "none sent yet: the first goes a day after the daemon's one-time notice about it"
 	if v, merr := r.Meta(ratingsShareMeta); merr == nil {
 		if n, perr := strconv.ParseInt(v, 10, 64); perr == nil {
 			next = "the next is due after " + time.Unix(n, 0).Local().Format("2006-01-02 15:04")
