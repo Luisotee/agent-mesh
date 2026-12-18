@@ -160,11 +160,10 @@ func (r *grokRateReading) prepaidEnabled() bool {
 }
 
 type grokReserveHit struct {
-	used        float64
-	line        float64
-	plan        string
-	resets      string
-	reviewsOnly bool
+	used   float64
+	line   float64
+	plan   string
+	resets string
 }
 
 // grokAtReserve reports the weekly pool at or past its reserve line.
@@ -181,11 +180,11 @@ func (d *Daemon) grokAtReserve(ctx context.Context, account string, lim reserveL
 	if r == nil || codexWindowStale(r.resets, d.now()) {
 		return nil // no reading, or a past-reset one: its usedPercent is history, not a hold
 	}
-	line, ro, held := lim.held(r.used, true, reviewer)
+	line, _, held := lim.held(r.used, true, reviewer)
 	if !held {
 		return nil
 	}
-	hit := &grokReserveHit{used: r.used, line: line, plan: r.plan, reviewsOnly: ro}
+	hit := &grokReserveHit{used: r.used, line: line, plan: r.plan}
 	if !r.resets.IsZero() {
 		hit.resets = r.resets.UTC().Format(time.RFC3339)
 	}
