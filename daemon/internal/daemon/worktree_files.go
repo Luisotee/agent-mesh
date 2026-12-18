@@ -308,9 +308,12 @@ func fencedDirsFor(kind string) []string {
 	case "codex":
 		return []string{".codex/skills", ".agents/skills"}
 	case "cursor":
-		return []string{".grok/skills", ".cursor/skills", ".cursor/rules", ".agents/skills"}
+		// Grok Build loads project hooks, config and skills from .grok, .cursor and (by compatibility)
+		// .claude, all gated by the same folder trust the launch grants: a fenced (read-only) launch keeps
+		// none of a PR head's — the mesh's own hooks file is written into the fresh .grok afterwards.
+		return []string{".grok", ".cursor", ".claude", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode", ".codex/skills", ".grok/skills", ".cursor/skills", ".cursor/rules"}, agyFencedDirs...)
+		return append([]string{".opencode", ".codex/skills", ".grok", ".cursor"}, agyFencedDirs...)
 	default:
 		return nil
 	}

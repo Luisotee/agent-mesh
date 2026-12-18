@@ -40,7 +40,7 @@ var VerifiedVersions = []string{"2.0.21"}
 const HookTimeout = 10
 
 // hookEvents are the Grok hook names the mesh registers, with the mesh event each reports (its DecodeHook).
-var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SessionEnd"}
+var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "PreCompact", "SessionEnd"}
 
 // permissionEvent reports whether a hook event answers a permission prompt: PreToolUse is held for the parent
 // or user and failClosed, so a hook that crashes or times out blocks the action instead of letting it through
@@ -233,8 +233,16 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		if m.ResumeSessionId == "" {
 			return nil, errors.New("standalone launch requires resume_session_id")
 		}
-		argv := append([]string{bin, "-r", m.ResumeSessionId}, append(flags, m.ExtraArgs...)...)
-		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId}), nil
+		argv := []string{bin, "-r", m.ResumeSessionId}
+		missing := false
+		if !SessionExists(env, m.ResumeSessionId) {
+			// The id was chosen at the first launch, but that launch never had a turn: grok has no such
+			// session yet, so start it fresh under the same id (as a reopen does).
+			argv = []string{bin, "-s", m.ResumeSessionId}
+			missing = true
+		}
+		argv = append(argv, append(flags, m.ExtraArgs...)...)
+		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, ResumeMissing: missing}), nil
 	}
 	sid := m.ResumeSessionId
 	resumeMissing := false

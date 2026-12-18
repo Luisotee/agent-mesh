@@ -275,13 +275,13 @@ func grokVersionOK(bin string) bool {
 	if v, ok := grokVersionCache.Load(key); ok {
 		return v.(bool)
 	}
-	ok := false
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bin, "--version").Output()
-	if err == nil && strings.Contains(strings.ToLower(string(out)), "grok") {
-		ok = true
+	if err != nil {
+		return false // a transient spawn failure is not cached: refusing now must not refuse forever
 	}
+	ok := strings.Contains(strings.ToLower(string(out)), "grok")
 	grokVersionCache.Store(key, ok)
 	return ok
 }

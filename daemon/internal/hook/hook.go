@@ -127,6 +127,16 @@ func Run(o Options) error {
 		deny, reason = secretRead(payload, o.StateDir)
 	}
 	if deny && o.Stdout != nil {
+		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) {
+			// A Grok Build PreToolUse denial is final here: falling through would let the permission relay
+			// print a second answer (an allow on a skip-permissions launch), and grok reads one answer.
+			b, _ := json.Marshal(struct {
+				Decision string `json:"decision"`
+				Reason   string `json:"reason"`
+			}{"deny", reason})
+			o.Stdout.Write(append(b, '\n'))
+			return nil
+		}
 		if o.Kind == claude.Kind {
 			o.Stdout.Write(claude.DenyJSON(reason))
 		} else {
@@ -161,7 +171,7 @@ func Run(o Options) error {
 		// own session in a mesh worktree is not asked about every file it touches.
 		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) && o.Stdout != nil {
 			fail := "ask"
-			if o.Event == "PreToolUse" && !cursor.IsPermissionTool(cursor.ToolNameOf(payload)) {
+			if tn := cursor.ToolNameOf(payload); o.Event == "PreToolUse" && tn != "" && !cursor.IsPermissionTool(tn) {
 				fail = "allow"
 			}
 			if out := cursor.PermissionJSON(fail, "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {

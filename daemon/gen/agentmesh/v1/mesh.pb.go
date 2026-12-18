@@ -13031,7 +13031,7 @@ type AddAccountRequest struct {
 	// Whether the user marked it paid.
 	Paid bool `protobuf:"varint,4,opt,name=paid,proto3" json:"paid,omitempty"`
 	// How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-	// a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
+	// a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode).
 	Method string `protobuf:"bytes,5,opt,name=method,proto3" json:"method,omitempty"`
 	// OpenCode only: the provider the key is for (`opencode-go`, `opencode`).
 	Provider      string `protobuf:"bytes,6,opt,name=provider,proto3" json:"provider,omitempty"`

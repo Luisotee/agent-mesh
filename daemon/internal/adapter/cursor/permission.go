@@ -129,7 +129,9 @@ func ParsePermission(event string, payload []byte) (tool, summary string, ok boo
 	case IsShellTool(name):
 		cmd := strings.TrimSpace(p.command())
 		if cmd == "" {
-			return name, "", false
+			// A shell call whose command cannot be read is not an ordinary tool: report nothing readable
+			// (tool "") so the hook denies it fail-closed instead of allowing it past the relay.
+			return "", "", false
 		}
 		return ToolBash, cmd, true
 	case IsMCPTool(name):
