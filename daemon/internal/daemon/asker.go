@@ -263,13 +263,13 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
+		if patient != nil && !d.freeShareHold(r, kind, m, patient, now).IsZero() {
+			continue // a free pool at this patient run's share is left to the other runs
+		}
 		free, on := false, ""
 		for _, account := range d.accountTryOrder(r, kind, m, "") {
 			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err != nil || !until.IsZero() {
 				continue
-			}
-			if patient != nil && !d.freeShareHold(r, kind, account, m, patient, now).IsZero() {
-				continue // a free pool at this patient run's share is left to the other runs
 			}
 			// The reserve is the account's own: one account at it says nothing of the others.
 			if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(account, m, effort, lim, false) != nil {

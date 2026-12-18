@@ -794,9 +794,9 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
 	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
 		if err == nil {
-			// A patient run leaves a free pool at its share to the other runs while it is at the share.
+			// A patient run leaves a free pool at its share to the other runs until the window ends.
 			if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PacePatient {
-				if share := d.freeShareHold(r, a.Kind, a.Account, a.Model, d.patientJobOf(r, a), now); share.After(held) {
+				if share := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now); share.After(held) {
 					held, known = share, true
 				}
 			}

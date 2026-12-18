@@ -395,7 +395,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			return "passed over for " + effortJob + " (models.efforts)"
 		}
 		if pace == routing.PacePatient {
-			if until := d.freeShareHoldAll(r, c.CLI, c.ID, patientOf(ln, runID, rjob), now); !until.IsZero() {
+			if until := d.freeShareHold(r, c.CLI, c.ID, patientOf(ln, runID, rjob), now); !until.IsZero() {
 				return "at this run's share of its free pool until " + holdWhen(until, now) + " (patient pace)"
 			}
 		}
