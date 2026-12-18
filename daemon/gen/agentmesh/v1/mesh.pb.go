@@ -12667,7 +12667,8 @@ type GetUsageResponse struct {
 	Held []string `protobuf:"bytes,13,rep,name=held,proto3" json:"held,omitempty"`
 	// OpenCode Go's meter: its 5-hour, weekly and monthly windows.
 	Go []*GoUsageWindow `protobuf:"bytes,14,rep,name=go,proto3" json:"go,omitempty"`
-	// OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+	// OpenCode's free pool hit at a limit over the last 7 days, one entry per account (pool), with its reset and an
+	// estimate of the tokens spent in the hour before a block.
 	FreeLimits []*FreeModelLimit `protobuf:"bytes,15,rep,name=free_limits,json=freeLimits,proto3" json:"free_limits,omitempty"`
 	// When Go's meter was read, and how: "live", "cache" or "none: <why>".
 	GoFetchedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=go_fetched_at,json=goFetchedAt,proto3" json:"go_fetched_at,omitempty"`
@@ -13744,14 +13745,15 @@ func (x *GoUsageWindow) GetPace() string {
 	return ""
 }
 
-// One of OpenCode's free models hit at a limit over the last 7 days.
+// One of OpenCode's free pools (an account's workspace-wide free models) hit at a limit over the last 7 days.
 type FreeModelLimit struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Model    string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	Hits     int32                  `protobuf:"varint,2,opt,name=hits,proto3" json:"hits,omitempty"`
 	LastHit  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_hit,json=lastHit,proto3" json:"last_hit,omitempty"`
 	ResetsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
-	// A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+	// A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+	// unknown. The field name stays for wire compatibility.
 	EstDailyTokens int64 `protobuf:"varint,5,opt,name=est_daily_tokens,json=estDailyTokens,proto3" json:"est_daily_tokens,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

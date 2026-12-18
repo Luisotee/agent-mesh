@@ -1315,38 +1315,43 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	} else {
 		out.GoSource = "none: no OpenCode Go key or no reading"
 	}
-	if hits, err := r.ModelLimitHits(opencode.Kind, d.now().Add(-7*24*time.Hour)); err == nil && len(hits) > 0 {
+	hitsNow := d.now()
+	if hits, err := r.ModelLimitHits(opencode.Kind, hitsNow.Add(-7*24*time.Hour)); err == nil && len(hits) > 0 {
 		type agg struct {
-			hits         int32
-			last, resets time.Time
-			tokens       []int64
+			hits   int32
+			last   time.Time
+			tokens []int64
 		}
 		by := map[string]*agg{}
-		var models []string
+		var accounts []string
 		for _, h := range hits {
-			a := by[h.Model]
+			if h.Model != holdFreeAll {
+				continue // old per-model rows with no pool are not shown
+			}
+			a := by[h.Account]
 			if a == nil {
 				a = &agg{}
-				by[h.Model] = a
-				models = append(models, h.Model)
+				by[h.Account] = a
+				accounts = append(accounts, h.Account)
 			}
 			a.hits++
 			if h.HitAt.After(a.last) {
 				a.last = h.HitAt
 			}
-			if h.ResetsAt.After(d.now()) && h.ResetsAt.After(a.resets) {
-				a.resets = h.ResetsAt
-			}
 			if h.TokensSinceReset > 0 { // 0: not counted (no database, or no replies in the window)
 				a.tokens = append(a.tokens, h.TokensSinceReset)
 			}
 		}
-		sort.Strings(models)
-		for _, m := range models {
-			a := by[m]
-			fl := &v1.FreeModelLimit{Model: m, Hits: a.hits, LastHit: timestamppb.New(a.last)}
-			if !a.resets.IsZero() {
-				fl.ResetsAt = timestamppb.New(a.resets)
+		sort.Strings(accounts)
+		for _, account := range accounts {
+			a := by[account]
+			name := holdFreeAll
+			if account != "" {
+				name = fmt.Sprintf("%s (account %s)", holdFreeAll, accountLabel(r, opencode.Kind, account))
+			}
+			fl := &v1.FreeModelLimit{Model: name, Hits: a.hits, LastHit: timestamppb.New(a.last)}
+			if until, _, err := r.ModelHoldExact(opencode.Kind, account, holdFreeAll, hitsNow); err == nil && until.After(hitsNow) {
+				fl.ResetsAt = timestamppb.New(until)
 			}
 			fl.EstDailyTokens = medianCap(a.tokens)
 			out.FreeLimits = append(out.FreeLimits, fl)
