@@ -166,8 +166,8 @@ func (s *vtScreen) Preamble() []byte {
 // when it fills to the last column with text that is not a box-drawing or block character (U+2500-U+259F). In
 // that case the CUP before the next row is skipped so the client carries the pending-wrap state and records the
 // row as a soft wrap, which makes a copied long line (a URL, a command) come out whole. A line that wrapped
-// exactly at a space, a wide glyph pushed to the next row leaving the last column empty, or a full-width
-// non-box text row followed by an unrelated row still copies with a newline.
+// exactly at a space, or a wide glyph pushed to the next row leaving the last column empty, still copies with a
+// newline; a full-width non-box text row followed by an unrelated row copies joined.
 func (s *vtScreen) Repaint() []byte {
 	var b strings.Builder
 	b.Write(s.Preamble())
