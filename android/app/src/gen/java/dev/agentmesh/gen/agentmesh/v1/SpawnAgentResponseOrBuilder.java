@@ -193,7 +193,7 @@ public interface SpawnAgentResponseOrBuilder extends
 
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -202,7 +202,7 @@ public interface SpawnAgentResponseOrBuilder extends
   java.lang.String getPace();
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>

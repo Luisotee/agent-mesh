@@ -652,7 +652,7 @@ public  final class Run extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -665,7 +665,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -679,7 +679,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -694,7 +694,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -706,7 +706,7 @@ public  final class Run extends
   }
   /**
    * <pre>
-   * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+   * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
    * follows the repo's own pace, else the host's `pace` setting.
    * </pre>
    *
@@ -1620,7 +1620,7 @@ public  final class Run extends
 
     /**
      * <pre>
-     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
      * follows the repo's own pace, else the host's `pace` setting.
      * </pre>
      *
@@ -1633,7 +1633,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
      * follows the repo's own pace, else the host's `pace` setting.
      * </pre>
      *
@@ -1647,7 +1647,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
      * follows the repo's own pace, else the host's `pace` setting.
      * </pre>
      *
@@ -1663,7 +1663,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
      * follows the repo's own pace, else the host's `pace` setting.
      * </pre>
      *
@@ -1677,7 +1677,7 @@ public  final class Run extends
     }
     /**
      * <pre>
-     * The run's pace, `patient`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
+     * The run's pace, `patient`, `frugal`, `normal` or `urgent`, when the user set one for this run (`mesh mode --pace`); empty
      * follows the repo's own pace, else the host's `pace` setting.
      * </pre>
      *

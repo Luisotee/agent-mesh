@@ -611,7 +611,7 @@ public interface MeshServiceClientInterface {
   public suspend fun setModelHold(request: SetModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<SetModelHoldResponse>
 
   /**
-   *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+   *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>
 

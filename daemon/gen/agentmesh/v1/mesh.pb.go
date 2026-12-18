@@ -3143,7 +3143,7 @@ type SpawnAgentResponse struct {
 	ModeSource string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
 	// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
 	Note string `protobuf:"bytes,10,opt,name=note,proto3" json:"note,omitempty"`
-	// The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+	// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
 	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the pace comes from: `run`, `project <repo>` or `host`. Empty with `pace`.
 	PaceSource    string `protobuf:"bytes,12,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
@@ -14396,7 +14396,7 @@ type SetModeRequest struct {
 	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
 	Repo string `protobuf:"bytes,4,opt,name=repo,proto3" json:"repo,omitempty"`
-	// `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+	// `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
 	// it alone (reads, or sets only `mode`).
 	Pace          string `protobuf:"bytes,5,opt,name=pace,proto3" json:"pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -14479,7 +14479,7 @@ type SetModeResponse struct {
 	// The repo's own mode, empty when it has none.
 	ProjectMode string `protobuf:"bytes,4,opt,name=project_mode,json=projectMode,proto3" json:"project_mode,omitempty"`
 	Summary     string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
-	// The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+	// The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
 	Pace string `protobuf:"bytes,6,opt,name=pace,proto3" json:"pace,omitempty"`
 	// Where the pace comes from: `run`, `project <repo>` or `host`.
 	PaceSource string `protobuf:"bytes,7,opt,name=pace_source,json=paceSource,proto3" json:"pace_source,omitempty"`
@@ -16090,7 +16090,7 @@ type Project struct {
 	LastUsed *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_used,json=lastUsed,proto3" json:"last_used,omitempty"`
 	// The repo's own mode (`economy`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
 	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
-	// The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+	// The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
 	Pace          string `protobuf:"bytes,9,opt,name=pace,proto3" json:"pace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

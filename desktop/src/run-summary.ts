@@ -33,14 +33,15 @@ export function modeSourceText(source: string, mode = '', project = ''): string 
   return value ? `${value}, from ${from}` : `From ${from}`
 }
 
-export type Pace = 'patient' | 'normal' | 'urgent'
+export type Pace = 'patient' | 'frugal' | 'normal' | 'urgent'
 export const PACES: Array<{ id: Pace; label: string; hint: string }> = [
-  { id: 'patient', label: 'Patient', hint: 'No deadline: a fitting local model first, then free ones, waits for a free quota to reset instead of going paid, and leaves another active run part of a free pool used beside a local model' },
-  { id: 'normal', label: 'Normal', hint: 'The fitting models as they come' },
+  { id: 'patient', label: 'Patient', hint: 'No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid' },
+  { id: 'frugal', label: 'Frugal', hint: 'Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped' },
+  { id: 'normal', label: 'Normal', hint: 'The fitting models as they come, passing over a free model while a patient or frugal run uses it' },
   { id: 'urgent', label: 'Urgent', hint: 'Timed work: fast models first at the same band and effort, never a wait' },
 ]
 
-export const normalizePace = (p: string): Pace | '' => (p === 'patient' || p === 'normal' || p === 'urgent' ? p : '')
+export const normalizePace = (p: string): Pace | '' => (p === 'patient' || p === 'frugal' || p === 'normal' || p === 'urgent' ? p : '')
 
 /** Where the effective pace comes from, in words (`source` is `run`, `project <repo>` or `host`). */
 export function paceSourceText(source: string, pace = '', project = ''): string {

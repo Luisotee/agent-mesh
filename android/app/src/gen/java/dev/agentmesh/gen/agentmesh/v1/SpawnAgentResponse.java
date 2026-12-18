@@ -657,7 +657,7 @@ public  final class SpawnAgentResponse extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -669,7 +669,7 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -682,7 +682,7 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -696,7 +696,7 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -707,7 +707,7 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1529,7 +1529,7 @@ public  final class SpawnAgentResponse extends
 
     /**
      * <pre>
-     * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1541,7 +1541,7 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1554,7 +1554,7 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1569,7 +1569,7 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1582,7 +1582,7 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+     * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>

@@ -69,13 +69,18 @@ const (
 	JudgeApp      Kind = "judge_app"      // one agent that uses the app or site itself and judges as it goes
 )
 
-// Pace names the pick's pool and waiting preference: patient (local and free first, wait for a free reset),
-// normal (as they come) and urgent (paid cloud models first at the same fit, the one measured fastest first).
+// Pace names the pick's pool and waiting preference: patient (local and free first, waits for a local slot or a
+// free reset), frugal (local and free first, never waits: a busy or held one is skipped), normal (as they come)
+// and urgent (paid cloud models first at the same fit, the one measured fastest first).
 const (
 	PacePatient = "patient"
+	PaceFrugal  = "frugal"
 	PaceNormal  = "normal"
 	PaceUrgent  = "urgent"
 )
+
+// CostFirst is whether pace ranks local and free models first on every kind: patient and frugal.
+func CostFirst(pace string) bool { return pace == PacePatient || pace == PaceFrugal }
 
 // PoolState is how much room a candidate's pool has right now.
 type PoolState int
@@ -91,17 +96,17 @@ const (
 
 // Job is one pick: a kind at a level, whether the job rewards strength (take the strongest fitting model)
 // or takes a good-enough one (take the right-size band), the mode's band preference, the pace (`patient`,
-// `normal` or `urgent`), and for reviews the author's family (another family first, as a sort key here;
+// `frugal`, `normal` or `urgent`), and for reviews the author's family (another family first, as a sort key here;
 // PR 4 turns it into a filter).
 type Job struct {
 	Kind         Kind
 	Level        Level
 	Strength     bool
 	Band         string // "low" (economy), "fit" (balanced) or "high" (quality); "" reads as "fit"
-	Pace         string // patient, normal or urgent; "" reads as normal
+	Pace         string // patient, frugal, normal or urgent; "" reads as normal
 	AuthorFamily string
 	NamedOnly    bool // --tier top: named-only routes allowed
-	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one (forced on under patient)
+	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one (forced on under patient or frugal)
 	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first among equal costs
 	// LevelWorth is how much more a model one rating level above a balanced job may cost and still tie (1.5: its
 	// cost is divided by 1.5 per level above). 1 or less: no allowance.
@@ -147,8 +152,8 @@ type Candidate struct {
 // the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
 func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
-	if job.Pace == PacePatient {
-		job.FreeFirst = true // patient takes free and local models first on every kind
+	if CostFirst(job.Pace) {
+		job.FreeFirst = true // patient and frugal take free and local models first on every kind
 	}
 	if len(cands) == 0 {
 		return nil, []string{fmt.Sprintf("no catalog candidate for %s", job.Kind)}
@@ -326,13 +331,13 @@ func otherFamily(job Job, c Candidate) bool {
 }
 
 // poolRank orders equal fits: a surplus pool first (paid quota lost at its reset, at every pace), then a local model
-// (free and private, on any kind), then a free model on a free-first kind, then a normal pool. Patient pace puts a
-// local model and then a free one ahead of any other paid pool.
+// (free and private, on any kind), then a free model on a free-first kind, then a normal pool. Patient and frugal
+// pace put a local model and then a free one ahead of any other paid pool.
 func poolRank(job Job, c Candidate) int {
 	if c.Pool == Surplus {
 		return -3
 	}
-	if job.Pace == PacePatient {
+	if CostFirst(job.Pace) {
 		switch {
 		case c.Local:
 			return -2

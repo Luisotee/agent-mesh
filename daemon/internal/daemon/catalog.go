@@ -579,7 +579,7 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 		job.Pace, _ = d.paceFor(r, "", repo)
 	}
 	job.Pace = d.resolvePace(r, job.Pace)
-	if job.Pace == routing.PacePatient {
+	if routing.CostFirst(job.Pace) {
 		job.FreeFirst = true
 	}
 	if !job.FreeFirst {

@@ -341,10 +341,17 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	if fb == "" {
 		fb = e
 	}
-	if ln.pace == routing.PacePatient {
-		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)})
+	pace := d.resolvePace(r, ln.pace)
+	if routing.CostFirst(pace) {
+		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient)
 		if len(kept) == 0 && w.waiting() {
-			return "", "", "", "", patientRefusal(what, w, d.now())
+			return "", "", "", "", patientRefusal(w)
+		}
+		chain = kept
+	} else if pace == routing.PaceNormal {
+		kept := d.normalYieldChain(r, kind, chain, pickPin, ln.run, d.now())
+		if len(kept) == 0 && len(chain) > 0 {
+			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account; name a model or set the run's pace", what)
 		}
 		chain = kept
 	}

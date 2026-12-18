@@ -840,7 +840,7 @@ type MeshServiceClient interface {
 	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
 	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
-	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
@@ -3730,7 +3730,7 @@ type MeshServiceHandler interface {
 	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
 	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
-	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a

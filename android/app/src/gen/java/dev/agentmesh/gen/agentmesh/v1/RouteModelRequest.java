@@ -547,7 +547,7 @@ public  final class RouteModelRequest extends
   private java.lang.String pace_;
   /**
    * <pre>
-   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -559,7 +559,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -572,7 +572,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -586,7 +586,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -597,7 +597,7 @@ public  final class RouteModelRequest extends
   }
   /**
    * <pre>
-   * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+   * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
    * </pre>
    *
    * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1365,7 +1365,7 @@ public  final class RouteModelRequest extends
 
     /**
      * <pre>
-     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1377,7 +1377,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1390,7 +1390,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1405,7 +1405,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>
@@ -1418,7 +1418,7 @@ public  final class RouteModelRequest extends
     }
     /**
      * <pre>
-     * The pace to resolve under instead of the repo's or the host's: patient, normal or urgent.
+     * The pace to resolve under instead of the repo's or the host's: patient, frugal, normal or urgent.
      * </pre>
      *
      * <code>string pace = 11 [json_name = "pace"];</code>

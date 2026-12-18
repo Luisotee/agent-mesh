@@ -173,7 +173,7 @@ func patientHeldFreeWithinCap(d *Daemon, r store.Reader, ln lean, kind, model st
 // execPick is the CLI an approval that names no kind or model executes on: the first CLI of the build ranking (the
 // one `mesh route` shows) whose pick for the execution tier can run now. kind is the planner's own when it stays,
 // and "" when the approval has no pick to make; why says which and why, for the approve answer. A patient approval
-// waits for a free model held within the cap and refuses a local or share wait instead of walking past to a paid CLI.
+// waits for a free model held within the cap and refuses a local-slot wait instead of walking past to a paid CLI.
 func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRequest) (kind, tier, why string, err error) {
 	tier = orDefault(m.Tier, a.ExecTier)
 	r := d.store.Read(ctx)
