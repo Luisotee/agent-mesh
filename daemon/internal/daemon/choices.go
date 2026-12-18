@@ -354,7 +354,8 @@ func (d *Daemon) choiceMove(r store.Reader, actor *v1.Actor, a *v1.Agent, kind s
 				return refused("%s already handed its plan to %s, which is still running", a.Name, ex.Name)
 			}
 		}
-	} else if hs, err := helpersOf(r, a); err == nil && len(hs) > 0 {
+	} else if hs, err := helpersOf(r, a); err == nil && len(hs) > 0 && !busy {
+		// Moving now (busy) retires the helpers with it (handOverStopped); at its prompt the switch waits for them.
 		return refused("%s still has %d helper(s) running (reviewers or askers): it can move once they finish", a.Name, len(hs))
 	}
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && !busy {
@@ -450,7 +451,7 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 			c.Efforts = d.levelsOffered(r, offered, kind, id)
 			// An OpenCode model listed with no variants takes no effort (it runs on its own); only a model no listing
 			// names is offered every level.
-			if _, noVariants := offered[opencode.Kind][id]; len(c.Efforts) == 0 && !(kind == opencode.Kind && noVariants) {
+			if len(c.Efforts) == 0 && !(kind == opencode.Kind && opencodeListed(offered[opencode.Kind], id)) {
 				c.Efforts = slices.Clone(settings.Efforts)
 			}
 		}
@@ -542,4 +543,17 @@ func (d *Daemon) choiceWhyNot(r store.Reader, kind, id, repo, freeOff string) st
 		return errMessage(err)
 	}
 	return ""
+}
+
+// opencodeListed reports whether OpenCode's listing names the model, looked up as levelsOffered does (its full id,
+// else the part after the provider): a listed model with no variants takes no effort.
+func opencodeListed(byModel map[string][]string, id string) bool {
+	if _, ok := byModel[id]; ok {
+		return true
+	}
+	if i := strings.LastIndex(id, "/"); i >= 0 {
+		_, ok := byModel[id[i+1:]]
+		return ok
+	}
+	return false
 }
