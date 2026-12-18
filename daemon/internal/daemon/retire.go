@@ -8,6 +8,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"sort"
@@ -593,6 +594,7 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 		}
 	}
 	retired := false
+	var ring *v1.Message
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil {
@@ -628,11 +630,19 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			return err
 		}
 		retired, err = d.retireWithHelpersTx(tx, a, reason)
+		if err != nil || !retired || !waiting || report.Type != v1.MessageType_MESSAGE_TYPE_QUESTION {
+			return err
+		}
+		// Nobody answered its question: tell its parent, who may have missed it (an answer resumes the worker).
+		text := fmt.Sprintf("%s's question (sent %s ago) is still unanswered, so it was retired while it waits. An answer resumes it in its own conversation: `mesh send %s --type answer --body \"…\"`.",
+			a.Name, ago(tx.Now().Sub(report.CreatedAt.AsTime())), a.Name)
+		ring, err = d.alertParentTx(tx, a, "unanswered", text, report.CreatedAt.AsTime(), false)
 		return err
 	})
 	if err != nil || !retired {
 		return err
 	}
+	d.ringMsg(ring)
 	return d.finishRetire(ctx, agentID)
 }
 
