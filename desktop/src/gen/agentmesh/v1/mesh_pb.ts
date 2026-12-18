@@ -8844,7 +8844,8 @@ export type ModelChoice = Message<"agentmesh.v1.ModelChoice"> & {
   note: string;
 
   /**
-   * The CLI lists it now; false for a model only the catalog or the settings name.
+   * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+   * Code has no listing) has every model true: there is no listing for one to be missing from.
    *
    * @generated from field: bool listed = 6;
    */

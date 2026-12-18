@@ -427,7 +427,8 @@ public  final class ModelChoice extends
   private boolean listed_;
   /**
    * <pre>
-   * The CLI lists it now; false for a model only the catalog or the settings name.
+   * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+   * Code has no listing) has every model true: there is no listing for one to be missing from.
    * </pre>
    *
    * <code>bool listed = 6 [json_name = "listed"];</code>
@@ -439,7 +440,8 @@ public  final class ModelChoice extends
   }
   /**
    * <pre>
-   * The CLI lists it now; false for a model only the catalog or the settings name.
+   * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+   * Code has no listing) has every model true: there is no listing for one to be missing from.
    * </pre>
    *
    * <code>bool listed = 6 [json_name = "listed"];</code>
@@ -451,7 +453,8 @@ public  final class ModelChoice extends
   }
   /**
    * <pre>
-   * The CLI lists it now; false for a model only the catalog or the settings name.
+   * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+   * Code has no listing) has every model true: there is no listing for one to be missing from.
    * </pre>
    *
    * <code>bool listed = 6 [json_name = "listed"];</code>
@@ -969,7 +972,8 @@ public  final class ModelChoice extends
 
     /**
      * <pre>
-     * The CLI lists it now; false for a model only the catalog or the settings name.
+     * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+     * Code has no listing) has every model true: there is no listing for one to be missing from.
      * </pre>
      *
      * <code>bool listed = 6 [json_name = "listed"];</code>
@@ -981,7 +985,8 @@ public  final class ModelChoice extends
     }
     /**
      * <pre>
-     * The CLI lists it now; false for a model only the catalog or the settings name.
+     * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+     * Code has no listing) has every model true: there is no listing for one to be missing from.
      * </pre>
      *
      * <code>bool listed = 6 [json_name = "listed"];</code>
@@ -995,7 +1000,8 @@ public  final class ModelChoice extends
     }
     /**
      * <pre>
-     * The CLI lists it now; false for a model only the catalog or the settings name.
+     * The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+     * Code has no listing) has every model true: there is no listing for one to be missing from.
      * </pre>
      *
      * <code>bool listed = 6 [json_name = "listed"];</code>

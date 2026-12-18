@@ -5141,7 +5141,8 @@ message ModelChoice {
   string why_not = 4;
   // What it is, when its id doesn't say ("Copilot picks a model for each prompt").
   string note = 5;
-  // The CLI lists it now; false for a model only the catalog or the settings name.
+  // The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+  // Code has no listing) has every model true: there is no listing for one to be missing from.
   bool listed = 6;
 }
 

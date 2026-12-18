@@ -67,10 +67,19 @@ func (d *Daemon) ListModelChoices(ctx context.Context, req *connect.Request[v1.L
 		repo = top
 	}
 	// Listings and warm-ups shell out or read caches: outside any transaction, as a spawn does.
+	// Only a caller that may act (a root, a worker, a device) warms the quota reads (they record usage samples) or asks
+	// for fresh listings; a read-only one gets what is cached.
+	acts := false
+	switch actor.GetClass() {
+	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER, v1.ActorClass_ACTOR_CLASS_DEVICE:
+		acts = true
+	}
 	listed := map[string]choiceListing{}
 	for _, k := range kinds {
-		listed[k] = d.choiceListing(ctx, k, m.Check)
-		d.warmForPick(ctx, k, "", "", "")
+		listed[k] = d.choiceListing(ctx, k, m.Check && acts)
+		if acts {
+			d.warmForPick(ctx, k, "", "", "")
+		}
 	}
 	r = d.store.Read(ctx)
 	own := d.ownDefaults(r, listed)
@@ -80,7 +89,7 @@ func (d *Daemon) ListModelChoices(ctx context.Context, req *connect.Request[v1.L
 	out := &v1.ListModelChoicesResponse{}
 	for _, k := range kinds {
 		c := &v1.CliModels{Kind: k, Unavailable: d.cliUnavailableReason(k)}
-		c.Move, c.MoveNote, c.Busy = d.choiceMove(actor, a, k)
+		c.Move, c.MoveNote, c.Busy = d.choiceMove(r, actor, a, k)
 		c.Default = d.choiceDefault(ctx, r, a, role, k, repo, own[k])
 		c.Models = d.choiceModels(ctx, r, a, k, repo, listed[k])
 		// A default on a model that takes no effort (Copilot's auto) runs at none.
@@ -262,9 +271,13 @@ func (d *Daemon) choiceDefault(ctx context.Context, r store.Reader, a *v1.Agent,
 	runID, tier, source := "", "", "the mode's pick"
 	if a != nil {
 		runID = a.RunId
-		if tier = phaseRoute(a); a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.ExecTier != "" {
-			tier, source = a.ExecTier, "its execution tier ("+a.ExecTier+")"
-		} else if tier != "" {
+		if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+			// A planner's automatic pick is what an approve runs: its execution tier, else the mode's pick (never its
+			// planning tier).
+			if a.ExecTier != "" {
+				tier, source = a.ExecTier, "its execution tier ("+a.ExecTier+")"
+			}
+		} else if tier = phaseRoute(a); tier != "" {
 			source = "its tier (" + tier + ")"
 		}
 	}
@@ -292,7 +305,7 @@ func (d *Daemon) routeDefault(ctx context.Context, r store.Reader, kind, tier, r
 
 // choiceMove is how the agent would move to `kind`, by the rules SwitchAgent applies (switchTargetKind,
 // switchKindRefusal, switchRoot, switchExecuting, handOver); a new agent starts on any CLI.
-func (d *Daemon) choiceMove(actor *v1.Actor, a *v1.Agent, kind string) (v1.ModelMove, string, bool) {
+func (d *Daemon) choiceMove(r store.Reader, actor *v1.Actor, a *v1.Agent, kind string) (v1.ModelMove, string, bool) {
 	if a == nil || kind == a.Kind {
 		return v1.ModelMove_MODEL_MOVE_SAME, "", false
 	}
@@ -325,6 +338,20 @@ func (d *Daemon) choiceMove(actor *v1.Actor, a *v1.Agent, kind string) (v1.Model
 	now := ""
 	if busy {
 		now = fmt.Sprintf(" %s is mid-turn: moving now stops its turn and commits its tracked changes as a WIP commit for the successor.", a.Name)
+	}
+	// The cheap refusals of handOver and switchExecuting, said up front; a dirty worktree is left to the switch (a git
+	// call per open), which refuses with the files.
+	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && !busy {
+		if rep, err := lastReport(r, a); err == nil && (rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_PLAN) {
+			return refused("%s has no plan to hand over yet: it can move to %s once it has sent one", a.Name, name)
+		}
+		if a.ExecutorId != "" {
+			if ex, err := r.GetAgent(a.ExecutorId); err == nil && !stopped(ex) {
+				return refused("%s already handed its plan to %s, which is still running", a.Name, ex.Name)
+			}
+		}
+	} else if hs, err := helpersOf(r, a); err == nil && len(hs) > 0 {
+		return refused("%s still has %d helper(s) running (reviewers or askers): it can move once they finish", a.Name, len(hs))
 	}
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && !busy {
 		return v1.ModelMove_MODEL_MOVE_HANDOVER, fmt.Sprintf("A new worker on %s carries out %s's plan; %s stays to answer its questions.", name, a.Name, a.Name), false
@@ -412,7 +439,9 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 			c.Note = "Copilot picks a model for each prompt"
 		} else {
 			c.Efforts = d.levelsOffered(r, offered, kind, id)
-			if len(c.Efforts) == 0 {
+			// An OpenCode model listed with no variants takes no effort (it runs on its own); only a model no listing
+			// names is offered every level.
+			if _, noVariants := offered[opencode.Kind][id]; len(c.Efforts) == 0 && !(kind == opencode.Kind && noVariants) {
 				c.Efforts = slices.Clone(settings.Efforts)
 			}
 		}

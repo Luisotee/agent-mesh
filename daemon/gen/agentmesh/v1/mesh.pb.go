@@ -17141,7 +17141,8 @@ type ModelChoice struct {
 	WhyNot string `protobuf:"bytes,4,opt,name=why_not,json=whyNot,proto3" json:"why_not,omitempty"`
 	// What it is, when its id doesn't say ("Copilot picks a model for each prompt").
 	Note string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
-	// The CLI lists it now; false for a model only the catalog or the settings name.
+	// The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude
+	// Code has no listing) has every model true: there is no listing for one to be missing from.
 	Listed        bool `protobuf:"varint,6,opt,name=listed,proto3" json:"listed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

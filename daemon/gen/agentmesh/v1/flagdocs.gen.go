@@ -633,7 +633,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.MintLeaseResponse.token":                  "The lease token, returned once: the worker's host calls the home with it.",
 	"agentmesh.v1.ModelChoice.efforts":                      "The efforts it takes, lowest first; empty when it takes none.",
 	"agentmesh.v1.ModelChoice.id":                           "The id a pick sends (`SwitchAgentRequest.model`, `SpawnAgentRequest.model`).",
-	"agentmesh.v1.ModelChoice.listed":                       "The CLI lists it now; false for a model only the catalog or the settings name.",
+	"agentmesh.v1.ModelChoice.listed":                       "The CLI lists it now; false for a model only the catalog or the settings name. A CLI that lists nothing at all (Claude Code has no listing) has every model true: there is no listing for one to be missing from.",
 	"agentmesh.v1.ModelChoice.note":                         "What it is, when its id doesn't say (\"Copilot picks a model for each prompt\").",
 	"agentmesh.v1.ModelChoice.pool":                         "The pool its use is drawn from, in words: \"OpenCode Go\", \"OpenCode free\", \"Google AI Pro · Gemini\", \"Local engine\".",
 	"agentmesh.v1.ModelChoice.why_not":                      "Why it can't be picked now (an OpenCode Go model not allowed, free models off for the repo, avoided, at its reserve); empty when it can.",
