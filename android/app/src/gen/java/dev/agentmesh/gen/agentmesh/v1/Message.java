@@ -1029,6 +1029,47 @@ public  final class Message extends
     quiet_ = false;
   }
 
+  public static final int LATERAL_FIELD_NUMBER = 19;
+  private boolean lateral_;
+  /**
+   * <pre>
+   * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+   * by the rules that read a run's own instructions.
+   * </pre>
+   *
+   * <code>bool lateral = 19 [json_name = "lateral"];</code>
+   * @return The lateral.
+   */
+  @java.lang.Override
+  public boolean getLateral() {
+    return lateral_;
+  }
+  /**
+   * <pre>
+   * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+   * by the rules that read a run's own instructions.
+   * </pre>
+   *
+   * <code>bool lateral = 19 [json_name = "lateral"];</code>
+   * @param value The lateral to set.
+   */
+  private void setLateral(boolean value) {
+    
+    lateral_ = value;
+  }
+  /**
+   * <pre>
+   * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+   * by the rules that read a run's own instructions.
+   * </pre>
+   *
+   * <code>bool lateral = 19 [json_name = "lateral"];</code>
+   */
+  private void clearLateral() {
+
+    lateral_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2168,6 +2209,49 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+     * by the rules that read a run's own instructions.
+     * </pre>
+     *
+     * <code>bool lateral = 19 [json_name = "lateral"];</code>
+     * @return The lateral.
+     */
+    @java.lang.Override
+    public boolean getLateral() {
+      return instance.getLateral();
+    }
+    /**
+     * <pre>
+     * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+     * by the rules that read a run's own instructions.
+     * </pre>
+     *
+     * <code>bool lateral = 19 [json_name = "lateral"];</code>
+     * @param value The lateral to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLateral(boolean value) {
+      copyOnWrite();
+      instance.setLateral(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+     * by the rules that read a run's own instructions.
+     * </pre>
+     *
+     * <code>bool lateral = 19 [json_name = "lateral"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLateral() {
+      copyOnWrite();
+      instance.clearLateral();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -2203,12 +2287,13 @@ public  final class Message extends
             "fromHostId_",
             "fromHostName_",
             "quiet_",
+            "lateral_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u0208\u0012\u0007";
+              "\u0208\u0011\u0208\u0012\u0007\u0013\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

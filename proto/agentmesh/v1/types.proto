@@ -430,6 +430,9 @@ message Message {
   string from_host_name = 17;
   // An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
   bool quiet = 18;
+  // From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+  // by the rules that read a run's own instructions.
+  bool lateral = 19;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

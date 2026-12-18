@@ -873,6 +873,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			movedFrom, to.ParentId = to.ParentId, id
 		}
 		var cross bool         // a message to an agent of another run (checkSendScope)
+		var lateral bool       // a peer message to a sibling worker of this run
 		var asked *collectRef  // the round this report answers, when it is a member's
 		var reporter *v1.Agent // the sender, when it is an agent reporting `done` to its parent (a single reviewer's answer is recorded)
 		var reTask string      // the task this report answers (a report to the sender's parent)
@@ -889,7 +890,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					reporter = self
 				}
 			}
-			if cross, err = d.checkSendScope(t.Reader, self, to, req.Msg); err != nil {
+			if cross, lateral, err = d.checkSendScope(t.Reader, self, to, req.Msg); err != nil {
 				return err
 			}
 			// A report to its parent sent while a task or answer is unread would answer instructions the agent hasn't
@@ -1083,13 +1084,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return invalid("until only applies to a wait to your own parent (mesh send parent --type wait --until 45m)")
 			}
 		}
-		if cross {
+		if cross || lateral {
 			if err := d.takeCrossRunSlot(actor.Id, t.Now()); err != nil {
 				return err
 			}
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: actor, ToId: to.Id, ToName: to.Name,
-			Type: req.Msg.Type, Body: msgBody, CreatedAt: tsOf(t.Now()), Re: reTask}
+			Type: req.Msg.Type, Body: msgBody, CreatedAt: tsOf(t.Now()), Re: reTask, Lateral: lateral}
 		if asked != nil && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 			// A round's answer is held for its file: stored, but never rung (and read, so the caller's inbox keeps
 			// to what it has to act on); the caller gets one message when the round is in (collect.go).

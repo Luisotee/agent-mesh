@@ -2009,7 +2009,10 @@ type Message struct {
 	FromHostId   string `protobuf:"bytes,16,opt,name=from_host_id,json=fromHostId,proto3" json:"from_host_id,omitempty"`
 	FromHostName string `protobuf:"bytes,17,opt,name=from_host_name,json=fromHostName,proto3" json:"from_host_name,omitempty"`
 	// An info from the daemon that needs no action: stored unread and rung only with a message that is not quiet.
-	Quiet         bool `protobuf:"varint,18,opt,name=quiet,proto3" json:"quiet,omitempty"`
+	Quiet bool `protobuf:"varint,18,opt,name=quiet,proto3" json:"quiet,omitempty"`
+	// From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
+	// by the rules that read a run's own instructions.
+	Lateral       bool `protobuf:"varint,19,opt,name=lateral,proto3" json:"lateral,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2166,6 +2169,13 @@ func (x *Message) GetFromHostName() string {
 func (x *Message) GetQuiet() bool {
 	if x != nil {
 		return x.Quiet
+	}
+	return false
+}
+
+func (x *Message) GetLateral() bool {
+	if x != nil {
+		return x.Lateral
 	}
 	return false
 }
@@ -6470,7 +6480,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\xfc\x04\n" +
+	" \x01(\tR\aaccount\"\x96\x05\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6493,7 +6503,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\ffrom_host_id\x18\x10 \x01(\tR\n" +
 	"fromHostId\x12$\n" +
 	"\x0efrom_host_name\x18\x11 \x01(\tR\ffromHostName\x12\x14\n" +
-	"\x05quiet\x18\x12 \x01(\bR\x05quiet\":\n" +
+	"\x05quiet\x18\x12 \x01(\bR\x05quiet\x12\x18\n" +
+	"\alateral\x18\x13 \x01(\bR\alateral\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +
