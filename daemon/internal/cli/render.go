@@ -150,7 +150,7 @@ func renderInbox(m proto.Message, w io.Writer) {
 		}
 		fmt.Fprintf(w, "── %s from %s at %s (%s) ──\n", enumLower(msg.Type, "MESSAGE_TYPE_"), from,
 			msg.CreatedAt.AsTime().UTC().Format("2006-01-02T15:04:05Z"), id)
-		if foreign {
+		if foreign || msg.GetLateral() {
 			ref := msg.From.GetId()
 			if h := msg.GetFromHostName(); h != "" {
 				ref = h + "/" + ref

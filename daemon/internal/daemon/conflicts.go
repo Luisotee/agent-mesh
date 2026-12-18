@@ -179,15 +179,8 @@ func (d *Daemon) CheckConflicts(ctx context.Context, req *connect.Request[v1.Che
 			}
 		}
 
-		touched := map[string]map[string]bool{}
-		for _, b := range branches {
-			files, err := changedFiles(ctx, anc, wts[b], target)
-			if err != nil {
-				out.Warnings = append(out.Warnings, fmt.Sprintf("mesh conflicts: no overlap check for %s: %v", b, err))
-				continue
-			}
-			touched[b] = files
-		}
+		touched, warnings := touchedBranches(ctx, "mesh conflicts", anc, wts, branches, target)
+		out.Warnings = append(out.Warnings, warnings...)
 		for _, p := range apart {
 			ta, oka := touched[p.a]
 			tb, okb := touched[p.b]
@@ -388,6 +381,22 @@ func stacked(ctx context.Context, anc *ancestry, parent, child conflictBranch, t
 		return false, err
 	}
 	return anc.contains(ctx, child.base, parent.branch)
+}
+
+// touchedBranches computes each named branch's changed files (committed or not) against target; a branch whose diff
+// fails is left out and gets a warning.
+func touchedBranches(ctx context.Context, label string, anc *ancestry, wts map[string]conflictBranch, branches []string, target string) (map[string]map[string]bool, []string) {
+	touched := map[string]map[string]bool{}
+	var warnings []string
+	for _, b := range branches {
+		files, err := changedFiles(ctx, anc, wts[b], target)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s: no overlap check for %s: %v", label, b, err))
+			continue
+		}
+		touched[b] = files
+	}
+	return touched, warnings
 }
 
 func changedFiles(ctx context.Context, anc *ancestry, wt conflictBranch, target string) (map[string]bool, error) {

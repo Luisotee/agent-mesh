@@ -95,17 +95,12 @@ func (d *Daemon) scanRunOverlaps(ctx context.Context, r store.Reader, runID stri
 			continue
 		}
 		anc := newAncestry(repo, tips)
-		touched := map[string]map[string]bool{}
 		ids := make([]string, 0, len(branches))
-		for id, wt := range branches {
+		for id := range branches {
 			ids = append(ids, id)
-			files, err := changedFiles(ctx, anc, wt, target)
-			if err != nil {
-				continue
-			}
-			touched[id] = files
 		}
 		sort.Strings(ids)
+		touched, _ := touchedBranches(ctx, "overlap", anc, branches, ids, target)
 		for i, aid := range ids {
 			for _, bid := range ids[i+1:] {
 				if ctx.Err() != nil {
