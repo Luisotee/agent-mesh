@@ -4,10 +4,13 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"math"
 	"net"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 //go:embed defaults/chains.json
@@ -117,6 +120,33 @@ type CatalogRoute struct {
 	NamedOnly bool           `json:"named_only,omitempty"`
 	PayPerUse bool           `json:"pay_per_use,omitempty"`
 	Note      string         `json:"note,omitempty"`
+	// Price is this route's own list price when it differs from the model's (a vendor's markup, say).
+	Price *CatalogPrice `json:"price,omitempty"`
+}
+
+// CatalogPrice is a model's list price in US dollars per million tokens (input, output, cache reads), with where it
+// was read and when. Free marks a model that costs nothing anywhere (a free stealth model), so the check of the feed
+// does not take its zero price for a missing one.
+type CatalogPrice struct {
+	In        float64 `json:"in"`
+	Out       float64 `json:"out"`
+	CacheRead float64 `json:"cache_read"`
+	Free      bool    `json:"free,omitempty"`
+	Source    string  `json:"source,omitempty"`
+	AsOf      string  `json:"as_of,omitempty"`
+}
+
+// Task shape: the tokens one task takes, the same for every model and CLI (docs/cost-research/tokens-2026-12.md,
+// rounded): what a list price is turned into a task's cost by.
+const (
+	TaskInputM     = 0.25
+	TaskOutputM    = 0.03
+	TaskCacheReadM = 10.0
+)
+
+// TaskCost is the list price of one task at this price.
+func (p CatalogPrice) TaskCost() float64 {
+	return p.In*TaskInputM + p.Out*TaskOutputM + p.CacheRead*TaskCacheReadM
 }
 
 // CatalogModel is one catalog entry: a stable key (not any CLI's id), its vendor family, its fit per kind
@@ -127,6 +157,8 @@ type CatalogModel struct {
 	Fit    map[string]CatalogCell  `json:"fit,omitempty"`
 	Note   string                  `json:"note,omitempty"`
 	Routes map[string]CatalogRoute `json:"routes,omitempty"`
+	// Price is the model's list price at its vendor (a route may carry its own).
+	Price *CatalogPrice `json:"price,omitempty"`
 	// Local is the old form of a local model (a pin's server, before `local.engines`): read only so the daemon can
 	// move it to `local.engines` and `routes.local`, and refused in a new pin.
 	Local *CatalogLocal `json:"local,omitempty"`
@@ -244,6 +276,26 @@ type PlanVariant struct {
 	// for a combination of plans, such as a small agy plan kept for the lead while OpenCode Go (which
 	// has no good cheap strong model) takes reviews, asks and research.
 	JobsWhen map[string]map[string][]string `json:"jobs_when,omitempty"`
+	// Fee is the plan's monthly fee in US dollars; Covers is how many times its fee the plan's quota is worth at
+	// list price (0: not known, 30 assumed). Pools are the plan's separately metered pools, each with its own
+	// multiple and the catalog model keys that draw from it. PayPerUse names the catalog model keys this plan bills
+	// at list price outside its quota. Fallback marks the variant a host that names none is taken to have when the
+	// CLI's meter has readings. Source and AsOf say where the figures were read and when.
+	Fee       float64    `json:"fee,omitempty"`
+	Covers    float64    `json:"covers,omitempty"`
+	Pools     []PlanPool `json:"pools,omitempty"`
+	PayPerUse []string   `json:"pay_per_use,omitempty"`
+	Fallback  bool       `json:"fallback,omitempty"`
+	Source    string     `json:"source,omitempty"`
+	AsOf      string     `json:"as_of,omitempty"`
+}
+
+// PlanPool is one separately metered pool of a plan: its name, its multiple of the fee (0: the plan's), and the
+// catalog model keys that draw from it.
+type PlanPool struct {
+	Name   string   `json:"name"`
+	Covers float64  `json:"covers,omitempty"`
+	Models []string `json:"models"`
 }
 
 // EmbeddedFeed parses the built-in chains file.
@@ -382,7 +434,24 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 		if strict && len(m.Routes) == 0 {
 			return fmt.Errorf("chains: models[%q] has no routes", key)
 		}
+		if err := checkPrice(fmt.Sprintf("chains: models[%q].price", key), m.Price, strict); err != nil {
+			return err
+		}
 		for cli, rt := range m.Routes {
+			if err := checkPrice(fmt.Sprintf("chains: models[%q].routes[%q].price", key, cli), rt.Price, strict); err != nil {
+				return err
+			}
+			// The feed prices every paid route a default pick may take: one with no price would rank as unknown cost,
+			// after every priced one, which no maintainer means. A named-only route is never ranked.
+			if strict && cli != LocalRoute && !rt.NamedOnly && !strings.HasSuffix(rt.ID, "-free") {
+				p := rt.Price
+				if p == nil {
+					p = m.Price
+				}
+				if p == nil || (!p.Free && p.TaskCost() <= 0) {
+					return fmt.Errorf("chains: models[%q].routes[%q] (%s) is a paid route with no price: give the model or the route a `price`", key, cli, rt.ID)
+				}
+			}
 			if !slices.Contains(AgentKinds, cli) && cli != LocalRoute {
 				return fmt.Errorf("chains: models[%q].routes names CLI %q: one of %s, or %s", key, cli, strings.Join(AgentKinds, ", "), LocalRoute)
 			}
@@ -402,6 +471,69 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 		}
 	}
 	return nil
+}
+
+// checkPrice refuses a negative or non-finite price or a bad date and, in the feed (strict), a price with no
+// source: a host's pin may price a model without one.
+func checkPrice(where string, p *CatalogPrice, strict bool) error {
+	if p == nil {
+		return nil
+	}
+	if strict && strings.TrimSpace(p.Source) == "" {
+		return fmt.Errorf("%s has no source: say where the price was read", where)
+	}
+	for _, v := range []float64{p.In, p.Out, p.CacheRead} {
+		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("%s: prices are dollars per million tokens, 0 or more", where)
+		}
+	}
+	if p.AsOf != "" {
+		if _, err := time.Parse("2006-01-02", p.AsOf); err != nil {
+			return fmt.Errorf("%s.as_of %q: a date, YYYY-MM-DD", where, p.AsOf)
+		}
+	}
+	return nil
+}
+
+// PriceAgeLimit is how old a feed price may be before `meshd --check-defaults` warns: prices change, and a stale one
+// misranks quietly.
+const PriceAgeLimit = 90 * 24 * time.Hour
+
+// EmbeddedPriceWarnings are the built-in feed's prices and plan figures older than PriceAgeLimit at now, or with no
+// date or source, one line each (a warning: the check still passes).
+func EmbeddedPriceWarnings(now time.Time) []string {
+	var out []string
+	look := func(where string, src, asOf string) {
+		if src == "" {
+			out = append(out, where+" has no source")
+		}
+		t, err := time.Parse("2006-01-02", asOf)
+		switch {
+		case asOf == "" || err != nil:
+			out = append(out, where+" has no date (as_of)")
+		case now.Sub(t) > PriceAgeLimit:
+			out = append(out, fmt.Sprintf("%s was read %s, over %d days ago: re-check it", where, asOf, int(PriceAgeLimit.Hours()/24)))
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(embedded.Models)) {
+		m := embedded.Models[key]
+		if m.Price != nil && !m.Price.Free {
+			look(fmt.Sprintf("models[%q].price", key), m.Price.Source, m.Price.AsOf)
+		}
+		for _, cli := range slices.Sorted(maps.Keys(m.Routes)) {
+			if p := m.Routes[cli].Price; p != nil && !p.Free {
+				look(fmt.Sprintf("models[%q].routes[%q].price", key, cli), p.Source, p.AsOf)
+			}
+		}
+	}
+	for _, kind := range slices.Sorted(maps.Keys(embedded.Plans)) {
+		for _, id := range slices.Sorted(maps.Keys(embedded.Plans[kind])) {
+			if v := embedded.Plans[kind][id]; v.Fee > 0 {
+				look(fmt.Sprintf("plans.%s.%s", kind, id), v.Source, v.AsOf)
+			}
+		}
+	}
+	return out
 }
 
 // checkCatalogPins validates a `models.pins` value: a catalog-shaped object merged over the feed catalog.
@@ -533,6 +665,14 @@ func checkPlanCatalog(plans map[string]map[string]PlanVariant, s *Schema) (map[s
 			}
 			if strings.TrimSpace(v.Label) == "" {
 				return nil, fmt.Errorf("chains: plans.%s.%s has no label", kind, id)
+			}
+			if v.Fee < 0 || v.Covers < 0 {
+				return nil, fmt.Errorf("chains: plans.%s.%s: fee and covers are 0 or more", kind, id)
+			}
+			for _, pool := range v.Pools {
+				if strings.TrimSpace(pool.Name) == "" || len(pool.Models) == 0 || pool.Covers < 0 {
+					return nil, fmt.Errorf("chains: plans.%s.%s pools: each pool has a name, its models and a covers of 0 or more", kind, id)
+				}
 			}
 			for _, j := range v.Jobs {
 				if !ValidJob(j) {

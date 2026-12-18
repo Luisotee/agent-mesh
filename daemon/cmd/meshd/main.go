@@ -81,6 +81,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, "meshd --check-defaults:", err)
 			os.Exit(1)
 		}
+		for _, w := range settings.EmbeddedPriceWarnings(time.Now()) {
+			fmt.Fprintln(os.Stderr, "meshd --check-defaults: warning:", w)
+		}
 		fmt.Printf("meshd --check-defaults: chains.json serial %d is valid\n", settings.EmbeddedSerial())
 		return
 	}

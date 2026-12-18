@@ -94,6 +94,7 @@ type usageState struct {
 	codexFailed map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
 	grokRates   map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
 	grokFailed  map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
+	refreshed   map[string]time.Time            // kind+account -> when the cost ranking last asked for a stale meter's refresh
 }
 
 type agyReserveHit struct {

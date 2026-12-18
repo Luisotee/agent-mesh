@@ -298,11 +298,15 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	var baseStrength routing.Level
 	var alt reviewerPick // first normal usable non-author entry at least as strong as F (else F itself when non-author)
 	var altEntry, altLabel string
-	for _, e := range chain {
+	for ci := 0; ci < len(chain); ci++ {
+		e := chain[ci]
 		p, why := resolveEntry(e)
 		if p.Kind == "" {
 			if why != "" {
 				notes = append(notes, why)
+			}
+			if k, m := splitSlot(e); m != "" && !profileEntry(k, m) {
+				d.nextOnSameCLI(r, chain, ci, k, m, level) // a held model's CLI tries its next model first
 			}
 			continue
 		}
