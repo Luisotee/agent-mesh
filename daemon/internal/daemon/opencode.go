@@ -130,8 +130,10 @@ func binaryName(kind string) string {
 }
 
 // grokBinaryNames are the executables the cursor kind launches by, in order: a Grok Build install links all
-// of grok, agent and cursor-agent to the one binary, so the first found wins; a host with only the old
-// pre-Grok `cursor-agent` is refused by grokVersionOK (its flags are not grok's).
+// of grok, agent and cursor-agent to the one binary, so the first found wins. A legacy name (agent,
+// cursor-agent) is accepted only when it resolves through symlinks to the same file as a grok install found
+// on this host: `agent` is a common name for unrelated tools, and detection never runs an arbitrary PATH
+// binary to find out (an old pre-Grok cursor-agent, whose flags are not grok's, is refused the same way).
 func grokBinaryNames() []string { return []string{"grok", "agent", "cursor-agent"} }
 
 func (d *Daemon) cliBinary(kind string) (string, bool) {
@@ -139,36 +141,47 @@ func (d *Daemon) cliBinary(kind string) (string, bool) {
 		st, err := os.Stat(bin)
 		return bin, err == nil && fsutil.IsExecutable(bin, st)
 	}
-	names := []string{binaryName(kind)}
 	if kind == "cursor" {
-		names = grokBinaryNames()
-	}
-	for _, name := range names {
-		if bin, ok := d.lookUpCLI(name, kind == "cursor" && name != "grok"); ok {
-			return bin, true
+		grokBin, grokOK := d.lookUpCLI("grok")
+		for _, name := range grokBinaryNames() {
+			bin, ok := d.lookUpCLI(name)
+			if !ok {
+				continue
+			}
+			if name == "grok" {
+				return bin, true
+			}
+			if grokOK && sameResolvedFile(bin, grokBin) {
+				return bin, true
+			}
 		}
+		return "", false
 	}
-	return "", false
+	return d.lookUpCLI(binaryName(kind))
 }
 
-// lookUpCLI finds one executable by name. checkGrok refuses a legacy-named binary whose `--version` is not
-// Grok Build's (an old cursor-agent): only on the real lookup paths, never a configured binary or a test's
-// LookPath stub, whose owner already said what runs.
-func (d *Daemon) lookUpCLI(name string, checkGrok bool) (string, bool) {
+// sameResolvedFile reports whether two executable paths resolve (through symlinks) to the same file.
+func sameResolvedFile(a, b string) bool {
+	ra, errA := filepath.EvalSymlinks(a)
+	rb, errB := filepath.EvalSymlinks(b)
+	if errA == nil && errB == nil {
+		return ra == rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// lookUpCLI finds one executable by name, never running it.
+func (d *Daemon) lookUpCLI(name string) (string, bool) {
 	if d.rt.cfg.LookPath != nil {
 		return d.rt.cfg.LookPath(name)
 	}
-	accept := func(bin string) bool { return !checkGrok || grokVersionOK(bin) }
 	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
-		if bin, ok := lookPath(name, pathList); ok && accept(bin) {
+		if bin, ok := lookPath(name, pathList); ok {
 			return bin, true
 		}
 	}
 	bin, err := exec.LookPath(name)
-	if err == nil && accept(bin) {
-		return bin, true
-	}
-	return "", false
+	return bin, err == nil
 }
 
 // warmOpenCodeModels resolves OpenCode's `free` family outside any store.Write transaction so pick() and

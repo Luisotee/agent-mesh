@@ -234,6 +234,13 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		flags = append(flags, "--deny", r)
 	}
 	flags = append(flags, "--trust")
+	if adapter.Fenced(m.Role) || env["AGENT_MESH_ACCOUNT"] != "" {
+		// Grok's memory has a global (cross-project) scope beside the workspace one (its bundled guide):
+		// a fenced agent reading an untrusted head must not persist an injected instruction a later
+		// privileged session loads, and an added account's shadow home links the user's memory folders.
+		// A default-login worker keeps grok's memory as the user's own CLI would.
+		flags = append(flags, "--no-memory")
+	}
 
 	if m.Standalone {
 		if m.ResumeSessionId == "" {
