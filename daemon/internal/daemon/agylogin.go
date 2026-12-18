@@ -30,12 +30,12 @@ func agyLoginNoteFor(account string) string {
 	return fmt.Sprintf("agy (account %s) needs `/login` (run `agy` with that account, then `/login`): its usage can't be read until it is logged in", account)
 }
 
-// agyTokenSig is a signature of agy's token file (its modification time and size, never its content): a login
-// or a refresh changes it. An added account's token file is the one in its shadow HOME.
+// agyTokenSig is a signature of agy's token files (their names, modification times and sizes, never their content): a
+// login or a refresh changes it. An added account's token files are the ones in its shadow HOME.
 func (d *Daemon) agyTokenSig(account string) string {
-	var path string
+	var paths []string
 	if account != "" {
-		path = d.accountLoginFile(agy.Kind, account)
+		paths = d.accountLoginFiles(agy.Kind, account)
 	} else {
 		home := d.usageEnv("HOME")
 		if home == "" {
@@ -44,13 +44,15 @@ func (d *Daemon) agyTokenSig(account string) string {
 		if home == "" {
 			return ""
 		}
-		path = filepath.Join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token")
+		paths = agyTokenPaths(home)
 	}
-	st, err := os.Stat(path)
-	if err != nil {
-		return ""
+	var sig []string
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil {
+			sig = append(sig, filepath.Base(p)+"="+strconv.FormatInt(st.ModTime().UnixNano(), 10)+":"+strconv.FormatInt(st.Size(), 10))
+		}
 	}
-	return strconv.FormatInt(st.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(st.Size(), 10)
+	return strings.Join(sig, ",")
 }
 
 // agyProbeBlocked reports whether agy must not be run at all for an account: an agy found on PATH (not one the config
@@ -61,8 +63,7 @@ func (d *Daemon) agyTokenSig(account string) string {
 // file is missing.
 func (d *Daemon) agyProbeBlocked(account string) bool {
 	if account != "" {
-		_, err := os.Stat(d.accountLoginFile(agy.Kind, account))
-		return err != nil
+		return !anyFileExists(d.accountLoginFiles(agy.Kind, account))
 	}
 	if d.rt.cfg.Binaries["agy"] != "" {
 		return false
@@ -200,4 +201,14 @@ func (d *Daemon) agyLoginAlertPass(ctx context.Context, account string) {
 		}
 		d.deliverSoon(lead.Id)
 	}
+}
+
+// anyFileExists reports whether one of the files exists.
+func anyFileExists(files []string) bool {
+	for _, f := range files {
+		if _, err := os.Stat(f); err == nil {
+			return true
+		}
+	}
+	return false
 }
