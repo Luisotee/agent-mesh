@@ -257,10 +257,12 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	if a.Kind != claude.Kind || !d.leanForRole(d.store.Read(ctx), a.Role) {
 		// A non-lean Claude launch still carries a `--mcp browse` server: its adapter has no added-servers path,
 		// so the synthetic entry rides an MCP file holding everything the launch loads anyway.
-		if a.Kind == claude.Kind && browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
-			// forceAll: this launch is not lean, so its file must hold every known server (a policy file
-			// would silently cut the user-scope servers a non-lean launch loads); with no resolvable
-			// browse binary the file is "" and the launch loads its config as before.
+		if a.Kind == claude.Kind && browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp, a.Model) {
+			// Claude's adapter has no added-servers path, so a browse server (native `--mcp browse` on its own
+			// provider, or the translated `--chrome` on a gateway launch) arrives through an MCP file. forceAll:
+			// this launch is not lean, so its file must hold every known server (a policy file would silently cut
+			// the user-scope servers a non-lean launch loads); with no resolvable browse binary the file is ""
+			// and the launch loads its config as before.
 			path, err := d.writeMCPFile(d.store.Read(ctx), a, env, true)
 			if err != nil {
 				return nil, err
@@ -338,7 +340,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 	}
 	allKnown := forceAll || mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors)
 	var browse map[string]any
-	if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+	if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp, a.Model) {
 		browse, _ = d.browseEntry(r, env) // a missing binary leaves it out; browserLaunch notes it
 	}
 	// Only Claude's file can carry the synthetic entry (it has no added-servers path); for every other
@@ -395,6 +397,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 				}
 			}
 		}
+		// Claude takes browse through its MCP file (no added-servers path), on its own provider and on a gateway.
 		if browse != nil && a.Kind == claude.Kind {
 			doc.Servers[browserServer] = browse
 		}

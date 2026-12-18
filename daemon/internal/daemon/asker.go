@@ -424,10 +424,25 @@ func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo string, ln lean,
 		rjob.Band = ln.band
 	}
 	ranked, _ := d.rankedCandidates(context.Background(), r, rjob, "", repo, ln)
+	// The first entry the pick could start now: a model held on every account is passed over, so the CLI chosen is
+	// the one whose best model is free, never a CLI whose top model is held (its walk would then fall to its own
+	// weaker fallback before another CLI's top model).
+	now := d.now()
+	firstOn := ""
 	for _, c := range ranked {
-		if !d.kindOffFor(r, c.CLI, off) {
-			return c.CLI
+		if d.kindOffFor(r, c.CLI, off) {
+			continue
 		}
+		if !d.modelHeldOnAll(r, c.CLI, c.ID, now).IsZero() {
+			if firstOn == "" {
+				firstOn = c.CLI
+			}
+			continue
+		}
+		return c.CLI
+	}
+	if firstOn != "" {
+		return firstOn // every usable entry is held: the first one's CLI waits for its reset
 	}
 	if len(ranked) > 0 {
 		return ranked[0].CLI // every ranked CLI is turned off: never lock the host out

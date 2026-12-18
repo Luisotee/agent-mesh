@@ -144,7 +144,7 @@ func cliLabel(kind string) string {
 	case copilot.Kind:
 		return "Copilot"
 	case cursor.Kind:
-		return "Cursor"
+		return "Grok Build"
 	default:
 		return "Claude Code"
 	}

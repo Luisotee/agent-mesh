@@ -1589,7 +1589,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+   *  Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
+   *  but a hold can still be set by hand). A device only.
    */
   override suspend fun setModelHold(request: SetModelHoldRequest, headers: Headers): ResponseMessage<SetModelHoldResponse> = client.unary(
     request,

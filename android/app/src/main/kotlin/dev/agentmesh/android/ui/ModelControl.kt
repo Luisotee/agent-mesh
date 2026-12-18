@@ -358,15 +358,12 @@ private fun FirstPage(
                     }
                 }
             }
-            // Cursor has no separate effort axis (its effort, where it has one, is in the model id), so none is offered.
-            if (kind != "cursor") {
-                item { GroupLabel("Effort") }
-                item {
-                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(defaultOf(kind).second.takeIf { model.isEmpty() }.orEmpty().ifEmpty { "Default" }) }, modifier = Modifier.testTag("effort-default"))
-                        EFFORTS.forEach { e ->
-                            FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
-                        }
+            item { GroupLabel("Effort") }
+            item {
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(defaultOf(kind).second.takeIf { model.isEmpty() }.orEmpty().ifEmpty { "Default" }) }, modifier = Modifier.testTag("effort-default"))
+                    EFFORTS.forEach { e ->
+                        FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
                     }
                 }
             }

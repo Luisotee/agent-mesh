@@ -42,6 +42,9 @@ func (d *Daemon) writeWorktreeFiles(ctx context.Context, worktree string, files 
 		return err
 	}
 	for _, f := range files {
+		if filepath.ToSlash(filepath.Clean(f.Path)) == ".grok/hooks/agent-mesh.json" {
+			clearStaleCursorHooks(ctx, worktree, realWT) // grok also reads the old .cursor/hooks.json: both would fire
+		}
 		rel := filepath.Clean(f.Path)
 		if rel == "" || rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("invalid worktree file path %q", f.Path)
@@ -305,9 +308,15 @@ func fencedDirsFor(kind string) []string {
 	case "codex":
 		return []string{".codex/skills", ".agents/skills"}
 	case "cursor":
-		return []string{".cursor/skills", ".cursor/rules", ".agents/skills"}
+		// Grok Build loads project hooks, config and skills from .grok, .cursor and (by compatibility)
+		// .claude, all gated by the same folder trust the launch grants: a fenced (read-only) launch keeps
+		// none of a PR head's — the mesh's own hooks file is written into the fresh .grok afterwards.
+		return []string{".grok", ".cursor", ".claude", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode", ".codex/skills", ".cursor/skills", ".cursor/rules"}, agyFencedDirs...)
+		// .claude too: grok loads a clone's .claude hooks by compatibility under --trust, and a peer checkout
+		// is shared by askers of every CLI (a Claude peer asker does not need the project's .claude either:
+		// fenced Claude loads user settings only).
+		return append([]string{".opencode", ".codex/skills", ".grok", ".cursor", ".claude"}, agyFencedDirs...)
 	default:
 		return nil
 	}
@@ -546,6 +555,30 @@ func clearCursorMCPWorktree(ctx context.Context, worktree string) {
 		return
 	}
 	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/mcp.json") {
+		if err := os.Remove(p); err == nil {
+			tidyIgnore(worktree, slashRel)
+		}
+	}
+}
+
+// clearStaleCursorHooks removes a daemon-written worktree/.cursor/hooks.json left by a pre-Grok launch: grok
+// reads that file through its Cursor compatibility layer as well as the mesh's new
+// .grok/hooks/agent-mesh.json, so keeping both would fire every hook twice. Only the daemon's own file goes
+// (untracked, and covered by the daemon's .cursor/.gitignore), never a repo's own hooks file.
+func clearStaleCursorHooks(ctx context.Context, worktree, realWT string) {
+	slashRel := ".cursor/hooks.json"
+	p := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := inside(realWT, p); err != nil {
+		return
+	}
+	if exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil {
+		return // tracked: the repo's own hooks file, not the mesh's
+	}
+	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/hooks.json") {
 		if err := os.Remove(p); err == nil {
 			tidyIgnore(worktree, slashRel)
 		}
@@ -871,34 +904,136 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		clearAgyDaemonSkills(worktree, realWT, nil)
 	}
 	for _, dir := range fencedDirsFor(kind) {
-		if _, err := os.Lstat(filepath.Join(worktree, filepath.FromSlash(dir))); err == nil {
-			// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
-			// it goes to the quarantine too, under a name of its own, and stays there.
-			listed := slicesContains(st.Dirs, dir)
-			as := dir
-			if listed {
-				as = fmt.Sprintf("%s~%d", dir, time.Now().UnixNano())
-			}
-			out, _ := git(ctx, worktree, "ls-files", "-z", "--", dir)
-			for _, p := range strings.Split(out, "\x00") {
-				if p = strings.TrimSpace(p); p != "" {
-					if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
-						return err
-					}
-				}
-			}
-			if err := moveAs(dir, as); err != nil {
-				return err
-			}
-			if !listed {
-				st.Dirs = addUnique(st.Dirs, dir)
-				if err := writeROFences(agentDir, st); err != nil {
+		src := filepath.Join(worktree, filepath.FromSlash(dir))
+		if _, err := os.Lstat(src); err != nil {
+			continue
+		}
+		// The mesh's own neutral files from an earlier launch (hooks, mcp.json, their .gitignore) are not the
+		// repo's: clear them first, so a reopen does not quarantine its own files under a ~ name that restore
+		// would never remove. Anything else standing there is the head's, as untrusted as at the first launch.
+		clearFencedDaemonFiles(worktree, realWT, dir, st)
+		if _, err := os.Lstat(src); err != nil {
+			continue // cleared away: the dir was already quarantined at the first launch and is recorded
+		}
+		// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
+		// it goes to the quarantine too, under a name of its own, and stays there.
+		listed := slicesContains(st.Dirs, dir)
+		as := dir
+		if listed {
+			as = fmt.Sprintf("%s~%d", dir, time.Now().UnixNano())
+		}
+		out, _ := git(ctx, worktree, "ls-files", "-z", "--", dir)
+		for _, p := range strings.Split(out, "\x00") {
+			if p = strings.TrimSpace(p); p != "" {
+				if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
 					return err
 				}
 			}
 		}
+		dst := filepath.Join(quarantine, filepath.FromSlash(as))
+		if _, err := os.Lstat(dst); err == nil && !listed {
+			// The files loop already moved some of this dir's files into the quarantine (a tracked
+			// .cursor/mcp.json on a head using Cursor MCP): merge the rest in beside them instead of
+			// failing on the occupied destination.
+			if err := mergeMoveDir(ctx, src, dst, realWT); err != nil {
+				return err
+			}
+		} else if err := moveAs(dir, as); err != nil {
+			return err
+		}
+		if !listed {
+			st.Dirs = addUnique(st.Dirs, dir)
+			if err := writeROFences(agentDir, st); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// clearFencedDaemonFiles removes the daemon-written files of an earlier launch from a fenced dir: the neutral
+// files recorded in st (hooks, mcp.json and its snapshot), the daemon-written .gitignore beside them, and the
+// now-empty folders they stood in. A head's own file at a recorded path was moved to the quarantine at the
+// first launch, so what stands at that path now is the neutral file; nothing of the head's is touched here.
+func clearFencedDaemonFiles(worktree, realWT, dir string, st roFences) {
+	root := filepath.Join(worktree, filepath.FromSlash(dir))
+	// A head's .grok/.cursor/.claude may be a symlink out of the worktree: never walk through it (ReadDir
+	// follows links, and removing the emptied folders it empties would delete directories outside the
+	// worktree). The move step then refuses it by its inside() check, as it did before this clearing existed.
+	if fi, err := os.Lstat(root); err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+		return
+	}
+	if inside(realWT, root) != nil {
+		return
+	}
+	var walk func(d string)
+	walk = func(d string) {
+		subs, err := os.ReadDir(d)
+		if err != nil {
+			return
+		}
+		for _, e := range subs {
+			p := filepath.Join(d, e.Name())
+			if e.Type()&os.ModeSymlink != 0 {
+				continue // never follow or remove a link from here; the move step quarantines it as a path
+			}
+			if e.IsDir() {
+				walk(p)
+				if inside(realWT, p) == nil {
+					_ = os.Remove(p) // only an emptied folder goes; a leftover file keeps it
+				}
+				continue
+			}
+			rel, rerr := filepath.Rel(worktree, p)
+			if rerr != nil {
+				continue
+			}
+			rel = filepath.ToSlash(rel)
+			if slicesContains(st.Files, rel) || (e.Name() == ".gitignore" && daemonWrittenIgnore(p)) {
+				if inside(realWT, p) == nil {
+					_ = os.Remove(p)
+				}
+			}
+		}
+	}
+	walk(root)
+	_ = os.Remove(root)
+}
+
+// daemonWrittenIgnore reports whether a .gitignore is the daemon's own (its marker line first).
+func daemonWrittenIgnore(p string) bool {
+	b, err := os.ReadFile(p)
+	return err == nil && strings.HasPrefix(string(b), ignoreMarker+"\n")
+}
+
+// mergeMoveDir moves every entry of src into dst, then removes src, recursing where both sides hold a
+// directory of the same name (the files loop already moved e.g. .grok/hooks/agent-mesh.json into
+// quarantine/.grok/hooks/, whose sibling files still stand in the worktree's hooks/).
+func mergeMoveDir(ctx context.Context, src, dst, realWT string) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		s := filepath.Join(src, e.Name())
+		if err := inside(realWT, s); err != nil {
+			return err
+		}
+		d := filepath.Join(dst, e.Name())
+		if di, err := os.Lstat(d); err == nil {
+			if di.IsDir() && di.Mode()&os.ModeSymlink == 0 && e.IsDir() && e.Type()&os.ModeSymlink == 0 {
+				if err := mergeMoveDir(ctx, s, d, realWT); err != nil {
+					return err
+				}
+				continue
+			}
+			return fmt.Errorf("quarantine already holds %s", filepath.Base(d))
+		}
+		if err := os.Rename(s, d); err != nil {
+			return err
+		}
+	}
+	return os.Remove(src)
 }
 
 func slicesContains(list []string, s string) bool {

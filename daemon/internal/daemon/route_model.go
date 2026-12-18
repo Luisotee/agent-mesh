@@ -34,6 +34,7 @@ var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher":
 // drift. A caller that names a kind or a model sees that pick, with basis "named"; otherwise the job's own default.
 func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
 	m := req.Msg
+	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
 	job := strings.ToLower(strings.TrimSpace(m.Job))
 	if job == "" {
 		job = "worker"
@@ -374,7 +375,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
-		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind)}
+		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), LevelWorth: d.levelWorth(r)}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)
@@ -416,13 +417,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if h := held(c); h != "" {
 			s += ", " + h
 		}
-		switch c.Pool {
-		case routing.Surplus:
-			s += ", pool resets soon"
-		case routing.Tight:
-			s += ", pool tight"
-		}
-		if c.Free {
+		if c.CostNote != "" && kind != routing.Lead {
+			s += ", " + c.CostNote
+		} else if c.Free {
 			s += ", free"
 		}
 		if c.NamedOnly {

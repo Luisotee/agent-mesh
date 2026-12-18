@@ -435,6 +435,7 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 				return nil, fmt.Errorf("%s is removed from the registry, but its worktree %s could not be: %w", p.Name, p.Worktree, err)
 			}
 		}
+		d.pruneGrokTrust(p.Worktree)
 	}
 	if m.DeleteClone {
 		if err := os.RemoveAll(p.Repo); err != nil {

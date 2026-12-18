@@ -10,14 +10,12 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
-
-// nearReservePct is how many points under a window's reserve line count as near it (a tight pool).
-const nearReservePct = 10.0
 
 // catalogKindJobs maps a catalog kind to the plan-job a CLI must allow for a default pick of it.
 var catalogKindJobs = map[routing.Kind]string{
@@ -102,6 +100,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 		if pin.Note != "" {
 			m.Note = pin.Note
 		}
+		if pin.Price != nil {
+			m.Price = pin.Price
+		}
 		if m.Fit == nil && len(pin.Fit) > 0 {
 			m.Fit = map[string]settings.CatalogCell{}
 		}
@@ -139,6 +140,12 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			}
 			if rt.NamedOnly {
 				cur.NamedOnly = true
+			}
+			if rt.PayPerUse {
+				cur.PayPerUse = true
+			}
+			if rt.Price != nil {
+				cur.Price = rt.Price
 			}
 			if rt.Note != "" {
 				cur.Note = rt.Note
@@ -179,13 +186,13 @@ func expandLocalRoutes(cat map[string]settings.CatalogModel) map[string]settings
 	return cat
 }
 
-// poolWindow is one quota window reading a pool state is worked out from.
+// poolWindow is one quota window reading a pool state is worked out from, with when it was read.
 type poolWindow struct {
-	used    float64
-	resets  time.Time
-	window  time.Duration
-	weekly  bool
-	applies bool
+	used   float64
+	resets time.Time
+	window time.Duration
+	weekly bool
+	at     time.Time
 }
 
 // goPoolLength is a Go meter window's length: its own (the monthly one is 30 days), else the short or weekly default.
@@ -196,25 +203,27 @@ func goPoolLength(key string, weekly bool) time.Duration {
 	return windowOf(weekly)
 }
 
-// poolWindows reads the windows the reserve check already uses for kind/model, as (used%, reset, length).
-func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model string) []poolWindow {
+// poolWindows reads the windows the reserve check already uses for kind/model on one account, as (used%, reset,
+// length, read at), from the cached meters only (a pick never waits on the network).
+func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model, account string) []poolWindow {
 	now := d.now()
 	var out []poolWindow
 	switch {
 	case goModel(kind, model):
-		meter, _ := d.goUsage(ctx, goHoldAccount(kind, ""), false, false)
+		meter, _ := d.goUsage(ctx, goHoldAccount(kind, account), false, false)
 		for _, w := range meter.Windows {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
 			weekly := w.Key != "rolling"
-			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: goPoolLength(w.Key, weekly), weekly: weekly, applies: true})
+			out = append(out, poolWindow{used: w.Percent, resets: w.ResetsAt, window: goPoolLength(w.Key, weekly), weekly: weekly, at: meter.FetchedAt})
 		}
 	case kind == "claude":
-		snap := d.claudeUsage(ctx, "", false, false)
+		snap := d.claudeUsage(ctx, account, false, false)
 		if snap == nil {
 			return nil
 		}
+		at := snapshotTime(snap)
 		for key, w := range snap.Windows {
 			if !claudeWindowApplies(key, model) || claudeWindowStale(w, now) {
 				continue
@@ -224,19 +233,24 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model st
 				continue
 			}
 			weekly := key != "five_hour"
-			out = append(out, poolWindow{used: w.Used, resets: rt, window: windowOf(weekly), weekly: weekly, applies: true})
+			out = append(out, poolWindow{used: w.Used, resets: rt, window: windowOf(weekly), weekly: weekly, at: at})
 		}
 	case kind == codex.Kind:
-		if rd := d.codexRateLimitsCached(""); rd != nil {
+		if rd := d.codexRateLimitsCached(account); rd != nil {
 			for _, w := range rd.windows {
 				if codexWindowStale(w.resets, now) {
 					continue
 				}
-				out = append(out, poolWindow{used: w.used, resets: w.resets, window: windowOf(w.weekly), weekly: w.weekly, applies: true})
+				out = append(out, poolWindow{used: w.used, resets: w.resets, window: windowOf(w.weekly), weekly: w.weekly, at: rd.at})
 			}
 		}
+	case kind == cursor.Kind:
+		// Grok Build's one weekly pool for its own models.
+		if rd := d.grokRateLimitsCached(account); rd != nil && !rd.resets.IsZero() && rd.resets.After(now) {
+			out = append(out, poolWindow{used: rd.used, resets: rd.resets, window: windowOf(true), weekly: true, at: rd.at})
+		}
 	case kind == "agy":
-		rows, at := d.cachedAgyUsageRows("", now)
+		rows, at := d.cachedAgyUsageRows(account, now)
 		if at.IsZero() {
 			return nil
 		}
@@ -246,69 +260,41 @@ func (d *Daemon) poolWindows(ctx context.Context, r store.Reader, kind, model st
 			if !ok {
 				continue
 			}
-			out = append(out, poolWindow{used: float64(100 - row.Left), resets: rt, window: windowOf(row.Weekly()), weekly: row.Weekly(), applies: true})
+			out = append(out, poolWindow{used: float64(100 - row.Left), resets: rt, window: windowOf(row.Weekly()), weekly: row.Weekly(), at: at})
 		}
 	}
 	return out
 }
 
-// longWindows are the windows a pick is judged by: the long ones (a five-hour window resets soon, so spending it
-// costs nothing lasting; the user, 2026-12-17). A pool with no long reading is judged by the short ones it has.
-func longWindows(ws []poolWindow) []poolWindow {
-	var long []poolWindow
-	for _, w := range ws {
-		if w.weekly {
-			long = append(long, w)
+// anyAccountPrepaid reports whether any account a pick of this model would try (accountTryOrder) has prepaid
+// pay-as-you-go credit configured in its cached grok reading.
+func (d *Daemon) anyAccountPrepaid(r store.Reader, kind, model string) bool {
+	for _, acct := range d.accountTryOrder(r, kind, model, "") {
+		if d.grokPrepaidOK(acct) {
+			return true
 		}
 	}
-	if len(long) == 0 {
-		return ws
-	}
-	return long
+	return false
 }
 
-// poolState generalises the security review's reserve readings: Tight within the near-reserve band of
-// the reserve line or ahead of pace, judged by the pool's long windows only (a short window at its reserve is
-// held by `reserveCheck`, not ranked here); Surplus when a long window
-// resets soon with quota unused (the `usage.reset_soon` condition); Normal otherwise, pools with no
-// readings (free pools, Cursor) included.
-func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model string) routing.PoolState {
-	limKind := kind
-	if goModel(kind, model) {
-		limKind = "opencode"
-	}
-	lim := d.reserveLimits(r, limKind)
-	windows := d.poolWindows(ctx, r, kind, model)
-	now := d.now()
-	for _, w := range longWindows(windows) {
-		if !lim.off() && w.used >= lim.stopLine(w.weekly)-nearReservePct {
-			return routing.Tight
+// catalogReserveCheck is reserveCheck for the catalog preview over every account the pick would try: nil when any
+// one of them passes, else the first account's reason, noting when it holds every account of the CLI.
+func (d *Daemon) catalogReserveCheck(r store.Reader, kind, model, effort string) error {
+	accts := d.accountTryOrder(r, kind, model, "")
+	var first error
+	for _, acct := range accts {
+		err := d.reserveCheck(r, "", kind, acct, model, effort, "the catalog preview", false)
+		if err == nil {
+			return nil
 		}
-		if _, pace := paceOf(w.used, w.resets, w.window, now); pace != "" {
-			return routing.Tight
+		if first == nil {
+			first = err
 		}
 	}
-	if d.settingBool(r, "usage.reset_soon") {
-		var soonWindow, soonUnused float64
-		if v, err := d.Setting(r, "usage.reset_soon_window"); err == nil {
-			soonWindow, _ = v.(float64)
-		}
-		if v, err := d.Setting(r, "usage.reset_soon_unused"); err == nil {
-			soonUnused, _ = v.(float64)
-		}
-		if soonWindow > 0 {
-			for _, w := range windows {
-				if !w.weekly || w.resets.IsZero() {
-					continue
-				}
-				left := w.resets.Sub(now)
-				if left > 0 && left <= time.Duration(soonWindow*float64(time.Second)) && 100-w.used >= soonUnused {
-					return routing.Surplus
-				}
-			}
-		}
+	if first != nil && len(accts) > 1 {
+		return fmt.Errorf("%s (on every %s account)", first.Error(), kind)
 	}
-	return routing.Normal
+	return first
 }
 
 // candidates builds the runnable catalog candidates for job with the filters every default pick already
@@ -389,6 +375,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 		}
 	}
 
+	cr := d.costRulesOf(r)
 	var cands []routing.Candidate
 	var notes []string
 	seenNote := map[string]bool{}
@@ -446,6 +433,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			}
 			if !d.goAllowed(r, id) {
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
+				continue
+			}
+			if rt.PayPerUse && !d.anyAccountPrepaid(r, cli, id) {
+				// A pay-per-use route (Grok Build's third-party models bill at list price from prepaid
+				// credit): no default or top-tier pick may land on it unless an account the pick would
+				// try has that credit configured (per-account cached grok readings). A caller who names
+				// the model does not come through candidates and is unaffected.
+				note(fmt.Sprintf("%s skipped: a pay-per-use model and no prepaid credit is configured for it", name))
 				continue
 			}
 			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.
@@ -506,15 +501,21 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if effort == "" {
 				effort = "medium"
 			}
-			if err := d.reserveCheck(r, "", cli, "", id, effort, "the catalog preview", false); err != nil && !d.planFree(cli, id) {
+			if err := d.catalogReserveCheck(r, cli, id, effort); err != nil && !d.planFree(cli, id) {
 				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
 				continue
 			}
-			pool := routing.Normal
-			if !local {
-				pool = d.poolState(ctx, r, cli, id)
-			}
 			free := d.planFree(cli, id)
+			pf := poolFacts{state: routing.Normal, discount: 1}
+			if !local && !free {
+				// A free route skips the paid pool meter (as it skips reserveCheck): a Go-free model does not
+				// spend the Go allowance, so the Go meter never discounts it or puts it first.
+				pf = d.poolOf(ctx, r, cr, cli, id)
+			}
+			cost, costKnown, costNote := d.routeCost(r, cr, key, m, rt, cli, id, free, local, pf)
+			if pf.note != "" {
+				costNote += "; " + pf.note
+			}
 			var speedKnown bool
 			var speedBucket int
 			if job.Pace == routing.PaceUrgent && !local && !free {
@@ -525,7 +526,8 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family,
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: free, Local: local, Pool: pool,
+				Free: free, Local: local, Pool: pf.state,
+				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth:    catalogBreadth(m),
 				Fast:       job.Pace == routing.PaceUrgent && m.Family != "" && fastFams[m.Family] && !local && !free,
@@ -585,6 +587,9 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 	}
 	if !job.NarrowFirst {
 		job.NarrowFirst = d.kindListed(r, "routing.narrow_first", job.Kind)
+	}
+	if job.LevelWorth == 0 {
+		job.LevelWorth = d.levelWorth(r)
 	}
 	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
 	// or the security pass). A caller that knows the run passes its lean (`leanFor`); here the repo's mode,

@@ -53,6 +53,17 @@ var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 // AgentKinds are the CLI adapters a `kinds` or `slots` value may name (design §22).
 var AgentKinds = []string{"claude", "agy", "copilot", "codex", "cursor", "opencode"}
 
+// CanonicalKind maps a kind as a user typed it to its kind id: "grok" (Grok Build's CLI name) is the
+// "cursor" kind, whose id predates the rename. Every other value is only trimmed and lowered, so an old
+// config's stored "cursor" resolves exactly as it always did.
+func CanonicalKind(kind string) string {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if kind == "grok" {
+		return "cursor"
+	}
+	return kind
+}
+
 // Leaf is one setting's definition. Default is a JSON value: nil, bool, float64, string, []any or map[string]any.
 type Leaf struct {
 	Key     string
@@ -279,9 +290,13 @@ func Check(l Leaf, v any) (any, error) {
 			return bad()
 		}
 	case Kinds:
-		if !list(v, func(x any) bool { return oneOf(x, l.kinds()) }) {
+		if !list(v, func(x any) bool {
+			s, ok := x.(string)
+			return ok && oneOf(CanonicalKind(s), l.kinds())
+		}) {
 			return bad()
 		}
+		return canonicalKinds(v), nil
 	case Slots:
 		slot := func(x any) bool {
 			return list(x, func(k any) bool { return slotEntry(k, l.kinds()) }) && len(x.([]any)) > 0
@@ -289,6 +304,7 @@ func Check(l Leaf, v any) (any, error) {
 		if !list(v, slot) {
 			return bad()
 		}
+		return canonicalSlots(v), nil
 	case MBOrAuto:
 		if s, ok := v.(string); !ok || s != "auto" {
 			if !whole(v, math.MaxInt32) {
@@ -497,7 +513,7 @@ var (
 var sizes = []string{"trivial", "small", "large"}
 
 // tierKindNames are the CLIs' names as a label spells them.
-var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode"}
+var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "codex": "Codex", "cursor": "Grok Build", "opencode": "OpenCode"}
 
 // DefaultLeaves is the host's table. An app's own rows (`app.*`) are appended here.
 func DefaultLeaves() []Leaf {
@@ -844,11 +860,15 @@ func DefaultLeaves() []Leaf {
 				return nil
 			}},
 		Leaf{Key: "usage.reset_soon", Label: "Point out a quota window about to reset", Group: GroupLimits, Advanced: true, Type: Bool, Default: true,
-			Summary: "when a weekly or monthly quota window (never a five-hour one) is within `usage.reset_soon_window` of its reset with at least `usage.reset_soon_unused` percent unused, `mesh brief` and the pace lines rank that pool first and say to use it now; off hides the signal"},
+			Summary: "when a weekly or monthly quota window (never a five-hour one) is within `usage.reset_soon_window` (or `usage.reset_soon_share` of its length, whichever is longer) of its reset, with a fresh reading (`usage.fresh_for`), no other long window of the pool ahead of its pace, and at least `usage.reset_soon_unused` percent unused, `mesh brief` and the pace lines rank that pool first and say to use it now; off hides the signal"},
 		Leaf{Key: "usage.reset_soon_window", Label: "A reset this close counts as soon", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 7200.0,
-			Summary: "seconds until a quota window's reset at which it counts as resetting soon (`usage.reset_soon`); 0 turns the signal off"},
-		Leaf{Key: "usage.reset_soon_unused", Label: "And this much of it unused", Group: GroupLimits, Advanced: true, Type: Percent, Default: 60.0,
+			Summary: "seconds until a quota window's reset at which it counts as resetting soon (`usage.reset_soon`; `usage.reset_soon_share` may widen it); 0 turns the signal off"},
+		Leaf{Key: "usage.reset_soon_share", Label: "Or this share of the window before it", Group: GroupLimits, Advanced: true, Type: Percent, Default: 5.0,
+			Summary: "percent of a quota window's length before its reset at which it also counts as resetting soon (`usage.reset_soon`): the later of this and `usage.reset_soon_window` applies (5% is 8.4 hours of a week, 36 hours of a month)"},
+		Leaf{Key: "usage.reset_soon_unused", Label: "And this much of it unused", Group: GroupLimits, Advanced: true, Type: Percent, Default: 25.0,
 			Summary: "percent of a quota window that must be unused for it to be worth using before it resets (`usage.reset_soon`)"},
+		Leaf{Key: "usage.fresh_for", Label: "A quota reading counts as fresh for", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 21600.0,
+			Summary: "seconds a quota meter reading is trusted for steering: an older (or missing) one gives a pool no expiry discount and no reset-soon priority, since use only grows within a window; the daemon refreshes a stale meter in the background when a pick depends on it. Holds and the reserve still read it"},
 		Leaf{Key: "idle_retire", Label: "Retire idle agents after", Group: GroupAgents, Type: Seconds, Default: 300.0,
 			Summary: "seconds an agent idle after its done or failed stays open before it is retired; 0 never retires"},
 		Leaf{Key: "idle_retire.review", Label: "Retire idle reviewers and askers after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 15.0,
@@ -891,7 +911,7 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an OpenCode agent's open reply may go with no new part while a tool call is running (a long gate, a test suite, a build) before its parent is told once; `opencode.stall_after` applies when no tool is running, and a declared wait holds either; 0 never tells"},
 		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings, Feed: true,
 			Default: FeedDefault("opencode.go_models", []any{}),
-			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A \"*\" entry allows every priced-cheap Go model (priced at or below the cheap line), never a dearer one. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
+			Summary: "the opencode-go/ models this host allows: the cheap paid pool's model or cheaper, meaning at least as many requests per five hours as the cheap line, or free. A \"*\" entry allows every Go model the live Go catalog prices (since serial 31): the cost ranking puts a dear one after every cheaper fitting model, so it runs only when those are held. A spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
@@ -1233,10 +1253,60 @@ func slotEntry(v any, kinds []string) bool {
 		return false
 	}
 	kind, model, named := strings.Cut(s, ":")
+	kind = CanonicalKind(kind)
 	if !named {
 		return slices.Contains(kinds, kind)
 	}
 	return slices.Contains(kinds, kind) && strings.TrimSpace(model) == model && model != ""
+}
+
+// canonicalKinds rewrites a validated Kinds value with each kind's canonical id (Check's returned form).
+func canonicalKinds(v any) any {
+	xs, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	out := make([]any, len(xs))
+	for i, x := range xs {
+		if s, ok := x.(string); ok {
+			out[i] = CanonicalKind(s)
+		} else {
+			out[i] = x
+		}
+	}
+	return out
+}
+
+// canonicalSlots rewrites a validated Slots value the same way, in each entry's kind part.
+func canonicalSlots(v any) any {
+	slots, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	out := make([]any, len(slots))
+	for i, x := range slots {
+		xs, ok := x.([]any)
+		if !ok {
+			out[i] = x
+			continue
+		}
+		row := make([]any, len(xs))
+		for j, e := range xs {
+			s, ok := e.(string)
+			if !ok {
+				row[j] = e
+				continue
+			}
+			kind, model, named := strings.Cut(s, ":")
+			if named {
+				row[j] = CanonicalKind(kind) + ":" + model
+			} else {
+				row[j] = CanonicalKind(s)
+			}
+		}
+		out[i] = row
+	}
+	return out
 }
 
 // ParseReviewsOnlyModel reads one entry of `quota_reviews_only.models`: `kind:model=percent`. The model is lowered

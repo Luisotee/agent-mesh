@@ -41,7 +41,7 @@ func modelFamily(kind, model string) string {
 		}
 	case "cursor":
 		if m == "" {
-			return "cursor"
+			return "xai"
 		}
 	}
 	if m == "" {
@@ -65,6 +65,7 @@ var familyWords = []struct {
 	{"minimax", []string{"minimax"}},
 	{"seaglass", []string{"seaglass"}},
 	{"openai", []string{"gpt", "codex"}},
+	{"xai", []string{"grok"}},
 	{"muse", []string{"muse"}},
 }
 

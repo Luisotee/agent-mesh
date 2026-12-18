@@ -120,28 +120,67 @@ func (d *Daemon) opencodeBinary() (string, bool) {
 	return d.cliBinary(opencode.Kind)
 }
 
-// binaryName is the executable a kind launches by default (Cursor's kind is its short name, its binary the long one).
+// binaryName is the executable a kind launches by default (the cursor kind's binary is grok: Cursor became
+// Grok Build, whose CLI is `grok`).
 func binaryName(kind string) string {
 	if kind == "cursor" {
-		return "cursor-agent"
+		return "grok"
 	}
 	return kind
 }
+
+// grokBinaryNames are the executables the cursor kind launches by, in order: a Grok Build install links all
+// of grok, agent and cursor-agent to the one binary, so the first found wins. A legacy name (agent,
+// cursor-agent) is accepted only when it resolves through symlinks to the same file as a grok install found
+// on this host: `agent` is a common name for unrelated tools, and detection never runs an arbitrary PATH
+// binary to find out (an old pre-Grok cursor-agent, whose flags are not grok's, is refused the same way).
+func grokBinaryNames() []string { return []string{"grok", "agent", "cursor-agent"} }
 
 func (d *Daemon) cliBinary(kind string) (string, bool) {
 	if bin := d.rt.cfg.Binaries[kind]; bin != "" {
 		st, err := os.Stat(bin)
 		return bin, err == nil && fsutil.IsExecutable(bin, st)
 	}
+	if kind == "cursor" {
+		grokBin, grokOK := d.lookUpCLI("grok")
+		for _, name := range grokBinaryNames() {
+			bin, ok := d.lookUpCLI(name)
+			if !ok {
+				continue
+			}
+			if name == "grok" {
+				return bin, true
+			}
+			if grokOK && sameResolvedFile(bin, grokBin) {
+				return bin, true
+			}
+		}
+		return "", false
+	}
+	return d.lookUpCLI(binaryName(kind))
+}
+
+// sameResolvedFile reports whether two executable paths resolve (through symlinks) to the same file.
+func sameResolvedFile(a, b string) bool {
+	ra, errA := filepath.EvalSymlinks(a)
+	rb, errB := filepath.EvalSymlinks(b)
+	if errA == nil && errB == nil {
+		return ra == rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// lookUpCLI finds one executable by name, never running it.
+func (d *Daemon) lookUpCLI(name string) (string, bool) {
 	if d.rt.cfg.LookPath != nil {
-		return d.rt.cfg.LookPath(binaryName(kind))
+		return d.rt.cfg.LookPath(name)
 	}
 	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
-		if bin, ok := lookPath(binaryName(kind), pathList); ok {
+		if bin, ok := lookPath(name, pathList); ok {
 			return bin, true
 		}
 	}
-	bin, err := exec.LookPath(binaryName(kind))
+	bin, err := exec.LookPath(name)
 	return bin, err == nil
 }
 

@@ -92,6 +92,9 @@ type usageState struct {
 	alerted     map[string]map[string]time.Time // runID -> alertKey -> expiresAt
 	codexRates  map[string]*codexRateReading    // account -> last app-server rate-limits reading
 	codexFailed map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
+	grokRates   map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
+	grokFailed  map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
+	refreshed   map[string]time.Time            // kind+account -> when the cost ranking last asked for a stale meter's refresh
 }
 
 type agyReserveHit struct {
@@ -607,6 +610,8 @@ func (d *Daemon) forgetAccountUsage(id string) {
 	delete(d.rt.usage.agyFetched, id)
 	delete(d.rt.usage.codexRates, id)
 	delete(d.rt.usage.codexFailed, id)
+	delete(d.rt.usage.grokRates, id)
+	delete(d.rt.usage.grokFailed, id)
 	d.rt.usage.mu.Unlock()
 }
 
@@ -805,6 +810,8 @@ func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account st
 				d.agyUsageRows(ctx, account, true, false)
 			case codex.Kind:
 				d.codexRateLimits(ctx, account, true) // forced: a fresh reading is what lifts the hold (reconcileCodexHolds)
+			case cursor.Kind:
+				d.grokRateLimits(ctx, account, true) // forced: a fresh reading is what lifts the reserve hold
 			}
 		}
 		return
@@ -812,6 +819,8 @@ func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind, account st
 	switch kind {
 	case codex.Kind:
 		d.codexRateLimits(ctx, account, false)
+	case cursor.Kind:
+		d.grokRateLimits(ctx, account, false)
 	case "claude":
 		d.recordUsage(ctx, account, d.claudeUsage(ctx, account, true, false), nil, time.Time{})
 	case "agy":
@@ -1066,8 +1075,14 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, account, model, effor
 				what, hit.label, hit.used, stopKey(hit.weekly), hit.line, resetPart)
 		}
 	case cursor.Kind:
-		// Cursor has no readable usage limit (docs checked; a CLI limitation, named in `mesh usage`): no
-		// reserve can page on it, so it is never held here – hand-set holds cover it and it stays pickable.
+		if hit := d.grokAtReserve(ctx, account, lim, reviewer, allowLive); hit != nil {
+			resetPart := ""
+			if hit.resets != "" {
+				resetPart = ", resets " + hit.resets
+			}
+			return exhausted("%s: grok build %s weekly pool is at %.0f%% (%s %.0f%%%s); wait for reset or the run's lead runs `mesh reserve off`",
+				what, hit.plan, hit.used, stopKey(true), hit.line, resetPart)
+		}
 	}
 	return nil
 }
@@ -1217,9 +1232,9 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 	out.AgyRows = d.agyRowsProto(r, "", rows, agyAt, alimits)
 	d.recordUsage(ctx, "", snap, rows, agyAt)
-	// Codex and Cursor quotas, named honestly: Codex's app-server reading (ChatGPT auth only; an API-key
-	// host reads nothing and hand holds cover it), and Cursor's gap (no readable limit in its docs, so no
-	// reserve pages on it – it stays pickable as a lead and hand holds are the cover).
+	// Codex and Grok Build quotas, named honestly: Codex's app-server reading (ChatGPT auth only; an API-key
+	// host reads nothing and hand holds cover it), and Grok Build's weekly pool from `grok usage --json`
+	// (verified live; a host with no reading stays covered by hand-set holds).
 	if d.installed(codex.Kind) {
 		if cr := d.codexRateLimits(ctx, "", refresh); cr != nil {
 			for _, w := range cr.windows {
@@ -1240,7 +1255,15 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		}
 	}
 	if d.installed(cursor.Kind) {
-		out.Notes = append(out.Notes, "cursor: no readable usage limit, so no quota reserve covers it; it stays pickable (leads included) and hand-set holds are the cover")
+		if gr := d.grokRateLimits(ctx, "", refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
+			line := fmt.Sprintf("grok build %s weekly pool: %.0f%% used", gr.plan, gr.used)
+			if !gr.resets.IsZero() {
+				line += ", resets " + gr.resets.UTC().Format(time.RFC3339)
+			}
+			out.Notes = append(out.Notes, line)
+		} else {
+			out.Notes = append(out.Notes, "grok build: no usage reading here (`grok usage --json` failed), so no quota reserve covers it; hand-set holds are the cover")
+		}
 	}
 	out.Unit = refPoolName
 	pools, _ := r.UsagePools()

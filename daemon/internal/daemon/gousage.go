@@ -446,6 +446,12 @@ func (d *Daemon) openCodePrice(model string) (goPrice, bool) {
 	return p, ok
 }
 
+// goModelPriced reports whether the live listing prices a Go model at all (what "*" in `opencode.go_models` passes).
+func (d *Daemon) goModelPriced(model string) bool {
+	p, ok := d.openCodePrice(model)
+	return ok && (p.in > 0 || p.out > 0)
+}
+
 // goModelPricedCheap reports whether a Go model's listed input and output prices are at or below the cheap paid model's. It is
 // the "or cheaper" half of the user's rule; without a listing it is false (only a listed model runs then).
 func (d *Daemon) goModelPricedCheap(model string) bool {

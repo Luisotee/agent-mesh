@@ -1,5 +1,5 @@
 // Package routing is the pure ranking engine: given a job (a kind of work at a level) and the candidates a
-// host can actually run, it orders them by fit first and quota only as a tie-break. It reads no settings and
+// host can actually run, it orders them by fit first, then by what a task costs on the plan each draws from. It reads no settings and
 // touches no store; the daemon builds the candidates and applies every acceptance filter before calling Rank.
 package routing
 
@@ -86,12 +86,12 @@ func CostFirst(pace string) bool { return pace == PacePatient || pace == PaceFru
 type PoolState int
 
 const (
-	// Surplus is a pool near its reset with quota to spare: use it before it expires.
+	// Surplus is a pool in the final hours of a long window with quota unused, a fresh reading and no other long
+	// window in the way: use it before it expires.
 	Surplus PoolState = iota
-	// Normal is everything else, including pools with no readings (free pools, Cursor).
+	// Normal is everything else, including pools with no readings (free pools, Cursor). A pool near its reserve or
+	// ahead of its pace is Normal too: its cost carries no expiry discount, and the reserve and the holds stop it.
 	Normal
-	// Tight is a pool whose long window is within its reserve line or ahead of its pace, or in a peak window: shed bulk work.
-	Tight
 )
 
 // Job is one pick: a kind at a level, whether the job rewards strength (take the strongest fitting model)
@@ -107,7 +107,10 @@ type Job struct {
 	AuthorFamily string
 	NamedOnly    bool // --tier top: named-only routes allowed
 	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one (forced on under patient or frugal)
-	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first
+	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first among equal costs
+	// LevelWorth is how much more a model one rating level above a balanced job may cost and still tie (1.5: its
+	// cost is divided by 1.5 per level above). 1 or less: no allowance.
+	LevelWorth float64
 }
 
 // Candidate is one runnable route: a model on a CLI, with its fit for the job's kind already resolved
@@ -126,15 +129,25 @@ type Candidate struct {
 	Fast                   bool // a family of `pace.urgent.families`: where urgent has no measurement, the order it falls back to
 	SpeedKnown             bool // urgent has a measured expected time for this model on this job
 	SpeedBucket            int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
+	// Cost is what one task on this route takes out of the plan it draws from, in dollars (plan money × bite weight ×
+	// expiry discount); CostKnown is false for a paid route with no price, which ranks after every priced one.
+	Cost      float64
+	CostKnown bool
+	// Discount is the route's expiry discount (1: none): inside the Surplus group the surer loss goes first.
+	Discount float64
+	// CostNote says how Cost was reached, for `mesh route`.
+	CostNote string
 }
 
-// Rank orders cands for job: the fitting group first (at least the level, else the best available with a
+// Rank orders cands for job: named-only routes are out of a default pick outright (see the filter below),
+// then the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
 // then the remaining candidates as fallbacks, each group stable-sorted by speed (urgent: paid before local and
 // free, then the measured speed class, the unmeasured of a fast family in the middle class), other-family,
-// pool (surplus, local, free-first free, normal, tight), the band preference (a strength job and the high band rank the
-// stronger rating first), breadth on a narrow-first kind (the model fitting the fewest other kinds first),
-// routing order, and prefer last. An unsuitable
+// pool (surplus, local, free-first free, normal), then cost by the band (balanced: cost with `LevelWorth` per level
+// above the job; economy: cost, then the exact level; quality and strength jobs: the stronger rating, then cost; inside
+// the surplus group: the stronger rating, then the smaller discount; the lead: the stronger rating, never cost),
+// breadth on a narrow-first kind (the model fitting the fewest other kinds first), routing order, and prefer last. An unsuitable
 // candidate ranks only when nothing better is on the host, and then with a note. Prefer sits last so
 // the approved defaults' rows hold: a preferred family never
 // jumps a free model on a free-first kind, nor a model the row's order names first.
@@ -147,18 +160,23 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	}
 	pool := cands
 	if !job.NamedOnly {
+		// Named-only routes are left out of a default pick outright, even when every other candidate is held
+		// or at its reserve and they are all that is left: only a caller who names the model (or --tier top,
+		// job.NamedOnly) may use one, never a default walk onto them.
 		var kept []Candidate
 		for _, c := range pool {
 			if !c.NamedOnly {
 				kept = append(kept, c)
 			}
 		}
-		if len(kept) > 0 {
-			if len(kept) < len(pool) {
-				notes = append(notes, "named-only routes left out (only a caller who names the model, or --tier top, may use them)")
-			}
-			pool = kept
+		if len(kept) < len(pool) {
+			notes = append(notes, "named-only routes left out (only a caller who names the model, or --tier top, may use them)")
 		}
+		if len(kept) == 0 {
+			notes = append(notes, "only named-only routes remain, so no default pick is made")
+			return nil, notes
+		}
+		pool = kept
 	}
 	level := job.Level
 	var fit []Candidate
@@ -258,15 +276,39 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 			return pa < pb
 		}
 		switch {
-		case job.Strength || bandPref == "high":
-			// A strength job's fallbacks (below the top-rated group) and the quality band put the
-			// stronger rating first; breadth only breaks ties among equal ratings.
+		case a.Pool == Surplus && b.Pool == Surplus:
+			// Expiring quota buys the best model it can, and the surer loss is spent first.
 			if a.Rating != b.Rating {
 				return a.Rating > b.Rating
 			}
+			if a.Discount != b.Discount {
+				return a.Discount < b.Discount
+			}
+			return a.Order < b.Order
+		case job.Kind == Lead:
+			// The lead is not shaped by cost: its curated order stands.
+			if a.Rating != b.Rating {
+				return a.Rating > b.Rating
+			}
+		case job.Strength || bandPref == "high":
+			// A strength job's fallbacks (below the top-rated group) and the quality band put the
+			// stronger rating first, then the cheaper route.
+			if a.Rating != b.Rating {
+				return a.Rating > b.Rating
+			}
+			if c, ok := costLess(job, a, b, 1, level); ok {
+				return c
+			}
 		case bandPref == "low":
+			if c, ok := costLess(job, a, b, 1, level); ok {
+				return c
+			}
 			if ae, be := a.Rating == level, b.Rating == level; ae != be {
 				return ae
+			}
+		default:
+			if c, ok := costLess(job, a, b, job.LevelWorth, level); ok {
+				return c
 			}
 		}
 		if job.NarrowFirst && a.Breadth != b.Breadth {
@@ -288,10 +330,13 @@ func otherFamily(job Job, c Candidate) bool {
 	return job.AuthorFamily != "" && c.Family != "" && c.Family != job.AuthorFamily
 }
 
-// poolRank orders equal fits: a surplus pool first (paid quota lost at its reset), then a local model (free and
-// private, on any kind), then a free model on a free-first kind, then a normal pool, then a tight one. Patient and
-// frugal pace put a local model first and a free one next, ahead of any paid pool, surplus or not.
+// poolRank orders equal fits: a surplus pool first (paid quota lost at its reset, at every pace), then a local model
+// (free and private, on any kind), then a free model on a free-first kind, then a normal pool. Patient and frugal
+// pace put a local model and then a free one ahead of any other paid pool.
 func poolRank(job Job, c Candidate) int {
+	if c.Pool == Surplus {
+		return -3
+	}
 	if CostFirst(job.Pace) {
 		switch {
 		case c.Local:
@@ -301,16 +346,36 @@ func poolRank(job Job, c Candidate) int {
 		}
 	}
 	switch {
-	case c.Pool == Surplus:
-		return 0
 	case c.Local:
 		return 1
-	case c.Pool == Tight:
-		return 4
 	case job.FreeFirst && c.Free:
 		return 2
 	}
 	return 3
+}
+
+// costLess compares two candidates by cost, a candidate's cost divided by worth for each rating level above level
+// (worth ≤ 1: no allowance). ok is false when the costs tie or neither is known; a known cost comes before an unknown one.
+func costLess(job Job, a, b Candidate, worth float64, level Level) (less, ok bool) {
+	// On a kind routing.free_first does not list, a free model is not cheaper for being free: its cost counts as
+	// unknown, so it ranks after the priced routes (a local model stays free everywhere).
+	ak := a.CostKnown && (job.FreeFirst || !a.Free || a.Local)
+	bk := b.CostKnown && (job.FreeFirst || !b.Free || b.Local)
+	switch {
+	case ak != bk:
+		return ak, true
+	case !ak:
+		return false, false
+	}
+	ca, cb := a.Cost, b.Cost
+	if worth > 1 {
+		ca /= math.Pow(worth, float64(max(0, a.Rating-level)))
+		cb /= math.Pow(worth, float64(max(0, b.Rating-level)))
+	}
+	if ca == cb {
+		return false, false
+	}
+	return ca < cb, true
 }
 
 // urgentSpeed is the speed key of a candidate under urgent pace, lower first: its measured class; else, for a

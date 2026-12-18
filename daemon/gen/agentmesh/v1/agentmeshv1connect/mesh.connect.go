@@ -837,7 +837,8 @@ type MeshServiceClient interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
-	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
+	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
 	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
@@ -3726,7 +3727,8 @@ type MeshServiceHandler interface {
 	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
 	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
 	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
-	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
+	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
 	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)

@@ -6694,7 +6694,7 @@ export type AddAccountRequest = Message<"agentmesh.v1.AddAccountRequest"> & {
 
   /**
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode).
    *
    * @generated from field: string method = 5;
    */
@@ -7292,7 +7292,8 @@ export const ClearModelHoldResponseSchema: GenMessage<ClearModelHoldResponse> = 
   messageDesc(file_agentmesh_v1_mesh, 200);
 
 /**
- * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor).
+ * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool
+ * is read, but a hold can still be set by hand).
  *
  * @generated from message agentmesh.v1.SetModelHoldRequest
  */
@@ -10056,7 +10057,8 @@ export const MeshService: GenService<{
     output: typeof ClearModelHoldResponseSchema;
   },
   /**
-   * Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+   * Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
+   * but a hold can still be set by hand). A device only.
    *
    * @generated from rpc agentmesh.v1.MeshService.SetModelHold
    */

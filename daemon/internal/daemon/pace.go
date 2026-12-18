@@ -285,7 +285,7 @@ func patientRefusal(w paceWait) error {
 	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
 		rem: patientReminder{local: w.local},
 		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid. "+
-			"Spawn again when it is back, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.why),
+			"Try again when it is back (spawn or approve again), name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.why),
 	})
 }
 
@@ -311,7 +311,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 		}
 		d.patientWait.Delete(runID)
 		if root, err := d.runRoot(r, runID.(string)); err == nil && root != nil {
-			d.tellRootQuiet(root, "patient pace: the local slot is free; spawn again.")
+			d.tellRootQuiet(root, "patient pace: the local slot is free; try again.")
 		}
 		return true
 	})

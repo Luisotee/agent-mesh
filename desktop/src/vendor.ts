@@ -68,7 +68,7 @@ export const VENDOR_NAME: Record<Vendor, string> = {
   openai: 'OpenAI',
   opencode: 'OpenCode',
   copilot: 'GitHub Copilot',
-  cursor: 'Cursor',
+  cursor: 'Grok Build',
   deepseek: 'DeepSeek',
   moonshot: 'Moonshot AI',
   zai: 'Z.ai',

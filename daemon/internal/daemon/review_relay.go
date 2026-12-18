@@ -406,13 +406,18 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int, repo string) ([
 // its spawn is refused after all. why names each entry that could not be picked, and notes, when the first candidate
 // was not the slot's first entry, says what it replaced.
 func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (picks []reviewerPick, notes, why []string) {
-	for _, e := range slot {
+	slot = append([]string(nil), slot...) // reordered below: the caller's slot stays as set
+	for ci := 0; ci < len(slot); ci++ {
+		e := slot[ci]
 		p, _, w := d.relaySlotPick(r, runID, []string{e}, failed, tier, top, off)
 		if p.Kind == "" {
 			if len(w) == 0 {
 				w = []string{e + " has no model to start on"}
 			}
 			why = append(why, w...)
+			if k, m := splitSlot(e); m != "" && !profileEntry(k, m) {
+				d.nextOnSameCLI(r, slot, ci, k, m, levelOfTier(tier)) // a held model's CLI tries its next model first
+			}
 			continue
 		}
 		if len(picks) == 0 && len(why) > 0 {

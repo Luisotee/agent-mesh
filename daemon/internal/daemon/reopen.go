@@ -901,7 +901,14 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 						a.Name, ex.Name, a.Name)
 				}
 			}
-			kind, tier, why := d.execPick(ctx, a, m)
+			kind, tier, why, pickErr := d.execPick(ctx, a, m)
+			if pickErr != nil {
+				var pw *patientWaitErr
+				if errors.As(pickErr, &pw) {
+					d.patientRemind(a.RunId, pw.rem)
+				}
+				return nil, pickErr
+			}
 			picked = why
 			if kind != "" && kind != a.Kind {
 				m.Kind, m.Tier = kind, tier
@@ -2052,7 +2059,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return nil
 		})
 		if werr != nil {
-			prep.rollback(ctx, a0.Repo, a0.Worktree)
+			prep.rollback(d, ctx, a0.Repo, a0.Worktree)
 		}
 		return werr
 	}()

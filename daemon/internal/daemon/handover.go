@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"connectrpc.com/connect"
@@ -159,19 +160,32 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	return connect.NewResponse(out), nil
 }
 
+// patientHeldFreeWithinCap reports whether a held entry is a free model patient pace waits for: its hold ends
+// within `pace.patient.max_wait` (the same test as `freeWithin` in `patientChain`).
+func patientHeldFreeWithinCap(d *Daemon, r store.Reader, ln lean, kind, model string, until, now time.Time) bool {
+	if ln.pace != routing.PacePatient || !d.planFree(kind, model) {
+		return false
+	}
+	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+	return maxWait > 0 && until.Sub(now) <= maxWait
+}
+
 // execPick is the CLI an approval that names no kind or model executes on: the first CLI of the build ranking (the
 // one `mesh route` shows) whose pick for the execution tier can run now. kind is the planner's own when it stays,
-// and "" when the approval has no pick to make; why says which and why, for the approve answer.
-func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRequest) (kind, tier, why string) {
+// and "" when the approval has no pick to make; why says which and why, for the approve answer. A patient approval
+// waits for a free model held within the cap and refuses a local or share wait instead of walking past to a paid CLI.
+func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRequest) (kind, tier, why string, err error) {
 	tier = orDefault(m.Tier, a.ExecTier)
 	r := d.store.Read(ctx)
 	if a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || tier == "" || switchKindRefusal(a) != nil {
-		return "", "", ""
+		return "", "", "", nil
 	}
 	if rep, err := lastReport(r, a); err != nil || rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_PLAN {
-		return "", "", ""
+		return "", "", "", nil
 	}
-	stay := func(reason string) (string, string, string) { return a.Kind, tier, "kept on " + a.Kind + ": " + reason }
+	stay := func(reason string) (string, string, string, error) {
+		return a.Kind, tier, "kept on " + a.Kind + ": " + reason, nil
+	}
 	// What would not carry to an executor keeps the plan on its planner.
 	switch {
 	case a.ExecProfile != "":
@@ -203,8 +217,16 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo, ln)
 	seen, skipped := map[string]bool{}, []string(nil)
 	paidOnly := d.holdsPrivate(r, a)
+	now := d.now()
 	for _, c := range ranked {
 		if seen[c.CLI] || (paidOnly && c.CLI == opencode.Kind && c.Free) {
+			continue
+		}
+		// A model held on every account does not stand for its CLI: the walk takes the next CLI's top model before
+		// this CLI's weaker fallback, and comes back to this CLI at its first free entry. Under patient pace a free
+		// model held within the cap is the exception: it is waited for (below), not passed over for a paid CLI.
+		if until := d.modelHeldOnAll(r, c.CLI, c.ID, now); !until.IsZero() && !patientHeldFreeWithinCap(d, r, ln, c.CLI, c.ID, until, now) {
+			skipped = append(skipped, c.CLI+": "+heldPickNote(c.ID, until, now))
 			continue
 		}
 		seen[c.CLI] = true
@@ -223,10 +245,16 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 		if freeOff == "" && paidOnly && c.CLI == opencode.Kind {
 			freeOff = privateHolderListed
 		}
-		model, effort, account, err := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
+		model, effort, account, pickErr := d.pickInJobOn(r, a.Repo, freeOff, c.CLI, tier, "", m.Effort, "",
 			"approving "+a.Name, false, effJob, "", ln)
-		if err != nil {
-			skip(err.Error())
+		if pickErr != nil {
+			if ln.pace == routing.PacePatient {
+				var pw *patientWaitErr
+				if errors.As(pickErr, &pw) {
+					return "", "", "", pickErr
+				}
+			}
+			skip(pickErr.Error())
 			continue
 		}
 		if pk := d.peakOf(r, c.CLI, model); pk.ok() {
@@ -241,17 +269,32 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 		if goModel(c.CLI, model) {
 			hold = d.goEntryHold
 		}
+		heldWait := false
 		if until, _, err := hold(r, c.CLI, account, model, d.now()); err == nil && !until.IsZero() {
-			skip(heldPickNote(model, until, d.now()))
-			continue
-		}
-		if !d.planFree(c.CLI, model) {
-			if err := d.reserveCheck(r, a.RunId, c.CLI, account, model, effort, "approving "+a.Name, false); err != nil {
-				skip(err.Error())
+			if ln.pace == routing.PacePatient && d.planFree(c.CLI, model) {
+				maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+				if maxWait > 0 && until.Sub(d.now()) <= maxWait {
+					// A patient free pick held within the cap: wait for it, as a patient spawn does, instead of
+					// walking past it to a paid CLI.
+					heldWait = true
+					why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
+					why += fmt.Sprintf("; patient pace: waits for a held free model (held until %s)", holdWhen(until, d.now()))
+				}
+			}
+			if !heldWait {
+				skip(heldPickNote(model, until, d.now()))
 				continue
 			}
 		}
-		why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
+		if !heldWait {
+			if !d.planFree(c.CLI, model) {
+				if err := d.reserveCheck(r, a.RunId, c.CLI, account, model, effort, "approving "+a.Name, false); err != nil {
+					skip(err.Error())
+					continue
+				}
+			}
+			why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
+		}
 		if paidOnly {
 			why += "; free models left out, as this plan's author holds private knowledge"
 		}
@@ -268,7 +311,7 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 				return stay(err.Error())
 			}
 		}
-		return c.CLI, tier, why
+		return c.CLI, tier, why, nil
 	}
 	return stay("no CLI of the ranking can run tier " + tier + " now (" + strings.Join(skipped, "; ") + ")")
 }
@@ -494,7 +537,7 @@ func dirtyWorktreeRefusal(name, wt string, files []string) error {
 // retiring it, so work done during the spawn aborts the switch instead of stranding in the retired worktree.
 func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
 	if !atPrompt(pred.State) {
 		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI (a successor starts from its branch head, which a turn in progress can still move)", pred.Name)
@@ -615,7 +658,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 // (handOverStopped), so no turn can start between its stop and its successor.
 func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it (same CLI) before moving it to another CLI", pred.Name)
+		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
 	if pred.ExecutorId != "" {
 		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)

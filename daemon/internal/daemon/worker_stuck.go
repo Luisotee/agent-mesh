@@ -487,7 +487,9 @@ func modelOf(a *v1.Agent) string { return orDefault(a.Model, a.ObservedModel) }
 
 // nextEntry is the first entry of the agent's ranking it can move to now: at its tier's level, not the one it is on
 // or left before, and past the filters, holds and reserves a default pick keeps to. sameKind keeps it on its CLI.
-// The notes say what was passed over.
+// The notes say what was passed over. Under patient pace a local/share wait, or a free model held within the cap, is
+// not passed over for a paid model: the move is left to the stuck alert instead of parking a looping worker on a held
+// model (waiting suits approve/spawn, which name the wait in their answer).
 func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tried []string, sameKind bool) (stuckPick, []string, bool) {
 	tier := a.Tier
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
@@ -508,6 +510,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 	mode := ln.mode
 	ranked, notes := d.rankedCandidates(ctx, r, rjob, "", a.Repo, ln)
 	paidOnly := d.holdsPrivate(r, a)
+	patientWait := false
 	for _, c := range ranked {
 		label := c.CLI + "/" + c.ID
 		on := func(names ...string) bool {
@@ -518,6 +521,11 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			continue
 		}
 		skip := func(why string) { notes = append(notes, label+" skipped: "+why) }
+		paid := !c.Free && !isLocalModel(c.ID)
+		if ln.pace == routing.PacePatient && paid && patientWait {
+			skip("patient pace: waiting for a local or free model rather than going paid")
+			continue
+		}
 		pin := ""
 		if a.AccountPinned { // a pinned agent is never walked off its account
 			acc, err := d.resolveAccount(r, c.CLI, a.Account)
@@ -544,6 +552,12 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		chain, _ := d.filterChain(r, c.CLI, d.expandChain(c.CLI, []string{c.ID}))
 		chosen := d.firstFreeJob(r, c.CLI, c.Effort, chain, false, job, pickPin)
 		if chosen.Model == "" {
+			if ln.pace == routing.PacePatient && isLocalModel(c.ID) && d.localWaitable(c.ID) {
+				// A local model worth waiting for: wait, don't go paid.
+				patientWait = true
+				skip("patient pace: waiting for a local slot")
+				continue
+			}
 			skip("no usable model (held, at its reserve, or not allowed)")
 			continue
 		}
@@ -557,6 +571,18 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			}
 		}
 		if until, cause := d.entryHold(r, c.CLI, chosen.Account, chosen.Model, d.nowTime()); !until.IsZero() {
+			if ln.pace == routing.PacePatient && d.planFree(c.CLI, chosen.Model) {
+				maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+				if maxWait > 0 && until.Sub(d.nowTime()) <= maxWait {
+					// A held free pick within the cap: do not move a looping worker onto it (it would park LIMITED
+					// for hours with no stuck alert), and do not fall through to a paid model either. Mark the wait;
+					// with no pick left, moveStuck alerts the lead.
+					patientWait = true
+					skip("patient pace: waiting for " + chosen.Model + " held until " + holdWhen(until, d.nowTime()))
+					continue
+				}
+				// Held past the cap (or cap off): patientChain lets paid come back; don't mark a wait.
+			}
 			skip("held by " + cause)
 			continue
 		}
@@ -568,6 +594,9 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			}
 		}
 		return stuckPick{kind: c.CLI, model: chosen.Model, effort: effort, account: chosen.Account}, notes, true
+	}
+	if patientWait {
+		notes = append(notes, "patient pace: a local or free model is waited for, so no paid model was taken")
 	}
 	return stuckPick{}, notes, false
 }

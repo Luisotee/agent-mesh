@@ -213,7 +213,7 @@ func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cac
 	// A user entry named `browse` already took its place above.
 	if _, isKnown := known[browserServer]; !isKnown && mcpAgentKind(a.Kind) && !adapter.Fenced(a.Role) {
 		if _, ok := d.browseEntry(r, env); ok {
-			if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp) {
+			if browserWanted(a.Kind, a.Role, a.LaunchArgs, a.Mcp, a.Model) {
 				loaded = append(loaded, browserServer)
 			} else {
 				cut = append(cut, browserServer)
