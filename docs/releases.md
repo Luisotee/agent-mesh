@@ -117,3 +117,15 @@ That is the way per release: the token is stored once as an `env` secret named `
 The response headers (the Content-Security-Policy, `nosniff`, `no-referrer`, `Cross-Origin-Opener-Policy`, `application/wasm` and the cache rules) live in `desktop/public-web/_headers`, which Vite copies into the build; change them there, in the same commit as `hosted.html`'s `<meta>` policy and the copy in [relay.md](relay.md#browser-clients). The page carries no script or analytics beacon of Cloudflare's or anyone's: the policy allows scripts from the page's own origin only. One-time setup: create the project with the Pages API (`POST /accounts/<id>/pages/projects`, `{"name":"agent-mesh","production_branch":"main"}`, the same token) or in the dashboard, not with `wrangler pages project create`, which in wrangler 4.172 tries a Workers setup instead and leaves files in the checkout; then add the custom domain in the project's settings or by `POST …/projects/agent-mesh/domains`, and point the name's DNS CNAME at the project's `<project>.pages.dev` host (the domain's DNS is in the same Cloudflare account).
 
 A Docker image for the daemon is a later option.
+
+## The rating evidence collector
+
+Hosts send their weekly model rating evidence to a Cloudflare Worker with a D1 database at `ratings.agent-mesh.luisotee.com` (`daemon/packaging/ratings-collector`, free plan). Deploy it after a change to it merges, from a clean checkout of `main`:
+
+```bash
+mesh secret run --name <cloudflare-workers-secret> -- <checkout>/scripts/deploy-ratings-collector.sh --account-id <id>
+```
+
+The token needs "Workers Scripts: Edit", "D1: Edit" and "Workers Routes: Edit" (the Pages-only token of `deploy-pages.sh` can't do it); store and approve it as for the page above. The script is safe to re-run: it creates the D1 database and the Worker's `SALT` secret only when missing, applies `schema.sql` and deploys, then checks `/health`. Until it is first deployed, hosts' sends fail quietly (a log line, a retry a day later).
+
+Release notes of the first release with it carry this line, since an upgraded host gets sharing on with no install prompt: "agent-mesh now shares anonymous model rating evidence with its maintainers once a week, on by default: counts per catalog model, CLI, job and level, nothing else (docs/configuration.md, "Model rating evidence"); `mesh set --key ratings.share --value false` turns it off." The daemon also tells each host once (a notice, `shareIntro`) a day before its first share.

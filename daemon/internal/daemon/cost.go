@@ -855,7 +855,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 				askVerdicts = append(askVerdicts, verdictRecord{at: vat, verdict: v})
 			}
 			if !ask.Security && pk != "" {
-				if author := askAuthor(byID, ownersOf, ask); author != nil {
+				if author := authorAsRan(askAuthor(byID, ownersOf, ask), ask.Author); author != nil {
 					authored = append(authored, authorRound{at: askAt, pr: pk, author: author, round: ask.RelayStep == 0, verdicts: askVerdicts})
 				}
 			}

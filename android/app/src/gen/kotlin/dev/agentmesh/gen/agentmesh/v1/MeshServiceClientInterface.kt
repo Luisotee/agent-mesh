@@ -1017,6 +1017,20 @@ public interface MeshServiceClientInterface {
   public suspend fun getCost(request: GetCostRequest, headers: Headers = emptyMap()): ResponseMessage<GetCostResponse>
 
   /**
+   *  How the catalog's models did on this host per job and level, beside their level peers, with the incidents to read:
+   *  evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
+   *  cell and `mesh defaults propose`.
+   */
+  public suspend fun getRatings(request: GetRatingsRequest, headers: Headers = emptyMap()): ResponseMessage<GetRatingsResponse>
+
+  /**
+   *  Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
+   *  anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+   *  `send` it shows the exact payload and sends nothing.
+   */
+  public suspend fun shareRatings(request: ShareRatingsRequest, headers: Headers = emptyMap()): ResponseMessage<ShareRatingsResponse>
+
+  /**
    *  Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
    */
   public suspend fun checkModels(request: CheckModelsRequest, headers: Headers = emptyMap()): ResponseMessage<CheckModelsResponse>

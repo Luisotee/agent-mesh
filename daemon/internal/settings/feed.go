@@ -58,8 +58,9 @@ func IsJudgeKind(kind string) bool {
 // CatalogRatings are the ratings a cell may carry, lowest first, with Unsuitable below Light.
 var CatalogRatings = []string{"unsuitable", "light", "mid", "strong"}
 
-// CatalogEvidence are the evidence tags a cell may carry.
-var CatalogEvidence = []string{"measured", "practitioner", "vendor", "inference"}
+// CatalogEvidence are the evidence tags a cell may carry: `mesh` is the mesh's own record of the model's jobs
+// (`mesh ratings`, a paired calibration), which a feed may use only with a `min_version` that knows it.
+var CatalogEvidence = []string{"measured", "practitioner", "vendor", "inference", "mesh"}
 
 // CellEffort is a cell's effort: one effort for every size, or one per size (`light`, `mid`, `strong`).
 type CellEffort struct {

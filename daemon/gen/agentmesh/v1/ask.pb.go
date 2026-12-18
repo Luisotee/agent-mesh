@@ -580,7 +580,11 @@ type Ask struct {
 	PeerRequest []byte `protobuf:"bytes,29,opt,name=peer_request,json=peerRequest,proto3" json:"peer_request,omitempty"`
 	// The kind of question the ask's fresh askers answer (`lookup` or `understand`), kept with the spec above so a
 	// replacement answers the same way.
-	AskerRole     string `protobuf:"bytes,30,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
+	AskerRole string `protobuf:"bytes,30,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
+	// A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+	// worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+	// known: those read the author agent's current fields.
+	Author        *AskAuthor `protobuf:"bytes,31,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -825,6 +829,101 @@ func (x *Ask) GetAskerRole() string {
 	return ""
 }
 
+func (x *Ask) GetAuthor() *AskAuthor {
+	if x != nil {
+		return x.Author
+	}
+	return nil
+}
+
+// AskAuthor is the worker that wrote a reviewed PR, as it ran when the review started.
+type AskAuthor struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	AgentId string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	// The CLI, the model and effort it ran on.
+	Kind   string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Model  string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
+	// The catalog kind of work its job is rated on (`build`, `build_ui`, `plan`, …) and the level it was picked at
+	// (`light`, `mid` or `strong`; empty for a named model).
+	Job           string `protobuf:"bytes,5,opt,name=job,proto3" json:"job,omitempty"`
+	Level         string `protobuf:"bytes,6,opt,name=level,proto3" json:"level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskAuthor) Reset() {
+	*x = AskAuthor{}
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskAuthor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskAuthor) ProtoMessage() {}
+
+func (x *AskAuthor) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskAuthor.ProtoReflect.Descriptor instead.
+func (*AskAuthor) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AskAuthor) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
+func (x *AskAuthor) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
 type AskRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -920,7 +1019,7 @@ type AskRequest struct {
 
 func (x *AskRequest) Reset() {
 	*x = AskRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -932,7 +1031,7 @@ func (x *AskRequest) String() string {
 func (*AskRequest) ProtoMessage() {}
 
 func (x *AskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -945,7 +1044,7 @@ func (x *AskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskRequest.ProtoReflect.Descriptor instead.
 func (*AskRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{3}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AskRequest) GetMeta() *RequestMeta {
@@ -1173,7 +1272,7 @@ type AskResponse struct {
 
 func (x *AskResponse) Reset() {
 	*x = AskResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1284,7 @@ func (x *AskResponse) String() string {
 func (*AskResponse) ProtoMessage() {}
 
 func (x *AskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1297,7 @@ func (x *AskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskResponse.ProtoReflect.Descriptor instead.
 func (*AskResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{4}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AskResponse) GetAsk() *Ask {
@@ -1317,7 +1416,7 @@ type RecordVerdictRequest struct {
 
 func (x *RecordVerdictRequest) Reset() {
 	*x = RecordVerdictRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1428,7 @@ func (x *RecordVerdictRequest) String() string {
 func (*RecordVerdictRequest) ProtoMessage() {}
 
 func (x *RecordVerdictRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1441,7 @@ func (x *RecordVerdictRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordVerdictRequest.ProtoReflect.Descriptor instead.
 func (*RecordVerdictRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RecordVerdictRequest) GetMeta() *RequestMeta {
@@ -1418,7 +1517,7 @@ type RecordVerdictResponse struct {
 
 func (x *RecordVerdictResponse) Reset() {
 	*x = RecordVerdictResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1529,7 @@ func (x *RecordVerdictResponse) String() string {
 func (*RecordVerdictResponse) ProtoMessage() {}
 
 func (x *RecordVerdictResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1542,7 @@ func (x *RecordVerdictResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordVerdictResponse.ProtoReflect.Descriptor instead.
 func (*RecordVerdictResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{6}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RecordVerdictResponse) GetAsk() *Ask {
@@ -1473,7 +1572,7 @@ type ListAsksRequest struct {
 
 func (x *ListAsksRequest) Reset() {
 	*x = ListAsksRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1485,7 +1584,7 @@ func (x *ListAsksRequest) String() string {
 func (*ListAsksRequest) ProtoMessage() {}
 
 func (x *ListAsksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1498,7 +1597,7 @@ func (x *ListAsksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAsksRequest.ProtoReflect.Descriptor instead.
 func (*ListAsksRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{7}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListAsksRequest) GetRunId() string {
@@ -1531,7 +1630,7 @@ type ListAsksResponse struct {
 
 func (x *ListAsksResponse) Reset() {
 	*x = ListAsksResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1642,7 @@ func (x *ListAsksResponse) String() string {
 func (*ListAsksResponse) ProtoMessage() {}
 
 func (x *ListAsksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1655,7 @@ func (x *ListAsksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAsksResponse.ProtoReflect.Descriptor instead.
 func (*ListAsksResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{8}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListAsksResponse) GetAsks() []*Ask {
@@ -1578,7 +1677,7 @@ type PeerUpstream struct {
 
 func (x *PeerUpstream) Reset() {
 	*x = PeerUpstream{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1689,7 @@ func (x *PeerUpstream) String() string {
 func (*PeerUpstream) ProtoMessage() {}
 
 func (x *PeerUpstream) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1603,7 +1702,7 @@ func (x *PeerUpstream) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerUpstream.ProtoReflect.Descriptor instead.
 func (*PeerUpstream) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{9}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PeerUpstream) GetRemote() string {
@@ -1672,7 +1771,7 @@ type Peer struct {
 
 func (x *Peer) Reset() {
 	*x = Peer{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1684,7 +1783,7 @@ func (x *Peer) String() string {
 func (*Peer) ProtoMessage() {}
 
 func (x *Peer) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1697,7 +1796,7 @@ func (x *Peer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Peer.ProtoReflect.Descriptor instead.
 func (*Peer) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{10}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Peer) GetName() string {
@@ -1843,7 +1942,7 @@ type PeerGroup struct {
 
 func (x *PeerGroup) Reset() {
 	*x = PeerGroup{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1855,7 +1954,7 @@ func (x *PeerGroup) String() string {
 func (*PeerGroup) ProtoMessage() {}
 
 func (x *PeerGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1868,7 +1967,7 @@ func (x *PeerGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerGroup.ProtoReflect.Descriptor instead.
 func (*PeerGroup) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{11}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PeerGroup) GetName() string {
@@ -1895,7 +1994,7 @@ type ListPeersRequest struct {
 
 func (x *ListPeersRequest) Reset() {
 	*x = ListPeersRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +2006,7 @@ func (x *ListPeersRequest) String() string {
 func (*ListPeersRequest) ProtoMessage() {}
 
 func (x *ListPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +2019,7 @@ func (x *ListPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeersRequest.ProtoReflect.Descriptor instead.
 func (*ListPeersRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{12}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListPeersRequest) GetGroup() string {
@@ -1940,7 +2039,7 @@ type ListPeersResponse struct {
 
 func (x *ListPeersResponse) Reset() {
 	*x = ListPeersResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1952,7 +2051,7 @@ func (x *ListPeersResponse) String() string {
 func (*ListPeersResponse) ProtoMessage() {}
 
 func (x *ListPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1965,7 +2064,7 @@ func (x *ListPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeersResponse.ProtoReflect.Descriptor instead.
 func (*ListPeersResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{13}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListPeersResponse) GetPeers() []*Peer {
@@ -1999,7 +2098,7 @@ type AddPeerRequest struct {
 
 func (x *AddPeerRequest) Reset() {
 	*x = AddPeerRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2011,7 +2110,7 @@ func (x *AddPeerRequest) String() string {
 func (*AddPeerRequest) ProtoMessage() {}
 
 func (x *AddPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2024,7 +2123,7 @@ func (x *AddPeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPeerRequest.ProtoReflect.Descriptor instead.
 func (*AddPeerRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AddPeerRequest) GetMeta() *RequestMeta {
@@ -2078,7 +2177,7 @@ type AddPeerResponse struct {
 
 func (x *AddPeerResponse) Reset() {
 	*x = AddPeerResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2090,7 +2189,7 @@ func (x *AddPeerResponse) String() string {
 func (*AddPeerResponse) ProtoMessage() {}
 
 func (x *AddPeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2103,7 +2202,7 @@ func (x *AddPeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPeerResponse.ProtoReflect.Descriptor instead.
 func (*AddPeerResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{15}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AddPeerResponse) GetPeer() *Peer {
@@ -2125,7 +2224,7 @@ type EditPeerRequest struct {
 
 func (x *EditPeerRequest) Reset() {
 	*x = EditPeerRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2137,7 +2236,7 @@ func (x *EditPeerRequest) String() string {
 func (*EditPeerRequest) ProtoMessage() {}
 
 func (x *EditPeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2249,7 @@ func (x *EditPeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPeerRequest.ProtoReflect.Descriptor instead.
 func (*EditPeerRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{16}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EditPeerRequest) GetMeta() *RequestMeta {
@@ -2184,7 +2283,7 @@ type EditPeerResponse struct {
 
 func (x *EditPeerResponse) Reset() {
 	*x = EditPeerResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2295,7 @@ func (x *EditPeerResponse) String() string {
 func (*EditPeerResponse) ProtoMessage() {}
 
 func (x *EditPeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2308,7 @@ func (x *EditPeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPeerResponse.ProtoReflect.Descriptor instead.
 func (*EditPeerResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{17}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *EditPeerResponse) GetPeer() *Peer {
@@ -2238,7 +2337,7 @@ type RemovePeerRequest struct {
 
 func (x *RemovePeerRequest) Reset() {
 	*x = RemovePeerRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2250,7 +2349,7 @@ func (x *RemovePeerRequest) String() string {
 func (*RemovePeerRequest) ProtoMessage() {}
 
 func (x *RemovePeerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2263,7 +2362,7 @@ func (x *RemovePeerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePeerRequest.ProtoReflect.Descriptor instead.
 func (*RemovePeerRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{18}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RemovePeerRequest) GetMeta() *RequestMeta {
@@ -2298,7 +2397,7 @@ type RemovePeerResponse struct {
 
 func (x *RemovePeerResponse) Reset() {
 	*x = RemovePeerResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2310,7 +2409,7 @@ func (x *RemovePeerResponse) String() string {
 func (*RemovePeerResponse) ProtoMessage() {}
 
 func (x *RemovePeerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2323,7 +2422,7 @@ func (x *RemovePeerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePeerResponse.ProtoReflect.Descriptor instead.
 func (*RemovePeerResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{19}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RemovePeerResponse) GetWorktree() string {
@@ -2353,7 +2452,7 @@ type ImportPeersRequest struct {
 
 func (x *ImportPeersRequest) Reset() {
 	*x = ImportPeersRequest{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2365,7 +2464,7 @@ func (x *ImportPeersRequest) String() string {
 func (*ImportPeersRequest) ProtoMessage() {}
 
 func (x *ImportPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,7 +2477,7 @@ func (x *ImportPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPeersRequest.ProtoReflect.Descriptor instead.
 func (*ImportPeersRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{20}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ImportPeersRequest) GetMeta() *RequestMeta {
@@ -2413,7 +2512,7 @@ type ImportPeersResponse struct {
 
 func (x *ImportPeersResponse) Reset() {
 	*x = ImportPeersResponse{}
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2425,7 +2524,7 @@ func (x *ImportPeersResponse) String() string {
 func (*ImportPeersResponse) ProtoMessage() {}
 
 func (x *ImportPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_ask_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_ask_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2438,7 +2537,7 @@ func (x *ImportPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPeersResponse.ProtoReflect.Descriptor instead.
 func (*ImportPeersResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{21}
+	return file_agentmesh_v1_ask_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ImportPeersResponse) GetImported() []string {
@@ -2492,7 +2591,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
 	"\aprofile\x18\r \x01(\tR\aprofile\x128\n" +
-	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\xcf\a\n" +
+	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\x80\b\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2529,7 +2628,15 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\x12!\n" +
 	"\fpeer_request\x18\x1d \x01(\fR\vpeerRequest\x12\x1d\n" +
 	"\n" +
-	"asker_role\x18\x1e \x01(\tR\taskerRole\"\x9e\x05\n" +
+	"asker_role\x18\x1e \x01(\tR\taskerRole\x12/\n" +
+	"\x06author\x18\x1f \x01(\v2\x17.agentmesh.v1.AskAuthorR\x06author\"\x90\x01\n" +
+	"\tAskAuthor\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x10\n" +
+	"\x03job\x18\x05 \x01(\tR\x03job\x12\x14\n" +
+	"\x05level\x18\x06 \x01(\tR\x05level\"\x9e\x05\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2696,7 +2803,7 @@ func file_agentmesh_v1_ask_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_ask_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_agentmesh_v1_ask_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_agentmesh_v1_ask_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_agentmesh_v1_ask_proto_goTypes = []any{
 	(AskKind)(0),                  // 0: agentmesh.v1.AskKind
 	(AskStatus)(0),                // 1: agentmesh.v1.AskStatus
@@ -2704,65 +2811,67 @@ var file_agentmesh_v1_ask_proto_goTypes = []any{
 	(*AskMember)(nil),             // 3: agentmesh.v1.AskMember
 	(*Verdict)(nil),               // 4: agentmesh.v1.Verdict
 	(*Ask)(nil),                   // 5: agentmesh.v1.Ask
-	(*AskRequest)(nil),            // 6: agentmesh.v1.AskRequest
-	(*AskResponse)(nil),           // 7: agentmesh.v1.AskResponse
-	(*RecordVerdictRequest)(nil),  // 8: agentmesh.v1.RecordVerdictRequest
-	(*RecordVerdictResponse)(nil), // 9: agentmesh.v1.RecordVerdictResponse
-	(*ListAsksRequest)(nil),       // 10: agentmesh.v1.ListAsksRequest
-	(*ListAsksResponse)(nil),      // 11: agentmesh.v1.ListAsksResponse
-	(*PeerUpstream)(nil),          // 12: agentmesh.v1.PeerUpstream
-	(*Peer)(nil),                  // 13: agentmesh.v1.Peer
-	(*PeerGroup)(nil),             // 14: agentmesh.v1.PeerGroup
-	(*ListPeersRequest)(nil),      // 15: agentmesh.v1.ListPeersRequest
-	(*ListPeersResponse)(nil),     // 16: agentmesh.v1.ListPeersResponse
-	(*AddPeerRequest)(nil),        // 17: agentmesh.v1.AddPeerRequest
-	(*AddPeerResponse)(nil),       // 18: agentmesh.v1.AddPeerResponse
-	(*EditPeerRequest)(nil),       // 19: agentmesh.v1.EditPeerRequest
-	(*EditPeerResponse)(nil),      // 20: agentmesh.v1.EditPeerResponse
-	(*RemovePeerRequest)(nil),     // 21: agentmesh.v1.RemovePeerRequest
-	(*RemovePeerResponse)(nil),    // 22: agentmesh.v1.RemovePeerResponse
-	(*ImportPeersRequest)(nil),    // 23: agentmesh.v1.ImportPeersRequest
-	(*ImportPeersResponse)(nil),   // 24: agentmesh.v1.ImportPeersResponse
-	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
-	(*RequestMeta)(nil),           // 26: agentmesh.v1.RequestMeta
-	(*Agent)(nil),                 // 27: agentmesh.v1.Agent
-	(*Message)(nil),               // 28: agentmesh.v1.Message
+	(*AskAuthor)(nil),             // 6: agentmesh.v1.AskAuthor
+	(*AskRequest)(nil),            // 7: agentmesh.v1.AskRequest
+	(*AskResponse)(nil),           // 8: agentmesh.v1.AskResponse
+	(*RecordVerdictRequest)(nil),  // 9: agentmesh.v1.RecordVerdictRequest
+	(*RecordVerdictResponse)(nil), // 10: agentmesh.v1.RecordVerdictResponse
+	(*ListAsksRequest)(nil),       // 11: agentmesh.v1.ListAsksRequest
+	(*ListAsksResponse)(nil),      // 12: agentmesh.v1.ListAsksResponse
+	(*PeerUpstream)(nil),          // 13: agentmesh.v1.PeerUpstream
+	(*Peer)(nil),                  // 14: agentmesh.v1.Peer
+	(*PeerGroup)(nil),             // 15: agentmesh.v1.PeerGroup
+	(*ListPeersRequest)(nil),      // 16: agentmesh.v1.ListPeersRequest
+	(*ListPeersResponse)(nil),     // 17: agentmesh.v1.ListPeersResponse
+	(*AddPeerRequest)(nil),        // 18: agentmesh.v1.AddPeerRequest
+	(*AddPeerResponse)(nil),       // 19: agentmesh.v1.AddPeerResponse
+	(*EditPeerRequest)(nil),       // 20: agentmesh.v1.EditPeerRequest
+	(*EditPeerResponse)(nil),      // 21: agentmesh.v1.EditPeerResponse
+	(*RemovePeerRequest)(nil),     // 22: agentmesh.v1.RemovePeerRequest
+	(*RemovePeerResponse)(nil),    // 23: agentmesh.v1.RemovePeerResponse
+	(*ImportPeersRequest)(nil),    // 24: agentmesh.v1.ImportPeersRequest
+	(*ImportPeersResponse)(nil),   // 25: agentmesh.v1.ImportPeersResponse
+	(*timestamppb.Timestamp)(nil), // 26: google.protobuf.Timestamp
+	(*RequestMeta)(nil),           // 27: agentmesh.v1.RequestMeta
+	(*Agent)(nil),                 // 28: agentmesh.v1.Agent
+	(*Message)(nil),               // 29: agentmesh.v1.Message
 }
 var file_agentmesh_v1_ask_proto_depIdxs = []int32{
 	2,  // 0: agentmesh.v1.AskMember.status:type_name -> agentmesh.v1.AskMemberStatus
-	25, // 1: agentmesh.v1.Verdict.at:type_name -> google.protobuf.Timestamp
+	26, // 1: agentmesh.v1.Verdict.at:type_name -> google.protobuf.Timestamp
 	0,  // 2: agentmesh.v1.Ask.kind:type_name -> agentmesh.v1.AskKind
 	1,  // 3: agentmesh.v1.Ask.status:type_name -> agentmesh.v1.AskStatus
 	3,  // 4: agentmesh.v1.Ask.members:type_name -> agentmesh.v1.AskMember
 	4,  // 5: agentmesh.v1.Ask.verdicts:type_name -> agentmesh.v1.Verdict
-	25, // 6: agentmesh.v1.Ask.deadline:type_name -> google.protobuf.Timestamp
-	25, // 7: agentmesh.v1.Ask.created_at:type_name -> google.protobuf.Timestamp
-	25, // 8: agentmesh.v1.Ask.finished_at:type_name -> google.protobuf.Timestamp
-	26, // 9: agentmesh.v1.AskRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	5,  // 10: agentmesh.v1.AskResponse.ask:type_name -> agentmesh.v1.Ask
-	27, // 11: agentmesh.v1.AskResponse.agents:type_name -> agentmesh.v1.Agent
-	28, // 12: agentmesh.v1.AskResponse.message:type_name -> agentmesh.v1.Message
-	26, // 13: agentmesh.v1.RecordVerdictRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	5,  // 14: agentmesh.v1.RecordVerdictResponse.ask:type_name -> agentmesh.v1.Ask
-	4,  // 15: agentmesh.v1.RecordVerdictResponse.verdict:type_name -> agentmesh.v1.Verdict
-	5,  // 16: agentmesh.v1.ListAsksResponse.asks:type_name -> agentmesh.v1.Ask
-	12, // 17: agentmesh.v1.Peer.upstream:type_name -> agentmesh.v1.PeerUpstream
-	25, // 18: agentmesh.v1.Peer.added:type_name -> google.protobuf.Timestamp
-	25, // 19: agentmesh.v1.Peer.asked:type_name -> google.protobuf.Timestamp
-	13, // 20: agentmesh.v1.ListPeersResponse.peers:type_name -> agentmesh.v1.Peer
-	14, // 21: agentmesh.v1.ListPeersResponse.groups:type_name -> agentmesh.v1.PeerGroup
-	26, // 22: agentmesh.v1.AddPeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	13, // 23: agentmesh.v1.AddPeerResponse.peer:type_name -> agentmesh.v1.Peer
-	26, // 24: agentmesh.v1.EditPeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	13, // 25: agentmesh.v1.EditPeerResponse.peer:type_name -> agentmesh.v1.Peer
-	14, // 26: agentmesh.v1.EditPeerResponse.group:type_name -> agentmesh.v1.PeerGroup
-	26, // 27: agentmesh.v1.RemovePeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	26, // 28: agentmesh.v1.ImportPeersRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	26, // 6: agentmesh.v1.Ask.deadline:type_name -> google.protobuf.Timestamp
+	26, // 7: agentmesh.v1.Ask.created_at:type_name -> google.protobuf.Timestamp
+	26, // 8: agentmesh.v1.Ask.finished_at:type_name -> google.protobuf.Timestamp
+	6,  // 9: agentmesh.v1.Ask.author:type_name -> agentmesh.v1.AskAuthor
+	27, // 10: agentmesh.v1.AskRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	5,  // 11: agentmesh.v1.AskResponse.ask:type_name -> agentmesh.v1.Ask
+	28, // 12: agentmesh.v1.AskResponse.agents:type_name -> agentmesh.v1.Agent
+	29, // 13: agentmesh.v1.AskResponse.message:type_name -> agentmesh.v1.Message
+	27, // 14: agentmesh.v1.RecordVerdictRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	5,  // 15: agentmesh.v1.RecordVerdictResponse.ask:type_name -> agentmesh.v1.Ask
+	4,  // 16: agentmesh.v1.RecordVerdictResponse.verdict:type_name -> agentmesh.v1.Verdict
+	5,  // 17: agentmesh.v1.ListAsksResponse.asks:type_name -> agentmesh.v1.Ask
+	13, // 18: agentmesh.v1.Peer.upstream:type_name -> agentmesh.v1.PeerUpstream
+	26, // 19: agentmesh.v1.Peer.added:type_name -> google.protobuf.Timestamp
+	26, // 20: agentmesh.v1.Peer.asked:type_name -> google.protobuf.Timestamp
+	14, // 21: agentmesh.v1.ListPeersResponse.peers:type_name -> agentmesh.v1.Peer
+	15, // 22: agentmesh.v1.ListPeersResponse.groups:type_name -> agentmesh.v1.PeerGroup
+	27, // 23: agentmesh.v1.AddPeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	14, // 24: agentmesh.v1.AddPeerResponse.peer:type_name -> agentmesh.v1.Peer
+	27, // 25: agentmesh.v1.EditPeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	14, // 26: agentmesh.v1.EditPeerResponse.peer:type_name -> agentmesh.v1.Peer
+	15, // 27: agentmesh.v1.EditPeerResponse.group:type_name -> agentmesh.v1.PeerGroup
+	27, // 28: agentmesh.v1.RemovePeerRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	27, // 29: agentmesh.v1.ImportPeersRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_ask_proto_init() }
@@ -2778,7 +2887,7 @@ func file_agentmesh_v1_ask_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_ask_proto_rawDesc), len(file_agentmesh_v1_ask_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

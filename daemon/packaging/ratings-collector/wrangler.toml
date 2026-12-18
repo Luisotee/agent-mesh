@@ -1,0 +1,18 @@
+# The rating evidence collector (README.md here). scripts/deploy-ratings-collector.sh deploys it with the database id
+# filled in; this file names everything else.
+name = "agent-mesh-ratings"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[[routes]]
+pattern = "ratings.agent-mesh.luisotee.com"
+custom_domain = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agent-mesh-ratings"
+database_id = "DEPLOY_SCRIPT_FILLS_THIS_IN"
+
+[observability]
+enabled = false

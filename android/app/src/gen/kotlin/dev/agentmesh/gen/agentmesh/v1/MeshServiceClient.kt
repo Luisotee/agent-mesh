@@ -2729,6 +2729,40 @@ public class MeshServiceClient(
 
 
   /**
+   *  How the catalog's models did on this host per job and level, beside their level peers, with the incidents to read:
+   *  evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
+   *  cell and `mesh defaults propose`.
+   */
+  override suspend fun getRatings(request: GetRatingsRequest, headers: Headers): ResponseMessage<GetRatingsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetRatings",
+      dev.agentmesh.gen.agentmesh.v1.GetRatingsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetRatingsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
+   *  anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+   *  `send` it shows the exact payload and sends nothing.
+   */
+  override suspend fun shareRatings(request: ShareRatingsRequest, headers: Headers): ResponseMessage<ShareRatingsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ShareRatings",
+      dev.agentmesh.gen.agentmesh.v1.ShareRatingsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ShareRatingsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
    */
   override suspend fun checkModels(request: CheckModelsRequest, headers: Headers): ResponseMessage<CheckModelsResponse> = client.unary(

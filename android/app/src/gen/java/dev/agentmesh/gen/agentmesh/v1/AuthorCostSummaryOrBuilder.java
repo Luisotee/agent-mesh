@@ -37,7 +37,8 @@ public interface AuthorCostSummaryOrBuilder extends
   /**
    * <pre>
    * The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
-   * and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
+   * and effort are the author's as the round's ask recorded them when it started (`Ask.author`); a round asked before
+   * that was recorded takes the author's last, so a worker switched after it puts it on the new row.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>
@@ -47,7 +48,8 @@ public interface AuthorCostSummaryOrBuilder extends
   /**
    * <pre>
    * The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
-   * and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
+   * and effort are the author's as the round's ask recorded them when it started (`Ask.author`); a round asked before
+   * that was recorded takes the author's last, so a worker switched after it puts it on the new row.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>

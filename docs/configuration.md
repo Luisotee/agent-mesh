@@ -35,6 +35,15 @@ Every worker and reviewer is a full Claude Code or agy session drawing on your o
 - **`mesh usage`** shows each plan's windows with their pace (a warning when use runs ahead of the clock) and, once the daemon has measured them from its own readings, what is left of each in one unit ("≈ 3% of a Claude week").
 - **Several accounts of one CLI** (`mesh accounts`): each login's windows are read on that login and `mesh usage` shows a block per account, with a hold on one account stopping only that account's launches. The readings are kept per account, but a percent of a plan window is measured for the default login only, because `mesh cost` sums a whole CLI's tokens with no account attribution; an added account's pace and reset still show, its size estimate waits for that (see `TODO.md`).
 
+## Model rating evidence
+
+agent-mesh picks the cheapest model rated good enough for each job, so its model ratings matter. To correct them for everyone, **your host shares rating evidence with the maintainers, on by default** (`install.sh` and the setup agent say so).
+
+- **What is sent:** counts only, per catalog model, CLI, job and level (PRs reviewed, review rounds and fixes, blocking findings, reviews and findings agreed, model switches up, failed reports, PRs closed unmerged), plus the agent-mesh version (the tag only, no commit), the chains serial and the window's length. No repo, path, run, task, agent, PR, message text or time of day, and no model of your own (a local engine's). `mesh ratings share` shows the exact payload without sending it.
+- **How:** once a week (the first a day after the daemon tells you, once, with a notice; an upgraded host is told the same way) the daemon POSTs it to the maintainers' collector (`ratings.share_url`, default `https://ratings.agent-mesh.luisotee.com`), with no account, token or host id. The collector keeps the payload and the day it came, never your address: its per-sender limit keys on a salted hash of the address and the day ([`daemon/packaging/ratings-collector`](../daemon/packaging/ratings-collector/README.md)). A collector that is down costs a log line, nothing more.
+- **Turn it off:** `mesh set --key ratings.share --value false` (or the host's settings screen), or set `DO_NOT_TRACK=1` in meshd's environment.
+- **Your own view:** `mesh ratings` shows how each model did on your host (docs/model-routing.md, "Checking ratings").
+
 ## Bug reports
 
 When an agent of yours hits a bug in agent-mesh itself (the daemon, `mesh`, the protocol, a skill, an app, the installer; never your own repo), it can report it on its own, and **this is opt-in: off until you turn it on** (the setup agent asks you, and the host's settings screen has the switch). Once on, it first searches agent-mesh's public issues (`mesh bug search`), then adds a comment to the one that matches or files a new issue (`mesh bug report`), and carries on with its task. The same switch also lets an agent that had to work around a command agent-mesh lacks ask for it (`mesh feature search` / `mesh feature request`): same login, redaction, limits and no-retry rule, filed with the `enhancement` label.

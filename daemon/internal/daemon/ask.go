@@ -695,7 +695,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
-		Kind: v1.AskKind_ASK_KIND_REVIEW, Status: v1.AskStatus_ASK_STATUS_FINISHED, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
+		Kind: v1.AskKind_ASK_KIND_REVIEW, Author: d.askAuthorSnap(ctx, actor, pr.URL), Status: v1.AskStatus_ASK_STATUS_FINISHED, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: last, Size: m.Size, Tier: askTier, Body: body, CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
 		Security: sec,
 		Members: []*v1.AskMember{{AgentId: res.Msg.Agent.Id, Name: res.Msg.Agent.Name, Kind: res.Msg.Agent.Kind, How: "fresh",
@@ -886,7 +886,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
-		Kind: v1.AskKind_ASK_KIND_REVIEW, Status: v1.AskStatus_ASK_STATUS_OPEN, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
+		Kind: v1.AskKind_ASK_KIND_REVIEW, Author: d.askAuthorSnap(ctx, actor, pr.URL), Status: v1.AskStatus_ASK_STATUS_OPEN, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: since, Size: m.Size, Tier: m.Tier, Body: body, Collected: true, Round: int32(len(prior) + 1),
 		AnswersPath: d.answersPath(actor.RunId, pr.Number, now), CreatedAt: timestamppb.New(now),
 		Deadline: timestamppb.New(now.Add(timeout))}

@@ -1638,6 +1638,12 @@ func (r Reader) RunAsks(runID string) ([]*v1.Ask, error) {
 		func() *v1.Ask { return &v1.Ask{} })
 }
 
+// AsksSince lists the asks made at or after since, every run's, oldest first.
+func (r Reader) AsksSince(since time.Time) ([]*v1.Ask, error) {
+	return scanAll(r, `SELECT data FROM asks WHERE created_at >= ? ORDER BY created_at, id`, []any{nanos(since)},
+		func() *v1.Ask { return &v1.Ask{} })
+}
+
 // PRAsks lists the asks about one pull request (its URL), in any run, oldest first.
 func (r Reader) PRAsks(pr string) ([]*v1.Ask, error) {
 	return scanAll(r, `SELECT data FROM asks WHERE pr = ? ORDER BY created_at, id`, []any{pr},

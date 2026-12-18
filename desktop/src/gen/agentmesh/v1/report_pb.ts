@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/report.proto.
  */
 export const file_agentmesh_v1_report: GenFile = /*@__PURE__*/
-  fileDesc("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YnlfYXV0aG9yGAwgASgDEg4KBmVmZm9ydBgNIAEoCRIQCghkZWNsaW5lZBgOIAEoAxIRCglvdmVycnVsZWQYDyABKAMiZQoPVGFza0Nvc3RTdW1tYXJ5Eg0KBWNsYXNzGAEgASgJEg0KBXRhc2tzGAIgASgDEg4KBnRva2VucxgDIAEoAxIXCg90b2tlbnNfcGVyX3Rhc2sYBCABKAMSCwoDdXNkGAUgASgBImYKD1dha2VDb3N0U3VtbWFyeRIOCgZzZW5kZXIYASABKAkSDQoFd2FrZXMYAiABKAMSDgoGdG9rZW5zGAMgASgDEhcKD3Rva2Vuc19wZXJfd2FrZRgEIAEoAxILCgN1c2QYBSABKAEiZwoUUmV2aWV3T3V0Y29tZVN1bW1hcnkSDwoHc2V0dGxlZBgBIAEoAxIRCgluZWVkc195b3UYAiABKAMSGQoRZGVjbGluZWRfYmxvY2tpbmcYAyABKAMSEAoIbm9fcm91bmQYBCABKAMirwEKB0NsaUNvc3QSCwoDY2xpGAEgASgJEg0KBWNhbGxzGAIgASgDEg0KBWlucHV0GAMgASgDEgoKAncxGAQgASgDEgoKAnc1GAUgASgDEgwKBHJlYWQYBiABKAMSDgoGb3V0cHV0GAcgASgDEg0KBXRvdGFsGAggASgDEg0KBWJhc2lzGAkgASgJEgsKA3VzZBgKIAEoARIYChBwcmVtaXVtX3JlcXVlc3RzGAsgASgBIosHCg9HZXRDb3N0UmVzcG9uc2USDQoFc2NvcGUYASABKAkSFAoMcHJpY2VzX2FzX29mGAIgASgJEgsKA3VzZBgDIAEoARInCgZhZ2VudHMYBCADKAsyFy5hZ2VudG1lc2gudjEuQWdlbnRDb3N0EiUKBWtpbmRzGAUgAygLMhYuYWdlbnRtZXNoLnYxLktpbmRDb3N0EjQKC3Rva2VuX2tpbmRzGAYgAygLMhsuYWdlbnRtZXNoLnYxLlRva2VuS2luZENvc3RCAhgBEi4KCGJ5X21vZGVsGAcgAygLMhwuYWdlbnRtZXNoLnYxLk1vZGVsUGhhc2VDb3N0Ej4KD3Rva2Vuc19ieV9tb2RlbBgIIAMoCzIhLmFnZW50bWVzaC52MS5Ub2tlbk1vZGVsUGhhc2VDb3N0QgIYARIwCgdyZXZpZXdzGAkgASgLMh8uYWdlbnRtZXNoLnYxLlJldmlld0Nvc3RTdW1tYXJ5EjIKCHZlcmRpY3RzGAogAygLMiAuYWdlbnRtZXNoLnYxLlZlcmRpY3RDb3N0U3VtbWFyeRIOCgZyZXNldHMYCyABKAUSFAoMdG90YWxfdG9rZW5zGAwgASgDEhIKCnRvdGFsX3JlYWQYDSABKAMSIwoEY2xpcxgOIAMoCzIVLmFnZW50bWVzaC52MS5DbGlDb3N0EisKCHByb2ZpbGVzGA8gAygLMhkuYWdlbnRtZXNoLnYxLlByb2ZpbGVDb3N0EiUKBXBsYW5zGBAgAygLMhYuYWdlbnRtZXNoLnYxLlBsYW5Db3N0EjAKB2F1dGhvcnMYESADKAsyHy5hZ2VudG1lc2gudjEuQXV0aG9yQ29zdFN1bW1hcnkSOAoOYXNrZXJfdmVyZGljdHMYEiADKAsyIC5hZ2VudG1lc2gudjEuVmVyZGljdENvc3RTdW1tYXJ5EjIKDGRlbGV0ZWRfcnVucxgTIAMoCzIcLmFnZW50bWVzaC52MS5EZWxldGVkUnVuQ29zdBI7Cg9yZXZpZXdfb3V0Y29tZXMYFCABKAsyIi5hZ2VudG1lc2gudjEuUmV2aWV3T3V0Y29tZVN1bW1hcnkSLAoFdGFza3MYFSADKAsyHS5hZ2VudG1lc2gudjEuVGFza0Nvc3RTdW1tYXJ5EiwKBXdha2VzGBYgAygLMh0uYWdlbnRtZXNoLnYxLldha2VDb3N0U3VtbWFyeSKZAgoORGVsZXRlZFJ1bkNvc3QSDgoGcnVuX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpkZWxldGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx0b3RhbF90b2tlbnMYBiABKAMSEgoKdG90YWxfcmVhZBgHIAEoAxILCgN1c2QYCCABKAESIwoEY2xpcxgJIAMoCzIVLmFnZW50bWVzaC52MS5DbGlDb3N0IsQBChFBdXRob3JDb3N0U3VtbWFyeRIMCgRraW5kGAEgASgJEg0KBW1vZGVsGAIgASgJEgwKBHRpZXIYAyABKAkSDgoGZWZmb3J0GAQgASgJEgsKA3BycxgFIAEoAxIOCgZyb3VuZHMYBiABKAMSEgoKZml4X3JvdW5kcxgHIAEoAxIQCghmaW5kaW5ncxgIIAEoAxIOCgZhZ3JlZWQYCSABKAMSEAoIYmxvY2tpbmcYCiABKAMSDwoHYnlfcm9vdBgLIAEoAyLHAQoIUGxhbkNvc3QSDAoEcGxhbhgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZ0b2tlbnMYAyABKAMSDwoHcGVyY2VudBgEIAEoARIVCg1wZXJjZW50X2Jhc2lzGAUgASgJEiUKBXJvbGVzGAYgAygLMhYuYWdlbnRtZXNoLnYxLlJvbGVDb3N0EhQKDHBlcmNlbnRfbm90ZRgHIAEoCRIUCgx0b2tlbnNfYmFzaXMYCCABKAkSEwoLdG9rZW5zX25vdGUYCSABKAkiKAoIUm9sZUNvc3QSDAoEcm9sZRgBIAEoCRIOCgZ0b2tlbnMYAiABKAMiWgoLUHJvZmlsZUNvc3QSDwoHcHJvZmlsZRgBIAEoCRINCgVwaGFzZRgCIAEoCRIOCgZ0b2tlbnMYAyABKAMSCwoDdXNkGAQgASgBEg4KBmFnZW50cxgFIAEoBSJZChJDaGVja01vZGVsc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVjaGVjaxgCIAEoCBILCgNhY2sYAyADKAkiNAoQTW9kZWxGYW1pbHlFbnRyeRIOCgZmYW1pbHkYASABKAkSEAoIaW5fdGllcnMYAiABKAgi2gEKCktpbmRNb2RlbHMSDAoEa2luZBgBIAEoCRIuCgZsaXN0ZWQYAiADKAsyHi5hZ2VudG1lc2gudjEuTW9kZWxGYW1pbHlFbnRyeRIUCgxuZXdfZmFtaWxpZXMYAyADKAkSGAoQcmV0aXJlZF9mYW1pbGllcxgEIAMoCRIWCg5hY2tlZF9mYW1pbGllcxgFIAMoCRIXCg9lZmZvcnRfcHJvYmxlbXMYBiADKAkSFQoNZGVmYXVsdF9tb2RlbBgHIAEoCRIWCg5kZWZhdWx0X2VmZm9ydBgIIAEoCSJ+ChNDaGVja01vZGVsc1Jlc3BvbnNlEi4KCmNoZWNrZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKBWtpbmRzGAIgAygLMhguYWdlbnRtZXNoLnYxLktpbmRNb2RlbHMSDgoGbm90aWNlGAMgASgJImEKE1Jlc29sdmVNb2RlbFJlcXVlc3QSDAoEa2luZBgBIAEoCRIMCgR0aWVyGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgEIAEoCRIPCgdwcm9maWxlGAUgASgJIjwKCkNoYWluTW9kZWwSDQoFbW9kZWwYASABKAkSEAoIc3RhbmRpbmcYAiABKAkSDQoFc3BlZWQYAyABKAkiiwEKFFJlc29sdmVNb2RlbFJlc3BvbnNlEgwKBGtpbmQYASABKAkSDAoEdGllchgCIAEoCRINCgVtb2RlbBgDIAEoCRIOCgZlZmZvcnQYBCABKAkSJwoFY2hhaW4YBSADKAsyGC5hZ2VudG1lc2gudjEuQ2hhaW5Nb2RlbBIPCgdwcm9maWxlGAYgASgJIrUBChFSb3V0ZU1vZGVsUmVxdWVzdBILCgNqb2IYASABKAkSDAoEdGllchgCIAEoCRIMCgRraW5kGAMgASgJEg0KBW1vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIMCgRyZXBvGAYgASgJEhAKCHF1ZXN0aW9uGAcgASgJEgwKBG1vZGUYCCABKAkSDAoEcGFjZRgLIAEoCRIMCgRzaXplGAkgASgJEg4KBmF1dGhvchgKIAEoCSJqChJSb3V0ZU1vZGVsUmVzcG9uc2USDAoEcGljaxgBIAEoCRIOCgZyZWFzb24YAiABKAkSJwoFY2hhaW4YAyADKAsyGC5hZ2VudG1lc2gudjEuQ2hhaW5Nb2RlbBINCgViYXNpcxgEIAEoCSInChVDaGVja0NvbmZsaWN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJIngKDkJyYW5jaENvbmZsaWN0EgwKBHJlcG8YASABKAkSDgoGYnJhbmNoGAIgASgJEg8KB2FnYWluc3QYAyABKAkSDQoFZmlsZXMYBCADKAkSKAoEa2luZBgFIAEoDjIaLmFnZW50bWVzaC52MS5Db25mbGljdEtpbmQipQEKFkNoZWNrQ29uZmxpY3RzUmVzcG9uc2USGAoQY2hlY2tlZF9icmFuY2hlcxgBIAEoBRIvCgljb25mbGljdHMYAiADKAsyHC5hZ2VudG1lc2gudjEuQnJhbmNoQ29uZmxpY3QSLgoIb3ZlcmxhcHMYAyADKAsyHC5hZ2VudG1lc2gudjEuQnJhbmNoQ29uZmxpY3QSEAoId2FybmluZ3MYBCADKAkqZAoMQ29uZmxpY3RLaW5kEh0KGUNPTkZMSUNUX0tJTkRfVU5TUEVDSUZJRUQQABIaChZDT05GTElDVF9LSU5EX0NPTkZMSUNUEAESGQoVQ09ORkxJQ1RfS0lORF9PVkVSTEFQEAJiBnByb3RvMw", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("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YnlfYXV0aG9yGAwgASgDEg4KBmVmZm9ydBgNIAEoCRIQCghkZWNsaW5lZBgOIAEoAxIRCglvdmVycnVsZWQYDyABKAMiZQoPVGFza0Nvc3RTdW1tYXJ5Eg0KBWNsYXNzGAEgASgJEg0KBXRhc2tzGAIgASgDEg4KBnRva2VucxgDIAEoAxIXCg90b2tlbnNfcGVyX3Rhc2sYBCABKAMSCwoDdXNkGAUgASgBImYKD1dha2VDb3N0U3VtbWFyeRIOCgZzZW5kZXIYASABKAkSDQoFd2FrZXMYAiABKAMSDgoGdG9rZW5zGAMgASgDEhcKD3Rva2Vuc19wZXJfd2FrZRgEIAEoAxILCgN1c2QYBSABKAEiZwoUUmV2aWV3T3V0Y29tZVN1bW1hcnkSDwoHc2V0dGxlZBgBIAEoAxIRCgluZWVkc195b3UYAiABKAMSGQoRZGVjbGluZWRfYmxvY2tpbmcYAyABKAMSEAoIbm9fcm91bmQYBCABKAMirwEKB0NsaUNvc3QSCwoDY2xpGAEgASgJEg0KBWNhbGxzGAIgASgDEg0KBWlucHV0GAMgASgDEgoKAncxGAQgASgDEgoKAnc1GAUgASgDEgwKBHJlYWQYBiABKAMSDgoGb3V0cHV0GAcgASgDEg0KBXRvdGFsGAggASgDEg0KBWJhc2lzGAkgASgJEgsKA3VzZBgKIAEoARIYChBwcmVtaXVtX3JlcXVlc3RzGAsgASgBIosHCg9HZXRDb3N0UmVzcG9uc2USDQoFc2NvcGUYASABKAkSFAoMcHJpY2VzX2FzX29mGAIgASgJEgsKA3VzZBgDIAEoARInCgZhZ2VudHMYBCADKAsyFy5hZ2VudG1lc2gudjEuQWdlbnRDb3N0EiUKBWtpbmRzGAUgAygLMhYuYWdlbnRtZXNoLnYxLktpbmRDb3N0EjQKC3Rva2VuX2tpbmRzGAYgAygLMhsuYWdlbnRtZXNoLnYxLlRva2VuS2luZENvc3RCAhgBEi4KCGJ5X21vZGVsGAcgAygLMhwuYWdlbnRtZXNoLnYxLk1vZGVsUGhhc2VDb3N0Ej4KD3Rva2Vuc19ieV9tb2RlbBgIIAMoCzIhLmFnZW50bWVzaC52MS5Ub2tlbk1vZGVsUGhhc2VDb3N0QgIYARIwCgdyZXZpZXdzGAkgASgLMh8uYWdlbnRtZXNoLnYxLlJldmlld0Nvc3RTdW1tYXJ5EjIKCHZlcmRpY3RzGAogAygLMiAuYWdlbnRtZXNoLnYxLlZlcmRpY3RDb3N0U3VtbWFyeRIOCgZyZXNldHMYCyABKAUSFAoMdG90YWxfdG9rZW5zGAwgASgDEhIKCnRvdGFsX3JlYWQYDSABKAMSIwoEY2xpcxgOIAMoCzIVLmFnZW50bWVzaC52MS5DbGlDb3N0EisKCHByb2ZpbGVzGA8gAygLMhkuYWdlbnRtZXNoLnYxLlByb2ZpbGVDb3N0EiUKBXBsYW5zGBAgAygLMhYuYWdlbnRtZXNoLnYxLlBsYW5Db3N0EjAKB2F1dGhvcnMYESADKAsyHy5hZ2VudG1lc2gudjEuQXV0aG9yQ29zdFN1bW1hcnkSOAoOYXNrZXJfdmVyZGljdHMYEiADKAsyIC5hZ2VudG1lc2gudjEuVmVyZGljdENvc3RTdW1tYXJ5EjIKDGRlbGV0ZWRfcnVucxgTIAMoCzIcLmFnZW50bWVzaC52MS5EZWxldGVkUnVuQ29zdBI7Cg9yZXZpZXdfb3V0Y29tZXMYFCABKAsyIi5hZ2VudG1lc2gudjEuUmV2aWV3T3V0Y29tZVN1bW1hcnkSLAoFdGFza3MYFSADKAsyHS5hZ2VudG1lc2gudjEuVGFza0Nvc3RTdW1tYXJ5EiwKBXdha2VzGBYgAygLMh0uYWdlbnRtZXNoLnYxLldha2VDb3N0U3VtbWFyeSKZAgoORGVsZXRlZFJ1bkNvc3QSDgoGcnVuX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpkZWxldGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx0b3RhbF90b2tlbnMYBiABKAMSEgoKdG90YWxfcmVhZBgHIAEoAxILCgN1c2QYCCABKAESIwoEY2xpcxgJIAMoCzIVLmFnZW50bWVzaC52MS5DbGlDb3N0IsQBChFBdXRob3JDb3N0U3VtbWFyeRIMCgRraW5kGAEgASgJEg0KBW1vZGVsGAIgASgJEgwKBHRpZXIYAyABKAkSDgoGZWZmb3J0GAQgASgJEgsKA3BycxgFIAEoAxIOCgZyb3VuZHMYBiABKAMSEgoKZml4X3JvdW5kcxgHIAEoAxIQCghmaW5kaW5ncxgIIAEoAxIOCgZhZ3JlZWQYCSABKAMSEAoIYmxvY2tpbmcYCiABKAMSDwoHYnlfcm9vdBgLIAEoAyLHAQoIUGxhbkNvc3QSDAoEcGxhbhgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZ0b2tlbnMYAyABKAMSDwoHcGVyY2VudBgEIAEoARIVCg1wZXJjZW50X2Jhc2lzGAUgASgJEiUKBXJvbGVzGAYgAygLMhYuYWdlbnRtZXNoLnYxLlJvbGVDb3N0EhQKDHBlcmNlbnRfbm90ZRgHIAEoCRIUCgx0b2tlbnNfYmFzaXMYCCABKAkSEwoLdG9rZW5zX25vdGUYCSABKAkiKAoIUm9sZUNvc3QSDAoEcm9sZRgBIAEoCRIOCgZ0b2tlbnMYAiABKAMiWgoLUHJvZmlsZUNvc3QSDwoHcHJvZmlsZRgBIAEoCRINCgVwaGFzZRgCIAEoCRIOCgZ0b2tlbnMYAyABKAMSCwoDdXNkGAQgASgBEg4KBmFnZW50cxgFIAEoBSJZChJDaGVja01vZGVsc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVjaGVjaxgCIAEoCBILCgNhY2sYAyADKAkiNAoQTW9kZWxGYW1pbHlFbnRyeRIOCgZmYW1pbHkYASABKAkSEAoIaW5fdGllcnMYAiABKAgi2gEKCktpbmRNb2RlbHMSDAoEa2luZBgBIAEoCRIuCgZsaXN0ZWQYAiADKAsyHi5hZ2VudG1lc2gudjEuTW9kZWxGYW1pbHlFbnRyeRIUCgxuZXdfZmFtaWxpZXMYAyADKAkSGAoQcmV0aXJlZF9mYW1pbGllcxgEIAMoCRIWCg5hY2tlZF9mYW1pbGllcxgFIAMoCRIXCg9lZmZvcnRfcHJvYmxlbXMYBiADKAkSFQoNZGVmYXVsdF9tb2RlbBgHIAEoCRIWCg5kZWZhdWx0X2VmZm9ydBgIIAEoCSJ+ChNDaGVja01vZGVsc1Jlc3BvbnNlEi4KCmNoZWNrZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKBWtpbmRzGAIgAygLMhguYWdlbnRtZXNoLnYxLktpbmRNb2RlbHMSDgoGbm90aWNlGAMgASgJImEKE1Jlc29sdmVNb2RlbFJlcXVlc3QSDAoEa2luZBgBIAEoCRIMCgR0aWVyGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgEIAEoCRIPCgdwcm9maWxlGAUgASgJIjwKCkNoYWluTW9kZWwSDQoFbW9kZWwYASABKAkSEAoIc3RhbmRpbmcYAiABKAkSDQoFc3BlZWQYAyABKAkiiwEKFFJlc29sdmVNb2RlbFJlc3BvbnNlEgwKBGtpbmQYASABKAkSDAoEdGllchgCIAEoCRINCgVtb2RlbBgDIAEoCRIOCgZlZmZvcnQYBCABKAkSJwoFY2hhaW4YBSADKAsyGC5hZ2VudG1lc2gudjEuQ2hhaW5Nb2RlbBIPCgdwcm9maWxlGAYgASgJIrUBChFSb3V0ZU1vZGVsUmVxdWVzdBILCgNqb2IYASABKAkSDAoEdGllchgCIAEoCRIMCgRraW5kGAMgASgJEg0KBW1vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIMCgRyZXBvGAYgASgJEhAKCHF1ZXN0aW9uGAcgASgJEgwKBG1vZGUYCCABKAkSDAoEcGFjZRgLIAEoCRIMCgRzaXplGAkgASgJEg4KBmF1dGhvchgKIAEoCSJqChJSb3V0ZU1vZGVsUmVzcG9uc2USDAoEcGljaxgBIAEoCRIOCgZyZWFzb24YAiABKAkSJwoFY2hhaW4YAyADKAsyGC5hZ2VudG1lc2gudjEuQ2hhaW5Nb2RlbBINCgViYXNpcxgEIAEoCSInChVDaGVja0NvbmZsaWN0c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJIngKDkJyYW5jaENvbmZsaWN0EgwKBHJlcG8YASABKAkSDgoGYnJhbmNoGAIgASgJEg8KB2FnYWluc3QYAyABKAkSDQoFZmlsZXMYBCADKAkSKAoEa2luZBgFIAEoDjIaLmFnZW50bWVzaC52MS5Db25mbGljdEtpbmQipQEKFkNoZWNrQ29uZmxpY3RzUmVzcG9uc2USGAoQY2hlY2tlZF9icmFuY2hlcxgBIAEoBRIvCgljb25mbGljdHMYAiADKAsyHC5hZ2VudG1lc2gudjEuQnJhbmNoQ29uZmxpY3QSLgoIb3ZlcmxhcHMYAyADKAsyHC5hZ2VudG1lc2gudjEuQnJhbmNoQ29uZmxpY3QSEAoId2FybmluZ3MYBCADKAkiPgoRR2V0UmF0aW5nc1JlcXVlc3QSDQoFc2luY2UYASABKAkSDQoFdW50aWwYAiABKAkSCwoDYWxsGAMgASgIItADCgpSYXRpbmdDZWxsEgsKA2NsaRgBIAEoCRINCgVtb2RlbBgCIAEoCRIVCg1jYXRhbG9nX21vZGVsGAMgASgJEgsKA2pvYhgEIAEoCRINCgVsZXZlbBgFIAEoCRIOCgZyYXRpbmcYBiABKAkSCwoDcHJzGAcgASgDEg4KBnJvdW5kcxgIIAEoAxISCgpmaXhfcm91bmRzGAkgASgDEhAKCGZpbmRpbmdzGAogASgDEg4KBmFncmVlZBgLIAEoAxIQCghibG9ja2luZxgMIAEoAxIPCgdyZXZpZXdzGA0gASgDEhcKD3Jldmlld19maW5kaW5ncxgOIAEoAxIVCg1yZXZpZXdfYWdyZWVkGA8gASgDEhMKC3VwX3N3aXRjaGVzGBAgASgDEg4KBmZhaWxlZBgRIAEoAxIXCg9jbG9zZWRfdW5tZXJnZWQYEiABKAMSEQoJb3ZlcnJ1bGVkGBMgASgDEg0KBXZhbHVlGBQgASgBEgwKBHBlZXIYFSABKAESEAoIaGFzX3BlZXIYFiABKAgSDAoEY2FsbBgXIAEoCRIvCglpbmNpZGVudHMYGCADKAsyHC5hZ2VudG1lc2gudjEuUmF0aW5nSW5jaWRlbnQigQEKDlJhdGluZ0luY2lkZW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgR3aGF0GAIgASgJEg4KBnJ1bl9pZBgDIAEoCRINCgVhZ2VudBgEIAEoCRIKCgJwchgFIAEoCRIOCgZkZXRhaWwYBiABKAkiWwoSR2V0UmF0aW5nc1Jlc3BvbnNlEg0KBXNjb3BlGAEgASgJEicKBWNlbGxzGAIgAygLMhguYWdlbnRtZXNoLnYxLlJhdGluZ0NlbGwSDQoFbm90ZXMYAyADKAkiUgoTU2hhcmVSYXRpbmdzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBHNlbmQYAyABKAhKBAgCEAMiUQoUU2hhcmVSYXRpbmdzUmVzcG9uc2USDgoGYWN0aW9uGAEgASgJEg4KBnJlYXNvbhgCIAEoCRIMCgR0ZXh0GAMgASgJEgsKA3VybBgEIAEoCSpkCgxDb25mbGljdEtpbmQSHQoZQ09ORkxJQ1RfS0lORF9VTlNQRUNJRklFRBAAEhoKFkNPTkZMSUNUX0tJTkRfQ09ORkxJQ1QQARIZChVDT05GTElDVF9LSU5EX09WRVJMQVAQAmIGcHJvdG8z", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message agentmesh.v1.GetCostRequest
@@ -1062,7 +1062,8 @@ export type AuthorCostSummary = Message<"agentmesh.v1.AuthorCostSummary"> & {
 
   /**
    * The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
-   * and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
+   * and effort are the author's as the round's ask recorded them when it started (`Ask.author`); a round asked before
+   * that was recorded takes the author's last, so a worker switched after it puts it on the new row.
    *
    * @generated from field: string tier = 3;
    */
@@ -1759,6 +1760,344 @@ export type CheckConflictsResponse = Message<"agentmesh.v1.CheckConflictsRespons
  */
 export const CheckConflictsResponseSchema: GenMessage<CheckConflictsResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_report, 29);
+
+/**
+ * Ratings (`mesh ratings`): how the models the catalog rates did on this host, per model, job and level, beside the
+ * other models rated for the same job and level, so the lead and the user can tell a rating that is too high or too low
+ * (docs/model-routing.md, "Checking ratings"). Read only: nothing here changes a rating.
+ *
+ * @generated from message agentmesh.v1.GetRatingsRequest
+ */
+export type GetRatingsRequest = Message<"agentmesh.v1.GetRatingsRequest"> & {
+  /**
+   * Window start: a span back from now (7d, 36h, 90m) or ISO 8601 (local time when no offset is given). Default 30d.
+   *
+   * @generated from field: string since = 1;
+   */
+  since: string;
+
+  /**
+   * Window end (default: now).
+   *
+   * @generated from field: string until = 2;
+   */
+  until: string;
+
+  /**
+   * Show every cell, not only the ones with a call other than `keep`.
+   *
+   * @generated from field: bool all = 3;
+   */
+  all: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.GetRatingsRequest.
+ * Use `create(GetRatingsRequestSchema)` to create a new message.
+ */
+export const GetRatingsRequestSchema: GenMessage<GetRatingsRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 30);
+
+/**
+ * RatingCell is one model's record at one job and level: as an author (its PRs' review rounds), as a reviewer (its
+ * findings' verdicts), and the incidents that say a person or the mesh had to step in.
+ *
+ * @generated from message agentmesh.v1.RatingCell
+ */
+export type RatingCell = Message<"agentmesh.v1.RatingCell"> & {
+  /**
+   * The CLI and the model id it ran, and the catalog's key for that route ("" when the catalog has none).
+   *
+   * @generated from field: string cli = 1;
+   */
+  cli: string;
+
+  /**
+   * @generated from field: string model = 2;
+   */
+  model: string;
+
+  /**
+   * @generated from field: string catalog_model = 3;
+   */
+  catalogModel: string;
+
+  /**
+   * The catalog kind of work (`build`, `review`, …) and the level the work was picked at (`light`, `mid`, `strong`).
+   *
+   * @generated from field: string job = 4;
+   */
+  job: string;
+
+  /**
+   * @generated from field: string level = 5;
+   */
+  level: string;
+
+  /**
+   * The catalog's rating of the route for the job now (pins included), "" when it has none.
+   *
+   * @generated from field: string rating = 6;
+   */
+  rating: string;
+
+  /**
+   * As an author: distinct PRs reviewed, rounds, rounds with a fix to make, findings judged, agreed or useful, and
+   * agreed blocking ones.
+   *
+   * @generated from field: int64 prs = 7;
+   */
+  prs: bigint;
+
+  /**
+   * @generated from field: int64 rounds = 8;
+   */
+  rounds: bigint;
+
+  /**
+   * @generated from field: int64 fix_rounds = 9;
+   */
+  fixRounds: bigint;
+
+  /**
+   * @generated from field: int64 findings = 10;
+   */
+  findings: bigint;
+
+  /**
+   * @generated from field: int64 agreed = 11;
+   */
+  agreed: bigint;
+
+  /**
+   * @generated from field: int64 blocking = 12;
+   */
+  blocking: bigint;
+
+  /**
+   * As a reviewer: verdicts on its reviews, its findings judged and how many were agreed or useful.
+   *
+   * @generated from field: int64 reviews = 13;
+   */
+  reviews: bigint;
+
+  /**
+   * @generated from field: int64 review_findings = 14;
+   */
+  reviewFindings: bigint;
+
+  /**
+   * @generated from field: int64 review_agreed = 15;
+   */
+  reviewAgreed: bigint;
+
+  /**
+   * Incidents: a lead or the user moved the agent to a model rated higher for the job, the agent reported `failed`, its
+   * PR was closed unmerged, or the lead or the user overruled the author's decline of a blocking finding.
+   *
+   * @generated from field: int64 up_switches = 16;
+   */
+  upSwitches: bigint;
+
+  /**
+   * @generated from field: int64 failed = 17;
+   */
+  failed: bigint;
+
+  /**
+   * @generated from field: int64 closed_unmerged = 18;
+   */
+  closedUnmerged: bigint;
+
+  /**
+   * @generated from field: int64 overruled = 19;
+   */
+  overruled: bigint;
+
+  /**
+   * The measure compared, shrunk toward the peers' median by the cell's size: agreed blocking findings per PR for an
+   * author cell, the share of findings agreed for a review cell. peer is the median of the same job and level's other
+   * models; has_peer is false when there are none with enough data.
+   *
+   * @generated from field: double value = 20;
+   */
+  value: number;
+
+  /**
+   * @generated from field: double peer = 21;
+   */
+  peer: number;
+
+  /**
+   * @generated from field: bool has_peer = 22;
+   */
+  hasPeer: boolean;
+
+  /**
+   * keep, too few, look (incidents to read), worse than peers or better than peers. Advice for the lead, never applied.
+   *
+   * @generated from field: string call = 23;
+   */
+  call: string;
+
+  /**
+   * @generated from field: repeated agentmesh.v1.RatingIncident incidents = 24;
+   */
+  incidents: RatingIncident[];
+};
+
+/**
+ * Describes the message agentmesh.v1.RatingCell.
+ * Use `create(RatingCellSchema)` to create a new message.
+ */
+export const RatingCellSchema: GenMessage<RatingCell> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 31);
+
+/**
+ * RatingIncident is one case behind a cell's incident counts, for the lead to read.
+ *
+ * @generated from message agentmesh.v1.RatingIncident
+ */
+export type RatingIncident = Message<"agentmesh.v1.RatingIncident"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 1;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * up-switch, failed, closed unmerged or overruled.
+   *
+   * @generated from field: string what = 2;
+   */
+  what: string;
+
+  /**
+   * @generated from field: string run_id = 3;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string agent = 4;
+   */
+  agent: string;
+
+  /**
+   * The PR's URL, when the incident is about one.
+   *
+   * @generated from field: string pr = 5;
+   */
+  pr: string;
+
+  /**
+   * The reason given (a switch's), or the first line of the report.
+   *
+   * @generated from field: string detail = 6;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.RatingIncident.
+ * Use `create(RatingIncidentSchema)` to create a new message.
+ */
+export const RatingIncidentSchema: GenMessage<RatingIncident> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 32);
+
+/**
+ * @generated from message agentmesh.v1.GetRatingsResponse
+ */
+export type GetRatingsResponse = Message<"agentmesh.v1.GetRatingsResponse"> & {
+  /**
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: repeated agentmesh.v1.RatingCell cells = 2;
+   */
+  cells: RatingCell[];
+
+  /**
+   * What the report could not count, and the thresholds behind the calls.
+   *
+   * @generated from field: repeated string notes = 3;
+   */
+  notes: string[];
+};
+
+/**
+ * Describes the message agentmesh.v1.GetRatingsResponse.
+ * Use `create(GetRatingsResponseSchema)` to create a new message.
+ */
+export const GetRatingsResponseSchema: GenMessage<GetRatingsResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 33);
+
+/**
+ * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
+ * days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
+ * once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+ * sends nothing and returns the exact payload.
+ *
+ * @generated from message agentmesh.v1.ShareRatingsRequest
+ */
+export type ShareRatingsRequest = Message<"agentmesh.v1.ShareRatingsRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
+   *
+   * @generated from field: bool send = 3;
+   */
+  send: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.ShareRatingsRequest.
+ * Use `create(ShareRatingsRequestSchema)` to create a new message.
+ */
+export const ShareRatingsRequestSchema: GenMessage<ShareRatingsRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 34);
+
+/**
+ * @generated from message agentmesh.v1.ShareRatingsResponse
+ */
+export type ShareRatingsResponse = Message<"agentmesh.v1.ShareRatingsResponse"> & {
+  /**
+   * preview, posted or skipped.
+   *
+   * @generated from field: string action = 1;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * The exact payload (JSON) sent, or that the weekly share sends.
+   *
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * The collector it goes to (`ratings.share_url`).
+   *
+   * @generated from field: string url = 4;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.ShareRatingsResponse.
+ * Use `create(ShareRatingsResponseSchema)` to create a new message.
+ */
+export const ShareRatingsResponseSchema: GenMessage<ShareRatingsResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_report, 35);
 
 /**
  * @generated from enum agentmesh.v1.ConflictKind

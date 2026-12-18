@@ -1645,6 +1645,83 @@ public  final class Ask extends
 
   }
 
+  public static final int AUTHOR_FIELD_NUMBER = 31;
+  private dev.agentmesh.gen.agentmesh.v1.AskAuthor author_;
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAuthor() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AskAuthor getAuthor() {
+    return author_ == null ? dev.agentmesh.gen.agentmesh.v1.AskAuthor.getDefaultInstance() : author_;
+  }
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   */
+  private void setAuthor(dev.agentmesh.gen.agentmesh.v1.AskAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    author_ = value;
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeAuthor(dev.agentmesh.gen.agentmesh.v1.AskAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    if (author_ != null &&
+        author_ != dev.agentmesh.gen.agentmesh.v1.AskAuthor.getDefaultInstance()) {
+      author_ =
+        dev.agentmesh.gen.agentmesh.v1.AskAuthor.newBuilder(author_).mergeFrom(value).buildPartial();
+    } else {
+      author_ = value;
+    }
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   */
+  private void clearAuthor() {
+    author_ = null;
+    bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Ask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3423,6 +3500,89 @@ public  final class Ask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAuthor() {
+      return instance.hasAuthor();
+    }
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AskAuthor getAuthor() {
+      return instance.getAuthor();
+    }
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    public Builder setAuthor(dev.agentmesh.gen.agentmesh.v1.AskAuthor value) {
+      copyOnWrite();
+      instance.setAuthor(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    public Builder setAuthor(
+        dev.agentmesh.gen.agentmesh.v1.AskAuthor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAuthor(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    public Builder mergeAuthor(dev.agentmesh.gen.agentmesh.v1.AskAuthor value) {
+      copyOnWrite();
+      instance.mergeAuthor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+     * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+     * known: those read the author agent's current fields.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+     */
+    public Builder clearAuthor() {  copyOnWrite();
+      instance.clearAuthor();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Ask)
   }
   @java.lang.Override
@@ -3472,13 +3632,15 @@ public  final class Ask extends
             "queuedRequest_",
             "peerRequest_",
             "askerRole_",
+            "author_",
           };
           java.lang.String info =
-              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001f\u0000\u0001\u0001\u001f\u001f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b" +
               "\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004" +
               "\u0013\u001b\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018" +
-              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n\u001d\n\u001e\u0208";
+              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n\u001d\n\u001e\u0208\u001f\u1009" +
+              "\u0003";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

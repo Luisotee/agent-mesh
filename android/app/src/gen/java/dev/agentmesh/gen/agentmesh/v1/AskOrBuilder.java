@@ -423,4 +423,27 @@ public interface AskOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAskerRoleBytes();
+
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   * @return Whether the author field is set.
+   */
+  boolean hasAuthor();
+  /**
+   * <pre>
+   * A review's author as it was when the ask started (`mesh ratings` credits the round to this model, not to one the
+   * worker was switched to later). Unset on a question, on an ask made before it was recorded, and when no author is
+   * known: those read the author agent's current fields.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AskAuthor author = 31 [json_name = "author"];</code>
+   * @return The author.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AskAuthor getAuthor();
 }
