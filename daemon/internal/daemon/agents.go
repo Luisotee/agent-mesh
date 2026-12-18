@@ -1420,7 +1420,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		chainPick = d.leadChoice(ctx, d.store.Read(ctx), runID, m.Repo, m.Kind, m.Effort, nil, m.Account)
+		chainPick = d.leadChoice(ctx, d.store.Read(ctx), runID, m.Repo, m.Kind, m.Effort, nil, m.Account, "", "")
 		if chainPick.OK {
 			chainPicked = true
 			kind = chainPick.Kind
