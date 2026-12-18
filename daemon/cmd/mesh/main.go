@@ -98,9 +98,11 @@ func runHook(args []string) int {
 		return 0
 	}
 	if own && os.Getenv("AGENT_MESH_AGENT") != agent {
-		// A Cursor permission event is failClosed: it must print a valid answer even here (`ask`, in hook.Run),
-		// so it takes the check-only path rather than the silent exit every other event takes.
-		cursorPermission := kind == "cursor" && (event == "beforeShellExecution" || event == "beforeMCPExecution")
+		// A Grok Build permission event is failClosed: it must print a valid answer even here (`ask` for a
+		// permission tool, an `allow` for an ordinary one, in hook.Run), so it takes the check-only path
+		// rather than the silent exit every other event takes — printing nothing would deny every tool call
+		// in a person's own session that happens to share a mesh worktree.
+		cursorPermission := kind == "cursor" && (event == "PreToolUse" || event == "beforeShellExecution" || event == "beforeMCPExecution")
 		if len(denyPaths) == 0 && !denyPublish && !cursorPermission {
 			return 0
 		}
