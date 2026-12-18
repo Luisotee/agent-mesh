@@ -739,16 +739,18 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) (map[string]set
 // localLoadingReason reports whether an engine's health response means its model is still loading: Basalt's
 // `"loading": true` or `"loaded": false`, or an HTTP 503 whose body says it is loading (llama-server).
 func localLoadingReason(code int, body []byte) string {
-	var health struct {
-		Loaded  *bool `json:"loaded"`
-		Loading *bool `json:"loading"`
-	}
-	if json.Unmarshal(body, &health) == nil {
-		if health.Loading != nil && *health.Loading {
-			return localLoadingWhy
+	if code == http.StatusOK || code == http.StatusServiceUnavailable {
+		var health struct {
+			Loaded  *bool `json:"loaded"`
+			Loading *bool `json:"loading"`
 		}
-		if health.Loaded != nil && !*health.Loaded {
-			return localLoadingWhy
+		if json.Unmarshal(body, &health) == nil {
+			if health.Loading != nil && *health.Loading {
+				return localLoadingWhy
+			}
+			if health.Loaded != nil && !*health.Loaded {
+				return localLoadingWhy
+			}
 		}
 	}
 	if code == http.StatusServiceUnavailable && localLoadingBody(body) {
@@ -1208,9 +1210,10 @@ const (
 )
 
 // holdLocalAgents holds a local model whose engine is down and marks each agent on it with a turn in flight
-// (working or starting; not a root, whose model is the user's) as at a limit, so the limit pass moves it on. An idle
-// agent is left alone: its next turn fails on the connection and localFailHold moves it then. The hold is renewed
-// each probe.
+// (working or starting; not a root, whose model is the user's) as at a limit, so the limit pass moves it on. An agent
+// already at that limit (a brief localFailHold hold, say) is re-held too, so its own (kind, account) row gets the long
+// hold instead of expiring back onto a dead engine. An idle agent is left alone: its next turn fails on the connection
+// and localFailHold moves it then. The hold is renewed each probe.
 func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 	r := d.store.Read(ctx)
 	agents, err := r.ListAgents("")
@@ -1226,7 +1229,7 @@ func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 		d.log.Warn("holding a local model", "model", model, "err", err)
 	}
 	for _, a := range agents {
-		if !d.isLocal(a.Kind, a.Model) || a.Model != model || !localTurnInFlight(a) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
+		if !d.isLocal(a.Kind, a.Model) || a.Model != model || (!localTurnInFlight(a) && a.State != v1.AgentState_AGENT_STATE_LIMITED) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
 			a.PendingReopen != nil {
 			continue
 		}
@@ -1234,7 +1237,7 @@ func (d *Daemon) holdLocalAgents(ctx context.Context, model, why string) {
 		mu.Lock()
 		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAgent(a.Id)
-			if err != nil || cur.Model != model || !localTurnInFlight(cur) || cur.PendingReopen != nil {
+			if err != nil || cur.Model != model || (!localTurnInFlight(cur) && cur.State != v1.AgentState_AGENT_STATE_LIMITED) || cur.PendingReopen != nil {
 				return nil
 			}
 			ev := &adapterv1.AgentEvent{Time: timestamppb.New(tx.Now()),

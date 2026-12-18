@@ -604,11 +604,7 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
 		refused = true
 	} else if local {
-		detail := strings.TrimSpace(a.StateDetail)
-		if detail != "" {
-			detail = " (" + detail + ")"
-		}
-		head = fmt.Sprintf("%s's local engine is not answering or is loading its model%s; meshd takes it back when the engine answers.", a.Name, detail)
+		head = fmt.Sprintf("%s's local engine is not answering or is loading its model and is at its prompt.", a.Name)
 	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
