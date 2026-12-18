@@ -80,7 +80,7 @@ Each line links to its doc.
 | Claude Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | OpenCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Codex and Cursor Agent | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Codex and Grok Build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Desktop app on macOS | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
@@ -129,7 +129,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or raw term
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
-Copilot, Codex and Cursor adapters exist but stay out of automatic picks until verified (Codex and Cursor: no quota read, `mesh adopt` or attachments yet). Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+Copilot and Codex adapters exist but stay out of automatic picks until verified (Codex: no `mesh adopt`, attachments or quota read beyond ChatGPT auth yet). Grok Build (Cursor's successor; the `cursor` kind, `grok` accepted as its alias) is verified live on grok 2.0.21, quota read included. Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 
 ## Before you try it
 

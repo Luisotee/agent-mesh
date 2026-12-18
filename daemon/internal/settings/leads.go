@@ -37,6 +37,7 @@ func ParseLeadChain(v any) ([]LeadEntry, error) {
 		if !ok || strings.TrimSpace(kind) == "" {
 			return nil, fmt.Errorf("leads.chain entry %d must name a kind (one of %s)", i+1, strings.Join(AgentKinds, ", "))
 		}
+		kind = CanonicalKind(kind)
 		if !contains(AgentKinds, kind) {
 			return nil, fmt.Errorf("leads.chain entry %d: kind %q is not one of %s", i+1, kind, strings.Join(AgentKinds, ", "))
 		}

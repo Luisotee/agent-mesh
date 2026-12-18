@@ -32,6 +32,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -52,7 +53,7 @@ var accountKinds = []string{claude.Kind, agy.Kind, opencode.Kind, copilot.Kind, 
 
 // accountKind is a CLI's kind when it is one accounts exist for, "" otherwise.
 func accountKind(kind string) string {
-	kind = strings.ToLower(strings.TrimSpace(kind))
+	kind = settings.CanonicalKind(kind) // "grok" names the cursor kind's accounts
 	for _, k := range accountKinds {
 		if k == kind {
 			return k
@@ -978,7 +979,8 @@ func (d *Daemon) accountEnvFor(kind, id string) map[string]string {
 
 // accountKeyEnv is a key account's binding for the launch alone. OpenCode gets its key file's path: its adapter puts
 // that path in the launch's provider config as the config's `{file:…}` reference, so the key itself is never in the
-// child's environment (nor in the agent's shell). Cursor takes the key in its own variable.
+// child's environment (nor in the agent's shell). Grok Build (the cursor kind) takes the key in grok's own variable,
+// XAI_API_KEY (an old account's stored key is the same secret, now bound under grok's name).
 func (d *Daemon) accountKeyEnv(kind, id string) map[string]string {
 	key, err := d.readAccountKey(kind, id)
 	if err != nil {
@@ -988,8 +990,7 @@ func (d *Daemon) accountKeyEnv(kind, id string) map[string]string {
 	case opencode.Kind:
 		return map[string]string{"AGENT_MESH_OPENCODE_KEY_FILE": d.accountKeyPath(kind, id)}
 	case cursor.Kind:
-		return map[string]string{"CURSOR_API_KEY": key, "CURSOR_AUTH_TOKEN": "",
-			"AGENT_CLI_CREDENTIAL_STORE": "memory"}
+		return map[string]string{"XAI_API_KEY": key}
 	}
 	return nil
 }
@@ -1001,7 +1002,7 @@ var accountCredentialEnv = map[string][]string{
 	codex.Kind:    {"OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"},
 	copilot.Kind:  {"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"},
 	opencode.Kind: {"OPENCODE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"},
-	cursor.Kind:   {"CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"},
+	cursor.Kind:   {"XAI_API_KEY", "GROK_CODE_XAI_API_KEY", "CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"},
 }
 
 // applyAccountEnv is accountEnv's best-effort half, for every read path that builds an agent's environment (its

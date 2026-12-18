@@ -516,7 +516,7 @@ func (d *Daemon) installedCLIsLine() string {
 		}
 	}
 	if len(installed) == 0 {
-		return "no agent CLI binary found on this host (claude, agy, opencode, copilot, codex, cursor-agent): no agent can be started here"
+		return "no agent CLI binary found on this host (claude, agy, opencode, copilot, codex, grok): no agent can be started here"
 	}
 	line := "agent CLIs installed on this host: " + strings.Join(installed, ", ")
 	var loggedOut []string

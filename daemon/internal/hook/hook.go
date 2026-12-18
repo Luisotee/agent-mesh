@@ -92,7 +92,7 @@ func Run(o Options) error {
 	}
 	// A PreToolUse is quick: the tool waits on the hook, and both CLIs treat a hook that outlives its timeout as no
 	// answer (agy denies the tool, Claude runs it, whatever the hook printed).
-	preTool := (o.Kind == agy.Kind || o.Kind == claude.Kind) && o.Event == "PreToolUse"
+	preTool := (o.Kind == agy.Kind || o.Kind == claude.Kind || o.Kind == cursor.Kind) && o.Event == "PreToolUse"
 	// PreToolUse rules are checked here, so they hold while the daemon is down, and fail closed: a payload that
 	// can't be read whole is denied. agy's are paths and publish commands; Claude's (its paths are
 	// --disallowedTools rules) the publish commands.
@@ -140,10 +140,10 @@ func Run(o Options) error {
 		}
 	}
 	if readErr != nil {
-		// A Cursor permission hook is failClosed: even with unreadable stdin it must print a valid answer.
+		// A Grok Build permission hook is failClosed: even with unreadable stdin it must print a valid answer.
 		// A foreign session (--own, CheckOnly) gets `ask` for the person at its terminal; the agent's own
 		// session gets `deny`, fail-closed. (PostToolUse-style events keep the plain error return.)
-		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
+		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) && o.Stdout != nil {
 			if o.CheckOnly {
 				if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
 					o.Stdout.Write(out)
@@ -155,10 +155,16 @@ func Run(o Options) error {
 		return readErr
 	}
 	if o.CheckOnly {
-		// A Cursor permission hook is failClosed, so a session that is not the agent's (its --own) must still print a
+		// A Grok Build permission hook is failClosed, so a session that is not the agent's (its --own) must still print a
 		// valid answer: `ask` puts the prompt to the person at that terminal, never an allow in the agent's name.
-		if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") && o.Stdout != nil {
-			if out := cursor.PermissionJSON("ask", "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
+		// An ordinary tool (a read or an edit) is not a permission prompt: it is allowed silently, so a person's
+		// own session in a mesh worktree is not asked about every file it touches.
+		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) && o.Stdout != nil {
+			fail := "ask"
+			if o.Event == "PreToolUse" && !cursor.IsPermissionTool(cursor.ToolNameOf(payload)) {
+				fail = "allow"
+			}
+			if out := cursor.PermissionJSON(fail, "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
 				o.Stdout.Write(out)
 			}
 		}
@@ -194,9 +200,9 @@ func Run(o Options) error {
 		// Held for the agent's parent like Claude's; no answer prints nothing and Codex's own prompt continues.
 		return errors.Join(captureErr, requestCodexPermission(o, p, payload))
 	}
-	if o.Kind == cursor.Kind && (o.Event == "beforeShellExecution" || o.Event == "beforeMCPExecution") {
+	if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) {
 		// Held for the agent's parent; every path prints a valid answer (a `deny` when nobody answered), because
-		// an invalid Cursor permission response blocks the action and a missing one must not silently allow it.
+		// grok's PreToolUse hook is failClosed and a missing or invalid answer blocks the action.
 		return errors.Join(captureErr, requestCursorPermission(o, p, payload, fired))
 	}
 	if preTool {
@@ -797,12 +803,21 @@ func requestCodexPermission(o Options, p statedir.Paths, payload []byte) error {
 	return nil
 }
 
-// requestCursorPermission asks the daemon for the answer to a Cursor beforeShellExecution or
-// beforeMCPExecution (Cursor fires these before every shell command and MCP call) and prints its decision.
-// Unlike Codex's hook it must always print a valid permission: an invalid response blocks the action, and
-// printing nothing would too, so when nobody answers in time or the daemon can't be reached it prints `deny`
-// (Cursor's `ask` is not honored in every mode) and the action does not run. A launch that already bypasses approvals (its environment
-// says so, see cursor.EnvSkipPermissions) is allowed at once, as the launch intended.
+// cursorPermissionEvent reports whether a Grok Build hook event answers permission prompts: PreToolUse
+// (the old Cursor beforeShellExecution/beforeMCPExecution names stay accepted for hooks written before the
+// rename).
+func cursorPermissionEvent(event string) bool {
+	return event == "PreToolUse" || event == "beforeShellExecution" || event == "beforeMCPExecution"
+}
+
+// requestCursorPermission handles a Grok Build PreToolUse (and an old beforeShellExecution/
+// beforeMCPExecution): a shell command or MCP call is held for the daemon's answer and printed as allow or
+// deny; an ordinary tool (a read, an edit) is only reported and allowed at once. Unlike Codex's hook it must
+// always print a valid answer: the hook is failClosed, so an empty answer denies, and when nobody answers in
+// time or the daemon can't be reached it prints `deny` (grok's `ask` is refused in a headless run and puts
+// the prompt to the terminal in the TUI, which the mesh relay replaces) and the action does not run. A launch
+// that already bypasses approvals (its environment says so, see cursor.EnvSkipPermissions) is allowed at
+// once, as the launch intended.
 func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired time.Time) error {
 	print := func(permission, userMessage, agentMessage string) {
 		if o.Stdout != nil {
@@ -811,21 +826,30 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 			}
 		}
 	}
-	// The fallback denies rather than asks: Cursor's `ask` is not honored in every mode (reported to behave as
-	// allow in Auto-Review, and for beforeMCPExecution), where a deny is. An unanswered prompt is fail-closed.
+	// The fallback denies rather than asks: an unanswered prompt is fail-closed.
 	ask := func() {
 		print("deny", "Denied through agent-mesh: nobody answered in time",
 			"agent-mesh held this for the person who answers your permission prompts and nobody answered in time, so the action was not approved for you. Answer prompts through agent-mesh (mesh permission / the apps), then retry.")
 	}
 	if os.Getenv(cursor.EnvSkipPermissions) == "1" {
-		// Still report the activity (shell/MCP use): the pre-PR hook reached DecodeHook, and LastActivity
+		// Still report the activity: the pre-PR hook reached DecodeHook, and LastActivity
 		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
 		_ = reportQuick(o, p, payload, fired)
 		print("allow", "", "")
 		return nil
 	}
 	tool, summary, ok := cursor.ParsePermission(o.Event, payload)
-	if !ok || strings.TrimSpace(summary) == "" {
+	if !ok {
+		if tool != "" {
+			// An ordinary tool, read and reported but not relayed: the agent's everyday work.
+			_ = reportQuick(o, p, payload, fired)
+			print("allow", "", "")
+			return nil
+		}
+		ask() // nothing readable to decide on: fail closed
+		return nil
+	}
+	if strings.TrimSpace(summary) == "" {
 		ask()
 		return nil
 	}

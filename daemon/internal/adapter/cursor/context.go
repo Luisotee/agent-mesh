@@ -16,10 +16,10 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 )
 
-// Context measurement (from docs, unverified live – no `cursor-agent` on the writing host): Cursor's agent
-// transcripts carry no documented token-count field. Lines are scanned for a `usage` object (or bare
-// input/prompt/total token fields) and the last one found is the size; if none is present the conversation is
-// reported unmeasured, never estimated from text length.
+// Context measurement: grok's agent transcripts carry no token-count field (checked live on 2.0.21: the
+// lines are role/message objects only). Lines are scanned for a `usage` object (or bare input/prompt/total
+// token fields) and the last one found is the size; if none is present the conversation is reported
+// unmeasured, never estimated from text length.
 
 func usageSize(v any) int64 {
 	m, ok := v.(map[string]any)
@@ -98,9 +98,10 @@ func (a *Adapter) MeasureContext(_ context.Context, req *connect.Request[adapter
 	return connect.NewResponse(&adapterv1.MeasureContextResponse{Usage: out}), nil
 }
 
-// PlanCompact is a one-off headless print-mode turn (`-p --resume <id>`) whose only job is `/summarize
-// <focus>` (Cursor's documented compaction command; from docs, unverified live). A failed turn is safe: the
-// daemon records it and the agent goes on as it was.
+// PlanCompact is a one-off headless turn (`-p -r <id>`) whose only job is `/compact`, grok's compaction
+// command (verified live on 2.0.21: a headless `/compact` compacts the resumed session). It takes no focus
+// argument, so a focus is not passed. A failed turn is safe: the daemon records it and the agent goes on as
+// it was.
 func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.PlanCompactRequest]) (*connect.Response[adapterv1.PlanCompactResponse], error) {
 	m := req.Msg
 	if m.SessionId == "" {
@@ -108,20 +109,16 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	}
 	bin := m.Binary
 	if bin == "" {
-		bin = "cursor-agent"
+		bin = "grok"
 	}
-	prompt := "/summarize"
-	if strings.TrimSpace(m.Focus) != "" {
-		prompt += " " + m.Focus
-	}
-	// Every compaction turn runs in Ask mode, the tightest mode the CLI offers (`--mode` takes `plan` or `ask`;
-	// Ask is read-only search, where Plan can still write plan files): `/summarize` needs no tool, so the turn
-	// never runs with the session's ordinary tool access (from docs, unverified live).
-	argv := []string{bin, "-p", "--mode", "ask", "--resume", m.SessionId}
+	// The compaction turn is the fixed `/compact` prompt (verified live headless). --always-approve keeps a
+	// stray tool prompt from hanging it; --trust loads the folder as a launch would. (m.Focus has no grok
+	// equivalent: `/compact` takes no argument.)
+	argv := []string{bin, "-p", "--always-approve", "--trust", "-r", m.SessionId}
 	if m.Model != "" && m.Model != "auto" {
 		argv = append(argv, "--model", m.Model)
 	}
-	argv = append(argv, prompt)
+	argv = append(argv, "/compact")
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v

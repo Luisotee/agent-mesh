@@ -13,7 +13,7 @@ fun cliName(kind: String): String = when (kind) {
     "opencode" -> "OpenCode"
     "copilot" -> "Copilot"
     "codex" -> "Codex"
-    "cursor" -> "Cursor"
+    "cursor" -> "Grok Build"
     else -> kind
 }
 

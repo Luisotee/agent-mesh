@@ -1,19 +1,26 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
+	"sync"
+	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 )
 
 // cliState is one known CLI's detected state on this host: whether its binary is found, and its login where a
-// cheap file or environment signal proves it. Detection never runs a CLI: a probe can open a login (agy does).
+// cheap file or environment signal proves it. Detection runs no CLI, with one exception: a legacy-named grok
+// binary (`agent`/`cursor-agent`) is asked `--version` to tell Grok Build from an old Cursor install (a probe
+// can open a login, agy does; a version print cannot).
 type cliState struct {
 	kind      string
 	installed bool
@@ -121,10 +128,17 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
 	case "cursor":
-		// Cursor's documented API-key login: a key in the daemon's environment proves this host can run it.
-		// Without one, its interactive login writes no cheap file we can prove here, so stay unknown
-		// rather than guess a user is logged out (docs: CURSOR_API_KEY, unverified live).
-		if d.usageEnv("CURSOR_API_KEY") != "" {
+		// Grok Build: an XAI_API_KEY in the daemon's environment proves this host can run it, and so does the
+		// credential file its own login writes (~/.grok/auth.json, verified live on 2.0.21). Without either,
+		// stay unknown rather than guess a user is logged out (a deployment or gateway login writes neither).
+		if d.usageEnv("XAI_API_KEY") != "" || d.usageEnv("GROK_CODE_XAI_API_KEY") != "" {
+			return v1.CliLogin_CLI_LOGIN_IN
+		}
+		env := d.cliBaseEnv()
+		if h := d.usageEnv("GROK_HOME"); h != "" {
+			env["GROK_HOME"] = h // its own state folder, as the agent's environment gives it (cfg.Env wins)
+		}
+		if _, err := os.Stat(filepath.Join(cursor.GrokHome(env), "auth.json")); err == nil {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
@@ -244,3 +258,30 @@ func (d *Daemon) cliSkipReason(kind string) string {
 
 // cliLoggedOutReason is cliSkipReason's word for an installed CLI with no login: a local model skips it (no key).
 const cliLoggedOutReason = "installed but not logged in"
+
+// grokVersionCache memoizes grokVersionOK per binary (path, size, modtime): cliBinary is asked often, and a
+// `--version` spawn per ask would cost more than the detection it serves.
+var grokVersionCache sync.Map // string -> bool
+
+// grokVersionOK reports whether a binary found under a legacy grok name (`agent`, `cursor-agent`) really is
+// Grok Build: its `--version` print names grok ("grok 2.0.21 (…), public …"), an old Cursor install's does
+// not. A binary that cannot be asked or answers something else is refused, so a launch never runs grok flags
+// on an old cursor-agent.
+func grokVersionOK(bin string) bool {
+	key := bin
+	if st, err := os.Stat(bin); err == nil {
+		key = fmt.Sprintf("%s|%d|%d", bin, st.Size(), st.ModTime().UnixNano())
+	}
+	if v, ok := grokVersionCache.Load(key); ok {
+		return v.(bool)
+	}
+	ok := false
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "--version").Output()
+	if err == nil && strings.Contains(strings.ToLower(string(out)), "grok") {
+		ok = true
+	}
+	grokVersionCache.Store(key, ok)
+	return ok
+}

@@ -21,8 +21,10 @@ var ownedLaunchFlags = map[string][]string{
 		"--yolo", "--allow-all", "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--prompt", "-p"},
 	"codex": {"--model", "-m", "-c", "--config", "--sandbox", "-s", "--ask-for-approval", "-a", "--full-auto",
 		"--dangerously-bypass-approvals-and-sandbox", "--dangerously-bypass-hook-trust", "--profile", "-p"},
-	"cursor": {"--model", "--resume", "-r", "--continue", "-c", "--mode", "--force", "-f", "--approve-mcps",
-		"--print", "-p", "--output-format", "--trust"},
+	"cursor": {"--model", "-m", "--effort", "--reasoning-effort", "--resume", "-r", "--continue", "-c",
+		"--session-id", "-s", "--permission-mode", "--always-approve", "--yolo", "--allow", "--deny",
+		"--trust", "--no-plan", "--tools", "--disallowed-tools", "--rules", "--system-prompt",
+		"--print", "-p", "--single", "--output-format", "--fork-session", "--add-dir", "--sandbox"},
 }
 
 // Launch argument limits: a list is a few flags, not a script.
@@ -34,6 +36,7 @@ const (
 // CheckLaunchArgs says why args may not be added to a kind's launch, or nil. An unknown kind has no owned flags to
 // check, only the shape.
 func CheckLaunchArgs(kind string, args []string) error {
+	kind = CanonicalKind(kind)
 	if len(args) > maxLaunchArgs {
 		return fmt.Errorf("launch arguments: at most %d, got %d", maxLaunchArgs, len(args))
 	}
@@ -153,7 +156,7 @@ func LaunchArgsOf(v any) ([]string, error) {
 
 func knownKind(k string) bool {
 	for _, x := range AgentKinds {
-		if x == k {
+		if x == CanonicalKind(k) {
 			return true
 		}
 	}

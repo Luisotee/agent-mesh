@@ -42,6 +42,9 @@ func (d *Daemon) writeWorktreeFiles(ctx context.Context, worktree string, files 
 		return err
 	}
 	for _, f := range files {
+		if filepath.ToSlash(filepath.Clean(f.Path)) == ".grok/hooks/agent-mesh.json" {
+			clearStaleCursorHooks(ctx, worktree, realWT) // grok also reads the old .cursor/hooks.json: both would fire
+		}
 		rel := filepath.Clean(f.Path)
 		if rel == "" || rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("invalid worktree file path %q", f.Path)
@@ -305,9 +308,9 @@ func fencedDirsFor(kind string) []string {
 	case "codex":
 		return []string{".codex/skills", ".agents/skills"}
 	case "cursor":
-		return []string{".cursor/skills", ".cursor/rules", ".agents/skills"}
+		return []string{".grok/skills", ".cursor/skills", ".cursor/rules", ".agents/skills"}
 	case "all":
-		return append([]string{".opencode", ".codex/skills", ".cursor/skills", ".cursor/rules"}, agyFencedDirs...)
+		return append([]string{".opencode", ".codex/skills", ".grok/skills", ".cursor/skills", ".cursor/rules"}, agyFencedDirs...)
 	default:
 		return nil
 	}
@@ -546,6 +549,30 @@ func clearCursorMCPWorktree(ctx context.Context, worktree string) {
 		return
 	}
 	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/mcp.json") {
+		if err := os.Remove(p); err == nil {
+			tidyIgnore(worktree, slashRel)
+		}
+	}
+}
+
+// clearStaleCursorHooks removes a daemon-written worktree/.cursor/hooks.json left by a pre-Grok launch: grok
+// reads that file through its Cursor compatibility layer as well as the mesh's new
+// .grok/hooks/agent-mesh.json, so keeping both would fire every hook twice. Only the daemon's own file goes
+// (untracked, and covered by the daemon's .cursor/.gitignore), never a repo's own hooks file.
+func clearStaleCursorHooks(ctx context.Context, worktree, realWT string) {
+	slashRel := ".cursor/hooks.json"
+	p := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := inside(realWT, p); err != nil {
+		return
+	}
+	if exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", slashRel).Run() == nil {
+		return // tracked: the repo's own hooks file, not the mesh's
+	}
+	if daemonIgnores(filepath.Join(worktree, ".cursor", ".gitignore"), "/hooks.json") {
 		if err := os.Remove(p); err == nil {
 			tidyIgnore(worktree, slashRel)
 		}

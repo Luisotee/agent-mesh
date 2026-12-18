@@ -34,6 +34,7 @@ import (
 func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
+	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
 	if !IsAgent(actor.Class) {
 		// A device (the user's CLI or app) asks peers in a run it names: the ask is made as that run's lead, which the
 		// answer goes to.

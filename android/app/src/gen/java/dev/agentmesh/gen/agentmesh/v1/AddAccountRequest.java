@@ -245,7 +245,7 @@ public  final class AddAccountRequest extends
   /**
    * <pre>
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
    * </pre>
    *
    * <code>string method = 5 [json_name = "method"];</code>
@@ -258,7 +258,7 @@ public  final class AddAccountRequest extends
   /**
    * <pre>
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
    * </pre>
    *
    * <code>string method = 5 [json_name = "method"];</code>
@@ -272,7 +272,7 @@ public  final class AddAccountRequest extends
   /**
    * <pre>
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
    * </pre>
    *
    * <code>string method = 5 [json_name = "method"];</code>
@@ -287,7 +287,7 @@ public  final class AddAccountRequest extends
   /**
    * <pre>
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
    * </pre>
    *
    * <code>string method = 5 [json_name = "method"];</code>
@@ -299,7 +299,7 @@ public  final class AddAccountRequest extends
   /**
    * <pre>
    * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+   * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
    * </pre>
    *
    * <code>string method = 5 [json_name = "method"];</code>
@@ -704,7 +704,7 @@ public  final class AddAccountRequest extends
     /**
      * <pre>
      * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
      * </pre>
      *
      * <code>string method = 5 [json_name = "method"];</code>
@@ -717,7 +717,7 @@ public  final class AddAccountRequest extends
     /**
      * <pre>
      * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
      * </pre>
      *
      * <code>string method = 5 [json_name = "method"];</code>
@@ -731,7 +731,7 @@ public  final class AddAccountRequest extends
     /**
      * <pre>
      * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
      * </pre>
      *
      * <code>string method = 5 [json_name = "method"];</code>
@@ -747,7 +747,7 @@ public  final class AddAccountRequest extends
     /**
      * <pre>
      * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
      * </pre>
      *
      * <code>string method = 5 [json_name = "method"];</code>
@@ -761,7 +761,7 @@ public  final class AddAccountRequest extends
     /**
      * <pre>
      * How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+     * a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Grok Build).
      * </pre>
      *
      * <code>string method = 5 [json_name = "method"];</code>

@@ -111,8 +111,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
       : []
   // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
   const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
-  // Cursor has no separate effort axis (its effort, where it has one, is in the model id), so its menu offers none.
-  const effortRow: MenuEntry[] = o.kind === 'cursor' ? [] : [
+  const effortRow: MenuEntry[] = [
     {
       label: 'Effort',
       hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
@@ -129,8 +128,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     ...accountRow,
     ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
   ]
-  // The separator leads the tail only when something follows it: a Cursor draft with no account row would
-  // otherwise end its menu on a dangling divider.
+  // The separator leads the tail only when something follows it, so a menu never ends on a dangling divider.
   const tail: MenuEntry[] = tailRest.length > 0 ? ['separator', ...tailRest] : []
   const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })
   const defaultRow = (k: string): MenuEntry => {

@@ -120,29 +120,55 @@ func (d *Daemon) opencodeBinary() (string, bool) {
 	return d.cliBinary(opencode.Kind)
 }
 
-// binaryName is the executable a kind launches by default (Cursor's kind is its short name, its binary the long one).
+// binaryName is the executable a kind launches by default (the cursor kind's binary is grok: Cursor became
+// Grok Build, whose CLI is `grok`).
 func binaryName(kind string) string {
 	if kind == "cursor" {
-		return "cursor-agent"
+		return "grok"
 	}
 	return kind
 }
+
+// grokBinaryNames are the executables the cursor kind launches by, in order: a Grok Build install links all
+// of grok, agent and cursor-agent to the one binary, so the first found wins; a host with only the old
+// pre-Grok `cursor-agent` is refused by grokVersionOK (its flags are not grok's).
+func grokBinaryNames() []string { return []string{"grok", "agent", "cursor-agent"} }
 
 func (d *Daemon) cliBinary(kind string) (string, bool) {
 	if bin := d.rt.cfg.Binaries[kind]; bin != "" {
 		st, err := os.Stat(bin)
 		return bin, err == nil && fsutil.IsExecutable(bin, st)
 	}
-	if d.rt.cfg.LookPath != nil {
-		return d.rt.cfg.LookPath(binaryName(kind))
+	names := []string{binaryName(kind)}
+	if kind == "cursor" {
+		names = grokBinaryNames()
 	}
-	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
-		if bin, ok := lookPath(binaryName(kind), pathList); ok {
+	for _, name := range names {
+		if bin, ok := d.lookUpCLI(name, kind == "cursor" && name != "grok"); ok {
 			return bin, true
 		}
 	}
-	bin, err := exec.LookPath(binaryName(kind))
-	return bin, err == nil
+	return "", false
+}
+
+// lookUpCLI finds one executable by name. checkGrok refuses a legacy-named binary whose `--version` is not
+// Grok Build's (an old cursor-agent): only on the real lookup paths, never a configured binary or a test's
+// LookPath stub, whose owner already said what runs.
+func (d *Daemon) lookUpCLI(name string, checkGrok bool) (string, bool) {
+	if d.rt.cfg.LookPath != nil {
+		return d.rt.cfg.LookPath(name)
+	}
+	accept := func(bin string) bool { return !checkGrok || grokVersionOK(bin) }
+	if pathList := d.cliBaseEnv()["PATH"]; pathList != "" {
+		if bin, ok := lookPath(name, pathList); ok && accept(bin) {
+			return bin, true
+		}
+	}
+	bin, err := exec.LookPath(name)
+	if err == nil && accept(bin) {
+		return bin, true
+	}
+	return "", false
 }
 
 // warmOpenCodeModels resolves OpenCode's `free` family outside any store.Write transaction so pick() and

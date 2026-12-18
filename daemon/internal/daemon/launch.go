@@ -21,6 +21,7 @@ import (
 // effectiveLaunch is the launch arguments of a new agent of kind in repo: the request's when it gave some (an empty
 // list means none), else the project's, else the host's.
 func (d *Daemon) effectiveLaunch(r store.Reader, kind, repo string, req *v1.LaunchArgs) ([]string, error) {
+	kind = settings.CanonicalKind(kind)
 	if req != nil {
 		args := append([]string(nil), req.Args...)
 		return args, d.checkLaunch(kind, args)
@@ -70,6 +71,12 @@ func (d *Daemon) projectLaunch(r store.Reader, kind, repo string) ([]string, boo
 			if list, ok := byKind[kind]; ok {
 				args, err := settings.LaunchArgsOf(list)
 				return args, err == nil
+			}
+			for bk, list := range byKind { // a `launch.projects` entry under a kind alias ("grok" for cursor)
+				if settings.CanonicalKind(bk) == kind {
+					args, err := settings.LaunchArgsOf(list)
+					return args, err == nil
+				}
 			}
 		}
 		return nil, false

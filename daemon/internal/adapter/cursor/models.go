@@ -7,15 +7,15 @@ import (
 	"time"
 )
 
-// ListedModels runs `cursor-agent --list-models` and returns the model ids it names (unverified live: Cursor's
-// CLI docs moved, so the flag and the one-id-per-line shape come from peer tools).
+// ListedModels runs `grok models` and returns the model ids it names (verified live on 2.0.21: on the Free
+// plan it lists only `grok-4.7`, the default; a signed-out run lists only `default`).
 func (a *Adapter) ListedModels(ctx context.Context, binary string, env map[string]string) ([]string, error) {
 	if binary == "" {
-		binary = "cursor-agent"
+		binary = "grok"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "--list-models")
+	cmd := exec.CommandContext(ctx, binary, "models")
 	var pairs []string
 	for k, v := range env {
 		pairs = append(pairs, k+"="+v)
@@ -28,17 +28,30 @@ func (a *Adapter) ListedModels(ctx context.Context, binary string, env map[strin
 	return ParseModelListing(string(out)), nil
 }
 
-// ParseModelListing reads model ids from `--list-models` output: one id per line, the id being the first field.
+// ParseModelListing reads model ids from `grok models` output: the listed lines are `  * <id> (default)`,
+// and a `Default model: <id>` line names the default too. Everything else (the signed-out banner, headings)
+// is prose, never a model.
 func ParseModelListing(out string) []string {
 	var ids []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		id = strings.TrimSuffix(strings.TrimSpace(id), ",")
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		f := strings.Fields(line)
-		if len(f) > 0 {
-			ids = append(ids, strings.TrimSuffix(f[0], ":"))
+		switch {
+		case strings.HasPrefix(line, "* "):
+			if f := strings.Fields(line); len(f) >= 2 {
+				add(f[1])
+			}
+		case strings.HasPrefix(line, "Default model:"):
+			if f := strings.Fields(line); len(f) >= 3 {
+				add(f[2])
+			}
 		}
 	}
 	return ids
