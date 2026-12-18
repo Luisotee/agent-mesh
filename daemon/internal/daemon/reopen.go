@@ -337,7 +337,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	}
 	if ln.pace == routing.PacePatient {
 		kept, w := d.patientChain(r, kind, chain, pin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)})
-		if len(kept) == 0 && !w.until.IsZero() {
+		if len(kept) == 0 && w.waiting() {
 			return "", "", "", "", patientRefusal(what, w, d.now())
 		}
 		chain = kept
