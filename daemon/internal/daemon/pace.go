@@ -264,7 +264,8 @@ func (w paceWait) waiting() bool { return !w.until.IsZero() || w.local != "" }
 // job's level is never lowered. A non-zero wait.until with an empty chain means the free entries are only past
 // their share. Without wait (frugal pace) nothing is ever waited for: a busy or loading local model is dropped, a
 // free entry at its limit stays in its place (the walk skips a held entry) and one at its share is dropped, and the
-// fitting usable local and free entries come first with the rest after them, whole chain when that would be empty.
+// fitting usable local and free entries come first with the rest after them, whole chain when that would be empty
+// (the share is waived then rather than return an empty chain).
 func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob, wait bool) ([]string, paceWait) {
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
@@ -343,7 +344,7 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		if len(fitLocal) > 0 || len(fitFree) > 0 || len(others) > 0 {
 			return append(append(fitLocal, fitFree...), others...), paceWait{}
 		}
-		return chain, paceWait{} // everything fitting was at its share: the whole chain, never empty
+		return chain, paceWait{} // everything fitting was at its share or busy: the whole chain (the share is waived), never empty
 	}
 	if usable {
 		return append(append(fitLocal, fitFree...), others...), paceWait{}
