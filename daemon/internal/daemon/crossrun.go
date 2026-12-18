@@ -186,6 +186,9 @@ func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMe
 	}
 	if to.RunId == self.RunId || self.RunId == "" {
 		if to.RunId == self.RunId && self.RunId != "" && self.Role == v1.AgentRole_AGENT_ROLE_WORKER && to.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+			if to.Id == self.Id {
+				return false, false, denied("a worker does not message itself: %s is you (name another worker of your run: `mesh agents`)", to.Name)
+			}
 			if err := checkTalkMessage(m, siblingRefused); err != nil {
 				return false, false, err
 			}

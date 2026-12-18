@@ -100,7 +100,10 @@ func (d *Daemon) scanRunOverlaps(ctx context.Context, r store.Reader, runID stri
 			ids = append(ids, id)
 		}
 		sort.Strings(ids)
-		touched, _ := touchedBranches(ctx, "overlap", anc, branches, ids, target)
+		touched, warnings := touchedBranches(ctx, "overlap", anc, branches, ids, target)
+		for _, w := range warnings {
+			d.log.Debug("overlap sweep", "run", runID, "warning", w)
+		}
 		for i, aid := range ids {
 			for _, bid := range ids[i+1:] {
 				if ctx.Err() != nil {
@@ -213,6 +216,7 @@ func (d *Daemon) sendOverlapNote(ctx context.Context, self, other *v1.Agent, sha
 		if task != nil && task.CreatedAt != nil {
 			since = task.CreatedAt.AsTime()
 		}
+		// One quiet alert per worker per task (alertParentTx dedups on kind + worker), however many workers it overlaps.
 		told, err = d.alertParentTx(tx, cur, "overlap", leadText, since, true)
 		return err
 	})
