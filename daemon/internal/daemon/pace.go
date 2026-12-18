@@ -389,7 +389,7 @@ func patientRefusal(what string, w paceWait, now time.Time) error {
 	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
 		rem: patientReminder{until: w.until, local: w.local},
 		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid. "+
-			"Spawn again when it is back, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", strings.Join(held, "; ")),
+			"Try again when it is back (spawn or approve again), name a model, or set the run's pace to normal (`mesh mode --pace normal`)", strings.Join(held, "; ")),
 	})
 }
 
@@ -422,7 +422,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 		}
 		d.patientWait.Delete(runID)
 		if root, err := d.runRoot(r, runID.(string)); err == nil && root != nil {
-			d.tellRootQuiet(root, "patient pace: the wait is over (a free pool is back or a local slot is free); spawn again.")
+			d.tellRootQuiet(root, "patient pace: the wait is over (a free pool is back or a local slot is free); try again.")
 		}
 		return true
 	})
