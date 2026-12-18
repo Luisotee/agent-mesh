@@ -682,6 +682,12 @@ func (d *Daemon) accountTryOrder(r store.Reader, kind, model, pin string) []stri
 // out: a chain of only skipped models still walks), and agy's reserve is checked at the effort the model would run
 // at for this job. A non-empty `pin` stays on that account. A model in its peak window is walked last.
 func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []string, reviewer bool, job, pin string) pickOn {
+	return d.firstFreeJobAs(false, r, kind, effort, chain, reviewer, job, pin)
+}
+
+// firstFreeJobAs is firstFreeJob for a pick of a patient run when patient is set: an idle agent of another pace does
+// not hold a local slot against it (localBusyAs).
+func (d *Daemon) firstFreeJobAs(patient bool, r store.Reader, kind, effort string, chain []string, reviewer bool, job, pin string) pickOn {
 	if job != "" {
 		var kept []string
 		for _, m := range chain {
@@ -709,7 +715,7 @@ func (d *Daemon) firstFreeJob(r store.Reader, kind, effort string, chain []strin
 		}
 		if d.isLocal(kind, m) {
 			// No account and no plan: its server answering, with a slot free, is all it needs (localengines.go).
-			if d.localUnavailable(r, m, "") == "" {
+			if d.localUnavailableAs(r, m, "", patient) == "" {
 				return pickOn{m, ""}
 			}
 			continue
@@ -887,6 +893,11 @@ func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string, pin st
 // another is not, and agy's reserve is checked at each model's mapped effort. A non-empty `pin` stays on that
 // account. A model in its peak window is passed over: this walk moves a running agent.
 func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string) pickOn {
+	return d.nextFreeJobAs(false, r, kind, effort, chain, i, reviewer, job, account, pin)
+}
+
+// nextFreeJobAs is nextFreeJob for a move of a patient run's agent when patient is set (see firstFreeJobAs).
+func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string, chain []string, i int, reviewer bool, job, account, pin string) pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	// rest is the models to walk, each with the accounts to try: the current model's remaining accounts, then every
@@ -942,7 +953,7 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 		}
 		if d.isLocal(kind, e.model) {
 			// Never back onto the model it is leaving (the rest walk starts with that model's other accounts).
-			if (i < 0 || i >= len(chain) || e.model != chain[i]) && d.localUnavailable(r, e.model, "") == "" {
+			if (i < 0 || i >= len(chain) || e.model != chain[i]) && d.localUnavailableAs(r, e.model, "", patient) == "" {
 				return pickOn{e.model, ""}
 			}
 			continue
@@ -1064,6 +1075,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
+	d.slotPass(ctx, auto)
 	d.patientReminderPass(ctx)
 }
 
@@ -1133,6 +1145,14 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 // movePeak reopens one idle agent on the next off-peak entry of its chain, when it has one. No message is stored
 // for the agent: it would start a turn an idle agent does not need. stuck is a chain with nothing to move to.
 func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bool, err error) {
+	return d.moveIdle(ctx, agentID, reason, "peak window", func(r store.Reader, a *v1.Agent, model string) bool {
+		return d.peakOf(r, a.Kind, model).ok()
+	})
+}
+
+// moveIdle reopens one idle agent on the next entry of its chain when due says it must leave its model (the tx's
+// reader, the agent and its model), as movePeak and slotPass do; why names the cause in the reopen's record.
+func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due func(store.Reader, *v1.Agent, string) bool) (stuck bool, err error) {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -1144,7 +1164,7 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bo
 			return err
 		}
 		model, effort, deny := target(a)
-		if !d.peakOf(tx.Reader, a.Kind, model).ok() {
+		if !due(tx.Reader, a, model) {
 			return nil
 		}
 		next, _, err := d.nextOnChain(tx.Reader, a, model, effort)
@@ -1155,7 +1175,7 @@ func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bo
 		mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
 		effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
 		a.Account = next.Account
-		if _, err := requestReopen(tx, a, next.Model, effort, deny, "peak window", "automatic: "+reason); err != nil {
+		if _, err := requestReopen(tx, a, next.Model, effort, deny, why, "automatic: "+reason); err != nil {
 			return err
 		}
 		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
@@ -1429,6 +1449,7 @@ func limitDetail(a *v1.Agent) string {
 // they emptied the chain (not when kept models were merely held), so a chain they emptied settles with the reason,
 // not a generic line.
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (pickOn, []string, error) {
+	slotFirst := d.agentPatient(r, a)
 	// A pinned agent stays on its account: only another model is offered, never another login.
 	pin := ""
 	if a.AccountPinned {
@@ -1486,13 +1507,13 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		i := index(chain, model)
 		if i < 0 && wasIn && len(chain) > 0 {
 			// The pace changed or dropped the agent's own model from the chain: any entry is next.
-			return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+			return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
 		}
 		if i < 0 {
 			if d.isLocal(a.Kind, model) {
 				// A catalog-picked local model leaves the role's chain while its server is down (candidates skips
 				// it): the agent moves to the chain's first usable entry.
-				return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
+				return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
 			}
 			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
@@ -1501,7 +1522,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if d.peakOf(r, a.Kind, model).ok() || patient {
 			i = -1 // a computed chain ranks a model in its peak window last, and a patient one puts local slots first: every other entry is a candidate
 		}
-		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
+		return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
 	}
 	chain, tierEffort, err := d.agentTierChain(r, a, tier)
 	if err != nil {
@@ -1539,14 +1560,14 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 	i := index(chain, model)
 	if i < 0 {
 		if (a.Kind == opencode.Kind || wasIn) && len(chain) > 0 {
-			return d.nextFreeJob(r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
+			return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, isReviewer(a), a.Job, a.Account, pin), nil, nil
 		}
 		return pickOn{}, nil, nil
 	}
 	if d.peakOf(r, a.Kind, model).ok() || patient {
 		i = -1 // as above
 	}
-	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
+	return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
 }
 
 // nextAfterUnavailable moves an agent off a named model that cannot be served at all: it walks its kind's strong
@@ -1557,6 +1578,7 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 		return pickOn{}, nil, nil // the root's model is the user's; a chain lead moves by switchLead
 	}
 	reviewer := isReviewer(a)
+	slotFirst := d.agentPatient(r, a)
 	chain, tierEffort, _, err := d.pickChainEfforts(r, a.Repo, d.freeModelsOff(r, a.Repo), a.Kind, "strong", reviewer,
 		a.Job, d.leanFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
 	if err != nil {
@@ -1585,7 +1607,7 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 			return pickOn{}, nil, nil
 		}
 	}
-	return d.nextFreeJob(r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
+	return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
 }
 
 // isReviewer reports whether an agent is a PR reviewer: the one sort of work a model at its reviews-only line

@@ -134,7 +134,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	pace := d.resolvePace(r, ln.pace)
 	if routing.CostFirst(pace) {
-		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient); len(kept) > 0 {
+		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient, ln.run); len(kept) > 0 {
 			chain = kept
 		}
 	} else if pace == routing.PaceNormal {
@@ -145,7 +145,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 			return "", true
 		}
 	}
-	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false
+	return d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model, false
 }
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the

@@ -401,11 +401,17 @@ func (d *Daemon) localPrivate(kind, model string) bool {
 // slot is taken by an agent (one not stopped and not held at a limit). Empty when it may be picked (an asleep engine
 // counts: the launch starts it). `except` is an agent that does not count (the one being moved).
 func (d *Daemon) localUnavailable(r store.Reader, model, except string) string {
+	return d.localUnavailableAs(r, model, except, false)
+}
+
+// localUnavailableAs is localUnavailable for a patient pick when patient is set: a patient run gets the slot before
+// any other pace, so an idle agent of another pace does not hold one against it (localBusyAs).
+func (d *Daemon) localUnavailableAs(r store.Reader, model, except string, patient bool) string {
 	if !isLocalModel(model) {
 		return ""
 	}
 	why := d.localReason(model, func(v localView) string {
-		if n, slots := d.localBusy(r, v, except), engineSlots(v); n >= slots {
+		if n, slots := d.localBusyAs(r, v, except, patient), engineSlots(v); n >= slots {
 			return fmt.Sprintf("engine %s is busy: %d of its %d agents run on it (`max_agents`)", v.name, n, slots)
 		}
 		return ""
@@ -423,6 +429,12 @@ func (d *Daemon) localUnavailable(r store.Reader, model, except string) string {
 
 // localBusy counts the agents running on any model of an engine (any CLI; not stopped, not held at a limit).
 func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
+	return d.localBusyAs(r, v, except, false)
+}
+
+// localBusyAs is localBusy; for a patient asker an idle agent of a run that is not on the patient pace does not count
+// (its slot is free for the patient run, and `slotPass` moves that agent off when the engine is over its slots).
+func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient bool) int {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return 0
@@ -430,6 +442,9 @@ func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
 	n := 0
 	for _, a := range agents {
 		if a.Id == except || !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
+			continue
+		}
+		if patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
 			continue
 		}
 		if _, ok := v.models[localServedID(a.Model)]; ok {
