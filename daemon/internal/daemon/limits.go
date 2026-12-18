@@ -546,7 +546,10 @@ func (d *Daemon) accountStays(r store.Reader, kind string) bool {
 		return true
 	}
 	kinds, err := d.settingStrings(r, "accounts.stay")
-	return err == nil && slices.Contains(kinds, kind)
+	if err != nil {
+		return true // a read error never moves an agent to another account
+	}
+	return slices.Contains(kinds, kind)
 }
 
 // stayPin is the pin a pick that moves an existing agent passes to firstFreeJob (or pickForJobOn) so it keeps its

@@ -219,8 +219,8 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 }
 
 func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string, ln lean, catKind routing.Kind) (string, string, string, string, error) {
-	// A stayPin default-account sentinel reaches firstFreeJob, which understands it; the other uses of pin here
-	// (goEntryHold, the named model's account, patientChain) take a raw account id, where the default is "".
+	// A stayPin default-account sentinel stays in pickPin (firstFreeJob and patientChain understand it); the raw
+	// account uses here (goEntryHold, the named model's account) take "" for the default account.
 	pickPin := pin
 	if pin == accountDefaultName {
 		pin = ""
@@ -297,7 +297,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		// agy reserve is passed over too, as in firstFreeJob, or reserveCheck at launch would refuse the spawn
 		// though a later account could run it.
 		account := pin
-		if pin == "" {
+		if pin == "" && pickPin == "" {
 			now := d.now()
 			lim := d.reserveLimits(r, kind)
 			for _, acct := range d.accountTryOrder(r, kind, model, "") {
@@ -342,7 +342,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		fb = e
 	}
 	if ln.pace == routing.PacePatient {
-		kept, w := d.patientChain(r, kind, chain, pin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)})
+		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)})
 		if len(kept) == 0 && w.waiting() {
 			return "", "", "", "", patientRefusal(what, w, d.now())
 		}
@@ -1261,12 +1261,15 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			pin = account
 		}
 		// A named account in the request is the user's choice; otherwise a staying CLI keeps an unpinned agent's
-		// own account when the switch picks a new model (`--next` keeps it in nextFreeJob).
+		// own account when the switch picks a new model (`--next` keeps it in nextFreeJob). Naming `default` on a
+		// staying CLI keeps the pick on the default account, never landing on one the user did not name.
 		pickPin := pin
 		if m.Account == "" {
 			if s := d.stayPin(tx.Reader, a, a.Kind); s != "" {
 				pickPin = s
 			}
+		} else if account == "" && d.accountStays(tx.Reader, a.Kind) {
+			pickPin = accountDefaultName
 		}
 		wasProfile := a.Profile
 		if executing {

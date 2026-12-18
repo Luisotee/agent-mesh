@@ -531,12 +531,16 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		if freeOff == "" && paidOnly && c.CLI == opencode.Kind {
 			freeOff = privateHolderListed
 		}
-		d.warmUsage(ctx, r, c.CLI, pin, agyResolveKey{model: c.ID, effort: c.Effort})
-		r = d.store.Read(ctx)
 		pickPin := pin
 		if s := d.stayPin(r, a, c.CLI); s != "" {
 			pickPin = s
 		}
+		warmAccount := pickPin
+		if warmAccount == accountDefaultName {
+			warmAccount = ""
+		}
+		d.warmUsage(ctx, r, c.CLI, warmAccount, agyResolveKey{model: c.ID, effort: c.Effort})
+		r = d.store.Read(ctx)
 		chain, _ := d.filterChain(r, c.CLI, d.expandChain(c.CLI, []string{c.ID}))
 		chosen := d.firstFreeJob(r, c.CLI, c.Effort, chain, false, job, pickPin)
 		if chosen.Model == "" {
