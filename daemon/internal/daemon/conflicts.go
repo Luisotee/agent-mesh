@@ -230,7 +230,9 @@ func gitROEnv() []string {
 }
 
 func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	// Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's config must not run a command in the
+	// daemon process unattended (the overlap sweep runs every 2 minutes).
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf

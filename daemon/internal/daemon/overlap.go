@@ -3,8 +3,9 @@ package daemon
 // Early warning for live workers of one run whose changes touch the same files: the daemon checks every
 // overlapSweepEvery and, for a pair of live workers of one run in one repo that share changed files (committed or
 // not; stacked pairs skipped), sends each worker one `[mesh overlap <otherId>]` info (pushIntoTurn with noReopen, else
-// rung at its next prompt) telling it to settle order with the other, and gives its lead a quiet alert. One note per
-// pair per task (`delivery.overlap_notes`), so it holds across restarts and new shared files do not ring again.
+// rung at its next prompt) telling it to settle order with the other, and gives its lead a quiet alert (one per
+// worker per task). One note per pair per task (`delivery.overlap_notes`), so it holds across restarts and new shared
+// files do not ring again.
 
 import (
 	"context"
@@ -143,22 +144,46 @@ func (d *Daemon) scanRunOverlaps(ctx context.Context, r store.Reader, runID stri
 	}
 }
 
+// overlapSafe strips control characters from text another worker controls (file names, names, about) and caps it, so
+// an overlap note cannot carry instructions disguised as the daemon's own text.
+func overlapSafe(s string, max int) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			r = ' '
+		case r < 0x20 || r == 0x7f:
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	if r := []rune(out); len(r) > max {
+		out = string(r[:max]) + "…"
+	}
+	return out
+}
+
 // overlapNote is the info one worker gets about the other, and leadNote the quiet alert its lead gets.
 func overlapNote(self, other *v1.Agent, shared []string) (body, lead string) {
-	files := shared
+	files := make([]string, len(shared))
+	for i, f := range shared {
+		files[i] = overlapSafe(f, 80)
+	}
 	var more string
 	if len(files) > 2 {
 		more = fmt.Sprintf(" (+%d)", len(files)-2)
 		files = files[:2]
 	}
-	who := other.Name
-	if other.About != "" {
-		who += " (" + other.About + ")"
+	otherName := overlapSafe(other.Name, 80)
+	who := otherName
+	if about := overlapSafe(other.About, 80); about != "" {
+		who += " (" + about + ")"
 	}
 	body = fmt.Sprintf("[mesh overlap %s] %s also changes: %s%s. Send it one message to settle who changes what and who goes first (`mesh send %s --type question`); don't wait on a reply.",
-		other.Id, who, strings.Join(files, ", "), more, other.Name)
+		other.Id, who, strings.Join(files, ", "), more, otherName)
 	lead = fmt.Sprintf("%s and %s both change %s%s; each was sent a `[mesh overlap]` note to settle order.",
-		self.Name, other.Name, strings.Join(files, ", "), more)
+		overlapSafe(self.Name, 80), otherName, strings.Join(files, ", "), more)
 	return body, lead
 }
 
@@ -174,7 +199,7 @@ func overlapTold(r store.Reader, selfID string, task *v1.Message, otherID string
 	}
 	head := "[mesh overlap " + otherID + "]"
 	for _, m := range msgs {
-		if strings.HasPrefix(m.Body, head) && (m.CreatedAt == nil || !m.CreatedAt.AsTime().Before(since)) {
+		if m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, head) && (m.CreatedAt == nil || !m.CreatedAt.AsTime().Before(since)) {
 			return true, nil
 		}
 	}
