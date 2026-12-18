@@ -137,9 +137,9 @@ func (d *Daemon) poolOf(ctx context.Context, r store.Reader, cr costRules, kind,
 		}
 	}
 	if len(long) == 0 {
-		if pf.readings {
-			d.refreshMeterBG(kind, model, account) // a meter with a stored reading but no current long window
-		}
+		// No current long window: ask the meter (rate-limited), so a subscription never read yet (a fresh install, a
+		// new account) is costed on its plan once its first reading lands, rather than as pay per use for good.
+		d.refreshMeterBG(kind, model, account)
 		return pf
 	}
 	now := d.now()

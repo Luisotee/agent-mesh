@@ -291,18 +291,18 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 			if a.Rating != b.Rating {
 				return a.Rating > b.Rating
 			}
-			if c, ok := costLess(a, b, 1, level); ok {
+			if c, ok := costLess(job, a, b, 1, level); ok {
 				return c
 			}
 		case bandPref == "low":
-			if c, ok := costLess(a, b, 1, level); ok {
+			if c, ok := costLess(job, a, b, 1, level); ok {
 				return c
 			}
 			if ae, be := a.Rating == level, b.Rating == level; ae != be {
 				return ae
 			}
 		default:
-			if c, ok := costLess(a, b, job.LevelWorth, level); ok {
+			if c, ok := costLess(job, a, b, job.LevelWorth, level); ok {
 				return c
 			}
 		}
@@ -351,11 +351,15 @@ func poolRank(job Job, c Candidate) int {
 
 // costLess compares two candidates by cost, a candidate's cost divided by worth for each rating level above level
 // (worth ≤ 1: no allowance). ok is false when the costs tie or neither is known; a known cost comes before an unknown one.
-func costLess(a, b Candidate, worth float64, level Level) (less, ok bool) {
+func costLess(job Job, a, b Candidate, worth float64, level Level) (less, ok bool) {
+	// On a kind routing.free_first does not list, a free model is not cheaper for being free: its cost counts as
+	// unknown, so it ranks after the priced routes (a local model stays free everywhere).
+	ak := a.CostKnown && (job.FreeFirst || !a.Free || a.Local)
+	bk := b.CostKnown && (job.FreeFirst || !b.Free || b.Local)
 	switch {
-	case a.CostKnown != b.CostKnown:
-		return a.CostKnown, true
-	case !a.CostKnown:
+	case ak != bk:
+		return ak, true
+	case !ak:
 		return false, false
 	}
 	ca, cb := a.Cost, b.Cost

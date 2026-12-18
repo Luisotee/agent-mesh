@@ -568,8 +568,8 @@ func (d *Daemon) prAuthorKind(ctx context.Context, r store.Reader, top, headRef 
 // weaker fallback of that CLI ahead of another CLI's stronger entry. Only a held model is moved past; one refused
 // for another reason (not allowed, a repo's free-model rule) falls through as before.
 func (d *Daemon) nextOnSameCLI(r store.Reader, chain []string, at int, kind, model string, level routing.Level) {
-	if until, err := d.anyAccountFree(r, kind, model, d.now()); err != nil || until.IsZero() {
-		return
+	if d.modelHeldOnAll(r, kind, model, d.now()).IsZero() {
+		return // not held on every account (a Go model's meter holds included)
 	}
 	want := d.reviewStrength(r, kind, model, level)
 	for j := at + 1; j < len(chain); j++ {

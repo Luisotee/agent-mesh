@@ -210,7 +210,8 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 		}
 		// A model held on every account does not stand for its CLI: the walk takes the next CLI's top model before
 		// this CLI's weaker fallback, and comes back to this CLI at its first free entry.
-		if !d.modelHeldOnAll(r, c.CLI, c.ID, now).IsZero() {
+		if until := d.modelHeldOnAll(r, c.CLI, c.ID, now); !until.IsZero() {
+			skipped = append(skipped, c.CLI+": "+heldPickNote(c.ID, until, now))
 			continue
 		}
 		seen[c.CLI] = true

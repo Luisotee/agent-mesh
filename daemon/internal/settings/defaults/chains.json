@@ -3293,6 +3293,8 @@
     "copilot": {},
     "cursor": {
       "free": {
+        "as_of": "2026-12-18",
+        "fallback": true,
         "jobs": [
           "review",
           "ask",
@@ -3300,7 +3302,8 @@
         ],
         "label": "Grok Build free",
         "note": "X Subscription Free: limited weekly requests, Grok models only; small jobs only by default.",
-        "settings": {}
+        "settings": {},
+        "source": "grok.com/pricing"
       },
       "plus": {
         "as_of": "2026-12-18",
