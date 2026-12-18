@@ -661,7 +661,7 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 			return err
 		}
 		res, err := d.rt.term.API.CreateTerminal(ctx, connect.NewRequest(&termv1.CreateTerminalRequest{
-			Argv: argv, Env: env, Cwd: d.accountDir(kind, acct.ID), Cols: 400, Rows: 40,
+			Argv: argv, Env: env, Cwd: d.accountDir(kind, acct.ID), Cols: loginCols, Rows: 40,
 			Labels: map[string]string{"kind": accountLoginKind, "cli": kind, "account": acct.ID, "started_by": startedBy, "started_run": startedRun}}))
 		if err != nil {
 			return err
@@ -677,6 +677,10 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 	out.Url = d.loginURL(ctx, out.TerminalId)
 	return connect.NewResponse(out), nil
 }
+
+// loginCols is the width of a login terminal: agy's TUI wraps its sign-in URL (hundreds of characters) at the terminal's
+// width, so the terminal is wider than any URL until an app attaches and sizes it.
+const loginCols = 4096
 
 // accountLoginKind labels a login terminal, so the apps can find it.
 const accountLoginKind = "account-login"
@@ -777,7 +781,15 @@ func (d *Daemon) loginURL(ctx context.Context, terminalID string) string {
 var terminalEscapeRE = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]`)
 
 // stripTerminalEscapes drops the escape sequences of a program's raw output, so its text can be searched.
-func stripTerminalEscapes(s string) string { return terminalEscapeRE.ReplaceAllString(s, "") }
+// A cursor-forward (`ESC [ n C`) is how a TUI draws a gap, so it becomes a space.
+func stripTerminalEscapes(s string) string {
+	return terminalEscapeRE.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.HasPrefix(m, "\x1b[") && strings.HasSuffix(m, "C") {
+			return " "
+		}
+		return ""
+	})
+}
 
 // firstHTTPSURL is the first https:// URL in a screen's text, ending before whitespace or a quote.
 func firstHTTPSURL(s string) string {
@@ -1106,8 +1118,18 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 		if err := shadowDir(filepath.Join(real, ".gemini"), gem, "antigravity-cli"); err != nil {
 			return err
 		}
-		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"),
-			filepath.Join(gem, "antigravity-cli"), adapter.AgyLoginFiles...)
+		own := filepath.Join(gem, "antigravity-cli")
+		// An older seed linked a login file the account now keeps itself (agy 1.6's -unified ones) to the user's own:
+		// the link is removed, or the account would run as the user. A regular file is the account's login, never touched.
+		for _, n := range adapter.AgyLoginFiles {
+			f := filepath.Join(own, n)
+			if st, err := os.Lstat(f); err == nil && st.Mode()&os.ModeSymlink != 0 {
+				if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+					return err
+				}
+			}
+		}
+		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"), own, adapter.AgyLoginFiles...)
 	}
 	return nil // OpenCode and Cursor are bound by a key, with no home of their own
 }
