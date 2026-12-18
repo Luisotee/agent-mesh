@@ -111,14 +111,11 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 	if bin == "" {
 		bin = "grok"
 	}
-	// The compaction turn is the fixed `/compact` prompt (verified live headless). --always-approve keeps a
-	// stray tool prompt from hanging it; --trust loads the folder as a launch would. (m.Focus has no grok
-	// equivalent: `/compact` takes no argument.)
-	argv := []string{bin, "-p", "--always-approve", "--trust", "-r", m.SessionId}
-	if m.Model != "" && m.Model != "auto" {
-		argv = append(argv, "--model", m.Model)
-	}
-	argv = append(argv, "/compact")
+	// The compaction turn is the fixed `/compact` prompt (verified live headless, plan mode included: it
+	// needs no tool, so no approval is granted). It runs in plan permission mode with the secret-path deny
+	// rules, so a compaction turn's tool access is never wider than a read-only launch's — including for
+	// reviewers and askers, whose fences the daemon applies first (fenceForCompaction). --trust loads the
+	// folder as a launch would. (m.Focus has no grok equivalent: `/compact` takes no argument.)
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v
@@ -128,5 +125,13 @@ func (a *Adapter) PlanCompact(_ context.Context, req *connect.Request[adapterv1.
 			delete(env, k) // keep the no-guidance guard: this turn must not take the user's guidance
 		}
 	}
+	argv := []string{bin, "-p", "--permission-mode", "plan", "--trust", "-r", m.SessionId}
+	for _, r := range secretDenyRules(env) {
+		argv = append(argv, "--deny", r)
+	}
+	if m.Model != "" && m.Model != "auto" {
+		argv = append(argv, "--model", m.Model)
+	}
+	argv = append(argv, "/compact")
 	return connect.NewResponse(&adapterv1.PlanCompactResponse{Argv: argv, Env: env}), nil
 }

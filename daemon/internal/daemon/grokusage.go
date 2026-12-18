@@ -119,21 +119,17 @@ func (d *Daemon) grokRateLimitsCached(account string) *grokRateReading {
 	return d.rt.usage.grokRates[account]
 }
 
-// grokPrepaidOK reports whether any cached grok reading (the default login's, or an added account's warmed
-// by warmUsage before a pick) shows prepaid pay-as-you-go credit configured: a pay-per-use route (Grok
-// Build's third-party models, catalog `pay_per_use`) may join a default or top-tier pick only then. It is
-// cache-only, like the reserve check's other readings: candidates() must never shell out to learn it under
-// a pick. No cached reading reads as not configured, fail-closed; warmUsage fills the cache before picks,
-// and `mesh usage` before a route preview.
-func (d *Daemon) grokPrepaidOK(_ context.Context) bool {
+// grokPrepaidOK reports whether the cached grok reading for one account ("" is the default login, an added
+// account's warmed by warmUsage before a pick) shows prepaid pay-as-you-go credit configured for that
+// account: a pay-per-use route (Grok Build's third-party models, catalog `pay_per_use`) may join a pick on
+// an account only when that account has credit. It is cache-only, like the reserve check's other readings:
+// candidates() must never shell out to learn it under a pick. No cached reading for the account reads as
+// not configured, fail-closed; warmUsage fills the cache before picks, and `mesh usage` before a preview.
+func (d *Daemon) grokPrepaidOK(account string) bool {
 	d.rt.usage.mu.Lock()
 	defer d.rt.usage.mu.Unlock()
-	for _, r := range d.rt.usage.grokRates {
-		if r != nil && r.prepaidEnabled() {
-			return true
-		}
-	}
-	return false
+	r := d.rt.usage.grokRates[account]
+	return r != nil && r.prepaidEnabled()
 }
 
 // prepaidEnabled reports whether a reading's payAsYouGo mode is anything but off: the Free plan reads

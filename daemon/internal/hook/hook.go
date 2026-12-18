@@ -97,13 +97,15 @@ func Run(o Options) error {
 	// can't be read whole is denied. agy's are paths and publish commands; Claude's (its paths are
 	// --disallowedTools rules) the publish commands.
 	checked := o.Event == "PreToolUse" && (o.Kind == agy.Kind && (len(o.DenyPaths) > 0 || o.DenyPublish) ||
-		o.Kind == claude.Kind && o.DenyPublish)
+		(o.Kind == claude.Kind || o.Kind == cursor.Kind) && o.DenyPublish)
 	var deny bool
 	var reason string
 	if checked {
 		if o.Kind == agy.Kind {
 			deny, reason = agy.EvaluatePreToolUse(payload, o.Cwd, o.DenyPaths, o.DenyPublish)
 		} else {
+			// Claude's evaluator reads the snake_case tool_input grok's payload also carries, so a wrapped
+			// publish (env, sh -c) is caught here as it is for Claude, not only by grok's prefix deny rules.
 			deny, reason = claude.EvaluatePreToolUse(payload, o.DenyPublish)
 		}
 		switch {

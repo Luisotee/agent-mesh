@@ -23,7 +23,10 @@ var ownedLaunchFlags = map[string][]string{
 		"--dangerously-bypass-approvals-and-sandbox", "--dangerously-bypass-hook-trust", "--profile", "-p"},
 	"cursor": {"--model", "-m", "--effort", "--reasoning-effort", "--resume", "-r", "--continue", "-c",
 		"--session-id", "-s", "--permission-mode", "--always-approve", "--yolo", "--allow", "--deny",
+		"--allowedTools", "--allowed-tools", "--disallowedTools",
 		"--trust", "--no-plan", "--tools", "--disallowed-tools", "--rules", "--system-prompt",
+		"--system-prompt-file", "--system-prompt-override", "--cwd", "--worktree", "-w", "--worktree-ref",
+		"--agent", "--agents",
 		"--print", "-p", "--single", "--output-format", "--fork-session", "--add-dir", "--sandbox"},
 }
 

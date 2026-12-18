@@ -81,11 +81,17 @@ type hookGroup struct {
 // HooksJSON is the `.grok/hooks/agent-mesh.json` a launch writes, in grok's Claude-shaped schema: every event
 // runs the mesh hook, and SessionStart also runs the guidance hook, putting the user's guidance into the
 // session's context. The old `.cursor/hooks.json` is not written any more, so grok's compatibility reader
-// cannot fire the same hooks twice.
-func HooksJSON(hookArgv []string) ([]byte, error) {
+// cannot fire the same hooks twice. A deny-edits launch's PreToolUse also carries --deny-publish, so the
+// hook itself refuses publishing shell commands (shellmatch unwraps env/sh -c, which grok's prefix deny
+// rules alone would miss), as Claude's and agy's PreToolUse hooks do.
+func HooksJSON(hookArgv []string, denyPublish bool) ([]byte, error) {
 	hooks := map[string]any{}
 	for _, ev := range hookEvents {
-		cmd := adapter.CommandLine(append(append(append([]string{}, hookArgv...), "--own"), ev)...) // --own: a session that is not this agent's exits silently (a permission event answers `ask`, see hook.Run)
+		argv := append([]string{}, hookArgv...)
+		if denyPublish && ev == "PreToolUse" {
+			argv = append(argv, "--deny-publish")
+		}
+		cmd := adapter.CommandLine(append(append(argv, "--own"), ev)...) // --own: a session that is not this agent's exits silently (a permission event answers `ask`, see hook.Run)
 		hc := hookCommand{Type: "command", Command: cmd, Timeout: HookTimeout}
 		if permissionEvent(ev) {
 			hc.Timeout = PermissionTimeout
@@ -260,7 +266,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	argv = append(argv, append(flags, m.ExtraArgs...)...)
 	var files []*adapterv1.WorktreeFile
 	if len(m.HookArgv) > 0 {
-		content, err := HooksJSON(m.HookArgv)
+		content, err := HooksJSON(m.HookArgv, denyEdits)
 		if err != nil {
 			return nil, err
 		}

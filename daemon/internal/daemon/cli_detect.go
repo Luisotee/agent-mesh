@@ -260,8 +260,17 @@ func (d *Daemon) cliSkipReason(kind string) string {
 const cliLoggedOutReason = "installed but not logged in"
 
 // grokVersionCache memoizes grokVersionOK per binary (path, size, modtime): cliBinary is asked often, and a
-// `--version` spawn per ask would cost more than the detection it serves.
-var grokVersionCache sync.Map // string -> bool
+// `--version` spawn per ask would cost more than the detection it serves. A success is cached for the
+// process life; a failure (spawn error or a non-grok answer) only briefly, so a hung or transiently broken
+// binary is refused now without being refused forever, and is not re-spawned on every cliBinary call.
+var grokVersionCache sync.Map // string -> grokVersionEntry
+
+type grokVersionEntry struct {
+	ok bool
+	at time.Time
+}
+
+const grokVersionFailureTTL = 5 * time.Minute
 
 // grokVersionOK reports whether a binary found under a legacy grok name (`agent`, `cursor-agent`) really is
 // Grok Build: its `--version` print names grok ("grok 2.0.21 (…), public …"), an old Cursor install's does
@@ -273,15 +282,15 @@ func grokVersionOK(bin string) bool {
 		key = fmt.Sprintf("%s|%d|%d", bin, st.Size(), st.ModTime().UnixNano())
 	}
 	if v, ok := grokVersionCache.Load(key); ok {
-		return v.(bool)
+		e := v.(grokVersionEntry)
+		if e.ok || time.Since(e.at) < grokVersionFailureTTL {
+			return e.ok
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bin, "--version").Output()
-	if err != nil {
-		return false // a transient spawn failure is not cached: refusing now must not refuse forever
-	}
-	ok := strings.Contains(strings.ToLower(string(out)), "grok")
-	grokVersionCache.Store(key, ok)
+	ok := err == nil && strings.Contains(strings.ToLower(string(out)), "grok")
+	grokVersionCache.Store(key, grokVersionEntry{ok: ok, at: time.Now()})
 	return ok
 }

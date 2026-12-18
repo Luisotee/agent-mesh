@@ -901,34 +901,115 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		clearAgyDaemonSkills(worktree, realWT, nil)
 	}
 	for _, dir := range fencedDirsFor(kind) {
-		if _, err := os.Lstat(filepath.Join(worktree, filepath.FromSlash(dir))); err == nil {
-			// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
-			// it goes to the quarantine too, under a name of its own, and stays there.
-			listed := slicesContains(st.Dirs, dir)
-			as := dir
-			if listed {
-				as = fmt.Sprintf("%s~%d", dir, time.Now().UnixNano())
-			}
-			out, _ := git(ctx, worktree, "ls-files", "-z", "--", dir)
-			for _, p := range strings.Split(out, "\x00") {
-				if p = strings.TrimSpace(p); p != "" {
-					if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
-						return err
-					}
-				}
-			}
-			if err := moveAs(dir, as); err != nil {
-				return err
-			}
-			if !listed {
-				st.Dirs = addUnique(st.Dirs, dir)
-				if err := writeROFences(agentDir, st); err != nil {
+		src := filepath.Join(worktree, filepath.FromSlash(dir))
+		if _, err := os.Lstat(src); err != nil {
+			continue
+		}
+		// The mesh's own neutral files from an earlier launch (hooks, mcp.json, their .gitignore) are not the
+		// repo's: clear them first, so a reopen does not quarantine its own files under a ~ name that restore
+		// would never remove. Anything else standing there is the head's, as untrusted as at the first launch.
+		clearFencedDaemonFiles(worktree, realWT, dir, st)
+		if _, err := os.Lstat(src); err != nil {
+			continue // cleared away: the dir was already quarantined at the first launch and is recorded
+		}
+		// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
+		// it goes to the quarantine too, under a name of its own, and stays there.
+		listed := slicesContains(st.Dirs, dir)
+		as := dir
+		if listed {
+			as = fmt.Sprintf("%s~%d", dir, time.Now().UnixNano())
+		}
+		out, _ := git(ctx, worktree, "ls-files", "-z", "--", dir)
+		for _, p := range strings.Split(out, "\x00") {
+			if p = strings.TrimSpace(p); p != "" {
+				if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
 					return err
 				}
 			}
 		}
+		dst := filepath.Join(quarantine, filepath.FromSlash(as))
+		if _, err := os.Lstat(dst); err == nil && !listed {
+			// The files loop already moved some of this dir's files into the quarantine (a tracked
+			// .cursor/mcp.json on a head using Cursor MCP): merge the rest in beside them instead of
+			// failing on the occupied destination.
+			if err := mergeMoveDir(ctx, src, dst, realWT); err != nil {
+				return err
+			}
+		} else if err := moveAs(dir, as); err != nil {
+			return err
+		}
+		if !listed {
+			st.Dirs = addUnique(st.Dirs, dir)
+			if err := writeROFences(agentDir, st); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// clearFencedDaemonFiles removes the daemon-written files of an earlier launch from a fenced dir: the neutral
+// files recorded in st (hooks, mcp.json and its snapshot), the daemon-written .gitignore beside them, and the
+// now-empty folders they stood in. A head's own file at a recorded path was moved to the quarantine at the
+// first launch, so what stands at that path now is the neutral file; nothing of the head's is touched here.
+func clearFencedDaemonFiles(worktree, realWT, dir string, st roFences) {
+	root := filepath.Join(worktree, filepath.FromSlash(dir))
+	var walk func(d string)
+	walk = func(d string) {
+		subs, err := os.ReadDir(d)
+		if err != nil {
+			return
+		}
+		for _, e := range subs {
+			p := filepath.Join(d, e.Name())
+			if e.IsDir() {
+				walk(p)
+				_ = os.Remove(p) // only an emptied folder goes; a leftover file keeps it
+				continue
+			}
+			rel, rerr := filepath.Rel(worktree, p)
+			if rerr != nil {
+				continue
+			}
+			rel = filepath.ToSlash(rel)
+			if slicesContains(st.Files, rel) || (e.Name() == ".gitignore" && daemonWrittenIgnore(p)) {
+				if inside(realWT, p) == nil {
+					_ = os.Remove(p)
+				}
+			}
+		}
+	}
+	walk(root)
+	_ = os.Remove(root)
+}
+
+// daemonWrittenIgnore reports whether a .gitignore is the daemon's own (its marker line first).
+func daemonWrittenIgnore(p string) bool {
+	b, err := os.ReadFile(p)
+	return err == nil && strings.HasPrefix(string(b), ignoreMarker+"\n")
+}
+
+// mergeMoveDir moves every entry of src that dst does not hold yet into dst, then removes src. The files a
+// files-loop move already took are absent from src, so the two sets are disjoint by construction.
+func mergeMoveDir(ctx context.Context, src, dst, realWT string) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		s := filepath.Join(src, e.Name())
+		if err := inside(realWT, s); err != nil {
+			return err
+		}
+		d := filepath.Join(dst, e.Name())
+		if _, err := os.Lstat(d); err == nil {
+			return fmt.Errorf("quarantine already holds %s", filepath.Base(d))
+		}
+		if err := os.Rename(s, d); err != nil {
+			return err
+		}
+	}
+	return os.Remove(src)
 }
 
 func slicesContains(list []string, s string) bool {
