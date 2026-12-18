@@ -912,8 +912,8 @@ func (d *Daemon) runWake(ctx context.Context, name string, spec settings.LocalEn
 		d.log.Info("waiting for a local engine to load", "engine", name)
 	} else {
 		d.log.Info("starting a local engine", "engine", name)
-		// A start command that fails is tried again: one run through WSL interop (a Windows engine's script) now and then
-		// fails before it begins (`UtilAcceptVsock ... accept4 failed 110`). Starting is idempotent.
+		// A start command that fails is tried again: one run through WSL interop (a Windows engine's script) fails
+		// before it begins while the WSL kernel is short of contiguous memory (wslInteropTimeout). Starting is idempotent.
 		var err error
 		for try := 1; try <= localStartTries; try++ {
 			if err = runEngineCommand(ctx, spec.Start); err == nil {
@@ -1150,13 +1150,26 @@ func runEngineCommand(ctx context.Context, argv []string) error {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the host's own `local.engines` command (host-only setting), run with no shell
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
-		if s := strings.TrimSpace(out.String()); s != "" {
+		s := strings.TrimSpace(out.String())
+		if strings.Contains(s, wslInteropTimeout) {
+			return fmt.Errorf("%w: %s (%s)", err, firstLineOf(s, 300), wslInteropHint)
+		}
+		if s != "" {
 			return fmt.Errorf("%w: %s", err, firstLineOf(s, 300))
 		}
 		return err
 	}
 	return nil
 }
+
+// wslInteropTimeout is what WSL prints when a Windows program it was asked to run never connected back. On the host
+// where it was diagnosed the cause was the WSL kernel being out of 512 KB contiguous blocks for the new channel's
+// ring (`page allocation failure: order:7` in `vmbus_alloc_ring`); a retry seconds later often fails the same way.
+const (
+	wslInteropTimeout = "accept4 failed 110"
+	wslInteropHint    = "WSL could not open its connection to Windows: the WSL kernel is likely short of contiguous " +
+		"memory; docs/install.md, \"Windows (WSL)\", has the fix"
+)
 
 // holdLocalAgents holds a local model whose engine is down and marks each agent on it with a turn in flight
 // (working or starting; not a root, whose model is the user's) as at a limit, so the limit pass moves it on. An idle
