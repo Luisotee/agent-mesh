@@ -585,6 +585,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
 	d.goBG(func() { d.outboxLoop(ctx) })          // messages kept for a paired host that did not answer (outbox.go)
 	d.goBG(func() { d.speedLoop(ctx) })           // how long each model takes to finish a kind of job, for the urgent pace (speed.go)
+	d.goBG(func() { d.ratingsShareLoop(ctx) })    // the weekly anonymous rating evidence for the maintainers (ratings_share.go)
 	d.goBG(func() { d.guestReaperLoop(ctx) })     // guest runs nobody leads any more (guest_reaper.go)
 	d.goBG(func() { d.browserTabsLoop(ctx) })     // retrying a failed shared-browser tab cleanup, which holds its lease meanwhile (browsertabs.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)

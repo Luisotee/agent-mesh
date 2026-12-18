@@ -539,22 +539,23 @@ message GetRatingsResponse {
   repeated string notes = 3;
 }
 
-// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
-// counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
-// own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
+// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
+// days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
+// once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+// sends nothing and returns the exact payload.
 message ShareRatingsRequest {
   RequestMeta meta = 1;
-  // The window (default 30d), as GetRatingsRequest.since.
-  string since = 2;
-  // Post it; without, a preview.
+  // Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
   bool send = 3;
+  reserved 2;
 }
 
 message ShareRatingsResponse {
   // preview, posted or skipped.
   string action = 1;
   string reason = 2;
-  // The exact text posted, or that would be.
+  // The exact payload (JSON) sent, or that the weekly share sends.
   string text = 3;
+  // The collector it goes to (`ratings.share_url`).
   string url = 4;
 }

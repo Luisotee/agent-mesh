@@ -23,27 +23,7 @@ public interface ShareRatingsRequestOrBuilder extends
 
   /**
    * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @return The since.
-   */
-  java.lang.String getSince();
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @return The bytes for since.
-   */
-  com.google.protobuf.ByteString
-      getSinceBytes();
-
-  /**
-   * <pre>
-   * Post it; without, a preview.
+   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>

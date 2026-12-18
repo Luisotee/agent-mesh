@@ -138,7 +138,7 @@ public  final class ShareRatingsResponse extends
   private java.lang.String text_;
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -150,7 +150,7 @@ public  final class ShareRatingsResponse extends
   }
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -163,7 +163,7 @@ public  final class ShareRatingsResponse extends
   }
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -177,7 +177,7 @@ public  final class ShareRatingsResponse extends
   }
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -188,7 +188,7 @@ public  final class ShareRatingsResponse extends
   }
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -204,6 +204,10 @@ public  final class ShareRatingsResponse extends
   public static final int URL_FIELD_NUMBER = 4;
   private java.lang.String url_;
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @return The url.
    */
@@ -212,6 +216,10 @@ public  final class ShareRatingsResponse extends
     return url_;
   }
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @return The bytes for url.
    */
@@ -221,6 +229,10 @@ public  final class ShareRatingsResponse extends
     return com.google.protobuf.ByteString.copyFromUtf8(url_);
   }
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @param value The url to set.
    */
@@ -231,6 +243,10 @@ public  final class ShareRatingsResponse extends
     url_ = value;
   }
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    */
   private void clearUrl() {
@@ -238,6 +254,10 @@ public  final class ShareRatingsResponse extends
     url_ = getDefaultInstance().getUrl();
   }
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @param value The bytes for url to set.
    */
@@ -465,7 +485,7 @@ public  final class ShareRatingsResponse extends
 
     /**
      * <pre>
-     * The exact text posted, or that would be.
+     * The exact payload (JSON) sent, or that the weekly share sends.
      * </pre>
      *
      * <code>string text = 3 [json_name = "text"];</code>
@@ -477,7 +497,7 @@ public  final class ShareRatingsResponse extends
     }
     /**
      * <pre>
-     * The exact text posted, or that would be.
+     * The exact payload (JSON) sent, or that the weekly share sends.
      * </pre>
      *
      * <code>string text = 3 [json_name = "text"];</code>
@@ -490,7 +510,7 @@ public  final class ShareRatingsResponse extends
     }
     /**
      * <pre>
-     * The exact text posted, or that would be.
+     * The exact payload (JSON) sent, or that the weekly share sends.
      * </pre>
      *
      * <code>string text = 3 [json_name = "text"];</code>
@@ -505,7 +525,7 @@ public  final class ShareRatingsResponse extends
     }
     /**
      * <pre>
-     * The exact text posted, or that would be.
+     * The exact payload (JSON) sent, or that the weekly share sends.
      * </pre>
      *
      * <code>string text = 3 [json_name = "text"];</code>
@@ -518,7 +538,7 @@ public  final class ShareRatingsResponse extends
     }
     /**
      * <pre>
-     * The exact text posted, or that would be.
+     * The exact payload (JSON) sent, or that the weekly share sends.
      * </pre>
      *
      * <code>string text = 3 [json_name = "text"];</code>
@@ -533,6 +553,10 @@ public  final class ShareRatingsResponse extends
     }
 
     /**
+     * <pre>
+     * The collector it goes to (`ratings.share_url`).
+     * </pre>
+     *
      * <code>string url = 4 [json_name = "url"];</code>
      * @return The url.
      */
@@ -541,6 +565,10 @@ public  final class ShareRatingsResponse extends
       return instance.getUrl();
     }
     /**
+     * <pre>
+     * The collector it goes to (`ratings.share_url`).
+     * </pre>
+     *
      * <code>string url = 4 [json_name = "url"];</code>
      * @return The bytes for url.
      */
@@ -550,6 +578,10 @@ public  final class ShareRatingsResponse extends
       return instance.getUrlBytes();
     }
     /**
+     * <pre>
+     * The collector it goes to (`ratings.share_url`).
+     * </pre>
+     *
      * <code>string url = 4 [json_name = "url"];</code>
      * @param value The url to set.
      * @return This builder for chaining.
@@ -561,6 +593,10 @@ public  final class ShareRatingsResponse extends
       return this;
     }
     /**
+     * <pre>
+     * The collector it goes to (`ratings.share_url`).
+     * </pre>
+     *
      * <code>string url = 4 [json_name = "url"];</code>
      * @return This builder for chaining.
      */
@@ -570,6 +606,10 @@ public  final class ShareRatingsResponse extends
       return this;
     }
     /**
+     * <pre>
+     * The collector it goes to (`ratings.share_url`).
+     * </pre>
+     *
      * <code>string url = 4 [json_name = "url"];</code>
      * @param value The bytes for url to set.
      * @return This builder for chaining.

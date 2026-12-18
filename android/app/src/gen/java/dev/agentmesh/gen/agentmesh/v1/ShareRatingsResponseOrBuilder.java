@@ -44,7 +44,7 @@ public interface ShareRatingsResponseOrBuilder extends
 
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -53,7 +53,7 @@ public interface ShareRatingsResponseOrBuilder extends
   java.lang.String getText();
   /**
    * <pre>
-   * The exact text posted, or that would be.
+   * The exact payload (JSON) sent, or that the weekly share sends.
    * </pre>
    *
    * <code>string text = 3 [json_name = "text"];</code>
@@ -63,11 +63,19 @@ public interface ShareRatingsResponseOrBuilder extends
       getTextBytes();
 
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @return The url.
    */
   java.lang.String getUrl();
   /**
+   * <pre>
+   * The collector it goes to (`ratings.share_url`).
+   * </pre>
+   *
    * <code>string url = 4 [json_name = "url"];</code>
    * @return The bytes for url.
    */

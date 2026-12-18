@@ -2746,9 +2746,9 @@ public class MeshServiceClient(
 
 
   /**
-   *  Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
-   *  under the user's `gh` login. On by default (`ratings.share` false turns it off, as DO_NOT_TRACK does); without `send` it
-   *  shows the exact text and posts nothing.
+   *  Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
+   *  anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+   *  `send` it shows the exact payload and sends nothing.
    */
   override suspend fun shareRatings(request: ShareRatingsRequest, headers: Headers): ResponseMessage<ShareRatingsResponse> = client.unary(
     request,

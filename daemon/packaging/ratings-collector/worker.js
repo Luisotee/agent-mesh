@@ -1,0 +1,85 @@
+// The maintainers' collector of rating evidence (docs/model-routing.md, "Checking ratings"): hosts POST the weekly
+// counts of `mesh ratings share` to /v1/evidence, anonymously. It keeps the payload (schema-checked, size-capped)
+// and the UTC day it came, never an address, a header or a time of day. A per-sender limit keys on a hash of the
+// address with a secret salt and the day (SALT, a Worker secret), so the address itself is never stored and keys of
+// different days cannot be linked; the limit rows go the next day.
+
+const MAX_BYTES = 256 * 1024; // the daemon's own cap (ratings_share.go, ratingsShareMax)
+const MAX_CELLS = 2000;
+const PER_DAY = 20; // posts per sender key a day: a host sends one a week; the rest is room for shared addresses
+const CLIS = new Set(["claude", "agy", "opencode", "codex", "cursor", "copilot"]);
+const JOBS = new Set(["build", "build_ui", "plan", "review", "research", "lookup", "understand", "lead",
+  "judge_classify", "judge_rubric", "judge_ui", "judge_app"]);
+const LEVELS = new Set(["light", "mid", "strong"]);
+const RATINGS = new Set(["", "unsuitable", "light", "mid", "strong"]);
+const COUNTS = ["prs", "rounds", "fix_rounds", "findings", "agreed", "blocking", "reviews", "review_findings",
+  "review_agreed", "up_switches", "failed", "closed_unmerged", "overruled"];
+const CELL_KEYS = new Set(["model", "cli", "job", "level", "rating", ...COUNTS]);
+const TOP_KEYS = new Set(["schema", "version", "chains_serial", "window_days", "cells"]);
+
+const count = (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= 1_000_000);
+
+// check returns why a payload is refused, or "" when it is sound. Unknown keys are refused: nothing rides along.
+export function check(p) {
+  if (typeof p !== "object" || p === null || Array.isArray(p)) return "not an object";
+  for (const k of Object.keys(p)) if (!TOP_KEYS.has(k)) return "unknown key " + k;
+  if (p.schema !== 1) return "unknown schema";
+  if (typeof p.version !== "string" || !/^[0-9A-Za-z.+-]{1,64}$/.test(p.version)) return "bad version";
+  if (!Number.isInteger(p.chains_serial) || p.chains_serial < 0 || p.chains_serial > 1_000_000) return "bad chains_serial";
+  if (!Number.isInteger(p.window_days) || p.window_days < 1 || p.window_days > 90) return "bad window_days";
+  if (!Array.isArray(p.cells) || p.cells.length === 0 || p.cells.length > MAX_CELLS) return "bad cells";
+  for (const c of p.cells) {
+    if (typeof c !== "object" || c === null || Array.isArray(c)) return "bad cell";
+    for (const k of Object.keys(c)) if (!CELL_KEYS.has(k)) return "unknown cell key " + k;
+    if (typeof c.model !== "string" || !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(c.model)) return "bad model";
+    if (!CLIS.has(c.cli) || !JOBS.has(c.job) || !LEVELS.has(c.level)) return "bad cli, job or level";
+    if (c.rating !== undefined && !RATINGS.has(c.rating)) return "bad rating";
+    for (const k of COUNTS) if (!count(c[k])) return "bad count " + k;
+  }
+  return "";
+}
+
+async function senderKey(salt, day, addr) {
+  const data = new TextEncoder().encode(salt + "\n" + day + "\n" + addr);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const reply = (status, text) => new Response(text + "\n", { status, headers: { "content-type": "text/plain" } });
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/health") return reply(200, "ok");
+    if (url.pathname !== "/v1/evidence") return reply(404, "not found");
+    if (request.method !== "POST") return reply(405, "POST only");
+    if (!(request.headers.get("content-type") || "").startsWith("application/json")) return reply(415, "JSON only");
+    const declared = Number(request.headers.get("content-length") || "0");
+    if (declared > MAX_BYTES) return reply(413, "too large");
+    if (!env.SALT) return reply(503, "not configured");
+
+    const day = new Date().toISOString().slice(0, 10);
+    const key = await senderKey(env.SALT, day, request.headers.get("cf-connecting-ip") || "");
+    await env.DB.prepare("DELETE FROM limits WHERE day < ?").bind(day).run();
+    const row = await env.DB.prepare(
+      "INSERT INTO limits (key, day, n) VALUES (?, ?, 1) ON CONFLICT (key) DO UPDATE SET n = n + 1 RETURNING n",
+    ).bind(key, day).first();
+    if (row && row.n > PER_DAY) return reply(429, "too many today");
+
+    const text = await request.text();
+    if (text.length > MAX_BYTES) return reply(413, "too large");
+    let payload;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      return reply(400, "not JSON");
+    }
+    const why = check(payload);
+    if (why) return reply(400, why);
+
+    await env.DB.prepare(
+      "INSERT INTO evidence (day, schema, version, chains_serial, window_days, cells) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(day, payload.schema, payload.version, payload.chains_serial, payload.window_days, JSON.stringify(payload.cells)).run();
+    return reply(201, "kept");
+  },
+};

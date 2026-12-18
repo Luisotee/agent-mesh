@@ -3599,15 +3599,14 @@ func (x *GetRatingsResponse) GetNotes() []string {
 	return nil
 }
 
-// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
-// counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
-// own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
+// Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
+// days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
+// once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+// sends nothing and returns the exact payload.
 type ShareRatingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The window (default 30d), as GetRatingsRequest.since.
-	Since string `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
-	// Post it; without, a preview.
+	// Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
 	Send          bool `protobuf:"varint,3,opt,name=send,proto3" json:"send,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3650,13 +3649,6 @@ func (x *ShareRatingsRequest) GetMeta() *RequestMeta {
 	return nil
 }
 
-func (x *ShareRatingsRequest) GetSince() string {
-	if x != nil {
-		return x.Since
-	}
-	return ""
-}
-
 func (x *ShareRatingsRequest) GetSend() bool {
 	if x != nil {
 		return x.Send
@@ -3669,8 +3661,9 @@ type ShareRatingsResponse struct {
 	// preview, posted or skipped.
 	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
 	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	// The exact text posted, or that would be.
-	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// The exact payload (JSON) sent, or that the weekly share sends.
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// The collector it goes to (`ratings.share_url`).
 	Url           string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4075,11 +4068,10 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x12GetRatingsResponse\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12.\n" +
 	"\x05cells\x18\x02 \x03(\v2\x18.agentmesh.v1.RatingCellR\x05cells\x12\x14\n" +
-	"\x05notes\x18\x03 \x03(\tR\x05notes\"n\n" +
+	"\x05notes\x18\x03 \x03(\tR\x05notes\"^\n" +
 	"\x13ShareRatingsRequest\x12-\n" +
-	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
-	"\x05since\x18\x02 \x01(\tR\x05since\x12\x12\n" +
-	"\x04send\x18\x03 \x01(\bR\x04send\"l\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
+	"\x04send\x18\x03 \x01(\bR\x04sendJ\x04\b\x02\x10\x03\"l\n" +
 	"\x14ShareRatingsResponse\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +

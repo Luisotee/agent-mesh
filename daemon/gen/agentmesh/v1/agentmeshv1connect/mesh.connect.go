@@ -1043,9 +1043,9 @@ type MeshServiceClient interface {
 	// evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
 	// cell and `mesh defaults propose`.
 	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
-	// Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
-	// under the user's `gh` login. On by default (`ratings.share` false turns it off, as DO_NOT_TRACK does); without `send` it
-	// shows the exact text and posts nothing.
+	// Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
+	// anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+	// `send` it shows the exact payload and sends nothing.
 	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)
@@ -3965,9 +3965,9 @@ type MeshServiceHandler interface {
 	// evidence for a rating that is too high or too low. Read only; the lead or the user acts on it with a `models.pins`
 	// cell and `mesh defaults propose`.
 	GetRatings(context.Context, *connect.Request[v1.GetRatingsRequest]) (*connect.Response[v1.GetRatingsResponse], error)
-	// Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
-	// under the user's `gh` login. On by default (`ratings.share` false turns it off, as DO_NOT_TRACK does); without `send` it
-	// shows the exact text and posts nothing.
+	// Share the rating evidence (counts per catalog model, CLI, job and level, nothing else) with agent-mesh's maintainers,
+	// anonymously, as the daemon does weekly (on by default; `ratings.share` false or DO_NOT_TRACK turns it off). Without
+	// `send` it shows the exact payload and sends nothing.
 	ShareRatings(context.Context, *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)

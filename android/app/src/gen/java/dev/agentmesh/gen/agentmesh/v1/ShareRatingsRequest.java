@@ -7,9 +7,10 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
- * counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
- * own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
+ * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
+ * days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
+ * once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+ * sends nothing and returns the exact payload.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.ShareRatingsRequest}
@@ -21,7 +22,6 @@ public  final class ShareRatingsRequest extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.ShareRatingsRequest)
     ShareRatingsRequestOrBuilder {
   private ShareRatingsRequest() {
-    since_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -71,78 +71,11 @@ public  final class ShareRatingsRequest extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
-  public static final int SINCE_FIELD_NUMBER = 2;
-  private java.lang.String since_;
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @return The since.
-   */
-  @java.lang.Override
-  public java.lang.String getSince() {
-    return since_;
-  }
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @return The bytes for since.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getSinceBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(since_);
-  }
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @param value The since to set.
-   */
-  private void setSince(
-      java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-
-    since_ = value;
-  }
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   */
-  private void clearSince() {
-
-    since_ = getDefaultInstance().getSince();
-  }
-  /**
-   * <pre>
-   * The window (default 30d), as GetRatingsRequest.since.
-   * </pre>
-   *
-   * <code>string since = 2 [json_name = "since"];</code>
-   * @param value The bytes for since to set.
-   */
-  private void setSinceBytes(
-      com.google.protobuf.ByteString value) {
-    checkByteStringIsUtf8(value);
-    since_ = value.toStringUtf8();
-
-  }
-
   public static final int SEND_FIELD_NUMBER = 3;
   private boolean send_;
   /**
    * <pre>
-   * Post it; without, a preview.
+   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -154,7 +87,7 @@ public  final class ShareRatingsRequest extends
   }
   /**
    * <pre>
-   * Post it; without, a preview.
+   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -166,7 +99,7 @@ public  final class ShareRatingsRequest extends
   }
   /**
    * <pre>
-   * Post it; without, a preview.
+   * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
    * </pre>
    *
    * <code>bool send = 3 [json_name = "send"];</code>
@@ -261,9 +194,10 @@ public  final class ShareRatingsRequest extends
 
   /**
    * <pre>
-   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
-   * counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
-   * own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
+   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): the counts of the last 30
+   * days per signed-catalog model, CLI, job and level, sent anonymously (no credential, no host id) to `ratings.share_url`
+   * once a week by the daemon. On by default; `ratings.share` false turns it off, as DO_NOT_TRACK does. Without `send` it
+   * sends nothing and returns the exact payload.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.ShareRatingsRequest}
@@ -328,76 +262,7 @@ public  final class ShareRatingsRequest extends
 
     /**
      * <pre>
-     * The window (default 30d), as GetRatingsRequest.since.
-     * </pre>
-     *
-     * <code>string since = 2 [json_name = "since"];</code>
-     * @return The since.
-     */
-    @java.lang.Override
-    public java.lang.String getSince() {
-      return instance.getSince();
-    }
-    /**
-     * <pre>
-     * The window (default 30d), as GetRatingsRequest.since.
-     * </pre>
-     *
-     * <code>string since = 2 [json_name = "since"];</code>
-     * @return The bytes for since.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getSinceBytes() {
-      return instance.getSinceBytes();
-    }
-    /**
-     * <pre>
-     * The window (default 30d), as GetRatingsRequest.since.
-     * </pre>
-     *
-     * <code>string since = 2 [json_name = "since"];</code>
-     * @param value The since to set.
-     * @return This builder for chaining.
-     */
-    public Builder setSince(
-        java.lang.String value) {
-      copyOnWrite();
-      instance.setSince(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * The window (default 30d), as GetRatingsRequest.since.
-     * </pre>
-     *
-     * <code>string since = 2 [json_name = "since"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearSince() {
-      copyOnWrite();
-      instance.clearSince();
-      return this;
-    }
-    /**
-     * <pre>
-     * The window (default 30d), as GetRatingsRequest.since.
-     * </pre>
-     *
-     * <code>string since = 2 [json_name = "since"];</code>
-     * @param value The bytes for since to set.
-     * @return This builder for chaining.
-     */
-    public Builder setSinceBytes(
-        com.google.protobuf.ByteString value) {
-      copyOnWrite();
-      instance.setSinceBytes(value);
-      return this;
-    }
-
-    /**
-     * <pre>
-     * Post it; without, a preview.
+     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>
@@ -409,7 +274,7 @@ public  final class ShareRatingsRequest extends
     }
     /**
      * <pre>
-     * Post it; without, a preview.
+     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>
@@ -423,7 +288,7 @@ public  final class ShareRatingsRequest extends
     }
     /**
      * <pre>
-     * Post it; without, a preview.
+     * Send it now, within the weekly budget (one share a week, whoever sends it); without, a preview.
      * </pre>
      *
      * <code>bool send = 3 [json_name = "send"];</code>
@@ -453,12 +318,11 @@ public  final class ShareRatingsRequest extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "meta_",
-            "since_",
             "send_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007";
+              "\u0000\u0002\u0000\u0001\u0001\u0003\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0003" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

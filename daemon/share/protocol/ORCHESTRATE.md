@@ -235,7 +235,7 @@ Catalog ratings (per model, job, level) decide picks: cheapest fitting model win
 - **Act (this host, at once):** merge a cell into `models.pins` (`{"<model>":{"fit":{"<job>":{"rating":"<level>","evidence":"mesh"}}}}`, keeping the other pins), `mesh decision` with the evidence, one info line to the user. Same rule for every CLI's models.
 - **Too low never shows** (routing gives it no work), and a dispute is not settled by rates: a **paired calibration**, only on the user's go (it costs two tasks a sample): ~8 merged tasks of that job and level, each run on both models (`mesh spawn --model <m> --base <its base commit> --task "<task> (calibration: no PR, no push)"`), each pair judged by `mesh ask --question judge_rubric` against the merged diff, both orders, a third family judging. Same tasks, so difficulty and routing bias cancel.
 - **Everyone:** on a `defaults.maintain` host `mesh defaults propose` folds `models.pins` fit cells into the catalog (evidence `mesh` needs a raised `min_version`), sign, PR.
-- **Share (`ratings.share`, on by default; false or DO_NOT_TRACK turns it off):** `mesh ratings share` shows the exact text (counts per catalog model, CLI, job, level; nothing else); `--send` posts it to agent-mesh's evidence issue under the user's `gh` login, at most every 6 days. Send it with the weekly read while it is on; never change the setting yourself.
+- **Share (`ratings.share`, on by default; false or DO_NOT_TRACK turns it off):** the daemon sends the counts (per catalog model, CLI, job, level; nothing else) anonymously once a week by itself; `mesh ratings share` shows the exact payload. Never change the setting yourself.
 
 ### After the answer
 

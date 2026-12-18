@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -41,6 +42,9 @@ const (
 	ratingsShareMargin   = 0.15 // in the share of a reviewer's findings agreed
 	ratingsLookMin       = 2    // incidents that make a cell worth reading, when they are at least ratingsLookShare
 	ratingsLookShare     = 0.2  // of its PRs (counted as at least ratingsMinN)
+	// How far before the window the event log is read to learn which model each agent ran when the window opened: an
+	// up-switch whose earlier model is not known from it is not counted.
+	ratingsModelLookback = 14 * 24 * time.Hour
 )
 
 const (
@@ -145,17 +149,18 @@ func agentRatingKey(a *v1.Agent, model string) ratingKey {
 	return ratingKey{cli: a.Kind, model: model, job: string(agentCatKind(a)), level: agentLevel(a)}
 }
 
-func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident) {
+// incident records one case behind a cell's counts, worth n of its kind (an overruled verdict counts each finding).
+func (w *ratingWalk) incident(k ratingKey, inc *v1.RatingIncident, n int64) {
 	c := w.acc(k).cell
 	switch inc.What {
 	case "up-switch":
-		c.UpSwitches++
+		c.UpSwitches += n
 	case "failed":
-		c.Failed++
+		c.Failed += n
 	case "closed unmerged":
-		c.ClosedUnmerged++
+		c.ClosedUnmerged += n
 	case "overruled":
-		c.Overruled++
+		c.Overruled += n
 	}
 	c.Incidents = append(c.Incidents, inc)
 }
@@ -166,11 +171,16 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 	if err != nil {
 		return nil, err
 	}
-	asks, err := r.RunAsks("")
+	// Only the window's asks, and the events from a lookback before it (to know each agent's model when it opened).
+	asks, err := r.AsksSince(since)
 	if err != nil {
 		return nil, err
 	}
-	events, err := r.ListEvents("")
+	from, err := r.SeqBefore(since.Add(-ratingsModelLookback))
+	if err != nil {
+		return nil, err
+	}
+	events, err := r.EventsAfter(from, "", math.MaxInt32)
 	if err != nil {
 		return nil, err
 	}
@@ -193,6 +203,15 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 	}
 	in := func(t time.Time) bool { return withinWindow(t, since, until) }
+	// A PR's last review round in the window: a PR closed unmerged is placed there, on the model that round credited
+	// (the close itself has no time of its own, and the worker may run another model by now).
+	type lastRound struct {
+		at     time.Time
+		key    ratingKey
+		run    string
+		author string
+	}
+	lastRounds := map[string]lastRound{}
 
 	for _, ask := range asks {
 		if ask.Kind != v1.AskKind_ASK_KIND_REVIEW || ask.CreatedAt == nil || !in(ask.CreatedAt.AsTime()) {
@@ -225,6 +244,9 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 		acc := w.acc(key)
 		c := acc.cell
+		if ask.Pr != "" {
+			lastRounds[store.PRKey(ask.Pr)] = lastRound{at: ask.CreatedAt.AsTime(), key: key, run: ask.RunId, author: author.Name}
+		}
 		acc.prs[pk] = true
 		if ask.RelayStep == 0 {
 			c.Rounds++
@@ -237,14 +259,14 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			if v.Agree+v.Other > 0 {
 				fixed = true
 			}
-			if v.Judge != judgeAuthor && v.AuthorDeclinedBlocking > v.DeclinedBlocking {
+			if over := v.AuthorDeclinedBlocking - v.DeclinedBlocking; v.Judge != judgeAuthor && over > 0 {
 				at := ask.CreatedAt.AsTime()
 				if v.At != nil {
 					at = v.At.AsTime()
 				}
 				w.incident(acc.key(), &v1.RatingIncident{At: timestamppb.New(at), What: "overruled", RunId: ask.RunId,
 					Agent: author.Name, Pr: ask.Pr, Detail: fmt.Sprintf("%d declined blocking finding(s) overruled by the %s",
-						v.AuthorDeclinedBlocking-v.DeclinedBlocking, v.Judge)})
+						over, v.Judge)}, int64(over))
 			}
 		}
 		if ask.RelayStep == 0 && fixed {
@@ -267,11 +289,8 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				continue
 			}
 			old, had := cur[a.Id]
-			if !had {
-				old = agentModel(a)
-			}
 			cur[a.Id] = ro.Model
-			if ro.Why != "moved" || old == "" || old == ro.Model || ev.Time == nil || !in(ev.Time.AsTime()) || !isWorker(a) {
+			if !had || ro.Why != "moved" || old == "" || old == ro.Model || ev.Time == nil || !in(ev.Time.AsTime()) || !isWorker(a) {
 				continue
 			}
 			by := ro.GetRequestedBy().GetClass()
@@ -285,7 +304,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				continue // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
 			}
 			w.incident(agentRatingKey(a, old), &v1.RatingIncident{At: ev.Time, What: "up-switch", RunId: a.RunId,
-				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)})
+				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace("to "+ro.Model+": "+ro.Reason)), 200)}, 1)
 		case *v1.Event_MessageSent:
 			m := p.MessageSent.GetMessage()
 			if m.GetType() != v1.MessageType_MESSAGE_TYPE_FAILED || ev.Time == nil || !in(ev.Time.AsTime()) {
@@ -300,7 +319,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				model = agentModel(a)
 			}
 			w.incident(agentRatingKey(a, model), &v1.RatingIncident{At: ev.Time, What: "failed", RunId: a.RunId,
-				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)})
+				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)}, 1)
 		}
 	}
 
@@ -313,11 +332,12 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			continue
 		}
 		for _, p := range prs {
-			if p.State != "closed" || p.CheckedAt == nil || !in(p.CheckedAt.AsTime()) {
-				continue
+			lr, ok := lastRounds[store.PRKey(p.Url)]
+			if p.State != "closed" || !ok {
+				continue // open, merged, or never reviewed in the window: nothing places the close
 			}
-			w.incident(agentRatingKey(a, agentModel(a)), &v1.RatingIncident{At: p.CheckedAt, What: "closed unmerged",
-				RunId: a.RunId, Agent: a.Name, Pr: p.Url})
+			w.incident(lr.key, &v1.RatingIncident{At: timestamppb.New(lr.at), What: "closed unmerged",
+				RunId: lr.run, Agent: lr.author, Pr: p.Url, Detail: "placed at its last review round"}, 1)
 		}
 	}
 

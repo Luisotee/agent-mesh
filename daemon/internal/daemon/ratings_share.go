@@ -1,10 +1,15 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,24 +17,29 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
-// Sharing rating evidence (`mesh ratings share`): one host sees too few jobs on most models to tell a rating is wrong,
-// so a host sends the maintainers the counts behind `mesh ratings`. Only counts leave the host, per
-// model of the signed catalog (a host's own pinned or local model never), CLI, job and level, with the daemon's
-// version, the chains serial and the window's length: no repo, path, run, agent, task, PR, incident text or time of
-// day. The text is built here from those fields alone (no agent writes any of it), shown in full without `send`,
-// and posted as a comment on the project's evidence issue under the user's own `gh` login, at most once per
-// ratingsShareEvery. On by default, disclosed at install and first run; `ratings.share` false turns it off, as
-// DO_NOT_TRACK does.
+// Sharing rating evidence: one host sees too few jobs on most models to tell a rating is wrong, so each host sends the
+// maintainers the counts behind `mesh ratings`, anonymously, once a week. Only counts leave the host, per model of
+// the signed catalog (a host's own pinned or local model never), CLI, job and level, with the signed catalog's rating
+// for that cell, the daemon's version, the chains serial and the window's length: no repo, path, run, agent, task,
+// PR, incident text, account, host id or time of day. The payload is built here from those fields alone (no agent
+// writes any of it), shown in full by `mesh ratings share`, and POSTed without any credential to `ratings.share_url`
+// (the maintainers' collector, daemon/packaging/ratings-collector). On by default (the user's decision, disclosed by
+// install.sh, the setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does.
+// A missing or failing collector is a log line, never a notice, a retry storm or a block.
 const (
-	ratingsShareMarker = "mesh-ratings-evidence"
-	ratingsShareSig    = "v1"                    // the evidence issue's format: a new format files a new issue
-	ratingsShareEvery  = 6 * 24 * time.Hour      // one share per host in this time
-	ratingsShareTitle  = "Model rating evidence" // the evidence issue, filed by the first share when none is open
-	ratingsShareAction = "shared"                // its rows in bug_reports, apart from bug and feature posts
+	ratingsShareWindow = 30 * 24 * time.Hour  // what a share counts: always this, whatever a preview's --since
+	ratingsShareEvery  = 7 * 24 * time.Hour   // one share per host in this time
+	ratingsShareRetry  = 24 * time.Hour       // after a failed send, the next try
+	ratingsShareTick   = time.Hour            // how often the loop looks whether a share is due
+	ratingsShareFirst  = time.Hour            // the loop's first look after the daemon starts
+	ratingsShareMax    = 256 << 10            // the payload's size cap (the collector's own is the same)
+	ratingsShareMeta   = "ratings.share.next" // meta: unix seconds before which no share is sent
+	ratingsShareSchema = 1                    // the payload's format, checked by the collector
 )
 
 // ratingsShareOn reports `ratings.share` (on by default), off under DO_NOT_TRACK (any value but empty, 0 or false).
@@ -64,8 +74,17 @@ type sharedCell struct {
 	Overruled      int64  `json:"overruled,omitempty"`
 }
 
+type sharePayload struct {
+	Schema  int          `json:"schema"`
+	Version string       `json:"version"`
+	Serial  int64        `json:"chains_serial"`
+	Days    int          `json:"window_days"`
+	Cells   []sharedCell `json:"cells"`
+}
+
 // sharedCells keeps the cells of models the signed catalog names, on a CLI route it names (never `local`), at a
-// known level, and drops everything a cell holds beyond the counts.
+// known level, with the signed catalog's rating (never this host's pin: the evidence is against the rating everyone
+// gets), and drops everything a cell holds beyond the counts.
 func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 	signed := d.appliedModels()
 	levels := map[string]bool{"light": true, "mid": true, "strong": true}
@@ -78,7 +97,11 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 		if rt, rok := m.Routes[c.Cli]; !rok || rt.ID != c.Model {
 			continue
 		}
-		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Rating: c.Rating,
+		rating := ""
+		if lvl, rated, _ := ratingIn(signed, c.Cli, c.Model, routing.Kind(c.Job)); rated {
+			rating = lvl.String()
+		}
+		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Rating: rating,
 			PRs: c.Prs, Rounds: c.Rounds, FixRounds: c.FixRounds, Findings: c.Findings, Agreed: c.Agreed, Blocking: c.Blocking,
 			Reviews: c.Reviews, ReviewFindings: c.ReviewFindings, ReviewAgreed: c.ReviewAgreed,
 			UpSwitches: c.UpSwitches, Failed: c.Failed, ClosedUnmerged: c.ClosedUnmerged, Overruled: c.Overruled})
@@ -86,112 +109,174 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 	return out
 }
 
-// ratingsShareText is the comment: a short head, a table to read and the same rows as JSON to tally.
-func (d *Daemon) ratingsShareText(cells []sharedCell, days int) (string, error) {
-	js, err := json.MarshalIndent(struct {
-		Version string       `json:"version"`
-		Serial  int64        `json:"chains_serial"`
-		Days    int          `json:"window_days"`
-		Cells   []sharedCell `json:"cells"`
-	}{version.String(), d.appliedSerial(), days, cells}, "", " ")
+// sharePayloadJSON builds the payload of the last ratingsShareWindow, and how many cells it holds.
+func (d *Daemon) sharePayloadJSON(r store.Reader) ([]byte, int, error) {
+	until := d.nowTime()
+	cells, err := d.ratingCells(r, until.Add(-ratingsShareWindow), until)
 	if err != nil {
-		return "", err
+		return nil, 0, err
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %s\n\nRating evidence from one host (`mesh ratings share`; `ratings.share` false turns it off): counts per catalog model, CLI, job and level over %d days. Author columns are its PRs' reviews; review columns its own reviews' verdicts.\n\n",
-		ratingsShareMarker, ratingsShareSig, days)
-	b.WriteString("| model | cli | job | level | rating | PRs | rounds | fix rounds | blocking | reviews | agreed of findings | up-switches | failed | closed | overruled |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-	for _, c := range cells {
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %d | %d | %d | %d | %d | %d/%d | %d | %d | %d | %d |\n", c.Model, c.CLI, c.Job, c.Level,
-			c.Rating, c.PRs, c.Rounds, c.FixRounds, c.Blocking, c.Reviews, c.ReviewAgreed, c.ReviewFindings, c.UpSwitches, c.Failed,
-			c.ClosedUnmerged, c.Overruled)
+	shared := d.sharedCells(cells)
+	if shared == nil {
+		shared = []sharedCell{}
 	}
-	b.WriteString("\n```json\n")
-	b.Write(js)
-	b.WriteString("\n```\n")
-	return b.String(), nil
+	body, err := json.MarshalIndent(sharePayload{Schema: ratingsShareSchema, Version: version.String(), Serial: d.appliedSerial(),
+		Days: int(ratingsShareWindow / (24 * time.Hour)), Cells: shared}, "", " ")
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(body) > ratingsShareMax {
+		return nil, 0, fmt.Errorf("the payload is %d bytes, over the %d the collector takes", len(body), ratingsShareMax)
+	}
+	return body, len(shared), nil
 }
 
-// ShareRatings shows, or with send posts, this host's rating evidence for the maintainers.
+func (d *Daemon) ratingsShareURL(r store.Reader) string {
+	v, err := d.Setting(r, "ratings.share_url")
+	if err != nil {
+		return ""
+	}
+	s, _ := v.(string)
+	return strings.TrimRight(strings.TrimSpace(s), "/")
+}
+
+// claimShare takes the weekly budget: one write checks the share is due and moves `ratings.share.next` a week ahead,
+// so two callers (the loop and `--send`) cannot both send. false with why when it is not due or the store fails.
+func (d *Daemon) claimShare(ctx context.Context, now time.Time) (bool, string) {
+	claimed, why := false, ""
+	err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
+		v, err := tx.Meta(ratingsShareMeta)
+		switch {
+		case err == nil:
+			if next, perr := strconv.ParseInt(v, 10, 64); perr == nil && now.Unix() < next {
+				why = "not due: the next share is after " + time.Unix(next, 0).Local().Format("2006-01-02 15:04")
+				return nil
+			}
+		case !errors.Is(err, store.ErrNotFound):
+			return err
+		}
+		claimed = true
+		return tx.PutMeta(ratingsShareMeta, strconv.FormatInt(now.Add(ratingsShareEvery).Unix(), 10))
+	})
+	if err != nil {
+		return false, "the share's record could not be read or written: " + err.Error()
+	}
+	return claimed, why
+}
+
+// retryShareSoon moves the next share to ratingsShareRetry from now after a failed send, so a dead collector is
+// tried once a day, not every hour and not a week later.
+func (d *Daemon) retryShareSoon(ctx context.Context, now time.Time) {
+	_ = d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
+		return tx.PutMeta(ratingsShareMeta, strconv.FormatInt(now.Add(ratingsShareRetry).Unix(), 10))
+	})
+}
+
+// postShare sends the payload, with no credential and no redirect followed; nil when the collector took it.
+func postShare(ctx context.Context, url string, body []byte) error {
+	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, url+"/v1/evidence", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	hc := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("the collector answered %s", resp.Status)
+	}
+	return nil
+}
+
+// shareNow sends this week's share if it is on, due and holds anything. action is posted or skipped.
+func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
+	if !d.ratingsShareOn(ctx) {
+		return "skipped", "sharing is off here (`ratings.share` false, or DO_NOT_TRACK); nothing was sent"
+	}
+	r := d.store.Read(ctx)
+	url := d.ratingsShareURL(r)
+	if !strings.HasPrefix(url, "https://") {
+		return "skipped", "`ratings.share_url` is not an https address; nothing was sent"
+	}
+	body, n, err := d.sharePayloadJSON(r)
+	if err != nil {
+		return "skipped", err.Error()
+	}
+	if n == 0 {
+		return "skipped", "no cell of a signed-catalog model has data in the last 30 days; nothing was sent"
+	}
+	now := d.nowTime()
+	if ok, why := d.claimShare(ctx, now); !ok {
+		return "skipped", why
+	}
+	if err := postShare(ctx, url, body); err != nil {
+		d.retryShareSoon(ctx, now)
+		d.log.Info("ratings: share not sent; tried again in a day", "url", url, "err", err)
+		return "skipped", "the collector could not take it (" + err.Error() + "); tried again in a day"
+	}
+	d.log.Info("ratings: shared the week's rating evidence", "url", url, "cells", n)
+	return "posted", ""
+}
+
+// ratingsShareLoop sends the week's share when it is due: silent apart from a log line, whatever the collector does.
+func (d *Daemon) ratingsShareLoop(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(ratingsShareFirst):
+	}
+	t := time.NewTicker(ratingsShareTick)
+	defer t.Stop()
+	for {
+		if d.ratingsShareOn(ctx) {
+			if v, err := d.store.Read(ctx).Meta(ratingsShareMeta); err != nil || shareDue(v, d.nowTime()) {
+				d.shareNow(ctx)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func shareDue(next string, now time.Time) bool {
+	n, err := strconv.ParseInt(next, 10, 64)
+	return err != nil || now.Unix() >= n
+}
+
+// ShareRatings shows the exact payload a share sends, or with send sends it now (within the weekly budget).
 func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.ShareRatingsRequest]) (*connect.Response[v1.ShareRatingsResponse], error) {
-	m := req.Msg
 	r := d.store.Read(ctx)
 	if err := d.ratingsCaller(ctx, r); err != nil {
 		return nil, err
 	}
-	since, until, err := d.ratingsWindow(m.Since, "")
+	body, _, err := d.sharePayloadJSON(r)
 	if err != nil {
 		return nil, err
 	}
-	cells, err := d.ratingCells(r, since, until)
-	if err != nil {
-		return nil, err
-	}
-	shared := d.sharedCells(cells)
-	days := int(until.Sub(since).Round(24*time.Hour) / (24 * time.Hour))
-	text, err := d.ratingsShareText(shared, days)
-	if err != nil {
-		return nil, err
-	}
-	resp := &v1.ShareRatingsResponse{Action: "preview", Text: text}
-	skip := func(why string) (*connect.Response[v1.ShareRatingsResponse], error) {
-		resp.Action, resp.Reason = "skipped", why
-		return connect.NewResponse(resp), nil
-	}
-	if !m.Send {
-		if !d.ratingsShareOn(ctx) {
-			resp.Reason = "nothing was sent; sharing is off here (`ratings.share` false, or DO_NOT_TRACK)"
-		} else {
-			resp.Reason = "nothing was sent; --send posts this text"
-		}
+	resp := &v1.ShareRatingsResponse{Action: "preview", Text: string(body), Url: d.ratingsShareURL(r)}
+	if req.Msg.Send {
+		resp.Action, resp.Reason = d.shareNow(ctx)
 		return connect.NewResponse(resp), nil
 	}
 	if !d.ratingsShareOn(ctx) {
-		return skip("sharing is off on this host (`ratings.share` false, or DO_NOT_TRACK); nothing was sent")
+		resp.Reason = "nothing was sent; sharing is off here (`ratings.share` false, or DO_NOT_TRACK)"
+		return connect.NewResponse(resp), nil
 	}
-	if len(shared) == 0 {
-		return skip("no cell of a signed-catalog model has data in the window; nothing was sent")
-	}
-	now := d.nowTime()
-	if last, lerr := r.LastBugReport(ratingsShareMarker, now.Add(-ratingsShareEvery)); lerr == nil && last != nil {
-		return skip(fmt.Sprintf("shared on %s (%s); once per %d days", last.At.Local().Format("2006-01-02"), last.URL, int(ratingsShareEvery.Hours()/24)))
-	}
-	if why := d.bugGHReady(ctx); why != "" {
-		return skip(why + "; nothing was sent")
-	}
-	scrub := d.newBugScrub(ctx, true)
-	if why := scrub.blocked(text); why != "" {
-		return skip("the text holds something of this host's (" + why + "); nothing was sent")
-	}
-	issue, why := d.bugSignatureMatch(ctx, scrub, ratingsShareMarker, ratingsShareSig)
-	if why != "" {
-		return skip(why)
-	}
-	if issue.Number == 0 || issue.State != "open" {
-		filed, fwhy := d.bugPostIssue(ctx, scrub, bugText{title: ratingsShareTitle, body: fmt.Sprintf(
-			"%s: %s\n\nHosts that share (`ratings.share`, on by default, false turns it off) post the counts behind `mesh ratings` here, one comment each at most once a week: evidence for a catalog rating that is too high or too low (docs/model-routing.md, \"Checking ratings\").\n",
-			ratingsShareMarker, ratingsShareSig)})
-		if fwhy != "" {
-			return skip(fwhy)
+	next := "none sent yet: the first goes about an hour after the daemon starts"
+	if v, merr := r.Meta(ratingsShareMeta); merr == nil {
+		if n, perr := strconv.ParseInt(v, 10, 64); perr == nil {
+			next = "the next is due after " + time.Unix(n, 0).Local().Format("2006-01-02 15:04")
 		}
-		issue = filed
 	}
-	url, cwhy := d.bugPostComment(ctx, scrub, issue.Number, issue.HTMLURL, bugText{body: text})
-	if cwhy != "" {
-		return skip(cwhy)
-	}
-	actor := auth.ActorFrom(ctx)
-	agentID := ""
-	if actor != nil {
-		agentID = actor.Id
-	}
-	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
-		return tx.AddBugReport(store.BugReport{Signature: ratingsShareMarker, Action: ratingsShareAction, Issue: issue.Number,
-			URL: url, AgentID: agentID, At: now})
-	}); err != nil {
-		return nil, err
-	}
-	resp.Action, resp.Url, resp.Reason = "posted", url, ""
+	resp.Reason = "nothing was sent now; this is what the weekly share sends (" + next + ")"
 	return connect.NewResponse(resp), nil
 }
