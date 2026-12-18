@@ -564,7 +564,7 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
 	out := map[string][2]string{}
 	for _, kind := range d.rt.adapters.Kinds() {
-		if pick := d.leadChoice(ctx, r, "", "", kind, "", nil); pick.OK {
+		if pick := d.leadChoice(ctx, r, "", "", kind, "", nil, "", "", ""); pick.OK {
 			out[kind] = [2]string{pick.Model, pick.Effort}
 		}
 	}

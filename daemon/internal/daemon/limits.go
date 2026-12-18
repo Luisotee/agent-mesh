@@ -16,6 +16,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -445,9 +446,13 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 type pickOn struct{ Model, Account string }
 
 // accountIDs is the order a CLI's accounts are tried: the user's own login (the default account, "") first, then
-// the added accounts in their position order. A pinned account is the only one tried.
+// the added accounts in their position order. A pinned account is the only one tried; accountDefaultName is
+// stayPin's sentinel for the default account (accountIDs cannot hold that id).
 func (d *Daemon) accountIDs(r store.Reader, kind, pin string) []string {
 	if pin != "" {
+		if pin == accountDefaultName {
+			return []string{""}
+		}
 		return []string{pin}
 	}
 	ids := []string{""}
@@ -509,14 +514,10 @@ func accountLabel(r store.Reader, kind, id string) string {
 // accountRotates reports whether a model may be moved *to* this account (it is not the agent's own, or the first of
 // a new pick) with `accounts.rotate_free` off (the default): a free account, or a model free on its plan, is never
 // one of those, because opening extra free accounts to get around a free tier's cap can break a provider's terms. A
-// paid account for a paid model always may. An agy account never rotates automatically unless `accounts.rotate.agy`
-// is on (Google may suspend accounts a tool switches by itself).
+// paid account for a paid model always may.
 func (d *Daemon) accountRotates(r store.Reader, kind, id, model string) bool {
 	if id == "" {
 		return true
-	}
-	if kind == agy.Kind && !d.settingOn(r, "accounts.rotate.agy", false) {
-		return false
 	}
 	if d.settingOn(r, "accounts.rotate_free", false) {
 		return true
@@ -534,6 +535,32 @@ func (d *Daemon) accountRotates(r store.Reader, kind, id, model string) bool {
 		}
 	}
 	return false
+}
+
+// accountStays reports whether a moving agent of this CLI keeps its own account: `accounts.switch` off stops every
+// account move, and `accounts.stay` names the CLIs whose agents stay on their account while the others may rotate
+// (agy by default, because switching a Google account by itself can get it suspended). A new agent may still start
+// on any account.
+func (d *Daemon) accountStays(r store.Reader, kind string) bool {
+	if !d.settingOn(r, "accounts.switch", true) {
+		return true
+	}
+	kinds, err := d.settingStrings(r, "accounts.stay")
+	return err == nil && slices.Contains(kinds, kind)
+}
+
+// stayPin is the pin a pick that moves an existing agent passes to firstFreeJob (or pickForJobOn) so it keeps its
+// own account when its CLI stays: the agent's own account when it runs `kind`, is unpinned and accountStays; else
+// "". The default account ("") is returned as accountDefaultName, the reserved name accountIDs maps back to [""],
+// because "" as a pin means no pin.
+func (d *Daemon) stayPin(r store.Reader, a *v1.Agent, kind string) string {
+	if a == nil || a.Kind != kind || a.AccountPinned || !d.accountStays(r, kind) {
+		return ""
+	}
+	if a.Account == "" {
+		return accountDefaultName
+	}
+	return a.Account
 }
 
 // accountSignedOut reports whether an added account has no session its CLI knows: the pick skips it rather than start
@@ -787,8 +814,9 @@ func (d *Daemon) nextFreeJob(r store.Reader, kind, effort string, chain []string
 		model    string
 		accounts []string
 	}
-	// `accounts.switch` off keeps a limited agent on its own login: only another model is offered.
-	switchOn := pin == "" && d.settingOn(r, "accounts.switch", true)
+	// `accounts.switch` off or a CLI in `accounts.stay` keeps a limited agent on its own login: only another model
+	// is offered.
+	switchOn := pin == "" && !d.accountStays(r, kind)
 	var rest []entry
 	if i >= 0 && i < len(chain) {
 		if after := d.accountsAfter(r, kind, account); len(after) > 0 {

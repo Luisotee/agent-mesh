@@ -642,10 +642,6 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 	if acct.Method != accountHomeMethod {
 		return nil, invalid("%s account %s is bound by a key: `mesh account key`", kind, acct.ID)
 	}
-	if kind == agy.Kind && !d.settingOn(r, "accounts.rotate.agy", false) {
-		// agy opens a Google login when it is not logged in; that is allowed here, by hand, but never for an agent.
-		d.log.Info("logging in an agy account by hand", "account", acct.ID)
-	}
 	argv, env, err := d.accountLogin(kind, acct.ID)
 	if err != nil {
 		return nil, err
