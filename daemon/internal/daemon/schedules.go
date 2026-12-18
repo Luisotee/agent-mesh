@@ -832,7 +832,7 @@ func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.Schedu
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
 		role = v1.AgentRole_AGENT_ROLE_ROOT
 		if t.Tier == "" {
-			return d.leadChoice(ctx, r, "", t.Repo, t.GetCli(), t.Effort, nil).Peak
+			return d.leadChoice(ctx, r, "", t.Repo, t.GetCli(), t.Effort, nil, "", "", "").Peak
 		}
 	}
 	if t.Tier == "" {
