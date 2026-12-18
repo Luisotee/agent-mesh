@@ -957,6 +957,15 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 // first launch, so what stands at that path now is the neutral file; nothing of the head's is touched here.
 func clearFencedDaemonFiles(worktree, realWT, dir string, st roFences) {
 	root := filepath.Join(worktree, filepath.FromSlash(dir))
+	// A head's .grok/.cursor/.claude may be a symlink out of the worktree: never walk through it (ReadDir
+	// follows links, and removing the emptied folders it empties would delete directories outside the
+	// worktree). The move step then refuses it by its inside() check, as it did before this clearing existed.
+	if fi, err := os.Lstat(root); err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+		return
+	}
+	if inside(realWT, root) != nil {
+		return
+	}
 	var walk func(d string)
 	walk = func(d string) {
 		subs, err := os.ReadDir(d)
@@ -965,9 +974,14 @@ func clearFencedDaemonFiles(worktree, realWT, dir string, st roFences) {
 		}
 		for _, e := range subs {
 			p := filepath.Join(d, e.Name())
+			if e.Type()&os.ModeSymlink != 0 {
+				continue // never follow or remove a link from here; the move step quarantines it as a path
+			}
 			if e.IsDir() {
 				walk(p)
-				_ = os.Remove(p) // only an emptied folder goes; a leftover file keeps it
+				if inside(realWT, p) == nil {
+					_ = os.Remove(p) // only an emptied folder goes; a leftover file keeps it
+				}
 				continue
 			}
 			rel, rerr := filepath.Rel(worktree, p)
@@ -992,8 +1006,9 @@ func daemonWrittenIgnore(p string) bool {
 	return err == nil && strings.HasPrefix(string(b), ignoreMarker+"\n")
 }
 
-// mergeMoveDir moves every entry of src that dst does not hold yet into dst, then removes src. The files a
-// files-loop move already took are absent from src, so the two sets are disjoint by construction.
+// mergeMoveDir moves every entry of src into dst, then removes src, recursing where both sides hold a
+// directory of the same name (the files loop already moved e.g. .grok/hooks/agent-mesh.json into
+// quarantine/.grok/hooks/, whose sibling files still stand in the worktree's hooks/).
 func mergeMoveDir(ctx context.Context, src, dst, realWT string) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
@@ -1005,7 +1020,13 @@ func mergeMoveDir(ctx context.Context, src, dst, realWT string) error {
 			return err
 		}
 		d := filepath.Join(dst, e.Name())
-		if _, err := os.Lstat(d); err == nil {
+		if di, err := os.Lstat(d); err == nil {
+			if di.IsDir() && di.Mode()&os.ModeSymlink == 0 && e.IsDir() && e.Type()&os.ModeSymlink == 0 {
+				if err := mergeMoveDir(ctx, s, d, realWT); err != nil {
+					return err
+				}
+				continue
+			}
 			return fmt.Errorf("quarantine already holds %s", filepath.Base(d))
 		}
 		if err := os.Rename(s, d); err != nil {

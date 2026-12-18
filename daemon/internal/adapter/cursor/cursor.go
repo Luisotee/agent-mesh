@@ -465,8 +465,10 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	case "afterAgentResponse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "response"}}})
 	case "Stop", "stop":
-		// Grok fires Stop again at shutdown (reason "shutdown"); only a genuine turn end ends the turn.
-		if p.Reason == "" || p.Reason == "end_turn" {
+		// Grok fires Stop again at shutdown (reason "shutdown", checked live); every other reason is a turn
+		// end. Skipping only shutdown, rather than allowing one known end reason, keeps an unrecorded reason
+		// (a cancel, a token limit) from leaving the agent "running" forever; failures arrive as StopFailure.
+		if p.Reason != "shutdown" {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 		}
 	case "StopFailure", "stop_failure":

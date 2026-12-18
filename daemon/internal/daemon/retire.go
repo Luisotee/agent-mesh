@@ -910,6 +910,13 @@ func (d *Daemon) lockedRemoveWorktree(ctx context.Context, agentID, repo, worktr
 // else would ever clear them).
 func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree, branch, baseCommit string, peer, plain bool) *v1.WorktreeOutcome {
 	o := &v1.WorktreeOutcome{AgentId: agentID, Worktree: worktree, Branch: branch, BranchKept: true}
+	if worktree != "" {
+		// The launch has ended: drop the worktree's entry from grok's trust store even when the worktree
+		// itself stays (a kept branch, a peer's checkout), so a head or clone does not stay trusted in the
+		// user's own grok between launches. The next launch's --trust re-adds it. Only the worktree entry:
+		// its repo's may be the user's own interactive trust.
+		d.pruneGrokTrust(worktree)
+	}
 	if worktree == "" || repo == "" {
 		o.Reason = "no worktree recorded"
 		return o
@@ -943,9 +950,6 @@ func (d *Daemon) removeWorktreePath(ctx context.Context, agentID, repo, worktree
 			return o
 		}
 		o.WorktreeRemoved = true
-	}
-	if o.WorktreeRemoved {
-		d.pruneGrokTrust(worktree, repo)
 	}
 	if branch == "" {
 		return o

@@ -82,7 +82,7 @@ func (p *preparedWorktree) rollback(d *Daemon, ctx context.Context, repo, worktr
 	if p.recreated && worktree != "" {
 		_, _ = git(ctx, repo, "worktree", "remove", "--force", worktree)
 		_ = os.RemoveAll(worktree)
-		d.pruneGrokTrust(worktree, repo)
+		d.pruneGrokTrust(worktree)
 		if p.createdBranch != "" {
 			_, _ = git(ctx, repo, "branch", "-D", p.createdBranch)
 		}

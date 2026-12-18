@@ -261,10 +261,16 @@ func (d *Daemon) cliSkipReason(kind string) string {
 // cliLoggedOutReason is cliSkipReason's word for an installed CLI with no login: a local model skips it (no key).
 const cliLoggedOutReason = "installed but not logged in"
 
-// pruneGrokTrust drops the given folders' entries from grok's folder-trust store (~/.grok/trusted_folders.toml):
-// every mesh launch passes --trust, which records the worktree (and, for a linked worktree, its repo) there for
-// the user's own interactive grok to inherit — a reused path would stay trusted for the user, and the file grew
-// without bound. Called when a worktree is removed; a missing or unreadable store is left alone.
+// pruneGrokTrust drops the given folders' entries from grok's folder-trust stores: the user's own
+// (~/.grok/trusted_folders.toml) and each added grok account's shadow GROK_HOME copy (a regular file there —
+// grok's own rewrite may have replaced the seed's link to the user's store; a still-linked copy is pruned
+// through the user's store it points at). Every mesh launch passes --trust, which records the worktree there
+// for the user's own interactive grok to inherit: a reused path would stay trusted, and the file grew without
+// bound. Only the paths named are dropped — callers pass the worktree, never its repo, whose entry may be the
+// user's own interactive trust. Called when a worktree is removed and when an agent retires (a fenced launch
+// has ended), so a PR head or peer clone does not stay trusted in the user's grok between launches. The
+// read-modify-write runs under a sidecar lock and an atomic rewrite; grok's own writes are not locked by it
+// (its locking is not documented), so this only serialises the daemon's own prunes against each other.
 func (d *Daemon) pruneGrokTrust(paths ...string) {
 	drop := map[string]bool{}
 	for _, p := range paths {
@@ -275,7 +281,29 @@ func (d *Daemon) pruneGrokTrust(paths ...string) {
 	if len(drop) == 0 {
 		return
 	}
-	file := filepath.Join(cursor.GrokHome(d.cliBaseEnv()), "trusted_folders.toml")
+	files := []string{filepath.Join(cursor.GrokHome(d.cliBaseEnv()), "trusted_folders.toml")}
+	if matches, _ := filepath.Glob(filepath.Join(d.paths.Accounts(), "cursor", "*", "trusted_folders.toml")); len(matches) > 0 {
+		for _, m := range matches {
+			if fi, err := os.Lstat(m); err == nil && fi.Mode()&os.ModeSymlink == 0 {
+				files = append(files, m)
+			}
+		}
+	}
+	for _, file := range files {
+		pruneGrokTrustFile(file, drop)
+	}
+}
+
+// pruneGrokTrustFile drops the named folders' sections from one trust store under its sidecar lock.
+func pruneGrokTrustFile(file string, drop map[string]bool) {
+	lock, err := os.OpenFile(file+".agent-mesh.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return
+	}
+	defer lock.Close() // closing the file releases the lock
+	if err := fsutil.LockFile(lock, true); err != nil {
+		return
+	}
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return
@@ -284,8 +312,7 @@ func (d *Daemon) pruneGrokTrust(paths ...string) {
 	dropping := false
 	changed := false
 	for _, line := range strings.SplitAfter(string(b), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "[") {
+		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "[") {
 			dropping = false
 			if path, ok := grokTrustSectionPath(trimmed); ok && drop[path] {
 				dropping, changed = true, true
@@ -350,7 +377,13 @@ func grokVersionOK(bin string) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "--version").Output()
+	cmd := exec.CommandContext(ctx, bin, "--version")
+	// A minimal environment: the binary is whatever the first PATH match of a generic name happens to be
+	// on this host, and it gets no credential environment from the daemon. This probe also runs only when
+	// no `grok` binary was found (cliBinary's order), never instead of trusting a real grok.
+	home, _ := os.UserHomeDir()
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home}
+	out, err := cmd.Output()
 	ok := err == nil && strings.Contains(strings.ToLower(string(out)), "grok")
 	grokVersionCache.Store(key, grokVersionEntry{ok: ok, at: time.Now()})
 	return ok
