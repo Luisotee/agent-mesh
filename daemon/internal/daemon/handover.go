@@ -24,6 +24,10 @@ import (
 // on its own worktree and branch from the planner's base commit, with the plan file named in its direct task.
 
 func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agent, m *v1.ApproveAgentRequest) (*connect.Response[v1.ApproveAgentResponse], error) {
+	// A move spawns a successor and then links and retires in one write: a caller that hangs up midway (a closed
+	// browser tab) must not leave both agents running unlinked, so it runs to the end on a context the request's
+	// cancellation does not reach.
+	ctx = context.WithoutCancel(ctx)
 	if m.KeepModel {
 		return nil, invalid("--keep-model executes on the planning model: it goes with approving the planner itself, not --kind")
 	}
@@ -536,6 +540,10 @@ func dirtyWorktreeRefusal(name, wt string, files []string) error {
 // spawned are still running (they would strand on a retired parent); the link write rechecks all three before
 // retiring it, so work done during the spawn aborts the switch instead of stranding in the retired worktree.
 func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	// A move spawns a successor and then links and retires in one write: a caller that hangs up midway (a closed
+	// browser tab) must not leave both agents running unlinked, so it runs to the end on a context the request's
+	// cancellation does not reach.
+	ctx = context.WithoutCancel(ctx)
 	if stopped(pred) {
 		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
@@ -657,6 +665,10 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 // runs aborts when the agent starts a turn meanwhile; here it is retired first, as meshd's own loop move does
 // (handOverStopped), so no turn can start between its stop and its successor.
 func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	// A move spawns a successor and then links and retires in one write: a caller that hangs up midway (a closed
+	// browser tab) must not leave both agents running unlinked, so it runs to the end on a context the request's
+	// cancellation does not reach.
+	ctx = context.WithoutCancel(ctx)
 	if stopped(pred) {
 		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
 	}
@@ -713,6 +725,10 @@ func (d *Daemon) switchRoot(ctx context.Context, actor *v1.Actor, pred *v1.Agent
 // widened `--chain` switch, whose caller may not start a root); ctx/actor stay the caller's, so the
 // stamp, link and retire writes record who actually asked, not the daemon.
 func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn context.Context, pred *v1.Agent, target string, m *v1.SwitchAgentRequest, reason, stamp string) (*connect.Response[v1.SwitchAgentResponse], error) {
+	// A move spawns a successor and then links and retires in one write: a caller that hangs up midway (a closed
+	// browser tab) must not leave both agents running unlinked, so it runs to the end on a context the request's
+	// cancellation does not reach.
+	ctx = context.WithoutCancel(ctx)
 	if pred.Bridge || isAdopted(pred) {
 		return nil, failedPrecondition("the run's root is your own %s session: it cannot be switched to another CLI", cliLabel(pred.Kind))
 	}

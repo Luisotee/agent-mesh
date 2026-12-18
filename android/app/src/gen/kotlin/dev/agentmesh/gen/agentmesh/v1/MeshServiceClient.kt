@@ -2811,6 +2811,24 @@ public class MeshServiceClient(
 
 
   /**
+   *  What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
+   *  the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
+   *  pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
+   *  model, effort and CLI picker in the apps.
+   */
+  override suspend fun listModelChoices(request: ListModelChoicesRequest, headers: Headers): ResponseMessage<ListModelChoicesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListModelChoices",
+      dev.agentmesh.gen.agentmesh.v1.ListModelChoicesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListModelChoicesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Find which run branches with commits conflict with their base or each other, and which workers share files.
    */
   override suspend fun checkConflicts(request: CheckConflictsRequest, headers: Headers): ResponseMessage<CheckConflictsResponse> = client.unary(

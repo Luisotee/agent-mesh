@@ -167,9 +167,17 @@ func (d *Daemon) skipForJob(r store.Reader, kind, model, job string) bool {
 // levelsFor is the levels a model really offers: the listing's (`offeredEfforts`) intersected with its
 // `levels` fact when it has one. Empty means nothing constrains it (Claude takes all five).
 func (d *Daemon) levelsFor(ctx context.Context, r store.Reader, kind, model string) []string {
+	var off map[string]map[string][]string
+	if d != nil {
+		off = d.offeredEfforts(ctx, false)
+	}
+	return d.levelsOffered(r, off, kind, model)
+}
+
+// levelsOffered is levelsFor on listings already read (`offeredEfforts`), for a caller asking about many models.
+func (d *Daemon) levelsOffered(r store.Reader, off map[string]map[string][]string, kind, model string) []string {
 	var offered []string
 	if d != nil {
-		off := d.offeredEfforts(ctx, false)
 		switch kind {
 		case agy.Kind:
 			if byModel, ok := off[agy.Kind]; ok {

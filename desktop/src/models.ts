@@ -1,6 +1,4 @@
-import { jsonOf } from './prefs'
-import type { Agent, Setting } from './gen/agentmesh/v1/types_pb'
-import { vendorOfKind, vendorOfModel, type Vendor } from './vendor'
+import type { Agent } from './gen/agentmesh/v1/types_pb'
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -39,17 +37,6 @@ export function pendingText(a: Pick<Agent, 'pendingReopen' | 'model' | 'effort'>
 /** A host's refusal as its words, without the code in front of it (`[failed_precondition] x already runs on …`). */
 export const refusal = (e: unknown): string => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
-/** The families the host lists for a CLI kind, from a `CheckModels` answer. */
-export function familiesOf(kinds: Array<{ kind: string; listed: Array<{ family: string }> }>, kind: string): string[] {
-  return kinds.find((k) => k.kind === kind)?.listed.map((l) => l.family) ?? []
-}
-
-/** What a new lead on a CLI runs on when none is named, from a `CheckModels` answer (empty for the CLI's own). */
-export function leadDefault(kinds: Array<{ kind: string; defaultModel?: string; defaultEffort?: string }>, kind: string): { model: string; effort: string } {
-  const found = kinds.find((k) => k.kind === kind)
-  return { model: found?.defaultModel ?? '', effort: found?.defaultEffort ?? '' }
-}
-
 const BRANDS: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', minimax: 'MiniMax', mimo: 'MiMo', xai: 'xAI' }
 
 /**
@@ -69,36 +56,6 @@ export function modelLabel(model: string): string {
     else words.push(w)
   }
   return words.map((w) => BRANDS[w] ?? (/^v\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ')
-}
-
-/**
- * The models to offer an agent of a CLI: the ones its tiers try (`tiers.<cli>.<tier>.model`, which is how Claude's
- * opus, sonnet, haiku and fable are known: its CLI lists none) and the host's own list (`CheckModels`), once each.
- */
-export function modelChoices(settings: Record<string, Setting>, kind: string, families: string[]): string[] {
-  const out: string[] = []
-  const add = (m: unknown) => {
-    if (typeof m === 'string' && m && !out.some((x) => x.toLowerCase() === m.toLowerCase())) out.push(m)
-  }
-  for (const [key, s] of Object.entries(settings)) {
-    const m = /^tiers\.([^.]+)\.[^.]+\.model$/.exec(key)
-    if (m?.[1] !== kind) continue
-    const chain = jsonOf(s)
-    if (Array.isArray(chain)) chain.forEach(add)
-  }
-  families.forEach(add)
-  return out
-}
-
-/** The providers of a list of models, in the order they first appear; the agent's own comes first. */
-export function providersOf(kind: string, model: string, models: string[]): Vendor[] {
-  const own: Vendor = model ? vendorOfModel(model) : vendorOfKind(kind)
-  const out: Vendor[] = own === 'other' ? [] : [own]
-  for (const m of models) {
-    const v = vendorOfModel(m)
-    if (v !== 'other' && !out.includes(v)) out.push(v)
-  }
-  return out.length > 0 ? out : [vendorOfKind(kind)]
 }
 
 /** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */

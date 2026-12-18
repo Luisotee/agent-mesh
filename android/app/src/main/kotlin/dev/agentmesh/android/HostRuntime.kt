@@ -530,9 +530,9 @@ class HostRuntime(
      * nothing; while the conversation isn't known, [NotLoaded]. [tier] is the execution tier ("" for the one preset) and
      * [kind] another CLI to hand the plan to ("" to approve the planner itself).
      */
-    suspend fun approve(agentId: String, askId: String? = null, tier: String = "", kind: String = ""): Message {
+    suspend fun approve(agentId: String, askId: String? = null, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): Message {
         unansweredAsk(agentId, askId)
-        val m = live().approveAgent(agentId, tier, kind)
+        val m = live().approveAgent(agentId, tier, kind, model, effort, keepModel)
         // A hand-over to another CLI answers with no message: what it told the planner arrives as an event.
         return if (m.id.isEmpty()) m else stored(m)
     }

@@ -1,35 +1,35 @@
 import { useCallback, useRef, useState } from 'react'
-import { checkModels } from '@/actions'
+import { listModelChoices, type ChoicesFor } from '@/actions'
 import { accountsOf, accountName } from '@/accounts'
 import type { MenuEntry } from '@/components/ui/menu'
 import { cliName } from '@/cli'
+import { ModelMove, type CliModels, type ModelChoice } from '@/gen/agentmesh/v1/mesh_pb'
 import type { Account } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
-import { isLocalModel, type LocalChoice } from '@/local-engines'
-import { EFFORTS, currentModel, effortLabel, familiesOf, modelLabel, providersOf } from '@/models'
-import { VENDOR_NAME, modelVendor, vendorOfModel, type Vendor } from '@/vendor'
+import { EFFORTS, currentModel, effortLabel, modelLabel } from '@/models'
+import { modelVendor, vendorOfModel } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
-type Listed = Parameters<typeof familiesOf>[0]
-
 /**
- * The host's own model lists (`CheckModels`, one read for every CLI), read the first time a picker is used and not for every
- * composer drawn. `load` is safe to call on every hover, open and click: it asks once per `scope`, and again after a failed
- * read (the host may only have been busy). The answer of an earlier scope never fills the list of a later one.
+ * What can be chosen, as the host says it (`ListModelChoices`: every CLI's models with their pools and efforts, what a
+ * pick naming no model runs on, and the CLI moves the agent may make), read the first time a picker is used rather than
+ * for every composer drawn. `load` is safe on every hover, open and click: it asks once per `key`, and again after a
+ * failed read (the host may only have been busy). The answer of an earlier key never fills a later one's list. `stamp`
+ * (a live agent's state) asks again once it changes: what the agent may move to depends on it (a mid-turn lead can't).
  */
-export function useModelsRead(host: HostRuntime, scope = '') {
-  const [listed, setListed] = useState<Listed>([])
+export function useModelChoices(host: HostRuntime, which: ChoicesFor, stamp: unknown = '') {
+  const [clis, setClis] = useState<CliModels[]>([])
   const [loading, setLoading] = useState(false)
   const asked = useRef('')
+  const key = `${host.info.id}/${which.agent ?? ''}/${which.role ?? ''}/${which.repo ?? ''}/${String(stamp)}`
   const load = useCallback(() => {
-    const key = `${host.info.id}/${scope}`
     if (asked.current === key) return
     asked.current = key
     setLoading(true)
-    checkModels(host.client).then(
+    listModelChoices(host.client, which).then(
       (r) => {
         if (asked.current !== key) return
-        setListed(r.kinds)
+        setClis(r.clis)
         setLoading(false)
       },
       () => {
@@ -38,61 +38,75 @@ export function useModelsRead(host: HostRuntime, scope = '') {
         setLoading(false)
       },
     )
-  }, [host, scope])
-  return { listed, loading, load }
+    // `which` is read through `key`, which names every field of it.
+  }, [host, key])
+  return { clis, loading, load }
+}
+
+/** A model's name in a menu: its label, and Copilot's `auto` as a word. */
+export const choiceLabel = (id: string): string => (id === 'auto' ? 'Auto' : modelLabel(id))
+
+/** "Opus 5.5 · high": what a pick naming no model runs on, or "Automatic" when the host can't say. */
+export function defaultLine(c: CliModels | undefined): string {
+  const d = c?.default
+  if (!d?.model) return d?.effort ? `Automatic · ${effortLabel(d.effort)}` : 'Automatic'
+  return [choiceLabel(d.model), d.effort && effortLabel(d.effort)].filter(Boolean).join(' · ')
+}
+
+/** The efforts a model takes on a CLI, as the host lists them; every level for a model it doesn't list. */
+export function effortsOf(c: CliModels | undefined, model: string): readonly string[] {
+  if (!c) return EFFORTS
+  const id = model || c.default?.model || ''
+  const listed = c.models.find((m) => m.id === id) ?? c.models.find((m) => m.id === currentModel(id, c.models.map((x) => x.id)))
+  return listed ? listed.efforts : EFFORTS
 }
 
 export type ModelMenuInput = {
-  /** The CLIs to choose between: more than one makes them the top level, each opening its models. */
-  kinds: string[]
-  /** What is chosen now (a live agent's own). */
+  /** The host's answer (`useModelChoices`); empty while it is read. */
+  clis: CliModels[]
+  loading?: boolean
+  /** Only this CLI's models (a draft locked to its CLI): no CLI level. */
+  only?: string
+  /** What is chosen now: the CLI, and the model and effort ("" is the automatic pick, in a draft or an approval). */
   kind: string
   model: string
   effort: string
-  /** A draft: the models and the effort may be left to the CLI ("Default"), and a model of another CLI changes the CLI too. */
-  draft?: boolean
-  /** Why a CLI cannot start here ("not installed on this host", "logged out on this host"), by kind: shown greyed with the reason, never hidden. */
-  unavailable?: Readonly<Record<string, string>>
+  /** A draft or an approval: an "Automatic" row (nothing named, the host picks at start) and a "Default" effort. */
+  automatic?: boolean
   /** The host's accounts: a CLI with more than one gets an Account submenu, which picks the one an agent runs on. */
   accounts?: Account[]
-  /** The account chosen now ("" is the implicit default, the user's own login). */
   account?: string
-  modelsOf(kind: string): string[]
-  loading?: boolean
-  /** What an unnamed model or effort on a CLI resolves to (a draft lead's `leads.chain` pick), so "Default" can name it. */
-  defaultOf?(kind: string): { model: string; effort: string }
-  /** A model chosen, with the CLI it belongs to; an empty model is the CLI's own. */
+  /** A model chosen, with its CLI; "" is the automatic pick. */
   onModel(kind: string, model: string): void
   onEffort(effort: string): void
-  /** An account chosen for this CLI; "" is the implicit default. Given only when the account may be picked. */
   onAccount?(account: string): void
   /** "Other model…", for a model id the lists don't have. */
   onOther?(): void
-  /**
-   * The host's local engines (`localChoice`) and the CLI a pick of one of their models goes to: a "Local" entry after
-   * the CLIs, greyed with the reason when no engine can serve. Their models leave the CLIs' own lists, so each is
-   * offered once.
-   */
-  local?: LocalChoice & { kind: string }
 }
 
 const LOADING = { loading: 'Reading the models' } as const
 
-/** The models of a CLI under the vendors that make them (a model of no known vendor goes under the CLI's own). */
-function providerGroups(kind: string, model: string, models: string[]): Array<{ vendor: Vendor; models: string[] }> {
-  const own = modelVendor(kind, '')
-  return providersOf(kind, model, models)
-    .map((vendor) => ({ vendor, models: models.filter((m) => vendorOfModel(m) === vendor || (vendorOfModel(m) === 'other' && vendor === own)) }))
-    .filter((g) => g.models.length > 0)
+/** Why a CLI can't be picked here: not installed or logged out, or a move this agent can't make. */
+function cliRefusal(c: CliModels): string | undefined {
+  return c.unavailable || (c.move === ModelMove.REFUSED ? c.moveNote : undefined)
+}
+
+/** A model row's hint: why it can't be picked, what it is, that it is the default, or that the CLI doesn't list it now. */
+function rowHint(c: CliModels, m: ModelChoice, listedAny: boolean): string | undefined {
+  if (m.whyNot) return m.whyNot
+  if (m.note) return m.note
+  if (m.id === c.default?.model) return 'default'
+  if (listedAny && !m.listed) return 'not listed now'
+  return undefined
 }
 
 /**
- * The cascading menu of the model chips (a draft's and a live agent's): the CLIs at the top, or when the CLI is fixed its
- * providers (its models, when it has one provider), each opening a second menu with the models, then an Effort submenu (none for Cursor) and,
- * for a live agent, "Other model…". Pure: the chips own the host calls, so a pick is one callback.
+ * The model changer's menu, one for every place a model, effort or CLI is chosen (a live agent, a draft, a plan's
+ * approval): the CLIs (each greyed with the host's reason when it can't be picked), each opening its models under the
+ * pool they draw from, then Effort (only the levels the chosen model takes), Account and "Other model…". Pure: the
+ * callers own the host calls, so a pick is one callback.
  */
 export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
-  // The Account submenu appears only where there is a choice: the CLI's own login is always the first account.
   const own = o.accounts ? accountsOf(o.accounts, o.kind) : []
   const accountRow: MenuEntry[] =
     own.length > 1 && o.onAccount
@@ -109,86 +123,61 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
           },
         ]
       : []
-  // The chain's effort applies only with no model named: a named model skips the chain walk at spawn.
-  const ownDefaultEffort = !o.model ? o.defaultOf?.(o.kind)?.effort : undefined
-  const effortRow: MenuEntry[] = [
-    {
-      label: 'Effort',
-      hint: o.effort ? effortLabel(o.effort) : o.draft ? (ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default') : undefined,
-      submenu: [
-        ...(o.draft
-          ? [{ label: ownDefaultEffort ? effortLabel(ownDefaultEffort) : 'Default', hint: ownDefaultEffort ? 'default' : undefined, checked: !o.effort, onSelect: () => o.onEffort('') } as const]
-          : []),
-        ...EFFORTS.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
-      ],
-    },
-  ]
-  const tailRest: MenuEntry[] = [
-    ...effortRow,
-    ...accountRow,
-    ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
-  ]
-  // The separator leads the tail only when something follows it, so a menu never ends on a dangling divider.
+  const here = o.clis.find((c) => c.kind === o.kind)
+  const efforts = effortsOf(here, o.model)
+  // The effort of the automatic pick shows in its Default row; a named model's own default effort is the CLI's.
+  const autoEffort = !o.model ? here?.default?.effort : undefined
+  const effortRow: MenuEntry[] =
+    efforts.length === 0
+      ? []
+      : [
+          {
+            label: 'Effort',
+            hint: o.effort ? effortLabel(o.effort) : o.automatic ? (autoEffort ? effortLabel(autoEffort) : 'Default') : undefined,
+            submenu: [
+              ...(o.automatic ? [{ label: autoEffort ? `Default · ${effortLabel(autoEffort)}` : 'Default', checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
+              ...efforts.map((x): MenuEntry => ({ label: effortLabel(x), checked: o.effort === x, onSelect: () => o.onEffort(x) })),
+            ],
+          },
+        ]
+  const tailRest: MenuEntry[] = [...effortRow, ...accountRow, ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : [])]
   const tail: MenuEntry[] = tailRest.length > 0 ? ['separator', ...tailRest] : []
-  const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })
-  const defaultRow = (k: string): MenuEntry => {
-    const def = o.defaultOf?.(k)
-    return def?.model
-      ? { label: modelLabel(def.model), hint: 'default', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') }
-      : { label: 'Default', hint: 'the CLI\'s own', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') }
-  }
 
-  const modelsOf = (k: string) => (o.local ? o.modelsOf(k).filter((m) => !isLocalModel(m)) : o.modelsOf(k))
-  const local = o.local
-  const localRow: MenuEntry[] = local
-    ? [
-        {
-          label: 'Local',
-          icon: <VendorIcon vendor="local" decorative />,
-          hint: local.why ?? (isLocalModel(o.model) ? modelLabel(o.model) : local.hint),
-          disabled: !!local.why,
-          submenu: local.models.map((m): MenuEntry => ({ label: modelLabel(m), checked: m === o.model, disabled: !!local.why, onSelect: () => o.onModel(local.kind, m) })),
-        },
-      ]
-    : []
-
-  if (o.kinds.length > 1) {
-    const top = o.kinds.map((k): MenuEntry => {
-      const here = k === o.kind
-      const models = modelsOf(k)
-      const current = here ? currentModel(o.model, models) : undefined
-      const groups = providerGroups(k, '', models)
-      const why = o.unavailable?.[k]
-      const row = (e: MenuEntry): MenuEntry => (why && e !== 'separator' && !('heading' in e) && !('loading' in e) ? { ...e, disabled: true } : e)
-      return {
-        label: cliName(k),
-        icon: <VendorIcon kind={k} vendor={here ? modelVendor(k, o.model) : undefined} decorative />,
-        hint: why ?? (here ? modelLabel(o.model || o.defaultOf?.(k)?.model || '') : undefined),
-        disabled: !!why,
-        submenu: [
-          row(defaultRow(k)),
-          ...(groups.length > 1
-            ? groups.flatMap((g): MenuEntry[] => [{ heading: VENDOR_NAME[g.vendor] }, ...g.models.map((m) => row(modelRow(k, m, current)))])
-            : models.map((m) => row(modelRow(k, m, current)))),
-          ...(o.loading ? [LOADING] : []),
-        ],
-      }
+  // One CLI's models, under the pools they draw from (a single pool needs no heading).
+  const modelsOf = (c: CliModels): MenuEntry[] => {
+    const off = cliRefusal(c)
+    const current = c.kind === o.kind && o.model ? currentModel(o.model, c.models.map((m) => m.id)) : undefined
+    const listedAny = c.models.some((m) => m.listed)
+    const row = (m: ModelChoice): MenuEntry => ({
+      label: choiceLabel(m.id),
+      icon: <VendorIcon kind={c.kind} vendor={vendorOfModel(m.id) === 'other' ? undefined : vendorOfModel(m.id)} decorative />,
+      hint: rowHint(c, m, listedAny),
+      disabled: !!off || !!m.whyNot,
+      checked: m.id === current,
+      onSelect: () => o.onModel(c.kind, m.id),
     })
-    return [...top, ...localRow, ...tail]
+    const pools = [...new Set(c.models.map((m) => m.pool))]
+    const rows: MenuEntry[] =
+      pools.length > 1 ? pools.flatMap((p): MenuEntry[] => [{ heading: p || cliName(c.kind) }, ...c.models.filter((m) => m.pool === p).map(row)]) : c.models.map(row)
+    const auto: MenuEntry[] = o.automatic
+      ? [{ label: `Automatic · ${defaultLine(c)}`, hint: c.default?.source || undefined, disabled: !!off, checked: c.kind === o.kind && !o.model, onSelect: () => o.onModel(c.kind, '') }]
+      : []
+    return [...auto, ...rows]
   }
 
-  const k = o.kinds[0] ?? o.kind
-  const models = modelsOf(k)
-  const current = currentModel(o.model, models)
-  const groups = providerGroups(k, o.model, models)
-  const top: MenuEntry[] =
-    groups.length > 1
-      ? groups.map((g): MenuEntry => ({
-          label: VENDOR_NAME[g.vendor],
-          icon: <VendorIcon kind={k} vendor={g.vendor} decorative />,
-          hint: current && g.models.includes(current) ? modelLabel(current) : undefined,
-          submenu: g.models.map((m) => modelRow(k, m, current)),
-        }))
-      : models.map((m) => modelRow(k, m, current))
-  return [...(o.draft ? [defaultRow(k)] : []), ...top, ...localRow, ...(o.loading ? [LOADING] : []), ...tail]
+  const shown = o.only ? o.clis.filter((c) => c.kind === o.only) : o.clis
+  if (shown.length === 0) return [o.loading ? LOADING : { loading: 'No CLI can start an agent here' }, ...tail]
+  if (shown.length === 1) return [...modelsOf(shown[0]!), ...(o.loading ? [LOADING] : []), ...tail]
+  const top = shown.map((c): MenuEntry => {
+    const mine = c.kind === o.kind
+    const off = cliRefusal(c)
+    return {
+      label: cliName(c.kind),
+      icon: <VendorIcon kind={c.kind} vendor={mine ? modelVendor(c.kind, o.model) : undefined} decorative />,
+      hint: off ?? (mine ? (o.model ? choiceLabel(o.model) : defaultLine(c)) : undefined),
+      disabled: !!off,
+      submenu: modelsOf(c),
+    }
+  })
+  return [...top, ...(o.loading ? [LOADING] : []), ...tail]
 }

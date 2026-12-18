@@ -3,39 +3,26 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
-import dev.agentmesh.gen.agentmesh.v1.HelloResponse
+import dev.agentmesh.gen.agentmesh.v1.CliModels
+
+/** The author of a plan when approving it moves it on (`ApproveAgent`): a worker still planning. A lead's plan is a plain answer. */
+fun plannerOf(a: Agent?): Agent? = a?.takeIf { it.role == AgentRole.AGENT_ROLE_WORKER && it.phase == AgentPhase.AGENT_PHASE_PLANNING }
+
+/** What an Approve sends besides the CLI: at most one of a tier, a model (with an effort) or keeping the planning model. */
+data class ApprovePick(val tier: String = "", val model: String = "", val effort: String = "", val keepModel: Boolean = false)
 
 /**
- * What the Approve of a plan may change: the planner's CLI ([kind]) and preset execution tier, and the CLIs the plan can go
- * to ([kinds], the planner's first) with the tiers each has. Another CLI hands the plan to a new worker of that CLI.
+ * The Approve for what the model changer shows (the desktop's `approvePick`, case for case): the planner's own planning
+ * model keeps it; a named model is sent with its effort. Automatic on its own CLI names nothing when the planner has a
+ * preset execution tier or profile (the host honours it; a remote planner's settings are its host's); otherwise the tier
+ * the host's automatic pick uses ([cli]'s default), else the model it names (a planner with no preset is refused without one).
  */
-data class ApproveChoice(val kind: String, val execTier: String, val kinds: List<String>, val tiers: Map<String, List<String>>, val execProfile: String = "", val unavailable: Map<String, String> = emptyMap()) {
-    /** The planner named its execution tier or profile: Approve with nothing picked runs on that. Without one the host refuses an Approve that names nothing. */
-    val hasPreset: Boolean get() = execTier.isNotEmpty() || execProfile.isNotEmpty()
-
-    /**
-     * The tier a CLI starts on: "" on the planner's own when it has a preset (the preset one), else the preset's namesake
-     * if the CLI has it, else the usual default, since the host has no default model for a new worker.
-     */
-    fun startTier(cli: String): String {
-        if (cli == kind && hasPreset) return ""
-        val have = tiers[cli].orEmpty()
-        return if (execTier in have) execTier else defaultTier(AgentRole.AGENT_ROLE_WORKER, have)
-    }
-
-    /** The tier an Approve sends for the CLI picked ([cli] "" is the planner's own) and the tier picked so far ("" if none): what [startTier] says when nothing was picked and "as set" isn't there. */
-    fun tierFor(cli: String, picked: String): String {
-        val c = cli.ifEmpty { kind }
-        return if (picked.isEmpty() && !(c == kind && hasPreset)) startTier(c) else picked
-    }
-}
-
-/** The choice for a plan's author, or null when approving takes no tier: only a worker still planning, on this host, does. */
-fun approveChoice(a: Agent?, settingKeys: Collection<String>, daemon: HelloResponse?): ApproveChoice? {
-    if (a == null || a.role != AgentRole.AGENT_ROLE_WORKER || a.phase != AgentPhase.AGENT_PHASE_PLANNING || a.remoteId.isNotEmpty()) return null
-    // Every CLI the host reports, the planner's own first: one that cannot start here stays listed, greyed with its reason.
-    val choices = cliChoices(settingKeys, daemon)
-    val kinds = listOf(a.kind) + choices.map { it.kind }.filter { it != a.kind }
-    val unavailable = choices.mapNotNull { c -> cliUnavailable(c)?.let { c.kind to it } }.toMap()
-    return ApproveChoice(a.kind, a.execTier, kinds, kinds.associateWith { tiersOf(settingKeys, it) }, a.execProfile, unavailable)
+fun approvePick(planner: Agent, kind: String, model: String, effort: String, cli: CliModels?): ApprovePick {
+    if (model.isNotEmpty()) return if (model == planner.model && kind == planner.kind && effort.isEmpty()) ApprovePick(keepModel = true) else ApprovePick(model = model, effort = effort)
+    val preset = kind == planner.kind && (planner.execTier.isNotEmpty() || planner.execProfile.isNotEmpty() || planner.remoteId.isNotEmpty())
+    if (preset) return ApprovePick(effort = effort)
+    val d = cli?.default
+    if (d != null && d.tier.isNotEmpty()) return ApprovePick(tier = d.tier, effort = effort)
+    if (d != null && d.model.isNotEmpty()) return ApprovePick(model = d.model, effort = effort.ifEmpty { d.effort })
+    return ApprovePick(effort = effort)
 }

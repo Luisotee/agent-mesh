@@ -485,6 +485,9 @@ const (
 	MeshServiceResolveModelProcedure = "/agentmesh.v1.MeshService/ResolveModel"
 	// MeshServiceRouteModelProcedure is the fully-qualified name of the MeshService's RouteModel RPC.
 	MeshServiceRouteModelProcedure = "/agentmesh.v1.MeshService/RouteModel"
+	// MeshServiceListModelChoicesProcedure is the fully-qualified name of the MeshService's
+	// ListModelChoices RPC.
+	MeshServiceListModelChoicesProcedure = "/agentmesh.v1.MeshService/ListModelChoices"
 	// MeshServiceCheckConflictsProcedure is the fully-qualified name of the MeshService's
 	// CheckConflicts RPC.
 	MeshServiceCheckConflictsProcedure = "/agentmesh.v1.MeshService/CheckConflicts"
@@ -1056,6 +1059,11 @@ type MeshServiceClient interface {
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
+	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
+	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
+	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
+	// model, effort and CLI picker in the apps.
+	ListModelChoices(context.Context, *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error)
 	// Find which run branches with commits conflict with their base or each other, and which workers share files.
 	CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error)
 	// List what a lean Claude session starts without (tools, skills, plugins, MCP servers, connectors) and what it
@@ -2178,6 +2186,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
 			connect.WithClientOptions(opts...),
 		),
+		listModelChoices: connect.NewClient[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse](
+			httpClient,
+			baseURL+MeshServiceListModelChoicesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListModelChoices")),
+			connect.WithClientOptions(opts...),
+		),
 		checkConflicts: connect.NewClient[v1.CheckConflictsRequest, v1.CheckConflictsResponse](
 			httpClient,
 			baseURL+MeshServiceCheckConflictsProcedure,
@@ -2467,6 +2481,7 @@ type meshServiceClient struct {
 	checkModels            *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel           *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
 	routeModel             *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
+	listModelChoices       *connect.Client[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse]
 	checkConflicts         *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
 	listTools              *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
 	addTools               *connect.Client[v1.AddToolsRequest, v1.AddToolsResponse]
@@ -3367,6 +3382,11 @@ func (c *meshServiceClient) RouteModel(ctx context.Context, req *connect.Request
 	return c.routeModel.CallUnary(ctx, req)
 }
 
+// ListModelChoices calls agentmesh.v1.MeshService.ListModelChoices.
+func (c *meshServiceClient) ListModelChoices(ctx context.Context, req *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {
+	return c.listModelChoices.CallUnary(ctx, req)
+}
+
 // CheckConflicts calls agentmesh.v1.MeshService.CheckConflicts.
 func (c *meshServiceClient) CheckConflicts(ctx context.Context, req *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error) {
 	return c.checkConflicts.CallUnary(ctx, req)
@@ -3978,6 +3998,11 @@ type MeshServiceHandler interface {
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
+	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
+	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
+	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
+	// model, effort and CLI picker in the apps.
+	ListModelChoices(context.Context, *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error)
 	// Find which run branches with commits conflict with their base or each other, and which workers share files.
 	CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error)
 	// List what a lean Claude session starts without (tools, skills, plugins, MCP servers, connectors) and what it
@@ -5096,6 +5121,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListModelChoicesHandler := connect.NewUnaryHandler(
+		MeshServiceListModelChoicesProcedure,
+		svc.ListModelChoices,
+		connect.WithSchema(meshServiceMethods.ByName("ListModelChoices")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCheckConflictsHandler := connect.NewUnaryHandler(
 		MeshServiceCheckConflictsProcedure,
 		svc.CheckConflicts,
@@ -5558,6 +5589,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceResolveModelHandler.ServeHTTP(w, r)
 		case MeshServiceRouteModelProcedure:
 			meshServiceRouteModelHandler.ServeHTTP(w, r)
+		case MeshServiceListModelChoicesProcedure:
+			meshServiceListModelChoicesHandler.ServeHTTP(w, r)
 		case MeshServiceCheckConflictsProcedure:
 			meshServiceCheckConflictsHandler.ServeHTTP(w, r)
 		case MeshServiceListToolsProcedure:
@@ -6305,6 +6338,10 @@ func (UnimplementedMeshServiceHandler) ResolveModel(context.Context, *connect.Re
 
 func (UnimplementedMeshServiceHandler) RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RouteModel is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListModelChoices(context.Context, *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListModelChoices is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error) {
