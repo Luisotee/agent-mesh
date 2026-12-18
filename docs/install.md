@@ -118,6 +118,7 @@ Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, in
 **Windows programs failing from WSL.** If running a Windows program from WSL (`powershell.exe`, `cmd.exe`, a local engine's `start`/`stop` script, opening a link) sometimes waits 10 s and fails with `<3>WSL (…) ERROR: UtilAcceptVsock:…: accept4 failed 110`, check the kernel log with `journalctl -k | grep 'order:7'`. If it shows `page allocation failure: order:7` with `vmbus_alloc_ring` in the stack, the WSL kernel had no free 512 KB contiguous block. Each Windows program run from WSL needs such blocks for its new connection, so the call fails until memory frees up, which can take minutes. A VM with many agents, whose memory is mostly page cache, gets there. Keep some memory free and let the kernel compact it in the background:
 
 ```bash
+sysctl vm.min_free_kbytes vm.compaction_proactiveness   # note these: the undo restores them
 sudo tee /etc/sysctl.d/60-wsl-interop.conf <<'EOF'
 # WSL interop: each Windows call needs 512 KB contiguous blocks (vmbus rings); keep some free.
 vm.min_free_kbytes = 262144
@@ -126,7 +127,7 @@ EOF
 sudo sysctl --system && echo 1 | sudo tee /proc/sys/vm/compact_memory
 ```
 
-This keeps 256 MB of the VM free. `grep Normal /proc/buddyinfo` then shows non-zero counts from its eighth number on (the 512 KB blocks and larger). To undo it, run `sudo rm /etc/sysctl.d/60-wsl-interop.conf` and then `sudo sysctl -w vm.min_free_kbytes=<old value> vm.compaction_proactiveness=20` (read the old value with `sysctl vm.min_free_kbytes` first). Giving WSL more memory (`memory=` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`) helps too.
+This keeps 256 MB of the VM free. `grep Normal /proc/buddyinfo` should then usually show non-zero counts from its eighth number on (the 512 KB blocks and larger); compaction makes them likely, not certain. To undo it, run `sudo rm /etc/sysctl.d/60-wsl-interop.conf` and then `sudo sysctl -w vm.min_free_kbytes=<noted value> vm.compaction_proactiveness=<noted value>` (or `wsl --shutdown`, which brings back the kernel's defaults). Giving WSL more memory (`memory=` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`) helps too.
 
 ### What `gh` is for
 
