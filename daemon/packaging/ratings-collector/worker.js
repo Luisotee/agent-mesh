@@ -54,8 +54,10 @@ export default {
     if (url.pathname !== "/v1/evidence") return reply(404, "not found");
     if (request.method !== "POST") return reply(405, "POST only");
     if (!(request.headers.get("content-type") || "").startsWith("application/json")) return reply(415, "JSON only");
-    const declared = Number(request.headers.get("content-length") || "0");
-    if (declared > MAX_BYTES) return reply(413, "too large");
+    // A length is required, so no body is read past the cap (the runtime holds a body to its declared length).
+    const declared = request.headers.get("content-length");
+    if (declared === null || !/^[0-9]+$/.test(declared)) return reply(411, "length required");
+    if (Number(declared) > MAX_BYTES) return reply(413, "too large");
     if (!env.SALT) return reply(503, "not configured");
 
     const day = new Date().toISOString().slice(0, 10);
@@ -66,11 +68,11 @@ export default {
     ).bind(key, day).first();
     if (row && row.n > PER_DAY) return reply(429, "too many today");
 
-    const text = await request.text();
-    if (text.length > MAX_BYTES) return reply(413, "too large");
+    const body = await request.arrayBuffer();
+    if (body.byteLength > MAX_BYTES) return reply(413, "too large");
     let payload;
     try {
-      payload = JSON.parse(text);
+      payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
     } catch {
       return reply(400, "not JSON");
     }

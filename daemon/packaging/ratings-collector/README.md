@@ -6,4 +6,6 @@ A Cloudflare Worker with a D1 database at `https://ratings.agent-mesh.luisotee.c
 - Per-sender limit: 20 posts a day per key, the key being a SHA-256 of a secret salt (`SALT`, a Worker secret made by the deploy script), the day and the address, so no address is stored and keys of different days can't be linked; old rows go the next day.
 - `GET /health`: `ok`.
 
+**The data is untrusted.** Anyone can post a valid-looking payload, and the only limit is the per-sender one, so a single source can skew a tally. Before a rating changes, weigh the evidence against the signed catalog's own evidence and the maintainers' hosts' `mesh ratings`, look for payloads that repeat or stand far from the rest, and change nothing on shared evidence alone.
+
 Deploy with `scripts/deploy-ratings-collector.sh` (creds and token rights in its header). Read the evidence with `wrangler d1 execute agent-mesh-ratings --remote --command "SELECT day, version, chains_serial, cells FROM evidence ORDER BY id DESC LIMIT 50"`.

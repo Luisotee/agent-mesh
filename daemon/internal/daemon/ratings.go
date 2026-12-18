@@ -334,6 +334,7 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 	}
 
+	closedSeen := map[string]bool{}
 	for _, a := range agents {
 		if !isWorker(a) {
 			continue
@@ -343,10 +344,12 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 			continue
 		}
 		for _, p := range prs {
-			lr, ok := lastRounds[store.PRKey(p.Url)]
-			if p.State != "closed" || !ok {
-				continue // open, merged, or never reviewed in the window: nothing places the close
+			pk := store.PRKey(p.Url)
+			lr, ok := lastRounds[pk]
+			if p.State != "closed" || !ok || closedSeen[pk] {
+				continue // open, merged, never reviewed in the window (nothing places the close), or counted under another owner
 			}
+			closedSeen[pk] = true
 			w.incident(lr.key, &v1.RatingIncident{At: timestamppb.New(lr.at), What: "closed unmerged",
 				RunId: lr.run, Agent: lr.author, Pr: p.Url, Detail: "placed at its last review round"}, 1)
 		}

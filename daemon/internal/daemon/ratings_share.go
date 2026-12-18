@@ -31,14 +31,15 @@ import (
 // install.sh, the setup agent and docs/configuration.md); `ratings.share` false turns it off, as DO_NOT_TRACK does.
 // A missing or failing collector is a log line, never a notice, a retry storm or a block.
 const (
-	ratingsShareWindow = 30 * 24 * time.Hour  // what a share counts: always this, whatever a preview's --since
-	ratingsShareEvery  = 7 * 24 * time.Hour   // one share per host in this time
-	ratingsShareRetry  = 24 * time.Hour       // after a failed send, the next try
-	ratingsShareTick   = time.Hour            // how often the loop looks whether a share is due
-	ratingsShareFirst  = time.Hour            // the loop's first look after the daemon starts
-	ratingsShareMax    = 256 << 10            // the payload's size cap (the collector's own is the same)
-	ratingsShareMeta   = "ratings.share.next" // meta: unix seconds before which no share is sent
-	ratingsShareSchema = 1                    // the payload's format, checked by the collector
+	ratingsShareWindow    = 30 * 24 * time.Hour  // what a share counts: always this, whatever a preview's --since
+	ratingsShareEvery     = 7 * 24 * time.Hour   // one share per host in this time
+	ratingsShareRetry     = 24 * time.Hour       // after a failed send, the next try
+	ratingsShareTick      = time.Hour            // how often the loop looks whether a share is due
+	ratingsShareFirst     = time.Hour            // the loop's first look after the daemon starts
+	ratingsShareFirstWait = 24 * time.Hour       // a host's very first share waits this after the loop first ran
+	ratingsShareMax       = 256 << 10            // the payload's size cap (the collector's own is the same)
+	ratingsShareMeta      = "ratings.share.next" // meta: unix seconds before which no share is sent
+	ratingsShareSchema    = 1                    // the payload's format, checked by the collector
 )
 
 // ratingsShareOn reports `ratings.share` (on by default), off under DO_NOT_TRACK (any value but empty, 0 or false).
@@ -119,7 +120,7 @@ func (d *Daemon) sharePayloadJSON(r store.Reader) ([]byte, int, error) {
 	if shared == nil {
 		shared = []sharedCell{}
 	}
-	body, err := json.MarshalIndent(sharePayload{Schema: ratingsShareSchema, Version: version.String(), Serial: d.appliedSerial(),
+	body, err := json.MarshalIndent(sharePayload{Schema: ratingsShareSchema, Version: version.Version, Serial: d.appliedSerial(),
 		Days: int(ratingsShareWindow / (24 * time.Hour)), Cells: shared}, "", " ")
 	if err != nil {
 		return nil, 0, err
@@ -163,11 +164,27 @@ func (d *Daemon) claimShare(ctx context.Context, now time.Time) (bool, string) {
 	return claimed, why
 }
 
-// retryShareSoon moves the next share to ratingsShareRetry from now after a failed or empty send, so a dead collector
-// or an idle host is tried once a day, not every hour and not a week later.
+// retryShareSoon moves the next share to ratingsShareRetry from now after a failed send, so a dead collector is tried
+// once a day, not every hour and not a week later.
 func (d *Daemon) retryShareSoon(ctx context.Context, now time.Time) {
 	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		return tx.PutMeta(ratingsShareMeta, strconv.FormatInt(now.Add(ratingsShareRetry).Unix(), 10))
+	})
+}
+
+// deferShare sets the next share to until when none is set, or (orPast) when the one set is already due; it never
+// shortens a budget a share has set.
+func (d *Daemon) deferShare(ctx context.Context, now, until time.Time, orPast bool) {
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		v, err := tx.Meta(ratingsShareMeta)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+		case err != nil:
+			return err
+		case !orPast || !shareDue(v, now):
+			return nil
+		}
+		return tx.PutMeta(ratingsShareMeta, strconv.FormatInt(until.Unix(), 10))
 	})
 }
 
@@ -208,7 +225,8 @@ func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 		return "skipped", err.Error()
 	}
 	if n == 0 {
-		d.retryShareSoon(ctx, d.nowTime()) // nothing yet: look again in a day, not every hour
+		now := d.nowTime()
+		d.deferShare(ctx, now, now.Add(ratingsShareRetry), true) // nothing yet: look again in a day, not every hour
 		return "skipped", "no cell of a signed-catalog model has data in the last 30 days; nothing was sent"
 	}
 	now := d.nowTime()
@@ -231,6 +249,9 @@ func (d *Daemon) ratingsShareLoop(ctx context.Context) {
 		return
 	case <-time.After(ratingsShareFirst):
 	}
+	// The first share waits a day after the host first ran this (the setup agent and install.sh tell the user first).
+	now := d.nowTime()
+	d.deferShare(ctx, now, now.Add(ratingsShareFirstWait), false)
 	t := time.NewTicker(ratingsShareTick)
 	defer t.Stop()
 	for {
@@ -271,7 +292,7 @@ func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.Share
 		resp.Reason = "nothing was sent; sharing is off here (`ratings.share` false, or DO_NOT_TRACK)"
 		return connect.NewResponse(resp), nil
 	}
-	next := "none sent yet: the first goes about an hour after the daemon starts"
+	next := "none sent yet: the first goes a day after the daemon first ran with sharing"
 	if v, merr := r.Meta(ratingsShareMeta); merr == nil {
 		if n, perr := strconv.ParseInt(v, 10, 64); perr == nil {
 			next = "the next is due after " + time.Unix(n, 0).Local().Format("2006-01-02 15:04")
