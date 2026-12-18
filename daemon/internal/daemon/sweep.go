@@ -29,6 +29,7 @@ var (
 		"copilot":      true,
 		"codex":        true,
 		"cursor-agent": true,
+		"grok":         true,
 		"opencode":     true,
 		"opencode.exe": true,
 	}

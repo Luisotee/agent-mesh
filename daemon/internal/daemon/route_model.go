@@ -34,6 +34,7 @@ var routeJobs = map[string]bool{"asker": true, "understand": true, "researcher":
 // drift. A caller that names a kind or a model sees that pick, with basis "named"; otherwise the job's own default.
 func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
 	m := req.Msg
+	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
 	job := strings.ToLower(strings.TrimSpace(m.Job))
 	if job == "" {
 		job = "worker"

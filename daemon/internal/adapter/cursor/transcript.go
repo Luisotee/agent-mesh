@@ -15,8 +15,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
-// The chat view reads Cursor's agent transcript for a conversation (one JSON object per line with a `role` and a
-// `message` whose content is text or typed parts). Not verified live.
+// The chat view reads grok's agent transcript for a conversation (one JSON object per line with a `role` and
+// a `message` whose content is text or typed parts; verified live on 2.0.21, where the transcript is
+// Cursor-shaped).
 const capTranscript = transcript.Cap
 
 type chatLine struct {

@@ -123,7 +123,8 @@ type Candidate struct {
 	SpeedBucket            int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
 }
 
-// Rank orders cands for job: the fitting group first (at least the level, else the best available with a
+// Rank orders cands for job: named-only routes are out of a default pick outright (see the filter below),
+// then the fitting group first (at least the level, else the best available with a
 // note, never a refusal; within it, the top rating for a strength job or the good-enough band otherwise),
 // then the remaining candidates as fallbacks, each group stable-sorted by speed (urgent: paid before local and
 // free, then the measured speed class, the unmeasured of a fast family in the middle class), other-family,
@@ -142,18 +143,23 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	}
 	pool := cands
 	if !job.NamedOnly {
+		// Named-only routes are left out of a default pick outright, even when every other candidate is held
+		// or at its reserve and they are all that is left: only a caller who names the model (or --tier top,
+		// job.NamedOnly) may use one, never a default walk onto them.
 		var kept []Candidate
 		for _, c := range pool {
 			if !c.NamedOnly {
 				kept = append(kept, c)
 			}
 		}
-		if len(kept) > 0 {
-			if len(kept) < len(pool) {
-				notes = append(notes, "named-only routes left out (only a caller who names the model, or --tier top, may use them)")
-			}
-			pool = kept
+		if len(kept) < len(pool) {
+			notes = append(notes, "named-only routes left out (only a caller who names the model, or --tier top, may use them)")
 		}
+		if len(kept) == 0 {
+			notes = append(notes, "only named-only routes remain, so no default pick is made")
+			return nil, notes
+		}
+		pool = kept
 	}
 	level := job.Level
 	var fit []Candidate

@@ -5,7 +5,7 @@ package dev.agentmesh.android.derive
  * (`VendorTest`). A CLI is known by its kind; a model by its name, since every CLI can run another vendor's model.
  */
 enum class Vendor(val label: String) {
-    Claude("Anthropic Claude"), Gemini("Google Gemini"), OpenAI("OpenAI"), OpenCode("OpenCode"), Copilot("GitHub Copilot"), Cursor("Cursor"),
+    Claude("Anthropic Claude"), Gemini("Google Gemini"), OpenAI("OpenAI"), OpenCode("OpenCode"), Copilot("GitHub Copilot"), Cursor("Grok Build"),
     DeepSeek("DeepSeek"), Moonshot("Moonshot AI"), Zai("Z.ai"), Qwen("Alibaba Qwen"), MiniMax("MiniMax"), Xiaomi("Xiaomi"),
     Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Local("Local engine"), Other("Unknown vendor"),
 }

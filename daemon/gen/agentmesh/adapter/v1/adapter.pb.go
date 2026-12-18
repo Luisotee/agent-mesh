@@ -221,13 +221,13 @@ type PlanLaunchRequest struct {
 	// on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.
 	PlanMode bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
 	// The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
-	// daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Cursor `--chrome` never
+	// daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Grok Build `--chrome` never
 	// reaches the CLI: the daemon strips it and adds the `browse` MCP server in `added_mcp_servers` instead.
 	ExtraArgs []string `protobuf:"bytes,19,rep,name=extra_args,json=extraArgs,proto3" json:"extra_args,omitempty"`
 	// Extra MCP servers the adapter adds to the launch whatever the MCP policy is (a JSON object from a name to a
 	// Claude-shape server entry: `command`/`args`/`env` or `url`/`headers`). They are never disabled or replaced by
 	// the policy's cut, and they apply under `claude.mcp=inherit` too, where there is no lean file. The daemon uses
-	// it for the user's browser (`--chrome` on agy, OpenCode, Codex and Cursor, or `--mcp browse` on any of them
+	// it for the user's browser (`--chrome` on agy, OpenCode, Codex and Grok Build, or `--mcp browse` on any of them
 	// plus Claude: the `browse` server from `browser.mcp`).
 	AddedMcpServers []byte `protobuf:"bytes,20,opt,name=added_mcp_servers,json=addedMcpServers,proto3" json:"added_mcp_servers,omitempty"`
 	unknownFields   protoimpl.UnknownFields

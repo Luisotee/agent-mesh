@@ -53,6 +53,17 @@ var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 // AgentKinds are the CLI adapters a `kinds` or `slots` value may name (design §22).
 var AgentKinds = []string{"claude", "agy", "copilot", "codex", "cursor", "opencode"}
 
+// CanonicalKind maps a kind as a user typed it to its kind id: "grok" (Grok Build's CLI name) is the
+// "cursor" kind, whose id predates the rename. Every other value is only trimmed and lowered, so an old
+// config's stored "cursor" resolves exactly as it always did.
+func CanonicalKind(kind string) string {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if kind == "grok" {
+		return "cursor"
+	}
+	return kind
+}
+
 // Leaf is one setting's definition. Default is a JSON value: nil, bool, float64, string, []any or map[string]any.
 type Leaf struct {
 	Key     string
@@ -279,9 +290,13 @@ func Check(l Leaf, v any) (any, error) {
 			return bad()
 		}
 	case Kinds:
-		if !list(v, func(x any) bool { return oneOf(x, l.kinds()) }) {
+		if !list(v, func(x any) bool {
+			s, ok := x.(string)
+			return ok && oneOf(CanonicalKind(s), l.kinds())
+		}) {
 			return bad()
 		}
+		return canonicalKinds(v), nil
 	case Slots:
 		slot := func(x any) bool {
 			return list(x, func(k any) bool { return slotEntry(k, l.kinds()) }) && len(x.([]any)) > 0
@@ -289,6 +304,7 @@ func Check(l Leaf, v any) (any, error) {
 		if !list(v, slot) {
 			return bad()
 		}
+		return canonicalSlots(v), nil
 	case MBOrAuto:
 		if s, ok := v.(string); !ok || s != "auto" {
 			if !whole(v, math.MaxInt32) {
@@ -497,7 +513,7 @@ var (
 var sizes = []string{"trivial", "small", "large"}
 
 // tierKindNames are the CLIs' names as a label spells them.
-var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode"}
+var tierKindNames = map[string]string{"claude": "Claude", "agy": "Agy", "copilot": "Copilot", "codex": "Codex", "cursor": "Grok Build", "opencode": "OpenCode"}
 
 // DefaultLeaves is the host's table. An app's own rows (`app.*`) are appended here.
 func DefaultLeaves() []Leaf {
@@ -1235,10 +1251,60 @@ func slotEntry(v any, kinds []string) bool {
 		return false
 	}
 	kind, model, named := strings.Cut(s, ":")
+	kind = CanonicalKind(kind)
 	if !named {
 		return slices.Contains(kinds, kind)
 	}
 	return slices.Contains(kinds, kind) && strings.TrimSpace(model) == model && model != ""
+}
+
+// canonicalKinds rewrites a validated Kinds value with each kind's canonical id (Check's returned form).
+func canonicalKinds(v any) any {
+	xs, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	out := make([]any, len(xs))
+	for i, x := range xs {
+		if s, ok := x.(string); ok {
+			out[i] = CanonicalKind(s)
+		} else {
+			out[i] = x
+		}
+	}
+	return out
+}
+
+// canonicalSlots rewrites a validated Slots value the same way, in each entry's kind part.
+func canonicalSlots(v any) any {
+	slots, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	out := make([]any, len(slots))
+	for i, x := range slots {
+		xs, ok := x.([]any)
+		if !ok {
+			out[i] = x
+			continue
+		}
+		row := make([]any, len(xs))
+		for j, e := range xs {
+			s, ok := e.(string)
+			if !ok {
+				row[j] = e
+				continue
+			}
+			kind, model, named := strings.Cut(s, ":")
+			if named {
+				row[j] = CanonicalKind(kind) + ":" + model
+			} else {
+				row[j] = CanonicalKind(s)
+			}
+		}
+		out[i] = row
+	}
+	return out
 }
 
 // ParseReviewsOnlyModel reads one entry of `quota_reviews_only.models`: `kind:model=percent`. The model is lowered

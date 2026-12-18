@@ -1369,7 +1369,8 @@ service MeshService {
     };
   }
 
-  // Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex, Cursor). A device only.
+  // Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
+  // but a hold can still be set by hand). A device only.
   rpc SetModelHold(SetModelHoldRequest) returns (SetModelHoldResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
@@ -4482,7 +4483,7 @@ message AddAccountRequest {
   // Whether the user marked it paid.
   bool paid = 4;
   // How it binds: "home" (a login in its own home dir) or "key" (an API key kept on this host). The daemon refuses
-  // a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode and Cursor).
+  // a method its CLI cannot use. Empty picks the CLI's usual one ("home", or "key" for OpenCode).
   string method = 5;
   // OpenCode only: the provider the key is for (`opencode-go`, `opencode`).
   string provider = 6;
@@ -4637,7 +4638,8 @@ message ClearModelHoldResponse {
   repeated ModelHold holds = 2;
 }
 
-// SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor).
+// SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool
+// is read, but a hold can still be set by hand).
 message SetModelHoldRequest {
   RequestMeta meta = 1;
   // The agent kind.

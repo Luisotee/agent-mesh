@@ -83,13 +83,13 @@ message PlanLaunchRequest {
   reserved 18;
   reserved "compact_at";
   // The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
-  // daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Cursor `--chrome` never
+  // daemon has already refused the flags the adapter owns. For agy, OpenCode, Codex and Grok Build `--chrome` never
   // reaches the CLI: the daemon strips it and adds the `browse` MCP server in `added_mcp_servers` instead.
   repeated string extra_args = 19;
   // Extra MCP servers the adapter adds to the launch whatever the MCP policy is (a JSON object from a name to a
   // Claude-shape server entry: `command`/`args`/`env` or `url`/`headers`). They are never disabled or replaced by
   // the policy's cut, and they apply under `claude.mcp=inherit` too, where there is no lean file. The daemon uses
-  // it for the user's browser (`--chrome` on agy, OpenCode, Codex and Cursor, or `--mcp browse` on any of them
+  // it for the user's browser (`--chrome` on agy, OpenCode, Codex and Grok Build, or `--mcp browse` on any of them
   // plus Claude: the `browse` server from `browser.mcp`).
   bytes added_mcp_servers = 20;
 }

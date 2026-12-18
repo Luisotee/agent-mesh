@@ -258,6 +258,7 @@ func SecretGlobsOf(dir string) []string {
 			filepath.Join(p.Accounts(), "agy", "*", "home", ".gemini", "antigravity-cli", "antigravity-oauth-token*"),
 			filepath.Join(p.Accounts(), "copilot", "*", "config.json"),
 			filepath.Join(p.Accounts(), "codex", "*", "auth.json"),
+			filepath.Join(p.Accounts(), "cursor", "*", "auth.json"), // grok's login in an account's GROK_HOME
 		)
 	}
 	add(statedir.Paths{Dir: dir})

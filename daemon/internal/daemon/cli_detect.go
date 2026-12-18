@@ -6,14 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
 // cliState is one known CLI's detected state on this host: whether its binary is found, and its login where a
-// cheap file or environment signal proves it. Detection never runs a CLI: a probe can open a login (agy does).
+// cheap file or environment signal proves it. Detection never runs a CLI (a probe can open a login, agy does):
+// a legacy grok name is accepted only when it resolves to the same file as a grok install (cliBinary).
 type cliState struct {
 	kind      string
 	installed bool
@@ -121,10 +125,16 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
 	case "cursor":
-		// Cursor's documented API-key login: a key in the daemon's environment proves this host can run it.
-		// Without one, its interactive login writes no cheap file we can prove here, so stay unknown
-		// rather than guess a user is logged out (docs: CURSOR_API_KEY, unverified live).
-		if d.usageEnv("CURSOR_API_KEY") != "" {
+		// Grok Build: the credential file its own login writes (~/.grok/auth.json, verified live on 2.0.21)
+		// proves this host can run it. An XAI_API_KEY does not: checked live, a bogus key is ignored behind
+		// a browser login and the key alone does not authenticate grok's built-in models, so it proves
+		// nothing here. Without the file, stay unknown rather than guess a user is logged out (a deployment
+		// or gateway login writes neither).
+		env := d.cliBaseEnv()
+		if h := d.usageEnv("GROK_HOME"); h != "" {
+			env["GROK_HOME"] = h // its own state folder, as the agent's environment gives it (cfg.Env wins)
+		}
+		if _, err := os.Stat(filepath.Join(cursor.GrokHome(env), "auth.json")); err == nil {
 			return v1.CliLogin_CLI_LOGIN_IN
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
@@ -244,3 +254,97 @@ func (d *Daemon) cliSkipReason(kind string) string {
 
 // cliLoggedOutReason is cliSkipReason's word for an installed CLI with no login: a local model skips it (no key).
 const cliLoggedOutReason = "installed but not logged in"
+
+// pruneGrokTrust drops the given folders' entries from grok's folder-trust stores: the user's own
+// (~/.grok/trusted_folders.toml) and each added grok account's shadow GROK_HOME copy (a regular file there —
+// grok's own rewrite may have replaced the seed's link to the user's store; a still-linked copy is pruned
+// through the user's store it points at). Every mesh launch passes --trust, which records the worktree there
+// for the user's own interactive grok to inherit: a reused path would stay trusted, and the file grew without
+// bound. Only the paths named are dropped — callers pass the worktree, never its repo, whose entry may be the
+// user's own interactive trust. Called when a worktree is removed and when an agent retires (a fenced launch
+// has ended), so a PR head or peer clone does not stay trusted in the user's grok between launches. The
+// read-modify-write runs under a sidecar lock and an atomic rewrite; grok's own writes are not locked by it
+// (its locking is not documented), so this only serialises the daemon's own prunes against each other.
+func (d *Daemon) pruneGrokTrust(paths ...string) {
+	// Only daemon-owned worktree folders are pruned: a peer living in the user's own folder (an in-clone
+	// peer) keeps whatever trust the user granted there interactively — the daemon's --trust entries are the
+	// ones under its own worktree root (agent worktrees and peer checkouts alike).
+	root := filepath.Clean(d.worktrees())
+	drop := map[string]bool{}
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		clean := filepath.Clean(p)
+		if clean == root || strings.HasPrefix(clean, root+string(filepath.Separator)) {
+			drop[clean] = true
+		}
+	}
+	if len(drop) == 0 {
+		return
+	}
+	files := []string{filepath.Join(cursor.GrokHome(d.cliBaseEnv()), "trusted_folders.toml")}
+	if matches, _ := filepath.Glob(filepath.Join(d.paths.Accounts(), "cursor", "*", "trusted_folders.toml")); len(matches) > 0 {
+		for _, m := range matches {
+			if fi, err := os.Lstat(m); err == nil && fi.Mode()&os.ModeSymlink == 0 {
+				files = append(files, m)
+			}
+		}
+	}
+	for _, file := range files {
+		pruneGrokTrustFile(file, drop)
+	}
+}
+
+// pruneGrokTrustFile drops the named folders' sections from one trust store under its sidecar lock.
+func pruneGrokTrustFile(file string, drop map[string]bool) {
+	lock, err := os.OpenFile(file+".agent-mesh.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return
+	}
+	defer lock.Close() // closing the file releases the lock
+	if err := fsutil.LockFile(lock, true); err != nil {
+		return
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return
+	}
+	var keep []string
+	dropping := false
+	changed := false
+	for _, line := range strings.SplitAfter(string(b), "\n") {
+		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "[") {
+			dropping = false
+			if path, ok := grokTrustSectionPath(trimmed); ok && drop[path] {
+				dropping, changed = true, true
+			}
+		}
+		if !dropping {
+			keep = append(keep, line)
+		}
+	}
+	if !changed {
+		return
+	}
+	_ = fsutil.WriteAtomic(file, []byte(strings.Join(keep, "")), 0o600)
+}
+
+// grokTrustSectionPath reads the folder path out of a `[folders."<path>"]` header line.
+func grokTrustSectionPath(line string) (string, bool) {
+	const prefix = `[folders."`
+	if !strings.HasPrefix(line, prefix) {
+		return "", false
+	}
+	rest := line[len(prefix):]
+	end := strings.Index(rest, `"]`)
+	if end < 0 {
+		return "", false
+	}
+	quoted := `"` + rest[:end] + `"`
+	path, err := strconv.Unquote(quoted)
+	if err != nil {
+		return "", false
+	}
+	return filepath.Clean(path), true
+}

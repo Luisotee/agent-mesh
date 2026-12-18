@@ -184,7 +184,7 @@ func (d *Daemon) setupNoCLI() error {
 			strings.Join(loggedOut, ", ")))
 	}
 	return connect.NewError(connect.CodeFailedPrecondition, errors.New(
-		"no agent CLI is installed (claude, agy, opencode, copilot, codex or cursor-agent): install and log in to one, then start the setup again"))
+		"no agent CLI is installed (claude, agy, opencode, copilot, codex or grok): install and log in to one, then start the setup again"))
 }
 
 // setupRun finds the open setup run or makes it.

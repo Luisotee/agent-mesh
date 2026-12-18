@@ -1137,7 +1137,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	})
 	if err != nil || out.ResumeError != "" {
 		if prep != nil && prepTarget != nil {
-			prep.rollback(ctx, prepTarget.Repo, prepTarget.Worktree)
+			prep.rollback(d, ctx, prepTarget.Repo, prepTarget.Worktree)
 		}
 	}
 	if prepLock != nil {

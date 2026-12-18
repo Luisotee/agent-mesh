@@ -71,7 +71,7 @@ type preparedWorktree struct {
 	leftPR          string
 }
 
-func (p *preparedWorktree) rollback(ctx context.Context, repo, worktree string) {
+func (p *preparedWorktree) rollback(d *Daemon, ctx context.Context, repo, worktree string) {
 	if p == nil {
 		return
 	}
@@ -82,6 +82,7 @@ func (p *preparedWorktree) rollback(ctx context.Context, repo, worktree string) 
 	if p.recreated && worktree != "" {
 		_, _ = git(ctx, repo, "worktree", "remove", "--force", worktree)
 		_ = os.RemoveAll(worktree)
+		d.pruneGrokTrust(worktree)
 		if p.createdBranch != "" {
 			_, _ = git(ctx, repo, "branch", "-D", p.createdBranch)
 		}

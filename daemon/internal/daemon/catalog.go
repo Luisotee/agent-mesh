@@ -140,6 +140,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			if rt.NamedOnly {
 				cur.NamedOnly = true
 			}
+			if rt.PayPerUse {
+				cur.PayPerUse = true
+			}
 			if rt.Note != "" {
 				cur.Note = rt.Note
 			}
@@ -311,6 +314,17 @@ func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model stri
 	return routing.Normal
 }
 
+// anyAccountPrepaid reports whether any account a pick of this model would try (accountTryOrder) has prepaid
+// pay-as-you-go credit configured in its cached grok reading.
+func (d *Daemon) anyAccountPrepaid(r store.Reader, kind, model string) bool {
+	for _, acct := range d.accountTryOrder(r, kind, model, "") {
+		if d.grokPrepaidOK(acct) {
+			return true
+		}
+	}
+	return false
+}
+
 // catalogReserveCheck is reserveCheck for the catalog preview over every account the pick would try: nil when any
 // one of them passes, else the first account's reason, noting when it holds every account of the CLI.
 func (d *Daemon) catalogReserveCheck(r store.Reader, kind, model, effort string) error {
@@ -466,6 +480,14 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			}
 			if !d.goAllowed(r, id) {
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
+				continue
+			}
+			if rt.PayPerUse && !d.anyAccountPrepaid(r, cli, id) {
+				// A pay-per-use route (Grok Build's third-party models bill at list price from prepaid
+				// credit): no default or top-tier pick may land on it unless an account the pick would
+				// try has that credit configured (per-account cached grok readings). A caller who names
+				// the model does not come through candidates and is unaffected.
+				note(fmt.Sprintf("%s skipped: a pay-per-use model and no prepaid credit is configured for it", name))
 				continue
 			}
 			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.

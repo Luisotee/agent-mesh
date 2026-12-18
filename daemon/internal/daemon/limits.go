@@ -30,6 +30,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -475,7 +476,7 @@ func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.Cle
 		return nil, err
 	}
 	m := req.Msg
-	kind := strings.ToLower(strings.TrimSpace(m.Kind))
+	kind := settings.CanonicalKind(m.Kind)
 	if kind == "" {
 		return nil, invalid("kind is required")
 	}

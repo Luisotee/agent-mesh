@@ -32,6 +32,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -52,7 +53,7 @@ var accountKinds = []string{claude.Kind, agy.Kind, opencode.Kind, copilot.Kind, 
 
 // accountKind is a CLI's kind when it is one accounts exist for, "" otherwise.
 func accountKind(kind string) string {
-	kind = strings.ToLower(strings.TrimSpace(kind))
+	kind = settings.CanonicalKind(kind) // "grok" names the cursor kind's accounts
 	for _, k := range accountKinds {
 		if k == kind {
 			return k
@@ -62,7 +63,7 @@ func accountKind(kind string) string {
 }
 
 // accountBound says whether this build binds an added account of the kind at launch. Every CLI accounts exist for is
-// bound: Claude, Codex, Copilot and agy by a shadow home (or, for Claude, its config dir), OpenCode and Cursor by a
+// bound: Claude, Codex, Copilot, agy and Grok Build by a shadow home (or, for Claude, its config dir), OpenCode by a
 // key.
 func accountBound(kind string) bool {
 	return accountKind(kind) != ""
@@ -72,10 +73,12 @@ func accountBound(kind string) bool {
 func accountMethod(kind, asked string) (string, error) {
 	asked = strings.ToLower(strings.TrimSpace(asked))
 	usual := accountHomeMethod
-	switch kind {
-	case opencode.Kind, cursor.Kind:
+	if kind == opencode.Kind {
 		usual = accountKeyMethod
 	}
+	// Grok Build accounts are home accounts, not key accounts: checked live on grok 2.0.21, a host browser login
+	// outranks XAI_API_KEY and XAI_API_KEY alone does not authenticate its built-in models, so a key could never
+	// bind the account it names.
 	if asked == "" {
 		return usual, nil
 	}
@@ -160,6 +163,8 @@ func (d *Daemon) accountLoginFiles(kind, id string) []string {
 		return []string{filepath.Join(dir, "config.json")}
 	case codex.Kind:
 		return []string{filepath.Join(dir, "auth.json")}
+	case cursor.Kind:
+		return []string{filepath.Join(dir, "auth.json")} // grok's credential file in its GROK_HOME
 	}
 	return nil
 }
@@ -743,6 +748,8 @@ func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, err
 		return []string{bin, "login"}, env, nil
 	case codex.Kind:
 		return []string{bin, "login"}, env, nil
+	case cursor.Kind:
+		return []string{bin, "login"}, env, nil
 	}
 	return nil, nil, failedPrecondition("%s accounts are bound by a key: `mesh account key`", kind)
 }
@@ -970,7 +977,9 @@ func (d *Daemon) accountEnvFor(kind, id string) map[string]string {
 		return map[string]string{"COPILOT_HOME": dir, "AGENT_MESH_ACCOUNT": id}
 	case agy.Kind:
 		return map[string]string{"HOME": dir, "AGENT_MESH_ACCOUNT": id}
-	case opencode.Kind, cursor.Kind:
+	case cursor.Kind:
+		return map[string]string{"GROK_HOME": dir, "AGENT_MESH_ACCOUNT": id}
+	case opencode.Kind:
 		return map[string]string{"AGENT_MESH_ACCOUNT": id}
 	}
 	return nil
@@ -978,18 +987,15 @@ func (d *Daemon) accountEnvFor(kind, id string) map[string]string {
 
 // accountKeyEnv is a key account's binding for the launch alone. OpenCode gets its key file's path: its adapter puts
 // that path in the launch's provider config as the config's `{file:…}` reference, so the key itself is never in the
-// child's environment (nor in the agent's shell). Cursor takes the key in its own variable.
+// child's environment (nor in the agent's shell). Grok Build has no key binding (see accountMethod), so no kind
+// else reaches here.
 func (d *Daemon) accountKeyEnv(kind, id string) map[string]string {
-	key, err := d.readAccountKey(kind, id)
-	if err != nil {
+	if _, err := d.readAccountKey(kind, id); err != nil {
 		return nil
 	}
 	switch kind {
 	case opencode.Kind:
 		return map[string]string{"AGENT_MESH_OPENCODE_KEY_FILE": d.accountKeyPath(kind, id)}
-	case cursor.Kind:
-		return map[string]string{"CURSOR_API_KEY": key, "CURSOR_AUTH_TOKEN": "",
-			"AGENT_CLI_CREDENTIAL_STORE": "memory"}
 	}
 	return nil
 }
@@ -1001,7 +1007,7 @@ var accountCredentialEnv = map[string][]string{
 	codex.Kind:    {"OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"},
 	copilot.Kind:  {"COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"},
 	opencode.Kind: {"OPENCODE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"},
-	cursor.Kind:   {"CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"},
+	cursor.Kind:   {"XAI_API_KEY", "GROK_CODE_XAI_API_KEY", "CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"},
 }
 
 // applyAccountEnv is accountEnv's best-effort half, for every read path that builds an agent's environment (its
@@ -1043,6 +1049,11 @@ func (d *Daemon) accountEnv(ctx context.Context, a *v1.Agent, env map[string]str
 	// quietly run on the user's own login.
 	if a.Kind == opencode.Kind && acct.Method == accountKeyMethod && acct.Provider != planOpenCodeGo {
 		return failedPrecondition("OpenCode account %s is set to provider %q, which this build does not bind (opencode-go keys only): it would run on the user's own login", acct.ID, acct.Provider)
+	}
+	if a.Kind == cursor.Kind && acct.Method == accountKeyMethod {
+		// An old Grok Build key account (before grok accounts became home accounts): a key cannot bind grok
+		// (a host login outranks XAI_API_KEY, checked live), so refuse instead of running on the user's login.
+		return failedPrecondition("Grok Build account %s is a key account, which grok cannot bind (its login outranks XAI_API_KEY): remove it and re-add it, then `mesh account login %s`", acct.ID, a.Account)
 	}
 	if acct.Method == accountKeyMethod {
 		keyVars := d.accountKeyEnv(a.Kind, a.Account)
@@ -1097,6 +1108,8 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 		return shadowDir(codex.Home(base), dir, "auth.json")
 	case copilot.Kind:
 		return shadowDir(copilot.Home(base), dir, "config.json")
+	case cursor.Kind:
+		return shadowDir(cursor.GrokHome(base), dir, "auth.json")
 	case agy.Kind:
 		// agy has no home variable: everything lives under $HOME/.gemini/antigravity-cli, so the shadow is the whole
 		// home, and each level links everything but the login files of the level below.
@@ -1127,7 +1140,7 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 		}
 		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"), own, adapter.AgyLoginFiles...)
 	}
-	return nil // OpenCode and Cursor are bound by a key, with no home of their own
+	return nil // OpenCode is bound by a key, with no home of its own
 }
 
 // shadowDir shares a real dir into a shadow one: every entry of real is linked in dir, except the names in keep,

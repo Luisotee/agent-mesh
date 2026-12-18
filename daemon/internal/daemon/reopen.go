@@ -2045,7 +2045,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return nil
 		})
 		if werr != nil {
-			prep.rollback(ctx, a0.Repo, a0.Worktree)
+			prep.rollback(d, ctx, a0.Repo, a0.Worktree)
 		}
 		return werr
 	}()

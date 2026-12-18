@@ -1318,6 +1318,7 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
+	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
 	role := m.Role
 	if role == v1.AgentRole_AGENT_ROLE_UNSPECIFIED {
 		role = v1.AgentRole_AGENT_ROLE_WORKER

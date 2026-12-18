@@ -7,7 +7,8 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor).
+ * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool
+ * is read, but a hold can still be set by hand).
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.SetModelHoldRequest}
@@ -492,7 +493,8 @@ public  final class SetModelHoldRequest extends
 
   /**
    * <pre>
-   * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex, Cursor).
+   * SetModelHoldRequest sets a hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool
+   * is read, but a hold can still be set by hand).
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.SetModelHoldRequest}

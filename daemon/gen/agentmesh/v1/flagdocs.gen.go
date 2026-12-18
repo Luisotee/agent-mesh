@@ -21,7 +21,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Actor.name":                               "A readable name: the agent's name, or the device's.",
 	"agentmesh.v1.Actor.run_id":                             "The run an agent belongs to; empty for a device.",
 	"agentmesh.v1.AddAccountRequest.cli":                    "The CLI: \"claude\", \"agy\", \"opencode\", \"copilot\", \"codex\" or \"cursor\".",
-	"agentmesh.v1.AddAccountRequest.method":                 "How it binds: \"home\" (a login in its own home dir) or \"key\" (an API key kept on this host). The daemon refuses a method its CLI cannot use. Empty picks the CLI's usual one (\"home\", or \"key\" for OpenCode and Cursor).",
+	"agentmesh.v1.AddAccountRequest.method":                 "How it binds: \"home\" (a login in its own home dir) or \"key\" (an API key kept on this host). The daemon refuses a method its CLI cannot use. Empty picks the CLI's usual one (\"home\", or \"key\" for OpenCode).",
 	"agentmesh.v1.AddAccountRequest.name":                   "The name the user gave it (used to make its id).",
 	"agentmesh.v1.AddAccountRequest.paid":                   "Whether the user marked it paid.",
 	"agentmesh.v1.AddAccountRequest.provider":               "OpenCode only: the provider the key is for (`opencode-go`, `opencode`).",
