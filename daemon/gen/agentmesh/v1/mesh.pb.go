@@ -17062,7 +17062,10 @@ type ModelDefault struct {
 	Model  string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	Effort string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
 	// Where it comes from, in words: "lead chain", "mid tier", "the CLI's own default", "last seen".
-	Source        string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	// The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+	// the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+	Tier          string `protobuf:"bytes,4,opt,name=tier,proto3" json:"tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17114,6 +17117,13 @@ func (x *ModelDefault) GetEffort() string {
 func (x *ModelDefault) GetSource() string {
 	if x != nil {
 		return x.Source
+	}
+	return ""
+}
+
+func (x *ModelDefault) GetTier() string {
+	if x != nil {
+		return x.Tier
 	}
 	return ""
 }
@@ -18577,11 +18587,12 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1c\n" +
 	"\x04repo\x18\x04 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x14\n" +
-	"\x05check\x18\x05 \x01(\bR\x05check\"T\n" +
+	"\x05check\x18\x05 \x01(\bR\x05check\"h\n" +
 	"\fModelDefault\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x02 \x01(\tR\x06effort\x12\x16\n" +
-	"\x06source\x18\x03 \x01(\tR\x06source\"\x90\x01\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12\x12\n" +
+	"\x04tier\x18\x04 \x01(\tR\x04tier\"\x90\x01\n" +
 	"\vModelChoice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04pool\x18\x02 \x01(\tR\x04pool\x12\x18\n" +

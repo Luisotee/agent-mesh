@@ -21,7 +21,7 @@ import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layou
 import { agentProject } from './sidebar'
 import { repoName, leadOf, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
-import { closeShell as callCloseShell, listShells, openShell, promptAgent, setLanguage, setSetting, spawnAgent, startRun, stopRun } from './actions'
+import { closeShell as callCloseShell, listModelChoices, listShells, openShell, promptAgent, setLanguage, setSetting, spawnAgent, startRun, stopRun } from './actions'
 import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
 import { groupsOf } from './sidebar'
 import { refusal } from './models'
@@ -719,6 +719,8 @@ export function createAppModel(api: DesktopApi): AppModel {
         const role = plain ? AgentRole.ROOT : d.role === 'lead' ? AgentRole.ROOT : AgentRole.WORKER
         // A paired host resolves a bare name in its own `repos.dir`; our absolute path is this host's.
         const remote = d.role === 'worker' ? send.host : undefined
+        // A worker with no model named starts on the tier the host's automatic pick uses there (it has no default model).
+        const tier = d.role === 'worker' && !send.model ? ((await listModelChoices(h.client, { role: 'worker', repo: d.repo || undefined })).clis.find((c) => c.kind === kind)?.default?.tier ?? '') : ''
         const res = await spawnAgent(h.client, {
           runId,
           repo: remote && d.repo ? repoName(d.repo) : d.repo,
@@ -726,7 +728,7 @@ export function createAppModel(api: DesktopApi): AppModel {
           slug: plain ? kind : d.role === 'lead' ? 'lead' : slugOf(text, 'worker'),
           role,
           kind,
-          tier: '',
+          tier,
           model: send.model ?? '',
           effort: send.effort ?? '',
           account: send.account ?? '',

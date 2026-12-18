@@ -61,4 +61,26 @@ public interface ModelDefaultOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSourceBytes();
+
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @return The tier.
+   */
+  java.lang.String getTier();
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @return The bytes for tier.
+   */
+  com.google.protobuf.ByteString
+      getTierBytes();
 }

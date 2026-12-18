@@ -19,7 +19,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -99,7 +99,7 @@ export const ringAgent = (c: MeshClient, agent: string) => c.ringAgent({ meta: m
  * Approves an agent's plan: it goes on at its execution tier, in its own conversation, or, with `kind` (another CLI), the host
  * hands the work to an executor on that CLI.
  */
-export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { tier?: string; model?: string; keepModel?: boolean } = {}) => c.approveAgent({ meta: meta(), agent, kind, ...pick })
+export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { tier?: string; model?: string; effort?: string; keepModel?: boolean } = {}) => c.approveAgent({ meta: meta(), agent, kind, ...pick })
 
 /**
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). Another
@@ -107,11 +107,17 @@ export const approveAgent = (c: MeshClient, agent: string, kind = '', pick: { ti
  * lead of the same run. The response names that successor as `executor`. The host refuses what it can't do and says why
  * (already on it, an unavailable CLI, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; kind?: string; /** An `Account.id` or name, or `default`: the account it reopens on. */ account?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', kind: to.kind ?? '', account: to.account ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; kind?: string; /** An `Account.id` or name, or `default`: the account it reopens on. */ account?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[]; /** Move a mid-turn worker to another CLI now: its turn stops and its tracked changes are committed as WIP. */ now?: boolean }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', kind: to.kind ?? '', account: to.account ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined, now: to.now ?? false })
 
-/** The model families each CLI lists (the host reuses a check up to a day old). */
-export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })
+/** Whose choices to list: a live agent's, or a new one's by its role (`lead`, `worker`, `agent`) and repo. */
+export type ChoicesFor = { agent?: string; role?: 'lead' | 'worker' | 'agent'; repo?: string }
+
+/**
+ * What the model changer offers (`mesh model-choices`): every CLI's models with their pools, efforts and why one can't be
+ * picked, what a pick naming no model runs on, and the CLI moves the agent may make.
+ */
+export const listModelChoices = (c: MeshClient, which: ChoicesFor) => c.listModelChoices({ agent: which.agent ?? '', role: which.role ?? '', repo: which.repo ?? '', kind: '', check: false })
 
 /** Moves an agent to the next model of its chain (its model hit a quota), in its own conversation. */
 export const switchToNextModel = (c: MeshClient, agent: string) => c.switchAgent({ meta: meta(), agent, next: true })

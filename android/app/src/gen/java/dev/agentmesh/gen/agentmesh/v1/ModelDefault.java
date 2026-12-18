@@ -22,6 +22,7 @@ public  final class ModelDefault extends
     model_ = "";
     effort_ = "";
     source_ = "";
+    tier_ = "";
   }
   public static final int MODEL_FIELD_NUMBER = 1;
   private java.lang.String model_;
@@ -201,6 +202,78 @@ public  final class ModelDefault extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     source_ = value.toStringUtf8();
+
+  }
+
+  public static final int TIER_FIELD_NUMBER = 4;
+  private java.lang.String tier_;
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @return The tier.
+   */
+  @java.lang.Override
+  public java.lang.String getTier() {
+    return tier_;
+  }
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @return The bytes for tier.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTierBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tier_);
+  }
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @param value The tier to set.
+   */
+  private void setTier(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tier_ = value;
+  }
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   */
+  private void clearTier() {
+
+    tier_ = getDefaultInstance().getTier();
+  }
+  /**
+   * <pre>
+   * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+   * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+   * </pre>
+   *
+   * <code>string tier = 4 [json_name = "tier"];</code>
+   * @param value The bytes for tier to set.
+   */
+  private void setTierBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tier_ = value.toStringUtf8();
 
   }
 
@@ -492,6 +565,80 @@ public  final class ModelDefault extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+     * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+     * </pre>
+     *
+     * <code>string tier = 4 [json_name = "tier"];</code>
+     * @return The tier.
+     */
+    @java.lang.Override
+    public java.lang.String getTier() {
+      return instance.getTier();
+    }
+    /**
+     * <pre>
+     * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+     * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+     * </pre>
+     *
+     * <code>string tier = 4 [json_name = "tier"];</code>
+     * @return The bytes for tier.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTierBytes() {
+      return instance.getTierBytes();
+    }
+    /**
+     * <pre>
+     * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+     * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+     * </pre>
+     *
+     * <code>string tier = 4 [json_name = "tier"];</code>
+     * @param value The tier to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTier(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTier(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+     * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+     * </pre>
+     *
+     * <code>string tier = 4 [json_name = "tier"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTier() {
+      copyOnWrite();
+      instance.clearTier();
+      return this;
+    }
+    /**
+     * <pre>
+     * The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+     * the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+     * </pre>
+     *
+     * <code>string tier = 4 [json_name = "tier"];</code>
+     * @param value The bytes for tier to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTierBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTierBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ModelDefault)
   }
   @java.lang.Override
@@ -511,10 +658,11 @@ public  final class ModelDefault extends
             "model_",
             "effort_",
             "source_",
+            "tier_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

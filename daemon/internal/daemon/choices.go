@@ -268,24 +268,26 @@ func (d *Daemon) choiceDefault(ctx context.Context, r store.Reader, a *v1.Agent,
 			source = "its tier (" + tier + ")"
 		}
 	}
-	model, effort := d.routeDefault(ctx, r, kind, tier, runID, repo)
+	model, effort, tier := d.routeDefault(ctx, r, kind, tier, runID, repo)
+	out := &v1.ModelDefault{Model: model, Effort: effort, Source: source}
 	if model == "" {
-		return ownOr(effort)
+		out = ownOr(effort)
 	}
-	return &v1.ModelDefault{Model: model, Effort: effort, Source: source}
+	out.Tier = tier
+	return out
 }
 
 // routeDefault is a worker's pick on `kind` at `tier` ("" the mode's), as `mesh route` resolves it for the run's or
 // the repo's mode and pace; empty when nothing on the CLI fits.
-func (d *Daemon) routeDefault(ctx context.Context, r store.Reader, kind, tier, runID, repo string) (string, string) {
+func (d *Daemon) routeDefault(ctx context.Context, r store.Reader, kind, tier, runID, repo string) (model, effort, at string) {
 	mode, _ := d.modeFor(r, runID, repo)
 	pace, _ := d.paceFor(r, runID, repo)
 	ln := lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
 	p, err := d.routePick(ctx, r, &v1.RouteModelRequest{Job: "worker", Kind: kind, Tier: tier, Repo: repo}, "worker", runID, repo, ln)
 	if err != nil || p.Kind != kind {
-		return "", ""
+		return "", "", ""
 	}
-	return p.Model, p.Effort
+	return p.Model, p.Effort, p.Tier
 }
 
 // choiceMove is how the agent would move to `kind`, by the rules SwitchAgent applies (switchTargetKind,

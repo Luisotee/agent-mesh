@@ -639,6 +639,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ModelChoice.why_not":                      "Why it can't be picked now (an OpenCode Go model not allowed, free models off for the repo, avoided, at its reserve); empty when it can.",
 	"agentmesh.v1.ModelDefault.model":                       "Empty when not known (the CLI chooses and has not said).",
 	"agentmesh.v1.ModelDefault.source":                      "Where it comes from, in words: \"lead chain\", \"mid tier\", \"the CLI's own default\", \"last seen\".",
+	"agentmesh.v1.ModelDefault.tier":                        "The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.",
 	"agentmesh.v1.ModelHold.about":                          "The line `mesh usage` shows for it.",
 	"agentmesh.v1.ModelHold.account":                        "The account of the kind the hold is on: an `Account.id`, or \"\" for the implicit `default` account.",
 	"agentmesh.v1.ModelHold.kind":                           "The agent kind that reported it: \"claude\", \"agy\", \"opencode\", \"copilot\", \"codex\" or \"cursor\".",

@@ -5124,6 +5124,9 @@ message ModelDefault {
   string effort = 2;
   // Where it comes from, in words: "lead chain", "mid tier", "the CLI's own default", "last seen".
   string source = 3;
+  // The tier an automatic pick sends for a worker (`SpawnAgentRequest.tier`, `ApproveAgentRequest.tier`), which keeps
+  // the tier's quota fallbacks; empty for a lead or a plain agent, which take the model and effort.
+  string tier = 4;
 }
 
 message ModelChoice {
