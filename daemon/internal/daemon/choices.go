@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -102,6 +103,9 @@ func (d *Daemon) ListModelChoices(ctx context.Context, req *connect.Request[v1.L
 	}
 	return connect.NewResponse(out), nil
 }
+
+// agyFamilyRE is an agy id with no effort (`gemini-3.8-flash`, `gemini-helium`): its family.
+var agyFamilyRE = regexp.MustCompile(`^gemini-(?:[\d.]+-)?([a-z]+)$`)
 
 // choiceListing is what a CLI lists itself, as a picker offers it (agy by family), and the model it marks as its
 // default.
@@ -373,6 +377,15 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 		if id == "" || kind == opencode.Kind && id == opencode.FreeFamily {
 			return
 		}
+		// agy runs a family: a full id (a catalog route `gemini-3.8-flash`, an agent's `gemini-4-neon-high`) is the
+		// family it lists, offered once.
+		if kind == agy.Kind {
+			if m := agyFamilyRE.FindStringSubmatch(id); m != nil {
+				id = m[1]
+			} else if fam, ok := agy.ModelFamily(id); ok {
+				id = fam
+			}
+		}
 		if s, ok := ids[id]; ok {
 			s.listed = s.listed || listed
 			if s.catKey == "" {
@@ -411,11 +424,7 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 		add(id, "", false)
 	}
 	if a != nil && a.Kind == kind {
-		cur := a.Model
-		if fam, ok := agy.ModelFamily(cur); ok && kind == agy.Kind {
-			cur = fam
-		}
-		add(cur, "", false)
+		add(a.Model, "", false)
 	}
 	// The catalog's key for a listed id, so its pool is found (agy lists families, which are the catalog's keys).
 	for id, s := range ids {
