@@ -263,7 +263,7 @@ func (w paceWait) waiting() bool { return !w.until.IsZero() || w.local != "" }
 func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob) ([]string, paceWait) {
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
-	var fitLocal, fitFree, others, waitLocal []string
+	var fitLocal, fitFree, freeOK, others, waitLocal []string
 	var cat map[string]settings.CatalogModel
 	if pj != nil {
 		cat = d.catalog(r) // fetched once: it is copied whole each time
@@ -323,7 +323,10 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		if back.IsZero() {
 			usable = true
-		} else if maxWait > 0 && back.Sub(now) <= maxWait {
+		} else if maxWait > 0 && back.Sub(now) <= maxWait && share.IsZero() {
+			freeOK = append(freeOK, m)
+		}
+		if !back.IsZero() && maxWait > 0 && back.Sub(now) <= maxWait {
 			freeWithin = true
 			if w.until.IsZero() || back.Before(w.until) {
 				w.until, w.share = back, byShare
@@ -334,10 +337,12 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		return append(append(fitLocal, fitFree...), others...), paceWait{}
 	}
 	if len(waitLocal) > 0 {
-		if len(fitFree) == 0 {
+		// A local slot is waited for uncapped; beside it a free model is taken only if it comes back within the cap
+		// (`pace.patient.max_wait`), so a free reset days away never parks the job.
+		if len(freeOK) == 0 {
 			return nil, w // only a local slot: nothing launchable is left, and no paid entry comes back
 		}
-		return append(append([]string(nil), waitLocal...), fitFree...), w
+		return append(append([]string(nil), waitLocal...), freeOK...), w
 	}
 	if freeWithin {
 		return fitFree, w // wait for a fitting free entry rather than go paid
@@ -345,11 +350,13 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	return chain, paceWait{} // past max_wait (or 0), or nothing fits: never locked out, the paid entries and the spent free ones come back
 }
 
-// localWaitable is whether a local model's slot is worth waiting for: an engine that serves it is on (busy, loading
-// or not answering yet all come back), not turned off on this host. A model no engine serves, or only off ones, is not.
+// localWaitable is whether a local model's slot is worth waiting for: an engine that serves it can come back (it
+// answers, is starting, or can be started now, `canWake`), so a busy, loading or restarting engine is waited for,
+// while an off one, a down one with no start command, or no engine at all is not.
 func (d *Daemon) localWaitable(model string) bool {
+	now := d.now()
 	for _, v := range d.localEnginesOf(model) {
-		if !v.off {
+		if v.canWake(now) {
 			return true
 		}
 	}
@@ -374,7 +381,7 @@ type patientReminder struct {
 func patientRefusal(what string, w paceWait, now time.Time) error {
 	var held []string
 	if w.local != "" {
-		held = append(held, fmt.Sprintf("engine for %s is busy: %s", w.local, w.why))
+		held = append(held, w.why)
 	}
 	if !w.until.IsZero() {
 		held = append(held, fmt.Sprintf("the free pools for %s are at this run's share until %s", what, holdWhen(w.until, now)))
@@ -401,6 +408,14 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 	now := d.now()
 	d.patientWait.Range(func(runID, v any) bool {
 		rem := v.(patientReminder)
+		if rem.local != "" && !d.localWaitable(rem.local) {
+			rem.local = "" // its engine is off or gone: nothing to wait for on that side, and no slot to tell about
+			if rem.until.IsZero() {
+				d.patientWait.Delete(runID)
+				return true
+			}
+			d.patientWait.Store(runID, rem)
+		}
 		back := !rem.until.IsZero() && !now.Before(rem.until)
 		if !back && (rem.local == "" || d.localUnavailable(r, rem.local, "") != "") {
 			return true
@@ -510,12 +525,27 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 }
 
 // patientAgentChain is patientChain for a running agent's next move: a patient run's agent never goes paid inside the
-// wait, and never moves onto a free pool at its share. patient is true for a patient run, whose walk then starts from
-// the top of the chain, so a local slot freed ahead of the agent's own model is taken. Other paces get the chain back.
+// wait, and never moves onto a free pool at its share. patient is true when patient pace changed the chain (a local
+// slot or a free entry moved ahead, or one was dropped): the walk then starts from the top, so a freed local slot ahead
+// of the agent's own model is taken. An unchanged chain keeps the walk from the agent's own model. Other paces get the
+// chain back.
 func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) (kept []string, patient bool) {
 	if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
 		return chain, false
 	}
 	kept, _ = d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a))
-	return kept, true
+	return kept, !sameChain(kept, chain)
+}
+
+// sameChain is whether two chains hold the same models in the same order.
+func sameChain(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
