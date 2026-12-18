@@ -1,12 +1,14 @@
 package daemon
 
-// Pace: patient pace's rules for local and free models and its waits (the ranking half is routing.Rank; the resolver
-// is mode.go). Patient never lowers a job's level, and takes the models that fit the job in this order: a local model,
-// then a free one, never a paid one while a fitting free entry is only held (a wait that ends at its reset, or at
-// `pace.patient.max_wait`). A local engine runs one or two agents, so a free model may also run beside it as extra
-// speed; that is the one place a free pool is shared: while another run could draw on it, a patient run stops at
-// `pace.patient.free_share` of its estimated daily cap and leaves the rest to that run. With no fitting local model
-// the free model is the main pick and only its own limit stops it.
+// Pace: cost-first paces' rules for local and free models and their waits (the ranking half is routing.Rank; the
+// resolver is mode.go). Patient never lowers a job's level, and takes the models that fit the job in this order: a
+// local model, then a free one, never a paid one while a fitting free entry is only held (a wait that ends at its
+// reset, or at `pace.patient.max_wait`). A local engine runs one or two agents, so a free model may also run beside
+// it as extra speed; that is the one place a free pool is shared: while another run could draw on it, a cost-first
+// run stops at `pace.patient.free_share` of its estimated daily cap and leaves the rest to that run. With no fitting
+// local model the free model is the main pick and only its own limit stops it. Frugal ranks the same way but never
+// waits: a busy local engine, a free pool at its limit or a free pool at its share is skipped and the pick goes on to
+// the rest (usually a paid model) without holding the work back.
 
 import (
 	"context"
@@ -65,9 +67,9 @@ func (d *Daemon) patientLevel(r store.Reader, kind, key string) routing.Level {
 	return levelOfTier(key)
 }
 
-// patientOf is the patient job of a pick made for a run, nil unless the run is on patient pace.
+// patientOf is the cost-first job of a pick made for a run (patient or frugal), nil unless the run is on one of them.
 func patientOf(ln lean, runID string, job routing.Job) *patientJob {
-	if ln.pace != routing.PacePatient {
+	if !routing.CostFirst(ln.pace) {
 		return nil
 	}
 	return &patientJob{run: runID, kind: job.Kind, level: job.Level}
@@ -179,11 +181,11 @@ func medianCap(tokens []int64) int64 {
 	return sorted[len(sorted)/2]
 }
 
-// freeShareHold is when a free OpenCode model is left to the other runs by patient pace: zero unless the model runs as
-// extra speed beside a local model that fits the job (`localFits`) while another run could draw on it
-// (`otherRunWouldUse`), and then zero while its spend in the current window is under `pace.patient.free_share` of its
-// estimated cap, the window's end once it is at it. A model with no estimate, a local one or one that is not free has
-// no share check, nor has a pick for no known job.
+// freeShareHold is when a free OpenCode model is left to the other runs by a cost-first pace (patient or frugal):
+// zero unless the model runs as extra speed beside a local model that fits the job (`localFits`) while another run
+// could draw on it (`otherRunWouldUse`), and then zero while its spend in the current window is under
+// `pace.patient.free_share` of its estimated cap, the window's end once it is at it. A model with no estimate, a
+// local one or one that is not free has no share check, nor has a pick for no known job.
 func (d *Daemon) freeShareHold(r store.Reader, kind, model string, pj *patientJob, now time.Time) time.Time {
 	if pj == nil || kind != opencode.Kind || model == "" || d.isLocal(kind, model) || !d.planFree(kind, model) || goModel(kind, model) {
 		return time.Time{}
@@ -251,16 +253,19 @@ type paceWait struct {
 // waiting is whether the pick is held back at all: a free entry comes back, or a local slot does.
 func (w paceWait) waiting() bool { return !w.until.IsZero() || w.local != "" }
 
-// patientChain applies patient pace to a computed chain: the entries that fit the job come local first, then free,
-// then the rest in their order; a free entry past its share is dropped (the other runs' pool). A fitting local model
-// that is busy (its engine at `max_agents`), loading or not answering yet is waited for, never given up for paid: its
-// slot has no known end, so that wait is not capped. While such a wait is live, every fitting free entry stays in the
-// kept chain whatever its reset time, so the job takes whichever comes back first. With no local wait, the free
-// entries are kept only while one is back within `pace.patient.max_wait`. A wait for a local slot alone returns an
-// empty chain with the wait (nothing launchable is left to walk). Past the cap, or with no fitting local or free entry
-// at all, the chain is returned whole: nothing is ever locked out, and a job's level is never lowered. A non-zero
-// wait.until with an empty chain means the free entries are only past their share.
-func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob) ([]string, paceWait) {
+// patientChain applies a cost-first pace to a computed chain: the entries that fit the job come local first, then
+// free, then the rest in their order; a free entry past its share is dropped (the other runs' pool). With wait
+// (patient pace) a fitting local model that is busy (its engine at `max_agents`), loading or not answering yet is
+// waited for, never given up for paid: its slot has no known end, so that wait is not capped. While such a wait is
+// live, every fitting free entry stays in the kept chain whatever its reset time, so the job takes whichever comes
+// back first. With no local wait, the free entries are kept only while one is back within `pace.patient.max_wait`.
+// A wait for a local slot alone returns an empty chain with the wait (nothing launchable is left to walk). Past the
+// cap, or with no fitting local or free entry at all, the chain is returned whole: nothing is ever locked out, and a
+// job's level is never lowered. A non-zero wait.until with an empty chain means the free entries are only past
+// their share. Without wait (frugal pace) nothing is ever waited for: a busy or loading local model is dropped, a
+// free entry at its limit stays in its place (the walk skips a held entry) and one at its share is dropped, and the
+// fitting usable local and free entries come first with the rest after them, whole chain when that would be empty.
+func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob, wait bool) ([]string, paceWait) {
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 	var fitLocal, fitFree, freeOK, others, waitLocal []string
@@ -280,8 +285,9 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			why := d.localUnavailable(r, m, "")
 			switch {
 			case why != "":
-				// a busy, loading or not-yet-answering engine: its slot is waited for; an off one or none is not
-				if fit && d.localWaitable(m) {
+				// a busy, loading or not-yet-answering engine: patient waits for its slot, while an off one or
+				// none is never waited for, and frugal drops a busy one (it goes on to the rest)
+				if wait && fit && d.localWaitable(m) {
 					waitLocal = append(waitLocal, m)
 					if w.local == "" {
 						w.local, w.why = m, why
@@ -323,15 +329,21 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		if back.IsZero() {
 			usable = true
-		} else if maxWait > 0 && back.Sub(now) <= maxWait && share.IsZero() {
+		} else if wait && maxWait > 0 && back.Sub(now) <= maxWait && share.IsZero() {
 			freeOK = append(freeOK, m)
 		}
-		if !back.IsZero() && maxWait > 0 && back.Sub(now) <= maxWait {
+		if wait && !back.IsZero() && maxWait > 0 && back.Sub(now) <= maxWait {
 			freeWithin = true
 			if w.until.IsZero() || back.Before(w.until) {
 				w.until, w.share = back, byShare
 			}
 		}
+	}
+	if !wait {
+		if len(fitLocal) > 0 || len(fitFree) > 0 || len(others) > 0 {
+			return append(append(fitLocal, fitFree...), others...), paceWait{}
+		}
+		return chain, paceWait{} // everything fitting was at its share: the whole chain, never empty
 	}
 	if usable {
 		return append(append(fitLocal, fitFree...), others...), paceWait{}
@@ -428,9 +440,9 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 	})
 }
 
-// patientSharePass moves an idle agent of a patient run off a free model that is past its share: to the next usable
-// entry of its chain, else it is retired until the window's end (`wakeLimitedPass` resumes it in the same conversation).
-// Never mid-turn.
+// patientSharePass moves an idle agent of a cost-first run (patient or frugal) off a free model that is past its
+// share: to the next usable entry of its chain, else it is retired until the window's end (`wakeLimitedPass`
+// resumes it in the same conversation). Never mid-turn.
 func (d *Daemon) patientSharePass(ctx context.Context, auto string) {
 	if auto == "off" {
 		return
@@ -446,7 +458,7 @@ func (d *Daemon) patientSharePass(ctx context.Context, auto string) {
 			a.PendingReopen != nil || a.SessionId == "" || a.RemoteId != "" {
 			continue
 		}
-		if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
+		if p, _ := d.paceFor(r, a.RunId, a.Repo); !routing.CostFirst(p) {
 			continue
 		}
 		until := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now)
@@ -457,13 +469,13 @@ func (d *Daemon) patientSharePass(ctx context.Context, auto string) {
 			continue
 		}
 		if err := d.movePatient(ctx, a.Id, auto); err != nil && ctx.Err() == nil {
-			d.log.Warn("patient share move", "agent", a.Name, "err", err)
+			d.log.Warn("pace share move", "agent", a.Name, "err", err)
 		}
 	}
 }
 
-// movePatient reopens one idle agent past its share on the next usable entry of its chain, else retires it until the
-// window's end.
+// movePatient reopens one idle agent past its share on the next usable entry of its chain (for frugal that includes
+// the paid ones), else retires it until the window's end.
 func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 	mu := d.agentLock(agentID)
 	mu.Lock()
@@ -475,12 +487,16 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
 			return err
 		}
+		pace, _ := d.paceFor(tx.Reader, a.RunId, a.Repo)
+		if !routing.CostFirst(pace) {
+			return nil
+		}
 		model, effort, deny := target(a)
 		until := d.freeShareHold(tx.Reader, a.Kind, model, d.patientJobOf(tx.Reader, a), tx.Now())
 		if until.IsZero() {
 			return nil
 		}
-		reason := fmt.Sprintf("patient pace: %s is at this run's share of its free pool until %s", model, holdWhen(until, tx.Now()))
+		reason := fmt.Sprintf("%s pace: %s is at this run's share of its free pool until %s", pace, model, holdWhen(until, tx.Now()))
 		next, _, err := d.nextOnChain(tx.Reader, a, model, effort)
 		if err != nil {
 			return err
@@ -489,7 +505,7 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
 			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
 			a.Account = next.Account
-			if _, err := requestReopen(tx, a, next.Model, effort, deny, "patient share", "automatic: "+reason); err != nil {
+			if _, err := requestReopen(tx, a, next.Model, effort, deny, pace+" share", "automatic: "+reason); err != nil {
 				return err
 			}
 			note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
@@ -524,16 +540,17 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 	return nil
 }
 
-// patientAgentChain is patientChain for a running agent's next move: a patient run's agent never goes paid inside the
-// wait, and never moves onto a free pool at its share. patient is true when patient pace changed the chain (a local
-// slot or a free entry moved ahead, or one was dropped): the walk then starts from the top, so a freed local slot ahead
-// of the agent's own model is taken. An unchanged chain keeps the walk from the agent's own model. Other paces get the
-// chain back.
+// patientAgentChain is patientChain for a running agent's next move: an agent of a cost-first run (patient or
+// frugal) never moves onto a free pool at its share, and a patient run's agent never goes paid inside the wait.
+// patient is true when the pace changed the chain (a local slot or a free entry moved ahead, or one was dropped): the
+// walk then starts from the top, so a freed local slot ahead of the agent's own model is taken. An unchanged chain
+// keeps the walk from the agent's own model. Other paces get the chain back.
 func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) (kept []string, patient bool) {
-	if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
+	p, _ := d.paceFor(r, a.RunId, a.Repo)
+	if !routing.CostFirst(p) {
 		return chain, false
 	}
-	kept, _ = d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a))
+	kept, _ = d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a), p == routing.PacePatient)
 	return kept, !sameChain(kept, chain)
 }
 

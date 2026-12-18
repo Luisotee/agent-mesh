@@ -1677,7 +1677,7 @@ export type SpawnAgentResponse = Message<"agentmesh.v1.SpawnAgentResponse"> & {
   note: string;
 
   /**
-   * The effective pace (`patient`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
+   * The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
    *
    * @generated from field: string pace = 11;
    */
@@ -7400,7 +7400,7 @@ export type SetModeRequest = Message<"agentmesh.v1.SetModeRequest"> & {
   repo: string;
 
   /**
-   * `patient`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
+   * `patient`, `frugal`, `normal` or `urgent` sets the pace; `inherit` drops the run's (or the repo's) own value; empty leaves
    * it alone (reads, or sets only `mode`).
    *
    * @generated from field: string pace = 5;
@@ -7453,7 +7453,7 @@ export type SetModeResponse = Message<"agentmesh.v1.SetModeResponse"> & {
   summary: string;
 
   /**
-   * The effective pace for the run (and repo): `patient`, `normal` or `urgent`.
+   * The effective pace for the run (and repo): `patient`, `frugal`, `normal` or `urgent`.
    *
    * @generated from field: string pace = 6;
    */
@@ -8361,7 +8361,7 @@ export type Project = Message<"agentmesh.v1.Project"> & {
   mode: string;
 
   /**
-   * The repo's own pace (`patient`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
+   * The repo's own pace (`patient`, `frugal`, `normal` or `urgent`), empty when it follows the host's `pace` (`SetMode`).
    *
    * @generated from field: string pace = 9;
    */
@@ -10064,7 +10064,7 @@ export const MeshService: GenService<{
     output: typeof SetModelHoldResponseSchema;
   },
   /**
-   * Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `normal` or `urgent`) of a run, or of a repo with `repo`.
+   * Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
    *
    * @generated from rpc agentmesh.v1.MeshService.SetMode
    */

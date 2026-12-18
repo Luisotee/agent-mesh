@@ -264,7 +264,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 			continue
 		}
 		if patient != nil && !d.freeShareHold(r, kind, m, patient, now).IsZero() {
-			continue // a free pool at this patient run's share is left to the other runs
+			continue // a free pool at this cost-first run's share is left to the other runs
 		}
 		free, on := false, ""
 		for _, account := range d.accountTryOrder(r, kind, m, "") {
