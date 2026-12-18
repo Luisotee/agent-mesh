@@ -550,7 +550,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 		d.warmUsage(ctx, r, c.CLI, warmAccount, agyResolveKey{model: c.ID, effort: c.Effort})
 		r = d.store.Read(ctx)
 		chain, _ := d.filterChain(r, c.CLI, d.expandChain(c.CLI, []string{c.ID}))
-		chosen := d.firstFreeJob(r, c.CLI, c.Effort, chain, false, job, pickPin)
+		chosen := d.firstFreeJobAs(ln.pace == routing.PacePatient, r, c.CLI, c.Effort, chain, false, job, pickPin)
 		if chosen.Model == "" {
 			if ln.pace == routing.PacePatient && isLocalModel(c.ID) && d.localWaitable(c.ID) {
 				// A local model worth waiting for: wait, don't go paid.

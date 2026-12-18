@@ -361,6 +361,9 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		if len(kept) == 0 && w.waiting() {
 			return "", "", "", "", patientRefusal(w)
 		}
+		if len(kept) == 0 && len(w.yielded) > 0 {
+			return "", "", "", "", invalid("frugal pace: every model for %s is a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
+		}
 		chain = kept
 		if len(w.yielded) > 0 {
 			yieldNote = strings.Join(w.yielded, ", ") + " left to a patient run waiting for its local slot"

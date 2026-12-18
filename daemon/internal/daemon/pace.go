@@ -189,7 +189,11 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
-			why := d.localUnavailable(r, m, "")
+			if !wait && d.localHeldForPatient(r, m, runID) {
+				yielded = append(yielded, m) // a patient run waits for this slot: it goes first
+				continue
+			}
+			why := d.localUnavailableAs(r, m, "", wait)
 			switch {
 			case why != "":
 				// a busy, loading or not-yet-answering engine: patient waits for its slot, while an off one or
@@ -237,6 +241,9 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	if !wait {
 		if len(fitLocal) > 0 || len(fitFree) > 0 || len(others) > 0 {
 			return append(append(fitLocal, fitFree...), others...), paceWait{yielded: yielded}
+		}
+		if len(yielded) > 0 {
+			return nil, paceWait{yielded: yielded} // only a slot a patient run waits for was left: never resurrected
 		}
 		return chain, paceWait{} // everything fitting was busy: the whole chain, never empty
 	}
@@ -382,7 +389,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 		if rem.notified || strings.HasPrefix(key.(string), "agent:") || d.localUnavailableAs(r, rem.local, "", true) != "" {
 			return true
 		}
-		rem.notified = true
+		rem.notified, rem.at = true, now // the window runs from the notice, so a root told late still has it
 		d.patientWait.Store(key, rem)
 		if root, err := d.runRoot(r, rem.run); err == nil && root != nil {
 			d.tellRootQuiet(root, "patient pace: the local slot is free and kept for this run; try again.")
@@ -448,6 +455,7 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 		if excess <= 0 {
 			continue
 		}
+		slots := engineSlots(v)
 		var idle []*v1.Agent
 		patientHere := false
 		for _, a := range agents {
@@ -472,8 +480,8 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 		frugal := func(a *v1.Agent) bool { p, _ := d.paceFor(r, a.RunId, a.Repo); return p == routing.PaceFrugal }
 		sort.SliceStable(idle, func(i, j int) bool { return !frugal(idle[i]) && frugal(idle[j]) })
 		for _, a := range idle {
-			if excess <= 0 || ctx.Err() != nil {
-				break
+			if ctx.Err() != nil || d.localBusy(d.store.Read(ctx), v, "") <= slots {
+				break // the engine is back within its slots (a move that did not happen leaves it over)
 			}
 			if d.backgroundWork(ctx, a) {
 				d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
@@ -488,8 +496,6 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 			}
 			if err != nil && ctx.Err() == nil {
 				d.log.Warn("slot move", "agent", a.Name, "err", err)
-			} else if err == nil && !stuck {
-				excess--
 			}
 		}
 	}
