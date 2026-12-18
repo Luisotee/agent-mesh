@@ -592,8 +592,9 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 	if all.After(until) {
 		until = all
 	}
+	local := d.isLocal(a.Kind, a.Model)
 	reset := ""
-	if until.After(now) {
+	if until.After(now) && !local {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
@@ -602,6 +603,12 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 		// A refusal by the account's policy (Copilot's 403) is no quota: say what the CLI said, not "usage limit".
 		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
 		refused = true
+	} else if local {
+		detail := strings.TrimSpace(a.StateDetail)
+		if detail != "" {
+			detail = " (" + detail + ")"
+		}
+		head = fmt.Sprintf("%s's local engine is not answering or is loading its model%s; meshd takes it back when the engine answers.", a.Name, detail)
 	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
@@ -611,13 +618,21 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) (string, bool) {
 			"another model.", a.Name), false
 	}
 	quiet := !accountWide && !refused
+	resetWhen := "after the reset"
+	if local {
+		resetWhen = "once the engine answers"
+	}
 	switch d.limitsAuto(r) {
 	case "switch":
 		return head + " meshd moves it to the next model of its chain with quota left, else continues it on the same model " +
-			"after the reset, in the same conversation: tell the user, and send it nothing.", quiet
+			resetWhen + ", in the same conversation: tell the user, and send it nothing.", quiet
 	case "continue":
-		return head + fmt.Sprintf(" meshd continues it on the same model after the reset, in the same conversation: tell the user, "+
-			"and send it nothing. `mesh switch %s --next` moves it now.", a.Name), quiet
+		return head + fmt.Sprintf(" meshd continues it on the same model %s, in the same conversation: tell the user, "+
+			"and send it nothing. `mesh switch %s --next` moves it now.", resetWhen, a.Name), quiet
+	}
+	if local {
+		return head + fmt.Sprintf(" Move it to another model (`mesh switch %s --next`) or wait until the engine answers (`limits.auto` is off: "+
+			"meshd does nothing).", a.Name), false
 	}
 	return head + fmt.Sprintf(" Move it to another model (`mesh switch %s --next`) or wait for the reset (`limits.auto` is off: "+
 		"meshd does nothing).", a.Name), false

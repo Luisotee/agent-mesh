@@ -464,10 +464,26 @@ func (d *Daemon) localFailHold(a *v1.Agent, errText string) *adapterv1.RateLimit
 		return nil
 	}
 	why := firstLineOf(errText, 200)
-	if ok && !isDown {
-		d.markLocalDown(v.name, why)
+	if isDown {
+		// Confirmed down by the last probe: keep the long hold and ask the probe to confirm.
+		d.pokeLocal()
+		return localHoldFor(a.Model, why, localDownHold)
 	}
-	return localHold(a.Model, why)
+	if ok {
+		// The engine was last seen up or has not been probed yet: a reload can drop connections
+		// before the probe sees it. Hold briefly and re-probe now; the probe lifts the hold when
+		// the engine is loading or back up, or sets the real down hold if it is gone.
+		d.pokeLocal()
+		return localHoldFor(a.Model, why, localWakeTimeout)
+	}
+	return localHoldFor(a.Model, why, localDownHold)
+}
+
+func localHoldFor(model, why string, dur time.Duration) *adapterv1.RateLimited {
+	if why == "" {
+		why = "not answering"
+	}
+	return &adapterv1.RateLimited{Message: "local model " + model + "'s engine: " + why, ResetIn: dur.String()}
 }
 
 func (d *Daemon) markLocalDown(name, why string) {
@@ -480,10 +496,7 @@ func (d *Daemon) markLocalDown(name, why string) {
 }
 
 func localHold(model, why string) *adapterv1.RateLimited {
-	if why == "" {
-		why = "not answering"
-	}
-	return &adapterv1.RateLimited{Message: "local model " + model + "'s engine: " + why, ResetIn: localDownHold.String()}
+	return localHoldFor(model, why, localDownHold)
 }
 
 // pokeLocal asks the probe loop for a pass now (a setting changed, a turn failed on a startable engine).
@@ -713,17 +726,40 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) (map[string]set
 		}
 		return nil, 0, "HTTP 404 from /health, and /v1/models lists no model"
 	}
+	if why := localLoadingReason(code, body); why != "" {
+		return nil, 0, why
+	}
 	if code != http.StatusOK {
 		return nil, 0, fmt.Sprintf("HTTP %d", code)
 	}
-	var health struct {
-		Loaded *bool `json:"loaded"`
-	}
-	if json.Unmarshal(body, &health) == nil && health.Loaded != nil && !*health.Loaded {
-		return nil, 0, localLoadingWhy
-	}
 	served, slots := discoverEngine(ctx, spec)
 	return served, slots, ""
+}
+
+// localLoadingReason reports whether an engine's health response means its model is still loading: Basalt's
+// `"loading": true` or `"loaded": false`, or an HTTP 503 whose body says it is loading (llama-server).
+func localLoadingReason(code int, body []byte) string {
+	var health struct {
+		Loaded  *bool `json:"loaded"`
+		Loading *bool `json:"loading"`
+	}
+	if json.Unmarshal(body, &health) == nil {
+		if health.Loading != nil && *health.Loading {
+			return localLoadingWhy
+		}
+		if health.Loaded != nil && !*health.Loaded {
+			return localLoadingWhy
+		}
+	}
+	if code == http.StatusServiceUnavailable && localLoadingBody(body) {
+		return localLoadingWhy
+	}
+	return ""
+}
+
+func localLoadingBody(body []byte) bool {
+	s := strings.ToLower(string(body))
+	return strings.Contains(s, "loading model") || strings.Contains(s, "is loading") || strings.Contains(s, "\"loading\"")
 }
 
 // discoverEngine reads what an engine serves: `/v1/models` (Basalt adds each model's window, inputs, efforts and
