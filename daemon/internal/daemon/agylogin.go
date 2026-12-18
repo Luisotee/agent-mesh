@@ -10,6 +10,7 @@ import (
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -49,7 +50,11 @@ func (d *Daemon) agyTokenSig(account string) string {
 	var sig []string
 	for _, p := range paths {
 		if st, err := os.Stat(p); err == nil {
-			sig = append(sig, filepath.Base(p)+"="+strconv.FormatInt(st.ModTime().UnixNano(), 10)+":"+strconv.FormatInt(st.Size(), 10))
+			v := strconv.FormatInt(st.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(st.Size(), 10)
+			if filepath.Base(p) != adapter.AgyTokenFiles[1] {
+				v = filepath.Base(p) + "=" + v // the older file's signature stays as it was, so a record written before is still read
+			}
+			sig = append(sig, v)
 		}
 	}
 	return strings.Join(sig, ",")
