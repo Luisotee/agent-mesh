@@ -337,6 +337,57 @@ func (d *Daemon) clearOpenCodeTerminal(terminalID string) {
 	d.rt.openCode.mu.Unlock()
 }
 
+// readOutput is a terminal's whole output from the start of the host's ring, as the program wrote it (no repaint, so no
+// line broken at the screen's width): attach once for the epoch, then attach exact from offset 0. An error with what
+// was read so far when the replay can't be served.
+func (d *Daemon) readOutput(ctx context.Context, terminalID string) ([]byte, error) {
+	if d.rt.term == nil {
+		return nil, fmt.Errorf("no terminal host")
+	}
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	url := client.BaseURL + "/term/" + terminalID
+	s, err := termclient.Attach(rctx, d.rt.term.HTTP, url, d.rt.term.Token, &termv1.Attach{Mode: termv1.AttachMode_ATTACH_MODE_TAIL})
+	if err != nil {
+		return nil, err
+	}
+	var epoch uint64
+	for {
+		f, err := s.Recv(rctx)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		if at := f.GetAttached(); at != nil {
+			epoch = at.Epoch
+			break
+		}
+	}
+	s.Close()
+	s, err = termclient.Attach(rctx, d.rt.term.HTTP, url, d.rt.term.Token,
+		&termv1.Attach{Mode: termv1.AttachMode_ATTACH_MODE_EXACT, Epoch: epoch, Offset: 0})
+	if err != nil {
+		return nil, err
+	}
+	defer s.Close()
+	var buf []byte
+	for {
+		f, err := s.Recv(rctx)
+		if err != nil {
+			return buf, err
+		}
+		if at := f.GetAttached(); at != nil && at.Reanchored {
+			return nil, fmt.Errorf("the output from the start is gone")
+		}
+		if o := f.GetOutput(); o != nil {
+			buf = append(buf, o.Data...)
+		}
+		if f.GetReplayDone() != nil {
+			return buf, nil
+		}
+	}
+}
+
 func (d *Daemon) readScreen(ctx context.Context, terminalID string) ([]byte, error) {
 	if d.rt.term == nil {
 		return nil, fmt.Errorf("no terminal host")

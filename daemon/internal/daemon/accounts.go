@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	goruntime "runtime"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ import (
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -145,20 +147,40 @@ func (d *Daemon) accountHome(kind, id string) string {
 	return dir
 }
 
-// accountLoginFile is the file a home account's login is written to, by kind: its presence is the login reading.
-func (d *Daemon) accountLoginFile(kind, id string) string {
+// accountLoginFiles are the files a home account's login is written to, by kind: any one of them non-empty is the
+// login reading (agy's login is in one of two names by version, `adapter.AgyTokenFiles`).
+func (d *Daemon) accountLoginFiles(kind, id string) []string {
 	dir := d.accountHome(kind, id)
 	switch kind {
 	case claude.Kind:
-		return filepath.Join(dir, ".credentials.json")
+		return []string{filepath.Join(dir, ".credentials.json")}
 	case agy.Kind:
-		return filepath.Join(dir, ".gemini", "antigravity-cli", "antigravity-oauth-token")
+		return agyTokenPaths(dir)
 	case copilot.Kind:
-		return filepath.Join(dir, "config.json")
+		return []string{filepath.Join(dir, "config.json")}
 	case codex.Kind:
-		return filepath.Join(dir, "auth.json")
+		return []string{filepath.Join(dir, "auth.json")}
 	}
-	return ""
+	return nil
+}
+
+// agyTokenPaths are agy's token files under a HOME.
+func agyTokenPaths(home string) []string {
+	out := make([]string, 0, len(adapter.AgyTokenFiles))
+	for _, n := range adapter.AgyTokenFiles {
+		out = append(out, filepath.Join(home, ".gemini", "antigravity-cli", n))
+	}
+	return out
+}
+
+// anyFileNonEmpty reports whether one of the files exists with content.
+func anyFileNonEmpty(files []string) bool {
+	for _, f := range files {
+		if st, err := os.Stat(f); err == nil && st.Size() > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // accountAuthEntry is a cached login reading, good for accountAuthTTL.
@@ -189,12 +211,36 @@ func (d *Daemon) accountAuth(kind string, a store.Account) v1.AccountAuth {
 		}
 		return v1.AccountAuth_ACCOUNT_AUTH_OUT
 	}
-	if f := d.accountLoginFile(kind, a.ID); f != "" {
-		if st, err := os.Stat(f); err == nil && st.Size() > 0 {
-			return v1.AccountAuth_ACCOUNT_AUTH_IN
+	if anyFileNonEmpty(d.accountLoginFiles(kind, a.ID)) {
+		if kind == copilot.Kind && !copilotLoggedIn(d.accountLoginFiles(kind, a.ID)[0]) {
+			return v1.AccountAuth_ACCOUNT_AUTH_OUT
 		}
+		return v1.AccountAuth_ACCOUNT_AUTH_IN
 	}
 	return v1.AccountAuth_ACCOUNT_AUTH_OUT
+}
+
+// copilotLoggedIn reads Copilot's config.json (JSON with `//` comment lines) for a logged-in user: Copilot writes the
+// file on its first launch with no login, so its presence alone is not one. A file this cannot parse reads as logged in,
+// as the file's presence did before. Only the list's length is looked at, never a token.
+func copilotLoggedIn(path string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var lines []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(l), "//") {
+			lines = append(lines, l)
+		}
+	}
+	var cfg struct {
+		LoggedInUsers []json.RawMessage `json:"loggedInUsers"`
+	}
+	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &cfg) != nil {
+		return true
+	}
+	return len(cfg.LoggedInUsers) > 0
 }
 
 // claudeAuthStatus asks Claude itself whether it is signed in, in the account's environment (the daemon's own for
@@ -615,7 +661,7 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 			return err
 		}
 		res, err := d.rt.term.API.CreateTerminal(ctx, connect.NewRequest(&termv1.CreateTerminalRequest{
-			Argv: argv, Env: env, Cwd: d.accountDir(kind, acct.ID), Cols: 120, Rows: 40,
+			Argv: argv, Env: env, Cwd: d.accountDir(kind, acct.ID), Cols: loginCols, Rows: 40,
 			Labels: map[string]string{"kind": accountLoginKind, "cli": kind, "account": acct.ID, "started_by": startedBy, "started_run": startedRun}}))
 		if err != nil {
 			return err
@@ -631,6 +677,10 @@ func (d *Daemon) LoginAccount(ctx context.Context, req *connect.Request[v1.Login
 	out.Url = d.loginURL(ctx, out.TerminalId)
 	return connect.NewResponse(out), nil
 }
+
+// loginCols is the width of a login terminal: agy's TUI wraps its sign-in URL (hundreds of characters) at the terminal's
+// width, so the terminal is wider than any URL until an app attaches and sizes it.
+const loginCols = 4096
 
 // accountLoginKind labels a login terminal, so the apps can find it.
 const accountLoginKind = "account-login"
@@ -701,12 +751,17 @@ func (d *Daemon) accountLogin(kind, id string) ([]string, map[string]string, err
 	return nil, nil, failedPrecondition("%s accounts are bound by a key: `mesh account key`", kind)
 }
 
-// loginURL reads a login terminal's screen until it shows an https URL, for a browser agent to open: the first one
-// found within a few seconds, else "".
+// loginURL reads a login terminal until it shows an https URL, for a browser agent or the apps to open: the first one
+// found within a few seconds, else "". It reads the program's own output first, where a URL longer than the terminal is
+// whole; a repaint of the screen breaks it at the screen's width, so that is the fallback only.
 func (d *Daemon) loginURL(ctx context.Context, terminalID string) string {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if raw, err := d.readScreen(ctx, terminalID); err == nil {
+		if raw, _ := d.readOutput(ctx, terminalID); len(raw) > 0 {
+			if u := firstHTTPSURL(stripTerminalEscapes(string(raw))); u != "" {
+				return u
+			}
+		} else if raw, err := d.readScreen(ctx, terminalID); err == nil {
 			if u := firstHTTPSURL(string(raw)); u != "" {
 				return u
 			}
@@ -720,6 +775,20 @@ func (d *Daemon) loginURL(ctx context.Context, terminalID string) string {
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
+}
+
+// terminalEscapeRE matches CSI sequences, OSC strings and charset selects.
+var terminalEscapeRE = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]`)
+
+// stripTerminalEscapes drops the escape sequences of a program's raw output, so its text can be searched.
+// A cursor-forward (`ESC [ n C`) is how a TUI draws a gap, so it becomes a space.
+func stripTerminalEscapes(s string) string {
+	return terminalEscapeRE.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.HasPrefix(m, "\x1b[") && strings.HasSuffix(m, "C") {
+			return " "
+		}
+		return ""
+	})
 }
 
 // firstHTTPSURL is the first https:// URL in a screen's text, ending before whitespace or a quote.
@@ -1049,8 +1118,18 @@ func (d *Daemon) seedAccountHome(kind, id string) error {
 		if err := shadowDir(filepath.Join(real, ".gemini"), gem, "antigravity-cli"); err != nil {
 			return err
 		}
-		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"),
-			filepath.Join(gem, "antigravity-cli"), "antigravity-oauth-token", "installation_id")
+		own := filepath.Join(gem, "antigravity-cli")
+		// An older seed linked a login file the account now keeps itself (agy 1.6's -unified ones) to the user's own:
+		// the link is removed, or the account would run as the user. A regular file is the account's login, never touched.
+		for _, n := range adapter.AgyLoginFiles {
+			f := filepath.Join(own, n)
+			if st, err := os.Lstat(f); err == nil && st.Mode()&os.ModeSymlink != 0 {
+				if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+					return err
+				}
+			}
+		}
+		return shadowDir(filepath.Join(real, ".gemini", "antigravity-cli"), own, adapter.AgyLoginFiles...)
 	}
 	return nil // OpenCode and Cursor are bound by a key, with no home of their own
 }

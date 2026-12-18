@@ -234,6 +234,14 @@ func SecretGlobs(env map[string]string) []string {
 	return SecretGlobsOf(env["AGENT_MESH_STATE"])
 }
 
+// AgyTokenFiles are the files agy keeps its login in, under `.gemini/antigravity-cli`: agy 1.6 writes a new login to
+// the first, older agy (and a home it migrated) the second; either one is the login. AgyLoginFiles adds what else an
+// added account keeps for itself.
+var (
+	AgyTokenFiles = []string{"antigravity-oauth-token-unified", "antigravity-oauth-token"}
+	AgyLoginFiles = append(append([]string{}, AgyTokenFiles...), "antigravity-oauth-token-unified-session", "installation_id")
+)
+
 // SecretGlobsOf is SecretGlobs for a state dir (nil unless it is an absolute path).
 func SecretGlobsOf(dir string) []string {
 	out := []string{"/proc/*/environ"}
@@ -247,7 +255,7 @@ func SecretGlobsOf(dir string) []string {
 		out = append(out,
 			filepath.Join(p.Accounts(), "*", "*", "key"),
 			filepath.Join(p.Accounts(), "claude", "*", ".credentials.json"),
-			filepath.Join(p.Accounts(), "agy", "*", "home", ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+			filepath.Join(p.Accounts(), "agy", "*", "home", ".gemini", "antigravity-cli", "antigravity-oauth-token*"),
 			filepath.Join(p.Accounts(), "copilot", "*", "config.json"),
 			filepath.Join(p.Accounts(), "codex", "*", "auth.json"),
 		)
