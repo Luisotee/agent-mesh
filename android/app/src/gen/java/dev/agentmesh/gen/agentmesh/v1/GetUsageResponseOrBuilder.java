@@ -257,7 +257,8 @@ public interface GetUsageResponseOrBuilder extends
 
   /**
    * <pre>
-   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * OpenCode's free pool hit at a limit over the last 7 days, one entry per account (pool), with its reset and an
+   * estimate of the tokens spent in the hour before a block.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
@@ -266,7 +267,8 @@ public interface GetUsageResponseOrBuilder extends
       getFreeLimitsList();
   /**
    * <pre>
-   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * OpenCode's free pool hit at a limit over the last 7 days, one entry per account (pool), with its reset and an
+   * estimate of the tokens spent in the hour before a block.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
@@ -274,7 +276,8 @@ public interface GetUsageResponseOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.FreeModelLimit getFreeLimits(int index);
   /**
    * <pre>
-   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * OpenCode's free pool hit at a limit over the last 7 days, one entry per account (pool), with its reset and an
+   * estimate of the tokens spent in the hour before a block.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>

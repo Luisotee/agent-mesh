@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * One of OpenCode's free models hit at a limit over the last 7 days.
+ * One of OpenCode's free pools (an account's workspace-wide free models) hit at a limit over the last 7 days.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.FreeModelLimit}
@@ -193,7 +193,8 @@ public  final class FreeModelLimit extends
   private long estDailyTokens_;
   /**
    * <pre>
-   * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+   * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+   * unknown. The field name stays for wire compatibility.
    * </pre>
    *
    * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
@@ -205,7 +206,8 @@ public  final class FreeModelLimit extends
   }
   /**
    * <pre>
-   * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+   * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+   * unknown. The field name stays for wire compatibility.
    * </pre>
    *
    * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
@@ -217,7 +219,8 @@ public  final class FreeModelLimit extends
   }
   /**
    * <pre>
-   * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+   * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+   * unknown. The field name stays for wire compatibility.
    * </pre>
    *
    * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
@@ -312,7 +315,7 @@ public  final class FreeModelLimit extends
 
   /**
    * <pre>
-   * One of OpenCode's free models hit at a limit over the last 7 days.
+   * One of OpenCode's free pools (an account's workspace-wide free models) hit at a limit over the last 7 days.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.FreeModelLimit}
@@ -501,7 +504,8 @@ public  final class FreeModelLimit extends
 
     /**
      * <pre>
-     * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+     * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+     * unknown. The field name stays for wire compatibility.
      * </pre>
      *
      * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
@@ -513,7 +517,8 @@ public  final class FreeModelLimit extends
     }
     /**
      * <pre>
-     * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+     * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+     * unknown. The field name stays for wire compatibility.
      * </pre>
      *
      * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
@@ -527,7 +532,8 @@ public  final class FreeModelLimit extends
     }
     /**
      * <pre>
-     * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+     * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+     * unknown. The field name stays for wire compatibility.
      * </pre>
      *
      * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>

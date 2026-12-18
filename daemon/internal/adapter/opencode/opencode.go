@@ -56,6 +56,9 @@ const (
 
 	// DefaultLimitHold is how long an OpenCode model is held when a usage/availability limit names no reset.
 	DefaultLimitHold = 5 * time.Hour
+	// DefaultFreeTierHold is how long a workspace-wide free-tier limit holds the pool when neither the server's
+	// retryAfterMs nor the message names a reset: the pool's observed window is about an hour.
+	DefaultFreeTierHold = time.Hour
 	// DefaultRateHold is how long an OpenCode model is held after a 429 rate limit.
 	DefaultRateHold = 10 * time.Minute
 	// DefaultDeniedHold is how long an account OpenCode refuses outright is held (AccountDenied): a refusal does not
@@ -282,6 +285,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			Message      string          `json:"message"`
 			StatusCode   json.RawMessage `json:"statusCode"`
 			ResponseBody string          `json:"responseBody"`
+			RetryAfterMs int64           `json:"retryAfterMs"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(m.Payload, &p); err != nil {
@@ -312,13 +316,14 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 				Message      string          `json:"message"`
 				StatusCode   json.RawMessage `json:"statusCode"`
 				ResponseBody string          `json:"responseBody"`
+				RetryAfterMs int64           `json:"retryAfterMs"`
 			}{}
 		}
 		if e.Name == "MessageAbortedError" {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
 			return connect.NewResponse(out), nil
 		}
-		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode)); ok {
+		if hit, ok := ClassifyReplyErrorAfter("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode), time.Duration(e.RetryAfterMs)*time.Millisecond); ok {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
 				Message: hit.Message, ResetIn: hit.ResetIn}}})
 			return connect.NewResponse(out), nil
@@ -1135,7 +1140,7 @@ func expandEnv(s string, env map[string]string) string {
 // launch records under the alias is read back as `opencode-go/<id>` (`CanonicalModelRef`).
 const accountProviderAlias = "mesh-opencode-go"
 
-// zenAccountProviderAlias is the same device for an added account's Zen free models (`opencode/*-free`): the
+// ZenAccountProviderAlias is the same device for an added account's Zen free models (`opencode/*-free`): the
 // canonical Zen provider under a name of the launch's own, carrying the account's key, so the free model's quota
 // is spent on the picked account — never silently on the default login's stored credential, which outranks a
 // config key on the canonical provider. Checked live on 2.5.1 (direct `opencode run`, isolated HOMEs), with the
@@ -1144,7 +1149,7 @@ const accountProviderAlias = "mesh-opencode-go"
 // cost 0 and used tools, and the same config with a bogus key file failed
 // 401, so the key is really the one sent. A paid Zen model keeps its canonical ref: an added Go key is not a Zen
 // workspace credential for those.
-const zenAccountProviderAlias = "mesh-opencode-zen"
+const ZenAccountProviderAlias = "mesh-opencode-zen"
 
 // accountKeyEnvVar carries the added account's key file path to this adapter, never the key. It is removed from the
 // launch's environment, and the config references the file (`{file:…}`), so no child of the CLI (the agent's own
@@ -1178,7 +1183,7 @@ func boundModelRef(model, keyFile string, zenFree bool) string {
 		return accountProviderAlias + "/" + strings.TrimPrefix(model, "opencode-go/")
 	}
 	if zenFree && strings.HasPrefix(model, "opencode/") {
-		return zenAccountProviderAlias + "/" + strings.TrimPrefix(model, "opencode/")
+		return ZenAccountProviderAlias + "/" + strings.TrimPrefix(model, "opencode/")
 	}
 	return model
 }
@@ -1209,7 +1214,7 @@ func CanonicalModelRef(ref string) string {
 	switch provider {
 	case accountProviderAlias:
 		return "opencode-go/" + id
-	case zenAccountProviderAlias:
+	case ZenAccountProviderAlias:
 		return "opencode/" + id
 	}
 	return ref
@@ -1227,7 +1232,7 @@ func tokenRefs(model string) (string, string) {
 	case "opencode-go":
 		return model, accountProviderAlias + "/" + id
 	case "opencode":
-		return model, zenAccountProviderAlias + "/" + id
+		return model, ZenAccountProviderAlias + "/" + id
 	}
 	return model, ""
 }
@@ -1245,7 +1250,7 @@ const zenProviderAPI = "https://opencode.ai/zen/v1"
 func (a *Adapter) addAccountProvider(ctx context.Context, bin string, env map[string]string, cfg map[string]any, keyFile, model string, v2 bool) {
 	alias, canonical, api := accountProviderAlias, "opencode-go", goProviderAPI
 	if strings.HasPrefix(model, "opencode/") {
-		alias, canonical, api = zenAccountProviderAlias, "opencode", zenProviderAPI
+		alias, canonical, api = ZenAccountProviderAlias, "opencode", zenProviderAPI
 	}
 	providersKey := "provider"
 	if v2 {
@@ -2046,6 +2051,9 @@ func NamedReset(text string) (time.Duration, bool) {
 
 var freeTierSpentRE = regexp.MustCompile(`(?i)free usage (?:limit reached|exceeded)`)
 
+// freeLimitErrRE matches the V2 free-pool error type (`FreeLimitGoActiveError`: the workspace's free pool is spent).
+var freeLimitErrRE = regexp.MustCompile(`FreeLimit\w*Error`)
+
 // FreeTierSpent reports whether a free-usage limit names the workspace, which means the whole free tier is spent
 // for the account (not just this model).
 func FreeTierSpent(msg string) bool {
@@ -2070,9 +2078,19 @@ func AccountDenied(msg string) bool {
 }
 
 // ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, refused
-// workspace (AccountDenied) or withdrawn model ("Upstream request failed: Model is unavailable").
+// workspace (AccountDenied) or withdrawn model ("Upstream request failed: Model is unavailable"). It is the
+// zero-retry wrapper of ClassifyReplyErrorAfter (V1 rows carry no retryAfterMs).
 func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int) (LimitHit, bool) {
+	return ClassifyReplyErrorAfter(msgID, errName, errMsg, respBody, statusCode, 0)
+}
+
+// ClassifyReplyErrorAfter is ClassifyReplyError with the retry delay the server asked for (`retryAfterMs`, 0 when
+// the error carries none): a usage limit holds for that delay when it is stated, else the reset the message names,
+// else DefaultFreeTierHold for a workspace-wide free-tier limit, else DefaultLimitHold. A plain rate limit takes the
+// delay only when it is longer than DefaultRateHold (as NamedReset is today).
+func ClassifyReplyErrorAfter(msgID, errName, errMsg, respBody string, statusCode int, retryAfter time.Duration) (LimitHit, bool) {
 	freeOrGo := strings.Contains(respBody, "FreeUsageLimitError") || strings.Contains(respBody, "GoUsageLimitError") ||
+		freeLimitErrRE.MatchString(respBody) ||
 		strings.Contains(errName, "go-limit") || strings.Contains(errName, "free-limit") // V2's names of the same errors
 	unavailable := modelUnavailRE.MatchString(errMsg) || modelUnavailRE.MatchString(respBody)
 	// A plain rate limit (`rate_limit_error`, "Rate limit exceeded") is a limit too: a model at its cap reports it
@@ -2102,18 +2120,28 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 	}
 	isRate := (statusCode == 429 || rate) && !freeOrGo && !unavailable && !denied
 	hold := DefaultLimitHold
-	if denied {
+	switch {
+	case denied:
 		hold = DefaultDeniedHold
-	} else if isRate {
+	case isRate:
 		hold = DefaultRateHold
+		if retryAfter > hold {
+			hold = retryAfter
+		}
 		// A rate limit that names its own end takes that end when it is longer ("reset in 3 days"), never a shorter
 		// one: an in-flight retry's delay ("retrying in 5s") is not the end of the limit.
 		if d, ok := NamedReset(text); ok && d > hold {
 			hold = d
 		}
-	} else if rm := opencodeResetRE.FindStringSubmatch(text); rm != nil {
-		if d := ParseDuration(rm[1]); d > 0 {
-			hold = d
+	case retryAfter > 0:
+		hold = retryAfter
+	default:
+		if rm := opencodeResetRE.FindStringSubmatch(text); rm != nil {
+			if d := ParseDuration(rm[1]); d > 0 {
+				hold = d
+			}
+		} else if FreeTierSpent(text) {
+			hold = DefaultFreeTierHold
 		}
 	}
 	return LimitHit{
@@ -2148,6 +2176,8 @@ func MatchPaneLimit(lines []string) (LimitHit, bool) {
 				if d := ParseDuration(rm[1]); d > 0 {
 					hold = d
 				}
+			} else if FreeTierSpent(m) {
+				hold = DefaultFreeTierHold
 			}
 			return LimitHit{
 				Message:  strings.TrimSpace(m),
@@ -2328,8 +2358,8 @@ func RecentSessionMetas(dbPath string, since time.Time) []SessionMeta {
 }
 
 // ModelTokensSince is the tokens (input, cache writes, output and reasoning, as `mesh cost` counts them) the assistant
-// replies of `model` ("provider/model") used since `since`, across every session in `opencode.db`: what an OpenCode
-// free model spent toward its daily cap. 0 when the database can't be read.
+// replies of `model` ("provider/model") used since `since`, across every session in `opencode.db`: what one OpenCode
+// free model spent toward its per-model cap when a limit is not the whole pool's. 0 when the database can't be read.
 func ModelTokensSince(dbPath, model string, since time.Time) int64 {
 	db, err := openDB(dbPath)
 	if err != nil || model == "" {
@@ -2354,6 +2384,50 @@ func ModelTokensSince(dbPath, model string, since time.Time) int64 {
 		var raw string
 		var m opencodeUsageMessage
 		if rows.Scan(&raw) != nil || json.Unmarshal([]byte(raw), &m) != nil || m.Tokens == nil {
+			continue
+		}
+		total += m.Tokens.Input + m.Tokens.Cache.Write + m.Tokens.Output + m.Tokens.Reasoning
+	}
+	return total
+}
+
+// FreeTokensSince is the tokens (input, cache writes, output and reasoning, as ModelTokensSince counts them) every
+// zero-cost free model of one provider ref (`opencode` for the default account, `mesh-opencode-zen` for an added
+// one) spent since `since` in `dbPath`: the whole workspace's free pool, one scan rather than one per model. `models`
+// are the pool's canonical refs (`opencode/<id>`). 0 when the database can't be read.
+func FreeTokensSince(dbPath, provider string, models []string, since time.Time) int64 {
+	if dbPath == "" || provider == "" || len(models) == 0 {
+		return 0
+	}
+	ids := make(map[string]bool, len(models))
+	for _, m := range models {
+		if id := strings.TrimPrefix(m, "opencode/"); id != "" {
+			ids[id] = true
+		}
+	}
+	if len(ids) == 0 {
+		return 0
+	}
+	db, err := openDB(dbPath)
+	if err != nil {
+		return 0
+	}
+	defer db.Close()
+	var total int64
+	if dbV2(db) {
+		total = freeTokensSinceV2(db, provider, ids, since)
+	}
+	rows, err := db.Query(`SELECT data FROM message WHERE time_created >= ?
+		AND json_extract(data, '$.role') = 'assistant'
+		AND json_extract(data, '$.providerID') = ?`, since.UnixMilli(), provider)
+	if err != nil {
+		return total
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		var m opencodeUsageMessage
+		if rows.Scan(&raw) != nil || json.Unmarshal([]byte(raw), &m) != nil || m.Tokens == nil || !ids[m.ModelID] {
 			continue
 		}
 		total += m.Tokens.Input + m.Tokens.Cache.Write + m.Tokens.Output + m.Tokens.Reasoning

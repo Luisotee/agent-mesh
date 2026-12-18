@@ -320,7 +320,7 @@ func renderUsage(m proto.Message, w io.Writer) {
 				line += ", resets " + clockOf(f.ResetsAt.AsTime(), now)
 			}
 			if f.EstDailyTokens > 0 {
-				line += fmt.Sprintf(" (≈ %s tokens a day)", tokensText(f.EstDailyTokens))
+				line += fmt.Sprintf(" (≈ %s tokens an hour before a block, median of %d)", tokensText(f.EstDailyTokens), f.Hits)
 			}
 			parts = append(parts, line)
 		}

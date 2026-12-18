@@ -434,7 +434,7 @@ export default {
         s.failed = true
         const e = failedWith
         report("error", sessionID, {
-          error: { name: e.type ?? "", message: e.message ?? "", statusCode: e.status ?? 0, responseBody: e.response?.body ?? "" },
+          error: { name: e.type ?? "", message: e.message ?? "", statusCode: e.status ?? 0, responseBody: e.response?.body ?? "", retryAfterMs: e.retryAfterMs ?? 0 },
         })
         return
       }

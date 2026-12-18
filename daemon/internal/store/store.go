@@ -1389,34 +1389,36 @@ func (t *Tx) PutModelLimit(kind, account, model string, until time.Time) error {
 	return err
 }
 
-// ModelLimitHit is one OpenCode free-model hit at a limit.
+// ModelLimitHit is one OpenCode free-model hit at a limit: a pool event (model "free", one per account) or an old
+// per-model row (account "" on rows from before migration 0053).
 type ModelLimitHit struct {
 	Kind             string
+	Account          string
 	Model            string
 	HitAt            time.Time
 	ResetsAt         time.Time
 	TokensSinceReset int64
 }
 
-// AddModelLimitHit records that an OpenCode free model was hit at a limit.
-func (t *Tx) AddModelLimitHit(kind, model string, hitAt, resetsAt time.Time, tokensSince int64) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limit_hits (kind, model, hit_at, resets_at, tokens_since_reset)
-		VALUES (?, ?, ?, ?, ?)`, kind, model, nanos(hitAt), nanos(resetsAt), tokensSince)
+// AddModelLimitHit records that an OpenCode free model (or its pool) was hit at a limit.
+func (t *Tx) AddModelLimitHit(kind, account, model string, hitAt, resetsAt time.Time, tokensSince int64) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limit_hits (kind, account, model, hit_at, resets_at, tokens_since_reset)
+		VALUES (?, ?, ?, ?, ?, ?)`, kind, account, model, nanos(hitAt), nanos(resetsAt), tokensSince)
 	return err
 }
 
 // SetModelLimitHitTokens writes the tokens counted for a recorded hit (the count runs after the hit is stored).
-func (t *Tx) SetModelLimitHitTokens(kind, model string, hitAt time.Time, tokens int64) error {
+func (t *Tx) SetModelLimitHitTokens(kind, account, model string, hitAt time.Time, tokens int64) error {
 	_, err := t.tx.ExecContext(t.ctx, `UPDATE model_limit_hits SET tokens_since_reset = ?
-		WHERE kind = ? AND model = ? AND hit_at = ?`, tokens, kind, model, nanos(hitAt))
+		WHERE kind = ? AND account = ? AND model = ? AND hit_at = ?`, tokens, kind, account, model, nanos(hitAt))
 	return err
 }
 
 // CloseModelLimitHit marks a free model's hits as over at `at`: the model answered before the reset they named, so
 // `mesh usage` shows no future reset and the next cap starts a new window instead of counting as a repeat.
-func (t *Tx) CloseModelLimitHit(kind, model string, at time.Time) error {
+func (t *Tx) CloseModelLimitHit(kind, account, model string, at time.Time) error {
 	_, err := t.tx.ExecContext(t.ctx, `UPDATE model_limit_hits SET resets_at = ?
-		WHERE kind = ? AND model = ? AND resets_at > ?`, nanos(at), kind, model, nanos(at))
+		WHERE kind = ? AND account = ? AND model = ? AND resets_at > ?`, nanos(at), kind, account, model, nanos(at))
 	return err
 }
 
@@ -1428,7 +1430,7 @@ func (t *Tx) PruneModelLimitHits(before time.Time) error {
 
 // ModelLimitHits are the free-model hits of kind since `since`, oldest first.
 func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT kind, model, hit_at, resets_at, tokens_since_reset FROM model_limit_hits
+	rows, err := r.q.QueryContext(r.ctx, `SELECT kind, account, model, hit_at, resets_at, tokens_since_reset FROM model_limit_hits
 		WHERE kind = ? AND hit_at >= ? ORDER BY hit_at`, kind, nanos(since))
 	if err != nil {
 		return nil, err
@@ -1438,7 +1440,7 @@ func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, e
 	for rows.Next() {
 		var h ModelLimitHit
 		var hitAt, resetsAt int64
-		if err := rows.Scan(&h.Kind, &h.Model, &hitAt, &resetsAt, &h.TokensSinceReset); err != nil {
+		if err := rows.Scan(&h.Kind, &h.Account, &h.Model, &hitAt, &resetsAt, &h.TokensSinceReset); err != nil {
 			return nil, err
 		}
 		h.HitAt, h.ResetsAt = time.Unix(0, hitAt), time.Unix(0, resetsAt)

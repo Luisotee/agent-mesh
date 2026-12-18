@@ -6536,7 +6536,8 @@ export type GetUsageResponse = Message<"agentmesh.v1.GetUsageResponse"> & {
   go: GoUsageWindow[];
 
   /**
-   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * OpenCode's free pool hit at a limit over the last 7 days, one entry per account (pool), with its reset and an
+   * estimate of the tokens spent in the hour before a block.
    *
    * @generated from field: repeated agentmesh.v1.FreeModelLimit free_limits = 15;
    */
@@ -7029,7 +7030,7 @@ export const GoUsageWindowSchema: GenMessage<GoUsageWindow> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_mesh, 193);
 
 /**
- * One of OpenCode's free models hit at a limit over the last 7 days.
+ * One of OpenCode's free pools (an account's workspace-wide free models) hit at a limit over the last 7 days.
  *
  * @generated from message agentmesh.v1.FreeModelLimit
  */
@@ -7055,7 +7056,8 @@ export type FreeModelLimit = Message<"agentmesh.v1.FreeModelLimit"> & {
   resetsAt?: Timestamp | undefined;
 
   /**
-   * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+   * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+   * unknown. The field name stays for wire compatibility.
    *
    * @generated from field: int64 est_daily_tokens = 5;
    */

@@ -52,7 +52,8 @@ public interface FreeModelLimitOrBuilder extends
 
   /**
    * <pre>
-   * A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+   * A median of the tokens the pool spent in the hour before a block, once there are at least 3 events; 0 when
+   * unknown. The field name stays for wire compatibility.
    * </pre>
    *
    * <code>int64 est_daily_tokens = 5 [json_name = "estDailyTokens"];</code>
