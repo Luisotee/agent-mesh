@@ -5,7 +5,7 @@
 # --wait seconds it puts <bin>.bak back, restarts again and exits 1 (docs/relay.md, "Deploying the MESH2 relay").
 #
 #   update.sh --new <path> --sha256 <hex> [--bin /usr/local/bin/mesh-relay] [--unit agent-mesh-relay]
-#             [--health http://127.0.0.1:8080/healthz] [--wait 30]
+#             [--health <unit --listen>/healthz] [--wait 30]
 #
 # It runs itself again under `systemd-run --wait --pipe`, so a dropped ssh session (`mesh ssh` signs through the relay
 # this restarts) can't stop it between the swap and the check. The restart is inside this script, past the agents'
@@ -13,7 +13,7 @@
 # the advice for anything this script does not cover.
 set -euo pipefail
 
-new="" sum="" bin=/usr/local/bin/mesh-relay unit=agent-mesh-relay health=http://127.0.0.1:8080/healthz wait=30
+new="" sum="" bin=/usr/local/bin/mesh-relay unit=agent-mesh-relay health="" wait=30
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
@@ -22,6 +22,75 @@ usage() {
 die() {
   echo "update.sh: $*" >&2
   exit 1
+}
+
+# Reads the relay's --listen from the unit's ExecStart and turns it into the local /healthz URL. The relay's
+# listen address comes only from that flag (no env or file), so the unit is the source of truth.
+derive_health() {
+  local execstart argv listen tls
+  execstart=$(systemctl show -p ExecStart --value "$unit") || die "cannot read ExecStart of $unit"
+  argv=""
+  if [[ "$execstart" == *"argv[]="* ]]; then
+    argv=${execstart#*argv[]=}
+    argv=$(printf '%s\n' "$argv" | head -n 1 | sed 's/ ; [a-z_]*=.*$//')
+  fi
+  [[ -n "$argv" ]] || die "cannot find argv[] in ExecStart of $unit (pass --health)"
+
+  local -a words
+  read -r -a words <<<"$argv"
+  listen=""
+  tls=""
+  local i w
+  for ((i = 0; i < ${#words[@]}; i++)); do
+    w=${words[i]}
+    case "$w" in
+      --listen=* | -listen=*)
+        listen=${w#*=}
+        ;;
+      --listen | -listen)
+        ((i + 1 < ${#words[@]})) || die "$w needs a value in ExecStart of $unit (pass --health)"
+        i=$((i + 1))
+        listen=${words[i]}
+        ;;
+      --tls-cert=* | -tls-cert=*)
+        tls=${w#*=}
+        ;;
+      --tls-cert | -tls-cert)
+        tls=1
+        if ((i + 1 < ${#words[@]})) && [[ ${words[i + 1]} != -* ]]; then
+          i=$((i + 1))
+          tls=${words[i]}
+        fi
+        ;;
+    esac
+  done
+
+  [[ -n "$listen" ]] || listen=":8080"
+  [[ "$listen" == *'$'* ]] && die "listen address in ExecStart of $unit uses a variable ($listen): pass --health"
+
+  local host port
+  if [[ "$listen" == \[*\]:* ]]; then
+    host=${listen%:*}
+    port=${listen##*:}
+  elif [[ "$listen" == *:*:* ]]; then
+    die "listen address in ExecStart of $unit ($listen) is ambiguous: pass --health"
+  else
+    host=${listen%:*}
+    port=${listen##*:}
+    if [[ "$host" == "$listen" ]]; then
+      die "listen address in ExecStart of $unit ($listen) has no port: pass --health"
+    fi
+  fi
+  [[ -n "$port" ]] || die "listen address in ExecStart of $unit ($listen) has no port: pass --health"
+
+  case "$host" in
+    "" | "0.0.0.0") host="127.0.0.1" ;;
+    "::" | "[::]") host="[::1]" ;;
+  esac
+
+  local scheme="http"
+  if [[ -n "$tls" ]]; then scheme="https"; fi
+  health="${scheme}://${host}:${port}/healthz"
 }
 
 args=("$@")
@@ -56,6 +125,11 @@ command -v curl >/dev/null || die "curl is not installed"
 systemctl cat "$unit" >/dev/null 2>&1 || die "no systemd unit $unit (--unit)"
 
 if [[ -z "${RELAY_UPDATE_DETACHED:-}" ]]; then
+  if [[ -z "$health" ]]; then
+    derive_health
+    echo "update.sh: health check at $health"
+    args+=(--health "$health")
+  fi
   self="$(readlink -f "${BASH_SOURCE[0]}")"
   new="$(readlink -f "$new")"
   for i in "${!args[@]}"; do
@@ -75,8 +149,10 @@ echo "$sum  $new" | sha256sum -c --quiet - || die "$new does not have SHA-256 $s
 
 healthy() {
   local i
+  local -a k=()
+  if [[ "$health" == https://* ]]; then k=(-k); fi
   for ((i = 0; i < wait; i++)); do
-    if systemctl is-active --quiet "$unit" && curl -fsS --max-time 3 -o /dev/null "$health"; then
+    if systemctl is-active --quiet "$unit" && curl -fsS "${k[@]}" --max-time 3 -o /dev/null "$health"; then
       return 0
     fi
     sleep 1
