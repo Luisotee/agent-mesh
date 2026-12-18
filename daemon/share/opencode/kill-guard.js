@@ -5,6 +5,7 @@
 // by regular expression, which reads a command line less exactly. It guards against a mistake, not a determined agent.
 
 import { hostname, networkInterfaces } from "node:os"
+import { isIPv4 } from "node:net"
 
 // what may stand between a command's start and the command: a shell keyword, an assignment, or a wrapper with its
 // options (`sudo -u x`, `timeout 5`, `xargs -n1`)
@@ -105,8 +106,43 @@ const sshDestination = (args) => {
   return null
 }
 const numericHost = /^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$/
+// a dotted quad without leading zeros (what Go's net.ParseIP accepts)
+const canonicalV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+const ownAddresses = () => {
+  const own = new Set()
+  for (const list of Object.values(networkInterfaces()))
+    for (const a of list ?? []) own.add(normalizeIP(a.address.split("%")[0]) ?? a.address.toLowerCase())
+  return own
+}
+// an IPv6 address in the URL parser's compressed form, or null
+const normalizeIP = (h) => {
+  if (!h.includes(":")) return h
+  try {
+    return new URL("http://[" + h + "]/").hostname.slice(1, -1)
+  } catch {
+    return null
+  }
+}
+const isLocalAddress = (h) => {
+  if (isIPv4(h)) return h.startsWith("127.") || h === "0.0.0.0" || ownAddresses().has(h)
+  const n = normalizeIP(h)
+  if (n === null) return false
+  if (n === "::1" || n === "::") return true
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(n) // ::ffff:a.b.c.d
+  if (mapped) {
+    const hi = parseInt(mapped[1], 16)
+    const lo = parseInt(mapped[2], 16)
+    return isLocalAddress([hi >> 8, hi & 255, lo >> 8, lo & 255].join("."))
+  }
+  return ownAddresses().has(n)
+}
+// whether an ssh destination is this machine (`shellmatch.isLocalHost`): localhost and its /etc/hosts names, a loopback
+// or own address, the own host name, a numeric form ssh would read as an address that is no canonical one here, and a
+// destination the shell expands: all local, the careful side. A name is never resolved.
 const isLocalHost = (dest) => {
-  let h = dest.trim().toLowerCase().replace(/^ssh:\/\//, "")
+  let h = dest.trim().toLowerCase()
+  if (/[$~*?{}`\\]/.test(h) || h.indexOf("[") > 0) return true
+  h = h.replace(/^ssh:\/\//, "")
   if (h.includes("@")) h = h.slice(h.lastIndexOf("@") + 1)
   h = h.split(/[/?]/)[0]
   if (h.startsWith("[")) {
@@ -114,17 +150,17 @@ const isLocalHost = (dest) => {
     if (e > 0) h = h.slice(1, e)
   } else if (h.split(":").length === 2) h = h.split(":")[0]
   h = h.replace(/\.$/, "").split("%")[0]
-  if (h === "" || h === "localhost" || h.endsWith(".localhost")) return true
-  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h)
-  if (numericHost.test(h) && !(v4 && v4.slice(1).every((n) => Number(n) <= 255))) return true
+  if (h === "" || h === "localhost" || h.endsWith(".localhost") || h === "localhost.localdomain") return true
+  if (h === "ip6-localhost" || h === "ip6-loopback") return true
+  if (numericHost.test(h) && !canonicalV4.test(h)) return true
   const hn = hostname().toLowerCase()
   if (h === hn || h === hn.split(".")[0]) return true
-  if (v4 && (v4[1] === "127" || h === "0.0.0.0")) return true
-  if (h === "::1" || h === "::") return true
-  for (const list of Object.values(networkInterfaces()))
-    for (const a of list ?? []) if (a.address.toLowerCase() === h) return true
-  return false
+  return isLocalAddress(h)
 }
+// an ssh `-o HostName=…` option: where the connection really goes
+const hostNameOption = /hostname(?:\s*=\s*|\s+)["']?([^\s"';]+)/gi
+const sshRunsHere = (dest, text) =>
+  isLocalHost(dest) || [...text.matchAll(hostNameOption)].some((m) => isLocalHost(m[1]))
 // a command's words with their quotes taken off (`shellmatch.shellWords`)
 const shellWords = (s) => {
   const words = []
@@ -155,19 +191,20 @@ const shellWords = (s) => {
   if (inWord) words.push(cur)
   return words
 }
+// the index of the ssh command word in a segment's words: the prefix plainSSH matched (wrappers and all) ends there
+const sshWordIndex = (m) => shellWords(m[0]).length - 1
 const remoteSSHLocalPart = (seg) => {
-  const bare = seg.replace(/["']/g, "")
-  const m = plainSSH.exec(bare)
+  const m = plainSSH.exec(seg.replace(/["']/g, ""))
   if (!m || seg.includes("$(") || seg.includes("`")) return seg
   const all = shellWords(seg)
-  const at = all.findIndex((w) => /^(?:\S*\/)?ssh(?:\.exe)?$/i.test(w))
-  if (at < 0) return seg
+  const at = sshWordIndex(m)
   const words = all.slice(at + 1)
   const found = sshDestination(words)
   if (!found) return seg
-  const head = all.slice(0, at + 1).join(" ") + " " + words.slice(0, found.n).join(" ")
-  if (isLocalHost(found.dest)) return seg + " ; " + words.slice(found.n + 1).join(" ") + " ; "
-  return " " + head + " "
+  const rest = words.slice(found.n + 1)
+  if (new RegExp(sshLocalCommand.source, "i").test(rest.join(" "))) return seg // an option after the destination that runs a command here
+  if (sshRunsHere(found.dest, seg)) return seg + " ; " + rest.join(" ") + " ; "
+  return " " + all.slice(0, at + 1).join(" ") + " " + words.slice(0, found.n).join(" ") + " "
 }
 // an ssh option that runs a command on this machine, up to its value, in any form OpenSSH takes (-o K=V, -oK V,
 // clustered -4oK=V, quoted, any case, behind any wrapper)
@@ -214,30 +251,69 @@ const withoutMeshRemote = (line) => {
 // host, its line goes on to no pipe, and an unquoted delimiter's body holds no `$(` or backquote. A body fed to anything
 // else (`bash <<EOF`), one with no terminator, and a line with more than one heredoc or a `<<<` stay.
 const heredoc = /<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([A-Za-z0-9_]+))/g
+// the quote state at the end of s, read from the state `open` ("", ' or "), and whether it met a backslash or a # outside
+// quotes, which withoutHeredocData does not try to follow
+const quoteScan = (open, s) => {
+  let tainted = false
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (open === "'") {
+      if (c === "'") open = ""
+    } else if (c === "\\") {
+      tainted = true
+      i++
+    } else if (open === '"') {
+      if (c === '"') open = ""
+    } else if (c === "'" || c === '"') open = c
+    else if (c === "#") tainted = true
+  }
+  return [open, tainted]
+}
 const dataFeeder = (before) => {
-  const cut = Math.max(...[...";&|(){}`"].map((c) => before.lastIndexOf(c)))
-  const seg = before.slice(cut + 1).replace(/["']/g, "")
+  let quote = ""
+  for (let i = 0; i < before.length; i++) {
+    // the last separator outside quotes starts the command
+    const c = before[i]
+    if (quote) {
+      if (c === quote) quote = ""
+    } else if (c === "'" || c === '"') quote = c
+    else if (";&|(){}`".includes(c)) {
+      before = before.slice(i + 1)
+      i = -1
+    }
+  }
   const cat = new RegExp("^\\s*" + lead + "(?:\\S*/)?(?:cat|tee)(?=\\s|$)", "i")
-  if (cat.test(seg)) return true
-  const m = plainSSH.exec(seg)
+  if (cat.test(before.replace(/["']/g, ""))) return true
+  const m = plainSSH.exec(before.replace(/["']/g, ""))
   if (!m) return false
-  const all = shellWords(before.slice(cut + 1))
-  const at = all.findIndex((w) => /^(?:\S*\/)?ssh(?:\.exe)?$/i.test(w))
-  const found = at < 0 ? null : sshDestination(all.slice(at + 1))
-  return found !== null && !isLocalHost(found.dest)
+  const all = shellWords(before)
+  const found = sshDestination(all.slice(sshWordIndex(m) + 1))
+  return found !== null && !sshRunsHere(found.dest, before)
 }
 const withoutHeredocData = (line) => {
   if (!line.includes("<<") || line.includes("<<<")) return line
   const lines = line.split("\n")
   const out = []
+  let open = "" // the quote a line starts in
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     const ms = [...l.matchAll(heredoc)]
-    if (ms.length !== 1) {
+    const keep = () => {
       out.push(l)
+      open = quoteScan(open, l)[0]
+    }
+    if (open || ms.length !== 1) {
+      keep()
       continue
     }
     const m = ms[0]
+    // the operator must be one the shell reads (outside quotes, before any comment), its delimiter word ending where bash's does
+    const [st, tainted] = quoteScan("", l.slice(0, m.index))
+    const next = l[m.index + m[0].length]
+    if (st || tainted || (next !== undefined && !" \t\r;|&<>()".includes(next))) {
+      keep()
+      continue
+    }
     const quoted = m[2] !== undefined || m[3] !== undefined
     const delim = m[2] ?? m[3] ?? m[4]
     let end = -1
@@ -252,10 +328,12 @@ const withoutHeredocData = (line) => {
     const body = end > i ? lines.slice(i + 1, end).join("\n") : ""
     const after = l.slice(m.index + m[0].length)
     if (end < 0 || !dataFeeder(l.slice(0, m.index)) || after.includes("|") || (!quoted && (body.includes("$(") || body.includes("`")))) {
-      out.push(l)
+      keep()
       continue
     }
-    out.push(l.slice(0, m.index) + " " + after)
+    const kept = l.slice(0, m.index) + " " + after
+    out.push(kept)
+    open = quoteScan(open, kept)[0]
     i = end
   }
   return out.join("\n")

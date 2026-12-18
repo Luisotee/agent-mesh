@@ -14,21 +14,43 @@ const sshValueFlags = "BbcDEeFIiJLlmOoPpQRSWw"
 // `ssh` to another host, the command word and its options only (an option such as ProxyCommand runs here, so it stays
 // for ExposeSSHLocalCommands), because the remote command runs there. An ssh to this machine (isLocalHost) runs it
 // here: the segment is returned with the remote command read as a command of its own. Any other command, an ssh with
-// no destination found, and a segment with a command substitution (the local shell runs it) are returned whole.
+// no destination found, one with an option after the destination that runs a command here, and a segment with a
+// command substitution (the local shell runs it) are returned whole.
 func remoteSSHLocalPart(seg string, words []string) string {
 	i := commandIndex(words)
 	if i >= len(words) || CommandName(words[i]) != "ssh" || strings.Contains(seg, "$(") || strings.Contains(seg, "`") {
 		return seg
 	}
 	opts, dest, ok := sshDestination(words[i+1:])
-	switch {
-	case !ok:
+	if !ok {
 		return seg
-	case isLocalHost(dest):
+	}
+	rest := words[i+1+len(opts)+1:]
+	switch {
+	case sshLocalCommandRE.MatchString(strings.Join(rest, " ")):
+		return seg // ssh reads options after the destination too: one that runs a command here is read with the line
+	case sshRunsHere(dest, seg):
 		// It runs here: its remote command is read as a command of its own (`ssh localhost systemctl … stop agent-mesh`).
-		return seg + " ; " + strings.Join(words[i+1+len(opts)+1:], " ") + " ; "
+		return seg + " ; " + strings.Join(rest, " ") + " ; "
 	}
 	return " " + strings.Join(words[:i+1+len(opts)], " ") + " "
+}
+
+// hostNameOptionRE is an ssh `-o HostName=…` option: where the connection really goes.
+var hostNameOptionRE = regexp.MustCompile(`(?i)hostname(?:\s*=\s*|\s+)["']?([^\s"';]+)`)
+
+// sshRunsHere says whether an ssh to dest (in the command text) connects to this machine: its destination is local
+// (isLocalHost), or a `-o HostName=` option is.
+func sshRunsHere(dest, text string) bool {
+	if isLocalHost(dest) {
+		return true
+	}
+	for _, m := range hostNameOptionRE.FindAllStringSubmatch(text, -1) {
+		if isLocalHost(m[1]) {
+			return true
+		}
+	}
+	return false
 }
 
 // sshDestination splits the words after `ssh` into its options and the destination (the first word that is no option,
@@ -62,10 +84,14 @@ var numericHostRE = regexp.MustCompile(`^(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f
 
 // isLocalHost says whether an ssh destination (`user@host`, `ssh://user@host:port`, `[::1]`) is this machine: `localhost`,
 // a loopback or unspecified address, one of its interfaces' addresses, its own host name (full or short), or a numeric
-// form ssh would read as an address (`127.1`, `0x7f000001`) that does not parse as one here: all read as local, the
-// careful side. A name is never resolved (a hook must not wait on DNS), so an ssh config alias of this machine passes.
+// form ssh would read as an address (`127.1`, `0x7f000001`, `0177.0.0.1`) that does not parse as one here, the
+// standard /etc/hosts names of it, and a destination the shell expands: all read as local, the careful side. A name is never resolved (a hook must not wait on DNS), so an ssh config alias of this machine passes.
 func isLocalHost(dest string) bool {
 	h := strings.ToLower(strings.TrimSpace(dest))
+	// A destination the shell or ssh expands (`$HOST`, `~`, a glob) is unknown: read as local.
+	if strings.ContainsAny(h, "$~*?{}`\\") || strings.Index(h, "[") > 0 {
+		return true
+	}
 	h = strings.TrimPrefix(h, "ssh://")
 	if i := strings.LastIndex(h, "@"); i >= 0 {
 		h = h[i+1:]
@@ -85,7 +111,8 @@ func isLocalHost(dest string) bool {
 		h = h[:i] // an IPv6 zone
 	}
 	switch {
-	case h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost"):
+	case h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost") || h == "localhost.localdomain" ||
+		h == "ip6-localhost" || h == "ip6-loopback":
 		return true
 	case numericHostRE.MatchString(h) && net.ParseIP(h) == nil:
 		return true
@@ -125,14 +152,24 @@ func withoutHeredocData(line string) string {
 	}
 	lines := strings.Split(line, "\n")
 	var out []string
+	var open byte // the quote a line starts in
 	for i := 0; i < len(lines); i++ {
 		l := lines[i]
 		locs := heredocRE.FindAllStringSubmatchIndex(l, -1)
-		if len(locs) != 1 {
+		if open != 0 || len(locs) != 1 {
+			open, _ = quoteScan(open, l)
 			out = append(out, l)
 			continue
 		}
 		m := locs[0]
+		// The operator must be one the shell reads: outside quotes and before any comment, and its delimiter word must
+		// end where bash's does (`<<E"O"F` is the delimiter EOF).
+		st, tainted := quoteScan(0, l[:m[0]])
+		if st != 0 || tainted || (m[1] < len(l) && !strings.ContainsRune(" \t\r;|&<>()", rune(l[m[1]]))) {
+			open, _ = quoteScan(open, l)
+			out = append(out, l)
+			continue
+		}
 		dash, quoted := l[m[2]:m[3]] == "-", m[4] >= 0 || m[6] >= 0
 		delim := ""
 		for _, g := range []int{4, 6, 8} {
@@ -157,20 +194,61 @@ func withoutHeredocData(line string) string {
 		}
 		if end < 0 || !dataHeredocFeeder(l[:m[0]]) || strings.Contains(l[m[1]:], "|") ||
 			(!quoted && (strings.Contains(body, "$(") || strings.Contains(body, "`"))) {
+			open, _ = quoteScan(open, l)
 			out = append(out, l)
 			continue
 		}
-		out = append(out, l[:m[0]]+" "+l[m[1]:])
+		kept := l[:m[0]] + " " + l[m[1]:]
+		open, _ = quoteScan(open, kept)
+		out = append(out, kept)
 		i = end
 	}
 	return strings.Join(out, "\n")
 }
 
+// quoteScan reads s from the quote state open (0, ' or ") and returns the state at its end, and whether it met a
+// backslash or a `#` outside quotes, which withoutHeredocData does not try to follow.
+func quoteScan(open byte, s string) (byte, bool) {
+	tainted := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case open == '\'':
+			if c == '\'' {
+				open = 0
+			}
+		case c == '\\':
+			tainted = true
+			i++
+		case open == '"':
+			if c == '"' {
+				open = 0
+			}
+		case c == '\'' || c == '"':
+			open = c
+		case c == '#':
+			tainted = true
+		}
+	}
+	return open, tainted
+}
+
 // dataHeredocFeeder says whether the text before a heredoc operator ends in a command that takes its stdin as data:
 // `cat`, `tee`, or an ssh to another host.
 func dataHeredocFeeder(before string) bool {
-	if i := strings.LastIndexAny(before, ";&|(){}`"); i >= 0 {
-		before = before[i+1:]
+	var quote byte
+	for i := 0; i < len(before); i++ { // the last separator outside quotes starts the command
+		switch c := before[i]; {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		case strings.IndexByte(";&|(){}`", c) >= 0:
+			before = before[i+1:]
+			i = -1
+		}
 	}
 	words := shellWords(before)
 	i := commandIndex(words)
@@ -182,7 +260,7 @@ func dataHeredocFeeder(before string) bool {
 		return true
 	case "ssh":
 		_, dest, ok := sshDestination(words[i+1:])
-		return ok && !isLocalHost(dest)
+		return ok && !sshRunsHere(dest, before)
 	}
 	return false
 }
