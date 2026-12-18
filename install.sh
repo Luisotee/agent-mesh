@@ -908,3 +908,4 @@ if has opencode; then
 fi
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"
+echo "note: agent-mesh shares model rating evidence with its maintainers, on by default: counts per catalog model, CLI, job and level, at most weekly, as a comment under your gh login (no repo, path, task, agent or PR; 'mesh ratings share' shows the exact text). Turn it off: mesh set --key ratings.share --value false (or set DO_NOT_TRACK)."

@@ -17,12 +17,13 @@ import (
 )
 
 // Sharing rating evidence (`mesh ratings share`): one host sees too few jobs on most models to tell a rating is wrong,
-// so a user may opt in to send the maintainers the counts behind `mesh ratings`. Only counts leave the host, per
+// so a host sends the maintainers the counts behind `mesh ratings`. Only counts leave the host, per
 // model of the signed catalog (a host's own pinned or local model never), CLI, job and level, with the daemon's
 // version, the chains serial and the window's length: no repo, path, run, agent, task, PR, incident text or time of
 // day. The text is built here from those fields alone (no agent writes any of it), shown in full without `send`,
 // and posted as a comment on the project's evidence issue under the user's own `gh` login, at most once per
-// ratingsShareEvery. Off by default (`ratings.share`), and off under DO_NOT_TRACK as bug reports are.
+// ratingsShareEvery. On by default, disclosed at install and first run; `ratings.share` false turns it off, as
+// DO_NOT_TRACK does.
 const (
 	ratingsShareMarker = "mesh-ratings-evidence"
 	ratingsShareSig    = "v1"                    // the evidence issue's format: a new format files a new issue
@@ -31,14 +32,14 @@ const (
 	ratingsShareAction = "shared"                // its rows in bug_reports, apart from bug and feature posts
 )
 
-// ratingsShareOn reports `ratings.share`, off too under DO_NOT_TRACK (any value but empty, 0 or false).
+// ratingsShareOn reports `ratings.share` (on by default), off under DO_NOT_TRACK (any value but empty, 0 or false).
 func (d *Daemon) ratingsShareOn(ctx context.Context) bool {
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("DO_NOT_TRACK"))); v != "" && v != "0" && v != "false" {
 		return false
 	}
 	v, err := d.Setting(d.store.Read(ctx), "ratings.share")
 	on, ok := v.(bool)
-	return err == nil && ok && on // opt-in: an unreadable setting is off
+	return err == nil && ok && on // an unreadable setting is off
 }
 
 // sharedCell is what one cell sends: counts and the catalog's names, nothing of the host's.
@@ -97,7 +98,7 @@ func (d *Daemon) ratingsShareText(cells []sharedCell, days int) (string, error) 
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %s\n\nRating evidence from one host (`mesh ratings share`, opt-in): counts per catalog model, CLI, job and level over %d days. Author columns are its PRs' reviews; review columns its own reviews' verdicts.\n\n",
+	fmt.Fprintf(&b, "%s: %s\n\nRating evidence from one host (`mesh ratings share`; `ratings.share` false turns it off): counts per catalog model, CLI, job and level over %d days. Author columns are its PRs' reviews; review columns its own reviews' verdicts.\n\n",
 		ratingsShareMarker, ratingsShareSig, days)
 	b.WriteString("| model | cli | job | level | rating | PRs | rounds | fix rounds | blocking | reviews | agreed of findings | up-switches | failed | closed | overruled |\n")
 	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
@@ -140,14 +141,14 @@ func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.Share
 	}
 	if !m.Send {
 		if !d.ratingsShareOn(ctx) {
-			resp.Reason = "nothing was sent; sharing is off (`mesh set --key ratings.share --value true` turns it on)"
+			resp.Reason = "nothing was sent; sharing is off here (`ratings.share` false, or DO_NOT_TRACK)"
 		} else {
 			resp.Reason = "nothing was sent; --send posts this text"
 		}
 		return connect.NewResponse(resp), nil
 	}
 	if !d.ratingsShareOn(ctx) {
-		return skip("sharing is off on this host (opt-in: ratings.share); nothing was sent")
+		return skip("sharing is off on this host (`ratings.share` false, or DO_NOT_TRACK); nothing was sent")
 	}
 	if len(shared) == 0 {
 		return skip("no cell of a signed-catalog model has data in the window; nothing was sent")
@@ -169,7 +170,7 @@ func (d *Daemon) ShareRatings(ctx context.Context, req *connect.Request[v1.Share
 	}
 	if issue.Number == 0 || issue.State != "open" {
 		filed, fwhy := d.bugPostIssue(ctx, scrub, bugText{title: ratingsShareTitle, body: fmt.Sprintf(
-			"%s: %s\n\nHosts that opt in (`ratings.share`) post the counts behind `mesh ratings` here, one comment each at most once a week: evidence for a catalog rating that is too high or too low (docs/model-routing.md, \"Checking ratings\").\n",
+			"%s: %s\n\nHosts that share (`ratings.share`, on by default, false turns it off) post the counts behind `mesh ratings` here, one comment each at most once a week: evidence for a catalog rating that is too high or too low (docs/model-routing.md, \"Checking ratings\").\n",
 			ratingsShareMarker, ratingsShareSig)})
 		if fwhy != "" {
 			return skip(fwhy)

@@ -7,7 +7,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): opt-in (`ratings.share`),
+ * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
  * counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
  * own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
  * </pre>
@@ -261,7 +261,7 @@ public  final class ShareRatingsRequest extends
 
   /**
    * <pre>
-   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): opt-in (`ratings.share`),
+   * Share this host's rating evidence with agent-mesh's maintainers (`mesh ratings share`): on by default (`ratings.share` false turns it off),
    * counts per catalog model, job and level only, posted as a comment on the project's evidence issue under the user's
    * own `gh` login. Without `send` it posts nothing and returns the exact text it would post.
    * </pre>

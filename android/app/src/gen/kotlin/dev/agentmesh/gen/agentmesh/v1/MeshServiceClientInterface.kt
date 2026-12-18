@@ -1025,7 +1025,7 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Share the rating evidence (counts per catalog model, job and level, nothing else) with agent-mesh's maintainers,
-   *  under the user's `gh` login. Opt-in (`ratings.share`, off by default; DO_NOT_TRACK turns it off); without `send` it
+   *  under the user's `gh` login. On by default (`ratings.share` false turns it off, as DO_NOT_TRACK does); without `send` it
    *  shows the exact text and posts nothing.
    */
   public suspend fun shareRatings(request: ShareRatingsRequest, headers: Headers = emptyMap()): ResponseMessage<ShareRatingsResponse>
