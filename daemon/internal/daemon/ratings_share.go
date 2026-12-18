@@ -77,9 +77,6 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 		if rt, rok := m.Routes[c.Cli]; !rok || rt.ID != c.Model {
 			continue
 		}
-		if _, jok := m.Fit[c.Job]; !jok && c.Rating != "" {
-			continue
-		}
 		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Rating: c.Rating,
 			PRs: c.Prs, Rounds: c.Rounds, FixRounds: c.FixRounds, Findings: c.Findings, Agreed: c.Agreed, Blocking: c.Blocking,
 			Reviews: c.Reviews, ReviewFindings: c.ReviewFindings, ReviewAgreed: c.ReviewAgreed,

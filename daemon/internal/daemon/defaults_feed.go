@@ -1030,23 +1030,12 @@ func (d *Daemon) ProposeDefaults(ctx context.Context, req *connect.Request[v1.Pr
 	return connect.NewResponse(&v1.ProposeDefaultsResponse{Path: path, Serial: doc.Serial, Diff: diff}), nil
 }
 
-// foldCatalogPins lays the fit cells of this host's `models.pins` over the proposal's catalog (the applied one), so a
-// rating the host corrected (`mesh ratings`, docs/model-routing.md "Checking ratings") reaches the maintainers' file.
+// foldCatalogPins sets the proposal's catalog to the applied one and lays the fit cells of this host's `models.pins`
+// over it, so a rating the host corrected (`mesh ratings`, docs/model-routing.md "Checking ratings") reaches the
+// maintainers' file.
 // Only fit cells of models the catalog already has are folded: a pin's routes and a model of the host's own (a local
 // engine's) stay host config. It returns one diff line per changed cell, and one per pinned model left out.
 func (d *Daemon) foldCatalogPins(r store.Reader, doc *settings.FeedDoc) []string {
-	v, err := d.Setting(r, "models.pins")
-	if err != nil || v == nil {
-		return nil
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return nil
-	}
-	var pins map[string]settings.CatalogModel
-	if json.Unmarshal(b, &pins) != nil || len(pins) == 0 {
-		return nil
-	}
 	applied := d.appliedModels()
 	models := make(map[string]settings.CatalogModel, len(applied))
 	for k, m := range applied {
@@ -1056,6 +1045,19 @@ func (d *Daemon) foldCatalogPins(r store.Reader, doc *settings.FeedDoc) []string
 			cp.Fit[kind] = cell
 		}
 		models[k] = cp
+	}
+	doc.Models = models // the applied catalog, as the settings above are the applied ones
+	v, err := d.Setting(r, "models.pins")
+	if err != nil || v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var pins map[string]settings.CatalogModel
+	if json.Unmarshal(b, &pins) != nil {
+		return nil
 	}
 	var lines []string
 	for key, pin := range pins {
@@ -1077,6 +1079,5 @@ func (d *Daemon) foldCatalogPins(r store.Reader, doc *settings.FeedDoc) []string
 		}
 		models[key] = m
 	}
-	doc.Models = models
 	return lines
 }
