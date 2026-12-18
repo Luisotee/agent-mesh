@@ -355,22 +355,32 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		fb = e
 	}
 	pace := d.resolvePace(r, ln.pace)
+	var yieldNote string
 	if routing.CostFirst(pace) {
-		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient)
+		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient, ln.run)
 		if len(kept) == 0 && w.waiting() {
 			return "", "", "", "", patientRefusal(w)
 		}
+		if len(kept) == 0 && len(w.yielded) > 0 {
+			return "", "", "", "", invalid("frugal pace: every model for %s is a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
+		}
 		chain = kept
+		if len(w.yielded) > 0 {
+			yieldNote = strings.Join(w.yielded, ", ") + " left to a patient run waiting for its local slot"
+		}
 	} else if pace == routing.PaceNormal {
 		kept := d.normalYieldChain(r, kind, chain, pickPin, ln.run, d.now())
 		if len(kept) == 0 && len(chain) > 0 {
-			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account; name a model or set the run's pace", what)
+			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account, or a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
 		}
 		chain = kept
 	}
-	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job, pickPin)
+	chosen := d.firstFreeJobAs(pace == routing.PacePatient, r, kind, fb, chain, reviewer, job, pickPin)
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
+	}
+	if pace == routing.PacePatient && d.isLocal(kind, chosen.Model) {
+		d.patientWait.Delete(ln.run) // the run took the slot it waited for
 	}
 	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model], ln.mode)
 	if ln.pace == routing.PaceUrgent {
@@ -378,7 +388,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			note = withNote(note, "urgent pace: "+chosen.Model+" "+est.text(catKind, false))
 		}
 	}
-	return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
+	return chosen.Model, eff, chosen.Account, withNote(withNote(note, yieldNote), d.skippedHoldNote(r, kind, chain, chosen.Model, job)), nil
 }
 
 // holdWhen is a hold's end as a note says it: the clock when it is today, with the date when it is not (a hold can

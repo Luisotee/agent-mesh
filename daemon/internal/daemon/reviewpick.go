@@ -134,8 +134,11 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	}
 	pace := d.resolvePace(r, ln.pace)
 	if routing.CostFirst(pace) {
-		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient); len(kept) > 0 {
+		kept, w := d.patientChain(r, kind, chain, "", &patientJob{kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient, ln.run)
+		if len(kept) > 0 {
 			chain = kept
+		} else if len(w.yielded) > 0 {
+			return "", true // only a local slot a patient run waits for was left: this slot defers to its next entry
 		}
 	} else if pace == routing.PaceNormal {
 		// A free pool left to a cost-first run on its OpenCode account is passed over here too; a slot with no
@@ -145,7 +148,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 			return "", true
 		}
 	}
-	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false
+	return d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model, false
 }
 
 // resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the

@@ -398,6 +398,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if pace == routing.PaceNormal && d.freeYielded(r, c.CLI, c.ID, d.accountTryOrder(r, c.CLI, c.ID, ""), runID, now) {
 			return "left to a cost-first run on this account"
 		}
+		if (pace == routing.PaceFrugal || pace == routing.PaceNormal) && d.isLocal(c.CLI, c.ID) && d.localHeldForPatient(r, c.ID, runID) {
+			return "left to a patient run waiting for this engine's slot"
+		}
 		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
 	}
 	top := ranked[0]
