@@ -44,16 +44,14 @@ func IsMCPTool(tool string) bool {
 func IsPermissionTool(tool string) bool { return IsShellTool(tool) || IsMCPTool(tool) }
 
 // preToolPayload is the part of a PreToolUse payload ParsePermission reads, under either naming: live grok
-// sends `toolName`/`toolInput` (camelCase) and `tool_name`/`tool_input` (snake_case) side by side.
+// sends `toolName`/`toolInput` (camelCase) and `tool_name`/`tool_input` (snake_case) side by side. The tool
+// inputs stay raw (as Claude's payload reads them): another tool's input may hold anything, a `command`
+// that is not a string included, and must not fail the decoding of the whole payload.
 type preToolPayload struct {
-	ToolName      string `json:"toolName"`
-	ToolNameSnake string `json:"tool_name"`
-	ToolInput     struct {
-		Command string `json:"command"`
-	} `json:"toolInput"`
-	ToolInputSnake struct {
-		Command string `json:"command"`
-	} `json:"tool_input"`
+	ToolName       string          `json:"toolName"`
+	ToolNameSnake  string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"toolInput"`
+	ToolInputSnake json.RawMessage `json:"tool_input"`
 	// The older Cursor events carried the command and the MCP server name at the top level.
 	Command   string `json:"command"`
 	MCPServer string `json:"mcp_server_name"`
@@ -67,11 +65,19 @@ func (p *preToolPayload) tool() string {
 }
 
 func (p *preToolPayload) command() string {
-	if p.ToolInput.Command != "" {
-		return p.ToolInput.Command
-	}
-	if p.ToolInputSnake.Command != "" {
-		return p.ToolInputSnake.Command
+	for _, raw := range []json.RawMessage{p.ToolInput, p.ToolInputSnake} {
+		if len(raw) == 0 {
+			continue
+		}
+		var in struct {
+			Command json.RawMessage `json:"command"`
+		}
+		if json.Unmarshal(raw, &in) == nil && len(in.Command) > 0 {
+			var s string
+			if json.Unmarshal(in.Command, &s) == nil {
+				return s // a string command only; a non-string command reads as no command (fail-closed upstream)
+			}
+		}
 	}
 	return p.Command
 }
@@ -166,10 +172,12 @@ func IsPermissionPayload(payload []byte) bool {
 
 // PermissionJSON is what a grok PreToolUse permission hook prints, in the Claude-shaped form grok reads
 // (verified live on 2.0.21): `{"decision":"allow"}`, `{"decision":"deny","reason":…}` (the reason is shown
-// to the user and given to the model), or an `ask` in `hookSpecificOutput`, which puts the prompt to the
-// person at grok's terminal — the fallback for a session that is not the agent's; an agent's own prompts are
-// held by the hook and answered allow/deny, because grok refuses to ask in a headless run. An empty message
-// is left out. It returns nil only for a permission grok does not know, which the hook must never print.
+// to the user and given to the model), `{"decision":"defer"}` (no opinion: the call takes grok's normal
+// permission flow exactly as if the hook had not answered — grok's bundled guide, "State no opinion"),
+// or an `ask` in `hookSpecificOutput`, which puts the prompt to the person at grok's terminal — the fallback
+// for a session that is not the agent's; an agent's own shell/MCP prompts are held by the hook and answered
+// allow/deny, because grok refuses to ask in a headless run. An empty message is left out. It returns nil
+// only for a permission grok does not know, which the hook must never print.
 func PermissionJSON(permission, userMessage, agentMessage string) []byte {
 	reason := agentMessage
 	if reason == "" {
@@ -179,6 +187,8 @@ func PermissionJSON(permission, userMessage, agentMessage string) []byte {
 	switch permission {
 	case "allow":
 		out = map[string]any{"decision": "allow"}
+	case "defer":
+		out = map[string]any{"decision": "defer"}
 	case "deny":
 		out = map[string]any{"decision": "deny"}
 		if reason != "" {

@@ -169,12 +169,12 @@ func Run(o Options) error {
 	if o.CheckOnly {
 		// A Grok Build permission hook is failClosed, so a session that is not the agent's (its --own) must still print a
 		// valid answer: `ask` puts the prompt to the person at that terminal, never an allow in the agent's name.
-		// An ordinary tool (a read or an edit) is not a permission prompt: it is allowed silently, so a person's
-		// own session in a mesh worktree is not asked about every file it touches.
+		// An ordinary tool (a read or an edit) is not a permission prompt: defer (no opinion), so the person's
+		// own grok decides it as if this hook had not answered.
 		if o.Kind == cursor.Kind && cursorPermissionEvent(o.Event) && o.Stdout != nil {
 			fail := "ask"
 			if tn := cursor.ToolNameOf(payload); o.Event == "PreToolUse" && tn != "" && !cursor.IsPermissionPayload(payload) {
-				fail = "allow"
+				fail = "defer"
 			}
 			if out := cursor.PermissionJSON(fail, "agent-mesh: this is not an agent-mesh agent's session", "This session is not the agent-mesh agent these hooks were written for, so nothing here was approved for you."); out != nil {
 				o.Stdout.Write(out)
@@ -824,12 +824,15 @@ func cursorPermissionEvent(event string) bool {
 
 // requestCursorPermission handles a Grok Build PreToolUse (and an old beforeShellExecution/
 // beforeMCPExecution): a shell command or MCP call is held for the daemon's answer and printed as allow or
-// deny; an ordinary tool (a read, an edit) is only reported and allowed at once. Unlike Codex's hook it must
-// always print a valid answer: the hook is failClosed, so an empty answer denies, and when nobody answers in
-// time or the daemon can't be reached it prints `deny` (grok's `ask` is refused in a headless run and puts
-// the prompt to the terminal in the TUI, which the mesh relay replaces) and the action does not run. A launch
-// that already bypasses approvals (its environment says so, see cursor.EnvSkipPermissions) is allowed at
-// once, as the launch intended.
+// deny; an ordinary tool (a read, an edit) is only reported, and the hook defers — grok's documented
+// no-opinion answer, so the call takes grok's normal permission flow (its rules and mode prompt) exactly as
+// if the hook had not answered. Deferring rather than allowing is the safe side until a live check on a
+// non-skipping worker confirms grok's own edit approval still stands behind an allow (TODO: after the Free
+// quota reset). Unlike Codex's hook it must always print a valid answer: the hook is failClosed, so an empty
+// answer denies, and when nobody answers in time or the daemon can't be reached it prints `deny` (grok's
+// `ask` is refused in a headless run and puts the prompt to the terminal in the TUI, which the mesh relay
+// replaces) and the action does not run. A launch that already bypasses approvals (its environment says so,
+// see cursor.EnvSkipPermissions) allows its shell/MCP calls at once, as the launch intended, and defers the rest.
 func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired time.Time) error {
 	print := func(permission, userMessage, agentMessage string) {
 		if o.Stdout != nil {
@@ -847,15 +850,21 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 		// Still report the activity: the pre-PR hook reached DecodeHook, and LastActivity
 		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
 		_ = reportQuick(o, p, payload, fired)
-		print("allow", "", "")
+		if _, _, relay := cursor.ParsePermission(o.Event, payload); relay {
+			print("allow", "", "")
+		} else {
+			print("defer", "", "")
+		}
 		return nil
 	}
 	tool, summary, ok := cursor.ParsePermission(o.Event, payload)
 	if !ok {
 		if tool != "" {
-			// An ordinary tool, read and reported but not relayed: the agent's everyday work.
+			// An ordinary tool, read and reported but not relayed: defer (no opinion), so grok's own
+			// permission flow decides it — its rules, plan mode and mode prompt all still stand behind
+			// this hook, exactly as if it had not answered.
 			_ = reportQuick(o, p, payload, fired)
-			print("allow", "", "")
+			print("defer", "", "")
 			return nil
 		}
 		ask() // nothing readable to decide on: fail closed

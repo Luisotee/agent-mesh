@@ -125,12 +125,11 @@ func (d *Daemon) cliLogin(kind string) v1.CliLogin {
 		}
 		return v1.CliLogin_CLI_LOGIN_UNKNOWN
 	case "cursor":
-		// Grok Build: an XAI_API_KEY in the daemon's environment proves this host can run it, and so does the
-		// credential file its own login writes (~/.grok/auth.json, verified live on 2.0.21). Without either,
-		// stay unknown rather than guess a user is logged out (a deployment or gateway login writes neither).
-		if d.usageEnv("XAI_API_KEY") != "" || d.usageEnv("GROK_CODE_XAI_API_KEY") != "" {
-			return v1.CliLogin_CLI_LOGIN_IN
-		}
+		// Grok Build: the credential file its own login writes (~/.grok/auth.json, verified live on 2.0.21)
+		// proves this host can run it. An XAI_API_KEY does not: checked live, a bogus key is ignored behind
+		// a browser login and the key alone does not authenticate grok's built-in models, so it proves
+		// nothing here. Without the file, stay unknown rather than guess a user is logged out (a deployment
+		// or gateway login writes neither).
 		env := d.cliBaseEnv()
 		if h := d.usageEnv("GROK_HOME"); h != "" {
 			env["GROK_HOME"] = h // its own state folder, as the agent's environment gives it (cfg.Env wins)
@@ -267,10 +266,18 @@ const cliLoggedOutReason = "installed but not logged in"
 // read-modify-write runs under a sidecar lock and an atomic rewrite; grok's own writes are not locked by it
 // (its locking is not documented), so this only serialises the daemon's own prunes against each other.
 func (d *Daemon) pruneGrokTrust(paths ...string) {
+	// Only daemon-owned worktree folders are pruned: a peer living in the user's own folder (an in-clone
+	// peer) keeps whatever trust the user granted there interactively — the daemon's --trust entries are the
+	// ones under its own worktree root (agent worktrees and peer checkouts alike).
+	root := filepath.Clean(d.worktrees())
 	drop := map[string]bool{}
 	for _, p := range paths {
-		if p != "" {
-			drop[filepath.Clean(p)] = true
+		if p == "" {
+			continue
+		}
+		clean := filepath.Clean(p)
+		if clean == root || strings.HasPrefix(clean, root+string(filepath.Separator)) {
+			drop[clean] = true
 		}
 	}
 	if len(drop) == 0 {

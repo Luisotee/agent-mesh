@@ -383,27 +383,43 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 // (`hook_event_name` "SessionStart", `session_id`, `tool_name`, `tool_input`); the older Cursor names are
 // kept as fallbacks.
 type payload struct {
-	ConversationID      string `json:"conversation_id"`
-	ConversationIDCamel string `json:"conversationId"`
-	SessionID           string `json:"session_id"`
-	SessionIDCamel      string `json:"sessionId"`
-	ID                  string `json:"id"`
-	HookEventName       string `json:"hook_event_name"`
-	HookEventNameCamel  string `json:"hookEventName"`
-	EventName           string `json:"event_name"`
-	Prompt              string `json:"prompt"`
-	Message             string `json:"message"`
-	Model               string `json:"model"`
-	Reason              string `json:"reason"`
-	Error               string `json:"error"`
-	ToolName            string `json:"tool_name"`
-	ToolNameCamel       string `json:"toolName"`
-	ToolInput           struct {
-		Command string `json:"command"`
-	} `json:"toolInput"`
-	ToolInputSnake struct {
-		Command string `json:"command"`
-	} `json:"tool_input"`
+	ConversationID      string          `json:"conversation_id"`
+	ConversationIDCamel string          `json:"conversationId"`
+	SessionID           string          `json:"session_id"`
+	SessionIDCamel      string          `json:"sessionId"`
+	ID                  string          `json:"id"`
+	HookEventName       string          `json:"hook_event_name"`
+	HookEventNameCamel  string          `json:"hookEventName"`
+	EventName           string          `json:"event_name"`
+	Prompt              string          `json:"prompt"`
+	Message             string          `json:"message"`
+	Model               string          `json:"model"`
+	Reason              string          `json:"reason"`
+	Error               string          `json:"error"`
+	ToolName            string          `json:"tool_name"`
+	ToolNameCamel       string          `json:"toolName"`
+	ToolInput           json.RawMessage `json:"toolInput"`
+	ToolInputSnake      json.RawMessage `json:"tool_input"`
+}
+
+// toolCommand is the payload's shell command when its tool input carries one as a string (either naming);
+// a non-string command reads as none, never as a decode failure of the whole payload.
+func (p payload) toolCommand() string {
+	for _, raw := range []json.RawMessage{p.ToolInput, p.ToolInputSnake} {
+		if len(raw) == 0 {
+			continue
+		}
+		var in struct {
+			Command json.RawMessage `json:"command"`
+		}
+		if json.Unmarshal(raw, &in) == nil && len(in.Command) > 0 {
+			var s string
+			if json.Unmarshal(in.Command, &s) == nil {
+				return s
+			}
+		}
+	}
+	return ""
 }
 
 func (p payload) id() string {
@@ -461,7 +477,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	case "beforeShellExecution", "PreToolUse", "pre_tool_use":
 		detail := "tool"
 		switch {
-		case IsShellTool(p.tool()) || p.ToolInput.Command != "" || p.ToolInputSnake.Command != "":
+		case IsShellTool(p.tool()) || p.toolCommand() != "":
 			detail = "shell"
 		case IsMCPTool(p.tool()):
 			detail = "mcp"
