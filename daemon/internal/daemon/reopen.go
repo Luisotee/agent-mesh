@@ -368,7 +368,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	} else if pace == routing.PaceNormal {
 		kept := d.normalYieldChain(r, kind, chain, pickPin, ln.run, d.now())
 		if len(kept) == 0 && len(chain) > 0 {
-			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account; name a model or set the run's pace", what)
+			return "", "", "", "", invalid("normal pace: every model for %s is a free pool left to a cost-first run on its OpenCode account, or a local slot left to a patient run waiting for it; name a model or set the run's pace", what)
 		}
 		chain = kept
 	}
