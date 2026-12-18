@@ -455,7 +455,6 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 		if excess <= 0 {
 			continue
 		}
-		slots := engineSlots(v)
 		var idle []*v1.Agent
 		patientHere := false
 		for _, a := range agents {
@@ -466,6 +465,8 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 				continue
 			}
 			switch {
+			case a.PendingReopen != nil && !d.agentPatient(r, a):
+				excess-- // already asked to move off: it still counts as busy until its reopen runs
 			case d.agentPatient(r, a):
 				patientHere = true
 			case a.State == v1.AgentState_AGENT_STATE_IDLE && a.PendingReopen == nil && a.SessionId != "" && a.Role != v1.AgentRole_AGENT_ROLE_ROOT:
@@ -480,15 +481,15 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 		frugal := func(a *v1.Agent) bool { p, _ := d.paceFor(r, a.RunId, a.Repo); return p == routing.PaceFrugal }
 		sort.SliceStable(idle, func(i, j int) bool { return !frugal(idle[i]) && frugal(idle[j]) })
 		for _, a := range idle {
-			if ctx.Err() != nil || d.localBusy(d.store.Read(ctx), v, "") <= slots {
-				break // the engine is back within its slots (a move that did not happen leaves it over)
+			if excess <= 0 || ctx.Err() != nil {
+				break
 			}
 			if d.backgroundWork(ctx, a) {
 				d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))
 				continue
 			}
 			reason := a.Model + "'s slot is wanted by a patient run, which takes the local model before other paces"
-			stuck, err := d.moveIdle(ctx, a.Id, reason, "local slot", func(r store.Reader, a *v1.Agent, model string) bool {
+			moved, stuck, err := d.moveIdle(ctx, a.Id, reason, "local slot", func(r store.Reader, a *v1.Agent, model string) bool {
 				return d.isLocal(a.Kind, model) && d.localBusy(r, v, "") > engineSlots(v)
 			})
 			if stuck || err != nil {
@@ -496,6 +497,9 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 			}
 			if err != nil && ctx.Err() == nil {
 				d.log.Warn("slot move", "agent", a.Name, "err", err)
+			}
+			if moved {
+				excess-- // its reopen is only requested: the agent still counts as busy until it runs
 			}
 		}
 	}

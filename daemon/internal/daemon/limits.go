@@ -1145,19 +1145,19 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 // movePeak reopens one idle agent on the next off-peak entry of its chain, when it has one. No message is stored
 // for the agent: it would start a turn an idle agent does not need. stuck is a chain with nothing to move to.
 func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bool, err error) {
-	return d.moveIdle(ctx, agentID, reason, "peak window", func(r store.Reader, a *v1.Agent, model string) bool {
+	_, stuck, err = d.moveIdle(ctx, agentID, reason, "peak window", func(r store.Reader, a *v1.Agent, model string) bool {
 		return d.peakOf(r, a.Kind, model).ok()
 	})
+	return stuck, err
 }
 
 // moveIdle reopens one idle agent on the next entry of its chain when due says it must leave its model (the tx's
 // reader, the agent and its model), as movePeak and slotPass do; why names the cause in the reopen's record.
-func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due func(store.Reader, *v1.Agent, string) bool) (stuck bool, err error) {
+func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due func(store.Reader, *v1.Agent, string) bool) (moved, stuck bool, err error) {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
 	var told *v1.Message
-	moved := false
 	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
@@ -1186,11 +1186,11 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 		return tx.PutAgent(a)
 	})
 	if err != nil || !moved {
-		return stuck, err
+		return false, stuck, err
 	}
 	d.ringMsg(told)
 	d.deliverSoon(agentID)
-	return false, nil
+	return true, false, nil
 }
 
 // leadReservePass is the between-turns half of lead failover: an idle chain lead at its prompt whose
