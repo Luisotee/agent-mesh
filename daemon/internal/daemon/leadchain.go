@@ -79,14 +79,14 @@ func leadEntryOf(a *v1.Agent) string {
 // caller named) restricts the walk to that CLI's entries. A named effort overrides the entry's.
 // `exclude` holds `kind|model` identities to pass over (the entry a failover is
 // leaving). `pin` optionally names an account (as typed) the lead must run on, resolved per entry's CLI.
+// stayKind and stay are stayPin's kind and pin for a moving lead: entries of stayKind are pinned to `stay`
+// (accountDefaultName included, which resolveAccount would take as unpinned) so a staying lead keeps its own
+// account; other CLIs' entries are new picks.
 // OK is false when no entry is usable: the caller falls back to today's pick, with Note naming every skip.
-func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, narrow, namedEffort string, exclude map[string]bool, pin ...string) leadPick {
+func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, narrow, namedEffort string, exclude map[string]bool, pin, stayKind, stay string) leadPick {
 	// `pin` is the named account as the caller typed it: it is resolved per entry below, since added
 	// accounts belong to one CLI — an entry whose CLI has no such account is skipped, never borrowed.
-	pinNamed := ""
-	if len(pin) > 0 {
-		pinNamed = pin[0]
-	}
+	pinNamed := pin
 	chain, err := d.leadChain(r)
 	if err != nil {
 		return leadPick{Note: "leads.chain could not be read (" + err.Error() + ")"}
@@ -116,6 +116,15 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 		if perr != nil {
 			notes = append(notes, label+" skipped: "+perr.Error())
 			continue
+		}
+		// The stay pin is used as it comes: resolveAccount would read the default account's sentinel as no pin.
+		pickPin := pinAccount
+		if stayKind != "" && e.Kind == stayKind && stay != "" {
+			pinAccount = stay
+			if stay == accountDefaultName {
+				pinAccount = ""
+			}
+			pickPin = stay
 		}
 		warmKey := e.Kind + "|" + e.Model + "|" + e.Effort + "|" + pinAccount
 		if !warmed[warmKey] {
@@ -167,7 +176,7 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 			notes = append(notes, label+" skipped: no model of it passes `models.avoid`/`models.training`")
 			continue
 		}
-		chosen := d.firstFreeJob(r, e.Kind, effort, expanded, false, "plan", pinAccount)
+		chosen := d.firstFreeJob(r, e.Kind, effort, expanded, false, "plan", pickPin)
 		if chosen.Model == "" {
 			notes = append(notes, label+" skipped: no usable model (held, at its reserve, or not allowed)")
 			continue
@@ -241,7 +250,7 @@ func (d *Daemon) switchLead(ctx context.Context, pred *v1.Agent, reason string) 
 	if pred.AccountPinned {
 		pin = pred.Account
 	}
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pin)
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", exclude, pin, pred.Kind, d.stayPin(r, pred, pred.Kind))
 	if !pick.OK {
 		d.log.Info("lead chain: no usable entry to move the lead to", "agent", pred.Name, "reason", reason, "note", pick.Note)
 		return nil
@@ -346,7 +355,7 @@ func (d *Daemon) switchRootToChain(ctx context.Context, actor *v1.Actor, pred *v
 	if pred.AccountPinned {
 		pin = pred.Account
 	}
-	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, pin)
+	pick := d.leadChoice(ctx, r, pred.RunId, pred.Repo, "", "", nil, pin, pred.Kind, d.stayPin(r, pred, pred.Kind))
 	if !pick.OK {
 		note := pick.Note
 		if note == "" {

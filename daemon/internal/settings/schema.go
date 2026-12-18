@@ -1004,15 +1004,16 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "limits.hold", Label: "Hold a limited model for", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 1800.0,
 			Summary: "seconds a model counts as at its limit when the limit named no reset time"},
 		Leaf{Key: "accounts.switch", Label: "Move an agent to its next account at a limit", Group: GroupLimits, Type: Bool, Default: true,
-			Summary: "whether an agent stopped at a limit may move to the same model on another account of its CLI, or wait for its " +
-				"own account's reset; a pinned agent (`--account`) never moves either way"},
+			Summary: "whether a moving agent may move to the same model on another account of its CLI, or wait for its " +
+				"own account's reset; off keeps every moving agent on its own account; a pinned agent (`--account`) never moves either way"},
+		Leaf{Key: "accounts.stay", Label: "CLIs whose agents keep their account when they move", Group: GroupLimits, Type: Strings, Default: chain("agy"),
+			Summary: "an agent of a listed CLI that hits a limit or is switched never continues on another account of that CLI: " +
+				"it moves to another model on its own account, or another CLI, as when no account is left; a new agent may " +
+				"still start on any account with quota; `mesh switch --account` works either way; the list gives every CLI " +
+				"the option, with only agy on by default"},
 		Leaf{Key: "accounts.rotate_free", Label: "Let free accounts rotate", Group: GroupLimits, Advanced: true, Type: Bool, Default: false,
 			Summary: "whether a free account, or a model free on its plan, may be picked after the first one to get around its cap; " +
 				"off by default, because opening extra free accounts for that can break a provider's terms (Google's, among them)"},
-		Leaf{Key: "accounts.rotate.agy", Label: "Let agy accounts rotate automatically", Group: GroupLimits, Advanced: true, Type: Bool, Default: false,
-			Summary: "whether an agy agent stopped at a limit moves to another agy account by itself; off by default, because a Google " +
-				"staff reply says switching accounts automatically \"will trigger abuse detection and result in permanent suspensions " +
-				"across those accounts\" (https://discuss.ai.google.dev/t/185460). A manual switch (`mesh switch --account`) works either way"},
 		Leaf{Key: "inbox.summary_over", Label: "Summarise long inbox items over", Group: GroupDelivery, Advanced: true, Type: Int, Default: 2000.0,
 			Summary: "characters above which a root's `mesh inbox` shows a plan or a `done` as a summary (its key parts, its file, and " +
 				"`mesh inbox --id <id>` for the whole text) instead of the whole body; 0 always prints whole bodies"},

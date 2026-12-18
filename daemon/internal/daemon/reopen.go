@@ -219,6 +219,12 @@ func (d *Daemon) pickInJobNote(r store.Reader, repo, freeOff, kind, tier, model,
 }
 
 func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, model, named, fallback, what string, reviewer bool, job, pin string, ln lean, catKind routing.Kind) (string, string, string, string, error) {
+	// A stayPin default-account sentinel stays in pickPin (firstFreeJob and patientChain understand it); the raw
+	// account uses here (goEntryHold, the named model's account) take "" for the default account.
+	pickPin := pin
+	if pin == accountDefaultName {
+		pin = ""
+	}
 	ln = d.leanOr(r, ln, "", repo)
 	if freeOff != "" && kind == opencode.Kind && model != "" {
 		if err := d.checkNotFree(repo, freeOff, model); err != nil {
@@ -276,7 +282,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			if len(expanded) == 0 {
 				return "", "", "", "", invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 			}
-			chosen := d.firstFreeJob(r, kind, fb, expanded, reviewer, job, pin)
+			chosen := d.firstFreeJob(r, kind, fb, expanded, reviewer, job, pickPin)
 			if chosen.Model == "" {
 				return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
@@ -291,7 +297,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		// agy reserve is passed over too, as in firstFreeJob, or reserveCheck at launch would refuse the spawn
 		// though a later account could run it.
 		account := pin
-		if pin == "" {
+		if pin == "" && pickPin == "" {
 			now := d.now()
 			lim := d.reserveLimits(r, kind)
 			for _, acct := range d.accountTryOrder(r, kind, model, "") {
@@ -336,13 +342,13 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		fb = e
 	}
 	if routing.CostFirst(ln.pace) {
-		kept, w := d.patientChain(r, kind, chain, pin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)}, ln.pace == routing.PacePatient)
+		kept, w := d.patientChain(r, kind, chain, pickPin, &patientJob{run: ln.run, kind: orKind(catKind, catKindOfJob(job, reviewer)), level: d.patientLevel(r, kind, tier)}, ln.pace == routing.PacePatient)
 		if len(kept) == 0 && w.waiting() {
 			return "", "", "", "", patientRefusal(what, w, d.now())
 		}
 		chain = kept
 	}
-	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job, pin)
+	chosen := d.firstFreeJob(r, kind, fb, chain, reviewer, job, pickPin)
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 	}
@@ -1254,6 +1260,17 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if a.AccountPinned {
 			pin = account
 		}
+		// A named account in the request is the user's choice; otherwise a staying CLI keeps an unpinned agent's
+		// own account when the switch picks a new model (`--next` keeps it in nextFreeJob). Naming `default` on a
+		// staying CLI keeps the pick on the default account, never landing on one the user did not name.
+		pickPin := pin
+		if m.Account == "" {
+			if s := d.stayPin(tx.Reader, a, a.Kind); s != "" {
+				pickPin = s
+			}
+		} else if account == "" && d.accountStays(tx.Reader, a.Kind) {
+			pickPin = accountDefaultName
+		}
 		wasProfile := a.Profile
 		if executing {
 			wasProfile = a.ExecProfile
@@ -1267,7 +1284,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
-			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job, pin); err != nil {
+			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job, pickPin); err != nil {
 				return err
 			}
 			if executing {
@@ -1290,7 +1307,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
-			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job, pin); err != nil {
+			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job, pickPin); err != nil {
 				return err
 			}
 			if executing {
@@ -1328,7 +1345,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if len(expanded) == 0 {
 					return invalid("no free model passes `models.avoid`/`models.training`: %s", strings.Join(skipped, "; "))
 				}
-				next := d.firstFreeJob(tx.Reader, a.Kind, effort, expanded, isReviewer(a), a.Job, pin)
+				next := d.firstFreeJob(tx.Reader, a.Kind, effort, expanded, isReviewer(a), a.Job, pickPin)
 				if next.Model == "" {
 					return failedPrecondition("%s", d.openCodeNoFreeError())
 				}

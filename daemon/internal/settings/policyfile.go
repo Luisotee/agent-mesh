@@ -54,6 +54,8 @@ var policyUnused = map[string]string{
 	"compact.approve_switch":      "retired: an approve onto another model compacts at Claude Code's own idle-compaction size",
 	"opencode.compact_at":         "retired: OpenCode compacts at its own point",
 	"opencode.free_compact_trial": "retired: the compaction trials are over",
+	// Retired: agy agents keep their account when they move by default (`accounts.stay`).
+	"accounts.rotate.agy": "retired: agy agents keep their account when they move (`accounts.stay`)",
 }
 
 // copilotModelKey is the old leaf that stood in for every built-in Copilot model: an import writes it onto each
