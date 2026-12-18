@@ -1390,7 +1390,7 @@ func (t *Tx) PutModelLimit(kind, account, model string, until time.Time) error {
 }
 
 // ModelLimitHit is one OpenCode free-model hit at a limit: a pool event (model "free", one per account) or an old
-// per-model row (account "" on rows from before migration 0052).
+// per-model row (account "" on rows from before migration 0053).
 type ModelLimitHit struct {
 	Kind             string
 	Account          string
