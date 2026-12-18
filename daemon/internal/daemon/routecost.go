@@ -93,7 +93,7 @@ func (d *Daemon) soonRuleOf(r store.Reader) soonRule {
 // soon reports whether a window of length resetting at resets, used percent, is in its final hours at now, and how
 // long it has left.
 func (s soonRule) soon(used float64, resets time.Time, length time.Duration, now time.Time) (time.Duration, bool) {
-	if !s.on || resets.IsZero() || (s.window <= 0 && s.share <= 0) {
+	if !s.on || resets.IsZero() || s.window <= 0 { // a window of 0 turns the signal off, as it always has
 		return 0, false
 	}
 	span := max(s.window, time.Duration(s.share*float64(length)))

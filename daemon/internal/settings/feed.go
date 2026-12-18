@@ -434,11 +434,11 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 		if strict && len(m.Routes) == 0 {
 			return fmt.Errorf("chains: models[%q] has no routes", key)
 		}
-		if err := checkPrice(fmt.Sprintf("chains: models[%q].price", key), m.Price); err != nil {
+		if err := checkPrice(fmt.Sprintf("chains: models[%q].price", key), m.Price, strict); err != nil {
 			return err
 		}
 		for cli, rt := range m.Routes {
-			if err := checkPrice(fmt.Sprintf("chains: models[%q].routes[%q].price", key, cli), rt.Price); err != nil {
+			if err := checkPrice(fmt.Sprintf("chains: models[%q].routes[%q].price", key, cli), rt.Price, strict); err != nil {
 				return err
 			}
 			// The feed prices every paid route a default pick may take: one with no price would rank as unknown cost,
@@ -473,10 +473,14 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 	return nil
 }
 
-// checkPrice refuses a negative or non-finite price, or one with no source.
-func checkPrice(where string, p *CatalogPrice) error {
+// checkPrice refuses a negative or non-finite price or a bad date and, in the feed (strict), a price with no
+// source: a host's pin may price a model without one.
+func checkPrice(where string, p *CatalogPrice, strict bool) error {
 	if p == nil {
 		return nil
+	}
+	if strict && strings.TrimSpace(p.Source) == "" {
+		return fmt.Errorf("%s has no source: say where the price was read", where)
 	}
 	for _, v := range []float64{p.In, p.Out, p.CacheRead} {
 		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {

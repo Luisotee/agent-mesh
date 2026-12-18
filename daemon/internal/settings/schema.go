@@ -864,7 +864,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "usage.reset_soon", Label: "Point out a quota window about to reset", Group: GroupLimits, Advanced: true, Type: Bool, Default: true,
 			Summary: "when a weekly or monthly quota window (never a five-hour one) is within `usage.reset_soon_window` (or `usage.reset_soon_share` of its length, whichever is longer) of its reset, with a fresh reading (`usage.fresh_for`), no other long window of the pool ahead of its pace, and at least `usage.reset_soon_unused` percent unused, `mesh brief` and the pace lines rank that pool first and say to use it now; off hides the signal"},
 		Leaf{Key: "usage.reset_soon_window", Label: "A reset this close counts as soon", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 7200.0,
-			Summary: "seconds until a quota window's reset at which it counts as resetting soon (`usage.reset_soon`); 0 turns the signal off"},
+			Summary: "seconds until a quota window's reset at which it counts as resetting soon (`usage.reset_soon`; `usage.reset_soon_share` may widen it); 0 turns the signal off"},
 		Leaf{Key: "usage.reset_soon_share", Label: "Or this share of the window before it", Group: GroupLimits, Advanced: true, Type: Percent, Default: 5.0,
 			Summary: "percent of a quota window's length before its reset at which it also counts as resetting soon (`usage.reset_soon`): the later of this and `usage.reset_soon_window` applies (5% is 8.4 hours of a week, 36 hours of a month)"},
 		Leaf{Key: "usage.reset_soon_unused", Label: "And this much of it unused", Group: GroupLimits, Advanced: true, Type: Percent, Default: 25.0,
