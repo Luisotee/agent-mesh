@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
@@ -16,10 +17,12 @@ import (
 // out, unparseable output) is a nil reading, never a guessed number: hand-set holds cover those hosts.
 
 type grokRateReading struct {
-	plan   string
-	used   float64
-	resets time.Time
-	at     time.Time
+	plan         string
+	used         float64
+	resets       time.Time
+	at           time.Time
+	payAsYouGo   string // the usage JSON's payAsYouGo.mode ("disabled" on the Free plan, checked live)
+	prepaidKnown bool   // a reading was taken at all (payAsYouGo present in it, even when disabled)
 }
 
 // fetchGrokRateLimits runs `grok usage --json` once and parses it.
@@ -47,11 +50,17 @@ func (d *Daemon) fetchGrokRateLimits(ctx context.Context, env map[string]string)
 		Plan        string  `json:"plan"`
 		UsedPercent float64 `json:"usedPercent"`
 		ResetsAt    string  `json:"resetsAt"`
+		PayAsYouGo  *struct {
+			Mode string `json:"mode"`
+		} `json:"payAsYouGo"`
 	}
 	if json.Unmarshal(out, &res) != nil || res.Status != "ok" {
 		return nil
 	}
 	r := &grokRateReading{plan: res.Plan, used: res.UsedPercent, at: d.now()}
+	if res.PayAsYouGo != nil {
+		r.payAsYouGo, r.prepaidKnown = res.PayAsYouGo.Mode, true
+	}
 	if res.ResetsAt != "" {
 		if t, perr := time.Parse(time.RFC3339, res.ResetsAt); perr == nil {
 			r.resets = t
@@ -115,6 +124,39 @@ func (d *Daemon) grokRateLimitsCached(account string) *grokRateReading {
 		return nil
 	}
 	return d.rt.usage.grokRates[account]
+}
+
+// grokPrepaidOK reports whether any cached grok reading (the default login's, or an added account's warmed
+// by warmUsage before a pick) shows prepaid pay-as-you-go credit configured: a pay-per-use route (Grok
+// Build's third-party models, catalog `pay_per_use`) may join a default or top-tier pick only then. With no
+// cached reading it takes one for the default login (cached ten minutes, as every grok reading is); a failed
+// or disabled reading is not configured, fail-closed.
+func (d *Daemon) grokPrepaidOK(ctx context.Context) bool {
+	cachedPrepaid := func() bool {
+		d.rt.usage.mu.Lock()
+		defer d.rt.usage.mu.Unlock()
+		for _, r := range d.rt.usage.grokRates {
+			if r != nil && r.prepaidEnabled() {
+				return true
+			}
+		}
+		return false
+	}
+	if cachedPrepaid() {
+		return true
+	}
+	r := d.grokRateLimits(ctx, "", false)
+	return r != nil && r.prepaidEnabled()
+}
+
+// prepaidEnabled reports whether a reading's payAsYouGo mode is anything but off: the Free plan reads
+// "disabled" (checked live); any other present mode is credit configured.
+func (r *grokRateReading) prepaidEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(r.payAsYouGo)) {
+	case "", "disabled", "none", "off":
+		return false
+	}
+	return r.prepaidKnown
 }
 
 type grokReserveHit struct {

@@ -468,6 +468,13 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: an OpenCode Go model this host doesn't allow (opencode.go_models)", name))
 				continue
 			}
+			if rt.PayPerUse && !d.grokPrepaidOK(ctx) {
+				// A pay-per-use route (Grok Build's third-party models bill at list price from prepaid
+				// credit): no default or top-tier pick may land on it unless that credit is configured.
+				// A caller who names the model does not come through candidates and is unaffected.
+				note(fmt.Sprintf("%s skipped: a pay-per-use model and no prepaid credit is configured for it", name))
+				continue
+			}
 			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.
 			freeOff := d.freeOffFor(r, cli, repo) != "" || (d.lanLocal(id) && d.freeModelsOff(r, repo) != "")
 			if freeOff && !d.localPrivate(cli, id) {

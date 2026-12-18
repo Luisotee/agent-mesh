@@ -108,11 +108,14 @@ type CatalogCell struct {
 }
 
 // CatalogRoute is how one CLI reaches a model: its invoke id there, a per-kind fit change in levels for a
-// weaker harness (`fit_delta`), and whether only a caller who names it may use it (`named_only`).
+// weaker harness (`fit_delta`), whether only a caller who names it may use it (`named_only`), and whether
+// using it bills per use from prepaid credit (`pay_per_use`: Grok Build's third-party models), which a
+// default or top-tier pick may use only when that credit is configured.
 type CatalogRoute struct {
 	ID        string         `json:"id"`
 	FitDelta  map[string]int `json:"fit_delta,omitempty"`
 	NamedOnly bool           `json:"named_only,omitempty"`
+	PayPerUse bool           `json:"pay_per_use,omitempty"`
 	Note      string         `json:"note,omitempty"`
 }
 

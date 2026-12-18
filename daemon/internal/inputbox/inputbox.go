@@ -87,6 +87,8 @@ type Profile struct {
 	Ghost Ghost
 	// Gutter is a `┃`-gutter box down to a `╹▀▀…` bottom (OpenCode's), instead of a prompt glyph between two rules.
 	Gutter bool
+	// Rounded is a `╭─…─╮` box with `│` sides and a `╰─…─╯` bottom (Grok Build's), read before the rules box.
+	Rounded bool
 	// StatusRows are rows at the foot of a gutter box that aren't typed text.
 	StatusRows int
 	// StatusBlock is a gutter box's status of however many rows, after a blank one, at its foot.
@@ -121,10 +123,12 @@ var (
 	// it); its placeholder is dim. As `bin/mesh` drew it: not checked on a live Copilot (this account's is blocked).
 	Copilot = Profile{Ghost: GhostDim, Gutter: true,
 		Placeholder: regexp.MustCompile(`^Type @ to mention files, / for commands$`)}
-	// Codex and Cursor: a rules box like Claude's, its placeholder dim or grey. Not verified live; a profile
+	// Codex: a rules box like Claude's, its placeholder dim or grey. Not verified live; a profile
 	// that matches nothing reads NoBox, which fails open (no doorbell is ever held by a box it cannot see).
-	Codex  = Profile{Ghost: GhostDim | GhostGrey}
-	Cursor = Profile{Ghost: GhostDim | GhostGrey}
+	Codex = Profile{Ghost: GhostDim | GhostGrey}
+	// Cursor (Grok Build): a rounded box (verified live on grok 2.0.21), its placeholder dim or grey; the
+	// rules box is kept as a fallback for its other screen modes.
+	Cursor = Profile{Ghost: GhostDim | GhostGrey, Rounded: true}
 )
 
 var (
@@ -145,6 +149,11 @@ func readRows(rows []row, p Profile, token string) Reading {
 	var above []string
 	var typed, ghost string
 	var state State
+	if p.Rounded {
+		if r, ok := roundedBox(rows, plain, p, token); ok {
+			return r
+		}
+	}
 	if p.Gutter {
 		start, last, ok := gutterBox(plain)
 		if !ok {
@@ -171,6 +180,62 @@ func readRows(rows []row, p Profile, token string) Reading {
 		out.Ghost = ghost
 	}
 	return out
+}
+
+// roundedBox reads a `╭─…─╮` / `│` rows / `╰─…─╯` input box (Grok Build's), searched from the bottom like
+// the rules box. The prompt glyph follows the left `│` on its first row; a status may ride on the bottom
+// border's row after the corner run, which the border search tolerates. ok false when no rounded box shows.
+func roundedBox(rows []row, plain []string, p Profile, token string) (Reading, bool) {
+	for end := len(plain) - 1; end > 0; end-- {
+		t := strings.TrimLeft(plain[end], " \t")
+		if !strings.HasPrefix(t, "╰") || !strings.Contains(t, "──") {
+			continue
+		}
+		start := end - 1
+		for start > 0 && strings.HasPrefix(strings.TrimLeft(plain[start-1], " \t"), "│") {
+			start--
+		}
+		if start == end {
+			continue // a border with no content row above it is not the box
+		}
+		var typed []string
+		for n := start; n < end; n++ {
+			cells := rows[n].cells
+			at := -1
+			for i, c := range cells {
+				if c.ch == '│' {
+					at = i
+					break
+				}
+			}
+			if at < 0 {
+				return Reading{}, false
+			}
+			cells = cells[at+1:]
+			if n == start {
+				// The prompt glyph, if the row carries one.
+				i := 0
+				for i < len(cells) && (cells[i].ch == ' ' || cells[i].ch == '\u00a0') {
+					i++
+				}
+				if i < len(cells) && (cells[i].ch == '❯' || cells[i].ch == '>') {
+					cells = cells[i+1:]
+				}
+			}
+			text := rows[n].typed(cells, p)
+			// The right border, when the row is padded out to it.
+			text = strings.TrimSuffix(strings.TrimSpace(text), "│")
+			typed = append(typed, text)
+		}
+		text, state := finish(typed, p)
+		above := plain[:start]
+		out := Reading{State: state, TokenAbove: strings.Count(strings.Join(strings.Fields(strings.Join(above, "")), ""), "ref"+token)}
+		if state == Typed {
+			out.Text = text
+		}
+		return out, true
+	}
+	return Reading{}, false
 }
 
 // inputBoxAt is the index of the agent's input line (the prompt at column 0 under a rule line), searched from the
