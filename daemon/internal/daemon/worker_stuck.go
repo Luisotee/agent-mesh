@@ -487,7 +487,7 @@ func modelOf(a *v1.Agent) string { return orDefault(a.Model, a.ObservedModel) }
 
 // nextEntry is the first entry of the agent's ranking it can move to now: at its tier's level, not the one it is on
 // or left before, and past the filters, holds and reserves a default pick keeps to. sameKind keeps it on its CLI.
-// The notes say what was passed over. Under patient pace a local/share wait, or a free model held within the cap, is
+// The notes say what was passed over. Under patient pace a local-slot wait, or a free model held within the cap, is
 // not passed over for a paid model: the move is left to the stuck alert instead of parking a looping worker on a held
 // model (waiting suits approve/spawn, which name the wait in their answer).
 func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tried []string, sameKind bool) (stuckPick, []string, bool) {
