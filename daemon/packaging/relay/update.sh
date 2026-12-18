@@ -13,7 +13,7 @@
 # the advice for anything this script does not cover.
 set -euo pipefail
 
-new="" sum="" bin=/usr/local/bin/mesh-relay unit=agent-mesh-relay health="" wait=30
+new="" sum="" bin=/usr/local/bin/mesh-relay unit=agent-mesh-relay health="" health_insecure="${RELAY_UPDATE_INSECURE:-}" wait=30
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
@@ -27,7 +27,7 @@ die() {
 # Reads the relay's --listen from the unit's ExecStart and turns it into the local /healthz URL. The relay's
 # listen address comes only from that flag (no env or file), so the unit is the source of truth.
 derive_health() {
-  local execstart argv listen tls
+  local execstart argv listen tls tls_key
   execstart=$(systemctl show -p ExecStart --value "$unit") || die "cannot read ExecStart of $unit"
   argv=""
   if [[ "$execstart" == *"argv[]="* ]]; then
@@ -40,6 +40,7 @@ derive_health() {
   read -r -a words <<<"$argv"
   listen=""
   tls=""
+  tls_key=""
   local i w
   for ((i = 0; i < ${#words[@]}; i++)); do
     w=${words[i]}
@@ -62,8 +63,22 @@ derive_health() {
           tls=${words[i]}
         fi
         ;;
+      --tls-key=* | -tls-key=*)
+        tls_key=${w#*=}
+        ;;
+      --tls-key | -tls-key)
+        tls_key=1
+        if ((i + 1 < ${#words[@]})) && [[ ${words[i + 1]} != -* ]]; then
+          i=$((i + 1))
+          tls_key=${words[i]}
+        fi
+        ;;
     esac
   done
+
+  if [[ -n "$tls" && -z "$tls_key" ]] || [[ -z "$tls" && -n "$tls_key" ]]; then
+    die "ExecStart of $unit sets only one of --tls-cert/--tls-key (relay needs both): pass --health"
+  fi
 
   [[ -n "$listen" ]] || listen=":8080"
   [[ "$listen" == *'$'* ]] && die "listen address in ExecStart of $unit uses a variable ($listen): pass --health"
@@ -82,14 +97,18 @@ derive_health() {
     fi
   fi
   [[ -n "$port" ]] || die "listen address in ExecStart of $unit ($listen) has no port: pass --health"
+  [[ "$port" =~ ^[0-9]+$ ]] || die "listen port in ExecStart of $unit ($listen) is not numeric: pass --health"
 
   case "$host" in
     "" | "0.0.0.0") host="127.0.0.1" ;;
-    "::" | "[::]") host="[::1]" ;;
+    "[::]") host="[::1]" ;;
   esac
 
   local scheme="http"
-  if [[ -n "$tls" ]]; then scheme="https"; fi
+  if [[ -n "$tls" ]]; then
+    scheme="https"
+    health_insecure=1
+  fi
   health="${scheme}://${host}:${port}/healthz"
 }
 
@@ -140,8 +159,10 @@ if [[ -z "${RELAY_UPDATE_DETACHED:-}" ]]; then
     pipe=() # systemd before 235: the output goes to the journal only
     echo "update.sh: this systemd has no --pipe: the output is in journalctl -u agent-mesh-relay-update-*" >&2
   fi
+  run_env=(--setenv RELAY_UPDATE_DETACHED=1)
+  if [[ -n "$health_insecure" ]]; then run_env+=(--setenv RELAY_UPDATE_INSECURE=1); fi
   exec systemd-run --quiet --wait "${pipe[@]}" --collect --unit "agent-mesh-relay-update-$(date +%s)-$$" \
-    --setenv RELAY_UPDATE_DETACHED=1 -- /usr/bin/env bash "$self" "${args[@]}"
+    "${run_env[@]}" -- /usr/bin/env bash "$self" "${args[@]}"
 fi
 
 echo "$sum  $new" | sha256sum -c --quiet - || die "$new does not have SHA-256 $sum"
@@ -150,7 +171,7 @@ echo "$sum  $new" | sha256sum -c --quiet - || die "$new does not have SHA-256 $s
 healthy() {
   local i
   local -a k=()
-  if [[ "$health" == https://* ]]; then k=(-k); fi
+  if [[ -n "$health_insecure" ]]; then k=(-k); fi
   for ((i = 0; i < wait; i++)); do
     if systemctl is-active --quiet "$unit" && curl -fsS "${k[@]}" --max-time 3 -o /dev/null "$health"; then
       return 0
