@@ -160,6 +160,14 @@ func (s *vtScreen) Preamble() []byte {
 	return []byte(b.String())
 }
 
+// Repaint returns bytes that make a fresh terminal of the same size show the same screen: the mode preamble, the
+// screen content, and the cursor. Each row is drawn at its column-1 position, except a row that continues a
+// soft-wrapped line: the emulator (charmbracelet/x/vt) keeps no per-row wrap flag, so a row is taken as wrapped
+// when it fills to the last column with text that is not a box-drawing or block character (U+2500-U+259F). In
+// that case the CUP before the next row is skipped so the client carries the pending-wrap state and records the
+// row as a soft wrap, which makes a copied long line (a URL, a command) come out whole. A line that wrapped
+// exactly at a space, or a wide glyph pushed to the next row leaving the last column empty, still copies with a
+// newline; a full-width non-box text row followed by an unrelated row copies joined.
 func (s *vtScreen) Repaint() []byte {
 	var b strings.Builder
 	b.Write(s.Preamble())
@@ -168,7 +176,11 @@ func (s *vtScreen) Repaint() []byte {
 		if i >= s.emu.Height() {
 			break
 		}
-		fmt.Fprintf(&b, "\x1b[%d;1H%s\x1b[m", i+1, line)
+		if i == 0 || !s.wrapsAt(i-1) {
+			fmt.Fprintf(&b, "\x1b[%d;1H%s\x1b[m", i+1, line)
+		} else {
+			fmt.Fprintf(&b, "%s\x1b[m", line)
+		}
 	}
 	pos := s.emu.CursorPosition()
 	fmt.Fprintf(&b, "\x1b[%d;%dH", pos.Y+1, pos.X+1)
@@ -176,6 +188,42 @@ func (s *vtScreen) Repaint() []byte {
 		b.WriteString("\x1b[?25h")
 	}
 	return []byte(b.String())
+}
+
+// wrapsAt reports whether row y continues onto y+1 as a soft wrap. vt exposes no per-row wrap flag, so this is
+// a heuristic: a row filled to the last column with a non-blank glyph that is not box drawing or a block element
+// is treated as wrapped. The last screen row never wraps onto a next screen row.
+func (s *vtScreen) wrapsAt(y int) bool {
+	w := s.emu.Width()
+	h := s.emu.Height()
+	if y < 0 || y+1 >= h || w <= 0 {
+		return false
+	}
+	cell := s.emu.CellAt(w-1, y)
+	if cell == nil {
+		return false
+	}
+	if cell.Width == 0 { // wide glyph whose tail sits in the last column
+		if w < 2 {
+			return false
+		}
+		cell = s.emu.CellAt(w-2, y)
+		if cell == nil || cell.Width != 2 {
+			return false
+		}
+	}
+	if cell.Content == "" || cell.Content == " " {
+		return false
+	}
+	r := []rune(cell.Content)
+	if len(r) == 0 {
+		return false
+	}
+	// Box Drawing (U+2500-U+257F) and Block Elements (U+2580-U+259F): borders and separators, not wrapped text.
+	if r[0] >= 0x2500 && r[0] <= 0x259F {
+		return false
+	}
+	return true
 }
 
 // oscFilter drops every OSC string (`ESC ] … BEL` or `ESC ] … ESC \`) that holds a non-ASCII byte before it
