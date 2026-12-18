@@ -211,7 +211,8 @@ func (d *Daemon) listedFamilies(ctx context.Context, fresh bool) map[string][]st
 						}
 					}
 				} else if !fresh && !testing.Testing() || hasCacheEnv || (fresh && (ag.ListModels != nil || d.hasModelListingBinary(agy.Kind))) {
-					if fams, err := ag.ListedFamilies(ctx, d.rt.cfg.Binaries[agy.Kind], env, fresh); err == nil && len(fams) > 0 {
+					bin, _ := d.agyBinary()
+					if fams, err := ag.ListedFamilies(ctx, bin, env, fresh); err == nil && len(fams) > 0 {
 						out[agy.Kind] = fams
 					}
 				}

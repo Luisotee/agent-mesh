@@ -32,7 +32,8 @@ func (d *Daemon) offeredEfforts(ctx context.Context, fresh bool) map[string]map[
 					}
 				}
 			case !fresh && (!testing.Testing() || hasCacheEnv) || fresh && (ag.ListModels != nil || d.hasModelListingBinary(agy.Kind)):
-				if m, err := ag.Efforts(ctx, d.rt.cfg.Binaries[agy.Kind], env, fresh); err == nil && len(m) > 0 {
+				bin, _ := d.agyBinary()
+				if m, err := ag.Efforts(ctx, bin, env, fresh); err == nil && len(m) > 0 {
 					out[agy.Kind] = m
 				}
 			}

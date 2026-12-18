@@ -353,22 +353,17 @@ func ModelFamily(id string) (string, bool) {
 }
 
 // ListedFamilies returns the sorted unique model families listed by `agy models` (from the cached listing
-// unless fresh is true). Returns nil, nil when !fresh and no cached listing exists yet.
+// unless fresh is true). Returns nil, nil when !fresh and no fresh cached listing exists.
 func (a *Adapter) ListedFamilies(ctx context.Context, bin string, env map[string]string, fresh bool) ([]string, error) {
 	if bin == "" {
 		bin = "agy"
 	}
 	var listing string
 	if !fresh {
-		cacheFile := modelsCachePath(bin, env)
-		if cacheFile == "" {
+		listing = cachedModels(bin, env)
+		if listing == "" {
 			return nil, nil
 		}
-		b, err := os.ReadFile(cacheFile)
-		if err != nil || !hasParsedID(string(b)) {
-			return nil, nil
-		}
-		listing = string(b)
 	} else {
 		var err error
 		listing, err = a.listModelsDirect(ctx, bin, env, true)
@@ -397,11 +392,9 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 		return a.ListModels(ctx, bin, env)
 	}
 	cacheFile := modelsCachePath(bin, env)
-	if !force && cacheFile != "" {
-		if st, err := os.Stat(cacheFile); err == nil && time.Since(st.ModTime()) < modelsCacheTTL {
-			if b, err := os.ReadFile(cacheFile); err == nil && hasParsedID(string(b)) {
-				return string(b), nil
-			}
+	if !force {
+		if listing := cachedModels(bin, env); listing != "" {
+			return listing, nil
 		}
 	}
 	// A probe: it can't open a login (internal/probe), and a CLI that tries says so.
@@ -457,6 +450,23 @@ func modelsCachePath(bin string, env map[string]string) string {
 	}
 	sum := sha256.Sum256([]byte(bin))
 	return filepath.Join(base, "agent-mesh", "agy-models-"+hex.EncodeToString(sum[:6])+".txt")
+}
+
+// cachedModels returns the binary's cached `agy models` listing when it is parsable and within modelsCacheTTL.
+func cachedModels(bin string, env map[string]string) string {
+	cacheFile := modelsCachePath(bin, env)
+	if cacheFile == "" {
+		return ""
+	}
+	st, err := os.Stat(cacheFile)
+	if err != nil || time.Since(st.ModTime()) >= modelsCacheTTL {
+		return ""
+	}
+	b, err := os.ReadFile(cacheFile)
+	if err != nil || !hasParsedID(string(b)) {
+		return ""
+	}
+	return string(b)
 }
 
 func mapToEnv(m map[string]string) []string {
@@ -1456,22 +1466,17 @@ func decodeStepMetadata(meta []byte) (TokenCall, bool) {
 }
 
 // Efforts is each family's efforts from `agy models` (the cached listing unless fresh), sorted: an effort is a
-// level a family has an id for (`gemini-4-neon-high`). Nil, nil when no listing is cached yet.
+// level a family has an id for (`gemini-4-neon-high`). Nil, nil when no fresh cached listing exists.
 func (a *Adapter) Efforts(ctx context.Context, bin string, env map[string]string, fresh bool) (map[string][]string, error) {
 	if bin == "" {
 		bin = "agy"
 	}
 	var listing string
 	if !fresh {
-		cacheFile := modelsCachePath(bin, env)
-		if cacheFile == "" {
+		listing = cachedModels(bin, env)
+		if listing == "" {
 			return nil, nil
 		}
-		b, err := os.ReadFile(cacheFile)
-		if err != nil || !hasParsedID(string(b)) {
-			return nil, nil
-		}
-		listing = string(b)
 	} else {
 		var err error
 		if listing, err = a.listModelsDirect(ctx, bin, env, true); err != nil {
