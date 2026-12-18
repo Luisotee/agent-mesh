@@ -264,16 +264,10 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	return nil
 }
 
-// limitWindowStart is when the tokens that a free model's hit at `at` counts began: the reset of its last hit, else a
-// day before (its cap is daily). A hit while the last one still holds the model (the reset is after `at`) is a
-// repeat of that limit, not a new window: counts is false for it. This is the any-account form pace.go reads;
-// noteLimit's per-model path uses limitWindowStartForAccount.
-func (d *Daemon) limitWindowStart(r store.Reader, model string, at time.Time) (since time.Time, counts bool) {
-	return d.limitWindowStartOn(r, "", model, at, true)
-}
-
-// limitWindowStartForAccount is limitWindowStart for one account's per-model hits: another account's hold on the
-// same model at `at` is not a repeat of this one.
+// limitWindowStartForAccount is when the tokens that a free model's hit at `at` counts began on one account's
+// per-model hits: the reset of its last hit, else a day before (its cap is daily). A hit while the last one still
+// holds the model on that account (the reset is after `at`) is a repeat of that limit, not a new window: counts is
+// false for it; another account's hold on the same model at `at` is not a repeat of this one.
 func (d *Daemon) limitWindowStartForAccount(r store.Reader, account, model string, at time.Time) (since time.Time, counts bool) {
 	return d.limitWindowStartOn(r, account, model, at, false)
 }
