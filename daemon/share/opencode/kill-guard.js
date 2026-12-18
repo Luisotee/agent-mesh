@@ -91,7 +91,6 @@ const meshWithHost = new RegExp(
 // its options are read here; an ssh to this machine runs it here (the remote command is read as a command of its own),
 // and one with `$(…)` or a backquote is read whole. A name is never resolved: an ssh config alias of this machine passes.
 const sshValueFlags = "BbcDEeFIiJLlmOoPpQRSWw"
-const plainSSH = new RegExp("^\\s*" + lead + "(?:\\S*/)?ssh(?:\\.exe)?(?=\\s|$)", "i")
 const sshDestination = (args) => {
   for (let i = 0; i < args.length; i++) {
     const w = args[i]
@@ -191,13 +190,44 @@ const shellWords = (s) => {
   if (inWord) words.push(cur)
   return words
 }
-// the index of the ssh command word in a segment's words: the prefix plainSSH matched (wrappers and all) ends there
-const sshWordIndex = (m) => shellWords(m[0]).length - 1
+// a command word's name: the last element of a path, lower case, without .exe (`shellmatch.CommandName`)
+const baseName = (w) => w.replace(/^.*[/\\]/, "").toLowerCase().replace(/(?<=.)\.(?:exe|cmd|bat|com|ps1)$/, "")
+// wrappers and the options of theirs that take the next word as a value (`shellmatch.wrapperValueFlags`)
+const wrapperValueFlags = {
+  command: [], builtin: [], nohup: [], time: [], stdbuf: [], setsid: [], call: [],
+  exec: ["-a"],
+  sudo: ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"],
+  doas: ["-u", "-C"],
+  nice: ["-n"],
+  ionice: ["-c", "-n", "-p"],
+  timeout: ["-s", "-k", "--signal", "--kill-after"],
+  env: ["-u", "-C", "--unset", "--chdir"],
+}
+// the index of the command word in a simple command's words, past assignments and wrappers (`shellmatch.commandIndex`)
+const commandIndex = (words) => {
+  let i = 0
+  while (i < words.length) {
+    const w = words[i]
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
+      i++
+      continue
+    }
+    const name = baseName(w)
+    if (!Object.hasOwn(wrapperValueFlags, name)) break
+    i++
+    while (i < words.length && words[i].startsWith("-")) {
+      if (wrapperValueFlags[name].includes(words[i])) i++
+      i++
+    }
+    if (name === "timeout" && i < words.length) i++ // its duration
+  }
+  return i
+}
 const remoteSSHLocalPart = (seg) => {
-  const m = plainSSH.exec(seg.replace(/["']/g, ""))
-  if (!m || seg.includes("$(") || seg.includes("`")) return seg
+  if (seg.includes("$(") || seg.includes("`")) return seg
   const all = shellWords(seg)
-  const at = sshWordIndex(m)
+  const at = commandIndex(all)
+  if (at >= all.length || baseName(all[at]) !== "ssh") return seg
   const words = all.slice(at + 1)
   const found = sshDestination(words)
   if (!found) return seg
@@ -277,17 +307,19 @@ const dataFeeder = (before) => {
     if (quote) {
       if (c === quote) quote = ""
     } else if (c === "'" || c === '"') quote = c
-    else if (";&|(){}`".includes(c)) {
+    else if (c === "(" || c === "`") return false // a command or process substitution: its output may be run
+    else if (";&|){}".includes(c)) {
       before = before.slice(i + 1)
       i = -1
     }
   }
-  const cat = new RegExp("^\\s*" + lead + "(?:\\S*/)?(?:cat|tee)(?=\\s|$)", "i")
-  if (cat.test(before.replace(/["']/g, ""))) return true
-  const m = plainSSH.exec(before.replace(/["']/g, ""))
-  if (!m) return false
   const all = shellWords(before)
-  const found = sshDestination(all.slice(sshWordIndex(m) + 1))
+  const at = commandIndex(all)
+  if (at >= all.length) return false
+  const name = baseName(all[at])
+  if (name === "cat" || name === "tee") return true
+  if (name !== "ssh") return false
+  const found = sshDestination(all.slice(at + 1))
   return found !== null && !sshRunsHere(found.dest, before)
 }
 const withoutHeredocData = (line) => {

@@ -245,7 +245,9 @@ func dataHeredocFeeder(before string) bool {
 			}
 		case c == '\'' || c == '"':
 			quote = c
-		case strings.IndexByte(";&|(){}`", c) >= 0:
+		case c == '(' || c == '`':
+			return false // a command or process substitution: its output may be run (`eval $(cat <<EOF`)
+		case strings.IndexByte(";&|){}", c) >= 0:
 			before = before[i+1:]
 			i = -1
 		}
