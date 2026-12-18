@@ -530,11 +530,13 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
 				continue
 			}
+			free := d.planFree(cli, id)
 			pool := routing.Normal
-			if !local {
+			if !local && !free {
+				// A free route skips the paid pool meter (as it skips reserveCheck): a Go-free model does not
+				// spend the Go allowance, so the Go meter never makes it Tight.
 				pool = d.poolState(ctx, r, cli, id)
 			}
-			free := d.planFree(cli, id)
 			var speedKnown bool
 			var speedBucket int
 			if job.Pace == routing.PaceUrgent && !local && !free {
