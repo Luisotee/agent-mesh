@@ -1069,6 +1069,12 @@ func (d *Daemon) foldCatalogPins(r store.Reader, doc *settings.FeedDoc) []string
 		for kind, cell := range pin.Fit {
 			old := m.Fit[kind]
 			merged := mergeFitCell(old, cell)
+			if merged.Rating == "" || merged.Evidence == "" || (merged.Rating != "unsuitable" && !merged.Effort.Has()) {
+				// A feed cell needs a rating, an evidence tag and (unless unsuitable) an effort: a partial pin over a
+				// cell the catalog lacks would fail the whole proposal, so it stays a pin until it names them.
+				lines = append(lines, "models."+key+".fit."+kind+": the pin lacks a rating, evidence or effort the catalog has no cell to supply, left out")
+				continue
+			}
 			if !jsonEqual(old, merged) {
 				lines = append(lines, "models."+key+".fit."+kind+": "+mustJSONString(old)+" -> "+mustJSONString(merged))
 				if merged.Evidence == "mesh" {

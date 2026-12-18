@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
@@ -144,7 +143,7 @@ func (d *Daemon) ratingsShareURL(r store.Reader) string {
 // so two callers (the loop and `--send`) cannot both send. false with why when it is not due or the store fails.
 func (d *Daemon) claimShare(ctx context.Context, now time.Time) (bool, string) {
 	claimed, why := false, ""
-	err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		v, err := tx.Meta(ratingsShareMeta)
 		switch {
 		case err == nil:
@@ -164,10 +163,10 @@ func (d *Daemon) claimShare(ctx context.Context, now time.Time) (bool, string) {
 	return claimed, why
 }
 
-// retryShareSoon moves the next share to ratingsShareRetry from now after a failed send, so a dead collector is
-// tried once a day, not every hour and not a week later.
+// retryShareSoon moves the next share to ratingsShareRetry from now after a failed or empty send, so a dead collector
+// or an idle host is tried once a day, not every hour and not a week later.
 func (d *Daemon) retryShareSoon(ctx context.Context, now time.Time) {
-	_ = d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		return tx.PutMeta(ratingsShareMeta, strconv.FormatInt(now.Add(ratingsShareRetry).Unix(), 10))
 	})
 }
@@ -209,6 +208,7 @@ func (d *Daemon) shareNow(ctx context.Context) (action, reason string) {
 		return "skipped", err.Error()
 	}
 	if n == 0 {
+		d.retryShareSoon(ctx, d.nowTime()) // nothing yet: look again in a day, not every hour
 		return "skipped", "no cell of a signed-catalog model has data in the last 30 days; nothing was sent"
 	}
 	now := d.nowTime()
