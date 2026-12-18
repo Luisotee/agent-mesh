@@ -87,36 +87,28 @@ func paceLean(used, elapsed float64) string {
 }
 
 // paceLines are the root's brief lines on the pools running ahead of their window, from the cached meters only (a
-// brief makes no network call): where to move work away from. A pool well under its pace gets no line (the user,
+// brief makes no network call): a pace reading, not advice to move work (the ranking weighs cost, and the reserve and
+// holds stop a spent pool). A pool well under its pace gets no line (the user,
 // 2026-12-09): "room for more" pushed roots onto a pool whose weekly limit then ran out sooner. Both lines are told
 // only for a weekly or longer window: a five-hour window resets too often to be worth steering work by.
 func (d *Daemon) paceLines(ctx context.Context) []string {
 	now := d.now()
 	r := d.store.Read(ctx)
-	soonOn := d.settingBool(r, "usage.reset_soon")
-	var soonWindow, soonUnused float64
-	if v, err := d.Setting(r, "usage.reset_soon_window"); err == nil {
-		soonWindow, _ = v.(float64)
-	}
-	if v, err := d.Setting(r, "usage.reset_soon_unused"); err == nil {
-		soonUnused, _ = v.(float64)
-	}
+	rule := d.soonRuleOf(r)
 	var soon, out []string
-	// soonLine is the "use it now" line for a window close to its reset with much of it unused: the expiring
-	// quota is worth spending before it is gone, so these lines come first.
-	soonLine := func(name string, used float64, resets time.Time) string {
-		if !soonOn || soonWindow <= 0 || resets.IsZero() {
-			return ""
-		}
-		left := resets.Sub(now)
-		if left <= 0 || left > time.Duration(soonWindow*float64(time.Second)) || 100-used < soonUnused {
+	// soonLine is the "use it now" line for a long window in its final hours with much of it unused (the same rule
+	// the ranking puts such a pool first by): the expiring quota is worth spending before it is gone, so these lines
+	// come first.
+	soonLine := func(name string, used float64, resets time.Time, length time.Duration) string {
+		left, ok := rule.soon(used, resets, length, now)
+		if !ok {
 			return ""
 		}
 		return fmt.Sprintf("%s resets in %s with %.0f%% unused: use it now", name, ago(left), 100-used)
 	}
-	add := func(name string, used, elapsed float64, resets time.Time, long bool, ahead string) {
+	add := func(name string, used, elapsed float64, resets time.Time, length time.Duration, long bool, ahead string) {
 		if long {
-			if s := soonLine(name, used, resets); s != "" {
+			if s := soonLine(name, used, resets, length); s != "" {
 				soon = append(soon, s)
 			}
 		}
@@ -141,7 +133,7 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 				if key == "seven_day" {
 					name = label + " week"
 				}
-				add(name, w.Used, elapsed, rt, key == "seven_day", "it can run out before its reset")
+				add(name, w.Used, elapsed, rt, windowOf(key != "five_hour"), key == "seven_day", "it can run out before its reset")
 			}
 		}
 	}
@@ -153,7 +145,7 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
 				used := float64(100 - row.Left)
 				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
-				add(label+" "+row.Group+" "+row.Label, used, elapsed, rt, row.Weekly(), "it can run out before its reset")
+				add(label+" "+row.Group+" "+row.Label, used, elapsed, rt, windowOf(row.Weekly()), row.Weekly(), "it can run out before its reset")
 			}
 		}
 	}
@@ -162,7 +154,7 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
-			add(label+" "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, w.Key != "rolling", "it is the cheap pool: keep using it")
+			add(label+" "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, goPoolLength(w.Key, w.Key != "rolling"), w.Key != "rolling", "it can run out before its reset")
 		}
 	}
 	claudeLines("Claude", d.claudeUsageReading(ctx, "", false, false))
@@ -179,7 +171,7 @@ func (d *Daemon) paceLines(ctx context.Context) []string {
 	if codexReading != nil {
 		for _, w := range codexReading.windows {
 			elapsed, _ := paceOf(w.used, w.resets, windowOf(w.weekly), now)
-			add("Codex "+w.label, w.used, elapsed, w.resets, w.weekly, "it can run out before its reset")
+			add("Codex "+w.label, w.used, elapsed, w.resets, windowOf(w.weekly), w.weekly, "it can run out before its reset")
 		}
 	}
 	// An added account's own meters, from its cache: a brief makes no network call, and a meter that never ran for

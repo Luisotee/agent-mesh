@@ -562,6 +562,30 @@ func (d *Daemon) prAuthorKind(ctx context.Context, r store.Reader, top, headRef 
 	return ""
 }
 
+// nextOnSameCLI moves up, to just after chain[at], the slot's next entry on the same CLI that reviews at least as
+// well (capped at the job's level) as the held kind:model at chain[at]: a CLI whose chosen model is held tries its
+// next model before the slot moves to its next CLI (a held free model's paid copy on the same CLI, say), but never a
+// weaker fallback of that CLI ahead of another CLI's stronger entry. Only a held model is moved past; one refused
+// for another reason (not allowed, a repo's free-model rule) falls through as before.
+func (d *Daemon) nextOnSameCLI(r store.Reader, chain []string, at int, kind, model string, level routing.Level) {
+	if until, err := d.anyAccountFree(r, kind, model, d.now()); err != nil || until.IsZero() {
+		return
+	}
+	want := d.reviewStrength(r, kind, model, level)
+	for j := at + 1; j < len(chain); j++ {
+		k, m := splitSlot(chain[j])
+		if k != kind || m == "" || d.reviewStrength(r, k, m, level) < want {
+			continue
+		}
+		if j > at+1 {
+			e := chain[j]
+			copy(chain[at+2:j+1], chain[at+1:j])
+			chain[at+1] = e
+		}
+		return
+	}
+}
+
 // pickReviewers chooses the reviewers of a round (bin/mesh's pick_reviewers): "auto" fills the size's slots, each
 // with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet; a pick of the
 // author's family is deferred while the slot has another entry, unless that other-family entry is weaker for review
@@ -660,7 +684,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			// because it is stronger for review: named in the fallback note.
 			var weakerEntry, weakerLabel, weakerDeferredLabel string
 			otherTried := false
-			for _, e := range chain {
+			for ci := 0; ci < len(chain); ci++ {
+				e := chain[ci]
 				k, model := splitSlot(e)
 				prof := profileEntry(k, model)
 				if prof {
@@ -696,6 +721,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				p, ok, why := entry(e)
 				if why != "" {
 					held = append(held, why)
+				}
+				if !ok && model != "" && !prof {
+					d.nextOnSameCLI(r, chain, ci, k, model, levelOfTier(tier))
 				}
 				// A model in its peak window is taken only when nothing else of the slot can review.
 				if ok && d.peakOf(r, p.Kind, p.Model).ok() {

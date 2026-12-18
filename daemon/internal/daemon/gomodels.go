@@ -43,9 +43,9 @@ func (d *Daemon) goModels(r store.Reader, key string) ([]string, error) {
 
 // goAllowed reports whether model may run: anything that is not an OpenCode Go model passes; a Go model must be on
 // the host's `opencode.go_models` or `opencode.go_cheap` list, or be priced at or below the cheap paid Go model ("or
-// cheaper"). A "*" entry is not a name: it adds nothing here, so allowance through it is the priced-cheap rule
-// below — every priced-cheap Go model, never a dearer one. A read error refuses the Go model (the safe side: it
-// never spends the allowance by mistake).
+// cheaper"). A "*" entry in `opencode.go_models` passes every Go model the live Go catalog prices: the cost ranking
+// puts a dear one after every cheaper fitting model, so it is used only when those are held, never blocked. A read
+// error refuses the Go model (the safe side: it never spends the allowance by mistake).
 func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 	if !strings.HasPrefix(model, opencodeGoPrefix) {
 		return true
@@ -56,7 +56,7 @@ func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 			return false
 		}
 		for _, m := range list {
-			if m == model {
+			if m == model || (m == "*" && key == "opencode.go_models" && d.goModelPriced(model)) {
 				return true
 			}
 		}

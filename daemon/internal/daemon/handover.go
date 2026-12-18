@@ -203,8 +203,14 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	ranked, _ := d.rankedCandidates(ctx, r, job, "", a.Repo, ln)
 	seen, skipped := map[string]bool{}, []string(nil)
 	paidOnly := d.holdsPrivate(r, a)
+	now := d.now()
 	for _, c := range ranked {
 		if seen[c.CLI] || (paidOnly && c.CLI == opencode.Kind && c.Free) {
+			continue
+		}
+		// A model held on every account does not stand for its CLI: the walk takes the next CLI's top model before
+		// this CLI's weaker fallback, and comes back to this CLI at its first free entry.
+		if !d.modelHeldOnAll(r, c.CLI, c.ID, now).IsZero() {
 			continue
 		}
 		seen[c.CLI] = true
