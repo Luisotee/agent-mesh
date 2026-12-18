@@ -239,16 +239,16 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 			switch {
 			case pool:
 				if poolActive {
-					return nil
+					break
 				}
 				if err := tx.AddModelLimitHit(a.Kind, a.Account, holdFreeAll, at, until, 0); err != nil {
 					return err
 				}
 				tx.AfterCommit(func() { d.countLimitHitTokens(a.Account, holdFreeAll, at, at.Add(-freePoolWindow)) })
 			default:
-				since, counts := d.limitWindowStart(tx.Reader, a.Model, at)
+				since, counts := d.limitWindowStartForAccount(tx.Reader, a.Account, a.Model, at)
 				if !counts {
-					return nil
+					break
 				}
 				if err := tx.AddModelLimitHit(a.Kind, a.Account, a.Model, at, until, 0); err != nil {
 					return err
@@ -265,15 +265,26 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 
 // limitWindowStart is when the tokens that a free model's hit at `at` counts began: the reset of its last hit, else a
 // day before (its cap is daily). A hit while the last one still holds the model (the reset is after `at`) is a
-// repeat of that limit, not a new window: counts is false for it.
+// repeat of that limit, not a new window: counts is false for it. This is the any-account form pace.go reads;
+// noteLimit's per-model path uses limitWindowStartForAccount.
 func (d *Daemon) limitWindowStart(r store.Reader, model string, at time.Time) (since time.Time, counts bool) {
+	return d.limitWindowStartOn(r, "", model, at, true)
+}
+
+// limitWindowStartForAccount is limitWindowStart for one account's per-model hits: another account's hold on the
+// same model at `at` is not a repeat of this one.
+func (d *Daemon) limitWindowStartForAccount(r store.Reader, account, model string, at time.Time) (since time.Time, counts bool) {
+	return d.limitWindowStartOn(r, account, model, at, false)
+}
+
+func (d *Daemon) limitWindowStartOn(r store.Reader, account, model string, at time.Time, anyAccount bool) (since time.Time, counts bool) {
 	since = at.Add(-24 * time.Hour)
 	hits, err := r.ModelLimitHits(opencode.Kind, at.Add(-8*24*time.Hour))
 	if err != nil {
 		return since, true
 	}
 	for _, h := range hits {
-		if h.Model != model || !h.HitAt.Before(at) {
+		if h.Model != model || (!anyAccount && h.Account != account) || !h.HitAt.Before(at) {
 			continue
 		}
 		if h.ResetsAt.After(at) {
