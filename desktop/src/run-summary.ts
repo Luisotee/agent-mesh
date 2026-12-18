@@ -35,9 +35,9 @@ export function modeSourceText(source: string, mode = '', project = ''): string 
 
 export type Pace = 'patient' | 'frugal' | 'normal' | 'urgent'
 export const PACES: Array<{ id: Pace; label: string; hint: string }> = [
-  { id: 'patient', label: 'Patient', hint: 'No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid, and leaves another active run part of a free pool used beside a local model' },
-  { id: 'frugal', label: 'Frugal', hint: 'Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped, and a free pool beside a local model is still shared with another active run' },
-  { id: 'normal', label: 'Normal', hint: 'The fitting models as they come' },
+  { id: 'patient', label: 'Patient', hint: 'No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid' },
+  { id: 'frugal', label: 'Frugal', hint: 'Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped' },
+  { id: 'normal', label: 'Normal', hint: 'The fitting models as they come, passing over a free model while a patient or frugal run uses it' },
   { id: 'urgent', label: 'Urgent', hint: 'Timed work: fast models first at the same band and effort, never a wait' },
 ]
 

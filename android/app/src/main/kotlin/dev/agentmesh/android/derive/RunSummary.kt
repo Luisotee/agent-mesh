@@ -50,9 +50,9 @@ fun modeSourceText(source: String, mode: String = "", project: String = ""): Str
 }
 
 enum class Pace(val id: String, val label: String, val hint: String) {
-    Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid, and leaves another active run part of a free pool used beside a local model"),
-    Frugal("frugal", "Frugal", "Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped, and a free pool beside a local model is still shared with another active run"),
-    Normal("normal", "Normal", "The fitting models as they come"),
+    Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid"),
+    Frugal("frugal", "Frugal", "Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped"),
+    Normal("normal", "Normal", "The fitting models as they come, passing over a free model while a patient or frugal run uses it"),
     Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
 }
 

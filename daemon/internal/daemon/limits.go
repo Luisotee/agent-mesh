@@ -749,16 +749,6 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	}
 	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
 	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
-		if err == nil {
-			// A cost-first run leaves a free pool at its share to the other runs until the window ends: patient
-			// waits on it, and a frugal agent retired at its share with no entry left wakes at the window's end
-			// instead of flapping (a cheap pick or switch never waits on a share).
-			if p, _ := d.paceFor(r, a.RunId, a.Repo); routing.CostFirst(p) {
-				if share := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now); share.After(held) {
-					held, known = share, true
-				}
-			}
-		}
 		return
 	}
 	allHeld, _, err = r.ModelHold(a.Kind, a.Account, holdAll, now)
@@ -988,7 +978,6 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
-	d.patientSharePass(ctx, auto)
 	d.patientReminderPass(ctx)
 }
 
@@ -1410,7 +1399,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		i := index(chain, model)
 		if i < 0 && wasIn && len(chain) > 0 {
-			// Patient pace dropped the agent's own model from the chain (a free pool at its share): any entry is next.
+			// The pace changed or dropped the agent's own model from the chain: any entry is next.
 			return d.nextFreeJob(r, a.Kind, effort, chain, -1, false, a.Job, a.Account, pin), nil, nil
 		}
 		if i < 0 {
@@ -1503,6 +1492,12 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	pin := ""
 	if a.AccountPinned {
 		pin = a.Account
+	}
+	if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PaceNormal {
+		chain = d.normalYieldChain(r, a.Kind, chain, pin, a.RunId, d.now())
+		if len(chain) == 0 {
+			return pickOn{}, nil, nil
+		}
 	}
 	return d.nextFreeJob(r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
 }

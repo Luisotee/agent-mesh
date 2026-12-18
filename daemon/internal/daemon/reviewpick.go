@@ -131,10 +131,17 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if len(chain) == 0 {
 		return "", false
 	}
-	if routing.CostFirst(ln.pace) {
-		// A free pool at this cost-first run's share is left to the other runs; a reviewer is never refused for it.
-		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: d.patientLevel(r, kind, tier)}, ln.pace == routing.PacePatient); len(kept) > 0 {
+	pace := d.resolvePace(r, ln.pace)
+	if routing.CostFirst(pace) {
+		if kept, _ := d.patientChain(r, kind, chain, "", &patientJob{run: ln.run, kind: routing.Review, level: d.patientLevel(r, kind, tier)}, pace == routing.PacePatient); len(kept) > 0 {
 			chain = kept
+		}
+	} else if pace == routing.PaceNormal {
+		// A free pool left to a cost-first run on its OpenCode account is passed over here too; a slot with no
+		// other model falls through to its next entry.
+		chain = d.normalYieldChain(r, kind, chain, "", ln.run, d.now())
+		if len(chain) == 0 {
+			return "", true
 		}
 	}
 	return d.firstFreeJob(r, kind, effort, chain, true, job, "").Model, false

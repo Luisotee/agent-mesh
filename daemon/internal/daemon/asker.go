@@ -107,7 +107,8 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			why = append(why, k+": `models.efforts` passes "+m+" over for "+effortJob)
 			return "", "", "", false
 		}
-		for _, on := range d.modelsWithQuota(r, k, e, []string{m}, patientOf(ln, runID, job)) {
+		pace := d.resolvePace(r, ln.pace)
+		for _, on := range d.modelsWithQuota(r, k, e, []string{m}, runID, pace) {
 			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				if pk := d.peakOf(r, k, on.Model); pk.ok() {
@@ -211,7 +212,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		for _, m := range models {
 			walk(k, m)
 		}
-		cands := d.modelsWithQuota(r, k, e, models, patientOf(ln, runID, job))
+		cands := d.modelsWithQuota(r, k, e, models, runID, d.resolvePace(r, ln.pace))
 		if len(cands) == 0 {
 			lastWhy = append(lastWhy, k+": every model of its "+role+" list is at its limit")
 			continue
@@ -253,8 +254,9 @@ func roleNoun(role string) string {
 
 // modelsWithQuota are the models of the chain, in order with the first account each has quota on, with no hold on
 // that account and, for agy and Go, under its quota reserve there: unlike firstFree it never lists a model that is
-// held or spent everywhere.
-func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string, patient *patientJob) []pickOn {
+// held or spent everywhere. A normal pick passes over a free OpenCode model a cost-first run holds on every account
+// it could be tried on (`freeYielded`).
+func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []string, runID, pace string) []pickOn {
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	goLim := d.reserveLimits(r, opencode.Kind)
@@ -263,11 +265,12 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
-		if patient != nil && !d.freeShareHold(r, kind, m, patient, now).IsZero() {
-			continue // a free pool at this cost-first run's share is left to the other runs
+		accounts := d.accountTryOrder(r, kind, m, "")
+		if pace == routing.PaceNormal && d.freeYielded(r, kind, m, accounts, runID, now) {
+			continue // a free pool left to a cost-first run active on its OpenCode account
 		}
 		free, on := false, ""
-		for _, account := range d.accountTryOrder(r, kind, m, "") {
+		for _, account := range accounts {
 			if until, _, err := d.modelHoldFor(r, kind, account, m, now); err != nil || !until.IsZero() {
 				continue
 			}

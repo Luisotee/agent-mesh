@@ -394,10 +394,8 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if d.skipForJob(r, c.CLI, c.ID, effortJob) {
 			return "passed over for " + effortJob + " (models.efforts)"
 		}
-		if routing.CostFirst(pace) {
-			if until := d.freeShareHold(r, c.CLI, c.ID, patientOf(ln, runID, rjob), now); !until.IsZero() {
-				return "at this run's share of its free pool until " + holdWhen(until, now) + " (" + pace + " pace)"
-			}
+		if pace == routing.PaceNormal && d.freeYielded(r, c.CLI, c.ID, d.accountTryOrder(r, c.CLI, c.ID, ""), runID, now) {
+			return "left to a cost-first run on this account"
 		}
 		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
 	}
