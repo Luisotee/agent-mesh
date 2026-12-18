@@ -311,6 +311,26 @@ func (d *Daemon) poolState(ctx context.Context, r store.Reader, kind, model stri
 	return routing.Normal
 }
 
+// catalogReserveCheck is reserveCheck for the catalog preview over every account the pick would try: nil when any
+// one of them passes, else the first account's reason, noting when it holds every account of the CLI.
+func (d *Daemon) catalogReserveCheck(r store.Reader, kind, model, effort string) error {
+	accts := d.accountTryOrder(r, kind, model, "")
+	var first error
+	for _, acct := range accts {
+		err := d.reserveCheck(r, "", kind, acct, model, effort, "the catalog preview", false)
+		if err == nil {
+			return nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	if first != nil && len(accts) > 1 {
+		return fmt.Errorf("%s (on every %s account)", first.Error(), kind)
+	}
+	return first
+}
+
 // candidates builds the runnable catalog candidates for job with the filters every default pick already
 // applies (installed and logged-in CLI, plan jobs and kinds_off, models.avoid/training facts, the Go
 // allowlist, a repo's no-free-models list, quota reserves, and the own live model listing where the
@@ -506,7 +526,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if effort == "" {
 				effort = "medium"
 			}
-			if err := d.reserveCheck(r, "", cli, "", id, effort, "the catalog preview", false); err != nil && !d.planFree(cli, id) {
+			if err := d.catalogReserveCheck(r, cli, id, effort); err != nil && !d.planFree(cli, id) {
 				note(fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error())))
 				continue
 			}
