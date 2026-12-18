@@ -97,7 +97,7 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 			continue
 		}
 		rating := ""
-		if lvl, rated, _ := ratingIn(signed, c.Cli, c.Model, routing.Kind(c.Job)); rated {
+		if lvl, rated := ratingOf(signed, c.Cli, c.Model, routing.Kind(c.Job)); rated {
 			rating = lvl.String()
 		}
 		out = append(out, sharedCell{Model: c.CatalogModel, CLI: c.Cli, Job: c.Job, Level: c.Level, Rating: rating,

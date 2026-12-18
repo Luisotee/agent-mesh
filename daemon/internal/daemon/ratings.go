@@ -120,6 +120,17 @@ func catalogKeyOf(cat map[string]settings.CatalogModel, cli, model string) strin
 	return ""
 }
 
+// ratingOf is a model's rating for a kind of work on a CLI, through the one catalog key catalogKeyOf picks, so a host
+// pin or local model sharing a route id always gives the same answer (routing's ratingIn walks the map in any order).
+func ratingOf(cat map[string]settings.CatalogModel, cli, model string, ck routing.Kind) (routing.Level, bool) {
+	key := catalogKeyOf(cat, cli, model)
+	if key == "" {
+		return routing.Light, false
+	}
+	lvl, rated, _ := ratingIn(map[string]settings.CatalogModel{key: cat[key]}, cli, model, ck)
+	return lvl, rated
+}
+
 type ratingKey struct{ cli, model, job, level string }
 
 type ratingAcc struct {
@@ -137,7 +148,7 @@ func (w *ratingWalk) acc(k ratingKey) *ratingAcc {
 		return a
 	}
 	c := &v1.RatingCell{Cli: k.cli, Model: k.model, Job: k.job, Level: k.level, CatalogModel: catalogKeyOf(w.cat, k.cli, k.model)}
-	if lvl, rated, _ := ratingIn(w.cat, k.cli, k.model, routing.Kind(k.job)); rated {
+	if lvl, rated := ratingOf(w.cat, k.cli, k.model, routing.Kind(k.job)); rated {
 		c.Rating = lvl.String()
 	}
 	a := &ratingAcc{cell: c, prs: map[string]bool{}}
@@ -298,8 +309,8 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				continue
 			}
 			job := agentCatKind(a)
-			oldLvl, oldRated, _ := ratingIn(w.cat, a.Kind, old, job)
-			newLvl, newRated, _ := ratingIn(w.cat, a.Kind, ro.Model, job)
+			oldLvl, oldRated := ratingOf(w.cat, a.Kind, old, job)
+			newLvl, newRated := ratingOf(w.cat, a.Kind, ro.Model, job)
 			if !oldRated || !newRated || newLvl <= oldLvl {
 				continue // a lateral move (a quota, a family) or one off an unrated model says nothing of a rating
 			}
