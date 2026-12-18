@@ -28,10 +28,16 @@ const browserServer = "browse"
 // model) because Claude Code cannot serve native `--chrome` through a third-party gateway. Claude on its own
 // provider keeps native `--chrome` and takes the server only through its MCP file.
 func browserInject(kind, model string) bool {
-	if kind == "agy" || kind == "opencode" || kind == "codex" || kind == "cursor" {
+	if injectedKind(kind) {
 		return true
 	}
 	return kind == "claude" && (goModel(kind, model) || isLocalModel(model))
+}
+
+// injectedKind reports whether a kind always takes the browser as an injected MCP server, whatever its model:
+// agy, OpenCode, Codex and Cursor (they have no browser flag of their own).
+func injectedKind(kind string) bool {
+	return kind == "agy" || kind == "opencode" || kind == "codex" || kind == "cursor"
 }
 
 // browserWanted is whether the launch asks for the user's browser through the `browse` MCP server: `--mcp browse`
@@ -76,7 +82,7 @@ func withResearchBrowser(kind string, role v1.AgentRole, args []string) []string
 	if role != v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		return args
 	}
-	if kind != "claude" && !(kind == "agy" || kind == "opencode" || kind == "codex" || kind == "cursor") {
+	if kind != "claude" && !injectedKind(kind) {
 		return args
 	}
 	for _, a := range args {
@@ -195,12 +201,11 @@ func (d *Daemon) browserLaunch(r store.Reader, kind string, role v1.AgentRole, a
 		d.log.Warn("no browser MCP server found: agent starts without browser tools", "want", want)
 		return filtered, nil, true
 	}
-	// Claude takes MCP servers through its MCP config file (leanLaunch), not added_mcp_servers:
-	// the adapter has no added-servers path. A gateway Claude launch still gets --chrome stripped above.
-	if kind == "claude" {
-		return filtered, nil, false
-	}
-	if !browserInject(kind, model) {
+	// No added server here when the browse server arrives another way: Claude takes it through its MCP
+	// config file (leanLaunch; its adapter has no added-servers path, on its own provider and on a gateway
+	// alike, with --chrome already stripped above), and a kind that does not take the injected server
+	// (Copilot, an unknown kind) gets none.
+	if kind == "claude" || !browserInject(kind, model) {
 		return filtered, nil, false
 	}
 	added, err := json.Marshal(map[string]any{browserServer: entry})
