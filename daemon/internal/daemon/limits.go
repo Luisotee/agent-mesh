@@ -294,9 +294,12 @@ func (d *Daemon) countLimitHitTokens(account, model string, hitAt, since time.Ti
 	if len(dbPaths) == 0 {
 		return
 	}
-	provider, models := "", d.openCodeFreePoolModels()
-	if model == holdFreeAll {
+	pool := model == holdFreeAll
+	provider := ""
+	var models []string
+	if pool {
 		provider = openCodePoolProvider(account)
+		models = d.openCodeFreePoolModels()
 		if len(models) == 0 {
 			return
 		}
@@ -304,7 +307,7 @@ func (d *Daemon) countLimitHitTokens(account, model string, hitAt, since time.Ti
 	d.goBG(func() {
 		var n int64
 		for _, dbPath := range dbPaths {
-			if model == holdFreeAll {
+			if pool {
 				n += opencode.FreeTokensSince(dbPath, provider, models, since)
 			} else {
 				n += opencode.ModelTokensSince(dbPath, model, since)
