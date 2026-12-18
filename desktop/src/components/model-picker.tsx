@@ -41,7 +41,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const accounts = useHostState(host, (s) => s.accounts)
   // The host's choices are read the first time the chip is used, not for every composer drawn; the menu shows a
   // skeleton until they are here.
-  const { clis, loading, load } = useModelChoices(host, { agent: agent.id })
+  const { clis, loading, load } = useModelChoices(host, { agent: agent.id }, agent.state)
   // "Other model…": a model id the host's list doesn't have.
   const [other, setOther] = useState<string>()
   // A pick on another CLI, waiting for the one confirmation.

@@ -14,13 +14,14 @@ import { VendorIcon } from './vendor-icon'
  * What can be chosen, as the host says it (`ListModelChoices`: every CLI's models with their pools and efforts, what a
  * pick naming no model runs on, and the CLI moves the agent may make), read the first time a picker is used rather than
  * for every composer drawn. `load` is safe on every hover, open and click: it asks once per `key`, and again after a
- * failed read (the host may only have been busy). The answer of an earlier key never fills a later one's list.
+ * failed read (the host may only have been busy). The answer of an earlier key never fills a later one's list. `stamp`
+ * (a live agent's state) asks again once it changes: what the agent may move to depends on it (a mid-turn lead can't).
  */
-export function useModelChoices(host: HostRuntime, which: ChoicesFor) {
+export function useModelChoices(host: HostRuntime, which: ChoicesFor, stamp: unknown = '') {
   const [clis, setClis] = useState<CliModels[]>([])
   const [loading, setLoading] = useState(false)
   const asked = useRef('')
-  const key = `${host.info.id}/${which.agent ?? ''}/${which.role ?? ''}/${which.repo ?? ''}`
+  const key = `${host.info.id}/${which.agent ?? ''}/${which.role ?? ''}/${which.repo ?? ''}/${String(stamp)}`
   const load = useCallback(() => {
     if (asked.current === key) return
     asked.current = key
