@@ -238,30 +238,38 @@ func (d *Daemon) freeSpent(model string, since, now time.Time) int64 {
 	return n
 }
 
-// paceWait is what patientChain found when it had to hold a pick back: the earliest a free entry is usable again, and
-// whether every such entry is only at its share (nothing is held, so nothing would hit a limit and wait).
+// paceWait is what patientChain found when it had to hold a pick back: the earliest a free entry is usable again
+// (until, zero when only a local slot is waited for), whether every such entry is only at its share (share), and the
+// local model whose slot is waited for with the reason its engine gave (local, why).
 type paceWait struct {
 	until time.Time
 	share bool
+	local string
+	why   string
 }
 
+// waiting is whether the pick is held back at all: a free entry comes back, or a local slot does.
+func (w paceWait) waiting() bool { return !w.until.IsZero() || w.local != "" }
+
 // patientChain applies patient pace to a computed chain: the entries that fit the job come local first, then free,
-// then the rest in their order; a free entry past its share is dropped (the other runs' pool); and when no fitting
-// local or free entry is usable now but a fitting free one is back within `pace.patient.max_wait`, the paid entries
-// and the ones below the job's level are dropped too, so the pick lands on the free model freed first and waits at its
-// limit through the usual LIMITED/retire/wake path. Past `max_wait` (or with it at 0), or with no fitting local or free
-// entry at all, the chain is returned whole: nothing is ever locked out, and a job's level is never lowered. A
-// non-zero wait.until with an empty chain means the free entries are only past their share.
+// then the rest in their order; a free entry past its share is dropped (the other runs' pool). A fitting local model
+// that is busy (its engine at `max_agents`), loading or not answering yet is waited for, never given up for paid: its
+// slot has no known end, so that wait is not capped. While such a wait is live, every fitting free entry stays in the
+// kept chain whatever its reset time, so the job takes whichever comes back first. With no local wait, the free
+// entries are kept only while one is back within `pace.patient.max_wait`. A wait for a local slot alone returns an
+// empty chain with the wait (nothing launchable is left to walk). Past the cap, or with no fitting local or free entry
+// at all, the chain is returned whole: nothing is ever locked out, and a job's level is never lowered. A non-zero
+// wait.until with an empty chain means the free entries are only past their share.
 func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin string, pj *patientJob) ([]string, paceWait) {
 	now := d.now()
 	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
-	var fitLocal, fitFree, others, free []string
+	var fitLocal, fitFree, others, waitLocal []string
 	var cat map[string]settings.CatalogModel
 	if pj != nil {
 		cat = d.catalog(r) // fetched once: it is copied whole each time
 	}
 	var w paceWait
-	usable, canWait := false, false
+	usable, freeWithin := false, false
 	for _, m := range chain {
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !(d.isLocal(kind, m) || d.planFree(kind, m)) {
 			others = append(others, m)
@@ -269,12 +277,19 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
+			why := d.localUnavailable(r, m, "")
 			switch {
-			case d.localUnavailable(r, m, "") != "":
-				// a full or down engine is never waited for: it stays out
+			case why != "":
+				// a busy, loading or not-yet-answering engine: its slot is waited for; an off one or none is not
+				if fit && d.localWaitable(m) {
+					waitLocal = append(waitLocal, m)
+					if w.local == "" {
+						w.local, w.why = m, why
+					}
+				}
 			case fit:
 				usable = true
-				fitLocal, free = append(fitLocal, m), append(free, m)
+				fitLocal = append(fitLocal, m)
 			default:
 				others = append(others, m) // below the job's level: only after every fitting entry
 			}
@@ -304,12 +319,12 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			back, byShare = share, true
 		}
 		if share.IsZero() {
-			fitFree, free = append(fitFree, m), append(free, m) // a limit's hold may be waited for; a share is not drawn
+			fitFree = append(fitFree, m) // a limit's hold may be waited for; a share is not drawn
 		}
 		if back.IsZero() {
 			usable = true
 		} else if maxWait > 0 && back.Sub(now) <= maxWait {
-			canWait = true
+			freeWithin = true
 			if w.until.IsZero() || back.Before(w.until) {
 				w.until, w.share = back, byShare
 			}
@@ -318,46 +333,81 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	if usable {
 		return append(append(fitLocal, fitFree...), others...), paceWait{}
 	}
-	if !canWait {
-		return chain, paceWait{} // past max_wait (or 0), or nothing fits: never locked out, the paid entries and the spent free ones come back
+	if len(waitLocal) > 0 {
+		if len(fitFree) == 0 {
+			return nil, w // only a local slot: nothing launchable is left, and no paid entry comes back
+		}
+		return append(append([]string(nil), waitLocal...), fitFree...), w
 	}
-	return free, w // wait for a fitting free entry rather than go paid
+	if freeWithin {
+		return fitFree, w // wait for a fitting free entry rather than go paid
+	}
+	return chain, paceWait{} // past max_wait (or 0), or nothing fits: never locked out, the paid entries and the spent free ones come back
 }
 
-// patientWaitErr is the spawn refusal for a patient pick that finds only free pools at this run's share; the spawn
-// handler reads until from it to remember the reminder.
+// localWaitable is whether a local model's slot is worth waiting for: an engine that serves it is on (busy, loading
+// or not answering yet all come back), not turned off on this host. A model no engine serves, or only off ones, is not.
+func (d *Daemon) localWaitable(model string) bool {
+	for _, v := range d.localEnginesOf(model) {
+		if !v.off {
+			return true
+		}
+	}
+	return false
+}
+
+// patientWaitErr is the spawn refusal for a patient pick that finds only a wait: a local slot, or free pools at this
+// run's share; the spawn handler reads rem from it to remember the reminder.
 type patientWaitErr struct {
-	until time.Time
-	text  string
+	rem  patientReminder
+	text string
 }
 
 func (e *patientWaitErr) Error() string { return e.text }
 
-func patientRefusal(what string, w paceWait, now time.Time) error {
-	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{until: w.until, text: fmt.Sprintf(
-		"patient pace: the free pools for %s are at this run's share until %s; waiting rather than going paid. "+
-			"Spawn again then, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", what, holdWhen(w.until, now))})
+// patientReminder is what a refused spawn waits for: a free pool's end (until) and a local model's slot (local).
+type patientReminder struct {
+	until time.Time
+	local string
 }
 
-// patientRemind remembers that a run's spawn was refused for a free pool's share until `until`.
-func (d *Daemon) patientRemind(runID string, until time.Time) {
-	if runID != "" {
-		d.patientWait.Store(runID, until)
+func patientRefusal(what string, w paceWait, now time.Time) error {
+	var held []string
+	if w.local != "" {
+		held = append(held, fmt.Sprintf("engine for %s is busy: %s", w.local, w.why))
+	}
+	if !w.until.IsZero() {
+		held = append(held, fmt.Sprintf("the free pools for %s are at this run's share until %s", what, holdWhen(w.until, now)))
+	}
+	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+		rem: patientReminder{until: w.until, local: w.local},
+		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid. "+
+			"Spawn again when it is back, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", strings.Join(held, "; ")),
+	})
+}
+
+// patientRemind remembers that a run's spawn was refused for a wait (a free pool's share until its end, or a local
+// slot) so the root is told once it is over.
+func (d *Daemon) patientRemind(runID string, rem patientReminder) {
+	if runID != "" && (!rem.until.IsZero() || rem.local != "") {
+		d.patientWait.Store(runID, rem)
 	}
 }
 
-// patientReminderPass tells a run's root, once, that the free pools it was refused are back. In memory only: a
-// daemon restart forgets it.
+// patientReminderPass tells a run's root, once, that the wait it was refused for is over: its free pool is back or
+// its local slot is free. In memory only: a daemon restart forgets it.
 func (d *Daemon) patientReminderPass(ctx context.Context) {
 	r := d.store.Read(ctx)
 	now := d.now()
-	d.patientWait.Range(func(runID, until any) bool {
-		if now.Before(until.(time.Time)) {
+	d.patientWait.Range(func(runID, v any) bool {
+		rem := v.(patientReminder)
+		back := !rem.until.IsZero() && !now.Before(rem.until)
+		if !back && (rem.local == "" || d.localUnavailable(r, rem.local, "") != "") {
 			return true
 		}
 		d.patientWait.Delete(runID)
 		if root, err := d.runRoot(r, runID.(string)); err == nil && root != nil {
-			d.tellRootQuiet(root, "patient pace: the free pools are back; spawn again.")
+			d.tellRootQuiet(root, "patient pace: the wait is over (a free pool is back or a local slot is free); spawn again.")
 		}
 		return true
 	})
@@ -460,11 +510,12 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 }
 
 // patientAgentChain is patientChain for a running agent's next move: a patient run's agent never goes paid inside the
-// wait, and never moves onto a free pool at its share. Other paces get the chain back.
-func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) []string {
+// wait, and never moves onto a free pool at its share. patient is true for a patient run, whose walk then starts from
+// the top of the chain, so a local slot freed ahead of the agent's own model is taken. Other paces get the chain back.
+func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, pin string) (kept []string, patient bool) {
 	if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
-		return chain
+		return chain, false
 	}
-	kept, _ := d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a))
-	return kept
+	kept, _ = d.patientChain(r, a.Kind, chain, pin, d.patientJobOf(r, a))
+	return kept, true
 }

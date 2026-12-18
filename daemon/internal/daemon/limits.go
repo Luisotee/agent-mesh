@@ -1371,7 +1371,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			return pickOn{}, refused, nil
 		}
 		wasIn := index(chain, model) >= 0
-		chain = d.patientAgentChain(r, a, chain, pin)
+		chain, patient := d.patientAgentChain(r, a, chain, pin)
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
 		}
@@ -1390,8 +1390,8 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
 			return pickOn{}, nil, nil
 		}
-		if d.peakOf(r, a.Kind, model).ok() {
-			i = -1 // a computed chain ranks a model in its peak window last: every other entry is a candidate
+		if d.peakOf(r, a.Kind, model).ok() || patient {
+			i = -1 // a computed chain ranks a model in its peak window last, and a patient one puts local slots first: every other entry is a candidate
 		}
 		return d.nextFreeJob(r, a.Kind, effort, chain, i, false, a.Job, a.Account, pin), nil, nil
 	}
@@ -1424,7 +1424,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		return pickOn{}, refused, nil
 	}
 	wasIn := index(chain, model) >= 0
-	chain = d.patientAgentChain(r, a, chain, pin)
+	chain, patient := d.patientAgentChain(r, a, chain, pin)
 	if effort == "" {
 		effort = tierEffort
 	}
@@ -1435,7 +1435,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		return pickOn{}, nil, nil
 	}
-	if d.peakOf(r, a.Kind, model).ok() {
+	if d.peakOf(r, a.Kind, model).ok() || patient {
 		i = -1 // as above
 	}
 	return d.nextFreeJob(r, a.Kind, effort, chain, i, isReviewer(a), a.Job, a.Account, pin), nil, nil
