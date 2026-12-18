@@ -5,8 +5,8 @@ package daemon
 // then a free one, never a paid one while a fitting free entry is only held (a wait that ends at its reset, or at
 // `pace.patient.max_wait`). A local engine runs one or two agents, so a free model may also run beside it as extra
 // speed; that is the one place a free pool is shared: while another run could draw on it, a patient run stops at
-// `pace.patient.free_share` of its estimated daily cap and leaves the rest to that run. With no fitting local model
-// the free model is the main pick and only its own limit stops it.
+// `pace.patient.free_share` of the pool's median pre-block hour spend and leaves the rest to that run. With no
+// fitting local model the free model is the main pick and only its own limit stops it.
 
 import (
 	"context"
@@ -168,8 +168,8 @@ type shareReading struct {
 	spent int64
 }
 
-// medianCap is the estimated daily cap of a free model: the median of its counted hits' tokens, 0 with fewer than 3
-// (`mesh usage` shows the same number as EstDailyTokens).
+// medianCap is the median pre-block hour spend of a free pool: the median of its counted pool events' tokens, 0 with
+// fewer than 3 (`mesh usage` shows the same number as EstDailyTokens).
 func medianCap(tokens []int64) int64 {
 	if len(tokens) < 3 {
 		return 0
@@ -179,12 +179,12 @@ func medianCap(tokens []int64) int64 {
 	return sorted[len(sorted)/2]
 }
 
-// freeShareHold is when a free OpenCode model is left to the other runs by patient pace: zero unless the model runs as
-// extra speed beside a local model that fits the job (`localFits`) while another run could draw on it
-// (`otherRunWouldUse`), and then zero while its spend in the current window is under `pace.patient.free_share` of its
-// estimated cap, the window's end once it is at it. A model with no estimate, a local one or one that is not free has
-// no share check, nor has a pick for no known job.
-func (d *Daemon) freeShareHold(r store.Reader, kind, model string, pj *patientJob, now time.Time) time.Time {
+// freeShareHold is when a free OpenCode model's pool `account` is left to the other runs by patient pace: zero unless
+// the model runs as extra speed beside a local model that fits the job (`localFits`) while another run could draw on
+// it (`otherRunWouldUse`), and then zero while the pool's spend in the last hour is under `pace.patient.free_share`
+// of its median pre-block spend, the rolling hour rechecked in 10 minutes once it is at it. A pool with no estimate,
+// a local model or one that is not free has no share check, nor has a pick for no known job.
+func (d *Daemon) freeShareHold(r store.Reader, kind, account, model string, pj *patientJob, now time.Time) time.Time {
 	if pj == nil || kind != opencode.Kind || model == "" || d.isLocal(kind, model) || !d.planFree(kind, model) || goModel(kind, model) {
 		return time.Time{}
 	}
@@ -203,7 +203,7 @@ func (d *Daemon) freeShareHold(r store.Reader, kind, model string, pj *patientJo
 	}
 	var tokens []int64
 	for _, h := range hits {
-		if h.Model == model && h.TokensSinceReset > 0 {
+		if h.Account == account && h.Model == holdFreeAll && h.TokensSinceReset > 0 {
 			tokens = append(tokens, h.TokensSinceReset)
 		}
 	}
@@ -211,28 +211,42 @@ func (d *Daemon) freeShareHold(r store.Reader, kind, model string, pj *patientJo
 	if capTokens <= 0 {
 		return time.Time{}
 	}
-	since, _ := d.limitWindowStart(r, model, now)
-	if float64(d.freeSpent(model, since, now)) < pct/100*float64(capTokens) {
+	since := now.Add(-freePoolWindow).Truncate(time.Minute)
+	if float64(d.freeSpent(account, since, now)) < pct/100*float64(capTokens) {
 		return time.Time{}
 	}
-	end := since.Add(24 * time.Hour)
-	if !end.After(now) {
-		end = now.Add(time.Hour) // a rolling day: looked at again within the hour
-	}
-	return end
+	return now.Add(10 * time.Minute) // a rolling hour: looked at again soon
 }
 
-// freeSpent is what a model spent since `since` in OpenCode's databases, read at most once a minute.
-func (d *Daemon) freeSpent(model string, since, now time.Time) int64 {
-	key := model + "\x00" + since.Format(time.RFC3339)
+// freeShareHoldAll is freeShareHold over every account a pick may use (the model's share block only when all its
+// pools are at the share), for previews that have no account of their own.
+func (d *Daemon) freeShareHoldAll(r store.Reader, kind, model string, pj *patientJob, now time.Time) time.Time {
+	var until time.Time
+	for _, account := range d.accountTryOrder(r, kind, model, "") {
+		sh := d.freeShareHold(r, kind, account, model, pj, now)
+		if sh.IsZero() {
+			return time.Time{}
+		}
+		if until.IsZero() || sh.Before(until) {
+			until = sh
+		}
+	}
+	return until
+}
+
+// freeSpent is what one account's free pool spent since `since` in OpenCode's databases, read at most once a minute.
+func (d *Daemon) freeSpent(account string, since, now time.Time) int64 {
+	provider := openCodePoolProvider(account)
+	key := provider + "\x00" + since.Format(time.RFC3339)
 	if v, ok := d.shareCache.Load(key); ok {
 		if sr := v.(shareReading); now.Sub(sr.at) < shareCacheTTL {
 			return sr.spent
 		}
 	}
 	var n int64
+	models := d.openCodeFreePoolModels()
 	for _, p := range d.opencodeDBPathsForCost() {
-		n += opencode.ModelTokensSince(p, model, since)
+		n += opencode.FreeTokensSince(p, provider, models, since)
 	}
 	d.shareCache.Store(key, shareReading{at: now, spent: n})
 	return n
@@ -299,31 +313,35 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 			others = append(others, m)
 			continue
 		}
-		share := d.freeShareHold(r, kind, m, pj, now)
-		var held time.Time // the earliest the model's own holds end on any account (zero: free on one)
+		var back time.Time // the earliest this model is usable on some account (zero: one is usable now)
+		byShare, shareFree := false, false
 		for _, account := range d.accountTryOrder(r, kind, m, pin) {
 			until, _, err := d.modelHoldFor(r, kind, account, m, now)
 			if err != nil {
 				continue
 			}
-			if until.IsZero() {
-				held = time.Time{}
+			share := d.freeShareHold(r, kind, account, m, pj, now)
+			if share.IsZero() {
+				shareFree = true
+			}
+			accBack, accShare := until, false
+			if share.After(until) {
+				accBack, accShare = share, true
+			}
+			if accBack.IsZero() {
+				back, byShare = time.Time{}, false
 				break
 			}
-			if held.IsZero() || until.Before(held) {
-				held = until
+			if back.IsZero() || accBack.Before(back) {
+				back, byShare = accBack, accShare
 			}
 		}
-		back, byShare := held, false
-		if share.After(held) {
-			back, byShare = share, true
-		}
-		if share.IsZero() {
+		if shareFree {
 			fitFree = append(fitFree, m) // a limit's hold may be waited for; a share is not drawn
 		}
 		if back.IsZero() {
 			usable = true
-		} else if maxWait > 0 && back.Sub(now) <= maxWait && share.IsZero() {
+		} else if maxWait > 0 && back.Sub(now) <= maxWait && shareFree {
 			freeOK = append(freeOK, m)
 		}
 		if !back.IsZero() && maxWait > 0 && back.Sub(now) <= maxWait {
@@ -449,7 +467,7 @@ func (d *Daemon) patientSharePass(ctx context.Context, auto string) {
 		if p, _ := d.paceFor(r, a.RunId, a.Repo); p != routing.PacePatient {
 			continue
 		}
-		until := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now)
+		until := d.freeShareHold(r, a.Kind, a.Account, a.Model, d.patientJobOf(r, a), now)
 		if until.IsZero() {
 			continue
 		}
@@ -476,7 +494,7 @@ func (d *Daemon) movePatient(ctx context.Context, agentID, auto string) error {
 			return err
 		}
 		model, effort, deny := target(a)
-		until := d.freeShareHold(tx.Reader, a.Kind, model, d.patientJobOf(tx.Reader, a), tx.Now())
+		until := d.freeShareHold(tx.Reader, a.Kind, a.Account, model, d.patientJobOf(tx.Reader, a), tx.Now())
 		if until.IsZero() {
 			return nil
 		}

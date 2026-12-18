@@ -45,10 +45,11 @@ func sessionInV2(db *sql.DB, session string) bool {
 
 // v2Error is an error V2 stores on an assistant message and on the idle message that ends a failed turn.
 type v2Error struct {
-	Type     string `json:"type"`
-	Message  string `json:"message"`
-	Status   int    `json:"status"`
-	Response struct {
+	Type         string `json:"type"`
+	Message      string `json:"message"`
+	Status       int    `json:"status"`
+	RetryAfterMs int64  `json:"retryAfterMs"`
+	Response     struct {
 		Body string `json:"body"`
 	} `json:"response"`
 }
@@ -60,7 +61,7 @@ func (e *v2Error) classify(msgID string, onAccount bool) (LimitHit, bool) {
 	if onAccount && e.Status == 400 && e.Response.Body == "" {
 		msg = refusedPhrase
 	}
-	return ClassifyReplyError(msgID, e.Type, msg, e.Response.Body, e.Status)
+	return ClassifyReplyErrorAfter(msgID, e.Type, msg, e.Response.Body, e.Status, time.Duration(e.RetryAfterMs)*time.Millisecond)
 }
 
 type v2Message struct {
@@ -155,7 +156,7 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 		}
 		if typ == "assistant" {
 			lastAssistantID = id
-			onAccount = m.Model.ProviderID == accountProviderAlias || m.Model.ProviderID == zenAccountProviderAlias
+			onAccount = m.Model.ProviderID == accountProviderAlias || m.Model.ProviderID == ZenAccountProviderAlias
 			if mm := m.model(); mm != "" {
 				out.ServedModel = mm
 			}
@@ -316,6 +317,27 @@ func modelTokensSinceV2(db *sql.DB, model string, since time.Time) int64 {
 		var raw string
 		var m v2Message
 		if rows.Scan(&raw) != nil || json.Unmarshal([]byte(raw), &m) != nil || m.Tokens == nil {
+			continue
+		}
+		total += m.Tokens.Input + m.Tokens.Cache.Write + m.Tokens.Output + m.Tokens.Reasoning
+	}
+	return total
+}
+
+// freeTokensSinceV2 is FreeTokensSince's V2 scan: one pass over the provider's assistant replies since `since`,
+// summing only the models in `ids` (the zero-cost free ones).
+func freeTokensSinceV2(db *sql.DB, provider string, ids map[string]bool, since time.Time) int64 {
+	rows, err := db.Query(`SELECT data FROM session_message WHERE type = 'assistant' AND time_created >= ?
+		AND json_extract(data, '$.model.providerID') = ?`, since.UnixMilli(), provider)
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	var total int64
+	for rows.Next() {
+		var raw string
+		var m v2Message
+		if rows.Scan(&raw) != nil || json.Unmarshal([]byte(raw), &m) != nil || m.Tokens == nil || !ids[m.Model.ID] {
 			continue
 		}
 		total += m.Tokens.Input + m.Tokens.Cache.Write + m.Tokens.Output + m.Tokens.Reasoning

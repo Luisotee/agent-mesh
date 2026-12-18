@@ -154,6 +154,10 @@ func (d *Daemon) holdTime(r store.Reader) time.Duration {
 // agent's report, which it can forge, can't hold a model for every run for good.
 const limitHoldMax = 8 * 24 * time.Hour
 
+// freePoolWindow is the window before a free-pool block whose spend an event counts, and over which patient pace
+// measures the pool's spend against the share: the pool's observed window is about an hour.
+const freePoolWindow = time.Hour
+
 // limitUntil is when a reported limit ends: the reset time it named (Claude), else its relative reset (agy's
 // "Resets in 1h2m3s"), else `hold` after it was reported.
 func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) time.Time {
@@ -182,7 +186,7 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
 	now := d.now()
-	// A model free on its plan is capped per model for the day, not by a short rate window: a plain rate limit that
+	// A model free on its plan is capped by its pool's window, not by a short rate window: a plain rate limit that
 	// named no reset (the classifier's DefaultRateHold) holds it like the plan's own usage limit, hours not minutes.
 	// One that named a reset keeps it (the traffic is back then, and a retry still in flight is the CLI's), and the
 	// cap below still bounds the hold.
@@ -214,19 +218,42 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if a.Kind == opencode.Kind && d.planFree(a.Kind, a.Model) && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && strings.HasPrefix(a.Model, "opencode/") && opencode.FreeTierSpent(rl.Message) {
 		model = holdFreeAll
 	}
+	pool := model == holdFreeAll
+	poolActive := false
+	if pool {
+		// Read the account's pool hold before PutModelLimit: a burst of failed replies on the whole pool is one event,
+		// already recorded while the hold is active at `at`.
+		if until0, _, err := tx.Reader.ModelHoldExact(opencode.Kind, a.Account, holdFreeAll, at); err == nil && until0.After(at) {
+			poolActive = true
+		}
+	}
 	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
 		return err
 	}
-	// An OpenCode free model's daily cap is worth showing: record the hit, and count the tokens the model spent
-	// toward it once the write has committed (a scan of OpenCode's database, never on the write path).
+	// An OpenCode free model's pool window is worth showing: record the event once (one row for the whole pool on a
+	// free-tier-spent report, its own row for a per-model hit, skipped when it repeats a limit still held), and count
+	// the tokens spent toward it once the write has committed (a scan of OpenCode's database, never on the write
+	// path).
 	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) && !opencode.AccountDenied(rl.Message) {
 		if costs, ok := d.openCodeCosts(); ok && costs[a.Model] == opencode.CostZero {
-			since, counts := d.limitWindowStart(tx.Reader, a.Model, at)
-			if err := tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0); err != nil {
-				return err
-			}
-			if counts {
-				tx.AfterCommit(func() { d.countLimitHitTokens(a.Model, at, since) })
+			switch {
+			case pool:
+				if poolActive {
+					return nil
+				}
+				if err := tx.AddModelLimitHit(a.Kind, a.Account, holdFreeAll, at, until, 0); err != nil {
+					return err
+				}
+				tx.AfterCommit(func() { d.countLimitHitTokens(a.Account, holdFreeAll, at, at.Add(-freePoolWindow)) })
+			default:
+				since, counts := d.limitWindowStart(tx.Reader, a.Model, at)
+				if !counts {
+					return nil
+				}
+				if err := tx.AddModelLimitHit(a.Kind, a.Account, a.Model, at, until, 0); err != nil {
+					return err
+				}
+				tx.AfterCommit(func() { d.countLimitHitTokens(a.Account, a.Model, at, since) })
 			}
 			if err := tx.PruneModelLimitHits(at.Add(-8 * 24 * time.Hour)); err != nil {
 				return err
@@ -259,17 +286,29 @@ func (d *Daemon) limitWindowStart(r store.Reader, model string, at time.Time) (s
 	return since, true
 }
 
-// countLimitHitTokens counts what `model` spent since `since` in OpenCode's database and writes it onto the hit
-// recorded at `hitAt`, in the background (the daemon's quota estimate reads it back: `mesh usage`).
-func (d *Daemon) countLimitHitTokens(model string, hitAt, since time.Time) {
+// countLimitHitTokens counts what a model (or, for the pool, every free model of the account's provider) spent
+// since `since` in OpenCode's databases and writes it onto the hit recorded at `hitAt`, in the background (the
+// daemon's quota estimate and patient pace read it back: `mesh usage`).
+func (d *Daemon) countLimitHitTokens(account, model string, hitAt, since time.Time) {
 	dbPaths := d.opencodeDBPathsForCost()
 	if len(dbPaths) == 0 {
 		return
 	}
+	provider, models := "", d.openCodeFreePoolModels()
+	if model == holdFreeAll {
+		provider = openCodePoolProvider(account)
+		if len(models) == 0 {
+			return
+		}
+	}
 	d.goBG(func() {
 		var n int64
 		for _, dbPath := range dbPaths {
-			n += opencode.ModelTokensSince(dbPath, model, since)
+			if model == holdFreeAll {
+				n += opencode.FreeTokensSince(dbPath, provider, models, since)
+			} else {
+				n += opencode.ModelTokensSince(dbPath, model, since)
+			}
 		}
 		if n <= 0 {
 			return
@@ -277,11 +316,47 @@ func (d *Daemon) countLimitHitTokens(model string, hitAt, since time.Time) {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
 		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-			return tx.SetModelLimitHitTokens(opencode.Kind, model, hitAt, n)
+			return tx.SetModelLimitHitTokens(opencode.Kind, account, model, hitAt, n)
 		}); err != nil && ctx.Err() == nil {
-			d.log.Warn("counting a free model's tokens at its limit", "model", model, "err", err)
+			d.log.Warn("counting a free model's tokens at its limit", "account", account, "model", model, "err", err)
 		}
 	})
+}
+
+// openCodePoolProvider is the provider ref a launch of OpenCode's free models records on `account`: `opencode` for
+// the default login, the added account's Zen alias otherwise.
+func openCodePoolProvider(account string) string {
+	if account != "" {
+		return opencode.ZenAccountProviderAlias
+	}
+	return "opencode"
+}
+
+// openCodeFreePoolModels are the canonical refs of OpenCode's zero-cost free pool models (`opencode/*`), the models
+// one workspace's free pool holds.
+func (d *Daemon) openCodeFreePoolModels() []string {
+	costs, _ := d.openCodeCosts()
+	seen := map[string]bool{}
+	var out []string
+	add := func(m string) {
+		if m == "" || seen[m] || !strings.HasPrefix(m, "opencode/") {
+			return
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	for m, class := range costs {
+		if class == opencode.CostZero {
+			add(m)
+		}
+	}
+	d.rt.openCode.mu.Lock()
+	free := append([]string(nil), d.rt.openCode.freeModels...)
+	d.rt.openCode.mu.Unlock()
+	for _, m := range free {
+		add(m)
+	}
+	return out
 }
 
 // noteGoLimit records a limit an agent on a Go model reported. Every Go model shares one allowance, so a usage-window
@@ -329,7 +404,6 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 	if err != nil {
 		return err
 	}
-	cleared := false
 	if known {
 		clear := true
 		if len(served) > 0 {
@@ -346,10 +420,9 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 			}
 			// The cap is over for `mesh usage` too: a hit that still says it resets later would show that reset and make
 			// the next cap inside it count as a repeat (no tokens counted).
-			if err := tx.CloseModelLimitHit(a.Kind, a.Model, d.now()); err != nil {
+			if err := tx.CloseModelLimitHit(a.Kind, a.Account, a.Model, d.now()); err != nil {
 				return err
 			}
-			cleared = true
 		}
 	}
 	// A workspace-wide free-tier hold: a free turn served after it was set means the tier is back.
@@ -370,10 +443,8 @@ func (d *Daemon) clearFreeHold(tx *store.Tx, a *v1.Agent, served ...turnServed) 
 				if err := tx.DeleteModelLimit(a.Kind, a.Account, holdFreeAll); err != nil {
 					return err
 				}
-				if !cleared {
-					if err := tx.CloseModelLimitHit(a.Kind, a.Model, d.now()); err != nil {
-						return err
-					}
+				if err := tx.CloseModelLimitHit(a.Kind, a.Account, holdFreeAll, d.now()); err != nil {
+					return err
 				}
 			}
 		}
@@ -720,9 +791,9 @@ func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, a
 	// A model free on its plan is outside the plan's shared allowance: there is no account-wide hold for it.
 	if held, known, err = d.modelHoldFor(r, a.Kind, a.Account, a.Model, now); err != nil || d.planFree(a.Kind, a.Model) {
 		if err == nil {
-			// A patient run leaves a free pool at its share to the other runs until the window ends.
+			// A patient run leaves a free pool at its share to the other runs while it is at the share.
 			if p, _ := d.paceFor(r, a.RunId, a.Repo); p == routing.PacePatient {
-				if share := d.freeShareHold(r, a.Kind, a.Model, d.patientJobOf(r, a), now); share.After(held) {
+				if share := d.freeShareHold(r, a.Kind, a.Account, a.Model, d.patientJobOf(r, a), now); share.After(held) {
 					held, known = share, true
 				}
 			}
