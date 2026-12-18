@@ -1538,3 +1538,12 @@ func (a *Adapter) FetchListing(ctx context.Context, bin string, env map[string]s
 	_, err := a.listModelsDirect(ctx, bin, env, false)
 	return err
 }
+
+// ParseID splits an exact agy model id (`gemini-4-neon-high`) into its family and effort; ok is false for a family.
+func ParseID(id string) (family, effort string, ok bool) {
+	p, ok := parseAgyID(id)
+	if !ok {
+		return "", "", false
+	}
+	return p.family, p.effort, true
+}

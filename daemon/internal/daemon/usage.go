@@ -86,15 +86,16 @@ type agyResolvedName struct {
 type usageState struct {
 	mu sync.Mutex
 	// agyRows/agyFetched are the last probe's rows per account ("" is the default login).
-	agyRows     map[string][]agy.UsageRow
-	agyFetched  map[string]time.Time
-	agyResolved map[agyResolveKey]agyResolvedName
-	alerted     map[string]map[string]time.Time // runID -> alertKey -> expiresAt
-	codexRates  map[string]*codexRateReading    // account -> last app-server rate-limits reading
-	codexFailed map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
-	grokRates   map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
-	grokFailed  map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
-	refreshed   map[string]time.Time            // kind+account -> when the cost ranking last asked for a stale meter's refresh
+	agyRows       map[string][]agy.UsageRow
+	agyFetched    map[string]time.Time
+	agyResolved   map[agyResolveKey]agyResolvedName
+	alerted       map[string]map[string]time.Time // runID -> alertKey -> expiresAt
+	codexRates    map[string]*codexRateReading    // account -> last app-server rate-limits reading
+	codexFailed   map[string]time.Time            // account -> last failed app-server probe (backoff, as Claude's usage failures)
+	grokRates     map[string]*grokRateReading     // account -> last `grok usage --json` reading (Grok Build's weekly pool)
+	grokFailed    map[string]time.Time            // account -> last failed grok usage probe (backoff, as Codex's)
+	agyListFailed map[string]time.Time            // account -> last failed `agy models` probe (a pick's warm-up backs off)
+	refreshed     map[string]time.Time            // kind+account -> when the cost ranking last asked for a stale meter's refresh
 }
 
 type agyReserveHit struct {
@@ -2018,9 +2019,21 @@ func (d *Daemon) agyAccountEnv(account string) map[string]string {
 	return env
 }
 
-// agyAccountOffers reports whether an account's cached `agy models` listing offers `model` at `effort` (agy's own
-// PickModel rule). Unknown counts as offered: no binary or no fresh cache never locks an account out, the launch then
-// probes (resolveModel).
+// agyListingOffers is agy's PickModel rule over a listing at `effort`, applied as resolveModel applies it: an exact
+// id at its own effort is kept, at another effort its family is resolved there; an empty effort is the named default.
+func agyListingOffers(listing, model, effort string) bool {
+	if effort == "" {
+		effort = namedEffort
+	}
+	if fam, eff, ok := agy.ParseID(model); ok && effort != eff {
+		model = fam
+	}
+	_, err := agy.PickModel(listing, model, effort)
+	return err == nil
+}
+
+// agyAccountOffers reports whether an account's cached `agy models` listing offers `model` at `effort`. Unknown counts
+// as offered: no binary or no fresh cache never locks an account out, the launch then probes (resolveModel).
 func (d *Daemon) agyAccountOffers(account, model, effort string) bool {
 	ag, bin, have := d.agyAdapter()
 	if model == "" || !have {
@@ -2030,12 +2043,11 @@ func (d *Daemon) agyAccountOffers(account, model, effort string) bool {
 	if listing == "" {
 		return true
 	}
-	_, err := agy.PickModel(listing, model, effort)
-	return err == nil
+	return agyListingOffers(listing, model, effort)
 }
 
 // agyNoneOffers is true when every agy account a pick may try has a known listing and none offers `model` at
-// `effort`: a named model no account here can launch is refused at pick, not at launch.
+// `effort` (`effort` "" for the default one): a named model no account here can launch is refused at pick.
 func (d *Daemon) agyNoneOffers(r store.Reader, model, effort, pin string) bool {
 	ag, bin, have := d.agyAdapter()
 	if model == "" || !have {
@@ -2050,16 +2062,51 @@ func (d *Daemon) agyNoneOffers(r store.Reader, model, effort, pin string) bool {
 		if listing == "" {
 			return false
 		}
-		if _, err := agy.PickModel(listing, model, effort); err == nil {
+		if agyListingOffers(listing, model, effort) {
 			return false
 		}
 	}
 	return true
 }
 
+// agyListsAnyEffort is true when the account's cached listing offers `model` at some effort (a family with any
+// effort, or an exact id). Unknown is true, as agyAccountOffers.
+func (d *Daemon) agyListsAnyEffort(account, model string) bool {
+	ag, bin, have := d.agyAdapter()
+	if model == "" || !have {
+		return true
+	}
+	listing := ag.CachedListing(bin, d.agyAccountEnv(account))
+	if listing == "" {
+		return true
+	}
+	if _, _, ok := agy.ParseID(model); ok {
+		return agyListingOffers(listing, model, "")
+	}
+	return len(agy.ListingEfforts(listing)[model]) > 0
+}
+
+// agyNoneListsAnyEffort is true when every agy account a pick may try has a known listing and none lists `model` at any
+// effort: the pinned-reviewer check, which has no launch effort yet (the launch check, agyNoneOffers, runs on it).
+func (d *Daemon) agyNoneListsAnyEffort(r store.Reader, model, pin string) bool {
+	for _, id := range d.accountIDs(r, agy.Kind, pin) {
+		if d.agyUnknownListing(id) || d.agyListsAnyEffort(id, model) {
+			return false
+		}
+	}
+	return len(d.accountIDs(r, agy.Kind, pin)) > 0
+}
+
+// agyUnknownListing is true when an account has no cached listing to judge by (or no binary).
+func (d *Daemon) agyUnknownListing(account string) bool {
+	ag, bin, have := d.agyAdapter()
+	return !have || ag.CachedListing(bin, d.agyAccountEnv(account)) == ""
+}
+
 // warmAgyListings fetches the `agy models` listing of each agy account that has none fresh (a probe; a cached listing
 // answers at once). It runs before a pick, outside the store lock, so the pick sees each account's own listing and not
-// only the default's.
+// only the default's. A failed probe is not repeated for agyListBackoff (every warm-up would otherwise pay the probe's
+// timeout on each pick).
 func (d *Daemon) warmAgyListings(ctx context.Context, r store.Reader) {
 	ag, bin, have := d.agyAdapter()
 	if !have {
@@ -2069,6 +2116,25 @@ func (d *Daemon) warmAgyListings(ctx context.Context, r store.Reader) {
 		if id != "" && d.accountSignedOut(r, agy.Kind, id) {
 			continue // a signed-out account's agy would open a login: its listing is not probed
 		}
-		_ = ag.FetchListing(ctx, bin, d.agyAccountEnv(id))
+		d.rt.usage.mu.Lock()
+		failedAt, failed := d.rt.usage.agyListFailed[id]
+		d.rt.usage.mu.Unlock()
+		if failed && time.Since(failedAt) < agyListBackoff {
+			continue
+		}
+		err := ag.FetchListing(ctx, bin, d.agyAccountEnv(id))
+		d.rt.usage.mu.Lock()
+		if err != nil {
+			if d.rt.usage.agyListFailed == nil {
+				d.rt.usage.agyListFailed = map[string]time.Time{}
+			}
+			d.rt.usage.agyListFailed[id] = time.Now()
+		} else {
+			delete(d.rt.usage.agyListFailed, id)
+		}
+		d.rt.usage.mu.Unlock()
 	}
 }
+
+// agyListBackoff is how long a failed `agy models` probe of an account is not repeated by a pick's warm-up.
+const agyListBackoff = 5 * time.Minute

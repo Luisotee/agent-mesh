@@ -289,18 +289,15 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb, ln.mode)
 			return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen.Model, job)), nil
 		}
-		// agy: a named model that no account here lists at its effort is refused now, not at launch (`no agy model
-		// matches`), with the reason; an account whose listing is not cached yet is not counted against it.
+		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb, ln.mode)
+		// agy: a named model no account here lists at the effort it launches at is refused now, not at launch (`no agy
+		// model matches`); an account whose listing is not cached yet is not counted against it. A pinned account that
+		// does not list it is refused there too, since the pin cannot move.
 		if kind == agy.Kind {
-			want := effNamed
-			if want == "" {
-				want = fb
-			}
-			if d.agyNoneOffers(r, model, want, pin) {
-				return "", "", "", "", invalid("%s is not listed by agy at %s on any account here (`agy models`): pick a model agy lists, or another effort", model, want)
+			if d.agyNoneOffers(r, model, eff, pickPin) {
+				return "", "", "", "", invalid("%s is not listed by agy at %s on any account here (`agy models`): pick a model agy lists, or another effort", model, eff)
 			}
 		}
-		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb, ln.mode)
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
 		// With no account pinned, the first account in try order on which the model is not held takes it (a model
 		// held on the default login may be free on an added one); every account held keeps it on the first
@@ -328,12 +325,17 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 					if !glim.off() && d.goModelAtReserveCached(goHoldAccount(kind, acct), model, glim, reviewer) != nil {
 						continue
 					}
+				} else if kind == agy.Kind && !d.agyAccountOffers(acct, model, eff) {
+					continue // this account's own listing does not offer the model at the launch effort
 				} else if kind == agy.Kind && !lim.off() && d.agyModelAtReserveCached(acct, model, eff, lim, reviewer) != nil {
 					continue
 				}
 				account = acct
 				break
 			}
+		}
+		if pickPin != "" && kind == agy.Kind && !d.agyAccountOffers(account, model, eff) {
+			return "", "", "", "", invalid("%s is not listed by agy at %s on the account it is pinned to (`agy models`)", model, eff)
 		}
 		if until, _, err := d.modelHoldFor(r, kind, account, model, d.now()); err == nil && !until.IsZero() {
 			note = withNote(note, heldPickNote(model, until, d.now()))
