@@ -115,6 +115,19 @@ systemd=true
 
 Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, install as above inside the distro. The Windows desktop app finds the daemon in your WSL distro (and a native one, when both run, as separate hosts).
 
+**Windows programs failing from WSL.** If running a Windows program from WSL (`powershell.exe`, `cmd.exe`, a local engine's `start`/`stop` script, opening a link) sometimes waits 10 s and fails with `<3>WSL (…) ERROR: UtilAcceptVsock:…: accept4 failed 110`, check the kernel log with `journalctl -k | grep 'order:7'`. If it shows `page allocation failure: order:7` with `vmbus_alloc_ring` in the stack, the WSL kernel had no free 512 KB contiguous block. Each Windows program run from WSL needs such blocks for its new connection, so the call fails until memory frees up, which can take minutes. A VM with many agents, whose memory is mostly page cache, gets there. Keep some memory free and let the kernel compact it in the background:
+
+```bash
+sudo tee /etc/sysctl.d/60-wsl-interop.conf <<'EOF'
+# WSL interop: each Windows call needs 512 KB contiguous blocks (vmbus rings); keep some free.
+vm.min_free_kbytes = 262144
+vm.compaction_proactiveness = 50
+EOF
+sudo sysctl --system && echo 1 | sudo tee /proc/sys/vm/compact_memory
+```
+
+This keeps 256 MB of the VM free. `grep Normal /proc/buddyinfo` then shows non-zero counts from its eighth number on (the 512 KB blocks and larger). To undo it, run `sudo rm /etc/sysctl.d/60-wsl-interop.conf` and then `sudo sysctl -w vm.min_free_kbytes=<old value> vm.compaction_proactiveness=20` (read the old value with `sysctl vm.min_free_kbytes` first). Giving WSL more memory (`memory=` in `%UserProfile%\.wslconfig`, then `wsl --shutdown`) helps too.
+
 ### What `gh` is for
 
 Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and, only if you opted in, a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); `mesh set --key bugs.report --value true`), as is an agent's request for a feature it had to work around. Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports and feature requests, when on (nothing is sent or queued). `gh auth login` fixes it.
