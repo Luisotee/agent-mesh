@@ -10,6 +10,12 @@ import (
 // ListedModels runs `grok models` and returns the model ids it names (verified live on 2.0.21: on the Free
 // plan it lists only `grok-4.7`, the default; a signed-out run lists only `default`).
 func (a *Adapter) ListedModels(ctx context.Context, binary string, env map[string]string) ([]string, error) {
+	ids, _, err := a.ListedModelsDefault(ctx, binary, env)
+	return ids, err
+}
+
+// ListedModelsDefault is ListedModels and the model grok marks as its default ("" when it marks none).
+func (a *Adapter) ListedModelsDefault(ctx context.Context, binary string, env map[string]string) ([]string, string, error) {
 	if binary == "" {
 		binary = "grok"
 	}
@@ -23,9 +29,26 @@ func (a *Adapter) ListedModels(ctx context.Context, binary string, env map[strin
 	cmd.Env = pairs
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return ParseModelListing(string(out)), nil
+	return ParseModelListing(string(out)), ParseDefaultModel(string(out)), nil
+}
+
+// ParseDefaultModel is the model `grok models` marks as its default: the `Default model: <id>` line, else the
+// listed line ending in `(default)`; "" when neither is there.
+func ParseDefaultModel(out string) string {
+	marked := ""
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		f := strings.Fields(line)
+		switch {
+		case strings.HasPrefix(line, "Default model:") && len(f) >= 3:
+			return strings.TrimSuffix(f[2], ",")
+		case strings.HasPrefix(line, "* ") && len(f) >= 3 && f[len(f)-1] == "(default)" && marked == "":
+			marked = f[1]
+		}
+	}
+	return marked
 }
 
 // ParseModelListing reads model ids from `grok models` output: the listed lines are `  * <id> (default)`,

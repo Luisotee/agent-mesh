@@ -74,6 +74,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListLeases
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
@@ -191,6 +192,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListBreakGlass
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
@@ -246,6 +248,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ListAccounts
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProfiles
@@ -278,6 +281,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ListAccounts
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProfiles
@@ -374,6 +378,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListLeases
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
@@ -509,6 +514,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
@@ -592,6 +598,7 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/ListAccounts
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
+  /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProfiles

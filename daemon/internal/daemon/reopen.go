@@ -836,8 +836,8 @@ func switchKindRefusal(a *v1.Agent) error {
 		return failedPrecondition("%s is a plain agent (your own conversation): it cannot be switched to another CLI", a.Name)
 	case a.Peer:
 		return failedPrecondition("%s is a peer's agent: it cannot be switched to another CLI", a.Name)
-	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
-		return failedPrecondition("%s is a %s: only a worker can be switched to another CLI, as its successor takes its work over",
+	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT:
+		return failedPrecondition("%s is a %s: only a worker or a run's lead can be switched to another CLI, as its successor takes its work over",
 			a.Name, strings.ToLower(strings.TrimPrefix(a.Role.String(), "AGENT_ROLE_")))
 	}
 	return nil

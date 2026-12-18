@@ -47,6 +47,27 @@ type leadPick struct {
 	Peak peakChoice
 }
 
+// leadChainKey carries a lead chain read once (withLeadChain) to every leadChoice of one request: an unset chain is
+// ranked from the whole catalog, which costs seconds, and a walk per CLI would rank it once each.
+type leadChainKey struct{}
+
+// withLeadChain reads the lead chain once for the leadChoice calls made with the returned context.
+func (d *Daemon) withLeadChain(ctx context.Context, r store.Reader) context.Context {
+	chain, err := d.leadChain(r)
+	if err != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, leadChainKey{}, chain)
+}
+
+// leadChainOf is the chain withLeadChain put in ctx, else leadChain.
+func (d *Daemon) leadChainOf(ctx context.Context, r store.Reader) ([]settings.LeadEntry, error) {
+	if chain, ok := ctx.Value(leadChainKey{}).([]settings.LeadEntry); ok {
+		return chain, nil
+	}
+	return d.leadChain(r)
+}
+
 // leadChain reads the `leads.chain` setting through the one shared parser. An empty (unset) chain is
 // computed from the model catalog: the ranked lead candidates (strong, strength) as entries, each at its
 // cell's effort. A set chain is a pin, used as-is.
@@ -87,7 +108,7 @@ func (d *Daemon) leadChoice(ctx context.Context, r store.Reader, runID, repo, na
 	// `pin` is the named account as the caller typed it: it is resolved per entry below, since added
 	// accounts belong to one CLI — an entry whose CLI has no such account is skipped, never borrowed.
 	pinNamed := pin
-	chain, err := d.leadChain(r)
+	chain, err := d.leadChainOf(ctx, r)
 	if err != nil {
 		return leadPick{Note: "leads.chain could not be read (" + err.Error() + ")"}
 	}

@@ -95,6 +95,24 @@ func saveModelCheckState(tx *store.Tx, s modelCheckState) error {
 	return tx.PutMeta(modelCheckMetaKey, string(b))
 }
 
+// catalogFamilies is what the model catalog routes to a CLI, as its listing names it (an agy route by family).
+func (d *Daemon) catalogFamilies(r store.Reader, kind string) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range d.catalog(r) {
+		id := strings.TrimSpace(m.Routes[kind].ID)
+		if id == "" {
+			continue
+		}
+		if kind == agy.Kind {
+			if fam, ok := agy.ModelFamily(id); ok {
+				id = fam
+			}
+		}
+		out[id] = true
+	}
+	return out
+}
+
 func (d *Daemon) tierFamilies(r store.Reader, kind string) map[string]bool {
 	out := map[string]bool{}
 	prefix := "tiers." + kind + "."
@@ -294,15 +312,32 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 			next.Acked[k] = sortedKeys(toSet(v))
 		}
 	}
+	// short is a listing that dropped a family the last one had and the catalog still routes to its CLI (agy once
+	// answered with Hydrogen alone): the family is kept and the check is not cached, so the next call lists again
+	// instead of hiding the family, or calling the others new, for a day. A family the maintainers retire leaves
+	// the catalog, and then the listing alone decides.
+	short := false
 	for kind, fams := range listed {
 		famSet := toSet(fams)
+		catSet := d.catalogFamilies(r, kind)
+		for _, f := range prevListed[kind] {
+			if !famSet[f] && catSet[f] {
+				famSet[f] = true
+				short = true
+			}
+		}
 		next.Listed[kind] = sortedKeys(famSet)
 		ackSet := toSet(acked[kind])
 		tierSet := d.tierFamilies(r, kind)
 
+		// A family the catalog routes here is known: the chains moved from the tiers to the catalog, so a tier
+		// naming none no longer makes every listed family new.
 		known := map[string]bool{}
 		for a := range ackSet {
 			known[a] = true
+		}
+		for f := range catSet {
+			known[f] = true
 		}
 		var gone []string
 		if kind == opencode.Kind {
@@ -348,7 +383,7 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 	// what was acked since and with the retired ones recomputed against the current tiers. The result isn't cached
 	// for a day then, so the next call looks again rather than trusting a partial listing. A kind whose CLI is gone
 	// is dropped: nothing to compare, and the cache applies again.
-	carried := len(listed) == 0
+	carried := len(listed) == 0 || short
 	for kind, prevFams := range prev.Listed {
 		if _, ok := listed[kind]; ok {
 			continue
@@ -564,6 +599,7 @@ func (d *Daemon) ModelNotice(ctx context.Context) string {
 // own model), and the picker must not name a model the lead will not start on.
 func (d *Daemon) leadDefaults(ctx context.Context, r store.Reader) map[string][2]string {
 	out := map[string][2]string{}
+	ctx = d.withLeadChain(ctx, r)
 	for _, kind := range d.rt.adapters.Kinds() {
 		if pick := d.leadChoice(ctx, r, "", "", kind, "", nil, "", "", ""); pick.OK {
 			out[kind] = [2]string{pick.Model, pick.Effort}

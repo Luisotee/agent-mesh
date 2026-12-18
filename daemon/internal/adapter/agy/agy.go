@@ -96,7 +96,8 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 // ── models ──
 
 var (
-	geminiIDRE = regexp.MustCompile(`^gemini-([\d.]+)-([a-z]+)-(low|medium|high|xhigh|max)$`)
+	// The version is optional: agy also lists version-less families (`gemini-helium-high`).
+	geminiIDRE = regexp.MustCompile(`^gemini-(?:([\d.]+)-)?([a-z]+)-(low|medium|high|xhigh|max)$`)
 	claudeIDRE = regexp.MustCompile(`^claude-([a-z]+)-([\d-]+)-(low|medium|high|xhigh|max)$`)
 )
 
