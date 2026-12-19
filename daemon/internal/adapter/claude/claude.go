@@ -370,6 +370,14 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		// id starts it fresh, and the first turn is then the conversation `--resume` finds next time.
 		argv = []string{bin, "--session-id", sid}
 		resumeMissing = true
+	} else if otherOwner(m.Env, sid) {
+		// The conversation ran under another sign-in (owner.go): Claude Code would stop at its "belongs to another
+		// account" dialog and exit. A new conversation starts instead, on a new id (the daemon tells this apart from a
+		// lost conversation by the id) and the agent is given its task again; copying the old one over is the user's
+		// consent to give, never the daemon's.
+		sid = a.NewSessionID()
+		argv = []string{bin, "--session-id", sid}
+		resumeMissing = true
 	}
 	if m.Model != "" {
 		argv = append(argv, "--model", m.Model)

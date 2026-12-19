@@ -85,13 +85,28 @@ func workerPhase(a *v1.Agent, report *v1.Message, task string) string {
 	case adapter.ReadOnly(a.Role) || isReadOnlyTask(task):
 		return "read-only: change nothing, report one `done`"
 	case isDirectTask(task):
-		return "direct task (no planned step): WORKER.md steps 2–3, 7–10"
+		return "direct task (no planned step): WORKER.md steps 2–3, 7–10" + mayEdit(a)
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING:
 		return "planning (WORKER.md steps 3–5): change nothing until approved"
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING:
-		return "executing your approved plan (WORKER.md steps 7–10)"
+		return "executing your approved plan (WORKER.md steps 7–10)" + mayEdit(a)
 	}
 	return "working: finish, then `done` (stuck: `question`)"
+}
+
+// mayEdit says, to a worker whose phase lets it change things, that this session may: a model that planned under the
+// deny list tends to carry that belief past its relaunch and route around a deny that is gone (#698). Nothing while
+// the running process still has the list (a direct task whose relaunch is pending). A process being launched for a
+// reopen (STARTING, its hook can come before the launch is recorded) has the reopen's list.
+func mayEdit(a *v1.Agent) string {
+	deny := a.DenyEdits
+	if a.PendingReopen != nil && a.State == v1.AgentState_AGENT_STATE_STARTING {
+		deny = a.PendingReopen.DenyEdits
+	}
+	if deny {
+		return ""
+	}
+	return ": this session may edit, commit, push and open the PR, so use your edit tools"
 }
 
 // reminderText is what a session that lost its context is told: a Claude session that started again (source: compact,

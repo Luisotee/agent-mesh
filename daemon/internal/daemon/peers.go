@@ -1407,8 +1407,13 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		agent.SessionId = plan.SessionId
 	}
 	if session != "" && plan.ResumeMissing {
-		// Its conversation is gone: it answers from its worktree only, and says so.
-		task = "Your earlier conversation was not found where " + cliLabel(kind) + " keeps it, so you start with no memory of it: answer from " +
+		// Its conversation is gone, or (a new id) its CLI won't continue it under this launch's sign-in (#690): it
+		// answers from its worktree only, and says so.
+		lost := "was not found where " + cliLabel(kind) + " keeps it"
+		if plan.SessionId != "" && plan.SessionId != session {
+			lost = "ran under another sign-in, and " + cliLabel(kind) + " won't continue it on " + model
+		}
+		task = "Your earlier conversation " + lost + ", so you start with no memory of it: answer from " +
 			"your worktree and what you can read there, and say in your answer that your earlier research is not in your context.\n\n" + task
 	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {

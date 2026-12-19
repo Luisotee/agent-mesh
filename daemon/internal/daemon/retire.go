@@ -32,9 +32,14 @@ import (
 func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
 	if stopped(a) {
 		// Already stopped, but a resume may be on its way (stored, not launched yet): retiring ends that too, or
-		// it would launch into a retired agent, or a closed run.
-		if a.PendingReopen == nil {
+		// it would launch into a retired agent, or a closed run. One the daemon retired at a usage limit is marked to
+		// be resumed when the limit ends (`limitRetiredUntil`): a retire means it stays retired, so the mark goes (#697).
+		_, limitWake := limitRetiredUntil(a)
+		if a.PendingReopen == nil && !limitWake {
 			return false, nil
+		}
+		if limitWake {
+			a.StateDetail = ""
 		}
 		if err := cancelReopen(tx, a, "retired"); err != nil {
 			return false, err
@@ -84,11 +89,12 @@ func (d *Daemon) retireStoppedTx(tx *store.Tx, a *v1.Agent, reason string) error
 // retireWithHelpersTx is retireTx and its reviewers and peer askers too, in the same write
 // (stopping a run retires every agent of it on its own, so it uses retireTx).
 func (d *Daemon) retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
+	wasRetired := a.State == v1.AgentState_AGENT_STATE_RETIRED
 	changed, err := d.retireTx(tx, a, reason)
 	if err != nil {
 		return false, err
 	}
-	return changed, d.retireHelpersTx(tx, a) // also for one retired before: helpers it left running go now
+	return changed, d.retireHelpersTx(tx, a, !wasRetired) // also for one retired before: helpers it left running go now
 }
 
 // helpersOf are the reviewers, researchers and peer askers a worker spawned that are still running: a reviewer answers to it and
@@ -114,8 +120,10 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 }
 
 // retireHelpersTx retires a retired worker's reviewers, researchers and peer askers in the same write; their processes are stopped
-// after it (stopRetiredHelpers).
-func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
+// after it (stopRetiredHelpers). Its planner goes only with a retire of an executor that was not retired already
+// (justRetired; an exited one counts): a retire of an executor retired before must not take a planner that has since
+// gone on to other work (#697).
+func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent, justRetired bool) error {
 	hs, err := helpersOf(tx.Reader, parent)
 	if err != nil {
 		return err
@@ -126,7 +134,7 @@ func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 		}
 	}
 	// An executor's planner is still planning, read-only, waiting to answer its questions: it goes with it.
-	if parent.PlannerId != "" {
+	if justRetired && parent.PlannerId != "" {
 		if p, perr := tx.Reader.GetAgent(parent.PlannerId); perr == nil && p.State != v1.AgentState_AGENT_STATE_RETIRED &&
 			p.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 			if _, err := d.retireTx(tx, p, "its executor "+parent.Name+" was retired"); err != nil {
