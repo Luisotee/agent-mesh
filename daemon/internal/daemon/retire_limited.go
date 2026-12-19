@@ -342,10 +342,11 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, w.body); err != nil {
 			return err
 		}
+		account := a.Account
 		if w.account != "" {
-			a.Account = w.account
+			account = w.account // applied by the reopen once its launch succeeds
 		}
-		if _, err := requestReopen(tx, a, w.model, w.effort, w.deny, w.why, "automatic: its usage limit"); err != nil {
+		if _, err := requestReopenOn(tx, a, w.model, w.effort, w.deny, w.why, "automatic: its usage limit", account); err != nil {
 			return err
 		}
 		if w.why != "quota" { // a switch never compacts (the new model writes the whole context anyway), as limitPass's does not

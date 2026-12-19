@@ -122,6 +122,9 @@ func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) 
 		if ferr != nil {
 			return nil, ferr
 		}
+		if len(found) > 1 {
+			found = narrowSendTargets(r, actor.Id, found)
+		}
 		switch len(found) {
 		case 0:
 			return nil, err
@@ -158,6 +161,47 @@ func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) 
 			fmt.Errorf("%q names several agents that wrote to you: %s; give an id", ref, strings.Join(ids, ", ")))
 	}
 	return nil, err
+}
+
+// narrowSendTargets picks among the open runs' agents a root's bare name matched (#717): the ones still running when
+// any is (a retired lead of an older run shares the name of the live one), then, still several, the ones in a
+// conversation with the sender (it wrote to them, or they to it). It returns them all when nothing narrows them to one,
+// and the caller refuses that as ambiguous.
+func narrowSendTargets(r store.Reader, selfID string, found []*v1.Agent) []*v1.Agent {
+	keep := func(ok func(*v1.Agent) bool) {
+		var kept []*v1.Agent
+		for _, a := range found {
+			if ok(a) {
+				kept = append(kept, a)
+			}
+		}
+		if len(kept) > 0 {
+			found = kept
+		}
+	}
+	keep(func(a *v1.Agent) bool { return !stopped(a) })
+	if len(found) > 1 {
+		talked := map[string]bool{}
+		if msgs, err := r.Inbox(selfID, true); err == nil {
+			for _, m := range msgs {
+				if m.GetFrom() != nil {
+					talked[m.From.Id] = true
+				}
+			}
+		}
+		for _, a := range found {
+			if msgs, err := r.Inbox(a.Id, true); err == nil {
+				for _, m := range msgs {
+					if m.GetFrom().GetId() == selfID {
+						talked[a.Id] = true
+						break
+					}
+				}
+			}
+		}
+		keep(func(a *v1.Agent) bool { return talked[a.Id] })
+	}
+	return found
 }
 
 // repliedBy returns nil when `to` has sent the agent `selfID` a message from another run (the only way a worker may

@@ -609,6 +609,32 @@ func (d *Daemon) GetAgent(ctx context.Context, req *connect.Request[v1.GetAgentR
 }
 
 // SendMessage stores a message and asks for its doorbell to be rung.
+// tellSendRefused leaves an agent whose message found no recipient a note in its own inbox, beside the error its
+// `mesh send` returned: a caller that filters the command's output (#717) still sees, at its next doorbell, that the
+// message was never sent.
+func (d *Daemon) tellSendRefused(ctx context.Context, actor *v1.Actor, to string, refusal error) {
+	if actor == nil || !IsAgent(actor.Class) || actor.Id == "" {
+		return
+	}
+	var told *v1.Message
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		self, err := tx.GetAgent(actor.Id)
+		if err != nil {
+			return err
+		}
+		told, err = tellTx(tx, self, fmt.Sprintf("[mesh alert refused] Your message to %q was NOT sent: %s. Send it again "+
+			"with the recipient's id or `<run>/<name>`.", to, errMessage(refusal)))
+		return err
+	})
+	if err != nil {
+		if ctx.Err() == nil {
+			d.log.Warn("telling a sender its message was refused", "agent", actor.Name, "err", err)
+		}
+		return
+	}
+	d.ringMsg(told)
+}
+
 func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_UNSPECIFIED {
 		return nil, invalid("no message type given")
@@ -817,7 +843,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if sendPlannedHook != nil {
 		sendPlannedHook()
 	}
-	var nudged string // the worker asked no round of its PR though another caller did: told, its parent has the line
+	var nudged string    // the worker asked no round of its PR though another caller did: told, its parent has the line
+	var unresolved error // an agent's recipient that could not be resolved: also told in its own inbox (below)
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		actor := t.Actor
 		var to *v1.Agent
@@ -857,6 +884,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		} else if to, err = d.resolveSendTarget(t.Reader, actor, req.Msg.To); err != nil {
+			unresolved = err
 			return err
 		}
 		// A peer's agent asked by a caller other than its parent answers that caller from now on (startPeer): the
@@ -1143,6 +1171,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if err != nil {
 		if out.Resumed != nil && resumedID != "" {
 			d.rt.guard.release(resumedID) // the write failed after the guard passed: nothing was requested
+		}
+		if unresolved != nil && errors.Is(err, unresolved) {
+			d.tellSendRefused(ctx, actor, req.Msg.To, err)
 		}
 		return nil, err
 	}
