@@ -472,13 +472,22 @@ func modelsCachePath(bin string, env map[string]string) string {
 // Free account for a model only the paid one lists, and its launch failed with `no agy model matches`.
 func listingKey(bin string, env map[string]string) string {
 	if !strings.ContainsRune(bin, filepath.Separator) {
+	search:
 		for _, dir := range filepath.SplitList(env["PATH"]) {
-			p := filepath.Join(dir, bin)
-			if st, err := os.Stat(p); dir != "" && err == nil && fsutil.IsExecutable(p, st) {
-				bin = p
-				break
+			if dir == "" {
+				continue
+			}
+			for _, ext := range append([]string{""}, fsutil.ExecExtensions()...) { // Windows: `agy.exe`
+				p := filepath.Join(dir, bin+ext)
+				if st, err := os.Stat(p); err == nil && fsutil.IsExecutable(p, st) {
+					bin = p
+					break search
+				}
 			}
 		}
+	}
+	if real, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = real // a symlinked bin dir and the canonical path are one binary
 	}
 	if account := env["AGENT_MESH_ACCOUNT"]; account != "" {
 		return bin + "\x00" + account
