@@ -9,6 +9,7 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // Grok Build quota (verified live on 2.0.21, 2026-12-18): `grok usage --json` prints
@@ -169,4 +170,28 @@ func (d *Daemon) grokAtReserve(ctx context.Context, account string, lim reserveL
 		hit.resets = r.resets.UTC().Format(time.RFC3339)
 	}
 	return hit
+}
+
+// holdGrokToPoolReset extends a Grok Build limit's hold to the weekly pool's reset when a fresh reading shows the pool
+// spent. Grok's limit error names no reset, and the Free plan also stops below a full pool (2.0.25 refused at 51.5%),
+// so a pool with room left keeps the `limits.hold` hold noteLimit wrote. Runs in the background: it shells out.
+func (d *Daemon) holdGrokToPoolReset(account, model string) {
+	d.goBG(func() {
+		ctx, cancel := d.stopCtx()
+		defer cancel()
+		r := d.grokRateLimits(ctx, account, true)
+		now := d.now()
+		if r == nil || r.used < 100 || !r.resets.After(now) {
+			return
+		}
+		until := r.resets
+		if most := now.Add(limitHoldMax); until.After(most) {
+			until = most
+		}
+		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			return tx.PutModelLimit(cursor.Kind, account, model, until) // only ever extends the hold
+		}); err != nil && ctx.Err() == nil {
+			d.log.Warn("holding Grok Build to its pool's reset", "account", account, "err", err)
+		}
+	})
 }

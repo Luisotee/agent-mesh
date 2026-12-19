@@ -232,7 +232,9 @@ func (d *Daemon) reconcileCodexHolds(ctx context.Context, account string, r *cod
 	}
 	var verdicts []holdVerdict
 	for _, h := range limits {
-		if h.Account != account || !h.Until.After(now) || !r.at.After(h.UpdatedAt) {
+		// Only the account-wide hold is the account's windows' to judge: a hold on one model (Codex's "usage limit for
+		// <model>") keeps the reset its limit named, which the account's reading does not measure.
+		if h.Account != account || h.Model != holdAll || !h.Until.After(now) || !r.at.After(h.UpdatedAt) {
 			continue
 		}
 		var spent []bool

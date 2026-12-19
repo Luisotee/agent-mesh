@@ -396,6 +396,10 @@ type payload struct {
 	Model               string          `json:"model"`
 	Reason              string          `json:"reason"`
 	Error               string          `json:"error"`
+	ErrorDetails        string          `json:"errorDetails"`
+	ErrorDetailsSnake   string          `json:"error_details"`
+	LastMessage         string          `json:"lastAssistantMessage"`
+	LastMessageSnake    string          `json:"last_assistant_message"`
 	ToolName            string          `json:"tool_name"`
 	ToolNameCamel       string          `json:"toolName"`
 	ToolInput           json.RawMessage `json:"toolInput"`
@@ -438,6 +442,22 @@ func (p payload) event(fallback string) string {
 		}
 	}
 	return fallback
+}
+
+// errorDetails is a StopFailure's raw error detail (either naming).
+func (p payload) errorDetails() string {
+	if p.ErrorDetails != "" {
+		return p.ErrorDetails
+	}
+	return p.ErrorDetailsSnake
+}
+
+// lastMessage is a StopFailure's rendered error text (either naming).
+func (p payload) lastMessage() string {
+	if p.LastMessage != "" {
+		return p.LastMessage
+	}
+	return p.LastMessageSnake
 }
 
 func (p payload) tool() string {
@@ -495,11 +515,12 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 		}
 	case "StopFailure", "stop_failure":
-		errText := p.Error
-		if errText == "" {
-			errText = p.Message
+		// A usage limit is a held limit (limits.go); any other API error ends the turn as a failure.
+		if limit, ok := limitOf(p); ok {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: limit}})
+		} else {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: failureText(p)}}})
 		}
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: errText}}})
 	case "PreCompact", "pre_compact":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Compacting{Compacting: &adapterv1.Compacting{}}})
 	case "SessionEnd", "session_end":

@@ -28,6 +28,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -122,6 +124,10 @@ func modelHoldText(l store.ModelLimit) string {
 		return fmt.Sprintf("%s every model until %s", l.Kind, until)
 	case l.Kind == opencode.Kind:
 		return fmt.Sprintf("opencode %s until %s", l.Model, until)
+	case l.Kind == cursor.Kind && l.Model == holdAll:
+		return fmt.Sprintf("Grok Build every model until %s", until)
+	case l.Kind == cursor.Kind:
+		return fmt.Sprintf("Grok Build %s until %s", l.Model, until)
 	default:
 		return fmt.Sprintf("%s %s until %s", l.Kind, l.Model, until)
 	}
@@ -231,6 +237,12 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	}
 	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
 		return err
+	}
+	// Grok Build's limit names no reset: when its weekly pool reads spent, the hold runs to the pool's reset. A fresh
+	// reading is taken once the write has committed (a subprocess, never under the writer lock).
+	if a.Kind == cursor.Kind && rl.ResetAt == nil && rl.ResetIn == "" {
+		account := a.Account
+		tx.AfterCommit(func() { d.holdGrokToPoolReset(account, model) })
 	}
 	// agy's quota is a pool's (agypool.go): a limit that names its reset spends every model of the pool on this account,
 	// so each is held with it. A bare 429 (a rate or capacity error, no reset named) holds the model alone.
@@ -1077,7 +1089,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
 		}
-		if (a.Kind == claude.Kind || a.Kind == agy.Kind) && !warmedUsage[a.Kind+"\x00"+a.Account] {
+		if (a.Kind == claude.Kind || a.Kind == agy.Kind || a.Kind == codex.Kind) && !warmedUsage[a.Kind+"\x00"+a.Account] {
 			// A fresh reading lifts a hold the plan has since reset early, before the agent is settled by it.
 			d.warmUsage(ctx, r, a.Kind, a.Account)
 			warmedUsage[a.Kind+"\x00"+a.Account] = true
