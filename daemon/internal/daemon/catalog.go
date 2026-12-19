@@ -496,15 +496,13 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				continue
 			}
 			free := d.planFree(cli, id)
+			pf := poolFacts{state: routing.Normal, discount: 1}
 			poolFreeLabel, poolFree := "", false
 			if !local && !free {
 				// A free route skips the paid pool meter (as it skips reserveCheck): a Go-free model does not
 				// spend the Go allowance, so the Go meter never discounts it or puts it first. A route free on a
 				// metered fee-less plan (planPoolFree) still reads its pool, and still stops at its reserve.
 				poolFreeLabel, poolFree = d.planPoolFree(r, cli, key, id)
-			}
-			pf := poolFacts{state: routing.Normal, discount: 1}
-			if !local && !free {
 				pf = d.poolOf(ctx, r, cr, cli, id)
 			}
 			cost, costKnown, costNote := d.routeCost(r, cr, key, m, rt, cli, id, free || poolFree, local, pf)
