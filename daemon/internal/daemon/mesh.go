@@ -1264,7 +1264,9 @@ const relaunchNote = "Your current turn still denies edits: end your turn now; y
 // changed: a copy carries the note.
 func withRelaunchNote(r store.Reader, agentID string, msgs []*v1.Message) []*v1.Message {
 	a, err := r.GetAgent(agentID)
-	if err != nil || a.PendingReopen == nil || !a.DenyEdits || a.PendingReopen.DenyEdits || a.PendingReopen.RequestedAt == nil {
+	// STARTING: the relaunched process may read before finishReopen clears the reopen (mayEdit reads it the same way).
+	if err != nil || a.State == v1.AgentState_AGENT_STATE_STARTING || a.PendingReopen == nil || !a.DenyEdits ||
+		a.PendingReopen.DenyEdits || a.PendingReopen.RequestedAt == nil {
 		return msgs
 	}
 	since := a.PendingReopen.RequestedAt.AsTime()

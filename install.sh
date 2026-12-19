@@ -634,6 +634,8 @@ daemon_install() {
     ver="$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' "$REPO/desktop/package.json" 2>/dev/null | head -n 1)"
     if [[ -n "$ver" ]]; then
       flags="-X github.com/Luisotee/agent-mesh/daemon/internal/version.Version=$ver-dev"
+    else
+      echo "install.sh: no x.y.z version in desktop/package.json: this build is 0.1.0-dev, and a defaults feed that needs a release is not applied" >&2
     fi
     if [[ -n "$commit" ]]; then
       flags="$flags -X github.com/Luisotee/agent-mesh/daemon/internal/version.Commit=$commit -X github.com/Luisotee/agent-mesh/daemon/internal/version.CommitTime=$ctime"

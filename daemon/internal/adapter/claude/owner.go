@@ -18,7 +18,8 @@ import (
 // "Exit Claude Code" selected, before any hook runs: the doorbell typed into it ends the session with code 0 (#690).
 // Its other choice copies the conversation to the new account after a consent prompt about sharing its history, which
 // is the user's to give. `--fork-session` meets the same dialog. Two gateways (any tokens) are one owner. Checked
-// live on 2.1.353, 2026-12-19.
+// live on 2.1.353, 2026-12-18 (login to gateway, gateway to login, gateway to gateway, and the fork); a move between
+// two Claude logins and one to or from an API key are unchecked.
 
 // ownerLine is the transcript line that names the conversation's owner.
 type ownerLine struct {
