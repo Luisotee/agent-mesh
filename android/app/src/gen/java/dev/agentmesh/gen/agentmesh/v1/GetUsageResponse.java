@@ -27,6 +27,7 @@ public  final class GetUsageResponse extends
     holds_ = emptyProtobufList();
     accounts_ = emptyProtobufList();
     cliWindows_ = emptyProtobufList();
+    oneShot_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -1779,6 +1780,144 @@ public  final class GetUsageResponse extends
   private void removeCliWindows(int index) {
     ensureCliWindowsIsMutable();
     cliWindows_.remove(index);
+  }
+
+  public static final int ONE_SHOT_FIELD_NUMBER = 21;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.OneShotUsage> oneShot_;
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.OneShotUsage> getOneShotList() {
+    return oneShot_;
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.OneShotUsageOrBuilder> 
+      getOneShotOrBuilderList() {
+    return oneShot_;
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  @java.lang.Override
+  public int getOneShotCount() {
+    return oneShot_.size();
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.OneShotUsage getOneShot(int index) {
+    return oneShot_.get(index);
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.OneShotUsageOrBuilder getOneShotOrBuilder(
+      int index) {
+    return oneShot_.get(index);
+  }
+  private void ensureOneShotIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.OneShotUsage> tmp = oneShot_;
+    if (!tmp.isModifiable()) {
+      oneShot_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void setOneShot(
+      int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureOneShotIsMutable();
+    oneShot_.set(index, value);
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void addOneShot(dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureOneShotIsMutable();
+    oneShot_.add(value);
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void addOneShot(
+      int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+    java.util.Objects.requireNonNull(value);
+    ensureOneShotIsMutable();
+    oneShot_.add(index, value);
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void addAllOneShot(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.OneShotUsage> values) {
+    ensureOneShotIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, oneShot_);
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void clearOneShot() {
+    oneShot_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  private void removeOneShot(int index) {
+    ensureOneShotIsMutable();
+    oneShot_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -3741,6 +3880,156 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.OneShotUsage> getOneShotList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getOneShotList());
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    @java.lang.Override
+    public int getOneShotCount() {
+      return instance.getOneShotCount();
+    }/**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.OneShotUsage getOneShot(int index) {
+      return instance.getOneShot(index);
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder setOneShot(
+        int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+      copyOnWrite();
+      instance.setOneShot(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder setOneShot(
+        int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.setOneShot(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder addOneShot(dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+      copyOnWrite();
+      instance.addOneShot(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder addOneShot(
+        int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage value) {
+      copyOnWrite();
+      instance.addOneShot(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder addOneShot(
+        dev.agentmesh.gen.agentmesh.v1.OneShotUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.addOneShot(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder addOneShot(
+        int index, dev.agentmesh.gen.agentmesh.v1.OneShotUsage.Builder builderForValue) {
+      copyOnWrite();
+      instance.addOneShot(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder addAllOneShot(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.OneShotUsage> values) {
+      copyOnWrite();
+      instance.addAllOneShot(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder clearOneShot() {
+      copyOnWrite();
+      instance.clearOneShot();
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+     */
+    public Builder removeOneShot(int index) {
+      copyOnWrite();
+      instance.removeOneShot(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -3786,12 +4075,14 @@ public  final class GetUsageResponse extends
             dev.agentmesh.gen.agentmesh.v1.AccountUsage.class,
             "cliWindows_",
             dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.class,
+            "oneShot_",
+            dev.agentmesh.gen.agentmesh.v1.OneShotUsage.class,
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\n\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u000b\u0000\u0001\u1009\u0000\u0002" +
               "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
               "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
-              "\u0208\u0012\u001b\u0013\u001b\u0014\u001b";
+              "\u0208\u0012\u001b\u0013\u001b\u0014\u001b\u0015\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

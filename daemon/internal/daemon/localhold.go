@@ -1,0 +1,655 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// GPU holds (`mesh local-hold`, README "GPU holds"): a program that needs the GPU a local engine uses holds the
+// engine. Once no turn and no one-shot call is in flight on it, the engine is treated as turned off (as `local.off`
+// does, without touching that setting): stopped with its `stop` command, never started by a pick or a doorbell, its
+// models skipped with the holder named. Every hold is bound to a process on this host and ends within one probe of
+// that process exiting, when its agent stops, or at its TTL; a holder alive but with the GPU idle under it is
+// reported, never released by the daemon. When a hold ends, the agents that waited and the roots of the runs with
+// agents on the engine are told it is free, and the user too when the holder died or the TTL ran out.
+
+const (
+	localHoldDefaultTTL = 12 * time.Hour
+	localHoldMaxTTL     = 24 * time.Hour
+	localHoldDefaultWay = 30 * time.Minute
+	localHoldPoll       = 2 * time.Second
+	localHoldKeep       = 7 * 24 * time.Hour
+)
+
+// localHoldRT is what the daemon keeps of the holds in memory: the engines a hold waits to drain (no new pick or call
+// goes to them meanwhile), the GPU's last reading and each hold's quiet stretch.
+type localHoldRT struct {
+	mu       sync.Mutex
+	draining map[string]string // engine → the holder line of the hold that waits for it
+	gpu      int               // the GPU's use at the last reading, percent; -1 unread
+	gpuAt    time.Time
+	quiet    map[string]time.Time // hold id → since when the GPU has been quiet under it
+	alerted  map[string]bool      // hold id → its quiet stretch was told
+}
+
+// localHoldDraining is the holder line of a hold waiting for an engine's turns and calls to end ("" when none).
+func (d *Daemon) localHoldDraining(engine string) string {
+	h := &d.rt.localHold
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.draining[engine]
+}
+
+// holdAbout is the line every refusal, `mesh brief` and `--check` show for a hold.
+func (d *Daemon) holdAbout(h store.LocalHold) string {
+	s := fmt.Sprintf("%s held by %s", h.Engine, h.Holder)
+	if h.Why != "" {
+		s += " for " + h.Why
+	}
+	s += " since " + h.Since.Local().Format("15:04")
+	if h.PID > 0 {
+		state := "alive"
+		if !proc.Same(h.PID, h.PIDStart) {
+			state = "gone"
+		}
+		s += fmt.Sprintf(", process %d %s", h.PID, state)
+	}
+	lh := &d.rt.localHold
+	lh.mu.Lock()
+	gpu, quiet := lh.gpu, lh.quiet[h.ID]
+	lh.mu.Unlock()
+	if gpu >= 0 && !lh.gpuAt.IsZero() {
+		s += fmt.Sprintf(", GPU %d%%", gpu)
+		if !quiet.IsZero() {
+			s += fmt.Sprintf(" for %d min", int(d.now().Sub(quiet).Minutes()))
+		}
+	}
+	s += " (`mesh local-release --hold " + h.ID + "` ends it)"
+	return s
+}
+
+// heldEngines is each engine with an active hold and its first hold's line, for syncLocal.
+func (d *Daemon) heldEngines(r store.Reader) map[string]string {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, h := range holds {
+		if _, ok := out[h.Engine]; !ok {
+			out[h.Engine] = d.holdAbout(h)
+		}
+	}
+	return out
+}
+
+// localEngineActivity counts the turns in flight and the idle agents on an engine.
+func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle int, roots map[string]bool) {
+	roots = map[string]bool{}
+	agents, err := r.ListAgents("")
+	if err != nil {
+		return 0, 0, roots
+	}
+	for _, a := range agents {
+		if stopped(a) || !d.isLocal(a.Kind, a.Model) {
+			continue
+		}
+		if _, ok := v.models[localServedID(a.Model)]; !ok {
+			continue
+		}
+		roots[a.RunId] = true
+		if localTurnInFlight(a) {
+			turns++
+		} else {
+			idle++
+		}
+	}
+	return turns, idle, roots
+}
+
+// holdProto is a hold for the API.
+func (d *Daemon) holdProto(h store.LocalHold) *v1.LocalHold {
+	out := &v1.LocalHold{Id: h.ID, Engine: h.Engine, Why: h.Why, Holder: h.Holder, HolderAgentId: h.AgentID, RunId: h.RunID,
+		Pid: int32(h.PID), Command: h.Command, Since: timestamppb.New(h.Since), Until: timestamppb.New(h.Until), //nolint:gosec // G115: a pid fits an int32
+		EndReason: h.EndReason, About: d.holdAbout(h), GpuPercent: -1}
+	if !h.EndedAt.IsZero() {
+		out.EndedAt = timestamppb.New(h.EndedAt)
+		out.About = fmt.Sprintf("%s held by %s ended %s (%s)", h.Engine, h.Holder, h.EndedAt.Local().Format("15:04"), h.EndReason)
+	}
+	lh := &d.rt.localHold
+	lh.mu.Lock()
+	if !lh.gpuAt.IsZero() {
+		out.GpuPercent = int32(lh.gpu) //nolint:gosec // G115: a percent
+	}
+	if q := lh.quiet[h.ID]; !q.IsZero() {
+		out.QuietSince = timestamppb.New(q)
+	}
+	lh.mu.Unlock()
+	return out
+}
+
+// localHoldInfo fills an engine's activity and holds into its API view.
+func (d *Daemon) localHoldInfo(r store.Reader, v localView, le *v1.LocalEngine) {
+	turns, idle, _ := d.localEngineActivity(r, v)
+	le.TurnsInFlight, le.IdleAgents, le.CallsInFlight = int32(turns), int32(idle), int32(d.localCalls(v.name)) //nolint:gosec // G115: small counts
+	holds, _ := r.ActiveLocalHolds(v.name)
+	for _, h := range holds {
+		le.Holds = append(le.Holds, d.holdProto(h))
+	}
+}
+
+// engineView is one engine's view by name.
+func (d *Daemon) engineView(name string) (localView, bool) {
+	for _, v := range d.localViews() {
+		if v.name == name {
+			return v, true
+		}
+	}
+	return localView{}, false
+}
+
+// engineInfo is one engine's API view (localEnginesInfo's entry).
+func (d *Daemon) engineInfo(ctx context.Context, name string) *v1.LocalEngine {
+	agent := false
+	if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {
+		agent = true
+	}
+	for _, le := range d.localEnginesInfoAll(ctx) {
+		if le.Name == name {
+			if agent {
+				le.Url = "" // an agent is never told a server address
+			}
+			return le
+		}
+	}
+	return &v1.LocalEngine{Name: name}
+}
+
+// HoldLocalEngine is `mesh local-hold` (and its `--check`).
+func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error) {
+	m := req.Msg
+	actor := auth.ActorFrom(ctx)
+	if actor == nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no actor"))
+	}
+	name := strings.TrimSpace(m.Engine)
+	r := d.store.Read(ctx)
+	specs := map[string]settings.LocalEngine{}
+	if v, err := d.Setting(r, "local.engines"); err == nil {
+		specs = settings.ParseLocalEngines(v)
+	}
+	if _, ok := specs[name]; !ok {
+		var names []string
+		for n := range specs {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		return nil, invalid("engine %q: not in `local.engines` (%s)", name, strings.Join(names, ", "))
+	}
+	if m.Check {
+		if m.TellMe {
+			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
+				return nil, err
+			}
+		}
+		return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name)}), nil
+	}
+	if id := strings.TrimSpace(m.Renew); id != "" {
+		return d.renewLocalHold(ctx, actor, m, id)
+	}
+	if m.Pid <= 0 {
+		return nil, invalid("bind the hold to a process: run the job through it (`mesh local-hold --engine %s --why … -- <command>`) "+
+			"or give a long-lived program's own pid (`--pid <pid>`); the hold ends when that process exits", name)
+	}
+	start := m.PidStart
+	if start == 0 {
+		t, err := proc.StartTicks(int(m.Pid))
+		if err != nil {
+			return nil, invalid("process %d is not running on this host (a hold must name a process of the daemon's own host)", m.Pid)
+		}
+		start = t
+	}
+	if !proc.Same(int(m.Pid), start) {
+		return nil, invalid("process %d is not running on this host (or is another process now)", m.Pid)
+	}
+	ttl := localHoldDefaultTTL
+	if m.TtlSeconds > 0 {
+		ttl = min(time.Duration(m.TtlSeconds)*time.Second, localHoldMaxTTL)
+	}
+	holder, agentID, runID := "device", "", ""
+	if IsAgent(actor.Class) {
+		holder, agentID, runID = actor.Name+" (run "+actor.RunId+")", actor.Id, actor.RunId
+	}
+	now := d.now()
+	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: strings.TrimSpace(m.Why), ActorID: actor.Id, AgentID: agentID,
+		Holder: holder, RunID: runID, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
+		Since: now, Until: now.Add(ttl)}
+	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
+	about := d.holdAbout(h)
+	lh := &d.rt.localHold
+	lh.mu.Lock()
+	if lh.draining == nil {
+		lh.draining = map[string]string{}
+	}
+	if cur := lh.draining[name]; cur != "" {
+		lh.mu.Unlock()
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another hold waits for %s already: %s", name, cur))
+	}
+	lh.draining[name] = "a GPU hold waits for its turns to end: " + about
+	lh.mu.Unlock()
+	defer func() {
+		lh.mu.Lock()
+		delete(lh.draining, name)
+		lh.mu.Unlock()
+	}()
+	wait := localHoldDefaultWay
+	if m.WaitSeconds > 0 {
+		wait = time.Duration(m.WaitSeconds) * time.Second
+	} else if m.WaitSeconds < 0 {
+		wait = 0
+	}
+	deadline := now.Add(wait)
+	for {
+		v, ok := d.engineView(name)
+		turns, calls := 0, 0
+		if ok {
+			turns, _, _ = d.localEngineActivity(d.store.Read(ctx), v)
+			calls = d.localCalls(name)
+		}
+		if turns == 0 && calls == 0 {
+			break
+		}
+		if !d.now().Before(deadline) || !proc.Same(h.PID, h.PIDStart) {
+			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
+				return nil, err
+			}
+			note := fmt.Sprintf("not held: %d turn(s) and %d one-shot call(s) are still in flight on %s; ask again (you are told when it is free)", turns, calls, name)
+			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(localHoldPoll):
+		}
+	}
+	out := &v1.HoldLocalEngineResponse{Granted: true}
+	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldLocalEngineProcedure, out, func(tx *store.Tx) error {
+		if err := tx.PutLocalHold(h); err != nil {
+			return err
+		}
+		out.Hold = d.holdProto(h)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// Off now, as the next sync will have it (so it sees no change to act on): stopped at once, and the answer waits for
+	// the stop.
+	d.rt.local.mu.Lock()
+	if d.rt.local.off == nil {
+		d.rt.local.off = map[string]bool{}
+	}
+	if d.rt.local.held == nil {
+		d.rt.local.held = map[string]string{}
+	}
+	d.rt.local.off[name], d.rt.local.held[name] = true, about
+	d.rt.local.mu.Unlock()
+	d.stopEngine(name, "held: "+about, 0)
+	d.rt.local.mu.Lock()
+	var done chan struct{}
+	if e := d.rt.local.engines[name]; e != nil {
+		done = e.stopDone
+	}
+	d.rt.local.mu.Unlock()
+	if done != nil {
+		select {
+		case <-done:
+		case <-time.After(localCmdTimeout):
+			out.Note = "the stop command still runs"
+		case <-ctx.Done():
+		}
+	}
+	if len(specs[name].Stop) == 0 {
+		out.Note = "held, but " + name + " has no `stop` command: it still runs and holds its memory; stop it yourself"
+	}
+	out.Engine = d.engineInfo(ctx, name)
+	return connect.NewResponse(out), nil
+}
+
+// renewLocalHold starts a hold's TTL again (its holder's call).
+func (d *Daemon) renewLocalHold(ctx context.Context, actor *v1.Actor, m *v1.HoldLocalEngineRequest, id string) (*connect.Response[v1.HoldLocalEngineResponse], error) {
+	ttl := localHoldDefaultTTL
+	if m.TtlSeconds > 0 {
+		ttl = min(time.Duration(m.TtlSeconds)*time.Second, localHoldMaxTTL)
+	}
+	out := &v1.HoldLocalEngineResponse{Granted: true}
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldLocalEngineProcedure, out, func(tx *store.Tx) error {
+		h, err := tx.LocalHold(id)
+		if err != nil {
+			return notFound("no hold %q", id)
+		}
+		if !h.Active() {
+			return invalid("hold %s ended (%s): take a new one", id, h.EndReason)
+		}
+		if h.ActorID != actor.Id {
+			return denied("hold %s is %s's: only its holder renews it", id, h.Holder)
+		}
+		h.Until = tx.Now().Add(ttl)
+		if err := tx.PutLocalHold(h); err != nil {
+			return err
+		}
+		out.Hold = d.holdProto(h)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.Engine = d.engineInfo(ctx, out.Hold.GetEngine())
+	return connect.NewResponse(out), nil
+}
+
+// addHoldWaiter records an agent to tell once the engine is free (a device is the user: the apps show the engine).
+func (d *Daemon) addHoldWaiter(ctx context.Context, actor *v1.Actor, engine string) error {
+	if !IsAgent(actor.Class) {
+		return nil
+	}
+	return d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.AddLocalHoldWaiter(engine, actor.Id, tx.Now()) })
+}
+
+// ReleaseLocalEngine is `mesh local-release`.
+func (d *Daemon) ReleaseLocalEngine(ctx context.Context, req *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error) {
+	m := req.Msg
+	actor := auth.ActorFrom(ctx)
+	if actor == nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no actor"))
+	}
+	id := strings.TrimSpace(m.Hold)
+	h, err := d.store.Read(ctx).LocalHold(id)
+	if err != nil {
+		return nil, notFound("no hold %q", id)
+	}
+	if !h.Active() {
+		return connect.NewResponse(&v1.ReleaseLocalEngineResponse{Hold: d.holdProto(h)}), nil
+	}
+	reason := "released"
+	if actor.Id != h.ActorID {
+		holderGone := !proc.Same(h.PID, h.PIDStart)
+		switch {
+		case actor.Class == v1.ActorClass_ACTOR_CLASS_DEVICE:
+			reason = "released by the user"
+		case actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && (actor.RunId == h.RunID || holderGone):
+			reason = "released by " + actor.Name
+		default:
+			return nil, denied("hold %s is %s's: its holder, its run's lead, the user, or any lead once its process is gone ends it", id, h.Holder)
+		}
+	}
+	told, err := d.endLocalHold(ctx, h, reason, false)
+	if err != nil {
+		return nil, err
+	}
+	h, _ = d.store.Read(ctx).LocalHold(id)
+	return connect.NewResponse(&v1.ReleaseLocalEngineResponse{Hold: d.holdProto(h), Told: int32(told)}), nil //nolint:gosec // G115: a small count
+}
+
+// endLocalHold ends a hold and, once its engine has no other hold, tells who waited that it is free; abnormal (the
+// holder died, its agent stopped, the TTL ran out) also tells the holder's parent and the user. It returns how many
+// agents were told.
+func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason string, abnormal bool) (int, error) {
+	var ended bool
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		var err error
+		ended, err = tx.EndLocalHold(h.ID, reason, tx.Now())
+		return err
+	}); err != nil || !ended {
+		return 0, err
+	}
+	lh := &d.rt.localHold
+	lh.mu.Lock()
+	delete(lh.quiet, h.ID)
+	delete(lh.alerted, h.ID)
+	lh.mu.Unlock()
+	d.log.Info("a GPU hold ended", "engine", h.Engine, "hold", h.ID, "holder", h.Holder, "reason", reason)
+	r := d.store.Read(ctx)
+	if rest, _ := r.ActiveLocalHolds(h.Engine); len(rest) > 0 {
+		return 0, nil // still held by another: the last one's end tells them
+	}
+	d.pokeLocal() // the probe sees it turned on and delivers the doorbells that waited (deliverLocal)
+	text := fmt.Sprintf("[mesh] local engine %s is free: the GPU hold by %s", h.Engine, h.Holder)
+	if h.Why != "" {
+		text += " for " + h.Why
+	}
+	text += " ended (" + reason + "). Spawns and picks may use it again; it starts when work needs it."
+	targets := map[string]bool{}
+	var told []*v1.Message
+	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		waiters, err := tx.TakeLocalHoldWaiters(h.Engine)
+		if err != nil {
+			return err
+		}
+		for _, id := range waiters {
+			targets[id] = true
+		}
+		if v, ok := d.engineView(h.Engine); ok {
+			_, _, runs := d.localEngineActivity(tx.Reader, v)
+			for run := range runs {
+				if root := runRoot(tx.Reader, run); root != nil {
+					targets[root.Id] = true
+				}
+			}
+		}
+		if abnormal && h.AgentID != "" {
+			if a, err := tx.GetAgent(h.AgentID); err == nil && a.ParentId != "" {
+				targets[a.ParentId] = true
+			}
+		}
+		for id := range targets {
+			a, err := tx.GetAgent(id)
+			if err != nil || stopped(a) {
+				continue
+			}
+			msg, err := tellTx(tx, a, text)
+			if err != nil {
+				return err
+			}
+			told = append(told, msg)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, msg := range told {
+		d.ringMsg(msg)
+	}
+	if abnormal {
+		d.announceLocal(ctx, h.Engine, notice.Notify, "The local engine "+h.Engine+" is free again",
+			fmt.Sprintf("The GPU hold by %s ended: %s. %d waiting agent(s) were told.", h.Holder, reason, len(told)))
+	}
+	return len(told), nil
+}
+
+// runRoot is a run's root agent, or nil.
+func runRoot(r store.Reader, runID string) *v1.Agent {
+	agents, err := r.ListAgents(runID)
+	if err != nil {
+		return nil
+	}
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !stopped(a) {
+			return a
+		}
+	}
+	return nil
+}
+
+// localHoldPass runs with every local probe: a hold whose process exited, whose agent stopped or whose TTL ran out
+// ends; a granted hold over a GPU that has been quiet for `local.hold.quiet_minutes` is reported once per quiet
+// stretch.
+func (d *Daemon) localHoldPass(ctx context.Context, r store.Reader) {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil || len(holds) == 0 {
+		return
+	}
+	now := d.now()
+	for _, h := range holds {
+		switch {
+		case h.PID > 0 && !proc.Same(h.PID, h.PIDStart):
+			_, _ = d.endLocalHold(ctx, h, fmt.Sprintf("holder exited: process %d ended", h.PID), true)
+			continue
+		case h.AgentID != "":
+			if a, err := r.GetAgent(h.AgentID); err != nil || stopped(a) {
+				_, _ = d.endLocalHold(ctx, h, "its agent stopped", true)
+				continue
+			}
+		}
+		if !now.Before(h.Until) {
+			_, _ = d.endLocalHold(ctx, h, "its TTL ran out", true)
+		}
+	}
+	d.localHoldQuietPass(ctx, r)
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PruneLocalHolds(tx.Now().Add(-localHoldKeep)) })
+}
+
+// localHoldQuietPass reads the GPU's use while a hold keeps its engine stopped, and tells the holder, its parent and
+// the user once when it has been quiet for `local.hold.quiet_minutes`.
+func (d *Daemon) localHoldQuietPass(ctx context.Context, r store.Reader) {
+	holds, _ := r.ActiveLocalHolds("")
+	if len(holds) == 0 {
+		return
+	}
+	minutes, err := d.settingInt(r, "local.hold.quiet_minutes")
+	if err != nil {
+		minutes = 10
+	}
+	pct, err := d.settingInt(r, "local.hold.quiet_percent")
+	if err != nil {
+		pct = 5
+	}
+	gpu, ok := gpuUse(ctx)
+	lh := &d.rt.localHold
+	now := d.now()
+	lh.mu.Lock()
+	if lh.quiet == nil {
+		lh.quiet, lh.alerted = map[string]time.Time{}, map[string]bool{}
+	}
+	lh.gpu, lh.gpuAt = -1, time.Time{}
+	if ok {
+		lh.gpu, lh.gpuAt = gpu, now
+	}
+	var alert []store.LocalHold
+	for _, h := range holds {
+		if !ok || gpu >= pct {
+			delete(lh.quiet, h.ID)
+			delete(lh.alerted, h.ID)
+			continue
+		}
+		if lh.quiet[h.ID].IsZero() {
+			lh.quiet[h.ID] = now
+		}
+		if minutes > 0 && !lh.alerted[h.ID] && now.Sub(lh.quiet[h.ID]) >= time.Duration(minutes)*time.Minute {
+			lh.alerted[h.ID] = true
+			alert = append(alert, h)
+		}
+	}
+	lh.mu.Unlock()
+	for _, h := range alert {
+		d.tellQuietHold(ctx, h, gpu, minutes)
+	}
+}
+
+// tellQuietHold tells a quiet hold's holder (an agent), its parent and the user, with the command that ends it.
+func (d *Daemon) tellQuietHold(ctx context.Context, h store.LocalHold, gpu, minutes int) {
+	text := fmt.Sprintf("[mesh] the GPU hold on %s by %s", h.Engine, h.Holder)
+	if h.Why != "" {
+		text += " for " + h.Why
+	}
+	text += fmt.Sprintf(" looks unused: the GPU has been at %d%% for %d min or more, and %s stays stopped while it lasts. "+
+		"If the job is done or stuck, end it: `mesh local-release --hold %s`.", gpu, minutes, h.Engine, h.ID)
+	var told []*v1.Message
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		if h.AgentID == "" {
+			return nil
+		}
+		a, err := tx.GetAgent(h.AgentID)
+		if err != nil {
+			return nil
+		}
+		targets := []string{a.Id}
+		if a.ParentId != "" {
+			targets = append(targets, a.ParentId)
+		}
+		for _, id := range targets {
+			to, err := tx.GetAgent(id)
+			if err != nil || stopped(to) {
+				continue
+			}
+			msg, err := tellTx(tx, to, text)
+			if err != nil {
+				return err
+			}
+			told = append(told, msg)
+		}
+		return nil
+	})
+	for _, msg := range told {
+		d.ringMsg(msg)
+	}
+	d.announceLocal(ctx, h.Engine, notice.Notify, "A GPU hold on "+h.Engine+" looks unused", text)
+}
+
+// gpuUse is the GPU's use now in percent (the busiest GPU), read with nvidia-smi; false when it can't be read (no
+// NVIDIA tools, another vendor's GPU).
+func gpuUse(ctx context.Context) (int, bool) {
+	bin, err := exec.LookPath("nvidia-smi")
+	if err != nil {
+		return 0, false
+	}
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cctx, bin, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits").Output() //nolint:gosec // G204: a fixed argv
+	if err != nil {
+		return 0, false
+	}
+	best, found := 0, false
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		n, err := strconv.Atoi(strings.TrimSpace(line))
+		if err != nil {
+			continue
+		}
+		if !found || n > best {
+			best, found = n, true
+		}
+	}
+	return best, found
+}
+
+// localHoldLines is `mesh brief`'s lines for the holds active now (none when there are none).
+func (d *Daemon) localHoldLines(r store.Reader) []string {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil || len(holds) == 0 {
+		return nil
+	}
+	out := []string{"GPU holds (a local engine kept stopped for a program; `mesh local-hold --engine <e> --check`):"}
+	for _, h := range holds {
+		out = append(out, "  "+d.holdAbout(h))
+	}
+	return out
+}

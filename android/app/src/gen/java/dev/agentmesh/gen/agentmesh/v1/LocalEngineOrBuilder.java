@@ -130,4 +130,57 @@ public interface LocalEngineOrBuilder extends
    * @return The canStart.
    */
   boolean getCanStart();
+
+  /**
+   * <pre>
+   * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+   * both. A program tells "unused" from "an agent holds it between requests" by these.
+   * </pre>
+   *
+   * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+   * @return The turnsInFlight.
+   */
+  int getTurnsInFlight();
+
+  /**
+   * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+   * @return The idleAgents.
+   */
+  int getIdleAgents();
+
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) running on it now.
+   * </pre>
+   *
+   * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+   * @return The callsInFlight.
+   */
+  int getCallsInFlight();
+
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalHold> 
+      getHoldsList();
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.LocalHold getHolds(int index);
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  int getHoldsCount();
 }

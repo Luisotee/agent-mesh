@@ -2380,6 +2380,57 @@ service MeshService {
     };
   }
 
+  // One LLM call with no agent: the prompt goes to the model the daemon picks for the job and tier (the same
+  // ranking, mode, pace, holds, reserves and acceptance filters as a worker's pick), over a local engine's HTTP API or
+  // a CLI's headless one-shot mode, and the answer comes back as text, or as JSON checked against a schema
+  // (`mesh llm`; daemon README, "One-shot calls").
+  rpc Complete(CompleteRequest) returns (CompleteResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "llm"
+      summary: "Make one LLM call, routed like a worker's pick (job, tier, pace), with no agent: text or schema-checked JSON back"
+    };
+  }
+
+  // Hold a local engine's GPU for a program: once no turn or call is in flight on it, the daemon stops the engine
+  // and keeps it stopped until the hold ends. A hold is bound to a process on this host (the `mesh local-hold -- <cmd>`
+  // command it runs, or `pid`) and ends within one probe of it exiting, when its agent stops, or at its TTL; the
+  // agents and runs that waited for the engine are told when it is free. `check` only reads the engine's state.
+  rpc HoldLocalEngine(HoldLocalEngineRequest) returns (HoldLocalEngineResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "local-hold-rpc"
+      summary: "Hold a local engine's GPU (stop it and keep it stopped) for a process, or read who uses it (`mesh local-hold` wraps this)"
+    };
+  }
+
+  // End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
+  rpc ReleaseLocalEngine(ReleaseLocalEngineRequest) returns (ReleaseLocalEngineResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "local-release"
+      summary: "End a hold on a local engine's GPU; the agents and runs waiting for it are told it is free"
+    };
+  }
+
   // What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
   // the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
   // pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -2776,6 +2827,42 @@ message LocalEngine {
   bool can_stop = 8;
   // Whether it has a `start` command (the daemon starts it on demand).
   bool can_start = 9;
+  // Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+  // both. A program tells "unused" from "an agent holds it between requests" by these.
+  int32 turns_in_flight = 10;
+  int32 idle_agents = 11;
+  // One-shot calls (`mesh llm`) running on it now.
+  int32 calls_in_flight = 12;
+  // The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+  repeated LocalHold holds = 13;
+}
+
+// LocalHold is a hold on a local engine's GPU (`mesh local-hold`).
+message LocalHold {
+  string id = 1;
+  string engine = 2;
+  // Why it is held, in the holder's words.
+  string why = 3;
+  // Who holds it: an agent's name and run, or "device" (the user or a program of theirs).
+  string holder = 4;
+  string holder_agent_id = 5;
+  string run_id = 6;
+  // The process the hold is bound to, on the daemon's host, and its command line when known.
+  int32 pid = 7;
+  string command = 8;
+  google.protobuf.Timestamp since = 9;
+  // The TTL backstop: it ends then even if its process lives on.
+  google.protobuf.Timestamp until = 10;
+  reserved 11;
+  reserved "pending";
+  // The GPU's use as last read (whole GPU, percent; -1 when it can't be read) and since when it has been quiet.
+  int32 gpu_percent = 12;
+  google.protobuf.Timestamp quiet_since = 13;
+  // Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+  google.protobuf.Timestamp ended_at = 14;
+  string end_reason = 15;
+  // The line every refusal and `mesh brief` shows for it.
+  string about = 16;
 }
 
 message UpdateDaemonRequest {
@@ -4506,6 +4593,23 @@ message GetUsageResponse {
   // The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
   // login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
   repeated CliUsageWindow cli_windows = 20;
+  // One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+  repeated OneShotUsage one_shot = 21;
+}
+
+// OneShotUsage is what one-shot calls spent on one CLI and model.
+message OneShotUsage {
+  string kind = 1;
+  string model = 2;
+  int32 calls_day = 3;
+  int64 input_tokens_day = 4;
+  int64 output_tokens_day = 5;
+  int32 calls_week = 6;
+  int64 input_tokens_week = 7;
+  int64 output_tokens_week = 8;
+  // API-equivalent dollars where the backend reports a cost (Claude does), over the week.
+  double cost_usd_week = 9;
+  int32 failed_week = 10;
 }
 
 // CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
@@ -5184,4 +5288,106 @@ message CliModels {
 
 message ListModelChoicesResponse {
   repeated CliModels clis = 1;
+}
+
+message CompleteRequest {
+  RequestMeta meta = 1;
+  // The prompt (the user turn). @file reads it from a file, @- from stdin.
+  string prompt = 2;
+  // A system prompt; empty for none.
+  string system = 3;
+  // A JSON Schema (as JSON text) the answer must match: the answer is then a JSON value, checked, and returned in
+  // `json`. A `$ref` to a file or URL is refused.
+  string schema = 4;
+  // The catalog job the model is ranked for (lookup, understand, research, plan, build, build_ui, review, judge_classify,
+  // judge_rubric, …; `mesh route --job`). Default: lookup.
+  string job = 5;
+  // light, mid, strong or top (top: strong plus the routes only a caller naming them may use). Required unless a
+  // model is named, as for a spawn.
+  string tier = 6;
+  // Narrow the pick to one CLI (claude, codex, agy, opencode, cursor; `local` for the local engines only).
+  string kind = 7;
+  // A named model (as `mesh ask --model` takes it, or `local/<id>`): used if the rules allow it, else refused with the reason.
+  string model = 8;
+  string effort = 9;
+  // The repository whose rules apply (mode, pace, `repos.no_free_models`); an agent's own run comes first.
+  string repo = 10 [
+    (path) = true,
+    (repo_name) = true
+  ];
+  // The pace for this call only: patient, frugal, normal or urgent.
+  string pace = 11;
+  // At most this many output tokens; 0 is the model's own limit.
+  int32 max_output_tokens = 12;
+  // The whole call, waits and retries included, in seconds; 0 is 600.
+  int32 timeout_seconds = 13;
+  // How many models are tried before the call fails; 0 is 3.
+  int32 attempts = 14;
+  // The caller's name in the usage record (e.g. "video-editor:translate").
+  string label = 15;
+}
+
+message CompleteResponse {
+  // The answer as the model wrote it.
+  string text = 1;
+  // With a schema: the checked JSON value (compact).
+  string json = 2;
+  // What answered: the CLI kind (`local` for an engine reached over HTTP), the model and the effort.
+  string kind = 3;
+  string model = 4;
+  string effort = 5;
+  // How it was reached: "http" (a local engine) or "cli" (a CLI's headless mode).
+  string backend = 6;
+  // Models tried, this one included.
+  int32 attempts = 7;
+  // Each model passed over or failed before this one, with why.
+  repeated string passed = 8;
+  // What the backend reported spending; 0 when it reports nothing.
+  int64 input_tokens = 9;
+  int64 output_tokens = 10;
+  double cost_usd = 11;
+  int64 duration_ms = 12;
+}
+
+message HoldLocalEngineRequest {
+  RequestMeta meta = 1;
+  // The engine's name in `local.engines`.
+  string engine = 2;
+  // Why it is held: shown to everyone the hold keeps waiting.
+  string why = 3;
+  // The process the hold is bound to, on the daemon's host (the hold ends when it exits), and its start time as
+  // `mesh local-hold` reads it; one is required unless `check`.
+  int32 pid = 4;
+  uint64 pid_start = 5;
+  string command = 6;
+  // The TTL backstop in seconds: 0 is 12 hours, at most 24 hours.
+  int32 ttl_seconds = 7;
+  // How long to wait for turns and calls in flight before answering, in seconds (the hold stays pending until then).
+  int32 wait_seconds = 8;
+  // Only read the engine's state; nothing is held. With `tell_me`, the caller is told once the engine is free.
+  bool check = 9;
+  bool tell_me = 10;
+  // Renew this hold of the caller's (its TTL starts again) instead of taking a new one.
+  string renew = 11;
+}
+
+message HoldLocalEngineResponse {
+  LocalEngine engine = 1;
+  // The hold taken or renewed (absent for `check`).
+  LocalHold hold = 2;
+  // Granted: the engine is stopped (or has no stop command: see `note`) and stays so until the hold ends.
+  bool granted = 3;
+  // What the caller should know: what is in the way while pending, or "still running: stop it yourself".
+  string note = 4;
+}
+
+message ReleaseLocalEngineRequest {
+  RequestMeta meta = 1;
+  string hold = 2;
+}
+
+message ReleaseLocalEngineResponse {
+  LocalHold hold = 1;
+  // Agents and runs told the engine is free.
+  int32 told = 2;
 }

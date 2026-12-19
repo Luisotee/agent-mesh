@@ -121,42 +121,12 @@ func (d *Daemon) generateTitle(ctx context.Context, text string) (string, error)
 // headlessTurn runs one `claude -p` turn with no tools, no settings and no saved session, on model (onGo: an
 // OpenCode Go model through the canary's isolated config), and returns its answer. The text goes after `--`.
 func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, system, text string, timeout time.Duration) (string, error) {
-	r := d.store.Read(ctx)
-	bin := d.rt.cfg.Binaries[claude.Kind]
-	if bin == "" {
-		bin = "claude"
-	}
-	work := filepath.Join(d.cfg.StateDir, "titles")
-	if err := os.MkdirAll(work, 0o700); err != nil {
+	env, flag, work, err := d.claudeHeadlessEnv(ctx, model, onGo)
+	if err != nil {
 		return "", err
 	}
-	env := d.cliBaseEnv()
-	// A headless turn is not a session of the mesh: no agent identity, so no hook or reminder of ours fires in it.
-	for k := range env {
-		if strings.HasPrefix(k, "AGENT_MESH_") {
-			delete(env, k)
-		}
-	}
-	flag := model
-	if onGo {
-		// The isolated config of the canary: no login of the user's, no hooks; the Go key is in the environment.
-		dir := filepath.Join(d.cfg.StateDir, "canary", "claude")
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", err
-		}
-		_ = os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(`{"hasCompletedOnboarding":true}`), 0o600)
-		// As for an agent on a Go model: none of the user's other provider credentials, and no ssh agent (no tools run
-		// here, so this is belt and braces). Before claudeGoEnv, which then sets the Go key and base URL.
-		withholdProviderEnv(env, claude.Kind, model, d.rt.cfg.Env)
-		delete(env, "SSH_AUTH_SOCK")
-		if _, err := d.claudeGoEnv(ctx, r, model, env); err != nil {
-			return "", err
-		}
-		env["CLAUDE_CONFIG_DIR"] = dir
-		flag = bareGoModel(model)
-	}
 	// The text goes after `--`: a task that starts with a dash is a prompt, not an option (checked on the real CLI).
-	argv := []string{bin, "-p", "--model", flag, "--system-prompt", system, "--tools", "", "--setting-sources", "",
+	argv := []string{d.claudeBin(), "-p", "--model", flag, "--system-prompt", system, "--tools", "", "--setting-sources", "",
 		"--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--", text}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -168,17 +138,84 @@ func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, syst
 	if err != nil {
 		return "", fmt.Errorf("the run failed: %s", lastChars(strings.TrimSpace(out+" "+err.Error()), 1000))
 	}
-	var res struct {
-		Result  string `json:"result"`
-		IsError bool   `json:"is_error"`
-	}
-	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		return "", fmt.Errorf("unreadable output: %s", lastChars(strings.TrimSpace(out), 1000))
-	}
-	if res.IsError {
-		return "", fmt.Errorf("the run reported an error: %s", lastChars(res.Result, 1000))
+	res, err := parseClaudeHeadless(out)
+	if err != nil {
+		return "", err
 	}
 	return res.Result, nil
+}
+
+// claudeBin is the Claude Code binary the daemon runs.
+func (d *Daemon) claudeBin() string {
+	if bin := d.rt.cfg.Binaries[claude.Kind]; bin != "" {
+		return bin
+	}
+	return "claude"
+}
+
+// claudeHeadlessEnv is the environment, the `--model` value and the folder of a headless `claude -p` turn: no mesh
+// identity (no hook or reminder of ours fires in it), and for an OpenCode Go model (onGo) the canary's isolated config
+// with the Go key and base URL and none of the user's other provider credentials.
+func (d *Daemon) claudeHeadlessEnv(ctx context.Context, model string, onGo bool) (env map[string]string, flag, work string, err error) {
+	r := d.store.Read(ctx)
+	work = filepath.Join(d.cfg.StateDir, "titles")
+	if err := os.MkdirAll(work, 0o700); err != nil {
+		return nil, "", "", err
+	}
+	env = d.cliBaseEnv()
+	// A headless turn is not a session of the mesh: no agent identity, so no hook or reminder of ours fires in it.
+	for k := range env {
+		if strings.HasPrefix(k, "AGENT_MESH_") {
+			delete(env, k)
+		}
+	}
+	flag = model
+	if onGo {
+		// The isolated config of the canary: no login of the user's, no hooks; the Go key is in the environment.
+		dir := filepath.Join(d.cfg.StateDir, "canary", "claude")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, "", "", err
+		}
+		_ = os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(`{"hasCompletedOnboarding":true}`), 0o600)
+		// As for an agent on a Go model: none of the user's other provider credentials, and no ssh agent (no tools run
+		// here, so this is belt and braces). Before claudeGoEnv, which then sets the Go key and base URL.
+		withholdProviderEnv(env, claude.Kind, model, d.rt.cfg.Env)
+		delete(env, "SSH_AUTH_SOCK")
+		if _, err := d.claudeGoEnv(ctx, r, model, env); err != nil {
+			return nil, "", "", err
+		}
+		env["CLAUDE_CONFIG_DIR"] = dir
+		flag = bareGoModel(model)
+	}
+	return env, flag, work, nil
+}
+
+// claudeHeadlessResult is what `claude -p --output-format json` prints: the answer, the structured output a
+// `--json-schema` turn adds, and what the turn spent.
+type claudeHeadlessResult struct {
+	Result           string          `json:"result"`
+	IsError          bool            `json:"is_error"`
+	StructuredOutput json.RawMessage `json:"structured_output"`
+	TotalCostUSD     float64         `json:"total_cost_usd"`
+	Usage            struct {
+		InputTokens              int64 `json:"input_tokens"`
+		OutputTokens             int64 `json:"output_tokens"`
+		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
+		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+	} `json:"usage"`
+}
+
+// parseClaudeHeadless reads a `claude -p --output-format json` answer; an error when it is unreadable or the turn
+// reported one.
+func parseClaudeHeadless(out string) (claudeHeadlessResult, error) {
+	var res claudeHeadlessResult
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		return res, fmt.Errorf("unreadable output: %s", lastChars(strings.TrimSpace(out), 1000))
+	}
+	if res.IsError {
+		return res, fmt.Errorf("the run reported an error: %s", lastChars(res.Result, 1000))
+	}
+	return res, nil
 }
 
 // cleanTitle is the first line of a model's answer, without quotes, markdown marks or a closing period, cut to a

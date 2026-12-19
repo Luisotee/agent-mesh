@@ -23,6 +23,7 @@ public  final class LocalEngine extends
     url_ = "";
     reason_ = "";
     models_ = emptyProtobufList();
+    holds_ = emptyProtobufList();
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -500,6 +501,249 @@ public  final class LocalEngine extends
   private void clearCanStart() {
 
     canStart_ = false;
+  }
+
+  public static final int TURNS_IN_FLIGHT_FIELD_NUMBER = 10;
+  private int turnsInFlight_;
+  /**
+   * <pre>
+   * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+   * both. A program tells "unused" from "an agent holds it between requests" by these.
+   * </pre>
+   *
+   * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+   * @return The turnsInFlight.
+   */
+  @java.lang.Override
+  public int getTurnsInFlight() {
+    return turnsInFlight_;
+  }
+  /**
+   * <pre>
+   * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+   * both. A program tells "unused" from "an agent holds it between requests" by these.
+   * </pre>
+   *
+   * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+   * @param value The turnsInFlight to set.
+   */
+  private void setTurnsInFlight(int value) {
+    
+    turnsInFlight_ = value;
+  }
+  /**
+   * <pre>
+   * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+   * both. A program tells "unused" from "an agent holds it between requests" by these.
+   * </pre>
+   *
+   * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+   */
+  private void clearTurnsInFlight() {
+
+    turnsInFlight_ = 0;
+  }
+
+  public static final int IDLE_AGENTS_FIELD_NUMBER = 11;
+  private int idleAgents_;
+  /**
+   * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+   * @return The idleAgents.
+   */
+  @java.lang.Override
+  public int getIdleAgents() {
+    return idleAgents_;
+  }
+  /**
+   * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+   * @param value The idleAgents to set.
+   */
+  private void setIdleAgents(int value) {
+    
+    idleAgents_ = value;
+  }
+  /**
+   * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+   */
+  private void clearIdleAgents() {
+
+    idleAgents_ = 0;
+  }
+
+  public static final int CALLS_IN_FLIGHT_FIELD_NUMBER = 12;
+  private int callsInFlight_;
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) running on it now.
+   * </pre>
+   *
+   * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+   * @return The callsInFlight.
+   */
+  @java.lang.Override
+  public int getCallsInFlight() {
+    return callsInFlight_;
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) running on it now.
+   * </pre>
+   *
+   * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+   * @param value The callsInFlight to set.
+   */
+  private void setCallsInFlight(int value) {
+    
+    callsInFlight_ = value;
+  }
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) running on it now.
+   * </pre>
+   *
+   * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+   */
+  private void clearCallsInFlight() {
+
+    callsInFlight_ = 0;
+  }
+
+  public static final int HOLDS_FIELD_NUMBER = 13;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.LocalHold> holds_;
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalHold> getHoldsList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.LocalHoldOrBuilder> 
+      getHoldsOrBuilderList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public int getHoldsCount() {
+    return holds_.size();
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LocalHold getHolds(int index) {
+    return holds_.get(index);
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.LocalHoldOrBuilder getHoldsOrBuilder(
+      int index) {
+    return holds_.get(index);
+  }
+  private void ensureHoldsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.LocalHold> tmp = holds_;
+    if (!tmp.isModifiable()) {
+      holds_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void setHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void addHolds(dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(value);
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void addHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void addAllHolds(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.LocalHold> values) {
+    ensureHoldsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, holds_);
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void clearHolds() {
+    holds_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+   */
+  private void removeHolds(int index) {
+    ensureHoldsIsMutable();
+    holds_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.LocalEngine parseFrom(
@@ -1107,6 +1351,267 @@ public  final class LocalEngine extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+     * both. A program tells "unused" from "an agent holds it between requests" by these.
+     * </pre>
+     *
+     * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+     * @return The turnsInFlight.
+     */
+    @java.lang.Override
+    public int getTurnsInFlight() {
+      return instance.getTurnsInFlight();
+    }
+    /**
+     * <pre>
+     * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+     * both. A program tells "unused" from "an agent holds it between requests" by these.
+     * </pre>
+     *
+     * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+     * @param value The turnsInFlight to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTurnsInFlight(int value) {
+      copyOnWrite();
+      instance.setTurnsInFlight(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts
+     * both. A program tells "unused" from "an agent holds it between requests" by these.
+     * </pre>
+     *
+     * <code>int32 turns_in_flight = 10 [json_name = "turnsInFlight"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTurnsInFlight() {
+      copyOnWrite();
+      instance.clearTurnsInFlight();
+      return this;
+    }
+
+    /**
+     * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+     * @return The idleAgents.
+     */
+    @java.lang.Override
+    public int getIdleAgents() {
+      return instance.getIdleAgents();
+    }
+    /**
+     * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+     * @param value The idleAgents to set.
+     * @return This builder for chaining.
+     */
+    public Builder setIdleAgents(int value) {
+      copyOnWrite();
+      instance.setIdleAgents(value);
+      return this;
+    }
+    /**
+     * <code>int32 idle_agents = 11 [json_name = "idleAgents"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearIdleAgents() {
+      copyOnWrite();
+      instance.clearIdleAgents();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) running on it now.
+     * </pre>
+     *
+     * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+     * @return The callsInFlight.
+     */
+    @java.lang.Override
+    public int getCallsInFlight() {
+      return instance.getCallsInFlight();
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) running on it now.
+     * </pre>
+     *
+     * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+     * @param value The callsInFlight to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCallsInFlight(int value) {
+      copyOnWrite();
+      instance.setCallsInFlight(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One-shot calls (`mesh llm`) running on it now.
+     * </pre>
+     *
+     * <code>int32 calls_in_flight = 12 [json_name = "callsInFlight"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCallsInFlight() {
+      copyOnWrite();
+      instance.clearCallsInFlight();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.LocalHold> getHoldsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getHoldsList());
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public int getHoldsCount() {
+      return instance.getHoldsCount();
+    }/**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LocalHold getHolds(int index) {
+      return instance.getHolds(index);
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+      copyOnWrite();
+      instance.setHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+      copyOnWrite();
+      instance.addHolds(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalHold value) {
+      copyOnWrite();
+      instance.addHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        dev.agentmesh.gen.agentmesh.v1.LocalHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.LocalHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder addAllHolds(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.LocalHold> values) {
+      copyOnWrite();
+      instance.addAllHolds(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder clearHolds() {
+      copyOnWrite();
+      instance.clearHolds();
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
+     */
+    public Builder removeHolds(int index) {
+      copyOnWrite();
+      instance.removeHolds(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalEngine)
   }
   @java.lang.Override
@@ -1133,10 +1638,16 @@ public  final class LocalEngine extends
             "slots_",
             "canStop_",
             "canStart_",
+            "turnsInFlight_",
+            "idleAgents_",
+            "callsInFlight_",
+            "holds_",
+            dev.agentmesh.gen.agentmesh.v1.LocalHold.class,
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\f" +
-              "\u0004\u0208\u0005\u001b\u0006\u0004\u0007\u0004\b\u0007\t\u0007";
+              "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\f" +
+              "\u0004\u0208\u0005\u001b\u0006\u0004\u0007\u0004\b\u0007\t\u0007\n\u0004\u000b\u0004" +
+              "\f\u0004\r\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

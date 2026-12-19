@@ -401,4 +401,30 @@ public interface GetUsageResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
    */
   int getCliWindowsCount();
+
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.OneShotUsage> 
+      getOneShotList();
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.OneShotUsage getOneShot(int index);
+  /**
+   * <pre>
+   * One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
+   */
+  int getOneShotCount();
 }

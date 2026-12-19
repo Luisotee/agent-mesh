@@ -110,6 +110,7 @@ type localRuntime struct {
 	mu         sync.Mutex
 	engines    map[string]*localEngineRT
 	off        map[string]bool
+	held       map[string]string // engine → its GPU hold's line (localhold.go); held engines are in off too
 	found      []localFound
 	lastDetect time.Time
 	synced     bool
@@ -138,12 +139,15 @@ type localView struct {
 	failed   time.Time
 	// loading: the engine is answering but its model is still loading (a short wait, not down).
 	loading bool
+	// held: the line of a GPU hold that keeps it off, or of one waiting for its turns to end (localhold.go).
+	held  string
+	drain bool // a hold waits for its turns: no new pick, call or wake
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
 // within localWakeBackoff). An engine never probed yet counts as up, so a restart skips nothing before its first probe.
 func (v localView) canWake(now time.Time) bool {
-	if v.off {
+	if v.off || v.drain {
 		return false
 	}
 	if v.up || v.waking || !v.probed {
@@ -186,9 +190,14 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 			off[n] = true
 		}
 	}
+	held := d.heldEngines(r) // a GPU hold turns its engine off as `local.off` does, without touching the setting
+	for n := range held {
+		off[n] = true
+	}
 	lr := &d.rt.local
 	lr.mu.Lock()
 	defer lr.mu.Unlock()
+	lr.held = held
 	if lr.engines == nil {
 		lr.engines = map[string]*localEngineRT{}
 	}
@@ -266,9 +275,15 @@ func (d *Daemon) localViews() []localView {
 		}
 		loading := !e.up && e.why == localLoadingWhy && !e.loadingSince.IsZero() && now.Sub(e.loadingSince) < localWakeTimeout
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
-			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading})
+			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading,
+			held: lr.held[name]})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	for i := range out {
+		if line := d.localHoldDraining(out[i].name); line != "" && out[i].held == "" {
+			out[i].held, out[i].drain = line, true
+		}
+	}
 	return out
 }
 
@@ -435,6 +450,16 @@ func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
 // localBusyAs is localBusy; for a patient asker an idle agent of a run that is not on the patient pace does not count
 // (its slot is free for the patient run, and `slotPass` moves that agent off when the engine is over its slots).
 func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient bool) int {
+	return d.localAgentsBusyAs(r, v, except, patient) + d.localCalls(v.name)
+}
+
+// localAgentsBusy counts the agents alone on an engine (localBusy without its one-shot calls).
+func (d *Daemon) localAgentsBusy(r store.Reader, v localView) int {
+	return d.localAgentsBusyAs(r, v, "", false)
+}
+
+// localAgentsBusyAs is localBusyAs without the one-shot calls running on the engine.
+func (d *Daemon) localAgentsBusyAs(r store.Reader, v localView, except string, patient bool) int {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return 0
@@ -550,6 +575,7 @@ func (d *Daemon) localProbeLoop(ctx context.Context) {
 }
 
 func (d *Daemon) localProbePass(ctx context.Context) {
+	d.localHoldPass(ctx, d.store.Read(ctx)) // a hold whose holder exited ends before the sync, so the engine comes back now
 	r := d.store.Read(ctx)
 	turnedOff, turnedOn, gone := d.syncLocal(r)
 	d.pruneLocalBound(r)
@@ -557,7 +583,11 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 		d.clearLocalHolds(ctx, m)
 	}
 	for _, name := range turnedOff {
-		d.stopEngine(name, "turned off (`local.off`)", 0)
+		why := "turned off (`local.off`)"
+		if v, ok := d.engineView(name); ok && v.held != "" {
+			why = "held: " + v.held
+		}
+		d.stopEngine(name, why, 0)
 	}
 	for _, name := range turnedOn {
 		d.deliverLocal(ctx, name) // the doorbells that waited while it was off: their delivery wakes it
@@ -584,6 +614,9 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 					inTurn = true
 				}
 			}
+		}
+		if d.localCalls(v.name) > 0 {
+			inTurn = true // a one-shot call in flight keeps it awake as a turn does
 		}
 		now := d.now()
 		if why != "" {
@@ -1374,13 +1407,22 @@ func (d *Daemon) localEnginesInfo(ctx context.Context) []*v1.LocalEngine {
 	if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {
 		return nil // an agent is never told a server address
 	}
+	return d.localEnginesInfoAll(ctx)
+}
+
+// localEnginesInfoAll is localEnginesInfo for any caller (the hold calls strip the address for an agent).
+func (d *Daemon) localEnginesInfoAll(ctx context.Context) []*v1.LocalEngine {
 	r := d.store.Read(ctx)
 	now := d.now()
 	var out []*v1.LocalEngine
 	for _, v := range d.localViews() {
 		le := &v1.LocalEngine{Name: v.name, Url: v.spec.URL, Slots: int32(engineSlots(v)), Busy: int32(d.localBusy(r, v, "")), //nolint:gosec // G115: slots and agents are small counts
 			CanStop: len(v.spec.Stop) > 0, CanStart: len(v.spec.Start) > 0}
+		d.localHoldInfo(r, v, le)
 		switch {
+		case v.off && v.held != "":
+			le.State = v1.LocalEngineState_LOCAL_ENGINE_STATE_STOPPED
+			le.Reason = v.held
 		case v.off:
 			le.State = v1.LocalEngineState_LOCAL_ENGINE_STATE_STOPPED
 			le.Reason = "turned off on this host"
@@ -1524,6 +1566,8 @@ func (d *Daemon) localReason(model string, busy func(localView) string) string {
 	var reasons []string
 	for _, v := range engines {
 		switch {
+		case v.held != "":
+			reasons = append(reasons, "engine "+v.name+": "+v.held)
 		case v.off:
 			reasons = append(reasons, "engine "+v.name+" is turned off on this host (`local.off`)")
 		case !v.canWake(now):

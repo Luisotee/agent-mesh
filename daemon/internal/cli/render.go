@@ -31,6 +31,8 @@ var renderers = map[string]struct {
 	"set":              {func() proto.Message { return &v1.SetSettingResponse{} }, renderSetSetting},
 	"profiles":         {func() proto.Message { return &v1.ListProfilesResponse{} }, renderProfiles},
 	"usage":            {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
+	"llm":              {func() proto.Message { return &v1.CompleteResponse{} }, renderLLM},
+	"local-release":    {func() proto.Message { return &v1.ReleaseLocalEngineResponse{} }, renderLocalRelease},
 	"disk":             {func() proto.Message { return &v1.DiskResponse{} }, renderDisk},
 	"housekeeping":     {func() proto.Message { return &v1.RunHousekeepingResponse{} }, renderHousekeeping},
 	"cost":             {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
@@ -327,6 +329,21 @@ func renderUsage(m proto.Message, w io.Writer) {
 			parts = append(parts, line)
 		}
 		fmt.Fprintln(w, "Free models: "+strings.Join(parts, " · "))
+	}
+	if len(u.OneShot) > 0 {
+		var parts []string
+		for _, o := range u.OneShot {
+			line := fmt.Sprintf("%s/%s %d today, %d this week (%s in, %s out", o.Kind, o.Model, o.CallsDay, o.CallsWeek,
+				tokensText(o.InputTokensWeek), tokensText(o.OutputTokensWeek))
+			if o.CostUsdWeek > 0 {
+				line += fmt.Sprintf(", $%.2f API-equivalent", o.CostUsdWeek)
+			}
+			if o.FailedWeek > 0 {
+				line += fmt.Sprintf(", %d failed", o.FailedWeek)
+			}
+			parts = append(parts, line+")")
+		}
+		fmt.Fprintln(w, "One-shot calls: "+strings.Join(parts, " · "))
 	}
 	// Each added account's own meter, after the default's, with its own holds under it.
 	accountHolds := map[string]bool{}
@@ -1787,5 +1804,24 @@ func renderRatingsShare(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w, head)
 	if r.Text != "" {
 		fmt.Fprintln(w, "\n"+r.Text)
+	}
+}
+
+// renderLLM prints a one-shot call's answer alone (the checked JSON when a schema was given), for a pipe; `--format
+// json` has the rest (model, attempts, tokens).
+func renderLLM(m proto.Message, w io.Writer) {
+	r := m.(*v1.CompleteResponse)
+	if r.Json != "" {
+		fmt.Fprintln(w, r.Json)
+		return
+	}
+	fmt.Fprintln(w, r.Text)
+}
+
+// renderLocalRelease says which hold ended and how many waiters were told.
+func renderLocalRelease(m proto.Message, w io.Writer) {
+	r := m.(*v1.ReleaseLocalEngineResponse)
+	if h := r.Hold; h != nil {
+		fmt.Fprintf(w, "hold %s on %s ended (%s); %d waiting agent(s) told\n", h.Id, h.Engine, h.EndReason, r.Told)
 	}
 }

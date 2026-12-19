@@ -56,6 +56,7 @@ Each line links to its doc.
 - **Chains that stay current.** The maintainers' signed catalog and defaults reach hosts that never set their own within hours (Follow maintainers in the app to follow again); your own pin stays yours: [configuration](docs/configuration.md#make-it-yours).
 - **Economy, balanced or quality** per run, project or host: no mode shapes the lead (a lead runs at its `leads.chain` entry's effort in every mode; `mesh switch <root> --chain` puts a running lead on it) and a pool that runs out moves to the next usable entry: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Your own local models.** A model server on your machine (Basalt, llama-server, Ollama, LM Studio) is a free, private route on OpenCode, Claude Code and Codex, started when work needs it and stopped when idle: [local models](docs/configuration.md#make-it-yours).
+- **One-shot calls for your own programs.** `mesh llm` routes one prompt like a worker pick and returns text or schema-checked JSON, no agent started; `mesh local-hold -- <job>` frees a local model's GPU for the job: [configuration](docs/configuration.md#make-it-yours).
 - **Token optimisation.** Lean sessions (about 39k tokens per call saved), idle agents reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 

@@ -228,6 +228,8 @@ type runtime struct {
 	usage         usageState       // usage cache / rate_limits (usage.go)
 	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
 	local         localRuntime     // the host's own model servers and which do not answer (localengines.go)
+	llm           llmRuntime       // one-shot calls in flight (llm.go)
+	localHold     localHoldRT      // GPU holds draining, the GPU reading (localhold.go)
 	copilot       copilotRuntime   // Copilot polling (copilot.go)
 	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
 	ctxwork       contextRuntime   // headless compactions in flight (compact.go)

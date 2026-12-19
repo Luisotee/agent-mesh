@@ -562,6 +562,7 @@ func DefaultLeaves() []Leaf {
 		Validate: checkLeadChain})
 	ls = append(ls, planLeaves()...)
 	ls = append(ls, localLeaves()...)
+	ls = append(ls, llmLeaves()...)
 	ls = append(ls, roleLeaves()...)
 	reviewLevel := map[string]string{"trivial": "medium", "small": "medium", "large": "high"}
 	selfLevel := map[string]string{"trivial": "low", "small": "low", "large": "medium"}
