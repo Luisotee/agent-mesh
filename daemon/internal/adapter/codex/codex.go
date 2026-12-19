@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -35,7 +36,7 @@ var hookEvents = []struct {
 	name    string
 	matcher string
 }{
-	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"PermissionRequest", ".*"}, {"Stop", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
+	{"SessionStart", ""}, {"UserPromptSubmit", ""}, {"PreToolUse", ".*"}, {"PostToolUse", ".*"}, {"PermissionRequest", ".*"}, {"Stop", ""}, {"PostModelRequest", ""}, {"Notification", ""}, {"PreCompact", ""}, {"SessionEnd", ""},
 }
 
 // GuidanceTimeout bounds a guidance hook, as Claude's (the daemon gives the home host 8 s to answer).
@@ -247,6 +248,9 @@ type payload struct {
 	ToolName      string `json:"tool_name"`
 	Message       string `json:"message"`
 	Model         string `json:"model"`
+	// Status and Error are a PostModelRequest's: "completed", "failed" or "cancelled", and a failure's message.
+	Status string `json:"status"`
+	Error  string `json:"error"`
 }
 
 func (p payload) id() string {
@@ -306,6 +310,17 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: p.Model}}})
 	case "SessionEnd":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionEnded{SessionEnded: &adapterv1.SessionEnded{}}})
+	case "PostModelRequest":
+		// Only a usage limit is read (limits.go): every other failed request is a retry or an error Codex handles.
+		if p.Status == "failed" {
+			fired := time.Now()
+			if m.FiredAt != nil {
+				fired = m.FiredAt.AsTime()
+			}
+			if limit, ok := limitOf(p.Error, fired); ok {
+				emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: limit}})
+			}
+		}
 	}
 	return connect.NewResponse(out), nil
 }
