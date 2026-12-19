@@ -396,6 +396,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			rt := m.Routes[cli]
 			id := rt.ID
 			name := routePickName(cli, id)
+			if isLocalModel(id) {
+				name = id + " on " + cli // a local id names no CLI: say which route was skipped
+			}
 			if kindNarrow != "" && cli != kindNarrow {
 				continue
 			}
@@ -427,7 +430,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				// credit): no default or top-tier pick may land on it unless an account the pick would
 				// try has that credit configured (per-account cached grok readings). A caller who names
 				// the model does not come through candidates and is unaffected.
-				note(fmt.Sprintf("%s skipped: a pay-per-use model and no prepaid credit is configured for it", name))
+				note(fmt.Sprintf("%s skipped: %s", name, d.payPerUseWhy(r, cli, id)))
 				continue
 			}
 			// A model on this machine keeps the code on it; one a LAN engine serves is free on any CLI.
@@ -493,13 +496,21 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				continue
 			}
 			free := d.planFree(cli, id)
-			pf := poolFacts{state: routing.Normal, discount: 1}
+			poolFreeLabel, poolFree := "", false
 			if !local && !free {
 				// A free route skips the paid pool meter (as it skips reserveCheck): a Go-free model does not
-				// spend the Go allowance, so the Go meter never discounts it or puts it first.
+				// spend the Go allowance, so the Go meter never discounts it or puts it first. A route free on a
+				// metered fee-less plan (planPoolFree) still reads its pool, and still stops at its reserve.
+				poolFreeLabel, poolFree = d.planPoolFree(r, cli, key, id)
+			}
+			pf := poolFacts{state: routing.Normal, discount: 1}
+			if !local && !free {
 				pf = d.poolOf(ctx, r, cr, cli, id)
 			}
-			cost, costKnown, costNote := d.routeCost(r, cr, key, m, rt, cli, id, free, local, pf)
+			cost, costKnown, costNote := d.routeCost(r, cr, key, m, rt, cli, id, free || poolFree, local, pf)
+			if poolFree {
+				costNote = "free on " + poolFreeLabel
+			}
 			if pf.note != "" {
 				costNote += "; " + pf.note
 			}
@@ -513,7 +524,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family,
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: free, Local: local, Pool: pf.state,
+				Free: free || poolFree, Local: local, Pool: pf.state,
 				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth:    catalogBreadth(m),
@@ -755,4 +766,23 @@ func mergeFitCell(cur, pin settings.CatalogCell) settings.CatalogCell {
 		cur.Evidence = pin.Evidence
 	}
 	return cur
+}
+
+// payPerUseWhy is the skip reason for a pay-per-use route no account has prepaid credit for. A Grok Build account
+// whose reading says pay-as-you-go is off gets that as the reason (its plan named), the generic one otherwise.
+func (d *Daemon) payPerUseWhy(r store.Reader, kind, model string) string {
+	const generic = "a pay-per-use model and no prepaid credit is configured for it"
+	if kind != cursor.Kind {
+		return generic
+	}
+	for _, a := range d.accountTryOrder(r, kind, model, "") {
+		if rd := d.grokRateLimitsCached(a); rd != nil && rd.prepaidKnown && !rd.prepaidEnabled() {
+			plan := rd.plan
+			if plan == "" {
+				plan = "plan"
+			}
+			return "a pay-per-use model, and pay-as-you-go is off on Grok Build " + plan
+		}
+	}
+	return generic
 }

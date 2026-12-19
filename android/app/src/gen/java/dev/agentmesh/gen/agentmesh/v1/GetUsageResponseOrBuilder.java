@@ -372,4 +372,33 @@ public interface GetUsageResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.AccountUsage accounts = 19 [json_name = "accounts"];</code>
    */
   int getAccountsCount();
+
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> 
+      getCliWindowsList();
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.CliUsageWindow getCliWindows(int index);
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  int getCliWindowsCount();
 }

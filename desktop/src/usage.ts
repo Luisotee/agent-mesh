@@ -1,5 +1,5 @@
-import type { AgyUsageRow, ClaudeUsage, GetUsageResponse, GoUsageWindow, ModelHold } from './gen/agentmesh/v1/mesh_pb'
-import type { Vendor } from './vendor'
+import type { AgyUsageRow, ClaudeUsage, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold } from './gen/agentmesh/v1/mesh_pb'
+import { vendorOfKind, type Vendor } from './vendor'
 
 /** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
 
@@ -98,7 +98,20 @@ export interface AccountUsageView {
   claude: QuotaBar[]
   agy: AgyRow[]
   go: GoWindow[]
+  cliWindows: CliWindowView[]
   holds: HoldRow[]
+}
+
+/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly pool). */
+export interface CliWindowView {
+  cli: string
+  plan: string
+  account: string
+  label: string
+  used: number
+  resetsAt?: Date
+  weekly: boolean
+  reserve: number
 }
 
 export interface UsageView {
@@ -118,6 +131,8 @@ export interface UsageView {
   warnings: string[]
   /** The windows and rows past the reviews-only line but under the reserve, named. */
   reviewsOnlyWarnings: string[]
+  /** Codex's and Grok Build's windows of the default login; empty when the host has no reading. */
+  cliWindows: CliWindowView[]
   /** OpenCode Go's meter windows; empty when the host has no reading. */
   go: GoWindow[]
   goSource: string
@@ -215,6 +230,7 @@ export function usageView(u: GetUsageResponse): UsageView {
     tiers,
     warnings,
     reviewsOnlyWarnings,
+    cliWindows: cliWindowViews(u.cliWindows ?? []),
     go,
     goSource: u.goSource ?? '',
     goFetchedAt: date(u.goFetchedAt),
@@ -231,9 +247,14 @@ export function usageView(u: GetUsageResponse): UsageView {
       claude: claudeBars(a.claude, split, reserve, reserveWeekly),
       agy: agyRows(u, a.agyRows),
       go: goWindows(a.go ?? []),
+      cliWindows: cliWindowViews(a.cliWindows ?? []),
       holds: holdRows(a.holds),
     })),
   }
+}
+
+function cliWindowViews(ws: readonly CliUsageWindow[]): CliWindowView[] {
+  return ws.map((w) => ({ cli: w.cli, plan: w.plan, account: w.account, label: w.label, used: w.used, resetsAt: date(w.resetsAt), weekly: w.weekly, reserve: w.reserve }))
 }
 
 /** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which needs no warning. */
@@ -326,12 +347,12 @@ const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
 export function quotaSections(u: GetUsageResponse): { reserve: number; sections: QuotaSection[] } {
   const v = usageView(u)
   const sections = sectionsOf(v)
-  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [] }, ` (${a.name})`, a.account))
+  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [], cliWindows: a.cliWindows }, ` (${a.name})`, a.account))
   return { reserve: v.reserve, sections }
 }
 
 /** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
-function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers'>, suffix = '', account = ''): QuotaSection[] {
+function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliWindows'>, suffix = '', account = ''): QuotaSection[] {
   const sections: QuotaSection[] = []
   const claude: QuotaLine[] = v.claude
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
@@ -350,6 +371,23 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers'>, suffi
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go })
+  // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
+  for (const cli of [...new Set(v.cliWindows.map((w) => w.cli))]) {
+    const name = cli === 'codex' ? 'Codex' : cli === 'cursor' ? 'Grok Build' : cli
+    const lines: QuotaLine[] = v.cliWindows.filter((w) => w.cli === cli).map((w) => ({
+      label: w.weekly ? 'week' : w.label,
+      title: `${name} ${w.label}`.trim(),
+      used: w.used,
+      atReserve: w.reserve < 100 && w.used >= w.reserve,
+      reserve: w.reserve,
+      reviewsOnly: false,
+      resetsAt: w.resetsAt,
+      elapsed: 0,
+      pace: '',
+      worth: w.plan ? `${w.plan} plan` : '',
+    }))
+    if (lines.length > 0) sections.push({ vendor: vendorOfKind(cli), name: `${name}${suffix}`, account, lines })
+  }
   return sections
 }
 

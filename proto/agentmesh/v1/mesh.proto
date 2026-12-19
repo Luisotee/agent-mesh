@@ -4503,6 +4503,26 @@ message GetUsageResponse {
   // The default account's usage fields above, then each other account's own reading: one entry per account that has
   // a reading, so a client can show a meter per account. Empty on a host with a single account per CLI.
   repeated AccountUsage accounts = 19;
+  // The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+  // login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+  repeated CliUsageWindow cli_windows = 20;
+}
+
+// CliUsageWindow is one window of a CLI's meter that has no field of its own (Codex's five-hour and weekly windows,
+// Grok Build's weekly pool).
+message CliUsageWindow {
+  // The CLI kind: "codex" or "cursor".
+  string cli = 1;
+  // The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
+  string plan = 2;
+  // "5h" or "week" (Codex), "week" (Grok Build's pool).
+  string label = 3;
+  double used = 4;
+  google.protobuf.Timestamp resets_at = 5;
+  bool weekly = 6;
+  // The window's reserve (quota_stop / quota_stop_weekly), and the account it belongs to ("" the default login).
+  double reserve = 7;
+  string account = 8;
 }
 
 // AccountUsage is one account's usage reading, for the CLIs that have a meter (Claude, agy, OpenCode Go).
@@ -4515,6 +4535,8 @@ message AccountUsage {
   repeated AgyUsageRow agy_rows = 5;
   repeated GoUsageWindow go = 6;
   repeated ModelHold holds = 7;
+  // Codex's and Grok Build's windows of this account (CliUsageWindow).
+  repeated CliUsageWindow cli_windows = 8;
 }
 
 message ListAccountsRequest {}

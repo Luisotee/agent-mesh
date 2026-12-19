@@ -1241,6 +1241,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	// (verified live; a host with no reading stays covered by hand-set holds).
 	if d.installed(codex.Kind) {
 		if cr := d.codexRateLimits(ctx, "", refresh); cr != nil {
+			out.CliWindows = append(out.CliWindows, d.codexWindowProtos(r, "", cr)...)
 			for _, w := range cr.windows {
 				if codexWindowStale(w.resets, d.now()) {
 					continue
@@ -1260,6 +1261,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 	if d.installed(cursor.Kind) {
 		if gr := d.grokRateLimits(ctx, "", refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
+			out.CliWindows = append(out.CliWindows, d.grokWindowProtos(r, "", gr)...)
 			line := fmt.Sprintf("grok build %s weekly pool: %.0f%% used", gr.plan, gr.used)
 			if !gr.resets.IsZero() {
 				line += ", resets " + gr.resets.UTC().Format(time.RFC3339)
@@ -1386,7 +1388,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 
 	// Each added account's own reading: the top-level fields above are the default login's.
-	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind, codex.Kind} {
+	for _, kind := range []string{claude.Kind, agy.Kind, opencode.Kind, codex.Kind, cursor.Kind} {
 		added, err := r.ListAccounts(kind)
 		if err != nil {
 			continue
@@ -1412,10 +1414,16 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 				if am, ok := d.goUsage(ctx, ac.ID, true, refresh); ok {
 					entry.Go = d.goWindowsProto(am, golim)
 				}
+			case cursor.Kind:
+				if gr := d.grokRateLimits(ctx, ac.ID, refresh); gr != nil && !codexWindowStale(gr.resets, d.now()) {
+					entry.CliWindows = d.grokWindowProtos(r, ac.ID, gr)
+					out.Notes = append(out.Notes, fmt.Sprintf("grok build account %s %s weekly pool: %.0f%% used", accountLabel(r, cursor.Kind, ac.ID), gr.plan, gr.used))
+				}
 			case codex.Kind:
 				// No Codex field on AccountUsage: its windows ride as notes (named, with the account), and its
 				// holds ride the block below, so an added Codex account is never silently unmeasured.
 				if cr := d.codexRateLimits(ctx, ac.ID, refresh); cr != nil {
+					entry.CliWindows = d.codexWindowProtos(r, ac.ID, cr)
 					named := false
 					for _, w := range cr.windows {
 						if codexWindowStale(w.resets, d.now()) {
@@ -2138,3 +2146,30 @@ func (d *Daemon) warmAgyListings(ctx context.Context, r store.Reader) {
 
 // agyListBackoff is how long a failed `agy models` probe of an account is not repeated by a pick's warm-up.
 const agyListBackoff = 5 * time.Minute
+
+// codexWindowProtos is a Codex reading's windows as CliUsageWindow (stale ones left out), with each window's reserve.
+func (d *Daemon) codexWindowProtos(r store.Reader, account string, cr *codexRateReading) []*v1.CliUsageWindow {
+	lim := d.reserveLimits(r, codex.Kind)
+	var out []*v1.CliUsageWindow
+	for _, w := range cr.windows {
+		if codexWindowStale(w.resets, d.now()) {
+			continue
+		}
+		out = append(out, cliWindowProto(codex.Kind, "", account, w.label, w.used, w.resets, w.weekly, lim.stopLine(w.weekly)))
+	}
+	return out
+}
+
+// grokWindowProtos is a Grok Build reading's weekly pool as CliUsageWindow, with its reserve.
+func (d *Daemon) grokWindowProtos(r store.Reader, account string, gr *grokRateReading) []*v1.CliUsageWindow {
+	lim := d.reserveLimits(r, cursor.Kind)
+	return []*v1.CliUsageWindow{cliWindowProto(cursor.Kind, gr.plan, account, "week", gr.used, gr.resets, true, lim.stopLine(true))}
+}
+
+func cliWindowProto(cli, plan, account, label string, used float64, resets time.Time, weekly bool, reserve float64) *v1.CliUsageWindow {
+	w := &v1.CliUsageWindow{Cli: cli, Plan: plan, Account: account, Label: label, Used: used, Weekly: weekly, Reserve: reserve}
+	if !resets.IsZero() {
+		w.ResetsAt = timestamppb.New(resets)
+	}
+	return w
+}
