@@ -1853,7 +1853,7 @@
           "rating": "strong"
         }
       },
-      "note": "Kept as Helium's fallback (the Antigravity Free account lists both); review rating is inference (no independent suite yet).",
+      "note": "Kept as Helium's fallback while agy lists it; review rating is inference (no independent suite yet).",
       "price": {
         "as_of": "2026-12-18",
         "cache_read": 0.075,

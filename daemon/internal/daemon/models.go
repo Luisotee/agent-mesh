@@ -78,6 +78,11 @@ func (d *Daemon) withEfforts(r store.Reader, s modelCheckState) modelCheckState 
 		now := map[string][]string{}
 		for kind, fams := range s.New {
 			known := d.catalogFamilies(r, kind)
+			if kind != opencode.Kind {
+				for tf := range d.tierFamilies(r, kind) {
+					known[tf] = true
+				}
+			}
 			ack := toSet(s.Acked[kind])
 			for _, f := range fams {
 				if !known[f] && !ack[f] {
