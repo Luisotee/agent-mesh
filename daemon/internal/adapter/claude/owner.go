@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // A Claude Code conversation belongs to the sign-in it ran under: its transcript records a `session-owner` line, the
@@ -38,7 +39,14 @@ func transcriptOwner(env map[string]string, session string) string {
 	if err != nil || len(found) == 0 {
 		return ""
 	}
-	f, err := os.Open(found[0])
+	// The same id under two project folders (a moved or respelled cwd): the newest transcript is the one resumed.
+	path, newest := found[0], time.Time{}
+	for _, p := range found {
+		if st, err := os.Stat(p); err == nil && st.ModTime().After(newest) {
+			path, newest = p, st.ModTime()
+		}
+	}
+	f, err := os.Open(path) //nolint:gosec // G304: a transcript under Claude Code's own config home
 	if err != nil {
 		return ""
 	}
@@ -63,15 +71,18 @@ func transcriptOwner(env map[string]string, session string) string {
 }
 
 // launchOwner is the owner a launch with this environment runs under, "" when it can't be told: no login recorded in
-// the config it reads, or an `ANTHROPIC_API_KEY` (Claude Code may still use the login, so the owner is unknown and the
-// resume is left alone). A gateway token (`ANTHROPIC_AUTH_TOKEN`, what the daemon's gateway launches set) outranks the
+// the config it reads, or an `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` or cloud provider (the owner is not the
+// config's login, or unknown, so the resume is left alone). A gateway token (`ANTHROPIC_AUTH_TOKEN`, what the daemon's gateway launches set) outranks the
 // login, as it did live.
 func launchOwner(env map[string]string) string {
 	if env["ANTHROPIC_AUTH_TOKEN"] != "" {
 		return "ANTHROPIC_AUTH_TOKEN"
 	}
-	if env["ANTHROPIC_API_KEY"] != "" {
-		return ""
+	// A key, an OAuth token or a cloud provider: the owner is not the config's login, and is unknown here.
+	for _, k := range []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"} {
+		if env[k] != "" {
+			return ""
+		}
 	}
 	file, err := configFile(env)
 	if err != nil || file == "" {
