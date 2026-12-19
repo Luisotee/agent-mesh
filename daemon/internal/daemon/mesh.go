@@ -884,7 +884,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		} else if to, err = d.resolveSendTarget(t.Reader, actor, req.Msg.To); err != nil {
-			unresolved = err
+			if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeFailedPrecondition {
+				unresolved = err // a recipient not found or ambiguous, not a store failure
+			}
 			return err
 		}
 		// A peer's agent asked by a caller other than its parent answers that caller from now on (startPeer): the

@@ -21,6 +21,9 @@ import (
 
 const limitRetiredPrefix = "retired at its usage limit until "
 
+// wakeReopenReason is the reason of the reopen wakeLimited requests: parkFailedMove tells a wake's failed move by it.
+const wakeReopenReason = "automatic: its usage limit"
+
 // limitRetiredDetail is the state detail of an agent retired at a limit that lasts until `until` (in the host's local
 // time, which the user reads; the offset keeps it parseable).
 func limitRetiredDetail(until time.Time) string {
@@ -346,7 +349,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		if w.account != "" {
 			account = w.account // applied by the reopen once its launch succeeds
 		}
-		if _, err := requestReopenOn(tx, a, w.model, w.effort, w.deny, w.why, "automatic: its usage limit", account); err != nil {
+		if _, err := requestReopenOn(tx, a, w.model, w.effort, w.deny, w.why, wakeReopenReason, account); err != nil {
 			return err
 		}
 		if w.why != "quota" { // a switch never compacts (the new model writes the whole context anyway), as limitPass's does not

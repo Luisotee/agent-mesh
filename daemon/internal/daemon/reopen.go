@@ -2633,6 +2633,11 @@ func (d *Daemon) parkFailedMove(tx *store.Tx, a *v1.Agent, r *v1.Reopen, reason 
 	if r.GetRequestedBy().GetId() != meshdActor.Id || (r.Why != "quota" && r.Why != "limit reset") || a.SessionId == "" {
 		return false, nil, nil
 	}
+	// One park per limit: a wake's own move (its reason is wakeLimited's) that fails too goes EXITED, as before, so a
+	// launch that keeps failing never loops park → wake → park until the reset.
+	if r.Reason == wakeReopenReason {
+		return false, nil, nil
+	}
 	if _, gone, _ := parentRetired(tx.Reader, a); gone {
 		return false, nil, nil
 	}

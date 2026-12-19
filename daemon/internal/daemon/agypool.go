@@ -45,12 +45,22 @@ func (d *Daemon) agyPoolFamilies(account, model string) []string {
 		own, _, _ := strings.Cut(ownID, "-")
 		return vendor == own
 	}
+	// Every row group that covers the model: a model in any of them shares a window with it.
 	rows, _ := d.cachedAgyUsageRows(account, d.now())
+	var groups []string
 	for _, row := range rows {
 		if agy.QuotaApplies(row.Group, ownID, names[ownID]) {
-			group := row.Group
-			inPool = func(id string) bool { return agy.QuotaApplies(group, id, names[id]) }
-			break
+			groups = append(groups, row.Group)
+		}
+	}
+	if len(groups) > 0 {
+		inPool = func(id string) bool {
+			for _, g := range groups {
+				if agy.QuotaApplies(g, id, names[id]) {
+					return true
+				}
+			}
+			return false
 		}
 	}
 	seen := map[string]bool{model: true}
