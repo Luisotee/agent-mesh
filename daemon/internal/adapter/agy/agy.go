@@ -462,8 +462,37 @@ func modelsCachePath(bin string, env map[string]string) string {
 	if base == "" {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(bin))
+	sum := sha256.Sum256([]byte(listingKey(bin, env)))
 	return filepath.Join(base, "agent-mesh", "agy-models-"+hex.EncodeToString(sum[:6])+".txt")
+}
+
+// listingKey is what a cached listing belongs to: the binary, by its path (a bare `agy` found on the env's PATH, so a
+// pick and a launch that spell it differently share one), and the added account it runs on. An account's home links
+// the user's `.cache`, so without the account every account read the listing the last one wrote: a pick took a
+// Free account for a model only the paid one lists, and its launch failed with `no agy model matches`.
+func listingKey(bin string, env map[string]string) string {
+	if !strings.ContainsRune(bin, filepath.Separator) {
+	search:
+		for _, dir := range filepath.SplitList(env["PATH"]) {
+			if dir == "" {
+				continue
+			}
+			for _, ext := range append([]string{""}, fsutil.ExecExtensions()...) { // Windows: `agy.exe`
+				p := filepath.Join(dir, bin+ext)
+				if st, err := os.Stat(p); err == nil && fsutil.IsExecutable(p, st) {
+					bin = p
+					break search
+				}
+			}
+		}
+	}
+	if real, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = real // a symlinked bin dir and the canonical path are one binary
+	}
+	if account := env["AGENT_MESH_ACCOUNT"]; account != "" {
+		return bin + "\x00" + account
+	}
+	return bin
 }
 
 // cachedModels returns the binary's cached `agy models` listing when it is parsable and within modelsCacheTTL.
