@@ -624,6 +624,9 @@ func (a *Adapter) modelsCachePath(bin string, env map[string]string) string {
 		return ""
 	}
 	key := bin
+	if account := env["AGENT_MESH_ACCOUNT"]; account != "" {
+		key += "\x00" + account // an added account's own login or Go key may list other models: its own listing
+	}
 	if a.knownLine(bin, env) == LineV2 {
 		key += "#v2s" // another listing (the server's catalog), kept apart from V1's; settled (the warm-up answers differ)
 	}
