@@ -189,6 +189,12 @@ func (d *Daemon) holdGrokToPoolReset(account, model string) {
 			until = most
 		}
 		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			// Only a hold still in force is extended: one a device cleared (`mesh clear-hold`) or that ran out while the
+			// reading was taken stays gone, never written back from this late reading.
+			row, ok, err := tx.Reader.ModelHoldRow(cursor.Kind, account, model)
+			if err != nil || !ok || !row.Until.After(tx.Now()) {
+				return err
+			}
 			return tx.PutModelLimit(cursor.Kind, account, model, until) // only ever extends the hold
 		}); err != nil && ctx.Err() == nil {
 			d.log.Warn("holding Grok Build to its pool's reset", "account", account, "err", err)
