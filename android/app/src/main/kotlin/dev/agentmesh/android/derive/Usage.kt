@@ -4,6 +4,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
+import dev.agentmesh.gen.agentmesh.v1.CliUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.GoUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.ModelHold
 import java.util.Locale
