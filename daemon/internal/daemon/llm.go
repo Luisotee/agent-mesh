@@ -18,6 +18,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -291,8 +292,43 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 		if ok, why := d.pickAllowed(r, c.kind, c.model); !ok {
 			return nil, invalid("%s %s: %s", c.kind, c.model, why)
 		}
+		// `repos.no_free_models` holds for a named model as for a spawn: a free OpenCode model, or a local one served
+		// from another machine, never gets the repo's text.
+		if freeOff := d.freeOffFor(r, c.kind, c.repo); freeOff != "" && c.kind == opencode.Kind {
+			if err := d.checkNotFree(c.repo, freeOff, c.model); err != nil {
+				return nil, err
+			}
+		}
+		if listed := d.freeModelsOff(r, c.repo); listed != "" && d.lanLocal(c.model) {
+			return nil, invalid("%s is served from another machine, and %s keeps its code on this host (`repos.no_free_models`)", c.model, listed)
+		}
 	}
 	return c, nil
+}
+
+// oneShotQuota says why a model can't take a call now on its CLI's default login ("" when it can): one-shot calls run
+// on each CLI's default login, so its holds and reserves are the ones checked, after modelsWithQuota's own filters.
+func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort string) string {
+	if len(d.modelsWithQuota(r, kind, effort, []string{model}, c.runID, c.pace)) == 0 {
+		return "held or at its limit"
+	}
+	if d.isLocal(kind, model) {
+		return ""
+	}
+	if until, _, err := d.modelHoldFor(r, kind, "", model, d.now()); err != nil || !until.IsZero() {
+		return "held on its default login (one-shot calls use each CLI's default login)"
+	}
+	if lim := d.reserveLimits(r, kind); kind == agy.Kind && !lim.off() && d.agyModelAtReserveCached("", model, effort, lim, false) != nil {
+		return "its default login is at its reserve"
+	}
+	if goLim := d.reserveLimits(r, opencode.Kind); goModel(kind, model) && !goLim.off() &&
+		d.goModelAtReserveCached(goHoldAccount(kind, ""), model, goLim, false) != nil {
+		return "OpenCode Go is at its reserve"
+	}
+	if err := d.reserveCheck(r, c.runID, kind, "", model, effort, "a one-shot call", false); err != nil {
+		return lineOf(err.Error())
+	}
+	return ""
 }
 
 // llmCandidates are the models a call may try now, in rank order, and why each other one was passed over; waitable
@@ -306,8 +342,8 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
 		}
-		if ons := d.modelsWithQuota(r, c.kind, eff, []string{c.model}, c.runID, c.pace); len(ons) == 0 {
-			return nil, []string{routePickName(c.kind, c.model) + ": held or at its limit"}, true
+		if why := d.oneShotQuota(r, c, c.kind, c.model, eff); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
 		}
 		return []llmCandidate{{kind: c.kind, model: c.model, effort: eff, label: routePickName(c.kind, c.model)}}, nil, false
 	}
@@ -364,15 +400,10 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		if e == "" {
 			e = cand.Effort
 		}
-		ons := d.modelsWithQuota(r, cand.CLI, e, []string{cand.ID}, c.runID, c.pace)
-		if len(ons) == 0 {
-			why = append(why, name+": held or at its limit")
-			waitable = true
-			continue
-		}
 		eff, _ := d.jobEffortCat(ctx, r, cand.CLI, cand.ID, c.effortJob, c.effort, e, cand.Effort, c.ln.mode)
-		if err := d.reserveCheck(r, c.runID, cand.CLI, ons[0].Account, cand.ID, eff, "a one-shot call", false); err != nil {
-			why = append(why, name+": "+lineOf(err.Error()))
+		if reason := d.oneShotQuota(r, c, cand.CLI, cand.ID, eff); reason != "" {
+			why = append(why, name+": "+reason)
+			waitable = true
 			continue
 		}
 		if pk := d.peakOf(r, cand.CLI, cand.ID); pk.ok() {
@@ -558,7 +589,12 @@ func (d *Daemon) noteLLMLimit(ctx context.Context, b oneShotBackend, err error) 
 	}
 	kind := b.kind
 	a := &v1.Agent{Kind: kind, Model: b.model}
-	rl := &adapterv1.RateLimited{Message: lastChars(err.Error(), 500), ResetIn: opencode.DefaultRateHold.String()}
+	// The text has no reset time: OpenCode's own short hold for an OpenCode model, else noteLimit's fallback for the
+	// CLI (`limits.hold`, or Grok Build's weekly pool reset).
+	rl := &adapterv1.RateLimited{Message: lastChars(err.Error(), 500)}
+	if kind == opencode.Kind && !goModel(kind, b.model) {
+		rl.ResetIn = opencode.DefaultRateHold.String()
+	}
 	if werr := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return d.noteLimit(tx, a, rl, tx.Now()) }); werr != nil && ctx.Err() == nil {
 		d.log.Warn("holding a model a one-shot call met a limit on", "kind", kind, "model", b.model, "err", werr)
 	}

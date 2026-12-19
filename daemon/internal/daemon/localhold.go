@@ -76,9 +76,9 @@ func (d *Daemon) holdAbout(h store.LocalHold) string {
 	}
 	lh := &d.rt.localHold
 	lh.mu.Lock()
-	gpu, quiet := lh.gpu, lh.quiet[h.ID]
+	gpu, gpuAt, quiet := lh.gpu, lh.gpuAt, lh.quiet[h.ID]
 	lh.mu.Unlock()
-	if gpu >= 0 && !lh.gpuAt.IsZero() {
+	if gpu >= 0 && !gpuAt.IsZero() {
 		s += fmt.Sprintf(", GPU %d%%", gpu)
 		if !quiet.IsZero() {
 			s += fmt.Sprintf(" for %d min", int(d.now().Sub(quiet).Minutes()))

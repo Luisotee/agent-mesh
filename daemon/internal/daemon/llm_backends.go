@@ -401,13 +401,17 @@ func (d *Daemon) grokOneShot(ctx context.Context, model string, q oneShotReq) (o
 	if err != nil {
 		return out, err
 	}
-	out.Text = grokAnswer(raw)
+	text, err := grokAnswer(raw)
+	if err != nil {
+		return out, err
+	}
+	out.Text = text
 	return out, nil
 }
 
 // grokAnswer is the answer of a `--output-format json` single turn: its `result` (or `text`) field when the output
 // is such an object, else the output itself.
-func grokAnswer(raw string) string {
+func grokAnswer(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	var v struct {
 		Result  *string `json:"result"`
@@ -415,14 +419,21 @@ func grokAnswer(raw string) string {
 		IsError bool    `json:"is_error"`
 	}
 	if json.Unmarshal([]byte(s), &v) == nil {
+		answer := ""
 		switch {
 		case v.Result != nil:
-			return *v.Result
+			answer = *v.Result
 		case v.Text != nil:
-			return *v.Text
+			answer = *v.Text
+		}
+		if v.IsError {
+			return "", fmt.Errorf("the run reported an error: %s", lastChars(firstNonEmpty(answer, s), 1000))
+		}
+		if v.Result != nil || v.Text != nil {
+			return answer, nil
 		}
 	}
-	return s
+	return s, nil
 }
 
 // codexOneShot is one `codex exec` turn: ephemeral, the user's config left out (its login still used), a read-only
