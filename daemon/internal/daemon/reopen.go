@@ -1083,9 +1083,6 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if extra := strings.TrimSpace(m.Body); extra != "" {
 			body += "\n\n" + extra
 		}
-		if reopen && (a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_STARTING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) {
-			body += "\n\nYour current turn still denies edits: end your turn now; you relaunch with edits allowed and your plan back."
-		}
 		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_ANSWER, body); err != nil {
 			return err
 		}
@@ -2476,8 +2473,16 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 		if err := undeliverAllUnread(tx, a.Id); err != nil {
 			return err
 		}
+		// An adapter that could not resume launches fresh: on the same id when the conversation is gone, on a new id
+		// when its CLI won't continue it under this launch's sign-in (Claude's owner check, #690).
+		old := a.SessionId
+		lost := plan != nil && plan.ResumeMissing && a.HadTurn && !r.Fresh
+		moved := lost && old != "" && plan.SessionId != "" && plan.SessionId != old
 		if plan != nil && plan.SessionId != "" {
 			a.SessionId = plan.SessionId
+		}
+		if moved {
+			a.HadTurn = false // a new conversation: its first turn is still to come
 		}
 		if err := tx.PutAgent(a); err != nil {
 			return err
@@ -2487,8 +2492,8 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 		if err != nil {
 			return err
 		}
-		if plan != nil && plan.ResumeMissing && a.HadTurn && !r.Fresh {
-			told, err = d.tellContextLost(tx, a)
+		if lost {
+			told, err = d.tellContextLost(tx, a, old, moved)
 		}
 		return err
 	})
@@ -2518,12 +2523,20 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 // adapter launched fresh and the agent is given its last task again (`handover.go`), so the task is never lost. A
 // plain agent is the user's own chat: it is told nothing (its chat shows an empty conversation). Returns the agents
 // to ring.
-func (d *Daemon) tellContextLost(tx *store.Tx, a *v1.Agent) ([]string, error) {
+//
+// moved is the other case: the conversation (old) is there, but its CLI won't continue it under the sign-in this launch
+// runs on (Claude Code's "belongs to another account", a move between the login and a gateway model), so the adapter
+// started a new one.
+func (d *Daemon) tellContextLost(tx *store.Tx, a *v1.Agent, old string, moved bool) ([]string, error) {
 	if a.Plain {
 		return nil, nil
 	}
 	label := cliLabel(a.Kind)
-	text := "Your earlier conversation (session " + a.SessionId + ") was not found where " + label + " keeps it, so you start fresh " +
+	lost := "was not found where " + label + " keeps it"
+	if moved {
+		lost = "ran under another sign-in, and " + label + " won't continue it on " + a.Model
+	}
+	text := "Your earlier conversation (session " + old + ") " + lost + ", so you start fresh " +
 		"with no memory of it. Run `mesh inbox` and re-read your task and the messages you have; look at your worktree " +
 		"(`git log`, `git status`) for what is already done, and carry on from there."
 	if body := strings.TrimSpace(lastTaskBody(tx.Reader, a)); body != "" {
@@ -2534,7 +2547,11 @@ func (d *Daemon) tellContextLost(tx *store.Tx, a *v1.Agent) ([]string, error) {
 	}
 	ring := []string{a.Id}
 	why := "its earlier conversation was not found"
-	if a.Kind == claude.Kind {
+	switch {
+	case moved:
+		why = "its earlier conversation ran under another sign-in, which " + label + " won't continue on " + a.Model +
+			" (moving between the login and a gateway model starts a new conversation)"
+	case a.Kind == claude.Kind:
 		why = "its earlier Claude conversation was not found (Claude Code deletes transcripts after 30 days, by default)"
 	}
 	if alert, err := d.alertParentTx(tx, a, "context", a.Name+" was resumed with no memory: "+why+

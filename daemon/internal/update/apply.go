@@ -437,7 +437,7 @@ func UnsupportedReason() string {
 
 // CurrentKind says what this build is, for a status line and the decision whether it may update itself.
 func CurrentKind(managed bool) string {
-	if version.Version == "0.1.0-dev" || version.Version == "" {
+	if version.Version == "" || strings.HasSuffix(version.Version, "-dev") { // a checkout's build: `0.1.0-dev`, or install.sh's `<release>-dev`
 		return "dev"
 	}
 	if !managed {

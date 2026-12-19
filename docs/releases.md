@@ -4,7 +4,7 @@ agent-mesh publishes GitHub Releases built locally: CI runs the checks, not the 
 
 ## Versioning
 
-Tags are `vMAJOR.MINOR.PATCH` (a pre-release may be `v1.2.3-rc1`), on a merge to `main`. `mesh version` and `meshd`'s hello answer print the tag in a released binary (`scripts/release.sh` stamps `daemon/internal/version.Version` with `-ldflags -X`); a checkout prints `0.1.0-dev`.
+Tags are `vMAJOR.MINOR.PATCH` (a pre-release may be `v1.2.3-rc1`), on a merge to `main`. `mesh version` and `meshd`'s hello answer print the tag in a released binary (`scripts/release.sh` stamps `daemon/internal/version.Version` with `-ldflags -X`); a checkout installed by `install.sh` prints `<release>-dev` (the version `desktop/package.json` carries, such as `0.6.2-dev`: a `-dev` build never updates itself, and the defaults feed's `min_version` reads it as that release), and a plain `go build` prints `0.1.0-dev`.
 
 The API's major (`ProtocolVersion`) changes only with a deliberate break, and `buf breaking` fails a PR that changes the schemas against `main`.
 

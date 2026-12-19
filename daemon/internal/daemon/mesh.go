@@ -986,9 +986,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			replanText = "\n\n" + d.replanNote(t.Reader, to)
 			msgBody += replanText
 		}
-		if direct && to.PendingReopen != nil && (to.State == v1.AgentState_AGENT_STATE_WORKING || to.State == v1.AgentState_AGENT_STATE_STARTING || to.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) {
-			msgBody += "\n\nYour current turn still denies edits: end your turn now; you relaunch with edits allowed and your plan back."
-		}
 		willPrep := stopped(to) && resumes(req.Msg.Type) && prep != nil && prepTarget != nil && to.Id == prepTarget.Id
 		// A task, answer or question to an agent whose process is gone brings it back, in its own conversation,
 		// to read it (design §18). An info is only stored: it is read when the agent is next resumed. A task
@@ -1244,7 +1241,7 @@ func (d *Daemon) ReadInbox(ctx context.Context, req *connect.Request[v1.ReadInbo
 				}
 			}
 		}
-		out.Messages = msgs
+		out.Messages = withRelaunchNote(t.Reader, t.Actor.Id, msgs)
 		if t.Actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && !req.Msg.Full && req.Msg.Id == "" {
 			over, err := d.Setting(t.Reader, "inbox.summary_over")
 			if err != nil {
@@ -1255,6 +1252,33 @@ func (d *Daemon) ReadInbox(ctx context.Context, req *connect.Request[v1.ReadInbo
 		return nil
 	})
 	return connect.NewResponse(out), err
+}
+
+// relaunchNote is told to a session that reads the answer or task lifting its deny list before it is relaunched: its
+// own turn still runs under the list. It is added when the message is read, never stored, because the relaunched
+// session reads the same message (its reminder quotes it) and must not be told its edits are still denied (#698).
+const relaunchNote = "Your current turn still denies edits: end your turn now; you relaunch with edits allowed and your plan back."
+
+// withRelaunchNote adds relaunchNote to the reader's task and answer messages sent since the reopen that lifts its
+// deny list, while that reopen is still pending (the reading process is the old one). The stored messages are not
+// changed: a copy carries the note.
+func withRelaunchNote(r store.Reader, agentID string, msgs []*v1.Message) []*v1.Message {
+	a, err := r.GetAgent(agentID)
+	if err != nil || a.PendingReopen == nil || !a.DenyEdits || a.PendingReopen.DenyEdits || a.PendingReopen.RequestedAt == nil {
+		return msgs
+	}
+	since := a.PendingReopen.RequestedAt.AsTime()
+	out := make([]*v1.Message, len(msgs))
+	for i, m := range msgs {
+		out[i] = m
+		if (m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER || m.Type == v1.MessageType_MESSAGE_TYPE_TASK) &&
+			m.CreatedAt != nil && !m.CreatedAt.AsTime().Before(since) {
+			c := proto.Clone(m).(*v1.Message)
+			c.Body += "\n\n" + relaunchNote
+			out[i] = c
+		}
+	}
+	return out
 }
 
 // SubscribeEvents streams the event log.
