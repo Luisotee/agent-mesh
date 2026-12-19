@@ -118,12 +118,12 @@ func modelHoldText(l store.ModelLimit) string {
 		return fmt.Sprintf("every free OpenCode model until %s", until)
 	case l.Kind == claude.Kind && strings.HasPrefix(l.Model, opencodeGoPrefix):
 		return fmt.Sprintf("Claude Code on %s failed the canary until %s", bareGoModel(l.Model), until)
+	case l.Model == holdDenied:
+		return fmt.Sprintf("%s refused (access denied) until %s", l.Kind, until)
 	case l.Kind == cursor.Kind && l.Model == holdAll:
 		return fmt.Sprintf("Grok Build every model until %s", until)
 	case l.Kind == cursor.Kind:
 		return fmt.Sprintf("Grok Build %s until %s", l.Model, until)
-	case l.Model == holdDenied:
-		return fmt.Sprintf("%s refused (access denied) until %s", l.Kind, until)
 	case l.Model == holdAll:
 		return fmt.Sprintf("%s every model until %s", l.Kind, until)
 	case l.Kind == opencode.Kind:
