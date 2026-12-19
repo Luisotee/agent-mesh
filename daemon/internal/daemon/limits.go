@@ -232,6 +232,15 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
 		return err
 	}
+	// agy's quota is a pool's (agypool.go): a limit that names its reset spends every model of the pool on this account,
+	// so each is held with it. A bare 429 (a rate or capacity error, no reset named) holds the model alone.
+	if a.Kind == agy.Kind && model == a.Model && rl.ResetIn != "" && !d.planFree(a.Kind, a.Model) {
+		for _, m := range d.agyPoolFamilies(a.Account, a.Model)[1:] {
+			if err := tx.PutModelLimit(a.Kind, a.Account, m, until); err != nil {
+				return err
+			}
+		}
+	}
 	// An OpenCode free model's pool window is worth showing: record the event once (one row for the whole pool on a
 	// free-tier-spent report, its own row for a per-model hit, skipped when it repeats a limit still held), and count
 	// the tokens spent toward it once the write has committed (a scan of OpenCode's database, never on the write
@@ -977,19 +986,23 @@ func (d *Daemon) nextFreeJobAs(patient bool, r store.Reader, kind, effort string
 			}
 			continue
 		}
+		// agy: the effort the model runs at for this job (it does not depend on the account).
+		eff := effort
+		if kind == "agy" && job != "" {
+			eff = d.effortForModel(context.Background(), r, kind, e.model, job, effort)
+		}
 		for _, acct := range e.accounts {
+			// agy: an account whose own listing does not offer the model at that effort can't launch it (`no agy model
+			// matches`), as in firstFreeJobAs: a move skips it rather than fail the reopen.
+			if kind == "agy" && !d.agyAccountOffers(acct, e.model, eff) {
+				continue
+			}
 			until, _, err := d.modelHoldFor(r, kind, acct, e.model, now)
 			if err != nil || !until.IsZero() {
 				continue
 			}
-			if kind == "agy" && !lim.off() {
-				eff := effort
-				if job != "" {
-					eff = d.effortForModel(context.Background(), r, kind, e.model, job, effort)
-				}
-				if d.agyModelAtReserveCached(acct, e.model, eff, lim, reviewer) != nil {
-					continue
-				}
+			if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(acct, e.model, eff, lim, reviewer) != nil {
+				continue
 			}
 			return pickOn{e.model, acct}
 		}
@@ -1302,6 +1315,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			}
 		}
 		model, effort, deny := target(a)
+		account := a.Account // the reopen carries a new one: the agent keeps its own until the launch succeeds
 		var body, why string
 		switch {
 		case auto == "switch" && !held.IsZero():
@@ -1342,7 +1356,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 				body = fmt.Sprintf("Your previous model (%s) hit its usage limit; you are now on %s, in the same "+
 					"conversation. Continue exactly where you stopped.", model, next.Model)
 			}
-			a.Account = next.Account
+			account = next.Account
 			model = next.Model
 			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
 			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
@@ -1386,7 +1400,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
 			return err
 		}
-		if _, err := requestReopen(tx, a, model, effort, deny, why, "automatic: "+limitDetail(a)); err != nil {
+		if _, err := requestReopenOn(tx, a, model, effort, deny, why, "automatic: "+limitDetail(a), account); err != nil {
 			return err
 		}
 		// Its parent was told it stopped at the limit; now it is told what meshd did about it.

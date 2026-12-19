@@ -84,7 +84,8 @@ func (d *Daemon) warmForPick(ctx context.Context, kind, tier, model, effort stri
 }
 
 // modelHeldOnAll is when a model is free again if every account a pick would try holds it (the earliest such end),
-// or zero when one of them has it free now or a reading fails: never claim a hold otherwise.
+// or zero when one of them has it free now or a reading fails: never claim a hold otherwise. An agy account whose
+// listing doesn't offer the model is not one that has it free.
 func (d *Daemon) modelHeldOnAll(r store.Reader, kind, model string, now time.Time) time.Time {
 	var heldUntil time.Time
 	for _, account := range d.accountTryOrder(r, kind, model, "") {
@@ -95,14 +96,21 @@ func (d *Daemon) modelHeldOnAll(r store.Reader, kind, model string, now time.Tim
 		} else {
 			until, _, err = d.modelHoldFor(r, kind, account, model, now)
 		}
-		if err != nil || until.IsZero() {
+		if err != nil {
+			return time.Time{}
+		}
+		if until.IsZero() {
+			// agy: an account whose listing offers the model at no effort can't run it, so it is not the free one.
+			if kind == "agy" && !d.agyListsAnyEffort(account, model) {
+				continue
+			}
 			return time.Time{}
 		}
 		if heldUntil.IsZero() || until.Before(heldUntil) {
 			heldUntil = until
 		}
 	}
-	return heldUntil
+	return heldUntil // zero too when every account is unlisted and none held: unknown here, the launch probes
 }
 
 // standing is why a spawn would skip a model of a chain: held at a limit, or (agy) at the quota reserve; empty

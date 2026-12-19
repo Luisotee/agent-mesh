@@ -711,8 +711,18 @@ func requestReopen(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, w
 // requestReopenWith is requestReopen for a reopen that starts a fresh conversation (a root's reset) when fresh: the
 // event it records says so.
 func requestReopenWith(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, why, reason string, fresh bool) (*v1.Reopen, error) {
+	return requestReopenAs(tx, a, model, effort, deny, why, reason, fresh, a.Account)
+}
+
+// requestReopenOn is requestReopen onto another account: the agent keeps its own until the launch succeeds (the reopen
+// applies the account), so a failed move leaves it on the login it had.
+func requestReopenOn(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, why, reason, account string) (*v1.Reopen, error) {
+	return requestReopenAs(tx, a, model, effort, deny, why, reason, false, account)
+}
+
+func requestReopenAs(tx *store.Tx, a *v1.Agent, model, effort string, deny bool, why, reason string, fresh bool, account string) (*v1.Reopen, error) {
 	r := &v1.Reopen{Id: ids.New("o", 10), Model: model, Effort: effort, DenyEdits: deny, Why: why, Reason: reason,
-		RequestedAt: timestamppb.New(tx.Now()), RequestedBy: tx.Actor, Fresh: fresh, Account: a.Account}
+		RequestedAt: timestamppb.New(tx.Now()), RequestedBy: tx.Actor, Fresh: fresh, Account: account}
 	a.PendingReopen = r
 	_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_AgentReopenRequested{
 		AgentReopenRequested: &v1.AgentReopenRequested{Reopen: r}}})
@@ -2590,6 +2600,13 @@ func (d *Daemon) dropReopen(ctx context.Context, agentID string, r *v1.Reopen, r
 		if err := d.applyEvents(tx, a, []*adapterv1.AgentEvent{ev}); err != nil {
 			return err
 		}
+		// meshd's own move off a usage limit that failed to launch (an entry it can't run after all) does not leave the
+		// agent EXITED with its work stranded: it is parked as retired at its limit, on the model and account it had,
+		// and wakeLimitedPass brings it back on the next entry it can run, or on its own model at the reset.
+		if parked, told, err := d.parkFailedMove(tx, a, r, reason); err != nil || parked {
+			alert = told
+			return err
+		}
 		if err := setExitDetail(tx, a, "reopen failed: "+reason); err != nil {
 			return err
 		}
@@ -2606,6 +2623,40 @@ func (d *Daemon) dropReopen(ctx context.Context, agentID string, r *v1.Reopen, r
 		d.ringMsg(alert)
 	}
 	return err
+}
+
+// parkFailedMove retires an agent whose automatic limit move (meshd's `quota` or `limit reset` reopen) failed to
+// launch, marked to be woken at the end of its limit (limitRetiredDetail), and tells its parent (the message to ring).
+// It changes nothing and reports false when the reopen was not such a move, or no hold is left to wait for (the exit
+// path runs then).
+func (d *Daemon) parkFailedMove(tx *store.Tx, a *v1.Agent, r *v1.Reopen, reason string) (bool, *v1.Message, error) {
+	if r.GetRequestedBy().GetId() != meshdActor.Id || (r.Why != "quota" && r.Why != "limit reset") || a.SessionId == "" {
+		return false, nil, nil
+	}
+	// One park per limit: a wake's own move (its reason is wakeLimited's) that fails too goes EXITED, as before, so a
+	// launch that keeps failing never loops park → wake → park until the reset.
+	if r.Reason == wakeReopenReason {
+		return false, nil, nil
+	}
+	if _, gone, _ := parentRetired(tx.Reader, a); gone {
+		return false, nil, nil
+	}
+	until, err := d.limitEnd(tx.Reader, a, tx.Now())
+	if err != nil || until.IsZero() {
+		return false, nil, err
+	}
+	if err := d.retireStoppedTx(tx, a, "its move off a usage limit failed: "+reason); err != nil {
+		return false, nil, err
+	}
+	a.StateDetail = limitRetiredDetail(until)
+	if err := tx.PutAgent(a); err != nil {
+		return false, nil, err
+	}
+	text := fmt.Sprintf("%s could not be moved to %s (%s). It is parked at its usage limit on %s, its worktree and "+
+		"conversation kept, and is resumed on the next model it can run, or at the reset (%s).", a.Name, r.Model, reason,
+		a.Model, until.Local().Format("2006-01-02 15:04"))
+	told, err := d.noteParentTx(tx, a, "moved", text, false)
+	return true, told, err
 }
 
 // cancelReopen drops a pending reopen because the agent is being stopped on purpose.
