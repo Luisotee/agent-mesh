@@ -106,4 +106,30 @@ public interface AccountUsageOrBuilder extends
    * <code>repeated .agentmesh.v1.ModelHold holds = 7 [json_name = "holds"];</code>
    */
   int getHoldsCount();
+
+  /**
+   * <pre>
+   * Codex's and Grok Build's windows of this account (CliUsageWindow).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 8 [json_name = "cliWindows"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> 
+      getCliWindowsList();
+  /**
+   * <pre>
+   * Codex's and Grok Build's windows of this account (CliUsageWindow).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 8 [json_name = "cliWindows"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.CliUsageWindow getCliWindows(int index);
+  /**
+   * <pre>
+   * Codex's and Grok Build's windows of this account (CliUsageWindow).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 8 [json_name = "cliWindows"];</code>
+   */
+  int getCliWindowsCount();
 }

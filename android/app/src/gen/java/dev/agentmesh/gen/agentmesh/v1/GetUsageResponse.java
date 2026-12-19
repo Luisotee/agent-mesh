@@ -26,6 +26,7 @@ public  final class GetUsageResponse extends
     goSource_ = "";
     holds_ = emptyProtobufList();
     accounts_ = emptyProtobufList();
+    cliWindows_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -1629,6 +1630,155 @@ public  final class GetUsageResponse extends
   private void removeAccounts(int index) {
     ensureAccountsIsMutable();
     accounts_.remove(index);
+  }
+
+  public static final int CLI_WINDOWS_FIELD_NUMBER = 20;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> cliWindows_;
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> getCliWindowsList() {
+    return cliWindows_;
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.CliUsageWindowOrBuilder> 
+      getCliWindowsOrBuilderList() {
+    return cliWindows_;
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  @java.lang.Override
+  public int getCliWindowsCount() {
+    return cliWindows_.size();
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.CliUsageWindow getCliWindows(int index) {
+    return cliWindows_.get(index);
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.CliUsageWindowOrBuilder getCliWindowsOrBuilder(
+      int index) {
+    return cliWindows_.get(index);
+  }
+  private void ensureCliWindowsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> tmp = cliWindows_;
+    if (!tmp.isModifiable()) {
+      cliWindows_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void setCliWindows(
+      int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliWindowsIsMutable();
+    cliWindows_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void addCliWindows(dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliWindowsIsMutable();
+    cliWindows_.add(value);
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void addCliWindows(
+      int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCliWindowsIsMutable();
+    cliWindows_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void addAllCliWindows(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> values) {
+    ensureCliWindowsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, cliWindows_);
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void clearCliWindows() {
+    cliWindows_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+   * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+   */
+  private void removeCliWindows(int index) {
+    ensureCliWindowsIsMutable();
+    cliWindows_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -3429,6 +3579,168 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> getCliWindowsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getCliWindowsList());
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    @java.lang.Override
+    public int getCliWindowsCount() {
+      return instance.getCliWindowsCount();
+    }/**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.CliUsageWindow getCliWindows(int index) {
+      return instance.getCliWindows(index);
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder setCliWindows(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+      copyOnWrite();
+      instance.setCliWindows(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder setCliWindows(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCliWindows(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder addCliWindows(dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+      copyOnWrite();
+      instance.addCliWindows(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder addCliWindows(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow value) {
+      copyOnWrite();
+      instance.addCliWindows(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder addCliWindows(
+        dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCliWindows(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder addCliWindows(
+        int index, dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCliWindows(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder addAllCliWindows(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.CliUsageWindow> values) {
+      copyOnWrite();
+      instance.addAllCliWindows(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder clearCliWindows() {
+      copyOnWrite();
+      instance.clearCliWindows();
+      return this;
+    }
+    /**
+     * <pre>
+     * The meters of the CLIs without a field of their own above (Codex's windows, Grok Build's weekly pool), the default
+     * login's: each named by its CLI, its plan and its reserve, so a client draws it like the other meters.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.CliUsageWindow cli_windows = 20 [json_name = "cliWindows"];</code>
+     */
+    public Builder removeCliWindows(int index) {
+      copyOnWrite();
+      instance.removeCliWindows(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -3472,12 +3784,14 @@ public  final class GetUsageResponse extends
             dev.agentmesh.gen.agentmesh.v1.ModelHold.class,
             "accounts_",
             dev.agentmesh.gen.agentmesh.v1.AccountUsage.class,
+            "cliWindows_",
+            dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.class,
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\t\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\n\u0000\u0001\u1009\u0000\u0002" +
               "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
               "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
-              "\u0208\u0012\u001b\u0013\u001b";
+              "\u0208\u0012\u001b\u0013\u001b\u0014\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

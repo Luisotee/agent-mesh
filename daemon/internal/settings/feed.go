@@ -287,8 +287,11 @@ type PlanVariant struct {
 	Pools     []PlanPool `json:"pools,omitempty"`
 	PayPerUse []string   `json:"pay_per_use,omitempty"`
 	Fallback  bool       `json:"fallback,omitempty"`
-	Source    string     `json:"source,omitempty"`
-	AsOf      string     `json:"as_of,omitempty"`
+	// Free marks a plan with no fee whose pool is still metered: a route it covers (not pay per use) costs nothing
+	// to the ranking, while the pool's reserve and holds still stop it. Older daemons ignore the field.
+	Free   bool   `json:"free,omitempty"`
+	Source string `json:"source,omitempty"`
+	AsOf   string `json:"as_of,omitempty"`
 }
 
 // PlanPool is one separately metered pool of a plan: its name, its multiple of the fee (0: the plan's), and the

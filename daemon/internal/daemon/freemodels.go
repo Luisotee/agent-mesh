@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,6 +117,19 @@ func (d *Daemon) planFree(kind, model string) bool {
 		}
 	}
 	return false
+}
+
+// planPoolFree reports whether a route is free on the plan it draws from while that plan's pool is still metered: the
+// plan's variant says `free` (no fee: Grok Build's Free plan, agy's free plan), and the model is not pay per use there.
+// It costs nothing to the ranking, unlike planFree it does not lift the pool's reserve or its holds, so a spent pool
+// still stops it. Returns the plan's label for the note.
+func (d *Daemon) planPoolFree(r store.Reader, kind, key, model string) (string, bool) {
+	acct := d.pickAccount(r, kind, model)
+	v, _, ok := d.planVariantFor(r, planKindOf(kind, model), acct, d.meterHasReadings(kind, model, acct))
+	if !ok || !v.Free || slices.Contains(v.PayPerUse, key) {
+		return "", false
+	}
+	return v.Label, true
 }
 
 // freeRefusal is the error for a model a repo set against free models would have run on.

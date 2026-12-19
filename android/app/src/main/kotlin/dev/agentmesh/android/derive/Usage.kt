@@ -4,6 +4,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
+import dev.agentmesh.gen.agentmesh.v1.CliUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.GoUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.ModelHold
 import java.util.Locale
@@ -83,7 +84,20 @@ class AccountUsageView(
     val claude: List<QuotaBar>,
     val agy: List<AgyRow>,
     val go: List<GoWindow>,
+    val cliWindows: List<CliWindowView>,
     val holds: List<HoldRow>,
+)
+
+/** One window of a CLI's meter the host sends as `CliUsageWindow` (Codex's windows, Grok Build's weekly pool). */
+class CliWindowView(
+    val cli: String,
+    val plan: String,
+    val account: String,
+    val label: String,
+    val used: Double,
+    val resetsAtMs: Long?,
+    val weekly: Boolean,
+    val reserve: Int,
 )
 
 class UsageView(
@@ -104,6 +118,8 @@ class UsageView(
     val warnings: List<String>,
     /** The windows and rows past the reviews-only line but under the reserve, named. */
     val reviewsOnlyWarnings: List<String>,
+    /** Codex's and Grok Build's windows of the default login; empty when the host has no reading. */
+    val cliWindows: List<CliWindowView>,
     /** OpenCode Go's meter windows; empty when the host has no reading. */
     val go: List<GoWindow>,
     val goSource: String,
@@ -161,6 +177,9 @@ private fun agyRows(u: GetUsageResponse, rows: List<AgyUsageRow>): List<AgyRow> 
     }
 }
 
+private fun cliWindows(windows: List<CliUsageWindow>): List<CliWindowView> =
+    windows.map { CliWindowView(it.cli, it.plan, it.account, it.label, it.used, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.weekly, it.reserve.toInt()) }
+
 private fun goWindows(windows: List<GoUsageWindow>): List<GoWindow> =
     windows.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, paceText(it.pace)) }
 
@@ -187,13 +206,14 @@ fun usageView(u: GetUsageResponse): UsageView {
             claudeBars(it.claude, split, reserve, reserveWeekly),
             agyRows(u, it.agyRowsList),
             goWindows(it.goList),
+            cliWindows(it.cliWindowsList),
             holdRows(it.holdsList),
         )
     }
     return UsageView(
         reserve, reserveWeekly, if (split) u.reviewsOnlyClaude else 100, if (split) u.reviewsOnlyAgy else 100,
         claude, u.claude.source, if (u.claude.hasFetchedAt()) u.claude.fetchedAt.toMillis() else null, agy, tiers, warnings, reviewsOnlyWarnings,
-        go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
+        cliWindows(u.cliWindowsList), go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
         u.unit, pools, u.heldList, holdsOf(u), accounts,
     )
 }
@@ -332,8 +352,8 @@ fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
  */
 fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
-    val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go).toMutableList()
-    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, " (${a.name})", a.account))
+    val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go, v.cliWindows).toMutableList()
+    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, a.cliWindows, " (${a.name})", a.account))
     return sections
 }
 
@@ -343,6 +363,7 @@ private fun sectionsOf(
     agyReadings: List<AgyRow>,
     tiers: List<AgyTier>,
     goReadings: List<GoWindow>,
+    cliReadings: List<CliWindowView>,
     suffix: String = "",
     account: String = "",
 ): List<QuotaSection> {
@@ -369,6 +390,17 @@ private fun sectionsOf(
     if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy$suffix", agy, account))
     val go = goReadings.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go$suffix", go, account))
+    // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
+    for (cli in cliReadings.map { it.cli }.distinct()) {
+        val name = when (cli) { "codex" -> "Codex"; "cursor" -> "Grok Build"; else -> cli }
+        val lines = cliReadings.filter { it.cli == cli }.map {
+            QuotaLine(
+                if (it.weekly) "week" else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
+                resetsAtMs = it.resetsAtMs,
+            )
+        }
+        if (lines.isNotEmpty()) sections.add(QuotaSection(cli, "$name$suffix", lines, account))
+    }
     return sections
 }
 

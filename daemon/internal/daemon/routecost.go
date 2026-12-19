@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -120,6 +121,7 @@ type poolFacts struct {
 	state    routing.PoolState
 	discount float64
 	readings bool
+	account  string // the account the pick would start on (its meter is the one read)
 	note     string
 }
 
@@ -128,6 +130,7 @@ type poolFacts struct {
 func (d *Daemon) poolOf(ctx context.Context, r store.Reader, cr costRules, kind, model string) poolFacts {
 	pf := poolFacts{state: routing.Normal, discount: 1}
 	account := d.pickAccount(r, kind, model)
+	pf.account = account
 	windows := d.poolWindows(ctx, r, kind, model, account)
 	pf.readings = len(windows) > 0 || d.meterHasReadings(kind, model, account)
 	var long []poolWindow
@@ -281,9 +284,22 @@ func planKindOf(kind, model string) string {
 
 // planVariantFor is the plan a route of planKind is costed on: the host's named one, else the feed's usual one
 // (`fallback`) when the CLI's meter has readings (a subscription is in use), else none (pay per use). how says which.
-func (d *Daemon) planVariantFor(r store.Reader, planKind string, readings bool) (settings.PlanVariant, string, bool) {
+func (d *Daemon) planVariantFor(r store.Reader, planKind, account string, readings bool) (settings.PlanVariant, string, bool) {
 	if v, id, ok := d.hostVariant(r, planKind); ok {
 		return v, id, true
+	}
+	if planKind == cursor.Kind {
+		// Grok Build names its plan in its own meter ("Free", "Plus", ...): a host that names none is costed on the
+		// plan its account is on, not on the feed's usual one.
+		if rd := d.grokRateLimitsCached(account); rd != nil {
+			if id := strings.ToLower(strings.TrimSpace(rd.plan)); id != "" {
+				// A plan name the feed does not know is no plan here: pay per use, never the fallback (which is free).
+				if v, ok := d.appliedPlans()[planKind][id]; ok {
+					return v, id, true
+				}
+				return settings.PlanVariant{}, "", false
+			}
+		}
 	}
 	if !readings {
 		return settings.PlanVariant{}, "", false
@@ -326,7 +342,7 @@ func (d *Daemon) routeCost(r store.Reader, cr costRules, key string, m settings.
 		return 0, true, "free"
 	}
 	planKind := planKindOf(kind, id)
-	v, vid, ok := d.planVariantFor(r, planKind, pf.readings)
+	v, vid, ok := d.planVariantFor(r, planKind, pf.account, pf.readings)
 	// OpenCode's paid models outside Go are bought from Zen credit at list price: pay per use, whatever the plan.
 	zen := kind == opencode.Kind && !goModel(kind, id)
 	if rt.PayPerUse || zen || !ok || slices.Contains(v.PayPerUse, key) {
