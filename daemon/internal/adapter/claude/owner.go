@@ -17,7 +17,7 @@ import (
 // model through a gateway, or back), Claude Code 2.1.353 stops at "This session belongs to another account" with
 // "Exit Claude Code" selected, before any hook runs: the doorbell typed into it ends the session with code 0 (#690).
 // Its other choice copies the conversation to the new account after a consent prompt about sharing its history, which
-// is the user's to give. `--fork-session` meets the same dialog. Two gateways (any tokens) count as one owner. Checked
+// is the user's to give. `--fork-session` meets the same dialog. Two gateways (any tokens) are one owner. Checked
 // live on 2.1.353, 2026-12-19.
 
 // ownerLine is the transcript line that names the conversation's owner.
@@ -61,13 +61,16 @@ func transcriptOwner(env map[string]string, session string) string {
 	}
 }
 
-// launchOwner is the owner a launch with this environment runs under, "" when it can't be told (no login recorded in
-// the config it reads). A key or token in the environment outranks the login, as it does in Claude Code.
+// launchOwner is the owner a launch with this environment runs under, "" when it can't be told: no login recorded in
+// the config it reads, or an `ANTHROPIC_API_KEY` (Claude Code may still use the login, so the owner is unknown and the
+// resume is left alone). A gateway token (`ANTHROPIC_AUTH_TOKEN`, what the daemon's gateway launches set) outranks the
+// login, as it did live.
 func launchOwner(env map[string]string) string {
-	for _, k := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"} {
-		if env[k] != "" {
-			return k
-		}
+	if env["ANTHROPIC_AUTH_TOKEN"] != "" {
+		return "ANTHROPIC_AUTH_TOKEN"
+	}
+	if env["ANTHROPIC_API_KEY"] != "" {
+		return ""
 	}
 	file, err := configFile(env)
 	if err != nil || file == "" {
@@ -88,18 +91,10 @@ func launchOwner(env map[string]string) string {
 	return cfg.OAuthAccount.AccountUUID
 }
 
-// gatewayOwner reports whether an owner is a key or token rather than a login: every gateway counts as one.
-func gatewayOwner(owner string) bool {
-	return owner == "ANTHROPIC_AUTH_TOKEN" || owner == "ANTHROPIC_API_KEY"
-}
-
 // otherOwner reports whether a resume of session with this environment would meet Claude Code's "belongs to another
-// account" dialog: both owners known and different (two gateways are one owner).
+// account" dialog: both owners known and different. A conversation that ran on an API key is left alone (unchecked live).
 func otherOwner(env map[string]string, session string) bool {
 	was := transcriptOwner(env, session)
 	now := launchOwner(env)
-	if was == "" || now == "" || was == now {
-		return false
-	}
-	return !gatewayOwner(was) || !gatewayOwner(now)
+	return was != "" && now != "" && was != now && was != "ANTHROPIC_API_KEY"
 }
