@@ -154,7 +154,15 @@ func promptWithSchema(q oneShotReq, system, schema bool) string {
 		b.WriteString("\n\n")
 	}
 	b.WriteString(q.Prompt)
-	return b.String()
+	return argvSafe(b.String())
+}
+
+// argvSafe keeps a prompt given in argv from reading as an option: one that starts with a dash gets a line before it.
+func argvSafe(s string) string {
+	if strings.HasPrefix(strings.TrimLeft(s, " \t\r\n"), "-") {
+		return "Prompt:\n" + s
+	}
+	return s
 }
 
 // localChat is one chat completion on a local engine's OpenAI-compatible API.
@@ -280,10 +288,10 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	args := []string{"-p", "--model", flag, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
 		"--no-session-persistence", "--output-format", "json"}
 	if q.System != "" {
-		args = append(args, "--system-prompt", q.System)
+		args = append(args, "--system-prompt="+q.System)
 	}
 	if q.Schema != "" {
-		args = append(args, "--json-schema", q.Schema)
+		args = append(args, "--json-schema="+q.Schema)
 	}
 	if q.Effort != "" && !onGo {
 		args = append(args, "--effort", q.Effort)
