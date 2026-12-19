@@ -1451,7 +1451,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					entry.Holds = append(entry.Holds, h)
 				}
 			}
-			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 && len(entry.Holds) == 0 {
+			if entry.Claude == nil && len(entry.AgyRows) == 0 && len(entry.Go) == 0 && len(entry.CliWindows) == 0 && len(entry.Holds) == 0 {
 				continue // nothing read and nothing held: no empty block
 			}
 			out.Accounts = append(out.Accounts, entry)

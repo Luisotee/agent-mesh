@@ -293,9 +293,11 @@ func (d *Daemon) planVariantFor(r store.Reader, planKind, account string, readin
 		// plan its account is on, not on the feed's usual one.
 		if rd := d.grokRateLimitsCached(account); rd != nil {
 			if id := strings.ToLower(strings.TrimSpace(rd.plan)); id != "" {
+				// A plan name the feed does not know is no plan here: pay per use, never the fallback (which is free).
 				if v, ok := d.appliedPlans()[planKind][id]; ok {
 					return v, id, true
 				}
+				return settings.PlanVariant{}, "", false
 			}
 		}
 	}
