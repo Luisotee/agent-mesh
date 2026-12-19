@@ -72,6 +72,26 @@ func (d *Daemon) withEfforts(r store.Reader, s modelCheckState) modelCheckState 
 		}
 		s.PlanTell = tell
 	}
+	// A family the catalog routes or the user acked since the check ran is no longer new, even inside the cached
+	// check's TTL (a feed or code update that catalogs a family clears its notice at once).
+	if len(s.New) > 0 {
+		now := map[string][]string{}
+		for kind, fams := range s.New {
+			known := d.catalogFamilies(r, kind)
+			if kind != opencode.Kind {
+				for tf := range d.tierFamilies(r, kind) {
+					known[tf] = true
+				}
+			}
+			ack := toSet(s.Acked[kind])
+			for _, f := range fams {
+				if !known[f] && !ack[f] {
+					now[kind] = append(now[kind], f)
+				}
+			}
+		}
+		s.New = now
+	}
 	return s
 }
 
@@ -396,9 +416,10 @@ func (d *Daemon) computeModelCheck(r store.Reader, listed, acked map[string][]st
 		famSet := toSet(prevFams)
 		ackSet := toSet(acked[kind])
 		tierSet := d.tierFamilies(r, kind)
+		catSet := d.catalogFamilies(r, kind)
 		var fresh, gone []string
 		for _, f := range prev.New[kind] {
-			if !ackSet[f] && !(kind != opencode.Kind && tierSet[f]) {
+			if !ackSet[f] && !catSet[f] && !(kind != opencode.Kind && tierSet[f]) {
 				fresh = append(fresh, f)
 			}
 		}
@@ -524,7 +545,7 @@ func formatModelNoticeFor(s modelCheckState, maintain bool) string {
 	var parts []string
 	for _, k := range ordered {
 		if v := s.New[k]; len(v) > 0 {
-			parts = append(parts, fmt.Sprintf("new %s models no tier names: %s", k, strings.Join(v, ", ")))
+			parts = append(parts, fmt.Sprintf("new %s models the catalog does not rate: %s", k, strings.Join(v, ", ")))
 		}
 	}
 	for _, k := range ordered {

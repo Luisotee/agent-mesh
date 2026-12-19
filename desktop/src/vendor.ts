@@ -41,7 +41,7 @@ const MODEL_PROVIDERS: [RegExp, Vendor][] = [
   [/(^|[^a-z])(claude|opus|sonnet|haiku|fable)([^a-z]|$)/, 'claude'],
   // OpenAI before Gemini: `gpt-5-pro` and `o3-pro` carry a bare `pro`.
   [/^(gpt|o\d|codex|chatgpt)|[-/](gpt|codex)/, 'openai'],
-  [/gemini|neon|carbon|argon|hydrogen/, 'gemini'],
+  [/gemini|neon|carbon|argon|hydrogen|helium/, 'gemini'],
   [/kimi|moonshot/, 'moonshot'],
   [/(^|[/_.-])glm([/_.-]|$)|z\.ai|zhipu/, 'zai'],
   [/qwen/, 'qwen'],

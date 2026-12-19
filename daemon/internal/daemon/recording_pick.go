@@ -511,7 +511,7 @@ func (d *Daemon) recordingChainTail(ctx context.Context, r store.Reader, skipped
 	} else if reason := d.cliSkipReason(agy.Kind); reason != "" {
 		skipped = append(skipped, "agy: "+reason)
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
-		skipped = append(skipped, "agy: no Flash or Hydrogen model listed by `agy models`")
+		skipped = append(skipped, "agy: no Flash, Helium or Hydrogen model listed by `agy models`")
 	} else if d.recordingTrainsModel(r, agy.Kind, id) {
 		skipped = append(skipped, recordingTrainsWhy("agy "+id))
 	} else if ok, why := d.pickAllowed(r, agy.Kind, id); !ok {

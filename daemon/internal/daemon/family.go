@@ -56,7 +56,7 @@ var familyWords = []struct {
 	words  []string
 }{
 	{"claude", []string{"claude", "opus", "sonnet", "haiku", "fable"}},
-	{"gemini", []string{"gemini", "neon", "argon", "hydrogen", "carbon"}},
+	{"gemini", []string{"gemini", "neon", "argon", "hydrogen", "helium", "carbon"}},
 	{"deepseek", []string{"deepseek"}},
 	{"glm", []string{"glm"}},
 	{"kimi", []string{"kimi"}},
