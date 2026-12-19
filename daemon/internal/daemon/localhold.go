@@ -48,6 +48,7 @@ type localHoldRT struct {
 	gpu      int               // the GPU's use at the last reading, percent; -1 unread
 	gpuAt    time.Time
 	quiet    map[string]time.Time // hold id → since when the GPU has been quiet under it
+	loud     map[string]int       // hold id → readings in a row at or over the threshold (two end a quiet stretch)
 	alerted  map[string]bool      // hold id → its quiet stretch was told
 }
 
@@ -292,14 +293,19 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		}
 	}
 	out := &v1.HoldLocalEngineResponse{Granted: true}
-	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldLocalEngineProcedure, out, func(tx *store.Tx) error {
+	replayed, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldLocalEngineProcedure, out, func(tx *store.Tx) error {
 		if err := tx.PutLocalHold(h); err != nil {
 			return err
 		}
 		out.Hold = d.holdProto(h)
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
+	}
+	if replayed { // a retry of a hold already granted: that hold stands, nothing more to stop
+		out.Engine = d.engineInfo(ctx, name)
+		return connect.NewResponse(out), nil
 	}
 	// Off now, as the next sync will have it (so it sees no change to act on): stopped at once, and the answer waits for
 	// the stop.
@@ -424,6 +430,7 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 	lh := &d.rt.localHold
 	lh.mu.Lock()
 	delete(lh.quiet, h.ID)
+	delete(lh.loud, h.ID)
 	delete(lh.alerted, h.ID)
 	lh.mu.Unlock()
 	d.log.Info("a GPU hold ended", "engine", h.Engine, "hold", h.ID, "holder", h.Holder, "reason", reason)
@@ -548,7 +555,7 @@ func (d *Daemon) localHoldQuietPass(ctx context.Context, r store.Reader) {
 	now := d.now()
 	lh.mu.Lock()
 	if lh.quiet == nil {
-		lh.quiet, lh.alerted = map[string]time.Time{}, map[string]bool{}
+		lh.quiet, lh.loud, lh.alerted = map[string]time.Time{}, map[string]int{}, map[string]bool{}
 	}
 	lh.gpu, lh.gpuAt = -1, time.Time{}
 	if ok {
@@ -556,11 +563,19 @@ func (d *Daemon) localHoldQuietPass(ctx context.Context, r store.Reader) {
 	}
 	var alert []store.LocalHold
 	for _, h := range holds {
-		if !ok || gpu >= pct {
+		if !ok {
 			delete(lh.quiet, h.ID)
-			delete(lh.alerted, h.ID)
 			continue
 		}
+		if gpu >= pct {
+			// One reading over it is a desktop's flicker, not the job: two in a row end the quiet stretch.
+			if lh.loud[h.ID]++; lh.loud[h.ID] >= 2 {
+				delete(lh.quiet, h.ID)
+				delete(lh.alerted, h.ID)
+			}
+			continue
+		}
+		lh.loud[h.ID] = 0
 		if lh.quiet[h.ID].IsZero() {
 			lh.quiet[h.ID] = now
 		}
@@ -583,6 +598,7 @@ func (d *Daemon) tellQuietHold(ctx context.Context, h store.LocalHold, gpu, minu
 	}
 	text += fmt.Sprintf(" looks unused: the GPU has been at %d%% for %d min or more, and %s stays stopped while it lasts. "+
 		"If the job is done or stuck, end it: `mesh local-release --hold %s`.", gpu, minutes, h.Engine, h.ID)
+	d.log.Info("a GPU hold looks unused", "engine", h.Engine, "hold", h.ID, "holder", h.Holder, "gpu", gpu)
 	var told []*v1.Message
 	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		if h.AgentID == "" {

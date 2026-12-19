@@ -333,7 +333,14 @@ func renderUsage(m proto.Message, w io.Writer) {
 	if len(u.OneShot) > 0 {
 		var parts []string
 		for _, o := range u.OneShot {
-			line := fmt.Sprintf("%s/%s %d today, %d this week (%s in, %s out", o.Kind, o.Model, o.CallsDay, o.CallsWeek,
+			name := o.Model
+			switch {
+			case name == "":
+				name = "no model picked"
+			case o.Kind != "" && o.Kind != "local":
+				name = o.Kind + "/" + o.Model
+			}
+			line := fmt.Sprintf("%s %d today, %d this week (%s in, %s out", name, o.CallsDay, o.CallsWeek,
 				tokensText(o.InputTokensWeek), tokensText(o.OutputTokensWeek))
 			if o.CostUsdWeek > 0 {
 				line += fmt.Sprintf(", $%.2f API-equivalent", o.CostUsdWeek)

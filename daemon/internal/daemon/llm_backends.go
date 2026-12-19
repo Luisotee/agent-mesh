@@ -256,6 +256,9 @@ func (d *Daemon) probeOneShot(ctx context.Context, kind, bin string, args []stri
 	}
 	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: args, Stdin: stdin, Env: env, Cwd: dir, Dir: d.paths.Probe(), Timeout: timeout})
 	if errors.Is(err, probe.ErrLoginNeeded) {
+		if kind == agy.Kind {
+			d.noteAgyLogin("")
+		}
 		return "", errors.New(kind + " needs a login")
 	}
 	if err != nil {

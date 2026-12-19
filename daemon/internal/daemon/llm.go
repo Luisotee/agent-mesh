@@ -47,6 +47,18 @@ type llmRuntime struct {
 	mu    sync.Mutex
 	local map[string]int           // engine → calls in flight
 	sem   map[string]chan struct{} // CLI kind → its slots
+	freed chan struct{}            // closed (and replaced) when a call gives a local slot back: waiting calls look again
+}
+
+// llmFreed is the channel closed when a call next gives a local slot back.
+func (d *Daemon) llmFreed() <-chan struct{} {
+	l := &d.rt.llm
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.freed == nil {
+		l.freed = make(chan struct{})
+	}
+	return l.freed
 }
 
 // localCalls is how many one-shot calls run on an engine now.
@@ -82,6 +94,10 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 	return func() {
 		l.mu.Lock()
 		l.local[engine]--
+		if l.freed != nil {
+			close(l.freed)
+			l.freed = nil
+		}
 		l.mu.Unlock()
 		d.pokeLocal()
 	}, true
@@ -279,17 +295,21 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	return c, nil
 }
 
-// llmCandidates are the models a call may try now, in rank order, and why each other one was passed over.
-func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) ([]llmCandidate, []string) {
+// llmCandidates are the models a call may try now, in rank order, and why each other one was passed over; waitable
+// says one of those may come back on its own (a held model, a busy or sleeping engine), so a patient call may wait.
+func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) (cands []llmCandidate, why []string, waitable bool) {
 	if c.named {
 		eff := c.effort
 		if eff == "" {
 			eff, _ = d.jobEffortCat(ctx, r, c.kind, c.model, c.effortJob, "", "", "", c.ln.mode)
 		}
-		if why := d.localUnavailable(r, c.model, ""); why != "" {
-			return nil, []string{routePickName(c.kind, c.model) + ": " + why}
+		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
 		}
-		return []llmCandidate{{kind: c.kind, model: c.model, effort: eff, label: routePickName(c.kind, c.model)}}, nil
+		if ons := d.modelsWithQuota(r, c.kind, eff, []string{c.model}, c.runID, c.pace); len(ons) == 0 {
+			return nil, []string{routePickName(c.kind, c.model) + ": held or at its limit"}, true
+		}
+		return []llmCandidate{{kind: c.kind, model: c.model, effort: eff, label: routePickName(c.kind, c.model)}}, nil, false
 	}
 	kind := routing.Kind(c.job)
 	level, namedOnly := routing.Mid, false
@@ -314,7 +334,6 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		narrow = ""
 	}
 	ranked, notes := d.rankedCandidates(ctx, r, job, narrow, c.repo, c.ln)
-	var why []string
 	why = append(why, notes...)
 	var out []llmCandidate
 	seenLocal := map[string]bool{}
@@ -348,6 +367,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		ons := d.modelsWithQuota(r, cand.CLI, e, []string{cand.ID}, c.runID, c.pace)
 		if len(ons) == 0 {
 			why = append(why, name+": held or at its limit")
+			waitable = true
 			continue
 		}
 		eff, _ := d.jobEffortCat(ctx, r, cand.CLI, cand.ID, c.effortJob, c.effort, e, cand.Effort, c.ln.mode)
@@ -361,7 +381,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		}
 		out = append(out, llmCandidate{kind: cand.CLI, model: cand.ID, effort: eff, label: name})
 	}
-	return out, why
+	return out, why, waitable
 }
 
 // runLLMCall walks the candidates until one answers (checked against the schema when there is one), the attempts
@@ -382,8 +402,9 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 	waitUntil := d.now().Add(maxWait)
 	var lastKind, lastModel string
 	for {
+		freed := d.llmFreed() // taken before the look, so a slot freed during it is not missed
 		r := d.store.Read(ctx)
-		cands, why := d.llmCandidates(ctx, r, c)
+		cands, why, waitable := d.llmCandidates(ctx, r, c)
 		ran := false
 		goDone, goReason := false, ""
 		goUsable := func() string {
@@ -415,6 +436,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 				rel, ok := d.claimLocalCall(r, b.engine)
 				if !ok {
 					notePassed(cand.label + ": engine " + b.engine + " has no free slot")
+					waitable = true
 					continue // not tried: a patient call may wait for it
 				}
 				release = rel
@@ -458,12 +480,13 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 			continue // a failed one leaves the rest of a fresh ranking to try
 		}
 		// Nothing could start. A patient call waits for a local slot or a free reset; any other call fails now.
-		if c.pace != routing.PacePatient || !d.now().Before(waitUntil) {
+		if c.pace != routing.PacePatient || !waitable || !d.now().Before(waitUntil) {
 			return out, lastKind, lastModel, d.llmFailed(c, passed)
 		}
 		select {
 		case <-ctx.Done():
 			return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
+		case <-freed:
 		case <-time.After(llmWaitPoll):
 		}
 	}
@@ -612,7 +635,7 @@ func checkAgainstSchema(sch *jsonschema.Schema, answer string) (string, error) {
 			continue
 		}
 		if err := sch.Validate(v); err != nil {
-			lastErr = err
+			lastErr = errors.New(strings.Join(strings.Fields(strings.TrimPrefix(err.Error(), "jsonschema validation failed with 'https://mesh.invalid/call-schema.json#'")), " "))
 			continue
 		}
 		var b bytes.Buffer
