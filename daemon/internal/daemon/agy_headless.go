@@ -13,10 +13,10 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
 )
 
-// agySmallModel is the cheapest model `agy models` lists: a Flash if it lists one, else Hydrogen, at the lowest effort
+// agySmallModel is the cheapest model `agy models` lists: a Flash if it lists one, else Helium or Hydrogen, at the lowest effort
 // each has. ok is false when neither is listed (or agy cannot be asked).
 func (d *Daemon) agySmallModel(ctx context.Context) (id, display string, ok bool) {
-	for _, family := range []string{"flash", "hydrogen"} {
+	for _, family := range []string{"flash", "helium", "hydrogen"} {
 		for _, effort := range []string{"low", "medium"} {
 			got, disp := d.resolveAgyModelDisplay(ctx, family, effort, true)
 			if got != "" && got != family { // an unresolved family comes back as itself
