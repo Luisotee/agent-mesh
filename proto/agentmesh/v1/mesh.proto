@@ -1380,6 +1380,33 @@ service MeshService {
     };
   }
 
+  // Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
+  // the hold. A courier holds only the site it drives; a root or a device may also lift one.
+  rpc HoldWebapp(HoldWebappRequest) returns (HoldWebappResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_RESEARCHER, ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "webapp-hold"
+      summary: "Hold a web chat app's quota at its limit, or lift the hold"
+    };
+  }
+
+  // The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
+  rpc ListWebapps(ListWebappsRequest) returns (ListWebappsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      write: false
+      cli: "webapps"
+      summary: "List the web chat apps (Gemini): on or off, held, couriers running"
+    };
+  }
+
   // Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
@@ -4730,6 +4757,51 @@ message SetModelHoldResponse {
   ModelHold hold = 1;
   // The holds active afterwards.
   repeated ModelHold holds = 2;
+}
+
+message HoldWebappRequest {
+  RequestMeta meta = 1;
+  // The site, as `webapps.sites` names it (`gemini`). A courier names the one it drives.
+  string site = 2;
+  // When it is free again. Empty takes the recipe's default hold (Gemini: 5 hours, its refresh window); never more
+  // than a week.
+  google.protobuf.Timestamp until = 3;
+  // The page's own words about the limit, or why the browser could not be used, in one line.
+  string why = 4;
+  // Lift the hold now (a root or a device only; a courier cannot lift its own).
+  bool clear = 5;
+}
+
+message HoldWebappResponse {
+  Webapp webapp = 1;
+}
+
+message ListWebappsRequest {}
+
+message ListWebappsResponse {
+  repeated Webapp webapps = 1;
+  // Why this host runs no couriers at all (the browser's absence), or empty.
+  string note = 2;
+}
+
+// Webapp is one web chat app's recipe and this host's state for it.
+message Webapp {
+  // The site's name in `webapps.sites` (`gemini`), its label and the address its courier opens.
+  string site = 1;
+  string label = 2;
+  string url = 3;
+  // Whether `webapps.sites` lists it.
+  bool on = 4;
+  // The hold now, with the page's words, or unset.
+  google.protobuf.Timestamp held_until = 5;
+  string held_why = 6;
+  // The couriers of this site running now, and the most `webapps.parallel` allows.
+  int32 couriers = 7;
+  int32 parallel = 8;
+  // What the app is good for, one line each (the recipe's `features`).
+  repeated string features = 9;
+  // Whether the app may train on what it is sent (its recipe says so) and the user has not said it does not.
+  bool trains = 10;
 }
 
 message SetModeRequest {

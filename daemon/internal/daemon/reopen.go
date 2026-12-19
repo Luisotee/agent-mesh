@@ -151,7 +151,7 @@ func (d *Daemon) tierChainForBand(r store.Reader, kind, tier string, catKind rou
 func (d *Daemon) roleChain(ctx context.Context, r store.Reader, role, kind, repo string, ln lean) ([]string, string, map[string]string, error) {
 	var models []string
 	effort := "medium" // a judge role has no `roles.*` leaves: its models come from the catalog ranking (and `models.pins`)
-	if !settings.IsJudgeKind(role) {
+	if !settings.IsJudgeKind(role) && role != courierRole {
 		var err error
 		if models, err = d.settingStrings(r, "roles."+role+"."+kind+".model"); err != nil {
 			return nil, "", nil, err
@@ -170,7 +170,7 @@ func (d *Daemon) roleChain(ctx context.Context, r store.Reader, role, kind, repo
 	case "researcher":
 		catKind, level = routing.Research, routing.Mid
 	default:
-		if settings.IsJudgeKind(role) {
+		if settings.IsJudgeKind(role) || role == courierRole {
 			catKind, level = roleCatalogKind(role), roleDefaultLevel(role)
 		}
 	}
@@ -2818,6 +2818,9 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 func agentCatKind(a *v1.Agent) routing.Kind {
 	switch a.Role {
 	case v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		if a.AskerRole == courierRole {
+			return roleCatalogKind(courierRole)
+		}
 		return roleCatalogKind("researcher")
 	case v1.AgentRole_AGENT_ROLE_ASKER:
 		return roleCatalogKind(askerRole(a.AskerRole))

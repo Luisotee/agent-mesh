@@ -30,7 +30,7 @@ Try to prove your own plan wrong before anyone else reads it, and keep what surv
    - what breaks next: callers, other workers' changes, the contract with another repo
    - a rule in the repo's `CLAUDE.md` / `AGENTS.md` (or its design docs) that it breaks
    - a done-when that would pass even if the change were wrong
-   Then the cheapest check that settles the objection. Run it if it's cheap.
+   Then the cheapest check that settles the objection. Run it if it's cheap. If your first message named a web app (`mesh ask --webapp`), ask it for the strongest objection in parallel, as advisory input.
 5. **Verdict:**
    - **GO**: sound. Say which attacks it withstood.
    - **FIX**: a must-fix, resting on something you saw, that the plan can absorb. Fix it.

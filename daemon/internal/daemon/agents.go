@@ -1108,6 +1108,9 @@ func roleEnvName(r v1.AgentRole) string {
 // reads `roles.researcher.<kind>`), else the one named.
 func spawnAskerRole(m *v1.SpawnAgentRequest, role v1.AgentRole) string {
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		if m.AskerRole == courierRole {
+			return courierRole // a web app's courier is a researcher that falls back on the cheap `judge_app` ranking
+		}
 		return "researcher"
 	}
 	if m.AskerRole != "" {
@@ -1768,7 +1771,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		return nil, err
 	}
 	launchArgs = append(launchArgs, groupDirs...)
-	launchArgs = withResearchBrowser(kind, role, launchArgs)
+	if m.AskerRole == courierRole && role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		launchArgs = withoutChrome(launchArgs) // a courier drives the paired `browse` profile (`--mcp browse`), never Claude's own browser
+	} else {
+		launchArgs = withResearchBrowser(kind, role, launchArgs)
+	}
 	var addedTools []string
 	if hasProfile && len(profRow.Tools) > 0 {
 		if err := d.checkProfileTools(ctx, r, kind, role, profRow.Tools); err != nil {

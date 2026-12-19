@@ -611,6 +611,17 @@ public interface MeshServiceClientInterface {
   public suspend fun setModelHold(request: SetModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<SetModelHoldResponse>
 
   /**
+   *  Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
+   *  the hold. A courier holds only the site it drives; a root or a device may also lift one.
+   */
+  public suspend fun holdWebapp(request: HoldWebappRequest, headers: Headers = emptyMap()): ResponseMessage<HoldWebappResponse>
+
+  /**
+   *  The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
+   */
+  public suspend fun listWebapps(request: ListWebappsRequest, headers: Headers = emptyMap()): ResponseMessage<ListWebappsResponse>
+
+  /**
    *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>

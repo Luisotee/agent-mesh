@@ -35,6 +35,7 @@ public  final class AskRequest extends
     why_ = "";
     risk_ = "";
     author_ = "";
+    webapp_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1818,6 +1819,131 @@ public  final class AskRequest extends
     checkByteStringIsUtf8(value);
     author_ = value.toStringUtf8();
 
+  }
+
+  public static final int WEBAPP_FIELD_NUMBER = 28;
+  private java.lang.String webapp_;
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @return The webapp.
+   */
+  @java.lang.Override
+  public java.lang.String getWebapp() {
+    return webapp_;
+  }
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @return The bytes for webapp.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWebappBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(webapp_);
+  }
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @param value The webapp to set.
+   */
+  private void setWebapp(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    webapp_ = value;
+  }
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   */
+  private void clearWebapp() {
+
+    webapp_ = getDefaultInstance().getWebapp();
+  }
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @param value The bytes for webapp to set.
+   */
+  private void setWebappBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    webapp_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEEP_RESEARCH_FIELD_NUMBER = 29;
+  private boolean deepResearch_;
+  /**
+   * <pre>
+   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * </pre>
+   *
+   * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+   * @return The deepResearch.
+   */
+  @java.lang.Override
+  public boolean getDeepResearch() {
+    return deepResearch_;
+  }
+  /**
+   * <pre>
+   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * </pre>
+   *
+   * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+   * @param value The deepResearch to set.
+   */
+  private void setDeepResearch(boolean value) {
+    
+    deepResearch_ = value;
+  }
+  /**
+   * <pre>
+   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * </pre>
+   *
+   * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+   */
+  private void clearDeepResearch() {
+
+    deepResearch_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AskRequest parseFrom(
@@ -3749,6 +3875,135 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+     * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+     * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+     * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+     * a review to the usual reviewers) and the response's notes say why.
+     * </pre>
+     *
+     * <code>string webapp = 28 [json_name = "webapp"];</code>
+     * @return The webapp.
+     */
+    @java.lang.Override
+    public java.lang.String getWebapp() {
+      return instance.getWebapp();
+    }
+    /**
+     * <pre>
+     * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+     * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+     * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+     * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+     * a review to the usual reviewers) and the response's notes say why.
+     * </pre>
+     *
+     * <code>string webapp = 28 [json_name = "webapp"];</code>
+     * @return The bytes for webapp.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWebappBytes() {
+      return instance.getWebappBytes();
+    }
+    /**
+     * <pre>
+     * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+     * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+     * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+     * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+     * a review to the usual reviewers) and the response's notes say why.
+     * </pre>
+     *
+     * <code>string webapp = 28 [json_name = "webapp"];</code>
+     * @param value The webapp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebapp(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWebapp(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+     * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+     * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+     * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+     * a review to the usual reviewers) and the response's notes say why.
+     * </pre>
+     *
+     * <code>string webapp = 28 [json_name = "webapp"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWebapp() {
+      copyOnWrite();
+      instance.clearWebapp();
+      return this;
+    }
+    /**
+     * <pre>
+     * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+     * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+     * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+     * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+     * a review to the usual reviewers) and the response's notes say why.
+     * </pre>
+     *
+     * <code>string webapp = 28 [json_name = "webapp"];</code>
+     * @param value The bytes for webapp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebappBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWebappBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+     * </pre>
+     *
+     * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+     * @return The deepResearch.
+     */
+    @java.lang.Override
+    public boolean getDeepResearch() {
+      return instance.getDeepResearch();
+    }
+    /**
+     * <pre>
+     * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+     * </pre>
+     *
+     * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+     * @param value The deepResearch to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDeepResearch(boolean value) {
+      copyOnWrite();
+      instance.setDeepResearch(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+     * </pre>
+     *
+     * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDeepResearch() {
+      copyOnWrite();
+      instance.clearDeepResearch();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3793,13 +4048,15 @@ public  final class AskRequest extends
             "research_",
             "risk_",
             "author_",
+            "webapp_",
+            "deepResearch_",
           };
           java.lang.String info =
-              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001d\u0000\u0001\u0001\u001d\u001d\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "\u0019\u0007\u001a\u0208\u001b\u0208";
+              "\u0019\u0007\u001a\u0208\u001b\u0208\u001c\u0208\u001d\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

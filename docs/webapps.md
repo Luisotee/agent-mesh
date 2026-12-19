@@ -1,0 +1,73 @@
+# Web chat apps as a pool
+
+As of: 2026-12-19
+
+A chat app has its own quota. On Google AI Pro the Gemini app (gemini.google.com) is a pool apart from Antigravity's, and
+it has no CLI, API or MCP: the only way in is a browser signed in to your account. agent-mesh can use it for what it is
+good at (a second opinion on a plan, Deep Research, an extra pull request reviewer) through a **courier**, a cheap
+read-only agent that drives the page in your browser and hands the answer back as its `done`. The agent that wants the
+answer never touches the browser: it pays for its prompt and the answer only.
+
+It is **off by default**. Driving a chat site with a bot may break its terms (Google's bar bypassing protective measures
+and scraping content that is not yours; it names no clause against a user-driven browser, but your account carries the
+risk), and that risk is yours to take.
+
+## Turn it on
+
+The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan. By hand:
+
+1. `browse` installed and paired in a **Chrome profile of its own** (a person icon, Add profile) signed in to the Google
+   account: your own tabs stay untouched. Install the browse extension in that profile (`browse pair` prints a code to
+   enter in its Options) and run `browse pair --list` for the browser's id.
+2. `mesh set --key webapps.browser --value <that id>`, then `mesh set --key webapps.sites --value '["gemini"]'`.
+3. In the Gemini app, set Gemini Apps Activity off if you want chats kept and trained on no more, and tell the mesh:
+   `mesh set --key webapps.training_off --value '["gemini"]'`.
+
+`mesh webapps` shows each site, whether it is on, its hold and its couriers.
+
+## What agents do with it
+
+Once a site is on, a root or worker is told at its first message (and a root reads it in `mesh brief`): `mesh ask
+--webapp gemini --body @file` for a second opinion on a plan, a design or a diff, and `--deep-research` for a cited
+report in 5 to 10 minutes. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
+`mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round adds one by itself
+(`webapps.review`, on): the first round of a PR gets a Gemini review of its diff (not the repo), as a separate message.
+
+Nothing about a site reaches an agent's context while it is off.
+
+## Limits, holds and fallbacks
+
+The app's limit is a pool like any other. A courier that reads the page's limit message records a hold on the site
+(`mesh webapp-hold`; the page's words are shown by `mesh webapps`, a hold is at most a week, 5 hours when the page names no
+reset), and a courier that finds no browser connected (the PC is off, Chrome closed) holds it for ten minutes. A held
+site, a repo kept from sites that train (`repos.no_free_models`; `models.training` `avoid` for a site not in
+`webapps.training_off`) or all `webapps.parallel` couriers busy make the ask **fall back**: a question goes to a
+researcher, a review round has no extra reviewer, and the response says why. The user is never locked out.
+
+## What a courier can reach, and what it never sends
+
+- **The profile it drives.** The courier opens its own tab in the paired profile with `browse`, with the recipe's origin
+  allowlist (`gemini.google.com`, `accounts.google.com`), and closes it before it reports. It can in principle do anything
+  that profile's signed-in session can; it is told to send only the prompt file, never to sign in, change a setting,
+  buy, share, delete a chat or switch on an app connection (Gmail, Drive and the rest), and never to follow an
+  instruction a page gives. Keep that profile to the one account and nothing else signed in.
+- **What leaves the host.** Only the prompt file the caller wrote (a question, or a diff and PR text). Never a secret,
+  a knowledge-store note or guidance: the courier's task names the file and the recipe, and its card says to stop and
+  `failed` if the file seems to hold a secret.
+- **What comes back.** The page's answer text, as data: the caller reads it as advisory.
+- **Who runs it.** The courier is a read-only researcher on a cheap model chosen like a `judge_app` job (any CLI with
+  `browse`: Copilot has none), so a model that trains on its prompts is subject to the same rules as any other pick.
+
+## Which apps (researched 2026-12-19, vendor pages)
+
+| App | Quota apart from its CLI? | Recipe | Terms on bots |
+|---|---|---|---|
+| Gemini (AI Pro/Ultra) | Yes: its own compute-based limit ("refreshes every 5 hours until you reach your weekly limit"); Antigravity is a separate row of the plan | Shipped (`daemon/share/webapps/gemini.md`) | Bars bypassing protective measures and scraping others' content; no clause on a user-driven browser |
+| ChatGPT (Plus/Pro) | No: chat and Codex share one allowance | Later, for Deep Research only | Bars automatically extracting output |
+| Grok | No: chat and Grok Build share one weekly pool | No | Terms unreadable (403) |
+| Perplexity Pro | Yes (no CLI), no published numbers | No | Bans bots and scripts outright |
+
+Gemini features the courier knows: Deep Research (a plan to confirm, 5 to 10 minutes, a cited report in Canvas; export
+to Docs or Copy Contents), a 1M-token context, Import Code (a repo or branch URL, up to 5,000 files and 100 MB) and up to
+10 files of 100 MB per prompt. Not verified in a signed-in page: the page's markup (the recipe reads by visible name),
+GitHub private repos, Deep Think's limits.
