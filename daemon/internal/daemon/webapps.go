@@ -713,8 +713,8 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string,
 		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
 			continue
 		}
-		// A research ask is a Deep Research run (`webappRouted`): the recipe must offer that tool, and it must not be held.
-		if _, ok := w.tool(toolDeepResearch); !ok || d.webappToolHeld(r, w.Name, toolDeepResearch, now).After(now) {
+		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held.
+		if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
 			continue
 		}
 		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
@@ -734,8 +734,8 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string,
 func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why string) (*connect.Response[v1.AskResponse], error) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp, m2.DeepResearch, m2.Research = "", false, true
-	m2.Model, m2.Effort, m2.Job = "", "", "" // they steered the app's picker, not a researcher's CLI
-	res, err := d.askFresh(ctx, m2, body, true)
+	m2.Model, m2.Effort, m2.Job = "", "", ""                   // they steered the app's picker, not a researcher's CLI
+	res, err := d.askFresh(withoutWebApp(ctx), m2, body, true) // a refused site's question goes to a CLI, never back to an app
 	if err != nil {
 		return nil, err
 	}

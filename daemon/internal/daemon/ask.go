@@ -322,13 +322,20 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				return nil, err
 			}
 			if kind == webappPickCLI {
-				// The app took it: its courier carries the question; a Deep Research run keeps the app's own model. A courier
-				// that cannot start (no CLI can run one) takes the question on the CLIs instead.
+				// The app took it: a chat with the app's Search tool, its model picked for research (Deep Research only when the
+				// caller asks for it, `askWebapp`). A courier that cannot start takes the question on the CLIs instead.
 				w, err := d.webappOn(r, model)
 				if err != nil {
 					return nil, err
 				}
-				res, cerr := d.courierAsk(ctx, actor, m, body, top, w, true, webappPickReq{}, "")
+				pk := webappPickReq{Job: "research"}
+				var toolNote string
+				if u, why := d.webappToolFor(ctx, r, w, top, toolSearch); u != nil {
+					pk.Tool = u
+				} else {
+					toolNote = why + ": the chat answer went without it"
+				}
+				res, cerr := d.courierAsk(ctx, actor, m, body, top, w, false, pk, toolNote)
 				if cerr != nil {
 					return d.askFresh(withoutWebApp(ctx), m, body, research)
 				}
@@ -362,7 +369,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh", research)
-	if note := webappSecretRefusal(body); note != "" && research && len(d.webappSites(d.store.Read(ctx))) > 0 && !noWebApp(ctx) &&
+	if note := webappSecretRefusal(body); note != "" && research && m.Kind == "" && len(d.webappSites(d.store.Read(ctx))) > 0 && !noWebApp(ctx) &&
 		(actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER) {
 		out.Notes = append(out.Notes, "web app not used: "+note) // only when a site could have taken the ask
 	}

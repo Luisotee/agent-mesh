@@ -35,9 +35,11 @@ reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemi
 a separate message.
 
 **Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
-level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a Deep Research courier and the
-answer comes as its `done`. The app keeps its own model for Deep Research. A site at its courier cap, or held, is not
-a candidate, so the CLIs take the ask. A courier's slot frees when its `done` or `failed` is sent, not when the retire
+level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a courier for a chat with the app's
+Search tool (seconds to a minute), with its model picked for research, and the answer comes as its `done`. Deep Research
+(25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`); a routed
+ask is never a Deep Research run. A site whose recipe lacks the Search tool, or holds it, is not a candidate, nor is a
+site at its courier cap or held, so the CLIs take the ask. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
 **Guards.** A prompt the daemon's secret finder flags (the one the knowledge scan uses) never goes to a web app: the ask
