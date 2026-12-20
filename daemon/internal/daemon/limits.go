@@ -1415,7 +1415,9 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 }
 
 // limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier (a
-// named model stays where it was named) that a successor can start from (`stuckSameKindOnly` keeps the rest).
+// named model stays where it was named) that a successor can start from (`stuckSameKindOnly` keeps the rest). The
+// other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take
+// their question to another CLI, a round's member is replaced by its round, and a root moves by `switchLead`.
 func limitedMoveOK(r store.Reader, a *v1.Agent) bool {
 	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && phaseRoute(a) != "" && !stuckSameKindOnly(r, a)
 }

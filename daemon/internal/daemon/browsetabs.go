@@ -140,6 +140,16 @@ func (d *Daemon) markCourier(ctx context.Context, agentID string) {
 	}
 }
 
+// markCourierDeep records that a courier runs a Deep Research report, so a replacement of it collects one the same way.
+func (d *Daemon) markCourierDeep(ctx context.Context, agentID string) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierDeepKey(agentID), "1")
+	}); err != nil {
+		d.log.Warn("marking a courier's Deep Research", "agent", agentID, "error", err)
+	}
+}
+
 // closeAgentTabs is the browser-tab cleanup of an agent that ended (retire, process exit): the Playwright lane and
 // the browse lane. Both are best effort and never fail the lifecycle step they ride on.
 func (d *Daemon) closeAgentTabs(ctx context.Context, agentID string) {

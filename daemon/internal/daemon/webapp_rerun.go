@@ -73,6 +73,9 @@ func (d *Daemon) routedCourier(id string) bool {
 	return d.routedCours[id]
 }
 
+// limitWhy is courierFailure's reason for a courier at its usage limit.
+const limitWhy = "at its usage limit"
+
 // courierFailure says why a courier's answer is not usable: it failed, it exited with no answer, or its answer says the
 // question needs this machine. "" when its answer stands (or it is still at work, or it is not a courier).
 func courierFailure(r store.Reader, a *v1.Agent) string {
@@ -91,13 +94,13 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 			return ""
 		}
 	}
+	// A courier at its CLI's usage limit is replaced, not waited for (limit_replace.go): the caller takes the
+	// replacement's answer instead, once.
+	if courierAtLimit(a) {
+		return limitWhy
+	}
 	if a.State == v1.AgentState_AGENT_STATE_EXITED || a.State == v1.AgentState_AGENT_STATE_ERROR {
 		return "exited with no answer"
-	}
-	// A courier at its CLI's usage limit is replaced, not waited for: its chat is the web app's, so a moved courier
-	// would need the tab handed over, and the caller takes the replacement's answer instead (once, as above).
-	if a.State == v1.AgentState_AGENT_STATE_LIMITED {
-		return "at its usage limit"
 	}
 	return ""
 }
@@ -130,13 +133,25 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
 			continue // its answer would reach nobody
 		}
+		if why == limitWhy && d.replaceLimitedCourier(ctx, r, a, caller, ask) {
+			if err := d.retireReplaced(ctx, a.Id, "replaced by a courier of the same app: its usage limit"); err != nil {
+				d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
+			}
+			continue
+		}
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		m := &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}
 		res, err := d.askFresh(actx, m, ask.Body, true)
 		if err != nil {
+			d.rerunUntry(a.Id)
 			d.log.Warn("re-running a web app question on a CLI", "courier", a.Name, "why", why, "err", err)
 			continue
+		}
+		if why == limitWhy {
+			if err := d.retireReplaced(ctx, a.Id, "replaced by a CLI researcher: its usage limit"); err != nil {
+				d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
+			}
 		}
 		d.log.Info("web app question re-run on a CLI", "courier", a.Name, "why", why, "agents", len(res.Msg.Agents))
 	}
@@ -176,8 +191,19 @@ func (d *Daemon) rerunTry(courierID string) bool {
 	return true
 }
 
+// rerunUntry forgets a try whose replacement could not start (no CLI usable now): the next pass tries again, so a limited
+// agent moves once a CLI has quota, not at the first pass that found none.
+func (d *Daemon) rerunUntry(courierID string) {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	delete(d.rerunTried, courierID)
+}
+
 // courierRerun is whether a courier's question was already re-run in its run: an agent named for the re-run exists.
 func (d *Daemon) courierRerun(r store.Reader, a *v1.Agent) bool {
+	if _, err := r.Meta(courierReplacedKey(a.Id)); err == nil {
+		return true
+	}
 	base := filepath.Base(a.Repo)
 	prefix := base + "-" + rerunSlug(a)
 	all, err := r.AllAgents()
