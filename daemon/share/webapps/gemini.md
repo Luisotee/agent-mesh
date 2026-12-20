@@ -83,11 +83,13 @@ Turn a tool on by its visible label, read the snapshot, and check it is checked 
 checked December 2026: open "Upload and tools", click "More uploads" (its submenu opens on the click; click again if
 "Import code" is not listed), choose "Import code" (lowercase in the menu). The dialog has a textbox "GitHub repository or
 branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
-Then click the dialog's "Import" button: Enter does not import. The import is done when a chip "close <owner/name>" shows
-above the prompt box (a large repository may take a minute; poll the snapshot). If the dialog closes, the chip never
-shows, or the repository line is missing: the import failed. Then close the dialog ("Cancel code import") and go on
-without the repository: a text tool's answer goes out as a chat without it, and the `done` says the import failed and
-why (the review of a pull request then reads its diff alone). Never end `failed` for a failed import. The file tools
+Then click the dialog's "Import" button: Enter does not import. On success the dialog closes by itself and a chip
+"close <owner/name>" (lowercase, e.g. "close luisotee/agent-mesh") shows above the prompt box; a large repository may take
+a minute, so poll the snapshot for the chip. The dialog closing is NOT the failure signal. The import failed only when
+the chip never shows after polling (about 2 minutes) or the dialog stays open with an error: then press "Cancel code
+import" if it is open, and go on without the repository: a text tool's answer goes out as a chat without it, and the
+`done` says the import failed and why (a pull request's review then reads its diff alone). Never end `failed` for a
+failed import. The file tools
 (image, video, music): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
 that reads the media's address), under the out folder the task names; if a save fails, leave the file in the app and
 give its chat address. Canvas is text: its document (Share & export, Copy Contents) is the answer. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a
