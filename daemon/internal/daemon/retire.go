@@ -457,7 +457,8 @@ func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 		return true // can't tell: leave it open
 	}
 	for _, m := range msgs {
-		if m.From.GetId() == a.Id && m.ToId == a.ParentId && m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && m.CreatedAt.AsTime().After(report.CreatedAt.AsTime()) {
+		// An event wait (`--on-pr`) holds nothing: the daemon wakes the worker when its PR ends, retired or not.
+		if m.From.GetId() == a.Id && m.ToId == a.ParentId && m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && m.WaitOnPr == "" && m.CreatedAt.AsTime().After(report.CreatedAt.AsTime()) {
 			return true
 		}
 	}

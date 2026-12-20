@@ -441,6 +441,12 @@ message Message {
   // From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
   // by the rules that read a run's own instructions.
   bool lateral = 19;
+  // A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+  // for any other wait.
+  string wait_on_pr = 20;
+  string wait_on = 21;
+  // Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
+  string wait_ended = 22;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

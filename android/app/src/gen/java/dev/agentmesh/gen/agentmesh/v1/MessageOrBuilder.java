@@ -297,4 +297,58 @@ public interface MessageOrBuilder extends
    * @return The lateral.
    */
   boolean getLateral();
+
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @return The waitOnPr.
+   */
+  java.lang.String getWaitOnPr();
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @return The bytes for waitOnPr.
+   */
+  com.google.protobuf.ByteString
+      getWaitOnPrBytes();
+
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @return The waitOn.
+   */
+  java.lang.String getWaitOn();
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @return The bytes for waitOn.
+   */
+  com.google.protobuf.ByteString
+      getWaitOnBytes();
+
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @return The waitEnded.
+   */
+  java.lang.String getWaitEnded();
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @return The bytes for waitEnded.
+   */
+  com.google.protobuf.ByteString
+      getWaitEndedBytes();
 }

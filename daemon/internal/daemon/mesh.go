@@ -665,6 +665,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if err != nil {
 		return nil, err
 	}
+	onPR, onEvent, err := parseWaitOnPR(req.Msg)
+	if err != nil {
+		return nil, err
+	}
 	// A message to a worker running on a paired host goes there, keeping this run's trace of it.
 	if out, done, err := d.forwardRemote(ctx, req.Msg); done {
 		if err != nil {
@@ -1127,6 +1131,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			// Not a report: it asks nothing of its parent, who reads it in the inbox, and rings no doorbell
 			// (PROTOCOL.md, design "A declared wait"). Marked delivered so the doorbell loop never takes it.
 			msg.DeliveredAt = tsOf(t.Now())
+			if onPR != "" {
+				// An event wait (--on-pr): the daemon wakes the worker when the PR merges or its checks pass, and
+				// `waitOnPRLimit` ends it. It is a stored record, so a worker retired on it is woken, not held.
+				msg.WaitOnPr, msg.WaitOn = onPR, onEvent
+				waitFor = t.Now().Add(waitOnPRLimit)
+			}
 			if !waitFor.IsZero() {
 				// Capped at wait_max from now, as the pass caps it (reportOwed): the stored deadline is what holds.
 				until := waitFor
@@ -1347,6 +1357,35 @@ func (d *Daemon) SubscribeEvents(ctx context.Context, req *connect.Request[v1.Su
 	deviceEvents := actor != nil && actor.Id == localDeviceID
 	isDevice := actor != nil && !IsAgent(actor.Class)
 	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, d.restrictedViewer(ctx, actor), d.stopping, stream.Send)
+}
+
+// waitOnPRLimit ends an event wait (`--on-pr`) that nothing ended: the parent is told it expired.
+const waitOnPRLimit = 7 * 24 * time.Hour
+
+// parseWaitOnPR reads a wait's `--on-pr` and `--on`: the PR's URL and "merge" (default) or "checks". Only a wait to the
+// sender's own parent may name a PR, the same as `until`; any other message with either field is refused.
+func parseWaitOnPR(m *v1.SendMessageRequest) (string, string, error) {
+	pr, on := strings.TrimSpace(m.OnPr), strings.TrimSpace(m.On)
+	if pr == "" && on == "" {
+		return "", "", nil
+	}
+	if m.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
+		return "", "", invalid("on_pr and on only apply to a wait (--type wait --on-pr <url>)")
+	}
+	if pr == "" {
+		return "", "", invalid("on only applies with a pull request: --on-pr <url>")
+	}
+	if !isPRURL(pr) {
+		return "", "", invalid("on_pr %s is not a pull request URL", strconv.Quote(pr))
+	}
+	switch on {
+	case "":
+		on = "merge"
+	case "merge", "checks":
+	default:
+		return "", "", invalid("on %s: use merge or checks", strconv.Quote(on))
+	}
+	return pr, on, nil
 }
 
 // parseWaitUntil reads a wait's `until`: a duration from now (`45m`) or an RFC 3339 time, in the future. It is

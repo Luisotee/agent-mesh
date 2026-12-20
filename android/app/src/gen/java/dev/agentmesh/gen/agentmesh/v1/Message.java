@@ -25,6 +25,9 @@ public  final class Message extends
     queuedReason_ = "";
     fromHostId_ = "";
     fromHostName_ = "";
+    waitOnPr_ = "";
+    waitOn_ = "";
+    waitEnded_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1068,6 +1071,192 @@ public  final class Message extends
   private void clearLateral() {
 
     lateral_ = false;
+  }
+
+  public static final int WAIT_ON_PR_FIELD_NUMBER = 20;
+  private java.lang.String waitOnPr_;
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @return The waitOnPr.
+   */
+  @java.lang.Override
+  public java.lang.String getWaitOnPr() {
+    return waitOnPr_;
+  }
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @return The bytes for waitOnPr.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWaitOnPrBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(waitOnPr_);
+  }
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @param value The waitOnPr to set.
+   */
+  private void setWaitOnPr(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    waitOnPr_ = value;
+  }
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   */
+  private void clearWaitOnPr() {
+
+    waitOnPr_ = getDefaultInstance().getWaitOnPr();
+  }
+  /**
+   * <pre>
+   * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+   * for any other wait.
+   * </pre>
+   *
+   * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+   * @param value The bytes for waitOnPr to set.
+   */
+  private void setWaitOnPrBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    waitOnPr_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAIT_ON_FIELD_NUMBER = 21;
+  private java.lang.String waitOn_;
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @return The waitOn.
+   */
+  @java.lang.Override
+  public java.lang.String getWaitOn() {
+    return waitOn_;
+  }
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @return The bytes for waitOn.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWaitOnBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(waitOn_);
+  }
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @param value The waitOn to set.
+   */
+  private void setWaitOn(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    waitOn_ = value;
+  }
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   */
+  private void clearWaitOn() {
+
+    waitOn_ = getDefaultInstance().getWaitOn();
+  }
+  /**
+   * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+   * @param value The bytes for waitOn to set.
+   */
+  private void setWaitOnBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    waitOn_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAIT_ENDED_FIELD_NUMBER = 22;
+  private java.lang.String waitEnded_;
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @return The waitEnded.
+   */
+  @java.lang.Override
+  public java.lang.String getWaitEnded() {
+    return waitEnded_;
+  }
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @return The bytes for waitEnded.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWaitEndedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(waitEnded_);
+  }
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @param value The waitEnded to set.
+   */
+  private void setWaitEnded(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    waitEnded_ = value;
+  }
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   */
+  private void clearWaitEnded() {
+
+    waitEnded_ = getDefaultInstance().getWaitEnded();
+  }
+  /**
+   * <pre>
+   * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+   * </pre>
+   *
+   * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+   * @param value The bytes for waitEnded to set.
+   */
+  private void setWaitEndedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    waitEnded_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
@@ -2252,6 +2441,198 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+     * for any other wait.
+     * </pre>
+     *
+     * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+     * @return The waitOnPr.
+     */
+    @java.lang.Override
+    public java.lang.String getWaitOnPr() {
+      return instance.getWaitOnPr();
+    }
+    /**
+     * <pre>
+     * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+     * for any other wait.
+     * </pre>
+     *
+     * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+     * @return The bytes for waitOnPr.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWaitOnPrBytes() {
+      return instance.getWaitOnPrBytes();
+    }
+    /**
+     * <pre>
+     * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+     * for any other wait.
+     * </pre>
+     *
+     * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+     * @param value The waitOnPr to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitOnPr(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWaitOnPr(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+     * for any other wait.
+     * </pre>
+     *
+     * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitOnPr() {
+      copyOnWrite();
+      instance.clearWaitOnPr();
+      return this;
+    }
+    /**
+     * <pre>
+     * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+     * for any other wait.
+     * </pre>
+     *
+     * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
+     * @param value The bytes for waitOnPr to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitOnPrBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWaitOnPrBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+     * @return The waitOn.
+     */
+    @java.lang.Override
+    public java.lang.String getWaitOn() {
+      return instance.getWaitOn();
+    }
+    /**
+     * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+     * @return The bytes for waitOn.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWaitOnBytes() {
+      return instance.getWaitOnBytes();
+    }
+    /**
+     * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+     * @param value The waitOn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitOn(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWaitOn(value);
+      return this;
+    }
+    /**
+     * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitOn() {
+      copyOnWrite();
+      instance.clearWaitOn();
+      return this;
+    }
+    /**
+     * <code>string wait_on = 21 [json_name = "waitOn"];</code>
+     * @param value The bytes for waitOn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitOnBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWaitOnBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+     * </pre>
+     *
+     * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+     * @return The waitEnded.
+     */
+    @java.lang.Override
+    public java.lang.String getWaitEnded() {
+      return instance.getWaitEnded();
+    }
+    /**
+     * <pre>
+     * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+     * </pre>
+     *
+     * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+     * @return The bytes for waitEnded.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWaitEndedBytes() {
+      return instance.getWaitEndedBytes();
+    }
+    /**
+     * <pre>
+     * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+     * </pre>
+     *
+     * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+     * @param value The waitEnded to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitEnded(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWaitEnded(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+     * </pre>
+     *
+     * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitEnded() {
+      copyOnWrite();
+      instance.clearWaitEnded();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set once the wait has ended: "merged", "closed", "checks passed &#64;&lt;head&gt;", or "expired". Empty while it waits.
+     * </pre>
+     *
+     * <code>string wait_ended = 22 [json_name = "waitEnded"];</code>
+     * @param value The bytes for waitEnded to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitEndedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWaitEndedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -2288,12 +2669,15 @@ public  final class Message extends
             "fromHostName_",
             "quiet_",
             "lateral_",
+            "waitOnPr_",
+            "waitOn_",
+            "waitEnded_",
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u0208\u0012\u0007\u0013\u0007";
+              "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

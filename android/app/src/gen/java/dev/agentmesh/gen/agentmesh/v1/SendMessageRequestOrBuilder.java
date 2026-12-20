@@ -237,4 +237,40 @@ public interface SendMessageRequestOrBuilder extends
    * @return The pr at the given index.
    */
   int getPr(int index);
+
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
+   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @return The onPr.
+   */
+  java.lang.String getOnPr();
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
+   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
+   */
+  com.google.protobuf.ByteString
+      getOnPrBytes();
+
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @return The on.
+   */
+  java.lang.String getOn();
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @return The bytes for on.
+   */
+  com.google.protobuf.ByteString
+      getOnBytes();
 }
