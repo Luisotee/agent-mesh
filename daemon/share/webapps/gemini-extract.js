@@ -15,15 +15,18 @@ if (!OUT) return 'error: state.out is not set (the folder for report.md and the 
 // The report: the Deep Research panel's text when it is open, else the last message's text on the page.
 const deep = await page.evaluate(() => !!document.querySelector('deep-research-immersive-panel'));
 
+// Everything is read from one root element, and each chart is addressed by its index among the page's web-previews
+// (the same index the page locators use), so chart i always gets its own text and PNG.
 const pick = await page.evaluate((deep) => {
   const panel = document.querySelector('deep-research-immersive-panel');
   const within = panel || document;
   const hosts = [...within.querySelectorAll('message-content')];
   const root = hosts[hosts.length - 1];
   if (!root) return null;
+  const allPreviews = [...document.querySelectorAll('web-preview')];
+  const chartIdx = [...root.querySelectorAll('web-preview')].map((w) => allPreviews.indexOf(w));
   const clone = root.cloneNode(true);
-  const previews = [...clone.querySelectorAll('web-preview')];
-  previews.forEach((w, i) => w.replaceWith(document.createTextNode(`\n[[CHART ${i + 1}]]\n`)));
+  [...clone.querySelectorAll('web-preview')].forEach((w, i) => w.replaceWith(document.createTextNode(`\n[[CHART ${i + 1}]]\n`)));
   const wrap = document.createElement('div');
   wrap.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:normal';
   wrap.appendChild(clone);
@@ -35,8 +38,8 @@ const pick = await page.evaluate((deep) => {
   const sourceNode = document.querySelector('deep-research-source-lists');
   return {
     text,
-    charts: previews.length,
-    links: linkList(within),
+    chartIdx,
+    links: linkList(deep ? within : (root.closest('response-element, model-response') || root)),
     sources: sourceNode ? linkList(sourceNode) : [],
   };
 }, deep);
@@ -45,29 +48,36 @@ if (!pick) return 'phase=none: no answer on the page to extract';
 
 const chartBlocks = [];
 const chartText = [];
-for (let i = 1; i <= pick.charts; i++) {
+const chartErrors = [];
+for (let k = 0; k < pick.chartIdx.length; k++) {
+  const i = k + 1;
+  const g = pick.chartIdx[k];
   const png = `${OUT}/chart-${i}.png`;
-  // Scroll the chart into view and read its text first: the frame paints once it is on screen.
-  await page.locator('web-preview').nth(i - 1).scrollIntoViewIfNeeded({ timeout: 10000 });
+  const preview = page.locator('web-preview').nth(g);
   let body;
   try {
-    body = await page
-      .frameLocator('web-preview iframe[title="Preview"]')
-      .nth(i - 1)
-      .locator('body')
-      .innerText({ timeout: 10000 });
+    // Scroll the chart into view and read its text first: the frame paints once it is on screen.
+    await preview.scrollIntoViewIfNeeded({ timeout: 10000 });
+    body = await preview.frameLocator('iframe[title="Preview"]').locator('body').innerText({ timeout: 10000 });
     chartText.push(i);
   } catch (e) {
     body = `(chart text not read: ${String(e.message || e).slice(0, 120)})`;
+    chartErrors.push(i);
   }
-  await page.waitForTimeout(1500);
-  await browse.screenshot({ selector: `web-preview >> nth=${i - 1}`, path: png });
+  try {
+    await page.waitForTimeout(1500);
+    await browse.screenshot({ selector: `web-preview >> nth=${g}`, path: png });
+  } catch (e) {
+    chartErrors.push(i);
+  }
   chartBlocks.push({ i, png, body });
 }
 
+// A replacer function, so a chart's text is inserted as it is ($ sequences in it are not patterns).
 let text = pick.text;
 for (const c of chartBlocks) {
-  text = text.replace(`[[CHART ${c.i}]]`, `[Chart ${c.i}: ${c.png}]\n${c.body}`);
+  const block = `[Chart ${c.i}: ${c.png}]\n${c.body}`;
+  text = text.replace(`[[CHART ${c.i}]]`, () => block);
 }
 
 const mode = deep ? 'Deep Research report' : 'chat answer';
@@ -84,7 +94,7 @@ const reportPath = `${OUT}/report.md`;
 await files.write(reportPath, lines.join('\n') + '\n');
 return [
   `report=${reportPath}`,
-  `charts=${pick.charts} chart_text=${chartText.length}`,
+  `charts=${pick.chartIdx.length} chart_text=${chartText.length} chart_errors=${chartErrors.length}`,
   `sources=${pick.sources.length} links=${pick.links.length} mode=${mode}`,
   ...chartBlocks.map((c) => `chart ${c.i}=${c.png}`),
 ].join('\n');

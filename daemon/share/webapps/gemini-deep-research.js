@@ -3,16 +3,16 @@
 // It waits up to 4 minutes, clicks "Start research" once the plan is ready (unedited), and returns one line:
 //   phase=planning|researching|done|limit|stalled|timeout minutes=<n> signal=<what it saw>
 // Run it again while the phase is planning or researching. Done, limit, stalled and timeout are the end.
-// Its state lives in the tab's `state`, so a re-run (or a relay restart) loses nothing.
-// The phases are read from the page's own elements and text, which the page can change without notice: a phase the
-// script cannot read shows as planning, and a stalled plan is then reported after PLAN_CAP_MIN, never a silent hang.
+// Its state lives in the tab's `state`, so a re-run (or a relay restart) loses nothing. A tab that shows a different
+// chat from the one its state was made for starts afresh.
+// The phases are read from the page's own elements and text, which the page can change without notice: a plan that
+// never starts is reported as stalled after PLAN_CAP_MIN, whatever its wording, never a silent hang.
 
 const WINDOW_MS = 240000; // one call's wait
-const PLAN_CAP_MIN = 30; // still no plan after this long: stalled
+const PLAN_CAP_MIN = 30; // no research started after this long: stalled
 const RESEARCH_CAP_MIN = 60; // research still running this long after Start: timeout
 const TOTAL_CAP_MIN = 90; // everything together: timeout
-const QUIET_MIN = 15; // the page unchanged this long while researching: reload once
-// The app's limit words (the recipe's limit_text), matched only in a short last response: a report may say them.
+const QUIET_MIN = 15; // the report unchanged this long while researching: reload once
 
 const clock = () => page.evaluate(() => Date.now());
 
@@ -25,15 +25,17 @@ const probe = () =>
     const last = [...document.querySelectorAll('model-response')].pop();
     const lastText = last ? last.innerText : '';
     const panel = document.querySelector('deep-research-immersive-panel');
-    const body = document.body.innerText;
+    const panelText = panel ? panel.innerText : '';
+    const watched = panelText || lastText;
     return {
+      url: location.href,
       stop: !!named(/^Stop response$/),
       startReady: !!start && !start.disabled,
       planning: /Generating research plan/.test(lastText),
       completed: /completed your research/i.test(lastText),
-      panelChars: panel ? panel.innerText.length : 0,
+      panelChars: panelText.length,
       limit: lastText.length < 600 && LIMIT.test(lastText),
-      sig: body.length + ':' + body.slice(-200),
+      sig: watched.length + ':' + watched.slice(-200),
     };
   });
 
@@ -42,7 +44,13 @@ const clickStart = () => page.getByRole('button', { name: 'Start research' }).cl
 const minutes = (ms) => Math.round((ms / 60000) * 10) / 10;
 
 let t = await clock();
+let p = await probe();
+// A tab that now shows another chat than its state was made for starts afresh (a courier's tab is reused only for its own chat).
+if (state.url !== undefined && state.url !== p.url) {
+  for (const k of Object.keys(state)) delete state[k];
+}
 if (state.t0 === undefined) {
+  state.url = p.url;
   state.t0 = t;
   state.planStart = t;
   state.started = null;
@@ -56,10 +64,11 @@ let phase = 'planning';
 let signal = '';
 
 while (true) {
-  const p = await probe();
+  p = await probe();
   t = await clock();
+  signal = '';
 
-  // Progress: the page's text changed. A quiet research page is reloaded once (a stale view, not a dead run).
+  // Progress: the report's text changed. A quiet research page is reloaded once (a stale view, not a dead run).
   if (p.sig !== state.sig) {
     state.sig = p.sig;
     state.changed = t;
@@ -86,9 +95,9 @@ while (true) {
     signal = p.completed ? 'completed your research' : 'report panel open';
     break;
   }
-  if (state.started === null && p.planning && (t - state.planStart) / 60000 >= PLAN_CAP_MIN) {
+  if (state.started === null && (t - state.planStart) / 60000 >= PLAN_CAP_MIN) {
     phase = 'stalled';
-    signal = 'no plan after ' + PLAN_CAP_MIN + ' min';
+    signal = 'no research started after ' + PLAN_CAP_MIN + ' min';
     break;
   }
   if (state.started !== null && (t - state.started) / 60000 >= RESEARCH_CAP_MIN) {
@@ -107,5 +116,4 @@ while (true) {
   await page.waitForTimeout(5000);
 }
 
-const total = minutes(t - state.t0);
-return `phase=${phase} minutes=${total} signal=${signal}`;
+return `phase=${phase} minutes=${minutes(t - state.t0)} signal=${signal}`;
