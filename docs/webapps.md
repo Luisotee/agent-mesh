@@ -29,7 +29,7 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
 
 Once a site is on, a root or worker is told at its first message (and a root reads it in `mesh brief`): `mesh ask
 --webapp gemini --body @file` for a second opinion on a plan, a design or a diff, and `--deep-research` for a cited
-report in 5 to 10 minutes. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
+report in about 25 to 40 minutes, its charts as image files beside the text. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
 `mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round, or a single
 reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemini review of the whole diff in its prompt (up to 100 KB; the
 app's Import Code, when allowed, is only extra context), as a separate message. In a round, or on a single reviewer's
@@ -96,7 +96,7 @@ researcher, a review round has no extra reviewer, and the response says why. The
 | Grok | No: chat and Grok Build share one weekly pool | No | Terms unreadable (403) |
 | Perplexity Pro | Yes (no CLI), no published numbers | No | Bans bots and scripts outright |
 
-Gemini features the courier knows: Deep Research (a plan to confirm, 5 to 10 minutes, a cited report in Canvas; export
+Gemini features the courier knows: Deep Research (a plan to confirm, about 25 to 40 minutes, a cited report in Canvas with its charts saved as PNG files; export
 to Docs or Copy Contents), a 1M-token context, Import Code (a repo or branch URL, up to 5,000 files and 100 MB) and up to
 10 files of 100 MB per prompt. Not verified in a signed-in page: the page's markup (the recipe reads by visible name),
 GitHub private repos, Deep Think's limits.

@@ -720,7 +720,7 @@ export type AskRequest = Message<"agentmesh.v1.AskRequest"> & {
   webapp: string;
 
   /**
-   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * With `webapp`: a Deep Research run (a cited report, about 25 to 40 minutes) instead of a chat answer.
    *
    * @generated from field: bool deep_research = 29;
    */

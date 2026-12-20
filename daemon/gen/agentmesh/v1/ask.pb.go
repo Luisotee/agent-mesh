@@ -1020,7 +1020,7 @@ type AskRequest struct {
 	// the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
 	// a review to the usual reviewers) and the response's notes say why.
 	Webapp string `protobuf:"bytes,28,opt,name=webapp,proto3" json:"webapp,omitempty"`
-	// With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+	// With `webapp`: a Deep Research run (a cited report, about 25 to 40 minutes) instead of a chat answer.
 	DeepResearch bool `protobuf:"varint,29,opt,name=deep_research,json=deepResearch,proto3" json:"deep_research,omitempty"`
 	// With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
 	// `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model

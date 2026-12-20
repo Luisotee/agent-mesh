@@ -573,7 +573,7 @@ public interface AskRequestOrBuilder extends
 
   /**
    * <pre>
-   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * With `webapp`: a Deep Research run (a cited report, about 25 to 40 minutes) instead of a chat answer.
    * </pre>
    *
    * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
