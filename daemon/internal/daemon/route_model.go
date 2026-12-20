@@ -98,7 +98,10 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			if rec.Picker == "none" {
 				return invalid("the %s has no model choice (its recipe says `picker: none`)", rec.Label)
 			}
-			choices, notes := d.webappChoices(r, site, job, m.Model, m.Effort, ln.band, ln.pace)
+			choices, notes, cerr := d.webappChoices(r, rec, webappRank{Job: job, Tier: m.Tier, Size: m.Size, Band: ln.band, Pace: ln.pace, Model: m.Model, Effort: m.Effort})
+			if cerr != nil {
+				return cerr
+			}
 			if len(choices) == 0 {
 				return invalid("no catalog model is listed for the %s web app (%s)", site, strings.Join(notes, "; "))
 			}
@@ -106,7 +109,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			out.Pick = site + "/" + choices[0].Label
 			out.Reason = fmt.Sprintf("catalog pick in the %s app for %s: %s (%s, %s)", site, job, choices[0].Label, choices[0].Rating, choices[0].Effort)
 			for _, c := range choices {
-				out.Chain = append(out.Chain, &v1.ChainModel{Model: site + "/" + c.Label, Standing: c.Rating + ", " + c.Effort})
+				out.Chain = append(out.Chain, &v1.ChainModel{Model: site + "/" + c.Label, Standing: c.Rating + ", " + c.Effort + ", " + c.Cost})
 			}
 			return nil
 		}
@@ -350,16 +353,11 @@ func (d *Daemon) defaultFor(ctx context.Context, r store.Reader, job, question, 
 	return p.Kind, p.Model, p.Effort, p.Reason
 }
 
-// catalogRoute is the catalog preview `mesh route --job <kind>` prints beside today's pick: the ranked
-// catalog candidates for the kind at the caller's tier (defaulting per kind), today's pick unchanged, and
-// the reason each route was skipped. It changes no pick: PR 2 makes defaults come from this ranking.
-func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
-	kind := routing.Kind(job)
-	size := strings.ToLower(strings.TrimSpace(m.Tier))
-	namedOnly := false
-	level := routing.Mid
-	strength := false
-	switch size {
+// jobLevelOf is the rating level a kind of work asks of a model: the tier named (`light`, `mid`, `strong`, or `top`,
+// which is strong and allows named-only routes), else the kind's own (the lead and planning strong, a lookup light, a
+// review mid and a large one strong, the rest mid), and whether the job is a strength job (no mode band touches it).
+func jobLevelOf(kind routing.Kind, tier, reviewSize string) (level routing.Level, strength, namedOnly bool, err error) {
+	switch tier {
 	case "light":
 		level = routing.Light
 	case "mid", "":
@@ -370,18 +368,16 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		level = routing.Strong
 		namedOnly = true
 	default:
-		return "", "", "", nil, invalid("tier %q: light, mid, strong or top", m.Tier)
+		return 0, false, false, invalid("tier %q: light, mid, strong or top", tier)
 	}
-	if size == "" {
+	if tier == "" {
 		switch kind {
-		case routing.Lead:
+		case routing.Lead, routing.Plan:
 			level = routing.Strong
 		case routing.Lookup, routing.JudgeClassify:
 			level = routing.Light
-		case routing.Plan:
-			level = routing.Strong
 		}
-		if kind == routing.Review && (m.Size == "large") {
+		if kind == routing.Review && reviewSize == "large" {
 			level = routing.Strong
 		}
 	}
@@ -390,6 +386,19 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		strength = true
 	case routing.Review:
 		strength = level == routing.Strong
+	}
+	return level, strength, namedOnly, nil
+}
+
+// catalogRoute is the catalog preview `mesh route --job <kind>` prints beside today's pick: the ranked
+// catalog candidates for the kind at the caller's tier (defaulting per kind), today's pick unchanged, and
+// the reason each route was skipped. It changes no pick: PR 2 makes defaults come from this ranking.
+func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteModelRequest, job, runID, repo string, ln lean) (pick, basis, reason string, chain []*v1.ChainModel, err error) {
+	kind := routing.Kind(job)
+	size := strings.ToLower(strings.TrimSpace(m.Tier))
+	level, strength, namedOnly, err := jobLevelOf(kind, size, m.Size)
+	if err != nil {
+		return "", "", "", nil, err
 	}
 	sizeName := level.String()
 	pace := d.resolvePace(r, ln.pace)

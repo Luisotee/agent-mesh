@@ -62,7 +62,11 @@ researcher, a review round has no extra reviewer, and the response says why. The
   and `--effort`. The courier notes the user's own selection and restores it afterwards. A model the app doesn't offer
   falls to the next; with none, the app's own selection stays. When the page says one model's limit is reached the
   courier holds that model (`mesh webapp-hold --site <site> --model <label>`) and moves on; the whole site is held only
-  when every model is out. A renamed or new model in the app is a feed edit (`daemon/internal/settings/defaults/chains.json`).
+  when every model is out. The pick follows the same routing as a CLI's: the job's level, the mode (economy, balanced, quality), the pace and the cost
+  ranking, so economy takes the cheapest model that fits (`mesh route --webapp gemini --job review --mode economy`). The
+  app is a pool of its own: a model costs its list price as a share of the app's subscription (the recipe's `plan`: the
+  CLI whose plan fee it shares, `agy` for Gemini; the quota's worth is assumed, as for a CLI plan with no figure), never
+  the CLI's pool, meter or holds. A renamed or new model in the app is a feed edit (`daemon/internal/settings/defaults/chains.json`).
 - **Who runs it.** The courier is a read-only researcher on a cheap model chosen like a `judge_app` job (any CLI with
   `browse`: Copilot has none), so a model that trains on its prompts is subject to the same rules as any other pick.
 
@@ -83,7 +87,7 @@ GitHub private repos, Deep Think's limits.
 ## Writing a recipe
 
 A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`name`, `label`, `url`, `origins`,
-`trains`, `default_hold`, `limit_text`, `features`), then the steps the courier follows. Every recipe also:
+`trains`, `default_hold`, `limit_text`, `features`, and `plan`: the CLI whose subscription the app is part of, if any), then the steps the courier follows. Every recipe also:
 
 - **States its `picker`.** `picker: models` when the app lets the user choose its model (and effort): the steps then
   carry a "Model and effort" step saying where the picker is, how to read the current selection, how to choose a model

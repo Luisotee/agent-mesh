@@ -18,6 +18,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -49,7 +50,10 @@ type webappRecipe struct {
 	// Picker says whether the app lets the user choose its model: `models` (the recipe's "Model picker" step says how
 	// to use it, and the catalog's `webapps.<site>` entries say which models it offers) or `none` (the app has no
 	// choice: the courier leaves it alone). Every recipe states it.
-	Picker    string   `yaml:"picker"`
+	Picker string `yaml:"picker"`
+	// Plan is the CLI (`agy`) whose subscription plan the app is part of, so the app's cost is costed on that plan's fee
+	// (the quota itself is the app's own pool); empty: a plan of its own that no feed describes (no fee).
+	Plan      string   `yaml:"plan"`
 	LimitText []string `yaml:"limit_text"`
 	Features  []string `yaml:"features"`
 	Steps     string   `yaml:"-"`
@@ -110,6 +114,9 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Picker != "models" && w.Picker != "none" {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
+	}
+	if w.Plan != "" && !slices.Contains(settings.AgentKinds, w.Plan) {
+		return nil, fmt.Errorf("a recipe's `plan` names a CLI whose plan the app is part of: one of %s", strings.Join(settings.AgentKinds, ", "))
 	}
 	if w.Label == "" {
 		w.Label = w.Name
@@ -445,13 +452,16 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, denied("only a lead or a worker asks a web app: an asker, reviewer or researcher is kept from the user's browser")
 	}
 	if m.Agent != "" || m.Peers != "" || m.Relay || m.Security || m.Reviewers != "" || m.Since != "" || m.Size != "" || m.Continue ||
-		m.Question != "" || m.Research || m.Tier != "" || m.Kind != "" || m.Profile != "" || len(m.Mcp) > 0 {
-		return nil, invalid("webapp is a fresh courier for one site: no agent, peers, relay, security, reviewers, since, size, continue, question, research, tier, kind, profile or mcp (a courier's CLI and model are the catalog's pick for it; `--job`, `--model` and `--effort` steer the app's own model)")
+		m.Question != "" || m.Research || m.Kind != "" || m.Profile != "" || len(m.Mcp) > 0 {
+		return nil, invalid("webapp is a fresh courier for one site: no agent, peers, relay, security, reviewers, since, size, continue, question, research, kind, profile or mcp (a courier's CLI and model are the catalog's pick for it; `--job`, `--tier`, `--model` and `--effort` steer the app's own model)")
 	}
 	if m.Job != "" && !catalogJobs[strings.ToLower(strings.TrimSpace(m.Job))] {
 		return nil, invalid("job %q: a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
 	}
 	if err := checkWebappEffort(m.Effort); err != nil {
+		return nil, err
+	}
+	if _, _, _, err := jobLevelOf(routing.Kind("plan"), strings.ToLower(strings.TrimSpace(m.Tier)), ""); err != nil {
 		return nil, err
 	}
 	r := d.store.Read(ctx)
@@ -484,7 +494,7 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return d.webappFallback(ctx, m, body, why)
 	}
-	pickReq := webappPickReq{Job: strings.ToLower(strings.TrimSpace(m.Job)), Model: m.Model, Effort: m.Effort}
+	pickReq := webappPickReq{Job: strings.ToLower(strings.TrimSpace(m.Job)), Tier: m.Tier, Model: m.Model, Effort: m.Effort}
 	if pickReq.Job == "" {
 		pickReq.Job = "plan"
 	}
@@ -517,7 +527,7 @@ func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why
 
 // webappPickReq is what steers the app's model for a courier: the kind of work (empty: no pick, as for Deep Research,
 // where the mode decides), a model named by the caller, and the effort wanted.
-type webappPickReq struct{ Job, Model, Effort string }
+type webappPickReq struct{ Job, Tier, Size, Model, Effort string }
 
 // startCourier spawns a site's courier on the prompt: written to a file the courier moves into the page with the
 // `browse` shell command, so the prompt and the answer never pass through its context. It runs on the catalog's
@@ -557,7 +567,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
-		picks, _ = d.webappChoices(r, w.Name, pk.Job, pk.Model, pk.Effort, d.modeBand(r, mode), pace)
+		picks, _, _ = d.webappChoices(r, w, webappRank{Job: pk.Job, Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
 	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {
@@ -597,7 +607,7 @@ func (d *Daemon) webappReview(ctx context.Context, actor *v1.Actor, m *v1.AskReq
 		return nil, err
 	}
 	out := &v1.AskResponse{}
-	note, ag := d.courierReview(ctx, actor, m.Meta, top, pr, body, w)
+	note, ag := d.courierReview(ctx, actor, m.Meta, top, pr, body, w, "")
 	if ag == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("no %s review: %s", w.Label, note))
 	}
@@ -610,7 +620,7 @@ func (d *Daemon) webappReview(ctx context.Context, actor *v1.Actor, m *v1.AskReq
 // courierReview starts a courier on a PR's diff. It returns the courier, or nil with the reason it did not start (a
 // held site, a repo kept from sites that train, no change to review, no browser CLI): never an error, because a review
 // round must not fail for the extra reviewer.
-func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top string, pr *prInfo, notes string, w *webappRecipe) (string, *v1.Agent) {
+func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top string, pr *prInfo, notes string, w *webappRecipe, size string) (string, *v1.Agent) {
 	r := d.store.Read(ctx)
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return w.Label + " not used: " + why, nil
@@ -628,7 +638,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 		return w.Label + " not used: its review of this PR already ran in this run (" + prior[0].Name + ")", nil
 	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
-		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review"})
+		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review", Size: size})
 	if err != nil {
 		return w.Label + " not used: " + firstLine(err.Error()), nil
 	}
@@ -644,7 +654,7 @@ func (d *Daemon) autoCourierReview(ctx context.Context, actor *v1.Actor, m *v1.A
 		return
 	}
 	for _, w := range d.webappSites(r) {
-		note, ag := d.courierReview(ctx, actor, m.Meta, top, pr, "", w)
+		note, ag := d.courierReview(ctx, actor, m.Meta, top, pr, "", w, m.Size)
 		out.Notes = append(out.Notes, note)
 		if ag != nil {
 			out.Agents = append(out.Agents, ag)

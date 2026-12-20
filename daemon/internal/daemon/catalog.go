@@ -310,39 +310,8 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	cat := d.catalog(r)
 	planJob := catalogKindJobs[job.Kind]
 
-	prefer := map[string]bool{}
-	if v, err := d.Setting(r, "models.prefer"); err == nil {
-		if m, ok := v.(map[string]any); ok {
-			if l, ok := m[string(job.Kind)].([]any); ok {
-				for _, x := range l {
-					if s, ok := x.(string); ok {
-						prefer[s] = true
-					}
-				}
-			}
-		}
-	}
-	orderIndex := map[string]int{}
-	var orderList []string
-	if v, err := d.Setting(r, "routing.order"); err == nil {
-		if m, ok := v.(map[string]any); ok {
-			for _, key := range []string{string(job.Kind) + "." + size, string(job.Kind)} {
-				if l, ok := m[key].([]any); ok {
-					for _, x := range l {
-						if s, ok := x.(string); ok {
-							orderList = append(orderList, s)
-						}
-					}
-					if len(orderList) > 0 {
-						break
-					}
-				}
-			}
-		}
-	}
-	for i, k := range orderList {
-		orderIndex[k] = i
-	}
+	prefer := d.preferSet(r, job.Kind)
+	orderIndex, orderList := d.orderIndexOf(r, job.Kind, size)
 
 	keys := make([]string, 0, len(cat))
 	for k := range cat {
@@ -552,6 +521,50 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 		}
 	}
 	return cands, notes
+}
+
+// preferSet is the model families `models.prefer` lists for a kind of work: a tie-break only.
+func (d *Daemon) preferSet(r store.Reader, kind routing.Kind) map[string]bool {
+	prefer := map[string]bool{}
+	if v, err := d.Setting(r, "models.prefer"); err == nil {
+		if m, ok := v.(map[string]any); ok {
+			if l, ok := m[string(kind)].([]any); ok {
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						prefer[s] = true
+					}
+				}
+			}
+		}
+	}
+	return prefer
+}
+
+// orderIndexOf is `routing.order` for a kind of work and size (the most specific list present): each catalog key's
+// place in it, and the list itself.
+func (d *Daemon) orderIndexOf(r store.Reader, kind routing.Kind, size string) (map[string]int, []string) {
+	orderIndex := map[string]int{}
+	var orderList []string
+	if v, err := d.Setting(r, "routing.order"); err == nil {
+		if m, ok := v.(map[string]any); ok {
+			for _, key := range []string{string(kind) + "." + size, string(kind)} {
+				if l, ok := m[key].([]any); ok {
+					for _, x := range l {
+						if s, ok := x.(string); ok {
+							orderList = append(orderList, s)
+						}
+					}
+					if len(orderList) > 0 {
+						break
+					}
+				}
+			}
+		}
+	}
+	for i, k := range orderList {
+		orderIndex[k] = i
+	}
+	return orderIndex, orderList
 }
 
 // catalogBreadth is how broad a model's catalog fit is: the sum of its rating level over the kinds of work
