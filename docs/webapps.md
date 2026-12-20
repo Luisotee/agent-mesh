@@ -82,10 +82,12 @@ researcher, a round gives the app no slot, and a single reviewer's first look ge
   model's `webapps.<site>.label` is the name the app's picker shows, and the ratings for the job (`--job plan` for a
   chat answer, `review` for a review, `lookup`, `research`) rank those models like any CLI's (`mesh route --webapp gemini
   --job review` shows the order). `mesh ask --webapp` takes `--job`, `--model` (a catalog model or a label to use first)
-  and `--effort`. The courier notes the user's own selection and restores it afterwards. A model the app doesn't offer
-  falls to the next; with none, the app's own selection stays. When the page says one model's limit is reached the
-  courier holds that model (`mesh webapp-hold --site <site> --model <label>`) and moves on; the whole site is held only
-  when every model is out. The pick follows the same routing as a CLI's: the job's level, the mode (economy, balanced, quality), the pace and the cost
+  and `--effort`. The courier sets the pick before submitting and checks the picker shows it at submit time; one that
+  does not is the next fallback or a failure, said in its `done`, which also says what the picker showed at submit. A
+  model the app doesn't offer falls to the next; with none, the app's own selection stays. When the page says one
+  model's limit is reached the courier holds that model (`mesh webapp-hold --site <site> --model <label>`) and moves
+  on; the whole site is held only when every model is out. The pick follows the same routing as a CLI's: the job's
+  level, the mode (economy, balanced, quality), the pace and the cost
   ranking, so economy takes the cheapest model that fits (`mesh route --webapp gemini --job review --mode economy`). The
   app is a pool of its own: a model costs its list price as a share of the app's subscription (the recipe's `plan`: the
   CLI whose plan fee it shares, `agy` for Gemini; the quota's worth is assumed, as for a CLI plan with no figure), never
@@ -114,7 +116,7 @@ A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`na
 
 - **States its `picker`.** `picker: models` when the app lets the user choose its model (and effort): the steps then
   carry a "Model and effort" step saying where the picker is, how to read the current selection, how to choose a model
-  and an effort, and how to put the user's selection back; the app's models go in the catalog as `webapps.<site>` entries
+  and an effort, and how to check the pick shows before submitting; the app's models go in the catalog as `webapps.<site>` entries
   on the models it offers (their `label` is the name the picker shows), so routing picks among them. `picker: none` when
   the app has no choice: the courier leaves it alone and says so. A recipe without `picker` is left out.
 - Never names a model: the model list is the catalog's, so a rename is a feed edit and not a recipe change.
