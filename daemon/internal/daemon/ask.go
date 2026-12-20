@@ -332,6 +332,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				if cerr != nil {
 					return d.askFresh(withoutWebApp(ctx), m, body, research)
 				}
+				if len(res.Msg.Agents) > 0 {
+					d.markRouted(res.Msg.Agents[0].Id)
+				}
 				return res, nil
 			}
 		}
@@ -359,8 +362,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh", research)
-	if note := webappSecretRefusal(body); note != "" && research {
-		out.Notes = append(out.Notes, "web app not used: "+note)
+	if note := webappSecretRefusal(body); note != "" && research && len(d.webappSites(d.store.Read(ctx))) > 0 && !noWebApp(ctx) &&
+		(actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER) {
+		out.Notes = append(out.Notes, "web app not used: "+note) // only when a site could have taken the ask
 	}
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), roleForPick, "", "", "", actor.RunId, top)

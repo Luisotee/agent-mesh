@@ -24,9 +24,38 @@ func noWebApp(ctx context.Context) bool {
 	return v
 }
 
-// needsLocalAccess is the marker a courier's answer carries when the question needs this machine: the recipe's
-// instruction asks for it, and the courier's own done carries it back.
+// needsLocalAccess is the marker a courier's answer carries, at the start of a line, when the question needs this
+// machine: the recipe's instruction asks for it, and the courier's own done carries it back.
 const needsLocalAccess = "NEEDS LOCAL ACCESS:"
+
+// answerNeedsLocal is whether a courier's done body opens a line with the marker (page text quoting it does not count
+// when it sits mid-line).
+func answerNeedsLocal(body string) bool {
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), needsLocalAccess) {
+			return true
+		}
+	}
+	return false
+}
+
+// markRouted records a courier this daemon started for a routed research ask: only those are re-run (an explicit
+// second opinion or a file-tool ask is the caller's own, and a courier from before this daemon's start is not re-run).
+func (d *Daemon) markRouted(id string) {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	if d.routedCours == nil {
+		d.routedCours = map[string]bool{}
+	}
+	d.routedCours[id] = true
+}
+
+// routedCourier is whether a courier is one of this daemon's routed research couriers.
+func (d *Daemon) routedCourier(id string) bool {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	return d.routedCours[id]
+}
 
 // courierFailure says why a courier's answer is not usable: it failed, it exited with no answer, or its answer says the
 // question needs this machine. "" when its answer stands (or it is still at work, or it is not a courier).
@@ -40,7 +69,7 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 		case v1.MessageType_MESSAGE_TYPE_FAILED:
 			return "failed: " + firstLine(report.Body)
 		case v1.MessageType_MESSAGE_TYPE_DONE:
-			if strings.Contains(report.Body, needsLocalAccess) {
+			if answerNeedsLocal(report.Body) {
 				return "the app said the question needs this machine"
 			}
 			return ""
@@ -62,6 +91,9 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		return
 	}
 	for _, a := range all {
+		if !d.routedCourier(a.Id) {
+			continue
+		}
 		why := courierFailure(r, a)
 		if why == "" {
 			continue
@@ -74,8 +106,8 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			continue
 		}
 		caller, err := d.getAgent(r, ask.CallerId)
-		if err != nil {
-			continue
+		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
+			continue // its answer would reach nobody
 		}
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
