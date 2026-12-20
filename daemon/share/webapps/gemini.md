@@ -85,9 +85,10 @@ checked December 2026: open "Upload and tools", click "More uploads" (its submen
 branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
 Then click the dialog's "Import" button: Enter does not import. On success the dialog closes by itself and a chip
 "close <owner/name>" (lowercase, e.g. "close luisotee/agent-mesh") shows above the prompt box; a large repository may take
-a minute, so poll the snapshot for the chip. The dialog closing is NOT the failure signal. The import failed only when
-the chip never shows after polling (about 2 minutes) or the dialog stays open with an error: then press "Cancel code
-import" if it is open, and go on without the repository: a text tool's answer goes out as a chat without it, and the
+a minute: poll for it with `browse wait_for --text "close <owner/name>" --tab <tab> --timeout 60000` up to three times,
+then a snapshot. The dialog closing is NOT the failure signal. The import failed only when the chip never shows after
+those three waits, or the dialog stays open with an error: then, if the dialog is still open, press "Cancel code
+import", and go on without the repository: a text tool's answer goes out as a chat without it, and the
 `done` says the import failed and why (a pull request's review then reads its diff alone). Never end `failed` for a
 failed import. The file tools
 (image, video, music): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
