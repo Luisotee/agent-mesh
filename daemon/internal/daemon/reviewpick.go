@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -151,16 +152,25 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	if chain = d.orderYieldChain(r, kind, chain, ln.run); len(chain) == 0 {
 		return "", true // only local models were left, and a run before this one in `local.order` keeps them
 	}
-	return d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model, false
-}
-
-// resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
-// spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
-// the author's family is left it is still the pick (a fresh session; another family only swaps for it at equal or
-// greater review strength, and the slot defers this pick when it has another entry), on a model other than the
-// author's own when the chain has one. false: nothing of this CLI adds a family.
-func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
-	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, lean{})
+	// A review has other entries to fall to, so it never takes the held or spent pair freed first (as work does): the
+	// first model of the walk that some account can start now, else this kind is unusable and the slot moves on.
+	rejected := false
+	for len(chain) > 0 {
+		m := d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model
+		if m == "" {
+			return "", rejected // nothing launchable at all is as it was; one that was refused here leaves the kind unusable
+		}
+		eff := effort
+		if kind == agy.Kind && job != "" {
+			eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
+		}
+		if _, why := d.usableAccount(r, ln.run, kind, m, eff, true, ""); why == "" {
+			return m, false
+		}
+		rejected = true
+		chain = slices.DeleteFunc(slices.Clone(chain), func(x string) bool { return x == m })
+	}
+	return "", true
 }
 
 // reviewRating is the catalog's review rating of the route a CLI runs a model on (kind and route id), with the
@@ -252,7 +262,12 @@ func (d *Daemon) reviewStrengthLabel(r store.Reader, kind, model string, level r
 	return c, "review " + c.String()
 }
 
-// resolvePickBand is resolvePick with a lean preset on the tier chain (a zero lean as in resolvePick).
+// resolvePickBand is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
+// spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
+// the author's family is left it is still the pick (a fresh session; another family only swaps for it at equal or
+// greater review strength, and the slot defers this pick when it has another entry), on a model other than the
+// author's own when the chain has one. false: nothing of this CLI adds a family.
+// A lean presets the band and pace on the tier chain, and its run is the run whose reserve setting applies (a zero lean leaves the host's).
 func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor, ln lean) (reviewerPick, bool) {
 	af := author.family()
 	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil, ln)
@@ -304,7 +319,7 @@ func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job strin
 
 // profilePick is a slot's `@profile`: the profile's kind, its chain's first model (allowed, not held: a named model's
 // checks), its review effort and its MCP servers. why says what is wrong with it, "" when it is fine.
-func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (reviewerPick, string) {
+func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (reviewerPick, string) {
 	if strings.HasPrefix(kind, "@") {
 		kind = "" // a bare `@profile`: the kind is the profile's own, not `@name`
 	}
@@ -330,7 +345,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"
 	}
-	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off)
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run)
 	if why != "" {
 		return reviewerPick{}, why
 	}
@@ -341,10 +356,11 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off string) (review
 	return p, ""
 }
 
-// pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
+// pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and some account
+// can start it now (not held, offered, not at its reserve).
 // The second result is why not, "" when it is fine: a held model is passed over, so the slot's walk tries its next
 // entry (the cheap paid Go model only where the chain itself reaches it).
-func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (reviewerPick, string) {
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
 	}
@@ -361,9 +377,10 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 		// on). The effort it launches at is decided later, so an effort-level miss is caught at launch, not here.
 		return reviewerPick{}, fmt.Sprintf("%s is not listed by agy on any account here", model)
 	}
-	now := d.now()
-	if until, err := d.anyAccountFree(r, kind, model, now); err == nil && !until.IsZero() {
-		return reviewerPick{}, model + " is held until " + until.UTC().Format("2006-01-02T15:04:05Z")
+	// Usable on some account, not merely unheld on one: a model held where the launch would put it (or whose agy
+	// listing the other account doesn't offer, or at its reserve) is passed over, so the slot's walk tries its next entry.
+	if _, why := d.usableAccount(r, run, kind, model, "", true, ""); why != "" {
+		return reviewerPick{}, why
 	}
 	return newPick(kind, model, true), ""
 }

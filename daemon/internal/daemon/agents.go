@@ -1641,6 +1641,17 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		}
 	}
+	// A reviewer the daemon picked (a slot, a security pass) never starts on a model that is held, spent or at its
+	// reserve on the account it would run on: the caller falls to its next entry, as the pick would have.
+	if role == v1.AgentRole_AGENT_ROLE_REVIEWER && spawnUsable(ctx) && model != "" {
+		acct := account
+		if acct == "" {
+			acct = accountDefaultName
+		}
+		if _, why := d.usableAccount(r, runID, kind, model, effort, true, acct); why != "" {
+			return nil, exhausted("a %s reviewer on %s cannot start now: %s", kind, model, why)
+		}
+	}
 	// A default pick lands on a peak model only when nothing else can run: it waits for the window to end.
 	if m.Model == "" {
 		if pk := d.peakOf(r, kind, model); pk.ok() {

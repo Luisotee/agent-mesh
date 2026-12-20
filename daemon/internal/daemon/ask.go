@@ -649,13 +649,6 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if pickEffort != "" {
 		fallback = pickEffort // the picked profile's own review effort, as on the round path
 	}
-	effort := m.Effort
-	if spawnModel != "" {
-		mode, _ := d.modeFor(r, actor.RunId, top)
-		effort, _ = d.jobEffort(ctx, r, kind, spawnModel, revJob, m.Effort, fallback, mode)
-	} else if effort == "" {
-		effort = fallback
-	}
 	spawnMeta := subMeta(m.Meta, "spawn")
 	slug := fmt.Sprintf("review-%d-%s", pr.Number, kind)
 	if sec {
@@ -676,17 +669,17 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if !replay {
 		d.warmOpenCodeModels(ctx, kind)
-		// The chain pick already passed by every entry at a limit or reserve (headroom 0), so the
-		// security review is never held for one: an explicit pick that ReserveGuard refuses is refused.
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, "", spawnModel, effort, "a reviewer in "+top, true); err != nil {
-			return nil, err
-		}
+		// The reserve is the spawn's to check, on the account it picks (SpawnAgent): a guard here would read the default
+		// account's meter for a reviewer that runs on another.
 	}
 	spawnTier := askTier
 	if spawnProfile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
 	spawnCtx := withSpawnFallback(ctx, fallback)
+	if m.Model == "" {
+		spawnCtx = withSpawnUsable(spawnCtx) // a model the daemon picked never starts on an account that is held or spent
+	}
 	if secFromChain && spawnModel != "" && spawnProfile == "" && spawnTier != "" {
 		spawnCtx = withSpawnChainTier(spawnCtx, spawnTier)
 	}
@@ -815,7 +808,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	d.warmOpenCodeModels(ctx, "opencode")
-	d.warmUsage(ctx, r, "agy", "") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
+	d.warmReviewUsage(ctx, r) // a slot falls through to its next entry when a plan is at its reserve (usableAccount)
 	var picks []reviewerPick
 	var notes []string
 	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
@@ -1148,7 +1141,8 @@ type reviewJob struct {
 	fromChain                                                                               bool               // the model came from the tier's chain (keep the tier on the record)
 	pr                                                                                      *prInfo
 	narrow, relay                                                                           bool
-	step                                                                                    int // a relay step's number, 0 for a round
+	security                                                                                bool // a security review: its task, its job and its slug (a replacement for a limited one)
+	step                                                                                    int  // a relay step's number, 0 for a round
 	last                                                                                    *v1.Ask
 	meta                                                                                    *v1.RequestMeta
 }
@@ -1323,29 +1317,22 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if revJob == "" {
 		revJob = reviewJobOf("", j.tier, j.relay, false)
 	}
-	effort := fallback
-	if pin := j.pinnedModel(); pin != "" {
-		mode, _ := d.modeFor(r, actor.RunId, j.top)
-		effort, _ = d.jobEffort(ctx, r, j.kind, pin, revJob, j.effort, fallback, mode)
-	} else if j.effort != "" {
-		effort = j.effort
-	}
-	// A retry whose spawn went through replays it: the slug and the reserve are not looked at again.
+	// A retry whose spawn went through replays it: the slug is not looked at again.
 	spawnMeta := subMeta(j.meta, "spawn-"+j.tag)
 	slug := fmt.Sprintf("review-%d-%s", j.pr.Number, j.tag)
+	if j.security {
+		slug = fmt.Sprintf("security-%d", j.pr.Number)
+	}
 	if !d.spawnReplays(ctx, actor, spawnMeta) {
 		var err error
 		if slug, err = d.freeSlug(r, actor.RunId, j.top, slug); err != nil {
 			return fail(j.kind, err.Error())
 		}
 		member.Name = filepath.Base(j.top) + "-" + slug
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, j.kind, "", j.pinnedModel(), effort, "a "+j.kind+" reviewer in "+j.top, true); err != nil {
-			return fail(member.Name, err.Error())
-		}
 	} else {
 		member.Name = filepath.Base(j.top) + "-" + slug
 	}
-	spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: j.since, narrow: j.narrow, class: j.class}
+	spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: j.since, narrow: j.narrow, class: j.class, security: j.security}
 	if unanswered {
 		spec.last, spec.narrow = "", false
 	}
@@ -1355,12 +1342,12 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if j.profile != "" {
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
-	spawnCtx := withSpawnFallback(ctx, fallback)
+	spawnCtx := withSpawnUsable(withSpawnFallback(ctx, fallback))
 	if j.fromChain && j.pin && j.profile == "" && spawnTier != "" {
 		spawnCtx = withSpawnChainTier(spawnCtx, spawnTier)
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: j.effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, false, j.step), Job: revJob}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: j.effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, j.security, j.step), Job: revJob}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()

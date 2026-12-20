@@ -132,7 +132,16 @@ func securityOutcome(repo, pr string, sec []*v1.Ask, required, noUsableReviewer 
 		}
 	}
 	var names []string
+	notRun := false
 	for _, m := range last.Members {
+		if strings.Contains(m.Line, replacedMark) {
+			continue // a reviewer another took the place of (limited): the one that took it is the review
+		}
+		if m.Type == "limited" && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED {
+			notRun = true // at a usage limit with no other reviewer to take its place: no review was given
+			why = append(why, "security review not run: "+m.Name+" was at a usage limit and no other reviewer could take its place")
+			continue
+		}
 		names = append(names, m.Name)
 		judged := false
 		for _, v := range last.Verdicts {
@@ -143,6 +152,9 @@ func securityOutcome(repo, pr string, sec []*v1.Ask, required, noUsableReviewer 
 		if !judged {
 			why = append(why, "the security review by "+m.Name+" has no verdict recorded (it is not a clean one until it does)")
 		}
+	}
+	if len(names) == 0 && notRun {
+		return why, ""
 	}
 	if len(names) == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no security reviewer could be asked")
@@ -248,10 +260,11 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	level := levelOfTier(tier)
 	af := author.family()
 	off := d.freeModelsOff(r, top)
+	d.warmReviewUsage(ctx, r) // every entry below is tested against meters this fresh (usableAccount)
 	resolveEntry := func(e string) (reviewerPick, string) {
 		k, model := splitSlot(e)
 		if profileEntry(k, model) {
-			p, why := d.profilePick(r, k, orDefault(model, k), top, off)
+			p, why := d.profilePick(r, k, orDefault(model, k), top, off, runID)
 			if why != "" {
 				return reviewerPick{}, why
 			}
@@ -264,9 +277,9 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			return reviewerPick{}, k + " is " + reason
 		}
 		if model != "" {
-			return d.pinnedPick(r, k, model, top, off)
+			return d.pinnedPick(r, k, model, top, off, runID)
 		}
-		if ok, why := d.kindAvailableJob(r, k, tier, top, off, "review_risky"); !ok {
+		if ok, why := d.kindAvailableJob(r, k, tier, top, off, "review_risky", runID); !ok {
 			if why != "" {
 				return reviewerPick{}, why
 			}
@@ -274,7 +287,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		}
 		// A bare kind resolves to a model of a family the round hasn't had when one exists;
 		// a family the round did have is passed over across entries by the walk below.
-		p, ok := d.resolvePick(r, k, tier, top, off, "review_risky", taken, author)
+		p, ok := d.resolvePickBand(r, k, tier, top, off, "review_risky", taken, author, lean{run: runID})
 		if !ok {
 			return reviewerPick{}, e + " has no model to start on now"
 		}
@@ -317,10 +330,6 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		strength, label := d.reviewStrengthLabel(r, p.Kind, model, level)
 		if base.Kind != "" && strength < baseStrength {
 			notes = append(notes, fmt.Sprintf("kept %s (%s) over weaker %s (%s)%s: a fresh session", baseEntry, baseLabel, e, label, familyNote(p.Family)))
-			continue
-		}
-		if err := d.ReserveGuard(ctx, r, runID, p.Kind, "", model, "", "the security review", true); err != nil {
-			notes = append(notes, fmt.Sprintf("%s (%s) is at its limit or reserve: passed by", e, p.Kind))
 			continue
 		}
 		if offForReview, _ := d.kindFiltered(r, p.Kind, "review"); offForReview {

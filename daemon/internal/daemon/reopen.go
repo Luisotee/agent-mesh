@@ -301,37 +301,13 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		// A named model is the user's choice: a hold does not refuse it, but the record says it may fail again.
 		// With no account pinned, the first account in try order on which the model is not held takes it (a model
 		// held on the default login may be free on an added one); every account held keeps it on the first
-		// account, with the hold note. A pin still wins: only that account is ever tried. An account at its Go or
-		// agy reserve is passed over too, as in firstFreeJob, or reserveCheck at launch would refuse the spawn
-		// though a later account could run it.
+		// account, with the hold note (usableAccount: an account at its reserve, or whose agy listing doesn't offer the
+		// model, is passed over too, or the launch would refuse the spawn though a later account could run it). A pin still
+		// wins: only that account is ever tried.
 		account := pin
 		if pin == "" && pickPin == "" {
-			now := d.now()
-			lim := d.reserveLimits(r, kind)
-			for _, acct := range d.accountTryOrder(r, kind, model, "") {
-				var until time.Time
-				var err error
-				isGo := goModel(kind, model)
-				if isGo {
-					until, _, err = d.goEntryHold(r, kind, acct, model, now)
-				} else {
-					until, _, err = d.modelHoldFor(r, kind, acct, model, now)
-				}
-				if err != nil || !until.IsZero() {
-					continue
-				}
-				if isGo {
-					glim := d.reserveLimits(r, opencode.Kind)
-					if !glim.off() && d.goModelAtReserveCached(goHoldAccount(kind, acct), model, glim, reviewer) != nil {
-						continue
-					}
-				} else if kind == agy.Kind && !d.agyAccountOffers(acct, model, eff) {
-					continue // this account's own listing does not offer the model at the launch effort
-				} else if kind == agy.Kind && !lim.off() && d.agyModelAtReserveCached(acct, model, eff, lim, reviewer) != nil {
-					continue
-				}
+			if acct, why := d.usableAccount(r, "", kind, model, eff, reviewer, ""); why == "" {
 				account = acct
-				break
 			}
 		}
 		if pickPin != "" && kind == agy.Kind && !d.agyAccountOffers(account, model, eff) {
