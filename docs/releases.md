@@ -39,6 +39,43 @@ Each archive is one folder with `bin/{meshd,mesh,mesh-term,mesh-relay}`, `share/
 
 `--no-sign` builds an unverified test archive. A real release is signed with `minisign` (`apt install minisign`, `brew install minisign`, or from [jedisct1/minisign](https://jedisct1.github.io/minisign/); without sudo, `apt-get download minisign && dpkg -x minisign_*.deb x` and copy `x/usr/bin/minisign` into `~/.local/bin`); the secret key stays off the repo. The installer and verifier accept minisign only (a `.sig` from cosign is refused: it cannot be verified against the pinned key here).
 
+## Build on a build host
+
+A release with the apps needs about 3 GB at its peak (Gradle) and the checks of two workers beside it can fill a small machine: `--remote HOST` builds on a Linux host of the knowledge store instead (`mesh ssh --host`), and only the light steps stay here.
+
+```bash
+scripts/release.sh --version v0.2.0 --out ~/agent-mesh-dist/v0.2.0 --apps --remote <host> --remote-user mesh-build \
+  --sign-secret release-minisign-key --android-secret release-android-signing
+```
+
+- **What runs where.** The host clones the pushed commit of `origin` (a public https URL; an unpushed `HEAD` is refused, never a copy of this tree) into a bare mirror and a fresh worktree under `~/agent-mesh-release/<version>-<commit>/`, runs this script there with `--stage` (everything but the Windows desktop; no key; the Android files left unsigned as `agent-mesh_<version>_android-unsigned.apk` and `.aab`) detached from the connection, and the files come back with `tar`. Run the same command again to re-attach to a build still going or to fetch a finished one; remove that folder on the host to build again. The Windows installer and zips are built here (through the Windows side), the Android files are signed here, then `SHA256SUMS` is made and signed here. Nothing on the host holds a key.
+- **The build host.** A Linux machine (x86-64 or arm64) with an unprivileged build user (no sudo, not in the docker group), `git`, `curl`, `unzip`, `zip`, `rsync`, python3 and a JDK or two; as root `useradd -m mesh-build`, and on arm64 `apt install box64` (the Android resource compiler `aapt2` is an x86-64 program; leave its binfmt entry off, `ln -s /dev/null /etc/binfmt.d/box64.conf`, so nothing else on the host is run through it). Then, as the build user, from a checkout of this repo: `scripts/setup-build-host.sh` installs Go, Node 22 and pnpm, buf, rcodesign (arm64), the Android toolchain and the aapt2 wrapper under `~/.local`, and puts them on the login PATH. The offloaded checks of `mesh offload` use the same user and toolchain.
+- **Trust.** The build host's output is what gets signed: a compromised host could ship a binary the signature then vouches for. The script takes only plain files with plain names from the host's tar (no links, no paths) and removes `SHA256SUMS` before writing it, so a bad host can't write outside the release folder, but it can still choose the content. Keep it patched and the build user unprivileged; to check a release, rebuild one linux archive here (`-trimpath` builds are reproducible: `scripts/release.sh` without `--remote` and compare the sha256).
+
+### Signing with the stored secrets
+
+`--sign-secret NAME` and `--android-secret NAME` run `scripts/release-sign.sh` through `mesh secret run`, so the key files can leave this machine. The secrets are `file` secrets (their value reaches the program as a file whose path is in an environment variable; one secret per run):
+
+- `release-minisign-key`: signs `SHA256SUMS` (`release-sign.sh minisign OUT`, variable `MINISIGN_KEY`). The key also signs the defaults feed (`scripts/sign-defaults.sh` still reads the key file).
+- `release-android-signing`: one secret holding the keystore and its password together (a run takes one secret and signing needs both), variable `AGENT_MESH_ANDROID_SIGNING_FILE`; `release-sign.sh android OUT VERSION`. The user makes it once from the key files:
+
+```bash
+cd ~/.config/agent-mesh-release
+tar -cf /tmp/android-signing.tar android-release.p12 android-keystore.password
+mesh secret set --name release-android-signing --kind file --from-file /tmp/android-signing.tar \
+  --about "agent-mesh Android release keystore and its password in one tar: signs the APK and AAB"
+rm /tmp/android-signing.tar
+```
+
+Each is approved once as released code (a lead may, with `secrets.leads_approve`), from a clean checkout at a commit on `main`:
+
+```bash
+mesh secret request --released --name release-minisign-key --program <checkout>/scripts/release-sign.sh --inject-as MINISIGN_KEY --why "sign a release"
+mesh secret request --released --name release-android-signing --program <checkout>/scripts/release-sign.sh --inject-as AGENT_MESH_ANDROID_SIGNING_FILE --why "sign the Android apk and aab"
+```
+
+`release-sign.sh` never calls `mesh` (a `mesh` inside a secret run would fall back to the device token) and finds its tools in the real home (`~/.local/bin/minisign`, `~/.local/opt/android-sdk`, `~/.local/opt/jdk-21`). It signs `SHA256SUMS` only after every file it lists is present and matches. Until `release-android-signing` exists, pass `--android-keystore` and `--android-password-file` with `--remote`: the same script signs with the key files.
+
 ## The keys
 
 They live on the maintainer's machine in `~/.config/agent-mesh-release/` (mode 0700, each file 0600), never in a repo, a message or a log:
