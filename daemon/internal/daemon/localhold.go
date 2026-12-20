@@ -39,6 +39,9 @@ const (
 	localHoldDefaultWay = 30 * time.Minute
 	localHoldPoll       = 2 * time.Second
 	localHoldKeep       = 7 * 24 * time.Hour
+	// localHoldProjWindow is how long a refused project's claim outlives its last ask: the CLI asks every 30 s, so a
+	// device that stopped asking stops claiming within three polls.
+	localHoldProjWindow = 90 * time.Second
 )
 
 // localHoldRT is what the daemon keeps of the holds in memory: the engines a hold waits to drain (no new pick or call
@@ -86,7 +89,7 @@ func (d *Daemon) projectYields(r store.Reader, project string) string {
 	return snap.yieldsRank(d.projectRank(r, d.localOrder(r), project))
 }
 
-// holdProjectWaits are the projects whose device hold asked within `patientActiveWindow` and was refused for its place
+// holdProjectWaits are the projects whose device hold asked within `localHoldProjWindow` and was refused for its place
 // in the order: a claim like a waiting agent's, so the runs after it yield while it waits to retry.
 func (d *Daemon) holdProjectWaits() []string {
 	h := &d.rt.localHold
@@ -94,7 +97,7 @@ func (d *Daemon) holdProjectWaits() []string {
 	defer h.mu.Unlock()
 	var out []string
 	for p, at := range h.projWait {
-		if d.now().Sub(at) > patientActiveWindow {
+		if d.now().Sub(at) > localHoldProjWindow {
 			delete(h.projWait, p)
 			continue
 		}

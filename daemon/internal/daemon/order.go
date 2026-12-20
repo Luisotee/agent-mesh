@@ -233,11 +233,33 @@ func (d *Daemon) projectRank(r store.Reader, order []string, project string) int
 		repo = orderRepoOf(repo) // a linked worktree stands for its main checkout, as a root's repo does
 	}
 	for i, e := range order {
-		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", repo) {
+		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", repo) || (!filepath.IsAbs(repo) && d.orderNamesFolder(r, e, project)) {
 			return i
 		}
 	}
 	return len(order)
+}
+
+// orderNamesFolder reports whether an entry (an absolute path, or a group of `projects.groups`) holds a folder of
+// that bare name, for a project given by its folder name alone.
+func (d *Daemon) orderNamesFolder(r store.Reader, entry, name string) bool {
+	if p := filepath.Clean(expandHome(entry)); filepath.IsAbs(p) && strings.EqualFold(filepath.Base(p), name) {
+		return true
+	}
+	if v, err := d.Setting(r, "projects.groups"); err == nil {
+		if groups, ok := v.(map[string]any); ok {
+			if list, ok := groups[entry]; ok {
+				if repos, err := settings.LaunchArgsOf(list); err == nil {
+					for _, p := range repos {
+						if strings.EqualFold(filepath.Base(filepath.Clean(expandHome(p))), name) {
+							return true
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // yields says why a run gives way on the local engines: empty when it holds them or none comes before it.

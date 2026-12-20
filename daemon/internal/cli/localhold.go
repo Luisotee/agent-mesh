@@ -115,6 +115,7 @@ func LocalHold(env Env, args []string) int {
 				err = ctx.Err()
 			case <-time.After(min(holdTurnPoll, time.Until(until))):
 				req.Meta = &v1.RequestMeta{MutationId: uuid.NewString()}
+				req.WaitSeconds = max(1, int32(time.Until(until).Seconds())) //nolint:gosec // G115: at most the --wait, seconds
 				resp, err = conn.Mesh.HoldLocalEngine(ctx, connect.NewRequest(req))
 			}
 		}
@@ -162,8 +163,8 @@ func holdTurnWait(wait time.Duration) time.Duration {
 	return 30 * time.Minute
 }
 
-// projectArg is --project as the daemon reads it: a path (starting with `.`, `~` or `/`) made absolute against the
-// caller's cwd, a name as it is.
+// projectArg is --project as the daemon reads it: a path starting with `.` or `/` made absolute against the caller's
+// cwd, a name (or a `~/` path, which the daemon expands) as it is.
 func projectArg(p string) string {
 	p = strings.TrimSpace(p)
 	if strings.HasPrefix(p, ".") || strings.HasPrefix(p, "/") {
