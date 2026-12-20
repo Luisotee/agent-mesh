@@ -249,6 +249,22 @@ func (d *Daemon) webappTrains(r store.Reader, w *webappRecipe) bool {
 // against sending its code to a model that trains (`repos.no_free_models`, and `models.training` `avoid` for a site
 // that may train), or all its couriers busy. An ask that is refused falls back; the user is never locked out.
 func (d *Daemon) webappRefusal(r store.Reader, w *webappRecipe, repo string, now time.Time) string {
+	if why := d.webappHoldOrRule(r, w, repo, now); why != "" {
+		return why
+	}
+	if d.webappCapFull(r, w) {
+		return fmt.Sprintf("%d %s couriers already run (`webapps.parallel`)", d.webappCouriers(r, w.Name), w.Label)
+	}
+	return ""
+}
+
+// webappCapFull is whether all the site's couriers run (`webapps.parallel`): a patient ask waits for one, others go to a CLI.
+func (d *Daemon) webappCapFull(r store.Reader, w *webappRecipe) bool {
+	return d.webappCouriers(r, w.Name) >= d.webappParallel(r)
+}
+
+// webappHoldOrRule is the refusal that is not the courier cap: a hold, the repo's rule, the training rule ("" when none).
+func (d *Daemon) webappHoldOrRule(r store.Reader, w *webappRecipe, repo string, now time.Time) string {
 	if until := d.webappHeld(r, w.Name, now); until.After(now) {
 		return fmt.Sprintf("%s is held until %s", w.Label, until.Local().Format("15:04"))
 	}
@@ -257,9 +273,6 @@ func (d *Daemon) webappRefusal(r store.Reader, w *webappRecipe, repo string, now
 	}
 	if d.webappTrains(r, w) && d.trainingMode(r) == "avoid" {
 		return fmt.Sprintf("%s may keep or train on what it is sent and `models.training` is `avoid` (`webapps.training_off` says it does not)", w.Label)
-	}
-	if n, max := d.webappCouriers(r, w.Name), d.webappParallel(r); n >= max {
-		return fmt.Sprintf("%d %s couriers already run (`webapps.parallel`)", n, w.Label)
 	}
 	return ""
 }
@@ -720,7 +733,11 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 	var out []routing.Candidate
 	now := d.nowTime()
 	for _, w := range d.webappSites(r) {
-		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappRefusal(r, w, repo, now) != "" {
+		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappHoldOrRule(r, w, repo, now) != "" {
+			continue
+		}
+		// All the site's couriers out: a patient ask stays a candidate and waits for one (askFresh); the others go to a CLI.
+		if d.webappCapFull(r, w) && ln.pace != routing.PacePatient {
 			continue
 		}
 		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held. A
