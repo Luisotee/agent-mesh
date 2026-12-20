@@ -192,20 +192,22 @@ const (
 	limitBackoffCap   = 8 * time.Hour
 )
 
-// limitNamedReset reports whether a limit named its own reset (absolute or relative): a limit that did not is held
-// for the assumed hold, and only that hold is ever lengthened.
-func limitNamedReset(rl *adapterv1.RateLimited) bool {
-	if rl.ResetAt != nil {
+// limitNamedReset reports whether a limit named a reset that limitUntil uses at `at`: an absolute reset still ahead,
+// or a relative one that parses positive. An assumed default (the OpenCode hold a usage limit gets when it names none)
+// is not named, so it is lengthened like the plain hold. Mirrors limitUntil: a past or unparsable reset is no reset.
+func limitNamedReset(rl *adapterv1.RateLimited, at time.Time) bool {
+	if rl.ResetAt != nil && rl.ResetAt.AsTime().After(at) {
 		return true
 	}
 	if rl.ResetIn == "" {
 		return false
 	}
-	if rl.ResetIn == opencode.DefaultRateHold.String() {
+	if rl.ResetIn == opencode.DefaultRateHold.String() || rl.ResetIn == opencode.DefaultLimitHold.String() {
 		_, named := opencode.NamedReset(rl.Message)
 		return named
 	}
-	return true
+	d, err := time.ParseDuration(rl.ResetIn)
+	return err == nil && d > 0
 }
 
 // backoffHoldUntil lengthens an assumed hold that ended too early: an unnamed limit that recurs within the grace after
@@ -213,7 +215,7 @@ func limitNamedReset(rl *adapterv1.RateLimited) bool {
 // reopen). The new hold is twice the previous one, floored at the assumed hold and capped at limitBackoffCap, so each
 // repeat doubles it. The previous duration is read from the row (until − updated_at), so no new state is kept.
 func (d *Daemon) backoffHoldUntil(tx *store.Tx, kind, account, model string, rl *adapterv1.RateLimited, at, until time.Time) (time.Time, error) {
-	if limitNamedReset(rl) {
+	if limitNamedReset(rl, at) {
 		return until, nil
 	}
 	prev, known, err := tx.Reader.ModelHoldRow(kind, account, model)
