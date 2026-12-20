@@ -398,7 +398,7 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 		return ""
 	}
 	r := d.store.Read(context.Background())
-	out := d.toolsPointer(r, a) + guidancePointer(a) + d.webappPointer(r, a) // tools first: it is the line an agent most often misses
+	out := d.toolsPointer(r, a) + guidancePointer(a) + d.webappPointer(r, a) + browsePointer(a) // tools first: it is the line an agent most often misses
 	if d.toldOfStore(r, a) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
@@ -664,4 +664,13 @@ func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 		return false
 	}
 	return !(d.freeAgent(me) && !d.trainingAcceptAll(r))
+}
+
+// browsePointer names an agent's browse group: its tabs are opened with it (`--group`) and closed before `done`.
+// The daemon closes what is left when the agent stops; Claude's native `--chrome` is not in this lane.
+func browsePointer(a *v1.Agent) string {
+	if !browseLaunched(a) {
+		return ""
+	}
+	return " Your browser tabs: open them with `--group \"" + browseGroupOf(a) + "\"` and close them before `done`."
 }

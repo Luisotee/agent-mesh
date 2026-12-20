@@ -60,7 +60,7 @@ The page changes without notice: find controls by their visible name in `browse 
 selector, and trust the snapshot over these notes. Words below in quotes are what the page showed when this was
 written (December 2026).
 
-1. **Open.** `browse navigate https://gemini.google.com/app --browser <browser> --group "agent-mesh courier"
+1. **Open.** `browse navigate https://gemini.google.com/app --browser <browser> --group "<your tab group, named in your task>"
    --keepOpen --allowedOrigins '["gemini.google.com","accounts.google.com"]'`; keep the `tab` id it prints. A fresh chat has a
    prompt box with a "+"/tools menu. Signed out (a "Sign in" button or an accounts.google.com page): sign in is the
    user's alone. Hold the site for an hour (`mesh webapp-hold`), tell the user with `mesh send user --type notify`
