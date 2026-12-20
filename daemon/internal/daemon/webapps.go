@@ -314,7 +314,7 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 	}
 	why := cutLine(m.Why, 300)
 	// One model of the app (its picker label) is held alone: the courier moves to the next model, and the site stays open.
-	key, model := site, strings.TrimSpace(m.Model)
+	key, model := site, cutLine(strings.TrimSpace(m.Model), 40)
 	if model != "" {
 		key = webappModelHold(site, model)
 	}
