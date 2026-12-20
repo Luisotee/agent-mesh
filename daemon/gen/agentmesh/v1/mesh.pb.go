@@ -11577,8 +11577,11 @@ func (x *RetireAgentRequest) GetAgent() string {
 }
 
 type RetireAgentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+	// a warning for whoever retired it, nothing is refused.
+	LeftUndone    []string `protobuf:"bytes,2,rep,name=left_undone,json=leftUndone,proto3" json:"left_undone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11616,6 +11619,13 @@ func (*RetireAgentResponse) Descriptor() ([]byte, []int) {
 func (x *RetireAgentResponse) GetAgent() *Agent {
 	if x != nil {
 		return x.Agent
+	}
+	return nil
+}
+
+func (x *RetireAgentResponse) GetLeftUndone() []string {
+	if x != nil {
+		return x.LeftUndone
 	}
 	return nil
 }
@@ -11678,7 +11688,10 @@ type StopRunResponse struct {
 	// The agents this call retired (those already stopped are not listed).
 	Retired []string `protobuf:"bytes,2,rep,name=retired,proto3" json:"retired,omitempty"`
 	// What became of each agent's worktree.
-	Worktrees     []*WorktreeOutcome `protobuf:"bytes,3,rep,name=worktrees,proto3" json:"worktrees,omitempty"`
+	Worktrees []*WorktreeOutcome `protobuf:"bytes,3,rep,name=worktrees,proto3" json:"worktrees,omitempty"`
+	// What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+	// stopped agent's leftovers. A warning: the stop is not refused.
+	LeftUndone    []string `protobuf:"bytes,4,rep,name=left_undone,json=leftUndone,proto3" json:"left_undone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11730,6 +11743,13 @@ func (x *StopRunResponse) GetRetired() []string {
 func (x *StopRunResponse) GetWorktrees() []*WorktreeOutcome {
 	if x != nil {
 		return x.Worktrees
+	}
+	return nil
+}
+
+func (x *StopRunResponse) GetLeftUndone() []string {
+	if x != nil {
+		return x.LeftUndone
 	}
 	return nil
 }
@@ -20026,16 +20046,20 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\bproblems\x18\t \x03(\tR\bproblems\"Y\n" +
 	"\x12RetireAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
-	"\x05agent\x18\x02 \x01(\tR\x05agent\"@\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\"a\n" +
 	"\x13RetireAgentResponse\x12)\n" +
-	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"V\n" +
+	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1f\n" +
+	"\vleft_undone\x18\x02 \x03(\tR\n" +
+	"leftUndone\"V\n" +
 	"\x0eStopRunRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
-	"\x06run_id\x18\x02 \x01(\tR\x05runId\"\x8d\x01\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\"\xae\x01\n" +
 	"\x0fStopRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run\x12\x18\n" +
 	"\aretired\x18\x02 \x03(\tR\aretired\x12;\n" +
-	"\tworktrees\x18\x03 \x03(\v2\x1d.agentmesh.v1.WorktreeOutcomeR\tworktrees\"X\n" +
+	"\tworktrees\x18\x03 \x03(\v2\x1d.agentmesh.v1.WorktreeOutcomeR\tworktrees\x12\x1f\n" +
+	"\vleft_undone\x18\x04 \x03(\tR\n" +
+	"leftUndone\"X\n" +
 	"\x10DeleteRunRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\"P\n" +

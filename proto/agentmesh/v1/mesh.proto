@@ -4414,6 +4414,9 @@ message RetireAgentRequest {
 
 message RetireAgentResponse {
   Agent agent = 1;
+  // What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+  // a warning for whoever retired it, nothing is refused.
+  repeated string left_undone = 2;
 }
 
 message StopRunRequest {
@@ -4427,6 +4430,9 @@ message StopRunResponse {
   repeated string retired = 2;
   // What became of each agent's worktree.
   repeated WorktreeOutcome worktrees = 3;
+  // What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+  // stopped agent's leftovers. A warning: the stop is not refused.
+  repeated string left_undone = 4;
 }
 
 message DeleteRunRequest {

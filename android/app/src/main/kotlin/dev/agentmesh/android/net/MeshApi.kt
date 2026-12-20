@@ -561,13 +561,13 @@ interface MeshApi {
     /** Stops an agent's process (its whole process group). Its worktree and branch stay. */
     suspend fun stopAgent(agent: String)
 
-    /** Stops an agent on purpose and keeps its branch: a message to it, or a resume, brings it back. */
-    suspend fun retireAgent(agent: String)
+    /** Stops an agent on purpose and keeps its branch: a message to it, or a resume, brings it back. Returns what it leaves undone (a warning). */
+    suspend fun retireAgent(agent: String): List<String>
 
     /** Gives a run another title. */
     suspend fun renameRun(runId: String, title: String)
 
-    /** Closes a run: its agents are retired and their finished worktrees go. Returns the ids it retired. */
+    /** Closes a run: its agents are retired and their finished worktrees go. Returns what the run leaves undone (a warning). */
     suspend fun stopRun(runId: String): List<String>
 
     /** Deletes an ended run: the host forgets its agents, messages and files. Returns what stayed on disk (a worktree or branch with work). */
@@ -967,16 +967,15 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.resumeAgent(ResumeAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
     }
 
-    override suspend fun retireAgent(agent: String) {
-        service.retireAgent(RetireAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
-    }
+    override suspend fun retireAgent(agent: String): List<String> =
+        service.retireAgent(RetireAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().leftUndoneList
 
     override suspend fun renameRun(runId: String, title: String) {
         service.renameRun(RenameRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setTitle(title).build()).ok()
     }
 
     override suspend fun stopRun(runId: String): List<String> =
-        service.stopRun(StopRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).build()).ok().retiredList
+        service.stopRun(StopRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).build()).ok().leftUndoneList
 
     override suspend fun deleteRun(runId: String): List<String> =
         service.deleteRun(DeleteRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).build()).ok().worktreesList

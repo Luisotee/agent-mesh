@@ -50,6 +50,8 @@ sealed interface AgentAction {
 fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succeeded: Boolean) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    // What a retire or a stop left undone: shown in the dialog until the user closes it (a warning, nothing was refused).
+    var leftShown by remember { mutableStateOf(emptyList<String>()) }
     var title by remember(action) { mutableStateOf((action as? AgentAction.RenameRun)?.title.orEmpty()) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -79,10 +81,11 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
             try {
                 val api = runtime.connectedApi()
                 var kept = emptyList<String>()
+                var left = emptyList<String>()
                 when (action) {
                     is AgentAction.StopAgent -> api.stopAgent(action.agentId)
-                    is AgentAction.RetireAgent -> api.retireAgent(action.agentId)
-                    is AgentAction.StopRun -> api.stopRun(action.runId)
+                    is AgentAction.RetireAgent -> left = api.retireAgent(action.agentId)
+                    is AgentAction.StopRun -> left = api.stopRun(action.runId)
                     is AgentAction.DeleteRun -> kept = api.deleteRun(action.runId)
                     is AgentAction.RenameRun -> api.renameRun(action.runId, title.trim())
                     is AgentAction.RemoveBacklogItem -> api.removeBacklogItem(action.id)
@@ -96,6 +99,10 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                     is AgentAction.EndShell -> { runtime.closeShell(action.shellId); prefs.forgetPhoneShell(runtime.hostId, action.shellId) }
                 }
                 if (kept.isNotEmpty()) Toast.makeText(context, "Deleted. Kept on disk, with its work: ${kept.joinToString("; ")}", Toast.LENGTH_LONG).show()
+                if (left.isNotEmpty()) {
+                    leftShown = left
+                    return@launch
+                }
                 onDone(true)
             } catch (e: CancellationException) {
                 throw e
@@ -108,19 +115,29 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         }
     }
     val rename = action as? AgentAction.RenameRun
+    val warning = leftShown
     AlertDialog(
         onDismissRequest = { if (!busy) onDone(false) },
         title = { Text(head) },
         text = {
             Column {
-                if (body.isNotEmpty()) Text(body)
+                if (warning.isNotEmpty()) {
+                    Text("Done, with work left undone (nothing was refused):")
+                    warning.forEach { Text("• $it", Modifier.testTag("action-left"), style = MaterialTheme.typography.bodySmall) }
+                } else if (body.isNotEmpty()) {
+                    Text(body)
+                }
                 if (rename != null) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("action-title"), label = { Text("Title") }, singleLine = true)
                 if (error.isNotEmpty()) Text(error, Modifier.testTag("action-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (!connected) Text("Not connected to the host: reconnect first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
-            TextButton(onClick = ::confirm, enabled = !busy && connected && (rename == null || (title.isNotBlank() && title.trim() != rename.title)), modifier = Modifier.testTag("action-confirm")) { Text(verb) }
+            if (warning.isNotEmpty()) {
+                TextButton(onClick = { onDone(true) }, modifier = Modifier.testTag("action-confirm")) { Text("Close") }
+            } else {
+                TextButton(onClick = ::confirm, enabled = !busy && connected && (rename == null || (title.isNotBlank() && title.trim() != rename.title)), modifier = Modifier.testTag("action-confirm")) { Text(verb) }
+            }
         },
         dismissButton = { TextButton(onClick = { if (!busy) onDone(false) }, modifier = Modifier.testTag("action-cancel")) { Text("Cancel") } },
     )

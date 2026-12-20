@@ -1068,7 +1068,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
 		cm, ce, cd := target(a)
-		reopen := wakes || model != cm || effort != ce || deny != cd
+		// A planner launched in its CLI's plan mode keeps that mode for its process, and the approval of a live one must
+		// relaunch it: nothing else moves the mode, so it would sit in plan mode with no edit rights (the courier, 2026-12-20,
+		// waited an hour for a relaunch that never came). Every CLI with a plan mode (`plan_mode.<kind>`) is the same.
+		relaunch := executes && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.DenyEdits && !a.Plain && d.planModeFor(tx.Reader, a.Kind)
+		reopen := wakes || relaunch || model != cm || effort != ce || deny != cd
 		if reopen && a.SessionId == "" {
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened on its "+
 				"execution model: approve it again once it has started", a.Name)
