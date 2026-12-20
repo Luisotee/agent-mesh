@@ -79,9 +79,19 @@ written (December 2026).
    noted, then say in your `done` what ran. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
-Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code: in
-"More uploads" choose Import Code, paste the repository address the task gives, and wait for it to import (a large
-repository takes a while; a snapshot shows its progress); if the import fails, say so in your `done`. The file tools
+Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code, live
+checked December 2026: open "Upload and tools", click "More uploads" (its submenu opens on the click; click again if
+"Import code" is not listed), choose "Import code" (lowercase in the menu). The dialog has a textbox "GitHub repository or
+branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
+Then click the dialog's "Import" button: Enter does not import. On success the dialog closes by itself and a repo card shows above the
+prompt box ("Ask Gemini" sits under it): its visible text is the repository name in lowercase (e.g. "luisotee/agent-mesh"),
+and the snapshot names its button "close <owner/name>". A large repository may take a minute: poll with
+`browse wait_for --text "<owner/name>" --tab <tab> --timeout 60000` up to three times, then a snapshot that must show
+`button "close <owner/name>"`. The dialog closing is NOT the failure signal. The import failed only when the chip never shows after
+those three waits, or the dialog stays open with an error: then, if the dialog is still open, press "Cancel code
+import", and go on without the repository: a text tool's answer goes out as a chat without it, and the
+`done` says the import failed and why (a pull request's review then reads its diff alone). Never end `failed` for a
+failed import. The file tools
 (image, video, music): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
 that reads the media's address), under the out folder the task names; if a save fails, leave the file in the app and
 give its chat address. Canvas is text: its document (Share & export, Copy Contents) is the answer. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a

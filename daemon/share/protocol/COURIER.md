@@ -26,8 +26,9 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   Say in your `done` which model and effort ran.
 - **A tool the task names.** Your task's "Tool" section says which of the app's own tools to use and why. Turn it on the
   way the recipe's Tools step says, and check it is on before you send. A file the app makes is saved under the out folder
-  the task names, and every saved path (absolute) goes in your `done`. A tool the menu lacks: say so in your `done`; a
-  text tool gives a chat answer instead, a file tool ends `failed` with the reason. A tool's own quota message:
+  the task names, and every saved path (absolute) goes in your `done`. A tool the menu lacks, or a text tool that fails
+  (Import Code: the import does not finish): say so in your `done` and go on with the task without it, a text tool
+  giving a chat answer instead; only a file tool that cannot be made ends `failed`, with the reason. A tool's own quota message:
   `mesh webapp-hold --site <site> --tool <name> --until <the reset time the page names> --why "<its words>"`.
 - **A model that is not on the plan.** A picker entry that opens an upgrade dialog (the model is not on this plan) is
   held for a week, so later asks skip it without a dialog: `mesh webapp-hold --site <site> --model <label> --until

@@ -174,6 +174,6 @@ func (w *webappRecipe) toolLine(use *webappToolUse, outDir string) string {
 	if t.Returns == "file" {
 		s += "It makes a file: save the file under `" + filepath.ToSlash(outDir) + "` and list each saved path (absolute) in your `done`. A file you cannot save: leave it in the app and give its chat address in the `done`, said plainly. "
 	}
-	s += "If the menu does not offer it, say so in your `done`: a text tool gives a chat answer instead, a file tool ends `failed` with the reason."
+	s += "If the menu does not offer it, or it fails (an Import Code that does not finish), say so in your `done` and go on without it: a text tool gives a chat answer instead; only a file tool that cannot be made ends `failed` with the reason."
 	return s
 }
