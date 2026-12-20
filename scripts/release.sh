@@ -282,7 +282,7 @@ remote_build() {
   for f in "$out"/*; do
     n="$(basename "$f")"
     case "$n" in
-      agent-mesh_*_linux_*.tar.gz|agent-mesh_*_darwin_*.tar.gz|agent-mesh_*_windows_*.zip|*android-unsigned*|SHA256SUMS*) ;;
+      agent-mesh_*_linux_*.tar.gz|agent-mesh_*_darwin_*.tar.gz|agent-mesh_*_windows_*.zip|agent-mesh_*_android*|SHA256SUMS*) ;;
       *) app_assets+=("$n") ;;
     esac
   done
