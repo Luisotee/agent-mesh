@@ -18,7 +18,7 @@ import (
 
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
 func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
-	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{}, "")
+	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{run: runID}, "")
 }
 
 // askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
@@ -503,7 +503,7 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			break
 		}
 	}
-	kind := d.defaultKindJobTier(r, runID, repo, lean{}, job, tier)
+	kind := d.defaultKindJobTier(r, runID, repo, lean{run: runID}, job, tier)
 	hasTiers := func(k string) bool {
 		for _, t := range tiers {
 			if t == "" {
@@ -564,14 +564,14 @@ func askerRole(question string) string {
 // `askKind`.
 func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e, account string, err error) {
 	if tier == "" && model == "" {
-		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{}, "")
+		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{run: runID}, "")
 		return k, m, e, account, err
 	}
 	if k, err = d.askKindFor(ctx, r, kind, model); err != nil {
 		return "", "", "", "", err
 	}
 	if k == "" {
-		k = d.defaultKindJobTier(r, runID, repo, lean{}, roleDefaultJob(role), tier)
+		k = d.defaultKindJobTier(r, runID, repo, lean{run: runID}, roleDefaultJob(role), tier)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	ln := d.leanFor(r, runID, repo)

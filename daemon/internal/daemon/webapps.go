@@ -811,7 +811,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		var err error
 		what := "a " + w.Label + " courier in " + top
 		skip := map[string]string{"copilot": "has no browser"}
-		kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, courierRole, actor.RunId, top, "", "low", what, skip, lean{}, "")
+		kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, courierRole, actor.RunId, top, "", "low", what, skip, lean{run: actor.RunId}, "")
 		if err != nil {
 			return nil, "", err
 		}

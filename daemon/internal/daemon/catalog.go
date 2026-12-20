@@ -617,7 +617,8 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 		job.Pace = ln.pace
 	}
 	if job.Pace == "" {
-		job.Pace, _ = d.paceFor(r, "", repo)
+		// a run's own pace wins over its repo's (`axisFor`): a lean that names only the run still gets it
+		job.Pace, _ = d.paceFor(r, ln.run, repo)
 	}
 	job.Pace = d.resolvePace(r, job.Pace)
 	if routing.CostFirst(job.Pace) {

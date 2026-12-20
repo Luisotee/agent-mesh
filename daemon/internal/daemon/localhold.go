@@ -146,6 +146,22 @@ func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 	return out
 }
 
+// heldEnginesUntil is the latest end of the active GPU holds of each engine (localhold.go's holds, the ones heldEngines
+// names): the time a patient pick may wait for before the engine can come back.
+func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil {
+		return nil
+	}
+	out := map[string]time.Time{}
+	for _, h := range holds {
+		if h.Until.After(out[h.Engine]) {
+			out[h.Engine] = h.Until
+		}
+	}
+	return out
+}
+
 // localEngineActivity counts the turns in flight and the idle agents on an engine.
 func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle int, roots map[string]bool) {
 	roots = map[string]bool{}

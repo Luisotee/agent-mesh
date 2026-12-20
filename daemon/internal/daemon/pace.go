@@ -284,6 +284,11 @@ func (d *Daemon) localWaitable(model string) bool {
 		if v.canWake(now) {
 			return true
 		}
+		// A GPU hold ends on its own (its TTL, or its turns ending), so its engine is waited for until then. The hold
+		// keeps the engine off: this only lets a patient pick wait, never wakes it.
+		if v.held != "" && v.heldUntil.After(now) {
+			return true
+		}
 	}
 	return false
 }

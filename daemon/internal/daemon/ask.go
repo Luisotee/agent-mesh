@@ -302,7 +302,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, lean{}, roleDefaultJob(roleForPick), m.Tier)
+		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, lean{run: actor.RunId}, roleDefaultJob(roleForPick), m.Tier)
 	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	fresh := !d.spawnReplays(ctx, actor, meta)
@@ -647,7 +647,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJob(r, actor.RunId, top, lean{}, "review")
+		kind = d.defaultKindJob(r, actor.RunId, top, lean{run: actor.RunId}, "review")
 	}
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model

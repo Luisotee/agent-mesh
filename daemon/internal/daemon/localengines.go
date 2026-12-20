@@ -110,7 +110,8 @@ type localRuntime struct {
 	mu         sync.Mutex
 	engines    map[string]*localEngineRT
 	off        map[string]bool
-	held       map[string]string // engine → its GPU hold's line (localhold.go); held engines are in off too
+	held       map[string]string    // engine → its GPU hold's line (localhold.go); held engines are in off too
+	heldUntil  map[string]time.Time // engine → when its GPU hold ends (its latest active hold); a patient pick waits for it
 	found      []localFound
 	lastDetect time.Time
 	synced     bool
@@ -142,6 +143,9 @@ type localView struct {
 	// held: the line of a GPU hold that keeps it off, or of one waiting for its turns to end (localhold.go).
 	held  string
 	drain bool // a hold waits for its turns: no new pick, call or wake
+	// heldUntil: when the GPU hold on the engine ends (zero: none). A patient pick waits for it (localWaitable); it is
+	// never woken before then.
+	heldUntil time.Time
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
@@ -194,10 +198,12 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 	for n := range held {
 		off[n] = true
 	}
+	heldUntil := d.heldEnginesUntil(r)
 	lr := &d.rt.local
 	lr.mu.Lock()
 	defer lr.mu.Unlock()
 	lr.held = held
+	lr.heldUntil = heldUntil
 	if lr.engines == nil {
 		lr.engines = map[string]*localEngineRT{}
 	}
@@ -276,7 +282,7 @@ func (d *Daemon) localViews() []localView {
 		loading := !e.up && e.why == localLoadingWhy && !e.loadingSince.IsZero() && now.Sub(e.loadingSince) < localWakeTimeout
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
 			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading,
-			held: lr.held[name]})
+			held: lr.held[name], heldUntil: lr.heldUntil[name]})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	for i := range out {
