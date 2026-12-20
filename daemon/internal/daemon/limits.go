@@ -1318,12 +1318,53 @@ var meshdActor = &v1.Actor{Id: "meshd", Name: "meshd"}
 // settleLimit moves one LIMITED agent on, re-checking under its lock and inside the transaction that it is still
 // at the limit with nothing pending.
 func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
+	cross, err := d.settleLimitTx(ctx, agentID, auto)
+	if err == nil && cross {
+		// Its own CLI's chain is spent: the next candidate routing picks across CLIs, else it waits for the reset.
+		err = d.moveLimitedCrossCLI(ctx, agentID)
+	}
+	return err
+}
+
+// moveLimitedCrossCLI moves a worker at its usage limit to the first entry routing would pick across CLIs
+// (`nextEntry`, the same ranking and pace rules a looping worker's move uses), in a successor that takes over
+// its committed work. With no usable entry the worker stays LIMITED and is reopened at its reset.
+func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error {
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(agentID)
+	if err != nil {
+		return err
+	}
+	if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
+		return nil
+	}
+	pick, notes, ok := d.nextEntry(ctx, r, a, nil, false)
+	if !ok {
+		d.log.Debug("limit move", "agent", a.Name, "result", "waits for its reset", "notes", notes)
+		return nil
+	}
+	_, err = d.handOverStopped(ctx, a, pick, stopMove{
+		what: "at its usage limit", report: limitReport(a),
+		why: "automatic: its predecessor hit its usage limit", key: "limit", limited: true,
+	})
+	return err
+}
+
+// limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier (a
+// named model stays where it was named) that a successor can start from (`stuckSameKindOnly` keeps the rest).
+func limitedMoveOK(r store.Reader, a *v1.Agent) bool {
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && phaseRoute(a) != "" && !stuckSameKindOnly(r, a)
+}
+
+// settleLimitTx is settleLimit's store write. cross reports that the worker's own chain is spent and it may move
+// across CLIs (`moveLimitedCrossCLI`), which runs once the write is done.
+func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross bool, err error) {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
 	moved := false
 	var told, settled *v1.Message
-	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+	err = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		a, err := tx.GetAgent(agentID)
 		if err != nil {
 			return err
@@ -1386,7 +1427,7 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			if err != nil {
 				return err
 			}
-			if next.Model == "" { // no chain, or nothing free after it: wait for the reset
+			if next.Model == "" { // no chain, or nothing free after it: another CLI, else wait for the reset
 				reason := "no other model to move to"
 				if len(skipped) > 0 {
 					reason = "every other model is refused by `models.avoid`/`models.training`: " + strings.Join(skipped, "; ")
@@ -1394,6 +1435,12 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 				until := held
 				if allHeld.After(until) {
 					until = allHeld
+				}
+				if limitedMoveOK(tx.Reader, a) {
+					// A worker that may move across CLIs is not settled here: the move (or its wait) decides, and a
+					// worker is never a collected member the round would wait on.
+					cross = true
+					return nil
 				}
 				settled, err = d.settleLimitedMember(tx, a, until, reason, false)
 				return err
@@ -1477,14 +1524,14 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		d.ringMsg(settled)
 	}
 	if err != nil {
-		return err
+		return cross, err
 	}
 	d.ringMsg(told)
 	if !moved {
-		return nil
+		return cross, nil
 	}
 	d.deliverSoon(agentID)
-	return nil
+	return cross, nil
 }
 
 // settleLimitedMember settles an agent stopped at a usage limit that lasts until `until` and that it is not

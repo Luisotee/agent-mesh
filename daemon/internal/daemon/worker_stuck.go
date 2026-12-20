@@ -97,6 +97,19 @@ func (d *Daemon) stuckCandidate(a *v1.Agent) bool {
 		a.SessionId != "" && a.PendingReopen == nil && d.rt.adapters.HasCapability(a.Kind, transcript.Cap)
 }
 
+// limitedCandidate is a worker the usage-limit pass moves on: LIMITED at its limit, on this host, not a peer's, a
+// bridge's or an adopted agent (the same kinds of agent a stuck move leaves alone).
+func limitedCandidate(a *v1.Agent) bool {
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && a.State == v1.AgentState_AGENT_STATE_LIMITED && a.RemoteId == "" &&
+		!a.Bridge && !a.Plain && !isAdopted(a) && a.PendingReopen == nil
+}
+
+// limitReport is what a successor moved off a usage limit is told about its predecessor.
+func limitReport(a *v1.Agent) string {
+	return fmt.Sprintf("meshd moved you here because %s hit its usage limit on %s and no other model of its own CLI was "+
+		"usable. Don't redo what its commits and last words show it did: carry on from there.", a.Name, orDefaultModel(a.Model))
+}
+
 // collectedMember reports whether the agent is a pending member of an open collected ask: those keep their own soft
 // and hard deadlines and settle in collect.go, not here.
 func (d *Daemon) collectedMember(r store.Reader, a *v1.Agent) bool {
@@ -780,6 +793,7 @@ type stopMove struct {
 	tried        []string // entries a loop left before, carried on
 	loop         loopRead // the loop an automatic move alerts about
 	manual       bool     // a caller asked (`mesh switch --now`): a failure after the stop is its error, not an alert
+	limited      bool     // the worker is at its usage limit (not looping): it is LIMITED, not working
 }
 
 // detailParen is the parenthesised detail of a text, or nothing.
@@ -814,7 +828,11 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		if err != nil {
 			return err
 		}
-		if cur.Model != a.Model || (mv.manual && stopped(cur)) || (!mv.manual && !d.stuckCandidate(cur)) {
+		candidate := d.stuckCandidate(cur)
+		if mv.limited {
+			candidate = limitedCandidate(cur)
+		}
+		if cur.Model != a.Model || (mv.manual && stopped(cur)) || (!mv.manual && !candidate) {
 			return nil
 		}
 		// Its reviewers and askers go with it, but not a planner waiting on questions (retireWithHelpersTx): the
