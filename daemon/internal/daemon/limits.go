@@ -1634,6 +1634,9 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 			return pickOn{}, nil, nil
 		}
 	}
+	if chain = d.orderYieldChain(r, a.Kind, chain, a.RunId); len(chain) == 0 {
+		return pickOn{}, nil, nil
+	}
 	return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
 }
 

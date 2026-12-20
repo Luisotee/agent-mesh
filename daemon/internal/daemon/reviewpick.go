@@ -148,6 +148,9 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 			return "", true
 		}
 	}
+	if chain = d.orderYieldChain(r, kind, chain, ln.run); len(chain) == 0 {
+		return "", true // only local models were left, and a run before this one in `local.order` keeps them
+	}
 	return d.firstFreeJobAs(pace == routing.PacePatient, r, kind, effort, chain, true, job, "").Model, false
 }
 

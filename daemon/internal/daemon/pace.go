@@ -191,14 +191,11 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		if d.isLocal(kind, m) {
 			if kept := d.localKeptFor(r, runID); kept != "" {
 				// a run before this one in `local.order` is using the engines: patient waits for them, the rest go on
-				if wait && fit && d.localWaitable(m) {
-					waitLocal = append(waitLocal, m)
-					if w.local == "" {
-						w.local, w.why = m, kept
-					}
-				} else {
-					yielded = append(yielded, m)
+				// Never part of a launchable chain, even when a slot is physically free: the holder keeps the engine.
+				if wait && fit && d.localWaitable(m) && w.local == "" {
+					w.local, w.why = m, kept // patient waits for the engines: the refusal names the holder
 				}
+				yielded = append(yielded, m)
 				continue
 			}
 			if !wait && d.localHeldForPatient(r, m, runID) {
@@ -259,12 +256,12 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		if len(yielded) > 0 {
 			return nil, paceWait{yielded: yielded} // only a slot a patient run waits for was left: never resurrected
 		}
-		return chain, paceWait{} // everything fitting was busy: the whole chain, never empty
+		return d.orderYieldChain(r, kind, chain, runID), paceWait{} // everything fitting was busy: the whole chain, never empty
 	}
 	if usable {
 		return append(append(fitLocal, fitFree...), others...), paceWait{}
 	}
-	if len(waitLocal) > 0 {
+	if len(waitLocal) > 0 || w.local != "" {
 		// A local slot is waited for uncapped; beside it a free model is taken only if it comes back within the cap
 		// (`pace.patient.max_wait`), so a free reset days away never parks the job.
 		if len(freeOK) == 0 {
@@ -275,7 +272,7 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 	if freeWithin {
 		return fitFree, w // wait for a fitting free entry rather than go paid
 	}
-	return chain, paceWait{} // past max_wait (or 0), or nothing fits: never locked out, the paid entries and the spent free ones come back
+	return d.orderYieldChain(r, kind, chain, runID), paceWait{} // past max_wait (or 0), or nothing fits: never locked out, the paid entries and the spent free ones come back
 }
 
 // localWaitable is whether a local model's slot is worth waiting for: an engine that serves it can come back (it

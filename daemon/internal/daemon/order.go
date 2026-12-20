@@ -80,8 +80,43 @@ func (d *Daemon) orderMatches(r store.Reader, entry, runID, repo string) bool {
 	return false
 }
 
-// orderSnapshot reads the order and who claims the engines now; nil when no order is set.
+// orderRepoOf is the folder a root's repo stands for: the main checkout of a linked worktree, else the folder itself.
+func orderRepoOf(repo string) string {
+	if repo == "" {
+		return ""
+	}
+	if main := mainCheckout(repo); main != "" {
+		return main
+	}
+	return repo
+}
+
+// orderCacheFor is how long a snapshot is reused: a pick asks several times and a claim changes in minutes.
+const orderCacheFor = 3 * time.Second
+
+type orderCached struct {
+	at   time.Time
+	snap *orderSnap
+}
+
+// orderSnapshot is the order and who claims the engines now (nil when no order is set), reused for orderCacheFor.
 func (d *Daemon) orderSnapshot(r store.Reader) *orderSnap {
+	if len(d.localOrder(r)) == 0 {
+		return nil
+	}
+	now := d.now()
+	d.orderMu.Lock()
+	defer d.orderMu.Unlock()
+	if !d.orderCache.at.IsZero() && now.Sub(d.orderCache.at) < orderCacheFor && now.After(d.orderCache.at.Add(-time.Second)) {
+		return d.orderCache.snap
+	}
+	s := d.readOrder(r)
+	d.orderCache = orderCached{at: now, snap: s}
+	return s
+}
+
+// readOrder reads the order and who claims the engines now; nil when it cannot.
+func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 	order := d.localOrder(r)
 	if len(order) == 0 {
 		return nil
@@ -105,7 +140,7 @@ func (d *Daemon) orderSnapshot(r store.Reader) *orderSnap {
 	repos := map[string]string{}
 	for _, a := range agents {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.RemoteId == "" && (repos[a.RunId] == "" || !stopped(a)) {
-			repos[a.RunId] = a.Repo
+			repos[a.RunId] = orderRepoOf(a.Repo)
 		}
 	}
 	title := map[string]string{}
