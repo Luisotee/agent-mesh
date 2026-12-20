@@ -308,18 +308,18 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 	out := &v1.HoldWebappResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldWebappProcedure, out, func(tx *store.Tx) error {
 		if m.Clear {
-			if err := tx.DeleteModelLimit(webappKind, "", site); err != nil {
-				return err
-			}
-			return d.webappHoldWhy(tx, site, "")
+			return tx.DeleteModelLimit(webappKind, "", site)
 		}
-		if err := tx.PutModelLimit(webappKind, "", site, until); err != nil {
-			return err
-		}
-		return d.webappHoldWhy(tx, site, why)
+		return tx.PutModelLimit(webappKind, "", site, until)
 	})
 	if err != nil {
 		return nil, err
+	}
+	if m.Clear {
+		why = ""
+	}
+	if err := d.webappHoldWhy(site, why); err != nil {
+		d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
 	}
 	out.Webapp = d.webappView(d.store.Read(ctx), rec)
 	return connect.NewResponse(out), nil
@@ -327,7 +327,7 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 
 // webappHoldWhy keeps a hold's reason (the page's words) beside it: a plain file under the state dir, since the hold's
 // table has no column for it.
-func (d *Daemon) webappHoldWhy(_ *store.Tx, site, why string) error {
+func (d *Daemon) webappHoldWhy(site, why string) error {
 	path := d.webappWhyPath(site)
 	if why == "" {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -385,7 +385,7 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, slug+".prompt.md")
+	path := filepath.Join(dir, filepath.Base(slug)+".prompt.md")
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		return "", err
 	}
@@ -414,6 +414,11 @@ func courierTask(w *webappRecipe, promptFile, browser string, deep bool) string 
 // held, refused or at its couriers' cap falls back (a researcher takes the question; a review gets no courier) with
 // the reason in the response.
 func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+	// A courier sends the caller's text to a third-party site from the user's signed-in browser: the fenced classes
+	// (askers, reviewers) are given no browser on purpose, and a researcher has no `ask`; only a lead or a worker may.
+	if actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && actor.Class != v1.ActorClass_ACTOR_CLASS_WORKER {
+		return nil, denied("only a lead or a worker asks a web app: an asker, reviewer or researcher is kept from the user's browser")
+	}
 	if m.Agent != "" || m.Peers != "" || m.Relay || m.Security || m.Reviewers != "" || m.Since != "" || m.Size != "" || m.Continue ||
 		m.Question != "" || m.Research || m.Tier != "" || m.Model != "" || m.Kind != "" || m.Profile != "" || m.Effort != "" || len(m.Mcp) > 0 {
 		return nil, invalid("webapp is a fresh courier for one site: no agent, peers, relay, security, reviewers, since, size, continue, question, research, tier, model, kind, profile, effort or mcp (a courier's CLI and model are the catalog's pick for it)")
@@ -476,11 +481,15 @@ func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why
 // light `judge_app` pick (any CLI with a browser; Copilot has none), at low effort, with `browse` as its only browser.
 func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top, slug string, w *webappRecipe, prompt string, deep bool, about string) (*v1.Agent, string, error) {
 	r := d.store.Read(ctx)
-	if slug == "" {
-		slug = w.Name + "-courier-" + strings.TrimPrefix(askSlug(prompt), "ask-")
-		if len(slug) > 40 {
-			slug = strings.Trim(slug[:40], "-")
-		}
+	// The slug always starts `<site>-courier-` (an agent's site is read from its name: the parallel cap and the courier's
+	// right to hold its site depend on it), is made of the words of what the caller gave, and stays under the 40
+	// characters of a slug with room for `-2`.
+	if prefix := w.Name + "-courier-"; !strings.HasPrefix(slug, prefix) {
+		words := strings.Trim(nonWord.ReplaceAllString(strings.ToLower(slug+" "+strings.TrimPrefix(askSlug(prompt), "ask-")), "-"), "-")
+		slug = prefix + words
+	}
+	if len(slug) > 36 {
+		slug = strings.Trim(slug[:36], "-")
 	}
 	spawnMeta := subMeta(meta, "courier")
 	fresh := !d.spawnReplays(ctx, actor, spawnMeta)
@@ -566,6 +575,9 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 		prompt = courierReviewAsk + "\n\nThe author's notes: " + n + material
 	}
 	slug := fmt.Sprintf("%s-courier-review-%d", w.Name, pr.Number)
+	if prior, _ := r.AgentsNamed(actor.RunId, filepath.Base(top)+"-"+slug); len(prior) > 0 {
+		return w.Label + " not used: its review of this PR already ran in this run (" + prior[0].Name + ")", nil
+	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
 		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)))
 	if err != nil {
