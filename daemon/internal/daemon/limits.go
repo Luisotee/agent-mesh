@@ -1101,6 +1101,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
 	d.slotPass(ctx, auto)
+	d.orderPass(ctx, auto)
 	d.patientReminderPass(ctx)
 }
 

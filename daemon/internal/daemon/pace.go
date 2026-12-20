@@ -141,7 +141,7 @@ func (d *Daemon) normalYieldChain(r store.Reader, kind string, chain []string, p
 	kept := make([]string, 0, len(chain))
 	for _, m := range chain {
 		if d.freeYielded(r, kind, m, d.accountTryOrder(r, kind, m, pin), runID, now) ||
-			(d.isLocal(kind, m) && d.localHeldForPatient(r, m, runID)) {
+			(d.isLocal(kind, m) && (d.localHeldForPatient(r, m, runID) || d.localKeptFor(r, runID) != "")) {
 			continue
 		}
 		kept = append(kept, m)
@@ -189,6 +189,18 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
+			if kept := d.localKeptFor(r, runID); kept != "" {
+				// a run before this one in `local.order` is using the engines: patient waits for them, the rest go on
+				if wait && fit && d.localWaitable(m) {
+					waitLocal = append(waitLocal, m)
+					if w.local == "" {
+						w.local, w.why = m, kept
+					}
+				} else {
+					yielded = append(yielded, m)
+				}
+				continue
+			}
 			if !wait && d.localHeldForPatient(r, m, runID) {
 				yielded = append(yielded, m) // a patient run waits for this slot: it goes first
 				continue
@@ -203,6 +215,8 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 					if w.local == "" {
 						w.local, w.why = m, why
 					}
+				} else if !wait && fit && d.localWaitable(m) {
+					d.orderWait(r, runID, m) // a ranked run's pick waits for the engine: a claim for the order
 				}
 			case fit:
 				usable = true
@@ -330,6 +344,9 @@ func (d *Daemon) patientLive(r store.Reader, key string, rem patientReminder, no
 			return false // gone, or it took a local model
 		}
 	}
+	if strings.HasPrefix(key, "order:") {
+		return true // a ranked run's wait of any pace (orderWait)
+	}
 	p, _ := d.paceFor(r, rem.run, rem.repo)
 	return p == routing.PacePatient
 }
@@ -344,9 +361,10 @@ func (d *Daemon) agentPatient(r store.Reader, a *v1.Agent) bool {
 func (d *Daemon) localWaiters(r store.Reader, v localView, exceptRun string) int {
 	now := d.now()
 	n := 0
+	snap := d.orderSnapshot(r)
 	d.patientWait.Range(func(key, val any) bool {
 		rem := val.(patientReminder)
-		if _, ok := v.models[localServedID(rem.local)]; ok && rem.run != exceptRun && d.patientLive(r, key.(string), rem, now) {
+		if _, ok := v.models[localServedID(rem.local)]; ok && rem.run != exceptRun && !snap.below(rem.run, exceptRun) && d.patientLive(r, key.(string), rem, now) {
 			n++
 		}
 		return true
@@ -386,7 +404,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 			d.patientWait.Delete(key) // expired, its engine is off or gone, the agent moved, or the pace changed
 			return true
 		}
-		if rem.notified || strings.HasPrefix(key.(string), "agent:") || d.localUnavailableAs(r, rem.local, "", true) != "" {
+		if rem.notified || strings.HasPrefix(key.(string), "agent:") || d.localUnavailableAs(r, rem.local, "", true) != "" || d.localKeptFor(r, rem.run) != "" {
 			return true
 		}
 		rem.notified, rem.at = true, now // the window runs from the notice, so a root told late still has it
@@ -418,7 +436,8 @@ func (d *Daemon) patientAgentChain(r store.Reader, a *v1.Agent, chain []string, 
 		kept = d.normalYieldChain(r, a.Kind, chain, pin, a.RunId, d.now())
 		return kept, !sameChain(kept, chain)
 	}
-	return chain, false
+	kept = d.orderYieldChain(r, a.Kind, chain, a.RunId) // urgent: only the order holds a run back
+	return kept, !sameChain(kept, chain)
 }
 
 // sameChain is whether two chains hold the same models in the same order.

@@ -440,12 +440,16 @@ func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient
 		return 0
 	}
 	n := 0
+	snap := d.orderSnapshot(r)
 	for _, a := range agents {
 		if a.Id == except || !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 			continue
 		}
 		if patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
 			continue
+		}
+		if a.State == v1.AgentState_AGENT_STATE_IDLE && snap.yields(a.RunId) != "" {
+			continue // an idle agent of a run that gives way (`local.order`) holds no slot against the run that comes first
 		}
 		if _, ok := v.models[localServedID(a.Model)]; ok {
 			n++
