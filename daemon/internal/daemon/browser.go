@@ -93,6 +93,12 @@ func withResearchBrowser(kind string, role v1.AgentRole, args []string) []string
 	return append(append([]string(nil), args...), "--chrome")
 }
 
+// withoutChrome is args without `--chrome`: a courier's browser is the `browse` server on every CLI, Claude's own
+// included (its native `--chrome` drives whichever Chrome has Claude's extension, not the profile set aside for it).
+func withoutChrome(args []string) []string {
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--chrome" })
+}
+
 // stripChrome drops the mesh `--chrome` flag before argv. The injected kinds have no such flag, so it is always
 // dropped for them; for any other CLI it is dropped when the role is fenced (a Claude asker or reviewer must not
 // drive the user's browser either) or when a Claude launch goes through a gateway (native `--chrome` cannot be

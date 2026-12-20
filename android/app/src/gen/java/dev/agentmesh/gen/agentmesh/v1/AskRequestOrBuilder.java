@@ -540,4 +540,42 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAuthorBytes();
+
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @return The webapp.
+   */
+  java.lang.String getWebapp();
+  /**
+   * <pre>
+   * A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+   * the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+   * `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+   * the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+   * a review to the usual reviewers) and the response's notes say why.
+   * </pre>
+   *
+   * <code>string webapp = 28 [json_name = "webapp"];</code>
+   * @return The bytes for webapp.
+   */
+  com.google.protobuf.ByteString
+      getWebappBytes();
+
+  /**
+   * <pre>
+   * With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+   * </pre>
+   *
+   * <code>bool deep_research = 29 [json_name = "deepResearch"];</code>
+   * @return The deepResearch.
+   */
+  boolean getDeepResearch();
 }

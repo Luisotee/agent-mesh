@@ -553,6 +553,17 @@ func DefaultLeaves() []Leaf {
 	}
 	ls = append(ls, Leaf{Key: "browser.mcp", Label: "Browser MCP server", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{"browse", "mcp"},
 		Summary: "the argv of the user's browser MCP server, given the same way on every CLI except copilot: `--chrome` (claude's own flag; on agy, opencode, codex and cursor the daemon strips it and adds this as the `browse` server) or `--mcp browse` on any of them (argv[0] resolved in ~/.local/bin first, then on the agent's PATH; a candidate that resolves to xdg-open is never accepted). When the binary is missing the agent starts without browser tools and is told how to install it"})
+	ls = append(ls,
+		Leaf{Key: "webapps.sites", Label: "Web chat apps agents may use", Group: GroupAgents, Type: Strings, Default: []any{},
+			Summary: "the web chat apps whose own quota agents may use through a cheap courier that drives the app in your browser (`gemini`: the Gemini app, a pool apart from Antigravity's), empty by default: this is opt-in. Driving a chat site with a bot may break its terms, and the risk to your account is yours. Needs `browse` paired with a Chrome profile logged into the account (`webapps.browser`). With a site listed, agents are told they can ask it for a second opinion or Deep Research (`mesh ask --webapp gemini`) and a review round adds a courier reviewer (`webapps.review`); at the app's own limit the site is held and the work goes to the usual agents. Nothing about a site reaches an agent while it is not listed"},
+		Leaf{Key: "webapps.browser", Label: "Browser profile of the web chat apps", Group: GroupAgents, Type: String, Default: "",
+			Summary: "the id or name of the paired `browse` browser (`browse pair --list`) a courier opens its tabs in: a Chrome profile of its own, logged into the account, so your own tabs are left alone. Empty takes browse's preferred browser"},
+		Leaf{Key: "webapps.review", Label: "A web app also reviews pull requests", Group: GroupAgents, Type: Bool, Default: true,
+			Summary: "with a site in `webapps.sites` and not held, an outside review round also asks a courier to review the diff in the app (its findings are advisory: the app reads the diff, not the repo, and come as the courier's own message)"},
+		Leaf{Key: "webapps.training_off", Label: "Web chat apps that do not train on what they get", Group: GroupAgents, Type: Strings, Default: []any{},
+			Summary: "the sites in `webapps.sites` you have set so the app does not keep or train on chats (Gemini: Gemini Apps Activity off). A site not listed here counts as one that may train: `models.training` `avoid` then keeps it from every ask, and `repos.no_free_models` keeps a listed repo's code from every web app"},
+		Leaf{Key: "webapps.parallel", Label: "Couriers per web chat app at once", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
+			Summary: "the most couriers of one site running at once; past it an ask falls back to the usual agents instead of waiting (the site's own chat limits and a human-like pace are why it stays small)"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})

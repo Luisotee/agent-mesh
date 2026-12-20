@@ -1,0 +1,54 @@
+---
+name: gemini
+label: Gemini app
+url: https://gemini.google.com/app
+origins:
+  - gemini.google.com
+  - accounts.google.com
+trains: true
+default_hold: 5h
+limit_text:
+  - reached your limit
+  - limit for chats
+  - come back later
+  - try again tomorrow
+  - usage limit
+features:
+  - "Deep Research (`--deep-research`): a cited report on a question, 5 to 10 minutes, on the Gemini app's own quota. Best for surveys of a library, an API, a market or prior art."
+  - "A second opinion on a plan, a design or a diff: a different model family with a 1M-token context (a whole spec or a large diff fits)."
+  - "Import Code: a GitHub repo or branch URL (or a folder), up to 5,000 files and 100 MB, so a public repo can be read whole; up to 10 files of 100 MB per prompt."
+---
+# Gemini app recipe
+
+Quota: Google AI Pro/Ultra. The app's limit is compute-based, refreshes every 5 hours up to a weekly cap, and has no
+count to read; the page tells you when it is out. It is a pool apart from Antigravity's and from the Gemini CLI's.
+
+The page changes without notice: find controls by their visible name in `browse snapshot`, never by a remembered
+selector, and trust the snapshot over these notes. Words below in quotes are what the page showed when this was
+written (December 2026).
+
+1. **Open.** `browse navigate https://gemini.google.com/app --browser <browser> --group "agent-mesh courier"
+   --keepOpen --allowedOrigins gemini.google.com,accounts.google.com`; keep the `tab` id it prints. A fresh chat has a
+   prompt box with a "+"/tools menu. Signed out (a "Sign in" button or an accounts.google.com page): sign in is the
+   user's alone. Hold the site for an hour (`mesh webapp-hold`), tell the user with `mesh send user --type notify`
+   ("the Gemini courier's Chrome profile is signed out"), then `failed`.
+2. **Limit.** If the page shows any of this recipe's `limit_text` (or says the limit is reached), do not retry: hold the
+   site until the time the page names (else the default hold) and `failed`.
+3. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
+   `browse fill <ref of the prompt box> "$(cat <prompt file>)" --tab <tab>`. A prompt file over about 30 KB, or a
+   diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
+   "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
+   Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
+4. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
+   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: declare the wait
+   (COURIER.md), and each check is one `browse wait_for --text "Open" --tab <tab> --timeout 5000` or a snapshot. The
+   finished report opens in a Canvas panel ("Open" on the chat's message).
+5. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
+   response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
+   snapshot to confirm the answer ended).
+6. **Extract.** Print the answer text from the page and pipe it into your report (COURIER.md). First choice, the last
+   response: `browse eval --tab <tab> --expression "(() => { const r = [...document.querySelectorAll('model-response, message-content')].pop(); if (!r) return null; const links = [...r.querySelectorAll('a[href]')].map(a => a.textContent.trim() + ' <' + a.href + '>'); return r.innerText + (links.length ? '\n\nLinks:\n' + [...new Set(links)].join('\n') : '') })()"`.
+   For Deep Research the report is in the Canvas panel: the same call on that panel's text, else its "Copy Contents"
+   (Share & export menu). Check the text is the answer and not your own prompt or an empty page; if the call gives
+   nothing, read the answer from `browse snapshot` and write it into the report yourself (that costs its tokens once).
+7. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.

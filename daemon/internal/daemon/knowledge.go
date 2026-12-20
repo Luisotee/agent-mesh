@@ -398,7 +398,7 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 		return ""
 	}
 	r := d.store.Read(context.Background())
-	out := d.toolsPointer(r, a) + guidancePointer(a) // tools first: it is the line an agent most often misses
+	out := d.toolsPointer(r, a) + guidancePointer(a) + d.webappPointer(r, a) // tools first: it is the line an agent most often misses
 	if d.toldOfStore(r, a) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint

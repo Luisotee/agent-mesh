@@ -71,7 +71,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	}
 	// A pinned `roles.<role>.kinds` narrows the ranked list; naming --kind narrows it to that CLI.
 	var pinKinds []string
-	if only == "" && !settings.IsJudgeKind(role) {
+	if only == "" && !settings.IsJudgeKind(role) && role != courierRole {
 		pinKinds, _ = d.settingStrings(r, "roles."+role+".kinds")
 	}
 	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
@@ -303,6 +303,8 @@ func roleCatalogKind(role string) routing.Kind {
 		return routing.Understand
 	case "researcher":
 		return routing.Research
+	case courierRole:
+		return routing.JudgeApp // a courier uses a site, the job `judge_app` is rated for, at the light level
 	default:
 		if settings.IsJudgeKind(role) {
 			return routing.Kind(role) // a judge ranks on its own kind
@@ -314,7 +316,7 @@ func roleCatalogKind(role string) routing.Kind {
 // roleDefaultLevel is the default catalog level for a role when no tier is named.
 func roleDefaultLevel(role string) routing.Level {
 	switch role {
-	case "asker", "judge_classify":
+	case "asker", "judge_classify", courierRole:
 		return routing.Light
 	default:
 		return routing.Mid
@@ -325,6 +327,9 @@ func roleDefaultLevel(role string) routing.Level {
 // Kept as "research" so existing effort/skip pins and reserve checks apply; a judge takes the effort job of its own
 // kind (`models.efforts` names `judge_rubric` and the others like any job).
 func roleEffortJob(role string) string {
+	if role == courierRole {
+		return string(routing.JudgeApp)
+	}
 	if settings.IsJudgeKind(role) {
 		return role
 	}
@@ -338,6 +343,8 @@ func roleDefaultJob(role string) string {
 		return "understand"
 	case "researcher":
 		return "research"
+	case courierRole:
+		return string(routing.JudgeApp)
 	default:
 		if settings.IsJudgeKind(role) {
 			return role
@@ -413,6 +420,8 @@ func offJob(job string) string {
 		return "research"
 	case "asker":
 		return "ask"
+	case courierRole:
+		return catalogKindJobs[routing.JudgeApp]
 	}
 	if settings.IsJudgeKind(job) {
 		return catalogKindJobs[routing.Kind(job)] // "ask" for a classifier, "review" for the others
@@ -535,7 +544,7 @@ func spawnJobOf(role string, plan bool) string {
 
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
 func askerRole(question string) string {
-	if question == "understand" || settings.IsJudgeKind(question) {
+	if question == "understand" || question == courierRole || settings.IsJudgeKind(question) {
 		return question
 	}
 	return "asker"

@@ -1605,6 +1605,37 @@ public class MeshServiceClient(
 
 
   /**
+   *  Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
+   *  the hold. A courier holds only the site it drives; a root or a device may also lift one.
+   */
+  override suspend fun holdWebapp(request: HoldWebappRequest, headers: Headers): ResponseMessage<HoldWebappResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/HoldWebapp",
+      dev.agentmesh.gen.agentmesh.v1.HoldWebappRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.HoldWebappResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
+   */
+  override suspend fun listWebapps(request: ListWebappsRequest, headers: Headers): ResponseMessage<ListWebappsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListWebapps",
+      dev.agentmesh.gen.agentmesh.v1.ListWebappsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListWebappsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
    */
   override suspend fun setMode(request: SetModeRequest, headers: Headers): ResponseMessage<SetModeResponse> = client.unary(

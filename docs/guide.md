@@ -106,7 +106,7 @@ The agent runs in a folder of the daemon's own whose `AGENTS.md` and `CLAUDE.md`
 
 ## Your own browser
 
-`--chrome` in the launch options (the apps' pickers, `mesh spawn --launch`, `launch.args.<cli>`, `launch.projects`) gives the agent your real browser: your profile, logins and extensions. On Claude it is Claude's own flag; on agy and OpenCode the daemon adds the `browser` MCP server instead (OpenCode's `browse` server). The extension runs commands through `chrome.debugger`, so the agent can read pages you are signed in to, click through them, and hand logins and 2FA back to you.
+`--chrome` in the launch options (the apps' pickers, `mesh spawn --launch`, `launch.args.<cli>`, `launch.projects`) gives the agent your real browser: your profile, logins and extensions. On Claude it is Claude's own flag; on agy, OpenCode, Codex and Grok Build the daemon adds the `browse` MCP server instead (Copilot has no browser). The extension runs commands through `chrome.debugger`, so the agent can read pages you are signed in to, click through them, and hand logins and 2FA back to you.
 
 **Once per machine** (where the browser runs, plus the agent's host), run this yourself — it opens your browser, so it is yours to run:
 
@@ -121,6 +121,7 @@ Several agents share one relay: each opens its own background tabs in collapsed 
 - The agent acts as you on every site you are signed in to, and what it reads (a page, an email) may try to steer it. Turn it on per project or per spawn, not host-wide.
 - The relay listens on 127.0.0.1:19988 behind a token; `browse install --remote` widens that (unencrypted: a private tunnel only).
 - Read-only askers and reviewers never get the browser, even when the host's launch args ask: an untrusted PR head must not drive your logged-in browser. A researcher starts with it automatically.
+- A web chat app's courier (`webapps.sites`, opt-in, [web chat apps](webapps.md)) drives a Chrome profile of its own through `browse`, on every CLI with a browser, never Claude's own `--chrome`.
 - When `browse` is missing on the host, the agent starts without browser tools and says so in its chat (with the install command above).
 
 ## Memory use
