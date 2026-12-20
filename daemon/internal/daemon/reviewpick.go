@@ -350,7 +350,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"
 	}
-	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run)
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false)
 	if why != "" {
 		return reviewerPick{}, why
 	}
@@ -365,7 +365,9 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 // can start it now (not held, offered, not at its reserve).
 // The second result is why not, "" when it is fine: a held model is passed over, so the slot's walk tries its next
 // entry (the cheap paid Go model only where the chain itself reaches it).
-func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string) (reviewerPick, string) {
+// patient applies a patient round's slot rule to a local model: an idle agent of another pace does not hold it
+// (localBusyAs), as the patient ranking and patientPickWait count it.
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient bool) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
 	}
@@ -385,7 +387,7 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run strin
 	// A local model whose engine can't take a reviewer now (busy, loading, GPU-held, off) is passed over with the
 	// engine's reason; a patient round may wait for it (patientPickWait).
 	if d.isLocal(kind, model) {
-		if why := d.localUnavailable(r, model, ""); why != "" {
+		if why := d.localUnavailableAs(r, model, "", patient); why != "" {
 			return reviewerPick{}, model + " on " + kind + ": " + why
 		}
 	}

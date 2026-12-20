@@ -315,7 +315,8 @@ func (w rankWait) label() string {
 
 // patientRankWait is what a ranked walk (the CLI a spawn or an ask runs on, an approval's executor, a one-shot call)
 // waits for under patient pace instead of taking a paid route: the first waitable free or local entry, when it ranks
-// above the first entry that could start now and that entry is paid. A free or local entry that can start now ranks
+// above the first entry that could start now and that entry is paid (of several held free ones, the one back first;
+// a local slot ranked above them stays the wait). A free or local entry that can start now ranks
 // first and is taken as before (nothing to wait for); with no waitable entry above it a paid route is the pick, as a
 // job no free or local model fits goes paid. A free hold past `pace.patient.max_wait` is not waited for. With every
 // entry unable to start, the waitable one is still the wait. Other paces never wait here. skip drops the entries the
@@ -338,7 +339,9 @@ func (d *Daemon) patientRankWait(r store.Reader, pace string, ranked []routing.C
 			continue
 		}
 		if until := d.modelHeldOnAll(r, c.CLI, c.ID, now); !until.IsZero() {
-			if !first.ok() && (c.Free || c.Local) && maxWait > 0 && until.Sub(now) <= maxWait {
+			// Of the held free entries, the one back first (whichever comes back first); a local slot ranked above
+			// them, whose end is not known, stays the wait.
+			if (c.Free || c.Local) && maxWait > 0 && until.Sub(now) <= maxWait && (!first.ok() || !first.until.IsZero() && until.Before(first.until)) {
 				first = rankWait{cand: c, until: until, why: "held until " + holdWhen(until, now)}
 			}
 			continue

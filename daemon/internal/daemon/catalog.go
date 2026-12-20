@@ -170,7 +170,7 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 // expandLocalRoutes turns each model's `routes.local` (the id a local engine serves it by) into a route on every
 // CLI that can reach a local engine, as `local/<id>` (a route the catalog or a pin set on that CLI wins), and drops
 // the `local` key, so every reader of Routes sees only real CLIs. A host with no engine keeps the routes: a pick
-// skips them with the reason (localUnavailable).
+// skips them with the reason (localUnavailableAs).
 func expandLocalRoutes(cat map[string]settings.CatalogModel) map[string]settings.CatalogModel {
 	for key, m := range cat {
 		rt, ok := m.Routes[settings.LocalRoute]

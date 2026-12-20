@@ -142,8 +142,8 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			if off, _ := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
 				return true
 			}
-			ok, _ := d.kindAvailableJob(r, c.CLI, "", repo, d.freeOffFor(r, c.CLI, repo), effortJob, "")
-			return !ok
+			// Only lasting reasons: kindAvailableJob also says no for a CLI at its limit, the very hold waited for.
+			return !d.usableCLI(c.CLI)
 		}); w.ok() {
 			out.Wait, out.Why = w, walkWhy(why)
 			return out, patientRankRefusal(w)

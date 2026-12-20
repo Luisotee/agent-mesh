@@ -74,7 +74,7 @@ func (d *Daemon) peakWait(askID string) (time.Time, bool) {
 // queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
 func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
 	if until, ok := d.peakWait(a.Id); ok {
-		return fmt.Sprintf("queued: a reviewer's model is in a peak window, or a patient round waits for its free or local model, until %s; the %s starts then, and its answers come as usual. Do not ask it again",
+		return fmt.Sprintf("queued: a reviewer's model is in a peak window, or a patient round waits for its free or local model; it is looked at again at %s, the %s starts once it can, and its answers come as usual. Do not ask it again",
 			holdWhen(until, d.nowTime()), queuedWhat(a))
 	}
 	if a.RelayStep > 0 {

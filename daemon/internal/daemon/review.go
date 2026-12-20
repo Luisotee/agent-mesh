@@ -640,7 +640,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			return p, why == "", why
 		}
 		if model != "" {
-			p, why := d.pinnedPick(r, k, model, top, off, ln.run)
+			p, why := d.pinnedPick(r, k, model, top, off, ln.run, ln.pace == routing.PacePatient)
 			return p, why == "", why
 		}
 		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln)

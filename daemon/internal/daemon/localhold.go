@@ -426,7 +426,14 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if d.rt.local.held == nil {
 		d.rt.local.held = map[string]string{}
 	}
+	offBySetting := d.rt.local.off[name] && d.rt.local.held[name] == "" // turned off in `local.off` before this hold
 	d.rt.local.off[name], d.rt.local.held[name] = true, about
+	if d.rt.local.heldUntil == nil {
+		d.rt.local.heldUntil = map[string]time.Time{}
+	}
+	if !offBySetting && h.Until.After(d.rt.local.heldUntil[name]) {
+		d.rt.local.heldUntil[name] = h.Until // waited for at once, before the next sync (localWaitable)
+	}
 	d.rt.local.mu.Unlock()
 	d.stopEngine(name, "held: "+about, 0)
 	d.rt.local.mu.Lock()
