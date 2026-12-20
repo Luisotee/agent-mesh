@@ -806,7 +806,9 @@ type LocalEngine struct {
 	// One-shot calls (`mesh llm`) running on it now.
 	CallsInFlight int32 `protobuf:"varint,12,opt,name=calls_in_flight,json=callsInFlight,proto3" json:"calls_in_flight,omitempty"`
 	// The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
-	Holds         []*LocalHold `protobuf:"bytes,13,rep,name=holds,proto3" json:"holds,omitempty"`
+	Holds []*LocalHold `protobuf:"bytes,13,rep,name=holds,proto3" json:"holds,omitempty"`
+	// While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+	KeptFor       string `protobuf:"bytes,14,opt,name=kept_for,json=keptFor,proto3" json:"kept_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -930,6 +932,13 @@ func (x *LocalEngine) GetHolds() []*LocalHold {
 		return x.Holds
 	}
 	return nil
+}
+
+func (x *LocalEngine) GetKeptFor() string {
+	if x != nil {
+		return x.KeptFor
+	}
+	return ""
 }
 
 // LocalHold is a hold on a local engine's GPU (`mesh local-hold`).
@@ -18806,7 +18815,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x10LocalEngineModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontext\x18\x02 \x01(\x03R\acontext\x12\x16\n" +
-	"\x06images\x18\x03 \x01(\bR\x06images\"\xbb\x03\n" +
+	"\x06images\x18\x03 \x01(\bR\x06images\"\xd6\x03\n" +
 	"\vLocalEngine\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x124\n" +
@@ -18822,7 +18831,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vidle_agents\x18\v \x01(\x05R\n" +
 	"idleAgents\x12&\n" +
 	"\x0fcalls_in_flight\x18\f \x01(\x05R\rcallsInFlight\x12-\n" +
-	"\x05holds\x18\r \x03(\v2\x17.agentmesh.v1.LocalHoldR\x05holds\"\x85\x04\n" +
+	"\x05holds\x18\r \x03(\v2\x17.agentmesh.v1.LocalHoldR\x05holds\x12\x19\n" +
+	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\x85\x04\n" +
 	"\tLocalHold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +

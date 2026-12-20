@@ -2862,6 +2862,8 @@ message LocalEngine {
   int32 calls_in_flight = 12;
   // The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.
   repeated LocalHold holds = 13;
+  // While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+  string kept_for = 14;
 }
 
 // LocalHold is a hold on a local engine's GPU (`mesh local-hold`).

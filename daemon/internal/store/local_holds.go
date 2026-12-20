@@ -123,3 +123,30 @@ func (t *Tx) TakeLocalHoldWaiters(engine string) ([]string, error) {
 	_, err = t.tx.ExecContext(t.ctx, `DELETE FROM local_hold_waiters WHERE engine = ?`, engine)
 	return ids, err
 }
+
+// LocalHoldWaiters are the agents waiting for any engine to be free, with when each began to wait.
+func (r Reader) LocalHoldWaiters() (map[string]time.Time, error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT agent_id, since FROM local_hold_waiters`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var id string
+		var since int64
+		if err := rows.Scan(&id, &since); err != nil {
+			return nil, err
+		}
+		if t, ok := out[id]; !ok || time.Unix(0, since).Before(t) {
+			out[id] = time.Unix(0, since)
+		}
+	}
+	return out, rows.Err()
+}
+
+// DropLocalHoldWaiter removes an agent from every engine's waiting list.
+func (t *Tx) DropLocalHoldWaiter(agentID string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM local_hold_waiters WHERE agent_id = ?`, agentID)
+	return err
+}

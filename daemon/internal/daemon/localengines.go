@@ -1423,6 +1423,7 @@ func (d *Daemon) localEnginesInfoAll(ctx context.Context) []*v1.LocalEngine {
 		le := &v1.LocalEngine{Name: v.name, Url: v.spec.URL, Slots: int32(engineSlots(v)), Busy: int32(d.localBusy(r, v, "")), //nolint:gosec // G115: slots and agents are small counts
 			CanStop: len(v.spec.Stop) > 0, CanStart: len(v.spec.Start) > 0}
 		d.localHoldInfo(r, v, le)
+		le.KeptFor = d.orderSnapshot(r).keptFor()
 		switch {
 		case v.off && v.held != "":
 			le.State = v1.LocalEngineState_LOCAL_ENGINE_STATE_STOPPED

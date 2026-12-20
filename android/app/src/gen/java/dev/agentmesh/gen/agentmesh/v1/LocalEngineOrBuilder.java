@@ -183,4 +183,24 @@ public interface LocalEngineOrBuilder extends
    * <code>repeated .agentmesh.v1.LocalHold holds = 13 [json_name = "holds"];</code>
    */
   int getHoldsCount();
+
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @return The keptFor.
+   */
+  java.lang.String getKeptFor();
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @return The bytes for keptFor.
+   */
+  com.google.protobuf.ByteString
+      getKeptForBytes();
 }

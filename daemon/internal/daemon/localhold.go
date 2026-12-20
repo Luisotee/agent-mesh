@@ -46,6 +46,7 @@ const (
 type localHoldRT struct {
 	mu       sync.Mutex
 	draining map[string]string // engine → the holder line of the hold that waits for it
+	drainRun map[string]string // engine → the run of that hold's holder (`local.order` counts it as a claim)
 	gpu      int               // the GPU's use at the last reading, percent; -1 unread
 	gpuAt    time.Time
 	quiet    map[string]time.Time // hold id → since when the GPU has been quiet under it
@@ -59,6 +60,20 @@ func (d *Daemon) localHoldDraining(engine string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.draining[engine]
+}
+
+// holdDrainRuns are the runs whose hold request waits for an engine to drain.
+func (d *Daemon) holdDrainRuns() []string {
+	h := &d.rt.localHold
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []string
+	for _, run := range h.drainRun {
+		if run != "" {
+			out = append(out, run)
+		}
+	}
+	return out
 }
 
 // holdAbout is the line every refusal, `mesh brief` and `--check` show for a hold.
@@ -205,12 +220,18 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		return nil, invalid("engine %q: not in `local.engines` (%s)", name, strings.Join(names, ", "))
 	}
 	if m.Check {
+		var note string
+		if IsAgent(actor.Class) {
+			if why := d.readOrder(r).yields(actor.RunId); why != "" {
+				note = "a hold is refused to this run now: " + why
+			}
+		}
 		if m.TellMe {
 			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
 				return nil, err
 			}
 		}
-		return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name)}), nil
+		return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
 	}
 	if id := strings.TrimSpace(m.Renew); id != "" {
 		return d.renewLocalHold(ctx, actor, m, id)
@@ -242,6 +263,16 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: holdWhy(m.Why), ActorID: actor.Id, AgentID: agentID,
 		Holder: holder, RunID: runID, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
 		Since: now, Until: now.Add(ttl)}
+	// `local.order`: a run that comes after the one using the engines waits its turn, without draining anything.
+	if runID != "" {
+		if why := d.readOrder(r).yields(runID); why != "" {
+			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
+				return nil, err
+			}
+			note := "not held: " + why + "; ask again (you are told when it is your turn, or when the hold ends)"
+			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
+		}
+	}
 	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
 	about := d.holdAbout(h)
 	lh := &d.rt.localHold
@@ -254,10 +285,15 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another hold waits for %s already: %s", name, cur))
 	}
 	lh.draining[name] = "a GPU hold waits for its turns to end: " + about
+	if lh.drainRun == nil {
+		lh.drainRun = map[string]string{}
+	}
+	lh.drainRun[name] = runID
 	lh.mu.Unlock()
 	defer func() {
 		lh.mu.Lock()
 		delete(lh.draining, name)
+		delete(lh.drainRun, name)
 		lh.mu.Unlock()
 	}()
 	wait := localHoldDefaultWay
@@ -440,14 +476,32 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 	text := fmt.Sprintf("[mesh] local engine %s is free: the GPU hold by %s", h.Engine, h.Holder) // no `why`: other runs read it
 	text += " ended (" + reason + "). Spawns and picks may use it again; it starts when work needs it."
 	targets := map[string]bool{}
+	again := map[string]string{} // waiter → why it must still wait (`local.order`)
 	var told []*v1.Message
 	err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		waiters, err := tx.TakeLocalHoldWaiters(h.Engine)
 		if err != nil {
 			return err
 		}
+		snap := d.readOrder(tx.Reader) // not the cached one: it may still show the hold that just ended
+		// The waiters' own claims went with the take: the best-ranked waiter's run is free to ask, the ones below it wait on.
+		runOf, best := map[string]string{}, ""
 		for _, id := range waiters {
 			targets[id] = true
+			if w, err := tx.GetAgent(id); err == nil {
+				runOf[id] = w.RunId
+				if best == "" || snap.below(best, w.RunId) {
+					best = w.RunId
+				}
+			}
+		}
+		for id, run := range runOf {
+			switch {
+			case snap.yields(run) != "":
+				again[id] = snap.yields(run)
+			case snap.below(run, best):
+				again[id] = fmt.Sprintf("the engines are kept for run %s, which comes first in `local.order`", best)
+			}
 		}
 		if v, ok := d.engineView(h.Engine); ok {
 			_, _, runs := d.localEngineActivity(tx.Reader, v)
@@ -467,7 +521,14 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 			if err != nil || stopped(a) {
 				continue
 			}
-			msg, err := tellTx(tx, a, text)
+			body := text
+			if why, wait := again[id]; wait {
+				body = fmt.Sprintf("[mesh] local engine %s: the GPU hold by %s ended, but %s: you stay on the waiting list and are told when it is your turn.", h.Engine, h.Holder, why)
+				if err := tx.AddLocalHoldWaiter(h.Engine, id, tx.Now()); err != nil {
+					return err
+				}
+			}
+			msg, err := tellTx(tx, a, body)
 			if err != nil {
 				return err
 			}

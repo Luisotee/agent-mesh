@@ -121,6 +121,7 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             color = if (e.state == LocalEngineState.LOCAL_ENGINE_STATE_DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (e.reason.isNotEmpty() && e.state != LocalEngineState.LOCAL_ENGINE_STATE_UP) Text(e.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (e.keptFor.isNotEmpty()) Text("Kept for ${e.keptFor}: other runs use local engines after that run (local.order).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), "images".takeIf { m.images }).joinToString(" · ") } +
                             listOfNotNull(if (e.slots > 0) "${e.busy} of ${e.slots} agents" else null, e.url)
                         Text(bits.joinToString("\n"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

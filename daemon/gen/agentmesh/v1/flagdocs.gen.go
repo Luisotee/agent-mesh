@@ -651,6 +651,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.LocalEngine.can_start":                    "Whether it has a `start` command (the daemon starts it on demand).",
 	"agentmesh.v1.LocalEngine.can_stop":                     "Whether it has a `stop` command (the apps' switch can stop it, not only keep it from starting).",
 	"agentmesh.v1.LocalEngine.holds":                        "The GPU holds on it now (`mesh local-hold`): while one is active the engine is kept stopped.",
+	"agentmesh.v1.LocalEngine.kept_for":                     "While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).",
 	"agentmesh.v1.LocalEngine.name":                         "The name in `local.engines` (for a found one, the name it would be added under).",
 	"agentmesh.v1.LocalEngine.reason":                       "Why it is down, or what it is doing; empty when there is nothing to say.",
 	"agentmesh.v1.LocalEngine.turns_in_flight":              "Agents with a turn in flight on it now (working or starting), and agents on it between requests: `busy` counts both. A program tells \"unused\" from \"an agent holds it between requests\" by these.",
