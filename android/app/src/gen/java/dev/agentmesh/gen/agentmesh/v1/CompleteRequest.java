@@ -26,6 +26,7 @@ public  final class CompleteRequest extends
     repo_ = "";
     pace_ = "";
     label_ = "";
+    images_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -919,6 +920,113 @@ public  final class CompleteRequest extends
     checkByteStringIsUtf8(value);
     label_ = value.toStringUtf8();
 
+  }
+
+  public static final int IMAGES_FIELD_NUMBER = 16;
+  private com.google.protobuf.Internal.ProtobufList<com.google.protobuf.ByteString> images_;
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @return A list containing the images.
+   */
+  @java.lang.Override
+  public java.util.List<com.google.protobuf.ByteString>
+      getImagesList() {
+    return images_;
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @return The count of images.
+   */
+  @java.lang.Override
+  public int getImagesCount() {
+    return images_.size();
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @param index The index of the element to return.
+   * @return The images at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getImages(int index) {
+    return images_.get(index);
+  }
+  private void ensureImagesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<com.google.protobuf.ByteString> tmp = images_;
+    if (!tmp.isModifiable()) {
+      images_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @param index The index to set the value at.
+   * @param value The images to set.
+   */
+  private void setImages(
+      int index, com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  ensureImagesIsMutable();
+    images_.set(index, value);
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @param value The images to add.
+   */
+  private void addImages(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  ensureImagesIsMutable();
+    images_.add(value);
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @param values The images to add.
+   */
+  private void addAllImages(
+      java.lang.Iterable<? extends com.google.protobuf.ByteString> values) {
+    ensureImagesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, images_);
+  }
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   */
+  private void clearImages() {
+    images_ = emptyProtobufList();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CompleteRequest parseFrom(
@@ -1939,6 +2047,110 @@ public  final class CompleteRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @return A list containing the images.
+     */
+    @java.lang.Override
+    public java.util.List<com.google.protobuf.ByteString>
+        getImagesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getImagesList());
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @return The count of images.
+     */
+    @java.lang.Override
+    public int getImagesCount() {
+      return instance.getImagesCount();
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @param index The index of the element to return.
+     * @return The images at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getImages(int index) {
+      return instance.getImages(index);
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @param value The images to set.
+     * @return This builder for chaining.
+     */
+    public Builder setImages(
+        int index, com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setImages(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @param value The images to add.
+     * @return This builder for chaining.
+     */
+    public Builder addImages(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addImages(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @param values The images to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllImages(
+        java.lang.Iterable<? extends com.google.protobuf.ByteString> values) {
+      copyOnWrite();
+      instance.addAllImages(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+     * take image input are picked; the rest are left out with the reason.
+     * </pre>
+     *
+     * <code>repeated bytes images = 16 [json_name = "images"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearImages() {
+      copyOnWrite();
+      instance.clearImages();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CompleteRequest)
   }
   @java.lang.Override
@@ -1971,11 +2183,12 @@ public  final class CompleteRequest extends
             "timeoutSeconds_",
             "attempts_",
             "label_",
+            "images_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
-              "\n\u0208\u000b\u0208\f\u0004\r\u0004\u000e\u0004\u000f\u0208";
+              "\n\u0208\u000b\u0208\f\u0004\r\u0004\u000e\u0004\u000f\u0208\u0010\u001c";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

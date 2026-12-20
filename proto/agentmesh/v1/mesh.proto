@@ -5431,6 +5431,9 @@ message CompleteRequest {
   int32 attempts = 14;
   // The caller's name in the usage record (e.g. "video-editor:translate").
   string label = 15;
+  // An image to send with the prompt (PNG, JPEG, GIF or WebP; @file reads one); repeat for several. Only models that
+  // take image input are picked; the rest are left out with the reason.
+  repeated bytes images = 16;
 }
 
 message CompleteResponse {

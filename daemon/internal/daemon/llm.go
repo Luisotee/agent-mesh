@@ -210,6 +210,11 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	if len(m.Prompt)+len(m.System)+len(m.Schema) > llmPromptMax {
 		return nil, invalid("the prompt, system prompt and schema come to %d bytes: at most %d", len(m.Prompt)+len(m.System)+len(m.Schema), llmPromptMax)
 	}
+	imgs, err := checkCallImages(m.Images)
+	if err != nil {
+		return nil, invalid("images: %v", err)
+	}
+	c.q.Images = imgs
 	if c.q.Schema != "" {
 		sch, err := compileCallSchema(c.q.Schema)
 		if err != nil {
@@ -305,6 +310,11 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 		}
 		if ok, why := d.pickAllowed(r, c.kind, c.model); !ok {
 			return nil, invalid("%s %s: %s", c.kind, c.model, why)
+		}
+		if len(c.q.Images) > 0 {
+			if why := d.imageSkip(ctx, c.kind, c.model, d.routeImages(c.kind, c.model, d.catalogImagesFor(r, c.kind, c.model))); why != "" {
+				return nil, invalid("%s %s takes no images: %s", c.kind, c.model, why)
+			}
 		}
 		// `repos.no_free_models` holds for a named model as for a spawn: a free OpenCode model, or a local one served
 		// from another machine, never gets the repo's text.
@@ -418,6 +428,12 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			e = cand.Effort
 		}
 		eff, _ := d.jobEffortCat(ctx, r, cand.CLI, cand.ID, c.effortJob, c.effort, e, cand.Effort, c.ln.mode)
+		if len(c.q.Images) > 0 {
+			if reason := d.imageSkip(ctx, cand.CLI, cand.ID, d.routeImages(cand.CLI, cand.ID, cand.Images)); reason != "" {
+				why = append(why, name+": "+reason)
+				continue
+			}
+		}
 		if reason := d.oneShotQuota(r, c, cand.CLI, cand.ID, eff); reason != "" {
 			why = append(why, name+": "+reason)
 			waitable = true

@@ -2771,7 +2771,9 @@ type RouteModelRequest struct {
 	Author string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
 	// A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
 	// courier for it is told to pick them, instead of ranking CLIs.
-	Webapp        string `protobuf:"bytes,12,opt,name=webapp,proto3" json:"webapp,omitempty"`
+	Webapp string `protobuf:"bytes,12,opt,name=webapp,proto3" json:"webapp,omitempty"`
+	// Rank only models that take image input (a call with images); the models left out say why.
+	Images        bool `protobuf:"varint,13,opt,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2888,6 +2890,13 @@ func (x *RouteModelRequest) GetWebapp() string {
 		return x.Webapp
 	}
 	return ""
+}
+
+func (x *RouteModelRequest) GetImages() bool {
+	if x != nil {
+		return x.Images
+	}
+	return false
 }
 
 type RouteModelResponse struct {
@@ -4003,7 +4012,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12.\n" +
 	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x18\n" +
-	"\aprofile\x18\x06 \x01(\tR\aprofile\"\x97\x02\n" +
+	"\aprofile\x18\x06 \x01(\tR\aprofile\"\xaf\x02\n" +
 	"\x11RouteModelRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x12\n" +
@@ -4017,7 +4026,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04size\x18\t \x01(\tR\x04size\x12\x16\n" +
 	"\x06author\x18\n" +
 	" \x01(\tR\x06author\x12\x16\n" +
-	"\x06webapp\x18\f \x01(\tR\x06webapp\"\x86\x01\n" +
+	"\x06webapp\x18\f \x01(\tR\x06webapp\x12\x16\n" +
+	"\x06images\x18\r \x01(\bR\x06images\"\x86\x01\n" +
 	"\x12RouteModelResponse\x12\x12\n" +
 	"\x04pick\x18\x01 \x01(\tR\x04pick\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12.\n" +

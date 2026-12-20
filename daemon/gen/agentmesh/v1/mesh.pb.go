@@ -18379,7 +18379,10 @@ type CompleteRequest struct {
 	// How many models are tried before the call fails; 0 is 3.
 	Attempts int32 `protobuf:"varint,14,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	// The caller's name in the usage record (e.g. "video-editor:translate").
-	Label         string `protobuf:"bytes,15,opt,name=label,proto3" json:"label,omitempty"`
+	Label string `protobuf:"bytes,15,opt,name=label,proto3" json:"label,omitempty"`
+	// An image to send with the prompt (PNG, JPEG, GIF or WebP; @file reads one); repeat for several. Only models that
+	// take image input are picked; the rest are left out with the reason.
+	Images        [][]byte `protobuf:"bytes,16,rep,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18517,6 +18520,13 @@ func (x *CompleteRequest) GetLabel() string {
 		return x.Label
 	}
 	return ""
+}
+
+func (x *CompleteRequest) GetImages() [][]byte {
+	if x != nil {
+		return x.Images
+	}
+	return nil
 }
 
 type CompleteResponse struct {
@@ -20333,7 +20343,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\adefault\x18\x06 \x01(\v2\x1a.agentmesh.v1.ModelDefaultR\adefault\x121\n" +
 	"\x06models\x18\a \x03(\v2\x19.agentmesh.v1.ModelChoiceR\x06models\"G\n" +
 	"\x18ListModelChoicesResponse\x12+\n" +
-	"\x04clis\x18\x01 \x03(\v2\x17.agentmesh.v1.CliModelsR\x04clis\"\xa9\x03\n" +
+	"\x04clis\x18\x01 \x03(\v2\x17.agentmesh.v1.CliModelsR\x04clis\"\xc1\x03\n" +
 	"\x0fCompleteRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x16\n" +
 	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x12\x16\n" +
@@ -20350,7 +20360,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x11max_output_tokens\x18\f \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
 	"\x0ftimeout_seconds\x18\r \x01(\x05R\x0etimeoutSeconds\x12\x1a\n" +
 	"\battempts\x18\x0e \x01(\x05R\battempts\x12\x14\n" +
-	"\x05label\x18\x0f \x01(\tR\x05label\"\xce\x02\n" +
+	"\x05label\x18\x0f \x01(\tR\x05label\x12\x16\n" +
+	"\x06images\x18\x10 \x03(\fR\x06images\"\xce\x02\n" +
 	"\x10CompleteResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04json\x18\x02 \x01(\tR\x04json\x12\x12\n" +
