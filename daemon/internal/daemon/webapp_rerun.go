@@ -115,17 +115,30 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		return
 	}
 	for _, a := range all {
-		if !d.routedCourier(a.Id) {
+		// A courier this daemon routed, or a replacement in a chain (which survives a restart: its meta says so).
+		if !d.routedCourier(a.Id) && limitChainOrigin(r, a) == a.Id {
 			continue
 		}
 		why := courierFailure(r, a)
 		if why == "" {
 			continue
 		}
-		if d.courierRerun(r, a) || !d.rerunTry(a.Id) {
-			continue // already re-run, or tried once in this daemon's life
+		if d.courierRerun(r, a) {
+			// Replaced already: a limit it is still at is retired, so it cannot resume and answer a second time.
+			if why == limitWhy {
+				if err := d.retireReplaced(ctx, a.Id, "replaced by a courier of the same app: its usage limit"); err != nil {
+					d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
+				}
+			}
+			continue
 		}
-		ask := courierAskOf(r, a)
+		if why == limitWhy && !d.limitOutlasts(r, a, d.askTimeoutOf(r)) {
+			continue // the limit ends within the wait: its own reopen takes it
+		}
+		if !d.rerunTry(a.Id) {
+			continue // tried once in this daemon's life
+		}
+		ask := courierAskOfChain(r, a)
 		if ask == nil {
 			continue
 		}
@@ -137,11 +150,17 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			d.capLimitedChain(ctx, r, a)
 			continue
 		}
-		if why == limitWhy && d.replaceLimitedCourier(ctx, r, a, caller, ask) {
-			if err := d.retireReplaced(ctx, a.Id, "replaced by a courier of the same app: its usage limit"); err != nil {
-				d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
+		if why == limitWhy {
+			started, fallback := d.replaceLimitedCourier(ctx, r, a, caller, ask)
+			if started {
+				if err := d.retireReplaced(ctx, a.Id, "replaced by a courier of the same app: its usage limit"); err != nil {
+					d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
+				}
+				continue
 			}
-			continue
+			if !fallback {
+				continue // a start that failed is retried on a later pass, not sent to a CLI now
+			}
 		}
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
@@ -153,6 +172,13 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			continue
 		}
 		if why == limitWhy {
+			if len(res.Msg.Agents) > 0 {
+				if err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+					return recordReplacement(tx, r, a, res.Msg.Agents[0].Id)
+				}); err != nil {
+					d.log.Warn("recording a courier's replacement", "courier", a.Name, "err", err)
+				}
+			}
 			if err := d.retireReplaced(ctx, a.Id, "replaced by a CLI researcher: its usage limit"); err != nil {
 				d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)
 			}

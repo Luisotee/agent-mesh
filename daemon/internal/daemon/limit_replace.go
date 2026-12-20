@@ -102,9 +102,26 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 			a.RemoteId != "" || !courierAtLimit(a) || a.PendingReopen != nil {
 			continue
 		}
+		if d.courierRerun(r, a) {
+			// Replaced already: its limit is the replaced one's, so retire it if the retire did not land (a daemon that died
+			// between the start and the retire would otherwise let it resume at its reset and answer twice).
+			if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: its usage limit"); err != nil {
+				d.log.Warn("retiring a replaced asker", "agent", a.Name, "err", err)
+			}
+			continue
+		}
+		if !replacedAsker(a) {
+			continue // a judge, a profile or a launch flag: the question alone would not be the same question
+		}
+		if rep, err := lastReport(r, a); err != nil || rep != nil {
+			continue // it answered already (or cannot be read): a limit on a follow-up is not the question it answered
+		}
 		if limitChainFull(r, a) {
 			d.capLimitedChain(ctx, r, a)
 			continue
+		}
+		if !d.limitOutlasts(r, a, d.askTimeoutOf(r)) {
+			continue // the limit ends within the wait: its own reopen takes it
 		}
 		if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask != nil {
 			continue // a round's member: the round replaces it (replaceStuckReviewers) or settles it
@@ -113,8 +130,8 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if ask == nil || (ask.Kind != v1.AskKind_ASK_KIND_QUESTION && ask.Kind != v1.AskKind_ASK_KIND_RESEARCH) {
 			continue
 		}
-		if d.courierRerun(r, a) || !d.rerunTry(a.Id) {
-			continue // replaced already, or tried once in this daemon's life
+		if !d.rerunTry(a.Id) {
+			continue // tried once in this daemon's life
 		}
 		caller, err := d.getAgent(r, ask.CallerId)
 		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
@@ -145,37 +162,43 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 
 // replaceLimitedCourier starts the replacement of a courier at its usage limit: a courier of the same site that reopens
 // the chat its prompt was submitted in when it had submitted (its `SUBMITTED:` line), else one with a new chat. It
-// reports false, starting nothing, when the site is held or its recipe is gone: the caller then falls back to a CLI
-// researcher. The replacement is recorded on the limited courier (courierReplacedKey) before the caller retires it.
-func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v1.Agent, caller *v1.Agent, ask *v1.Ask) bool {
+// reports started when the replacement runs, and fallback when the site is held or its recipe is gone, so the caller
+// takes a CLI researcher; any other failure is retried on a later pass. A submitted chat that is not on one of the
+// recipe's origins is not reopened (the prompt may be running there): the replacement waits.
+func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v1.Agent, caller *v1.Agent, ask *v1.Ask) (started, fallback bool) {
 	site := courierSiteOf(a)
 	w, err := d.webappOn(r, site)
 	if site == "" || err != nil || !d.webappHeld(r, site, d.now()).IsZero() {
-		return false
+		return false, true
 	}
 	msgs, err := r.RunMessages(a.RunId, "", -1)
 	if err != nil {
-		return false
+		return false, false
 	}
 	url, mode := submittedChatOf(msgs, a)
+	if url != "" && !onOrigins(url, w.Origins) {
+		d.log.Warn("a limited courier's submitted chat is not on its recipe's origins: not reopened", "courier", a.Name)
+		return false, false
+	}
+	if mode != "Deep Research" {
+		mode = "chat" // the line's mode is free text from the page: only the two modes are passed on
+	}
 	deep := mode == "Deep Research"
 	if v, merr := r.Meta(courierDeepKey(a.Id)); merr == nil && v == "1" {
 		deep = true
 	}
 	resume := ""
 	if url != "" {
-		resume = url
-		if mode != "" {
-			resume += " (" + mode + ")"
-		}
+		resume = url + " (" + mode + ")"
 	}
 	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 	ag, _, err := d.startCourier(auth.WithActor(ctx, actor), actor, nil, a.Repo, "rerun", w, ask.Body, deep, "", webappPickReq{}, resume)
 	if err != nil || ag == nil {
 		d.rerunUntry(a.Id)
 		d.log.Debug("replacing a limited courier", "courier", a.Name, "err", err)
-		return false
+		return false, false
 	}
+	d.markRouted(ag.Id) // a replacement that hits its limit is replaced in turn (and a restart keeps it: limitChainOrigin)
 	err = d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
 		if err := tx.PutMeta(courierReplacedKey(a.Id), ag.Id); err != nil {
 			return err
@@ -185,7 +208,17 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	if err != nil {
 		d.log.Warn("recording a courier's replacement", "courier", a.Name, "err", err)
 	}
-	return true
+	return true, false
+}
+
+// onOrigins is whether a URL is on one of the recipe's origins.
+func onOrigins(url string, origins []string) bool {
+	for _, o := range origins {
+		if url == o || strings.HasPrefix(url, strings.TrimSuffix(o, "/")+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // limitChainMax is how many times a limited asker, researcher or courier is replaced in one chain: its original and this
@@ -253,6 +286,52 @@ func (d *Daemon) capLimitedChain(ctx context.Context, r store.Reader, a *v1.Agen
 		d.log.Warn("telling a caller its replacements are used up", "agent", a.Name, "err", err)
 	}
 	d.ringMsg(ring)
+}
+
+// askTimeoutOf is `ask.timeout`: a limit that ends within it is the agent's own (settleLimit wakes it), not a replacement's.
+func (d *Daemon) askTimeoutOf(r store.Reader) time.Duration {
+	wait, err := d.Setting(r, "ask.timeout")
+	if err != nil {
+		return 0
+	}
+	f, _ := wait.(float64)
+	return time.Duration(f * float64(time.Second))
+}
+
+// limitOutlasts is whether a limited agent's limit lasts at least `timeout` from now: only then is it replaced.
+func (d *Daemon) limitOutlasts(r store.Reader, a *v1.Agent, timeout time.Duration) bool {
+	until, ok := limitRetiredUntil(a)
+	if !ok {
+		var err error
+		if until, err = d.limitEnd(r, a, d.now()); err != nil {
+			return false
+		}
+	}
+	return until.Sub(d.now()) >= timeout
+}
+
+// replacedAsker is whether a plain question (no judge or critique role, no profile, no launch flags, no MCP servers)
+// can be replayed as a fresh ask on another CLI: a replacement carries the question only, so anything else waits.
+func replacedAsker(a *v1.Agent) bool {
+	switch a.AskerRole {
+	case "", "asker", "researcher":
+	default:
+		return false
+	}
+	return a.Profile == "" && len(a.LaunchArgs) == 0
+}
+
+// courierAskOfChain is the ask a courier's chain answers: its origin's, since a replacement is not a member of it.
+func courierAskOfChain(r store.Reader, a *v1.Agent) *v1.Ask {
+	origin := limitChainOrigin(r, a)
+	if origin == a.Id {
+		return courierAskOf(r, a)
+	}
+	o, err := r.GetAgent(origin)
+	if err != nil {
+		return nil
+	}
+	return courierAskOf(r, o)
 }
 
 // limitCappedKey is the meta key marking that a capped chain's caller was told.

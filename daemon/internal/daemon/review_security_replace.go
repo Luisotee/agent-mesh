@@ -107,7 +107,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 			return nil
 		})
 		if err != nil {
-			d.log.Warn("settling a limited security reviewer", "ask", askID, "err", err)
+			d.log.Warn("settling a limited reviewer", "ask", askID, "err", err)
 		}
 		d.ringMsg(ring)
 	}
@@ -178,7 +178,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 				m.Status, m.Type = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited"
 				m.Line = fmt.Sprintf("%s and was "+replacedMark+"%s (%s)", reason, member.Name, pick.Kind)
 				if sa, gerr := tx.GetAgent(old.Id); gerr == nil {
-					if told, err = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s's security review %s; %s (%s) takes its place.", sa.Name, reason, member.Name, pick.Kind), true); err != nil {
+					if told, err = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s's %s %s; %s (%s) takes its place.", sa.Name, what, reason, member.Name, pick.Kind), true); err != nil {
 						return err
 					}
 				}
@@ -191,7 +191,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	})
 	mu.Unlock()
 	if err != nil {
-		d.log.Warn("replacing a limited security reviewer", "ask", askID, "err", err)
+		d.log.Warn("replacing a limited reviewer", "ask", askID, "err", err)
 	}
 	d.ringMsg(told)
 	retire := old.Id
@@ -199,6 +199,6 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		retire = agent.Id
 	}
 	if _, err := d.RetireAgent(auth.WithActor(ctx, actor), connect.NewRequest(&v1.RetireAgentRequest{Meta: &v1.RequestMeta{MutationId: "security-limited-retire:" + a.Id + ":" + retire}, Agent: retire})); err != nil {
-		d.log.Warn("retiring a security reviewer", "agent", retire, "err", err)
+		d.log.Warn("retiring a limited reviewer", "agent", retire, "err", err)
 	}
 }
