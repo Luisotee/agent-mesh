@@ -221,4 +221,24 @@ public interface LocalHoldOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @return The project.
+   */
+  java.lang.String getProject();
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  com.google.protobuf.ByteString
+      getProjectBytes();
 }

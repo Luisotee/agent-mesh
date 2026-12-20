@@ -145,4 +145,28 @@ public interface HoldLocalEngineRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRenewBytes();
+
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The project.
+   */
+  java.lang.String getProject();
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  com.google.protobuf.ByteString
+      getProjectBytes();
 }

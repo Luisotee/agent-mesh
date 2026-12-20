@@ -28,6 +28,7 @@ public  final class LocalHold extends
     command_ = "";
     endReason_ = "";
     about_ = "";
+    project_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -814,6 +815,73 @@ public  final class LocalHold extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     about_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROJECT_FIELD_NUMBER = 17;
+  private java.lang.String project_;
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @return The project.
+   */
+  @java.lang.Override
+  public java.lang.String getProject() {
+    return project_;
+  }
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(project_);
+  }
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @param value The project to set.
+   */
+  private void setProject(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    project_ = value;
+  }
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   */
+  private void clearProject() {
+
+    project_ = getDefaultInstance().getProject();
+  }
+  /**
+   * <pre>
+   * The project a device hold names for `local.order` ("" when none).
+   * </pre>
+   *
+   * <code>string project = 17 [json_name = "project"];</code>
+   * @param value The bytes for project to set.
+   */
+  private void setProjectBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    project_ = value.toStringUtf8();
 
   }
 
@@ -1735,6 +1803,75 @@ public  final class LocalHold extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The project a device hold names for `local.order` ("" when none).
+     * </pre>
+     *
+     * <code>string project = 17 [json_name = "project"];</code>
+     * @return The project.
+     */
+    @java.lang.Override
+    public java.lang.String getProject() {
+      return instance.getProject();
+    }
+    /**
+     * <pre>
+     * The project a device hold names for `local.order` ("" when none).
+     * </pre>
+     *
+     * <code>string project = 17 [json_name = "project"];</code>
+     * @return The bytes for project.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectBytes() {
+      return instance.getProjectBytes();
+    }
+    /**
+     * <pre>
+     * The project a device hold names for `local.order` ("" when none).
+     * </pre>
+     *
+     * <code>string project = 17 [json_name = "project"];</code>
+     * @param value The project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProject(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The project a device hold names for `local.order` ("" when none).
+     * </pre>
+     *
+     * <code>string project = 17 [json_name = "project"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProject() {
+      copyOnWrite();
+      instance.clearProject();
+      return this;
+    }
+    /**
+     * <pre>
+     * The project a device hold names for `local.order` ("" when none).
+     * </pre>
+     *
+     * <code>string project = 17 [json_name = "project"];</code>
+     * @param value The bytes for project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProjectBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProjectBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalHold)
   }
   @java.lang.Override
@@ -1767,11 +1904,13 @@ public  final class LocalHold extends
             "endedAt_",
             "endReason_",
             "about_",
+            "project_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u0010\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0011\u0010\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0004\b\u0208\t\u1009\u0000" +
-              "\n\u1009\u0001\f\u0004\r\u1009\u0002\u000e\u1009\u0003\u000f\u0208\u0010\u0208";
+              "\n\u1009\u0001\f\u0004\r\u1009\u0002\u000e\u1009\u0003\u000f\u0208\u0010\u0208\u0011" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

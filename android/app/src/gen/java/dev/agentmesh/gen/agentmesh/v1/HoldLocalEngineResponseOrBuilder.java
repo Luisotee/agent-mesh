@@ -69,4 +69,14 @@ public interface HoldLocalEngineResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getNoteBytes();
+
+  /**
+   * <pre>
+   * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+   * </pre>
+   *
+   * <code>bool queued = 5 [json_name = "queued"];</code>
+   * @return The queued.
+   */
+  boolean getQueued();
 }

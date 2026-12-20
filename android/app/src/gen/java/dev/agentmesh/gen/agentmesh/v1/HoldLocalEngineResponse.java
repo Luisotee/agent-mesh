@@ -237,6 +237,44 @@ public  final class HoldLocalEngineResponse extends
 
   }
 
+  public static final int QUEUED_FIELD_NUMBER = 5;
+  private boolean queued_;
+  /**
+   * <pre>
+   * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+   * </pre>
+   *
+   * <code>bool queued = 5 [json_name = "queued"];</code>
+   * @return The queued.
+   */
+  @java.lang.Override
+  public boolean getQueued() {
+    return queued_;
+  }
+  /**
+   * <pre>
+   * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+   * </pre>
+   *
+   * <code>bool queued = 5 [json_name = "queued"];</code>
+   * @param value The queued to set.
+   */
+  private void setQueued(boolean value) {
+    
+    queued_ = value;
+  }
+  /**
+   * <pre>
+   * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+   * </pre>
+   *
+   * <code>bool queued = 5 [json_name = "queued"];</code>
+   */
+  private void clearQueued() {
+
+    queued_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HoldLocalEngineResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -561,6 +599,46 @@ public  final class HoldLocalEngineResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+     * </pre>
+     *
+     * <code>bool queued = 5 [json_name = "queued"];</code>
+     * @return The queued.
+     */
+    @java.lang.Override
+    public boolean getQueued() {
+      return instance.getQueued();
+    }
+    /**
+     * <pre>
+     * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+     * </pre>
+     *
+     * <code>bool queued = 5 [json_name = "queued"];</code>
+     * @param value The queued to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQueued(boolean value) {
+      copyOnWrite();
+      instance.setQueued(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+     * </pre>
+     *
+     * <code>bool queued = 5 [json_name = "queued"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQueued() {
+      copyOnWrite();
+      instance.clearQueued();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HoldLocalEngineResponse)
   }
   @java.lang.Override
@@ -582,10 +660,11 @@ public  final class HoldLocalEngineResponse extends
             "hold_",
             "granted_",
             "note_",
+            "queued_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u0007\u0004\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u0007\u0004\u0208\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

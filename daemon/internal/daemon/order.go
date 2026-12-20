@@ -155,6 +155,9 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 		}
 	}
 	claim := func(run string, active bool) {
+		if name, ok := strings.CutPrefix(run, projectClaim); ok {
+			s.rank[run] = d.projectRank(r, order, name)
+		}
 		rk, ok := s.rank[run]
 		if !ok {
 			return
@@ -176,8 +179,11 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 	// too: a device's hold has no run and never yields.
 	if holds, err := r.ActiveLocalHolds(""); err == nil {
 		for _, h := range holds {
-			if h.RunID != "" {
+			switch {
+			case h.RunID != "":
 				claim(h.RunID, true)
+			case h.Project != "":
+				claim(projectClaim+h.Project, true)
 			}
 		}
 	}
@@ -193,6 +199,9 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 				claim(a.RunId, true)
 			}
 		}
+	}
+	for _, project := range d.holdProjectWaits() {
+		claim(projectClaim+project, true)
 	}
 	d.patientWait.Range(func(_, val any) bool {
 		rem := val.(patientReminder)
@@ -213,6 +222,46 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 	return s
 }
 
+// projectClaim prefixes the claim key of a device hold that names a project (a run's key is its id).
+const projectClaim = "project:"
+
+// projectRank is the rank a project has in the order (its length when no entry names it): the first entry that is the
+// project's name (a project, a folder name or a group) or matches the folder it stands for.
+func (d *Daemon) projectRank(r store.Reader, order []string, project string) int {
+	repo := filepath.Clean(expandHome(project))
+	if filepath.IsAbs(repo) {
+		repo = orderRepoOf(repo) // a linked worktree stands for its main checkout, as a root's repo does
+	}
+	for i, e := range order {
+		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", repo) || (!filepath.IsAbs(repo) && d.orderNamesFolder(r, e, project)) {
+			return i
+		}
+	}
+	return len(order)
+}
+
+// orderNamesFolder reports whether an entry (an absolute path, or a group of `projects.groups`) holds a folder of
+// that bare name, for a project given by its folder name alone.
+func (d *Daemon) orderNamesFolder(r store.Reader, entry, name string) bool {
+	if p := filepath.Clean(expandHome(entry)); filepath.IsAbs(p) && strings.EqualFold(filepath.Base(p), name) {
+		return true
+	}
+	if v, err := d.Setting(r, "projects.groups"); err == nil {
+		if groups, ok := v.(map[string]any); ok {
+			if list, ok := groups[entry]; ok {
+				if repos, err := settings.LaunchArgsOf(list); err == nil {
+					for _, p := range repos {
+						if strings.EqualFold(filepath.Base(filepath.Clean(expandHome(p))), name) {
+							return true
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
 // yields says why a run gives way on the local engines: empty when it holds them or none comes before it.
 func (s *orderSnap) yields(runID string) string {
 	if s == nil || s.holderRank < 0 {
@@ -222,8 +271,16 @@ func (s *orderSnap) yields(runID string) string {
 	if !ok {
 		rk = s.n
 	}
-	if rk <= s.holderRank {
+	return s.yieldsRank(rk)
+}
+
+// yieldsRank is yields for a caller of that rank (an unnamed one ranks s.n).
+func (s *orderSnap) yieldsRank(rk int) string {
+	if s == nil || s.holderRank < 0 || rk <= s.holderRank {
 		return ""
+	}
+	if name, ok := strings.CutPrefix(s.holderRun, projectClaim); ok {
+		return fmt.Sprintf("the local engines are kept for project %s (a device's GPU hold), which comes first in `local.order` and is using them", name)
 	}
 	return fmt.Sprintf("the local engines are kept for run %s (%q), which comes first in `local.order` and is using them", s.holderRun, s.holderName)
 }
@@ -235,6 +292,9 @@ func (s *orderSnap) keptFor() string {
 	}
 	for run := range s.usesLocal {
 		if s.yields(run) != "" {
+			if name, ok := strings.CutPrefix(s.holderRun, projectClaim); ok {
+				return "project " + name
+			}
 			if s.holderName == s.holderRun {
 				return "run " + s.holderRun
 			}
