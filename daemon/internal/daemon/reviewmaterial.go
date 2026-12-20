@@ -47,6 +47,12 @@ const (
 // included: it is shipped code until proven regenerated. last narrows it to the fixes since an earlier review.
 // It is empty when the merge base is unknown: the task then keeps the command that shows it.
 func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, last string) string {
+	return d.reviewMaterialCap(ctx, repo, pr, last, materialDiffMax)
+}
+
+// reviewMaterialCap is reviewMaterial with the diff cut at diffMax bytes (a web app's courier gets more than a CLI reviewer:
+// its prompt is the whole diff, see courierDiffMax).
+func (d *Daemon) reviewMaterialCap(ctx context.Context, repo string, pr *prInfo, last string, diffMax int) string {
 	base := pr.Base
 	if last != "" && narrowSince(ctx, repo, last, pr.Head) {
 		base = last
@@ -148,7 +154,7 @@ func (d *Daemon) reviewMaterial(ctx context.Context, repo string, pr *prInfo, la
 		}
 	}
 	if diff != "" {
-		diff, cut := cutUTF8(diff, materialDiffMax)
+		diff, cut := cutUTF8(diff, diffMax)
 		b.WriteString("\n```diff\n" + diff + "\n```\n")
 		if cut {
 			if last := lastDiffFile(diff); last != "" {
