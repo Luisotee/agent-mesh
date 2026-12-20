@@ -1134,6 +1134,11 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			if onPR != "" {
 				// An event wait (--on-pr): the daemon wakes the worker when the PR merges or its checks pass, and
 				// `waitOnPRLimit` ends it. It is a stored record, so a worker retired on it is woken, not held.
+				// Only to the sender's own parent, as `until` is: the nudge and the wake both read it there.
+				self, serr := t.Reader.GetAgent(actor.Id)
+				if !IsAgent(actor.Class) || serr != nil || self.ParentId == "" || to.Id != self.ParentId {
+					return invalid("on_pr only applies to a wait to your own parent (mesh send parent --type wait --on-pr <url>)")
+				}
 				msg.WaitOnPr, msg.WaitOn = onPR, onEvent
 				waitFor = t.Now().Add(waitOnPRLimit)
 			}

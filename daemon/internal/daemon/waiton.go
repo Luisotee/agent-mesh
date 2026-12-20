@@ -110,8 +110,8 @@ func (d *Daemon) waitSuperseded(w *v1.Message, msgs []*v1.Message) bool {
 func (d *Daemon) fireEventWait(ctx context.Context, a *v1.Agent, w *v1.Message, outcome string) error {
 	mid := "eventwait:" + w.Id
 	if outcome == "expired" {
-		return d.alertEventWait(ctx, a, w, mid, fmt.Sprintf("%s waited on %s for %s and nothing ended the wait, so it expired.",
-			a.Name, w.WaitOnPr, waitOnPRLimit))
+		return d.alertEventWait(ctx, a, w, mid, fmt.Sprintf("%s waited on %s for 7 days and nothing ended the wait, so it expired.",
+			a.Name, w.WaitOnPr))
 	}
 	body := fmt.Sprintf("PR %s %s; continue: %s", w.WaitOnPr, outcome, w.Body)
 	if outcome == "closed" {
